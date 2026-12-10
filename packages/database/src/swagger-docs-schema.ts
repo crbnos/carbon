@@ -126393,6 +126393,9 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRule.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.approvalRule.itemId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126488,6 +126491,9 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRule.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.approvalRule.itemId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126535,6 +126541,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.approvalRule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.approvalRule.itemId"
           },
           {
             $ref: "#/parameters/body.approvalRule"
@@ -151262,7 +151271,8 @@ export default {
             "changeOrder",
             "projectChangeRequest",
             "purchaseOrderForceDelete",
-            "documentForceDelete"
+            "documentForceDelete",
+            "methodChangeRequest"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -186256,7 +186266,8 @@ export default {
             "changeOrder",
             "projectChangeRequest",
             "purchaseOrderForceDelete",
-            "documentForceDelete"
+            "documentForceDelete",
+            "methodChangeRequest"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -205062,7 +205073,15 @@ export default {
           type: "integer"
         },
         source: {
-          enum: ["Editor", "API", "Sync", "Copy", "Upgrade", "Change Notice"],
+          enum: [
+            "Editor",
+            "API",
+            "Sync",
+            "Copy",
+            "Upgrade",
+            "Change Notice",
+            "Approval"
+          ],
           format: 'public."methodRevisionSource"',
           type: "string"
         },
@@ -207278,7 +207297,8 @@ export default {
             "changeOrder",
             "projectChangeRequest",
             "purchaseOrderForceDelete",
-            "documentForceDelete"
+            "documentForceDelete",
+            "methodChangeRequest"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -207335,6 +207355,10 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        itemId: {
+          format: "text",
           type: "string"
         }
       },
@@ -274725,6 +274749,12 @@ export default {
     },
     "rowFilter.approvalRule.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.approvalRule.itemId": {
+      name: "itemId",
       required: false,
       in: "query",
       type: "string"

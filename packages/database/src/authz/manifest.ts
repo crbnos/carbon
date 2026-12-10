@@ -1114,6 +1114,7 @@ export const manifest = {
       inCompany("companyId", "delete")
     )
   }),
+  methodChangeRequest: serviceOnly(),
   methodCorrection: company(),
   methodCorrectionTrigger: company(),
   // A draft is private to the user who writes it.

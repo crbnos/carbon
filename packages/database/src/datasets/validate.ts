@@ -284,7 +284,9 @@ export const COVERAGE = {
       purchaseOrderForceDelete:
         "the seed does not create purchase order force delete requests",
       documentForceDelete:
-        "the seed does not create document force delete requests"
+        "the seed does not create document force delete requests",
+      methodChangeRequest:
+        "the seed does not create method change approval requests"
     }),
     missing: (type) => `purchasing.approvalRequests: no ${type} request`
   },

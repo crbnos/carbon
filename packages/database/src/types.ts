@@ -3703,6 +3703,7 @@ export type Database = {
           enabled: boolean;
           escalationDays: number | null;
           id: string;
+          itemId: string | null;
           lowerBoundAmount: number;
           updatedAt: string | null;
           updatedBy: string | null;
@@ -3718,6 +3719,7 @@ export type Database = {
           enabled?: boolean;
           escalationDays?: number | null;
           id?: string;
+          itemId?: string | null;
           lowerBoundAmount?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -3732,6 +3734,7 @@ export type Database = {
           enabled?: boolean;
           escalationDays?: number | null;
           id?: string;
+          itemId?: string | null;
           lowerBoundAmount?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -3834,6 +3837,48 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "approvalRule_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRule_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRule_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRule_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRule_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRule_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "approvalRule_updatedBy_fkey";
@@ -42276,6 +42321,298 @@ export type Database = {
           }
         ];
       };
+      methodChangeRequest: {
+        Row: {
+          baseRevision: number;
+          changes: NonNullable<Json>;
+          companyId: string;
+          conflicts: Json | null;
+          createdAt: string;
+          createdBy: string;
+          decidedAt: string | null;
+          decidedBy: string | null;
+          decisionNotes: string | null;
+          id: string;
+          itemId: string;
+          jobMakeMethodId: string | null;
+          makeMethodId: string | null;
+          message: string;
+          readableId: string;
+          status: Database["public"]["Enums"]["methodChangeRequestStatus"];
+          submittedAt: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          baseRevision?: number;
+          changes?: NonNullable<Json>;
+          companyId: string;
+          conflicts?: Json | null;
+          createdAt?: string;
+          createdBy: string;
+          decidedAt?: string | null;
+          decidedBy?: string | null;
+          decisionNotes?: string | null;
+          id?: string;
+          itemId: string;
+          jobMakeMethodId?: string | null;
+          makeMethodId?: string | null;
+          message?: string;
+          readableId?: string;
+          status?: Database["public"]["Enums"]["methodChangeRequestStatus"];
+          submittedAt?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          baseRevision?: number;
+          changes?: NonNullable<Json>;
+          companyId?: string;
+          conflicts?: Json | null;
+          createdAt?: string;
+          createdBy?: string;
+          decidedAt?: string | null;
+          decidedBy?: string | null;
+          decisionNotes?: string | null;
+          id?: string;
+          itemId?: string;
+          jobMakeMethodId?: string | null;
+          makeMethodId?: string | null;
+          message?: string;
+          readableId?: string;
+          status?: Database["public"]["Enums"]["methodChangeRequestStatus"];
+          submittedAt?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "methodChangeRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_decidedBy_fkey";
+            columns: ["decidedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_decidedBy_fkey";
+            columns: ["decidedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_decidedBy_fkey";
+            columns: ["decidedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_decidedBy_fkey";
+            columns: ["decidedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_decidedBy_fkey";
+            columns: ["decidedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_item_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_item_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_item_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_item_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_item_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_item_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_jobMakeMethod_fkey";
+            columns: ["jobMakeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "jobMakeMethod";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_jobMakeMethod_fkey";
+            columns: ["jobMakeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterialWithMakeMethodId";
+            referencedColumns: ["jobMaterialMakeMethodId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_jobMakeMethod_fkey";
+            columns: ["jobMakeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["jobMakeMethodId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_makeMethod_fkey";
+            columns: ["makeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "activeMakeMethods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_makeMethod_fkey";
+            columns: ["makeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["makeMethodId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_makeMethod_fkey";
+            columns: ["makeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "makeMethod";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_makeMethod_fkey";
+            columns: ["makeMethodId"];
+            isOneToOne: false;
+            referencedRelation: "quoteOperationsWithMakeMethods";
+            referencedColumns: ["makeMethodId"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodChangeRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
       methodCorrection: {
         Row: {
           companyId: string;
@@ -44309,7 +44646,9 @@ export type Database = {
       };
       methodRevision: {
         Row: {
+          approvedBy: string | null;
           baseRevision: number;
+          changeRequestId: string | null;
           changes: NonNullable<Json>;
           companyId: string;
           createdAt: string;
@@ -44330,7 +44669,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          approvedBy?: string | null;
           baseRevision: number;
+          changeRequestId?: string | null;
           changes: NonNullable<Json>;
           companyId: string;
           createdAt?: string;
@@ -44350,7 +44691,9 @@ export type Database = {
           updatedBy?: string | null;
         };
         Update: {
+          approvedBy?: string | null;
           baseRevision?: number;
+          changeRequestId?: string | null;
           changes?: NonNullable<Json>;
           companyId?: string;
           createdAt?: string;
@@ -44370,6 +44713,48 @@ export type Database = {
           updatedBy?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "methodRevision_approvedBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodRevision_approvedBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodRevision_approvedBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodRevision_approvedBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodRevision_approvedBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "methodRevision_changeRequest_fkey";
+            columns: ["changeRequestId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "methodChangeRequest";
+            referencedColumns: ["id", "companyId"];
+          },
           {
             foreignKeyName: "methodRevision_companyId_fkey";
             columns: ["companyId"];
@@ -118066,7 +118451,8 @@ export type Database = {
         | "changeOrder"
         | "projectChangeRequest"
         | "purchaseOrderForceDelete"
-        | "documentForceDelete";
+        | "documentForceDelete"
+        | "methodChangeRequest";
       approvalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
       assemblyInstructionStatus: "Draft" | "Published" | "Archived";
       assemblyStepStatus: "Todo" | "Review" | "Done";
@@ -118629,6 +119015,12 @@ export type Database = {
       materialRequestStatus: "Open" | "Resolved";
       memoDirection: "Credit" | "Debit";
       memoStatus: "Draft" | "Posted" | "Voided";
+      methodChangeRequestStatus:
+        | "Open"
+        | "Returned"
+        | "Approved"
+        | "Rejected"
+        | "Withdrawn";
       methodOperationOrder: "After Previous" | "With Previous";
       methodRevisionSource:
         | "Editor"
@@ -118636,7 +119028,8 @@ export type Database = {
         | "Sync"
         | "Copy"
         | "Upgrade"
-        | "Change Notice";
+        | "Change Notice"
+        | "Approval";
       methodType: "Purchase to Order" | "Pull from Inventory" | "Make to Order";
       modelProcessingStatus:
         | "Idle"

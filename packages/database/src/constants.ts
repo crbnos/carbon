@@ -49,7 +49,8 @@ export const Constants = {
         "changeOrder",
         "projectChangeRequest",
         "purchaseOrderForceDelete",
-        "documentForceDelete"
+        "documentForceDelete",
+        "methodChangeRequest"
       ],
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],
@@ -657,6 +658,13 @@ export const Constants = {
       materialRequestStatus: ["Open", "Resolved"],
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
+      methodChangeRequestStatus: [
+        "Open",
+        "Returned",
+        "Approved",
+        "Rejected",
+        "Withdrawn"
+      ],
       methodOperationOrder: ["After Previous", "With Previous"],
       methodRevisionSource: [
         "Editor",
@@ -664,7 +672,8 @@ export const Constants = {
         "Sync",
         "Copy",
         "Upgrade",
-        "Change Notice"
+        "Change Notice",
+        "Approval"
       ],
       methodType: ["Purchase to Order", "Pull from Inventory", "Make to Order"],
       modelProcessingStatus: [

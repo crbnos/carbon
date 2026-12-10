@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261209201456",
+  "schemaVersion": "20261210200904",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-09T20:18:16.359Z",
+  "exportedAt": "2026-12-10T20:14:15.776Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -319,24 +319,6 @@
         "decisionSignaturePath",
         "hasPriorVersion",
         "approverId"
-      ]
-    },
-    {
-      "name": "approvalRule",
-      "rows": 0,
-      "columns": [
-        "id",
-        "documentType",
-        "enabled",
-        "approverGroupIds",
-        "defaultApproverId",
-        "lowerBoundAmount",
-        "escalationDays",
-        "companyId",
-        "createdBy",
-        "createdAt",
-        "updatedBy",
-        "updatedAt"
       ]
     },
     {
@@ -2673,6 +2655,25 @@
         "createdAt",
         "updatedBy",
         "updatedAt"
+      ]
+    },
+    {
+      "name": "approvalRule",
+      "rows": 0,
+      "columns": [
+        "id",
+        "documentType",
+        "enabled",
+        "approverGroupIds",
+        "defaultApproverId",
+        "lowerBoundAmount",
+        "escalationDays",
+        "companyId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "itemId"
       ]
     },
     {
@@ -6034,6 +6035,31 @@
       ]
     },
     {
+      "name": "methodChangeRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "readableId",
+        "itemId",
+        "makeMethodId",
+        "jobMakeMethodId",
+        "baseRevision",
+        "changes",
+        "message",
+        "status",
+        "conflicts",
+        "submittedAt",
+        "decidedBy",
+        "decidedAt",
+        "decisionNotes",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "methodCorrectionTrigger",
       "rows": 0,
       "columns": [
@@ -7440,7 +7466,9 @@
         "createdBy",
         "createdAt",
         "updatedBy",
-        "updatedAt"
+        "updatedAt",
+        "changeRequestId",
+        "approvedBy"
       ]
     },
     {
