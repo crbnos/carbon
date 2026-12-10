@@ -243,7 +243,7 @@ function RowShell({
         }
       }
       className={cn(
-        "rounded-lg border border-border bg-card",
+        "@container rounded-lg border border-border bg-card",
         sortable?.isDragging && "relative z-10 opacity-80 shadow-md",
         refusals?.length && "border-red-500/40",
         className
@@ -291,8 +291,8 @@ function RowShell({
             )}
           </span>
         </button>
-        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-          <MarkBadge mark={row.mark} />
+        <MarkBadge mark={row.mark} />
+        <span className="flex shrink-0 items-center justify-end gap-1">
           {badges}
         </span>
         <DropdownMenu>
@@ -399,11 +399,14 @@ function OperationRow({
       subtitle={row.operationType as string}
       badges={
         <>
-          {times.map(([time, unit]) => (
-            <Badge key={time} variant="secondary">
-              {String(row[time])} {String(row[unit] ?? "")}
-            </Badge>
-          ))}
+          {/* The title keeps the room on a narrow pane; the fields repeat the times. */}
+          <span className="hidden gap-1 @lg:flex">
+            {times.map(([time, unit]) => (
+              <Badge key={time} variant="secondary">
+                {String(row[time])} {String(row[unit] ?? "")}
+              </Badge>
+            ))}
+          </span>
           {operation.steps.length > 0 && (
             <Badge variant="secondary">
               <LuListChecks className="mr-1 size-3" />

@@ -117,9 +117,9 @@ function MethodEditorCard({
 
   return (
     <>
-      <Card>
-        <HStack className="justify-between">
-          <CardHeader className="max-md:min-w-0">
+      <Card className="@container">
+        <HStack className="flex-wrap justify-between gap-y-0">
+          <CardHeader className="min-w-48 flex-1">
             <CardTitle>{title}</CardTitle>
             <CardDescription>
               {count > 0 ? (
@@ -137,7 +137,7 @@ function MethodEditorCard({
             </CardDescription>
           </CardHeader>
           <CardAction>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <IconButton
                 aria-label={t`Undo`}
                 variant="secondary"
@@ -151,9 +151,12 @@ function MethodEditorCard({
                 variant="secondary"
                 leftIcon={<LuPlus />}
                 isDisabled={isDisabled}
+                aria-label={t`Add Operation`}
                 onClick={() => setAdding({ entity: "operation" })}
               >
-                <Trans>Add Operation</Trans>
+                <span className="@max-md:sr-only">
+                  <Trans>Add Operation</Trans>
+                </span>
               </Button>
               <Button
                 isDisabled={isDisabled || count === 0}
