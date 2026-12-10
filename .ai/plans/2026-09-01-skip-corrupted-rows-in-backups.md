@@ -98,7 +98,7 @@ Parallelizable: {1, 3} then {2, 4, 5} then {6, 7} then 8 → 9. Task 10 any time
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-skip-corrupted-data-in-backups && pnpm --filter @carbon/jobs typecheck
+cd <repo> && pnpm --filter @carbon/jobs typecheck
 # Expected: exit 0, no errors
 pnpm --filter @carbon/jobs test -- src/inngest/functions/tasks/company-backup.closure.test.ts src/backups
 # Expected: all existing tests pass
@@ -383,7 +383,7 @@ pnpm --filter erp typecheck
 ```bash
 pnpm --filter erp typecheck
 # Expected: exit 0
-cd /Users/aashu/work/carbon/carbon-feat-skip-corrupted-data-in-backups && pnpm lingui:extract
+cd <repo> && pnpm lingui:extract
 # Expected: exits 0; `git diff --stat packages/locale/locales/en/erp.po` shows the new msgids added
 ```
 

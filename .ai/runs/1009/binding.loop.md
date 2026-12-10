@@ -23,7 +23,7 @@ acceptance:
 https://github.com/crbnos/carbon/issues/1009
 
 ## Task Brief
-Full details at: /home/openclaw/.openclaw/workspace/tasks/1009.md
+Full details at: <agent workspace>/tasks/1009.md
 
 ## Relevant Paths
 - **Existing single-invite route:** `apps/erp/app/routes/x+/users+/employees.new.tsx` — model after this

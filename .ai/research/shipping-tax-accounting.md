@@ -2,7 +2,7 @@
 
 **Research date:** 2026-07-17
 **Scope:** US GAAP primary, IFRS deltas noted. Manufacturing ERP context, B2B + DTC/FBA.
-**Repo state assessed:** `/home/openclaw/carbon` @ `master`
+**Repo state assessed:** `<repo>` @ `master`
 **Task:** `tasks/accounting-research-shipping-tax.md`
 
 ---

@@ -2,7 +2,7 @@
 
 **Spec / source:** `.ai/specs/2026-07-31-workflows-run-history.md`
 **Research:** `.ai/research/2026-07-31-workflows-run-history.md`
-**Phase brief:** `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-9-run-history.md`
+**Phase brief:** `<local plans>/automations-engine/phases/phase-9-run-history.md`
 **Branch:** `feat/automation`
 
 Read before starting: `AGENTS.md`, `packages/jobs/AGENTS.md`,

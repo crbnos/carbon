@@ -3,7 +3,7 @@
 > Status: draft
 > Author: aashu
 > Date: 2026-07-31
-> Phase brief: `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-9-run-history.md`
+> Phase brief: `<local plans>/automations-engine/phases/phase-9-run-history.md`
 > Research: `.ai/research/2026-07-31-workflows-run-history.md` (2112 lines; Zapier, n8n, Make,
 > Temporal, Step Functions, Airflow, Inngest, Trigger.dev, Sentry, Rails, Elastic APM,
 > OpenTelemetry, OWASP, Stripe, OMB M-21-31)

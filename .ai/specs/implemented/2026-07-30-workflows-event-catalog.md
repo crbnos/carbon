@@ -3,13 +3,13 @@
 > Status: draft
 > Author: aashu
 > Date: 2026-07-30
-> Phase doc: `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-2-event-catalog.md`
-> PRD: `/Users/aashu/work/carbon/plans/automations-engine/prd.md`
-> Technical decisions: `/Users/aashu/work/carbon/plans/automations-engine/technical-decisions.md` (problem 2)
+> Phase doc: `<local plans>/automations-engine/phases/phase-2-event-catalog.md`
+> PRD: `<local plans>/automations-engine/prd.md`
+> Technical decisions: `<local plans>/automations-engine/technical-decisions.md` (problem 2)
 > Phase 1 spec: `.ai/specs/2026-07-30-workflows-foundation.md`
 > Research: N/A — no external precedent applies. This phase is entirely internal plumbing over
 > Carbon's own schema and service code; the product-level survey of how other ERPs ship automation
-> already lives in `/Users/aashu/work/carbon/plans/automations-engine/research/research.md` and is
+> already lives in `<local plans>/automations-engine/research/research.md` and is
 > cited by the PRD. Nothing here needed new domain research.
 
 ## TLDR

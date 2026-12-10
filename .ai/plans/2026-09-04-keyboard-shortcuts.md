@@ -1,7 +1,7 @@
 # Keyboard Shortcuts — implementation plan (merged, executed)
 
 **Spec / source:** `.ai/specs/2026-09-04-keyboard-shortcuts.md`
-**Branch:** `fix/mes-ui-imp` (worktree `/Users/aashu/work/carbon/carbon-fix-mes-ui-imp`)
+**Branch:** `fix/mes-ui-imp` (worktree `<repo>`)
 **Supersedes:** `2026-09-04-mes-assembly-step-shortcuts.md` + `2026-09-04-button-shortcut-prop.md`
 (merged on user request; both fully executed — this file is the consolidated record).
 

@@ -6,9 +6,9 @@ Carry list: `.ai/runs/2026-10-21-port-carry-list.md`.
 
 ## Where and what
 
-- Work ONLY in `/Users/barbinbrad/conductor/workspaces/carbon/kelowna-port` (branch
-  `projects-port-main`). NEVER touch `/Users/barbinbrad/conductor/workspaces/carbon/kelowna`
-  (another session works there).
+- Work ONLY in `<repo>` (branch
+  `projects-port-main`). NEVER touch the `projects-wbs-research-spec`
+  worktree (another session works there).
 - SHAs: MB (merge-base) `23bd5d6e0b`, FREEZE (the branch) `50c4309a9c`, MAIN `0a1bd961b2`.
 - What the branch did to any file: `git diff 23bd5d6e0b 50c4309a9c -- <path>`; the branch
   version: `git show 50c4309a9c:<path>`. What main did: `git diff 23bd5d6e0b 0a1bd961b2 -- <path>`.

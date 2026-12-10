@@ -3,7 +3,7 @@
 > Status: draft
 > Author: aashu
 > Date: 2026-07-31
-> Phase brief: `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-8-node-configuration.md`
+> Phase brief: `<local plans>/automations-engine/phases/phase-8-node-configuration.md`
 > Research: `.ai/research/2026-07-31-workflows-node-configuration.md` (729 lines, 125 cited sources)
 > Predecessor: `.ai/specs/2026-07-31-workflows-builder-canvas.md` (phase 7)
 

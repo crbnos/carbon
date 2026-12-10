@@ -50,7 +50,7 @@
 
 ### 1. The model
 
-1. Keep the generator outside the repo: `/Users/aashu/work/carbon/plans/quad-model/quad.py`.
+1. Keep the generator outside the repo: `<local plans>/quad-model/quad.py`.
 2. Rename the STEP product names to the BOM `readableId`s in §3 (for example `AFR-100 Airframe`). Every leaf name stays unique.
 3. Bake the STEP through a locally built `apps/assembler` (`POST /v1/convert`, `linearDeflection 0.5`, `angularDeflection 0.3`).
 4. Commit only `assets/defense_uas/models/isr4-quad.glb` and `isr4-quad.graph.json`.

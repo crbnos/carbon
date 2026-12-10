@@ -134,7 +134,7 @@ An existing seed read by `attributes->>Job`: `fetchJobScopedLineage` (IS:10508-1
 
 ## Part B: precedents
 
-All paths are relative to `/Users/aashu/conductor/workspaces/carbon/bordeaux-v1/`. Every row below was read in this session.
+All paths are relative to `<repo>/`. Every row below was read in this session.
 
 ## 1. PDF
 

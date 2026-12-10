@@ -1,7 +1,7 @@
 # Fitting rental agreements into the demo dataset engine
 
 Read-only research, 2026-11-10. Paths are relative to the worktree root
-`/Users/aashu/work/carbon/carbon/.claude/worktrees/fix-rental-contacts-demo-data`.
+`<repo>/.claude/worktrees/fix-rental-contacts-demo-data`.
 `DS` = `packages/database/src/datasets`. Every claim cites the file:line I read.
 Lines marked "(inference)" are my own reasoning and I did not verify them by running anything.
 

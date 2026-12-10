@@ -1,7 +1,7 @@
 # Specific error toasts — implementation plan
 
 **Spec / source:** `.ai/specs/2026-10-29-specific-error-toasts.md`
-**Branch:** `feat/specific-error-toasts` (worktree `/Users/aashu/work/carbon/carbon-feat-specific-error-toasts`)
+**Branch:** `feat/specific-error-toasts` (worktree `<repo>`)
 
 Run every command from the worktree root. Never commit: the user commits by hand after review.
 Before each typecheck or test run, check free memory. Run one heavy command at a time.

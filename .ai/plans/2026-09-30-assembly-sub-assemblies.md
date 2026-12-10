@@ -2,8 +2,8 @@
 
 **Spec / source:** `.ai/specs/2026-09-30-assembly-sub-assemblies.md`
 **Research:** `.ai/research/2026-09-30-assembly-sub-assemblies-code.md` (line refs used below)
-**Branch:** `feat/sub-assemblies` (worktree `/Users/aashu/work/carbon/carbon-feat-sub-assemblies`)
-**Prototype (look + flow):** `/Users/aashu/work/carbon/plans/sub-assemblies/prototype.html`
+**Branch:** `feat/sub-assemblies` (worktree `<repo>`)
+**Prototype (look + flow):** `<local plans>/sub-assemblies/prototype.html`
 
 Rules for the executor: run everything from the worktree root; `pnpm` only; never commit
 (the user commits); every user-facing string through Lingui (`useLingui().t` / `<Trans>`);

@@ -3,7 +3,7 @@
 **Spec:** .ai/specs/2026-10-22-service-jobs-and-returns.md
 **Research:** .ai/research/2026-10-22-service-rma-postings.md, .ai/research/serial-service-cost-treatment.md
 **Closest sibling:** the maintenance dispatch (`x+/maintenance+/`, `apps/erp/app/modules/resources/ui/Maintenance/`, MES `dispatch.*`). The dispatch grid copies the People board (`x+/priority+/people.tsx`).
-**Branch:** projects-port-main, worktree `/Users/barbinbrad/conductor/workspaces/carbon/kelowna-port` (PR #2003). Brad moved all sessions here on 2026-10-23. Other sessions share this worktree: stage files by name only, and announce any stash, merge, rebase or reset first.
+**Branch:** projects-port-main, worktree `<repo>` (PR #2003). Brad moved all sessions here on 2026-10-23. Other sessions share this worktree: stage files by name only, and announce any stash, merge, rebase or reset first.
 **Precedent commit:** `6335d69cf7` (on the frozen `projects-wbs-research-spec`, still reachable). Phase 0 deletes files that phase 1 copies. On the port, read the port copy BEFORE phase 0 deletes it, or read it with `git show 62fe17b63f:<port path>` (the port commit before any deletion). Use the port paths in the table below.
 
 ## The port's architecture (read first — this overrides the paths in the tasks)

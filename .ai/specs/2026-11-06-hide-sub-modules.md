@@ -2,7 +2,7 @@
 
 **Status:** Approved
 **Branch:** `feat/hide-sub-modules`
-**Mockup:** Option B in `/Users/aashu/conductor/workspaces/carbon/moscow/.context/hide-submodules/hide-submodules-mockup.html`
+**Mockup:** Option B in `<repo>/.context/hide-submodules/hide-submodules-mockup.html`
 
 ## TL;DR
 

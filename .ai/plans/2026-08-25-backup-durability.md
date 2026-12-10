@@ -1317,7 +1317,7 @@ grep -c "carbon.json.gz" packages/jobs/src/backups/AGENTS.md
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 grep -rn "formatBackupExpiry\|Expires " apps/erp/app/modules/settings apps/erp/app/routes/x+/settings+/backups.tsx
 # Expected: no output
 pnpm exec turbo run typecheck --filter=erp
@@ -1357,7 +1357,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 grep -rn "backupMaintenance\|BACKUP_RETENTION_DAYS\|BACKUP_MAX_AGE_DAYS" --include=*.ts --include=*.tsx apps packages
 # Expected: no output
 pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=erp --filter=@carbon/utils
@@ -1388,7 +1388,7 @@ imports one of the constants — **STOP and report; do not improvise a replaceme
 
 1. Rename the file, preserving history:
    ```bash
-   cd /Users/aashu/work/carbon/carbon
+   cd <repo>
    git mv packages/jobs/manifests/2026-08-25.json packages/jobs/manifests/schema.json
    ```
    The contents are already exactly what the new baseline needs — a
@@ -1456,7 +1456,7 @@ imports one of the constants — **STOP and report; do not improvise a replaceme
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 ls packages/jobs/manifests/
 # Expected: exactly two entries — README.md and schema.json
 node -e "const m=require('./packages/jobs/manifests/schema.json'); console.log(m.tables.length, m.tables.every(t=>t.rows===0))"
@@ -1717,7 +1717,7 @@ node -e "const m=require('./packages/jobs/manifests/schema.json'); console.log(m
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 grep -n "write\|vintage\|VINTAGE\|existsSync\|readFileSync\|today(" packages/jobs/src/scripts/check-backups.ts
 # Expected: no output (readdirSync stays, but `readFileSync` and `existsSync` must be gone)
 pnpm exec turbo run typecheck --filter=@carbon/jobs
@@ -1773,7 +1773,7 @@ changed.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 sh -n .husky/pre-commit
 # Expected: no output (valid shell syntax)
 grep -n '\-\-stage' .husky/pre-commit
@@ -1847,7 +1847,7 @@ grep -n '\-\-stage' .husky/pre-commit
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 grep -rn "vintage\|--write\|BACKUP_RETENTION_DAYS\|BACKUP_MAX_AGE_DAYS\|backup-maintenance\|expiry date" packages/jobs/src/backups/AGENTS.md packages/jobs/AGENTS.md AGENTS.md .ai/docs/backup-durability-simple.md .ai/docs/backup-durability-eli5.html
 # Expected: no output
 ```
@@ -1870,7 +1870,7 @@ as part of this change.
 
 1. **Happy path.** With the database migrated and nothing staged:
    ```bash
-   cd /Users/aashu/work/carbon/carbon && pnpm db:check:backups
+   cd <repo> && pnpm db:check:backups
    ```
    Expect the fetched-URL line and `✓ … restorable`, exit 0, and
    `git status --porcelain packages/jobs/manifests/schema.json` still empty.
@@ -1963,7 +1963,7 @@ list row; the surrounding rendering is unchanged and covered by the erp typechec
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon
+cd <repo>
 pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=erp --filter=@carbon/utils
 pnpm test
 pnpm exec biome check --diagnostic-level=error packages/jobs/src/scripts/check-backups.ts packages/jobs/src/inngest/functions/tasks/company-backup.ts packages/jobs/src/inngest/functions/tasks/company-export.ts

@@ -3,11 +3,11 @@
 > Status: draft
 > Author: aashu
 > Date: 2026-07-30
-> Phase doc: `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-1-foundation.md`
-> PRD: `/Users/aashu/work/carbon/plans/automations-engine/prd.md`
-> Technical decisions: `/Users/aashu/work/carbon/plans/automations-engine/technical-decisions.md`
-> Research: `/Users/aashu/work/carbon/plans/automations-engine/research/` (`research.md`, `01-current-architecture.md`, `02-what-we-need-to-build.md`, `04-brainstorm-open-items.md`)
-> Siblings: phases 2-9 in `/Users/aashu/work/carbon/plans/automations-engine/phases/`
+> Phase doc: `<local plans>/automations-engine/phases/phase-1-foundation.md`
+> PRD: `<local plans>/automations-engine/prd.md`
+> Technical decisions: `<local plans>/automations-engine/technical-decisions.md`
+> Research: `<local plans>/automations-engine/research/` (`research.md`, `01-current-architecture.md`, `02-what-we-need-to-build.md`, `04-brainstorm-open-items.md`)
+> Siblings: phases 2-9 in `<local plans>/automations-engine/phases/`
 
 ## TLDR
 

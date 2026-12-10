@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-28
 **Host:** `https://demo-api.ramp.com` (sandbox)
-**Client id:** `ramp_id_nzJ0…` (sandbox; secret held in shell env only, never committed)
+**Client id:** a sandbox app's (id and secret held in shell env only, never committed)
 
 ## Summary — BLOCKED on scope grants
 

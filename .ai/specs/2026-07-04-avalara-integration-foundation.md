@@ -1,7 +1,7 @@
 # Avalara Integration Foundation
 
 > Status: in-progress
-> Author: Claude Code (directed by Brad, brad@carbonos.dev)
+> Author: Claude Code (directed by Brad)
 > Date: 2026-07-04
 > Tracking issue: crbnos/carbon#1061
 

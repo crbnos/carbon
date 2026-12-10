@@ -1,7 +1,7 @@
 # Gapless Numbering & Legal Series
 
 > Status: in-progress
-> Author: Claude (Phase 0 Spec C), for brad@carbonos.dev
+> Author: Claude (Phase 0 Spec C), for Brad
 > Date: 2026-07-04
 > Tracking issue: [crbnos/carbon#1038](https://github.com/crbnos/carbon/issues/1038)
 > Program: `.ai/specs/2026-07-03-public-company-readiness.md` finding **SD-2**; roadmap `.ai/plans/2026-07-03-public-company-readiness-roadmap.md` Phase 0 Spec C

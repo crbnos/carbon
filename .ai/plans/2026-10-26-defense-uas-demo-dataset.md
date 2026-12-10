@@ -1,7 +1,7 @@
 # Defense UAS demo dataset — implementation plan
 
 **Spec / source:** `.ai/specs/2026-10-26-defense-uas-demo-dataset.md`
-**Branch:** `feat/defense-uas-dataset` (in the user's checkout `/Users/aashu/work/carbon/carbon`, never a worktree)
+**Branch:** `feat/defense-uas-dataset` (in the user's checkout `<repo>`, never a worktree)
 **Mode:** autonomous. Never run `git commit`: the user's standing rule forbids it without permission.
 
 ## Progress
@@ -39,12 +39,12 @@
 **Files:** none
 
 **Steps:**
-1. Run `git -C /Users/aashu/work/carbon/carbon status --short`. If it lists files, STOP the branch step and report them.
-2. Run `git -C /Users/aashu/work/carbon/carbon switch -c feat/defense-uas-dataset`.
+1. Run `git -C <repo> status --short`. If it lists files, STOP the branch step and report them.
+2. Run `git -C <repo> switch -c feat/defense-uas-dataset`.
 
 **Verify:**
 ```bash
-git -C /Users/aashu/work/carbon/carbon branch --show-current
+git -C <repo> branch --show-current
 # Expected: feat/defense-uas-dataset
 ```
 
@@ -96,9 +96,9 @@ git -C /Users/aashu/work/carbon/carbon branch --show-current
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm --filter @carbon/database exec vitest run src/datasets/validate-seed-extensions.test.ts
+cd <repo> && pnpm --filter @carbon/database exec vitest run src/datasets/validate-seed-extensions.test.ts
 # Expected: 3 passed
-cd /Users/aashu/work/carbon/carbon && pnpm exec turbo run typecheck --filter=@carbon/database --concurrency=1
+cd <repo> && pnpm exec turbo run typecheck --filter=@carbon/database --concurrency=1
 # Expected: 1 successful task
 ```
 
@@ -110,7 +110,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec turbo run typecheck --filter=@ca
 
 **Depends on:** none
 **Files (outside the repo):**
-- Modify: `/Users/aashu/work/carbon/plans/quad-model/quad.py`
+- Modify: `<local plans>/quad-model/quad.py`
 
 **Steps:**
 1. Make the top-level `sub()` names equal the BOM items in the spec §3: `AFR-100 Airframe`, `ARM-200 Arm Set`, `PRP-300 Propulsion Set`, `AVN-500 Avionics Bay`, `BAT-700 Power System`, `COM-800 Comms & Navigation`, `PLD-900 EO/IR Gimbal`, `LDG-950 Landing Gear`, `VNS-850 GPS-Denied Navigation Kit`, `LGT-700 Lighting & Safety`, `TRC-100 Identification & Data`. Rename the root to `ISR4-AV ISR-4 Air Vehicle`.
@@ -119,7 +119,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec turbo run typecheck --filter=@ca
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/plans/quad-model && .venv/bin/python quad.py 2>&1 | grep "leaf parts"
+cd <local plans>/quad-model && .venv/bin/python quad.py 2>&1 | grep "leaf parts"
 # Expected: leaf parts 139
 ```
 
@@ -131,13 +131,13 @@ cd /Users/aashu/work/carbon/plans/quad-model && .venv/bin/python quad.py 2>&1 | 
 
 **Depends on:** 3
 **Files:**
-- Create (outside the repo): `/Users/aashu/work/carbon/plans/quad-model/bake.py` — copy of `plans/satellite-model/bake.py` with `WORKTREE = "/Users/aashu/work/carbon/carbon"` and `HERE` pointing at `quad-model`
+- Create (outside the repo): `<local plans>/quad-model/bake.py` — copy of `plans/satellite-model/bake.py` with `WORKTREE = "<repo>"` and `HERE` pointing at `quad-model`
 - Create: `packages/database/src/datasets/assets/defense_uas/models/isr4-quad.glb`
 - Create: `packages/database/src/datasets/assets/defense_uas/models/isr4-quad.graph.json`
 
 **Steps:**
 1. 🛑 Check memory first. Then run `brew install opencascade`.
-2. Run `cargo build --release -p assembler` in `/Users/aashu/work/carbon/carbon` (binary at `target/release/assembler`).
+2. Run `cargo build --release -p assembler` in `<repo>` (binary at `target/release/assembler`).
 3. Confirm Redis answers on `localhost:6379` (`redis-cli ping`). If not, STOP and re-decide with the resolution ladder.
 4. Run `.venv/bin/python bake.py isr4-quad 0.5 0.3`.
 5. If the GLB is over 3.5 MB, re-run with `1.0 0.5`.
@@ -146,7 +146,7 @@ cd /Users/aashu/work/carbon/plans/quad-model && .venv/bin/python quad.py 2>&1 | 
 
 **Verify:**
 ```bash
-ls -la /Users/aashu/work/carbon/carbon/packages/database/src/datasets/assets/defense_uas/models/
+ls -la <repo>/packages/database/src/datasets/assets/defense_uas/models/
 # Expected: isr4-quad.glb (≤ 3,670,016 bytes) and isr4-quad.graph.json
 ```
 Then count graph leaves with a one-line Node script. Expected: 139.
@@ -174,7 +174,7 @@ If the build fails because of a missing native library, re-decide with the resol
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec turbo run typecheck --filter=@carbon/database --concurrency=1
+cd <repo> && pnpm exec turbo run typecheck --filter=@carbon/database --concurrency=1
 # Expected: 1 successful task
 ```
 
@@ -196,7 +196,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec turbo run typecheck --filter=@ca
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/routes/onboarding+/industry.tsx
+cd <repo> && pnpm exec biome check apps/erp/app/routes/onboarding+/industry.tsx
 # Expected: no errors
 ```
 
@@ -217,7 +217,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/routes/
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && CARBON_SKIP_DATASET_CHECK= pnpm db:check:datasets -- --dataset defense 2>&1 | tail -30
+cd <repo> && CARBON_SKIP_DATASET_CHECK= pnpm db:check:datasets -- --dataset defense 2>&1 | tail -30
 # Expected: no "foundation", "items" or "assembly" violations (later slices may still report)
 ```
 
@@ -237,7 +237,7 @@ cd /Users/aashu/work/carbon/carbon && CARBON_SKIP_DATASET_CHECK= pnpm db:check:d
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm db:check:datasets -- --dataset defense 2>&1 | tail -30
+cd <repo> && pnpm db:check:datasets -- --dataset defense 2>&1 | tail -30
 # Expected: no inventory, sales or purchasing violations
 ```
 
@@ -269,7 +269,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm db:check:datasets -- --dataset defens
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm db:check:datasets -- --dataset defense 2>&1 | tail -15
+cd <repo> && pnpm db:check:datasets -- --dataset defense 2>&1 | tail -15
 # Expected: the validator passes for "defense"
 ```
 
@@ -286,7 +286,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm db:check:datasets -- --dataset defens
 
 **Verify:**
 ```bash
-ls /Users/aashu/work/carbon/carbon/packages/database/src/datasets/assets/defense_uas/*.svg | wc -l
+ls <repo>/packages/database/src/datasets/assets/defense_uas/*.svg | wc -l
 # Expected: ≥ 30
 ```
 

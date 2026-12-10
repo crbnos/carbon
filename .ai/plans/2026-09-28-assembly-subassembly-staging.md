@@ -2,7 +2,7 @@
 
 **Spec / source:** `.ai/specs/2026-09-28-assembly-subassembly-staging.md`
 **Research:** `.ai/research/2026-09-28-assembly-subassembly-staging.md`
-**Branch:** `feat/asembly-view-isolation` (worktree `/Users/aashu/work/carbon/carbon-feat-asembly-view-isolation`)
+**Branch:** `feat/asembly-view-isolation` (worktree `<repo>`)
 
 Rules for the executor:
 

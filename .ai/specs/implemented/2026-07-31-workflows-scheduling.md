@@ -2,7 +2,7 @@
 
 Status: **Implemented** (2026-07-31)
 Date: 2026-07-31
-Phase document: `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-6-scheduling.md`
+Phase document: `<local plans>/automations-engine/phases/phase-6-scheduling.md`
 Research: `.ai/research/2026-07-31-phase6-scheduling.md`, `.ai/research/2026-07-31-phase6-inngest-verification.md`
 Prior phases: `.ai/specs/2026-07-30-workflows-foundation.md` (schema, validator, `scheduleSchema`),
 `.ai/specs/2026-07-30-workflows-matcher.md` (run creation, loop guards),

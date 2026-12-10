@@ -1,7 +1,7 @@
 # Rental agreement seed shape — research for a demo-dataset seed spec
 
 Date: 2026-11-10. Read-only research. Every claim cites `file:line` (paths relative to the
-worktree root `/Users/aashu/work/carbon/carbon/.claude/worktrees/fix-rental-contacts-demo-data`).
+worktree root `<repo>/.claude/worktrees/fix-rental-contacts-demo-data`).
 "Not verified" marks anything inferred rather than read.
 
 Abbreviations: `M/` = `packages/database/supabase/migrations/`, `SS` =

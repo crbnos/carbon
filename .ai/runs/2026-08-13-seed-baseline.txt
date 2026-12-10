@@ -1,9 +1,9 @@
 
-> carbon@ db:seed:dev /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+> carbon@ db:seed:dev <repo>
 > pnpm --filter @carbon/database db:seed:dev -- -- --email test@carbon.ms
 
 
-> @carbon/database@0.0.0 db:seed:dev /Users/aashu/work/carbon/carbon-feat-onboarding-templates/packages/database
+> @carbon/database@0.0.0 db:seed:dev <repo>/packages/database
 > tsx src/seed-dev.ts -- -- --email test@carbon.ms
 
 

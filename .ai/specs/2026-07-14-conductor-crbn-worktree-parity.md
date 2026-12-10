@@ -46,17 +46,17 @@ even though the physical path differs.**
 `git worktree list` (abridged):
 
 ```
-/Users/barbinbrad/Code/carbon                            [main]        slug: carbon
-/Users/barbinbrad/conductor/workspaces/carbon/moscow     [featuser-select]
-/Users/barbinbrad/conductor/workspaces/carbon/macau      [fixquote-markup-aggressiveness]
+~/Code/carbon                                [main]        slug: carbon
+~/conductor/workspaces/carbon/moscow     [featuser-select]
+~/conductor/workspaces/carbon/macau      [fixquote-markup-aggressiveness]
 ```
 
 `~/.carbon/dev-ports.json` (the slot registry, keyed by slug):
 
 ```
-slug=carbon  -> /Users/barbinbrad/conductor/workspaces/carbon/moscow   PORT_ERP=54943
-slug=macau   -> /Users/barbinbrad/conductor/workspaces/carbon/macau    PORT_ERP=57199
-slug=carbon-feat-service -> /Users/barbinbrad/Code/carbon-feat-service  (native crbn worktree)
+slug=carbon  -> ~/conductor/workspaces/carbon/moscow   PORT_ERP=54943
+slug=macau   -> ~/conductor/workspaces/carbon/macau    PORT_ERP=57199
+slug=carbon-feat-service -> ~/Code/carbon-feat-service  (native crbn worktree)
 ```
 
 - `~/Code/carbon/.carbon-worktree` = `carbon` (main checkout's slug).

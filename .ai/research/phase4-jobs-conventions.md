@@ -2,7 +2,7 @@
 
 Research report. Everything below is quoted from committed code on `feat/automation`
 (HEAD `f94dce158`). Paths are repo-relative to
-`/Users/aashu/work/carbon/carbon-feat-automation`.
+`<repo>`.
 
 ---
 

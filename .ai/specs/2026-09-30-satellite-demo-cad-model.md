@@ -31,7 +31,7 @@ It becomes the demo for the sub-assemblies feature on this branch.
 A CadQuery (Python) script builds the satellite as a STEP assembly with XCAF colours and
 product names, then it is baked through a locally built `apps/assembler` `POST /v1/convert`
 into `aerospace_satellite/models/smallsat.glb` + `smallsat.graph.json`. The script and bake
-helper live **outside the repo** (`/Users/aashu/work/carbon/plans/satellite-model/`); only the
+helper live **outside the repo** (`<local plans>/satellite-model/`); only the
 two baked artifacts are committed.
 
 Frame: Z up, bus 600 × 600 × 800 mm, launch adapter ring at −Z, two 3-panel solar wings

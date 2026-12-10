@@ -1,7 +1,7 @@
 # Workflows — Run History and Observability: Research
 
 > Date: 2026-07-31
-> For: phase 9 of the workflows programme (`/Users/aashu/work/carbon/plans/automations-engine/phases/phase-9-run-history.md`)
+> For: phase 9 of the workflows programme (`<local plans>/automations-engine/phases/phase-9-run-history.md`)
 > Sources: Zapier, n8n, Make.com, Temporal, AWS Step Functions, Apache Airflow, Inngest,
 > Trigger.dev, Sentry, Datadog, Elastic APM, Rails, OpenTelemetry, OWASP, Stripe, OMB M-21-31.
 > Every claim below is cited with a URL in the per-product sections that follow.

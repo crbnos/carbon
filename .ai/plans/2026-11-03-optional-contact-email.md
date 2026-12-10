@@ -131,7 +131,7 @@ If a caller uses `.extend`, `.omit`, `.pick` or `.shape` on either validator, ST
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm --filter erp exec vitest run app/modules/purchasing/purchasing.models.test.ts
+cd <repo> && pnpm --filter erp exec vitest run app/modules/purchasing/purchasing.models.test.ts
 # Expected: all tests pass, including the 4 new supplierContactValidator tests
 ```
 
@@ -164,7 +164,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm --filter erp exec vitest run app/modu
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/purchasing/purchasing.service.ts apps/erp/app/modules/sales/sales.service.ts
+cd <repo> && pnpm exec biome check apps/erp/app/modules/purchasing/purchasing.service.ts apps/erp/app/modules/sales/sales.service.ts
 # Expected: no errors
 ```
 
@@ -213,7 +213,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/purchasing/purchasing.server.ts apps/erp/app/modules/purchasing/purchasing.service.ts
+cd <repo> && pnpm exec biome check apps/erp/app/modules/purchasing/purchasing.server.ts apps/erp/app/modules/purchasing/purchasing.service.ts
 # Expected: no errors
 ```
 
@@ -256,7 +256,7 @@ If `sendSalesOrderEmail` has no `{ success: false, message }` failure shape, STO
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/sales/sales.server.ts apps/erp/app/modules/shared/shared.service.ts
+cd <repo> && pnpm exec biome check apps/erp/app/modules/sales/sales.server.ts apps/erp/app/modules/shared/shared.service.ts
 # Expected: no errors
 ```
 
@@ -297,7 +297,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/invoicing/invoicing.server.ts apps/erp/app/modules/invoicing/invoicing.service.ts
+cd <repo> && pnpm exec biome check apps/erp/app/modules/invoicing/invoicing.server.ts apps/erp/app/modules/invoicing/invoicing.service.ts
 # Expected: no errors
 ```
 
@@ -345,7 +345,7 @@ Do not pass `warnIfNoEmail` or `onMissingEmailChange` into `CreatableCombobox`. 
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/components/Form/SupplierContact.tsx apps/erp/app/components/Form/CustomerContact.tsx apps/erp/app/modules/users/ui/Suppliers/CreateSupplierModal/CreateSupplierModal.tsx
+cd <repo> && pnpm exec biome check apps/erp/app/components/Form/SupplierContact.tsx apps/erp/app/components/Form/CustomerContact.tsx apps/erp/app/modules/users/ui/Suppliers/CreateSupplierModal/CreateSupplierModal.tsx
 # Expected: no errors
 ```
 
@@ -379,7 +379,7 @@ If a submit button already has an `isDisabled` prop, combine the conditions with
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderFinalizeModal.tsx apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderApprovalModal.tsx apps/erp/app/modules/purchasing/ui/SupplierQuote/SupplierQuoteSendModal.tsx apps/erp/app/modules/purchasing/ui/PurchasingRfq/FinalizeRFQModal.tsx
+cd <repo> && pnpm exec biome check apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderFinalizeModal.tsx apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderApprovalModal.tsx apps/erp/app/modules/purchasing/ui/SupplierQuote/SupplierQuoteSendModal.tsx apps/erp/app/modules/purchasing/ui/PurchasingRfq/FinalizeRFQModal.tsx
 # Expected: no errors
 ```
 
@@ -406,7 +406,7 @@ If `QuoteToOrderDrawer.tsx` has no single owner for both `notificationType` and 
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/sales/ui/Quotes/QuoteFinalizeModal.tsx apps/erp/app/modules/sales/ui/Quotes/QuoteToOrderDrawer.tsx apps/erp/app/modules/sales/ui/SalesOrder/SalesOrderHeader.tsx apps/erp/app/modules/invoicing/ui/SalesInvoice/SalesInvoicePostModal.tsx
+cd <repo> && pnpm exec biome check apps/erp/app/modules/sales/ui/Quotes/QuoteFinalizeModal.tsx apps/erp/app/modules/sales/ui/Quotes/QuoteToOrderDrawer.tsx apps/erp/app/modules/sales/ui/SalesOrder/SalesOrderHeader.tsx apps/erp/app/modules/invoicing/ui/SalesInvoice/SalesInvoicePostModal.tsx
 # Expected: no errors
 ```
 
@@ -447,7 +447,7 @@ cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && pnpm exec biome check apps/erp/app/modules/shared/imports.models.ts apps/erp/app/modules/shared/shared.service.ts
+cd <repo> && pnpm exec biome check apps/erp/app/modules/shared/imports.models.ts apps/erp/app/modules/shared/shared.service.ts
 # Expected: no errors
 ```
 
@@ -470,7 +470,7 @@ Do not name a customer, a person or a real part number in either file.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && grep -n "has no email address" docs/content/docs/reference/purchase-orders.mdx docs/content/docs/reference/suppliers-and-customers.mdx
+cd <repo> && grep -n "has no email address" docs/content/docs/reference/purchase-orders.mdx docs/content/docs/reference/suppliers-and-customers.mdx
 # Expected: one match in each file
 ```
 
@@ -492,7 +492,7 @@ If the extract changes more than about 10 unrelated `.po` entries, STOP and repo
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon && grep -rl "This contact has no email address." --include=*.po . | head
+cd <repo> && grep -rl "This contact has no email address." --include=*.po . | head
 # Expected: at least one .po file
 ```
 
@@ -507,11 +507,11 @@ cd /Users/aashu/work/carbon/carbon && grep -rl "This contact has no email addres
 **Steps:**
 1. Check free memory. Then run the ERP typecheck:
    ```bash
-   cd /Users/aashu/work/carbon/carbon && pnpm exec turbo run typecheck --filter=erp
+   cd <repo> && pnpm exec turbo run typecheck --filter=erp
    ```
 2. Run the ERP model tests:
    ```bash
-   cd /Users/aashu/work/carbon/carbon && pnpm --filter erp exec vitest run app/modules/purchasing app/modules/sales app/modules/invoicing
+   cd <repo> && pnpm --filter erp exec vitest run app/modules/purchasing app/modules/sales app/modules/invoicing
    ```
 3. Run Biome on every changed file: `pnpm exec biome check $(git diff --name-only -- '*.ts' '*.tsx')`.
 4. Ask the user before you open a browser. If they agree, use the `/auth` and `/test` skills with `AGENT_BROWSER_SESSION` set. Use one Chrome session only.

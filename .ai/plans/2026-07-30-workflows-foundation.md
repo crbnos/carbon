@@ -2,7 +2,7 @@
 
 **Spec / source:** `.ai/specs/2026-07-30-workflows-foundation.md` (approved 2026-07-30)
 **Branch:** `feat/automation`
-**Phase doc:** `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-1-foundation.md`
+**Phase doc:** `<local plans>/automations-engine/phases/phase-1-foundation.md`
 
 The spec contains the full SQL and the full TypeScript contract. Where a task says "copy from spec
 §X", copy the fenced code block in that section of the spec **verbatim** — the spec is the single

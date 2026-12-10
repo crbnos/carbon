@@ -2,8 +2,8 @@
 
 **Spec / source:** `.ai/specs/2026-09-30-demo-models-robotics-precision-motor.md`
 **Precedent:** `.ai/plans/2026-09-30-satellite-demo-cad-model.md` (done)
-**Branch:** `feat/sub-assemblies` (worktree `/Users/aashu/work/carbon/carbon-feat-sub-assemblies`)
-**Local tooling (uncommitted):** `/Users/aashu/work/carbon/plans/satellite-model/` (`$SM`)
+**Branch:** `feat/sub-assemblies` (worktree `<repo>`)
+**Local tooling (uncommitted):** `<local plans>/satellite-model/` (`$SM`)
 
 Rules: `pnpm` only; never commit; nothing from `$SM` goes into the repo.
 

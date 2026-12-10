@@ -3,7 +3,7 @@
 > Spec: `.ai/specs/2026-07-03-public-company-readiness.md` (the audit; findings referenced as MW-*/SD-*/GAP-*/CO-*)
 > Research: `.ai/research/public-company-compliance.md`
 > Status: active program tracker — check items off as workstreams land
-> Owner: brad@carbonos.dev
+> Owner: Brad
 
 ## Goal
 

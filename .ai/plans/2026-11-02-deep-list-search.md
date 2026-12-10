@@ -36,7 +36,7 @@
 
 ## Rules for every task
 
-- Work only in `/Users/aashu/work/carbon/carbon-feat-deep-list-search`. Never touch `/Users/aashu/work/carbon/carbon`.
+- Work only in the `feat/deep-list-search` worktree. Never touch the main checkout.
 - Run one heavy command at a time (typecheck, vitest, lingui, `db:migrate`). The machine is low on memory.
 - 🛑 Never rebuild or reset the database. If `pnpm db:migrate` fails, STOP and report.
 - 🛑 Never commit. The user commits.
@@ -51,7 +51,7 @@
 Tasks 1, 2 and 10 read the local stack's PostgREST with the service-role key. Paste this block first in each shell:
 
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 PORT_API=$(grep '^PORT_API=' .env.local | cut -d= -f2-)
 KEY=$(grep '^SUPABASE_SERVICE_ROLE_KEY=' .env.local | cut -d= -f2-)
 API="http://localhost:$PORT_API/rest/v1"
@@ -76,7 +76,7 @@ The URL shape is the one `localClient` builds in `apps/erp/test/database/fixture
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 test -f .env.local && echo env-ok
 test -d node_modules && echo deps-ok
 readlink apps/erp/node_modules/react-icons
@@ -800,7 +800,7 @@ How the services type the new field: they do not rely on the generated types. `w
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 pnpm run generate:types
 # Expected: "Database types refreshed in both output files."
 grep -c "purchaseOrderLinesToReceive" packages/database/src/types.ts
@@ -1049,7 +1049,7 @@ describe("matchingSearchLines", () => {
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 head -1 apps/erp/app/utils/search.ts apps/erp/app/utils/search.test.ts
 # Expected: "// SPDX-License-Identifier: AGPL-3.0-only" for both
 grep -rn "receivingSearch" apps/erp/app
@@ -1104,7 +1104,7 @@ The terms hold only letters and digits, so they never contain `%` or `_` and nee
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 grep -c 'withSearchLines(' apps/erp/app/modules/purchasing/purchasing.service.ts
 # Expected: 3
 grep -c '"searchText"' apps/erp/app/modules/purchasing/purchasing.service.ts
@@ -1142,7 +1142,7 @@ pnpm exec biome check apps/erp/app/modules/purchasing/purchasing.service.ts
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 grep -c 'withSearchLines(' apps/erp/app/modules/sales/sales.service.ts
 # Expected: 3
 grep -c '"searchText"' apps/erp/app/modules/sales/sales.service.ts
@@ -1176,7 +1176,7 @@ pnpm exec biome check apps/erp/app/modules/sales/sales.service.ts
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 grep -c 'withSearchLines(' apps/erp/app/modules/invoicing/invoicing.service.ts
 # Expected: 2
 grep -c '"searchText"' apps/erp/app/modules/invoicing/invoicing.service.ts
@@ -1311,7 +1311,7 @@ If `useMemo` or `ColumnPinningState` is not already imported in `Table.tsx`, STO
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 head -1 apps/erp/app/components/MatchingLines.tsx
 # Expected: // SPDX-License-Identifier: AGPL-3.0-only
 grep -n "effectiveColumnPinning" apps/erp/app/components/Table/Table.tsx
@@ -1378,7 +1378,7 @@ None of the 8 files declares `search`, `params`, `terms`, `canExpandRow` or `ren
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 FILES="apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx apps/erp/app/modules/purchasing/ui/SupplierQuote/SupplierQuotesTable.tsx apps/erp/app/modules/purchasing/ui/PurchasingRfq/PurchasingRFQsTable.tsx apps/erp/app/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoicesTable.tsx apps/erp/app/modules/sales/ui/SalesOrder/SalesOrdersTable.tsx apps/erp/app/modules/sales/ui/Quotes/QuotesTable.tsx apps/erp/app/modules/sales/ui/SalesRFQ/SalesRFQsTable.tsx apps/erp/app/modules/invoicing/ui/SalesInvoice/SalesInvoicesTable.tsx"
 grep -c "expandRowsFor={search}" $FILES
 # Expected: each file ":1"
@@ -1418,7 +1418,7 @@ Checked callers (grep over `apps`, `packages`, `docs`, `.claude`): `getPurchaseO
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 grep -rn -E "getPurchaseOrderLinesToReceive|getOpenPurchaseOrdersForItems|getDraftReceiptsForPurchaseOrders|purchaseOrderLinesToReceive|path\.to\.receiving\b|ReceivingRow|ReceivingOrder|ReceivingDraftReceipt|PurchaseOrderLineToReceive|ui/Receiving" apps/erp/app
 # Expected: no output
 test -e apps/erp/app/routes/x+/inventory+/receiving.tsx || echo route-gone
@@ -1618,7 +1618,7 @@ If the receipt insert fails with a NOT NULL or CHECK error on a column this test
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 SUPABASE_DB_URL="$(grep '^SUPABASE_DB_URL=' .env.local | cut -d= -f2-)" \
   pnpm --filter erp exec vitest run test/database/create-receipt-draft-reuse.test.ts
 # Expected: 1 passed. If it says "1 skipped", the database URL did not reach the test: STOP and report.
@@ -1693,7 +1693,7 @@ pnpm exec biome check apps/erp/app/modules/inventory/inventory.server.ts apps/er
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 grep -rn -E "purchaseOrderLinesToReceive|getPurchaseOrderLinesToReceive|\*\*Inventory → Receiving\*\*|inventory\+/receiving|receiving\.tsx|ReceivingTable" apps/erp/app .claude/rules docs/content/docs
 # Expected: no output
 grep -c "## Search" docs/content/docs/reference/purchase-orders.mdx docs/content/docs/reference/supplier-quotes.mdx docs/content/docs/reference/sales-orders.mdx docs/content/docs/reference/quotes.mdx docs/content/docs/reference/invoices.mdx
@@ -1722,7 +1722,7 @@ pnpm --filter @carbon/content test
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-deep-list-search
+cd <repo>
 pnpm exec turbo run typecheck --filter=erp
 # Expected: exit 0
 pnpm exec biome check $(git diff --name-only --diff-filter=AM HEAD -- '*.ts' '*.tsx') $(git ls-files --others --exclude-standard -- '*.ts' '*.tsx')

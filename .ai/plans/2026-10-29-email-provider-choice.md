@@ -3,7 +3,7 @@
 **Spec / source:** `.ai/specs/2026-10-29-email-provider-choice.md`
 **Research:** `.ai/research/2026-10-29-email-provider-choice.md`
 **Branch:** `feat/email-provider-choice`
-**Worktree:** `/Users/aashu/work/carbon/carbon-feat-email-provider-choice`
+**Worktree:** `<repo>`
 
 ## Progress
 - [x] Task 1: Add the Gmail delivery method to the Email integration (ee)
@@ -41,7 +41,7 @@
 - Task 12 needs Tasks 1–11. Task 13 needs all tasks.
 
 ## Rules for the executor
-- Work only in the worktree above. Never `cd` to `/Users/aashu/work/carbon/carbon`.
+- Work only in the worktree above. Never `cd` to the main checkout.
 - 🛑 Never run `git commit`. The user commits.
 - Run one heavy command (typecheck, test) at a time. Check free RAM first with `vm_stat | head -5`.
 - Every new source file starts with its SPDX header. After you create files, run `pnpm --filter @carbon/checks license-headers`.

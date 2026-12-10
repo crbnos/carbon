@@ -303,7 +303,7 @@ If an id returns 404, find the new one with `.ai/scratch/ui-audit/q.sh "<SQL>"` 
 # in as the satellite demo user through the magic link that Inbucket catches.
 set -uo pipefail
 export AGENT_BROWSER_SESSION=ui-rebuild
-ROOT=/Users/barbinbrad/conductor/workspaces/carbon/kelowna
+ROOT=<repo>
 ERP=$(grep '^ERP_URL=' "$ROOT/.env.local" | cut -d= -f2)
 PORT=$(grep '^PORT_INBUCKET=' "$ROOT/.env.local" | cut -d= -f2)
 EMAIL=satellite-demo@carbonos.dev
@@ -335,7 +335,7 @@ agent-browser get url
 #!/bin/bash
 # .ai/scratch/ui-rebuild/shot.sh <erp|mes> <path> <name> [wait-seconds]
 export AGENT_BROWSER_SESSION=ui-rebuild
-ROOT=/Users/barbinbrad/conductor/workspaces/carbon/kelowna
+ROOT=<repo>
 KEY=$(echo "$1" | tr '[:lower:]' '[:upper:]')_URL
 BASE=$(grep "^$KEY=" "$ROOT/.env.local" | cut -d= -f2)
 agent-browser set viewport 1440 900 >/dev/null

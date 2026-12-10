@@ -30,7 +30,7 @@ Same pipeline as the satellite: CadQuery script → STEP with XCAF colours and B
 tree → `apps/assembler /v1/convert` (0.5 / 0.3, fall back to 2.0 / 1.0 if a GLB exceeds 3.5 MB)
 → `<model>.glb` + `.graph.json` → generated `data/<key>/assembly.ts` with leaf node ids.
 Every leaf in exactly one step; last step shows the finished product. Tooling stays local in
-`/Users/aashu/work/carbon/plans/satellite-model/` (shared helpers split out of `satellite.py`,
+`<local plans>/satellite-model/` (shared helpers split out of `satellite.py`,
 `bake.py` / `gen_assembly.py` parameterised by model).
 
 ### 1. Robotics — `ROB-2000` Vertex 10 six-axis arm → `robot-arm-6ax`

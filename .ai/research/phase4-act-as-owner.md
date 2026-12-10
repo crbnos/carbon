@@ -1,7 +1,7 @@
 # Phase 4 research — executing background work AS the workflow owner
 
 Branch `feat/automation`. Read-only research. All paths absolute-from-repo-root
-(`/Users/aashu/work/carbon/carbon-feat-automation`).
+(`<repo>`).
 
 **Headline:** the mechanism already exists and is already wired end-to-end. A
 background job in `packages/jobs` can call `getUserScopedClient(ownerId, { workflowRunId })`

@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-11
 **Branch:** feat/feat-ramp (worktree brisbane)
-**Sandbox:** `demo-api.ramp.com`, client_credentials app `ramp_id_nzJ0…` (the local
+**Sandbox:** `demo-api.ramp.com`, a client_credentials sandbox app (the local
 `Carbon Development` company's stored Ramp connection; `metadata.credentials.environment
 = "sandbox"`, secret resolved from Vault). Scopes were granted 2026-08-28, so the
 `bills:write` / `vendors:read` / `accounting:read` calls below all succeed.

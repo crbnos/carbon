@@ -2,7 +2,7 @@
 
 **Spec / source:** `.ai/specs/2026-09-25-assembly-step-hidden-components.md`
 **Branch:** `feat/asembly-view-isolation`
-**Worktree root:** `/Users/aashu/work/carbon/carbon-feat-asembly-view-isolation`
+**Worktree root:** `<repo>`
 (run every command from here)
 
 ## Progress

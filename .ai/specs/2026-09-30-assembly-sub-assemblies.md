@@ -7,7 +7,7 @@
 - **Research:** `.ai/research/2026-09-30-assembly-sub-assemblies-domain.md` (other tools),
   `.ai/research/2026-09-30-assembly-sub-assemblies-code.md` (current code)
 - **Prototype (agreed look and flow):** `plans/sub-assemblies/prototype.html` in the parent folder
-  (`/Users/aashu/work/carbon/plans/sub-assemblies/prototype.html`)
+  (`<local plans>/sub-assemblies/prototype.html`)
 
 ## Summary
 

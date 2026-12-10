@@ -18,7 +18,7 @@ acceptance:
 ## Context
 
 This is a CONTINUATION of a partial build. The worktree already exists at
-`/home/openclaw/carbon-worktrees/loop-1031` on branch `loop/1031`.
+`<repo>` on branch `loop/1031`.
 PR #1068 is already open. Do NOT create a new worktree or new PR.
 
 ## What has already been built (committed on branch)
@@ -90,7 +90,7 @@ Check `apps/erp/app/modules/accounting/index.ts` — ensure these are exported:
 
 After all code is written:
 ```bash
-cd /home/openclaw/carbon-worktrees/loop-1031
+cd <repo>
 pnpm exec biome check --write --no-errors-on-unmatched apps/erp/app/routes/x+/accounting+/periods.tsx apps/erp/app/routes/x+/accounting+/periods.\$periodId.close.tsx apps/erp/app/modules/accounting/index.ts 2>&1 || true
 pnpm --filter @carbon/erp typecheck 2>&1
 pnpm --filter @carbon/database typecheck 2>&1

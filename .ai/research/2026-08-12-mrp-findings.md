@@ -1,9 +1,8 @@
 # MRP: measured findings from the production snapshot
 
-Measured 2026-08-12 against a restored production cluster dump
-(`<production cluster dump>`, 1,634 companies, 18,542 items, 15,095 make
-methods, 12,534 method materials, 24,310 `itemLedger` rows — amplified to 8M
-ledger rows for one tenant during the `itemStockQuantities` benchmark). All
+Measured 2026-08-12 against a restored production cluster dump (row counts
+left out here; amplified to 8M ledger rows for one tenant during the
+`itemStockQuantities` benchmark). All
 numbers are from real runs, not estimates. Companion work: the incremental
 `itemStockQuantities` table (branch `sid/item-dropdown-inventory-refresh`,
 commit `54416a34bb`).

@@ -2,7 +2,7 @@
 
 **Spec / source:** `.ai/specs/2026-10-13-infinite-scroll-tables.md` (read the whole spec, including Autonomous Decisions)
 **Research:** `.ai/research/2026-10-13-infinite-scroll-tables.md`
-**Branch:** `feat/infinite-scroll` in `/Users/aashu/work/carbon/carbon-feat-infinite-scroll` (work in this checkout; never in `.claude/worktrees`)
+**Branch:** `feat/infinite-scroll` in `<repo>` (work in this checkout; never in `.claude/worktrees`)
 **Mode:** autonomous (the user approved the spec and asked for build, test, review and fixes without questions). Record every gap you resolve in the spec's Autonomous Decisions section.
 
 🛑 Never run `git commit`, `git stash`, `git reset` or `git checkout -- <file>`. The user reviews the uncommitted tree. Never rebuild or reset the database.

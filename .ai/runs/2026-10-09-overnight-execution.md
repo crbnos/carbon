@@ -4,7 +4,7 @@ Brad asked for continuous, autonomous work overnight: finish every plan and impl
 
 ## Executor brief (every executor agent reads this first)
 
-**Repository:** `/Users/barbinbrad/conductor/workspaces/carbon/kelowna`, branch `projects-wbs-research-spec`. Never switch branches. Never push.
+**Repository:** `<repo>`, branch `projects-wbs-research-spec`. Never switch branches. Never push.
 
 **Database:** this worktree has its own stack (Postgres on `localhost:60387`).
 - 🛑 The shell exports `SUPABASE_DB_URL` for port 54322, another worktree's database. Before any command, run `export $(grep '^SUPABASE_DB_URL=' .env.local)`. Read the port from `.env.local`; never hard-code it. `crbn reset` on 2026-10-12 moved the database from 60387 to 60663.

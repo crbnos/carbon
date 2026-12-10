@@ -82,7 +82,7 @@ cd services/geometry
 SA-BCU spot check (slow, leaf-soup without units — optional now; the authoritative check is the in-app "Re-run plan" after merge, which needs the stack + OPENAI key):
 
 ```bash
-.venv/bin/python ../../.ai/scratch/geometry-explain.py --step "/Users/barbinbrad/Downloads/SA BCU.step" --sequence
+.venv/bin/python ../../.ai/scratch/geometry-explain.py --step "<downloads>/SA BCU.step" --sequence
 ```
 
 Expected on SA-BCU: gasket ordered box < gasket < lid, clips last, and (if gasket interference was the cause) the previously-flagged enclosure parts get real motions.

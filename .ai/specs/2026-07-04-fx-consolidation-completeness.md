@@ -1,7 +1,7 @@
 # FX & Consolidation Completeness — Unrealized Revaluation, Rate History, Posted CTA, Historical Rates
 
 > Status: in-progress
-> Author: Claude (readiness remediation Phase 1), for brad@carbonos.dev
+> Author: Claude (readiness remediation Phase 1), for Brad
 > Date: 2026-07-04
 > Tracking issue: crbnos/carbon#1050
 > Readiness findings: SD-4 (FX completeness), SD-5 (consolidation correctness) — `.ai/specs/2026-07-03-public-company-readiness.md`

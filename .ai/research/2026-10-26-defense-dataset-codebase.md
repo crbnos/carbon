@@ -1,6 +1,6 @@
 # Research — what the codebase requires of a 5th (defense drone) demo dataset
 
-Date: 2026-10-26. Read-only research on `main` at `/Users/aashu/work/carbon/carbon`. Every claim
+Date: 2026-10-26. Read-only research on `main` at `<repo>`. Every claim
 cites the file and line it was read from. "Not found" means a search turned up nothing. Notes marked
 "(inference)" are reasoning, not something read directly.
 
@@ -396,12 +396,12 @@ It runs on every pre-commit that touches `packages/database/` (rule `:603-607`).
   - Acceptance criteria: GLB ≤ 3.5 MB, about 150–450 leaves, ≥ 8 colours, every leaf in one step
     (`:115`).
 - Satellite spec: every product name must be unique so node ids never collide (`.ai/specs/2026-09-30-satellite-demo-cad-model.md:38-39`).
-- Local tooling: `/Users/aashu/work/carbon/plans/satellite-model/`. It holds `cadlib.py`, `bake.py`,
+- Local tooling: `<local plans>/satellite-model/`. It holds `cadlib.py`, `bake.py`,
   `gen_assembly.py`, `steps_<model>.py` and `motions/`.
   - `gen_assembly.py` emits the `assembly.ts` and asserts that every node id lands in a step.
-  - `bake.py:22` hardcodes a worktree path, `/Users/aashu/work/carbon/carbon-feat-sub-assemblies`,
+  - `bake.py:22` hardcodes a worktree path, `<repo>`,
     which **no longer exists** (`ls`). It needs re-pointing before reuse.
-- An ISR quad generator already exists at `/Users/aashu/work/carbon/plans/quad-model/quad.py`
+- An ISR quad generator already exists at `<local plans>/quad-model/quad.py`
   (371 lines).
   - It builds `AFR-100 Airframe`, `ARM-200`, `PRP-300`, `AVN-500`, `BAT-700`, `COM-800`, `PLD-900`,
     `LDG-950`, `VNS-850`, `LGT-700` and `TRC-100` sub-assemblies (`quad.py:124-356`).

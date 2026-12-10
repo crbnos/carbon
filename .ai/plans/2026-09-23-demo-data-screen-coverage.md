@@ -1,7 +1,7 @@
 # Demo Data Screen Coverage — implementation plan
 
 **Spec / source:** `.ai/specs/2026-09-23-demo-data-screen-coverage.md`
-**Branch:** `feat/demo-data-completeness` (checkout `/Users/aashu/work/carbon/carbon`)
+**Branch:** `feat/demo-data-completeness` (checkout `<repo>`)
 **Research (per-screen sources, filters, exact tables to seed):**
 - `.ai/research/2026-09-23-screen-audit-erp-commercial.md` (sales, purchasing, invoicing, accounting)
 - `.ai/research/2026-09-23-screen-audit-erp-operations.md` (production, items, inventory)
@@ -11,7 +11,7 @@
 
 ## Ground rules for every task (read once, apply always)
 
-1. Working dir `/Users/aashu/work/carbon/carbon`. Always `pnpm`, never `npm`. **Never commit, stash, reset or checkout** — the user commits. Never use `.claude/worktrees`. Never rebuild the database. Never write to the DB outside (a) rolled-back transactions and (b) `pnpm db:seed:dev -- --email demo-audit@carbon.local …` (the scratch company `dapnjkh860gjckkl52t0`). Company `dap2gkh860gg2ccl14sg` belongs to the user — SELECT only.
+1. Working dir `<repo>`. Always `pnpm`, never `npm`. **Never commit, stash, reset or checkout** — the user commits. Never use `.claude/worktrees`. Never rebuild the database. Never write to the DB outside (a) rolled-back transactions and (b) `pnpm db:seed:dev -- --email demo-audit@carbon.local …` (the scratch company `dapnjkh860gjckkl52t0`). Company `dap2gkh860gg2ccl14sg` belongs to the user — SELECT only.
 2. Engine idiom (unchanged from the 2026-09-22 plan): tiers use `insertRow`/`insertId`/`insertMaybe` from `datasets/sql.ts`; refs via `need(map, key, label)` — never `map[key]!` or a silent `continue`; dates ONLY via `DayOffset` + `resolveDate`/`resolveTimestamp` (`datasets/dates.ts`) — no JS `Date`, no `CURRENT_DATE`; every query carries a `companyId` (or `companyGroupId`) predicate; never a literal primary key; never write global tables (`user`, `exchangeRate`, `period` except tier 12's locked insert).
 3. Before inserting into a table for the first time, read its `Insert` type in `packages/database/src/types.ts` and its CHECK constraints (`psql … -c "select pg_get_constraintdef(oid) from pg_constraint where conrelid='\"<table>\"'::regclass and contype='c'"`). Check for sync interceptors that already create the row (adopt-and-UPDATE on unique violation, as tier 02 does for `itemCost`).
 4. All four data packs move together: new `Dataset` fields are REQUIRED (compile-enforced parity). Author `data/satellite/` first, then robotics / precision / motor with industry-appropriate content of the same shape and volume. Keep each industry's story voice.

@@ -2,7 +2,7 @@
 
 **Spec:** `.ai/specs/2026-10-22-mes-ability-enforcement.md`
 **Branch:** `feat/mes-ability-enforcement`
-**Worktree:** `/Users/aashu/work/carbon/carbon-feat-mes-ability-enforcement`
+**Worktree:** `<repo>`
 
 ## Progress
 

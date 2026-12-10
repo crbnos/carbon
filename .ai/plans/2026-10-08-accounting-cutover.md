@@ -95,7 +95,7 @@ This plan uses each term below with one meaning only.
 
 ## Shared conventions for every task
 
-- Run every command from the repository root `/Users/barbinbrad/conductor/workspaces/carbon/lagos`.
+- Run every command from the repository root `<repo>`.
 - Create each migration with `pnpm db:migrate:new <name>`. Never pick a timestamp by hand.
 - Apply migrations with `pnpm db:migrate`. It needs the local stack (`crbn up`). If the stack is down, STOP and ask the user to start it.
 - Typecheck one package at a time: `pnpm exec turbo run typecheck --filter=<pkg>`. Never run a whole-repo typecheck.

@@ -1,6 +1,6 @@
 # Sub-assembly staging: current-state research
 
-Repo: `/Users/aashu/work/carbon/carbon-feat-asembly-view-isolation` (HEAD `adc20aa2ce`, clean tree).
+Repo: `<repo>` (HEAD `adc20aa2ce`, clean tree).
 Paths below are relative to that root. Anything I inferred rather than read is marked **(inference)**.
 
 ---

@@ -1,7 +1,7 @@
 # Withholding Tax, EC Sales List, Intrastat, and UK MTD VAT Submission
 
 > Status: in-progress
-> Author: Claude (readiness program GAP-D1 remainder), for brad@carbonos.dev
+> Author: Claude (readiness program GAP-D1 remainder), for Brad
 > Date: 2026-07-04
 > Tracking issue: crbnos/carbon#1055
 > Parent finding: `.ai/specs/2026-07-03-public-company-readiness.md` §GAP-D1

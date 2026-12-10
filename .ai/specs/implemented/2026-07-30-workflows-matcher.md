@@ -1,9 +1,9 @@
 # Workflows — Phase 3: the matcher and the event-system wiring
 
 **Status:** Implemented on `feat/automation` — pending e2e sign-off
-**Phase brief:** `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-3-matcher.md`
-**Source documents:** `/Users/aashu/work/carbon/plans/automations-engine/prd.md`,
-`/Users/aashu/work/carbon/plans/automations-engine/technical-decisions.md`
+**Phase brief:** `<local plans>/automations-engine/phases/phase-3-matcher.md`
+**Source documents:** `<local plans>/automations-engine/prd.md`,
+`<local plans>/automations-engine/technical-decisions.md`
 **Predecessors:** `.ai/specs/2026-07-30-workflows-foundation.md` (phase 1),
 `.ai/specs/2026-07-30-workflows-event-catalog.md` (phase 2)
 

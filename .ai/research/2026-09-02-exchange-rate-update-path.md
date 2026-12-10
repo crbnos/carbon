@@ -1,7 +1,7 @@
 # How exchange rates get updated today (the integration path to eliminate)
 
 Researched 2026-09-02 on branch `currency-exchange-rate-refactor` (base = main @ `ed0bdebd95`).
-All paths absolute under `/Users/barbinbrad/conductor/workspaces/carbon/hat-yai/`.
+All paths absolute under `<repo>/`.
 
 **Important branch caveat:** two open PRs touch exactly this area and are NOT in this
 tree — #1542 `fix(jobs): rebase exchange rates once per company group, not once per

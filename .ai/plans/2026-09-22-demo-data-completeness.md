@@ -12,7 +12,7 @@
 
 ## Ground rules for every task (read once, apply always)
 
-1. Working dir `/Users/aashu/work/carbon/carbon`. Never `npm`; always `pnpm`. **Never commit** — the user commits.
+1. Working dir `<repo>`. Never `npm`; always `pnpm`. **Never commit** — the user commits.
 2. Engine idiom: tiers use `insertRow`/`insertId`/`insertMaybe` from `datasets/sql.ts` (auto-fills `companyId`, `createdBy`; validates columns against live `information_schema` at runtime and throws on unknown table/column). Cross-refs resolve via `need(ctx.refs.X, key)`. Dates ONLY via `DayOffset` + `resolveDate`/`resolveTimestamp` (`datasets/dates.ts`); never JS `Date`, never `CURRENT_DATE`.
 3. Before inserting into any table for the first time, read its Insert type in `packages/database/src/types.ts` (search `      <table>: {` then the `Insert:` block) — do not guess columns. Nullable FKs may be omitted; NOT NULL columns must be supplied.
 4. Sync interceptors run during seeding — before adding an insert, check whether an interceptor already creates the row (pattern: tier 2's itemCost UPDATE, tier 6's jobMakeMethod adopt). If a unique violation appears, adopt-and-UPDATE instead of insert.

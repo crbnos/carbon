@@ -1,7 +1,7 @@
 # Public-Company Readiness: Compliance Gap Audit & Remediation Program
 
 > Status: in-progress (all open questions resolved 2026-07-03)
-> Author: Claude (Big-4-style readiness assessment), for brad@carbonos.dev
+> Author: Claude (Big-4-style readiness assessment), for Brad
 > Date: 2026-07-03
 > Research: `.ai/research/public-company-compliance.md`
 > Baseline: this branch's six in-flight specs (period closing, financial reporting, multi-jurisdiction tax, budgeting, bank reconciliation, Plaid feeds) plus all previously implemented specs — treated as done
