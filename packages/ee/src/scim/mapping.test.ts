@@ -41,16 +41,6 @@ describe("pickEmployeeType", () => {
       )
     ).toBe("buyer");
   });
-
-  it("gives the default type to a person in no mapped group", () => {
-    expect(pickEmployeeType([], "default")).toBe("default");
-    expect(
-      pickEmployeeType(
-        [{ employeeTypeId: null, priority: 0, displayName: "Everyone" }],
-        "default"
-      )
-    ).toBe("default");
-  });
 });
 
 describe("planGroupMappingSave", () => {

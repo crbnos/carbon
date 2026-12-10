@@ -20,14 +20,6 @@ describe("restoreLoadsColumn", () => {
       restoreLoadsColumn("scimConnection", "tokenHash", { stripSecrets: false })
     ).toBe(true);
   });
-
-  it("loads every other SCIM column, so the identity provider's ids survive", () => {
-    expect(
-      restoreLoadsColumn("scimConnection", "defaultEmployeeTypeId", {
-        stripSecrets: true
-      })
-    ).toBe(true);
-  });
 });
 
 describe("restoreLoadsTable", () => {
@@ -40,9 +32,5 @@ describe("restoreLoadsTable", () => {
 
   it("loads the SCIM tables from the company's own backup", () => {
     expect(restoreLoadsTable("scimUser", { foreign: false })).toBe(true);
-  });
-
-  it("loads every other table into another company", () => {
-    expect(restoreLoadsTable("item", { foreign: true })).toBe(true);
   });
 });

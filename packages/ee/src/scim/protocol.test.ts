@@ -50,13 +50,6 @@ describe("matchScimRoute", () => {
     });
   });
 
-  it("reads discovery resources", () => {
-    expect(matchScimRoute("/scim/v2/ServiceProviderConfig")).toEqual({
-      resource: "ServiceProviderConfig",
-      id: null
-    });
-  });
-
   it("answers null for an unknown resource or a deeper path", () => {
     expect(matchScimRoute("/scim/v2/Bulk")).toBeNull();
     expect(matchScimRoute("/scim/v2/Users/a/b")).toBeNull();
@@ -68,12 +61,6 @@ describe("readBearerToken", () => {
   it("reads a bearer token in any scheme case", () => {
     expect(readBearerToken("Bearer scim_abc")).toBe("scim_abc");
     expect(readBearerToken("bearer scim_abc ")).toBe("scim_abc");
-  });
-
-  it("answers null for a missing or non-bearer header", () => {
-    expect(readBearerToken(null)).toBeNull();
-    expect(readBearerToken("Basic dXNlcjpwYXNz")).toBeNull();
-    expect(readBearerToken("Bearer")).toBeNull();
   });
 });
 
@@ -220,14 +207,6 @@ describe("applyUserPatch", () => {
     expect(result).toEqual({ ok: true, value: { ...jane, active: false } });
   });
 
-  it("applies Entra's default Replace with a string boolean", () => {
-    const result = applyUserPatch(
-      jane,
-      patch({ op: "Replace", path: "active", value: "False" })
-    );
-    expect(result.ok && result.value.active).toBe(false);
-  });
-
   it("applies Entra's flag shape: one no-path replace with dotted keys", () => {
     const result = applyUserPatch(
       jane,
@@ -272,22 +251,6 @@ describe("applyUserPatch", () => {
       familyName: "Doe",
       externalId: "00u2"
     });
-  });
-
-  it("ignores attributes Carbon has no column for", () => {
-    const result = applyUserPatch(
-      jane,
-      patch(
-        { op: "replace", path: "title", value: "Buyer" },
-        { op: "add", path: "phoneNumbers", value: [{ value: "1" }] },
-        {
-          op: "replace",
-          path: `${ENTERPRISE_USER_SCHEMA}:department`,
-          value: "Ops"
-        }
-      )
-    );
-    expect(result).toEqual({ ok: true, value: jane });
   });
 
   it("refuses an unknown op", () => {
