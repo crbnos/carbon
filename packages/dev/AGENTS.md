@@ -39,7 +39,7 @@ cd packages/dev && pnpm exec vitest list
 - Shared mode — the default. Postgres, Redis, Storage and mail run once per machine in the compose project `crbn-shared`. Each worktree has its own database, `wt_<slug>`. `crbn up --isolated` gives a worktree a private stack. See `packages/dev/docs/dev-shared-services.md`.
 - Service schemas — migrations write into tables that Storage, GoTrue and Realtime build on first boot. A migrate waits for all three, not for Postgres only. A bump of one of those images means regenerating `packages/dev/docker/service-schemas.sql` (`crbn migrate --dump-service-schemas`).
 - Hibernation — after 30 minutes with no ERP or MES request, `crbn up` stops the containers; after 120 it stops the dev servers. The next request wakes them (about 8 s, or about 40 s for the dev servers). `psql` and scripts do not count as traffic. `CRBN_IDLE_MINUTES`, `CRBN_APPS_IDLE_MINUTES` and `--no-hibernate` change it.
-- Heavy lock — `bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across every worktree. A waiting run prints the holder.
+- Heavy lock — `bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across every worktree. A waiting run prints the holder. A call under a running holder (`generate:mcp` under the `erp` typecheck) runs at once: the holder passes its pid to its children as `CARBON_HEAVY_LOCK_HOLDER`, which `turbo.json` passes through.
 - `crbn init` — provisions a worktree (slug, env sync, skills). It does not boot the stack; `crbn up` writes the ports and `.env.local`.
 - `crbn restore` — scrubs every email address unless `--no-scrub-emails`, and empties `storage.objects` unless `--keep-storage-objects`. The backup's migration ledger replaces the local one, so the trailing migrate is correct.
 - `crbn test` — `--unit`, `--integration` and `--e2e`, each suite on a stack of its own (Testcontainers): Postgres from a local snapshot image of the migrated database (`crbn-test-db:<key>`, the 3 newest kept), on free ports. It reads no `.env` and no `.env.local`. `--e2e` builds the apps first, unless `--built` says `apps/*/build` is here already (CI restores it from its cache) or `--erp-image` and `--mes-image` name images to start instead. It needs host networking on macOS (Docker Desktop or OrbStack).
@@ -48,7 +48,6 @@ cd packages/dev && pnpm exec vitest list
 
 ## Never
 
-- Start one heavy command inside another (`heavy-lock` around the `erp` typecheck). It waits on its own parent, and every worktree waits behind it.
 - Hardcode a port or a compose name. Ports come from the slot; names and shared ports from `src/topology.ts`; `~/.carbon` paths from `src/paths.ts`.
 - Add a database step to a command. Add it to `databaseTasks`.
 - Import `spinner` or `tasks` from `@clack/prompts`, or write app output with `sink.write`. Use `src/ui.ts` and `lineWriter`: a pipe gets one line per step, and a slow reader cannot fill memory.

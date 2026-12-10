@@ -12,6 +12,11 @@
 # Usage: heavy-lock <command> [args...]
 
 [ $# -gt 0 ] || { echo "Usage: heavy-lock <command> [args...]" >&2; exit 2; }
+# The holder names itself to its children, so a heavy check started under
+# another (generate:mcp under the erp typecheck) runs inside the holder's turn
+# instead of waiting on its own parent forever. A holder that has ended, or a
+# variable copied into an unrelated shell, does not count.
+[ -n "$CARBON_HEAVY_LOCK_HOLDER" ] && kill -0 "$CARBON_HEAVY_LOCK_HOLDER" 2>/dev/null && exec "$@"
 # A CI runner holds one checkout, and the ERP typecheck has a job of its own
 # (.github/workflows/check.yml): there is nothing to take turns with.
 [ -n "$CI" ] && exec "$@"
@@ -35,6 +40,7 @@ exec perl -MFcntl=:flock -e '
   my $pid = fork() // die "heavy-lock: fork failed: $!\n";
   if ($pid == 0) {
     close $lock;
+    $ENV{CARBON_HEAVY_LOCK_HOLDER} = getppid();
     exec { $ARGV[0] } @ARGV or die "heavy-lock: cannot run $ARGV[0]: $!\n";
   }
   # Pass on stop signals sent to this process alone (turbo, pnpm).

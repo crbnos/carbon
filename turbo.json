@@ -4,6 +4,9 @@
     "affectedUsingTaskInputs": true
   },
   "agentGuidance": false,
+  // Lets a heavy check nested under another skip the lock its parent holds
+  // (packages/dev/bin/heavy-lock); strict env mode would drop it.
+  "globalPassThroughEnv": ["CARBON_HEAVY_LOCK_HOLDER"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
