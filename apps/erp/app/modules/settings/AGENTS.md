@@ -30,7 +30,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 - Every settings page's save: `saveCompanySettings` (`settings.service.ts`), under one update operation per page (`updatePlanningSettings` (`settings.server.ts`), `updateSalesSettings` (`settings.server.ts`)).
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
-- A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
+- A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections and the open and dismissed planning actions to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).

@@ -4212,41 +4212,60 @@ export async function saveCompanySettingsIn(
 }
 
 /**
- * Sets the day the company's planning weeks start on, and moves its demand
- * projections onto the new weeks. Each projection on a week of the old start
- * day moves to the new week that shares six of its seven days: a day later
- * for Monday, a day earlier for Sunday. Without the move the entered forecast
- * would sit on weeks the planning screens and MRP no longer read. A
- * projection already on its target week (a save that raced an earlier change)
- * is kept, and the one that would move onto it is dropped. MRP's actual
- * demand and supply on the old weeks are deleted: MRP rewrites them on the
- * new weeks, and it never reads the old ones again, so they would stay
- * counted beside the new ones. Run it in a transaction (`ctx.transaction`).
- * False when the day did not change.
+ * Sets the day the company's planning weeks start on, and moves what the
+ * company keeps on its weeks onto the new ones: its demand projections and its
+ * open and dismissed planning actions. Each moves to the new week that shares
+ * six of its seven days: a day later for Monday, a day earlier for Sunday.
+ * Without the move the entered forecast would sit on weeks the planning
+ * screens and MRP no longer read, and MRP would read every action of an old
+ * week as one of the present week, so a dismissal or an assignee would pass to
+ * another week's action.
+ *
+ * A row already on its target week (a save that raced an earlier change) is
+ * kept, and the one that would move onto it is dropped. Of two rows that
+ * would move onto one week (`period` has no unique key, so one week can have
+ * two rows), one moves. MRP's actual demand and supply on the old weeks are
+ * deleted: MRP rewrites them on the new weeks, and it never reads the old
+ * ones again, so they would stay counted beside the new ones.
+ *
+ * Run it in a transaction (`ctx.transaction`). True when the day changed,
+ * false when it is the same day, null when the company has no settings row.
  */
 export async function setPlanningWeekStartDay(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; userId: string; startDay: WeekStartDay }
-): Promise<boolean> {
+): Promise<boolean | null> {
   const { companyId, userId, startDay } = args;
+  // The lock orders the change with MRP's writes, which lock the row too
+  // (`assertPlanningWeekUnchanged`, `writeMrpPlan`).
   const current = await db
     .selectFrom("companySettings")
     .select("planningWeekStartDay")
     .where("id", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!current || current.planningWeekStartDay === startDay) return false;
+  if (!current) return null;
+  if (current.planningWeekStartDay === startDay) return false;
 
   if (
     !(await saveCompanySettingsIn(db, companyId, {
       planningWeekStartDay: startDay
     }))
   ) {
-    return false;
+    return null;
   }
 
   const shift = startDay === "Monday" ? 1 : -1;
   const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
+  const movedAt = datetime.timestamp();
+  // The first week row of the day a moved row's week starts on.
+  const targetWeek = sql`(
+    SELECT t."id" FROM "period" t
+    WHERE t."periodType" = 'Week'
+      AND t."startDate" = p."startDate" + ${shift}::int
+    ORDER BY t."id"
+    LIMIT 1
+  )`;
 
   for (const table of ["demandActual", "supplyActual"] as const) {
     await db
@@ -4273,45 +4292,129 @@ export async function setPlanningWeekStartDay(
       p."startDate" + ${shift}::int,
       p."endDate" + ${shift}::int,
       'Week'::"periodType"
-    FROM "demandProjection" dp
-    JOIN "period" p ON p."id" = dp."periodId"
-    WHERE dp."companyId" = ${companyId}
-      AND p."periodType" = 'Week'
+    FROM "period" p
+    WHERE p."periodType" = 'Week'
       AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND (
+        EXISTS (
+          SELECT 1 FROM "demandProjection" dp
+          WHERE dp."periodId" = p."id" AND dp."companyId" = ${companyId}
+        )
+        OR EXISTS (
+          SELECT 1 FROM "planningAction" pa
+          WHERE pa."periodId" = p."id"
+            AND pa."companyId" = ${companyId}
+            AND pa."status" <> 'Actioned'
+        )
+      )
       AND NOT EXISTS (
         SELECT 1 FROM "period" t
         WHERE t."periodType" = 'Week'
           AND t."startDate" = p."startDate" + ${shift}::int
       )
   `.execute(db);
+
+  // One projection per item, location and week: the one already on the target
+  // week, else the one written last.
   await sql`
     DELETE FROM "demandProjection" dp
-    USING "period" p, "demandProjection" t, "period" tp
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY m."itemId", m."locationId", p."startDate"
+          ORDER BY m."updatedAt" DESC, m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "demandProjection" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "demandProjection" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE dp."id" = mover."id"
+      AND dp."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "demandProjection" dp
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
     WHERE p."id" = dp."periodId"
       AND dp."companyId" = ${companyId}
       AND p."periodType" = 'Week'
       AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
-      AND t."companyId" = ${companyId}
-      AND t."itemId" = dp."itemId"
-      AND t."locationId" = dp."locationId"
-      AND tp."id" = t."periodId"
-      AND tp."periodType" = 'Week'
-      AND tp."startDate" = p."startDate" + ${shift}::int
+  `.execute(db);
+
+  // An action with no order (Order, Make, Transfer, Borrow) is one per item,
+  // location, segment, type and week (`planningAction_natural_key_idx`): the
+  // one already on the target week is kept. An action on an order has no week
+  // in its key, and an Actioned one is history that stays on its week.
+  await sql`
+    DELETE FROM "planningAction" pa
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY
+            m."itemId", m."locationId", m."planningSegmentId", m."type",
+            COALESCE(m."fromProjectId", ''), COALESCE(m."toProjectId", ''),
+            p."startDate"
+          ORDER BY m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "planningAction" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."status" <> 'Actioned'
+            AND COALESCE(
+              t."purchaseOrderLineId", t."jobId", t."plannedOrderId"
+            ) IS NULL
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND t."planningSegmentId" = m."planningSegmentId"
+            AND t."type" = m."type"
+            AND COALESCE(t."fromProjectId", '')
+              = COALESCE(m."fromProjectId", '')
+            AND COALESCE(t."toProjectId", '') = COALESCE(m."toProjectId", '')
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "planningAction" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND m."status" <> 'Actioned'
+        AND COALESCE(
+          m."purchaseOrderLineId", m."jobId", m."plannedOrderId"
+        ) IS NULL
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE pa."id" = mover."id"
+      AND pa."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
   `.execute(db);
   await sql`
-    UPDATE "demandProjection" dp
-    SET "periodId" = (
-          SELECT t."id" FROM "period" t
-          WHERE t."periodType" = 'Week'
-            AND t."startDate" = p."startDate" + ${shift}::int
-          ORDER BY t."id"
-          LIMIT 1
-        ),
+    UPDATE "planningAction" pa
+    SET "periodId" = ${targetWeek},
         "updatedBy" = ${userId},
-        "updatedAt" = ${datetime.timestamp()}
+        "updatedAt" = ${movedAt}
     FROM "period" p
-    WHERE p."id" = dp."periodId"
-      AND dp."companyId" = ${companyId}
+    WHERE p."id" = pa."periodId"
+      AND pa."companyId" = ${companyId}
+      AND pa."status" <> 'Actioned'
       AND p."periodType" = 'Week'
       AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
   `.execute(db);

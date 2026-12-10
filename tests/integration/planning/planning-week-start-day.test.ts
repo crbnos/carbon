@@ -8,13 +8,18 @@
 
 import { getDayOfWeek, parseDate } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
+import { PlanningWeekChangedError } from "@packages/planning/src/mrp/planned-order-write";
+import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import {
   seedJob,
   seedPlannedOrder,
+  seedPlanningAction,
   seedPlanningWeeks
 } from "@tests/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import {
   convertPlannedOrdersForActions,
   PlannedOrderOutsideHorizonError,
@@ -70,6 +75,28 @@ const setStartDay = (company: Company, startDay: "Sunday" | "Monday") =>
       startDay
     })
   );
+
+/** The weekdays (0 is Monday) the weeks of the rows start on. */
+const weekdays = (rows: { startDate: string | null }[]) =>
+  new Set(
+    rows.map((row) => getDayOfWeek(parseDate(String(row.startDate)), "en-GB"))
+  );
+
+const actionWeeks = (company: Company) =>
+  company.db
+    .selectFrom("planningAction as row")
+    .innerJoin("period as p", "p.id", "row.periodId")
+    .select("p.startDate")
+    .where("row.companyId", "=", company.companyId)
+    .execute();
+
+const orderWeeks = (company: Company) =>
+  company.db
+    .selectFrom("plannedOrder as row")
+    .innerJoin("period as p", "p.id", "row.periodId")
+    .select("p.startDate")
+    .where("row.companyId", "=", company.companyId)
+    .execute();
 
 const periodOf = async (f: Company, plannedOrderId: string) =>
   (
@@ -137,6 +164,147 @@ test("a forecast already on its new week is kept, and the one that would move on
   expect(await forecastWeeks(company)).toEqual([["2296-09-07", 99]]);
   expect(await setStartDay(company, "Sunday")).toBe(true);
   expect(await forecastWeeks(company)).toEqual([["2296-09-06", 99]]);
+});
+
+/** Each of the company's planning actions of this file's year: its week's
+ *  first day, status and whether its assignee is a person's choice. */
+const actionsByKey = async (company: Company) =>
+  Object.fromEntries(
+    (
+      await company.db
+        .selectFrom("planningAction as row")
+        .innerJoin("period as p", "p.id", "row.periodId")
+        .select([
+          "row.id",
+          "p.startDate",
+          "row.status",
+          "row.assigneeOverridden"
+        ])
+        .where("row.companyId", "=", company.companyId)
+        .execute()
+    ).map((row) => [
+      row.id.slice(company.prefix.length + "-action-".length),
+      [String(row.startDate), row.status, row.assigneeOverridden]
+    ])
+  );
+
+// MRP keys an action with no order by its week, and reads one on a week it
+// does not plan as one of the present week. Left on the old weeks, a
+// dismissed action of a later week would pass its dismissal to the present
+// week's.
+test("a change of the planning week start moves each open and dismissed action with its week", async ({
+  company,
+  otherCompany
+}) => {
+  const [first, second] = await seedPlanningWeeks(company, 2, "2296-11-01");
+  const [monday] = await seedPlanningWeeks(company, 1, "2296-11-02");
+  await seedPlanningAction(company, {
+    key: "open",
+    type: "Order",
+    periodId: first!.id
+  });
+  await seedPlanningAction(company, {
+    key: "dismissed",
+    type: "Order",
+    periodId: second!.id,
+    status: "Dismissed",
+    assignee: USER,
+    assigneeOverridden: true
+  });
+  await seedPlanningAction(company, {
+    key: "actioned",
+    type: "Order",
+    periodId: first!.id,
+    status: "Actioned"
+  });
+  // An action on an order has no week in its key.
+  const plannedOrderId = await seedPlannedOrder(company, {
+    key: "firm",
+    week: first!,
+    status: "Firm"
+  });
+  await seedPlanningAction(company, {
+    key: "on-order",
+    type: "Cancel",
+    periodId: first!.id,
+    plannedOrderId
+  });
+  // A Make already on the target week is kept over the one that would move.
+  await seedPlanningAction(company, {
+    key: "make-old-week",
+    type: "Make",
+    periodId: first!.id
+  });
+  await seedPlanningAction(company, {
+    key: "make-new-week",
+    type: "Make",
+    periodId: monday!.id,
+    status: "Dismissed"
+  });
+  await seedPlanningAction(otherCompany, {
+    key: "open",
+    type: "Order",
+    periodId: first!.id
+  });
+
+  expect(await setStartDay(company, "Monday")).toBe(true);
+
+  expect(await actionsByKey(company)).toEqual({
+    open: ["2296-11-02", "Open", false],
+    dismissed: ["2296-11-09", "Dismissed", true],
+    actioned: ["2296-11-01", "Actioned", false],
+    "on-order": ["2296-11-02", "Open", false],
+    "make-new-week": ["2296-11-02", "Dismissed", false]
+  });
+  expect(await actionsByKey(otherCompany)).toEqual({
+    open: ["2296-11-01", "Open", false]
+  });
+
+  expect(await setStartDay(company, "Sunday")).toBe(true);
+  expect(await actionsByKey(company)).toMatchObject({
+    open: ["2296-11-01", "Open", false],
+    dismissed: ["2296-11-08", "Dismissed", true]
+  });
+});
+
+// `period` has no unique key on a week, so one week can have two rows. Two
+// forecasts or two actions on them move onto one week: one of each moves.
+test("a change of the planning week start keeps one forecast and one action of a week that has two rows", async ({
+  company
+}) => {
+  const [week] = await seedPlanningWeeks(company, 1, "2296-12-06");
+  const twin = { ...week!, id: `${week!.id}-twin` };
+  await company.db
+    .insertInto("period")
+    .values({ ...twin, periodType: "Week" })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+  await forecast(company, [week!.id], () => 10);
+  await forecast(company, [twin.id], () => 99);
+  // The forecast written last is the one kept.
+  await company.db
+    .updateTable("demandProjection")
+    .set({ updatedAt: sql`now() + interval '1 hour'` })
+    .where("companyId", "=", company.companyId)
+    .where("periodId", "=", twin.id)
+    .execute();
+  await seedPlanningAction(company, {
+    key: "week",
+    type: "Order",
+    periodId: week!.id
+  });
+  await seedPlanningAction(company, {
+    key: "twin",
+    type: "Order",
+    periodId: twin.id
+  });
+
+  expect(await setStartDay(company, "Monday")).toBe(true);
+
+  expect(await forecastWeeks(company)).toEqual([["2296-12-07", 99]]);
+  expect(Object.values(await actionsByKey(company))).toEqual([
+    ["2296-12-07", "Open", false]
+  ]);
 });
 
 // MRP reads and zeroes only the actuals of its own weeks, and Inventory sums
@@ -356,24 +524,8 @@ test("MRP keys a Monday company's worklist to its own weeks beside another compa
 
   await run(company);
 
-  const weekdays = (rows: { startDate: string | null }[]) =>
-    new Set(
-      rows.map((row) => getDayOfWeek(parseDate(String(row.startDate)), "en-GB"))
-    );
-  const actionWeeks = await company.db
-    .selectFrom("planningAction as row")
-    .innerJoin("period as p", "p.id", "row.periodId")
-    .select("p.startDate")
-    .where("row.companyId", "=", company.companyId)
-    .execute();
-  const orderWeeks = await company.db
-    .selectFrom("plannedOrder as row")
-    .innerJoin("period as p", "p.id", "row.periodId")
-    .select("p.startDate")
-    .where("row.companyId", "=", company.companyId)
-    .execute();
-  expect(weekdays(actionWeeks)).toEqual(new Set([0]));
-  expect(weekdays(orderWeeks)).toEqual(new Set([0]));
+  expect(weekdays(await actionWeeks(company))).toEqual(new Set([0]));
+  expect(weekdays(await orderWeeks(company))).toEqual(new Set([0]));
   const farActions = await company.db
     .selectFrom("planningAction")
     .select("id")
@@ -381,4 +533,94 @@ test("MRP keys a Monday company's worklist to its own weeks beside another compa
     .where("periodId", "=", farWeek.id)
     .execute();
   expect(farActions.length).toBeGreaterThan(0);
+});
+
+// The run reads the day first and writes much later. A change that commits in
+// between deleted the old weeks' actuals and moved the forecasts: the old
+// plan would write actuals back on weeks no later run zeroes. The run's write
+// waits on the lock the test holds, so the change commits after the run read
+// and planned.
+test("an MRP run that read the old start day plans again in the new weeks", async ({
+  client,
+  company,
+  connect
+}) => {
+  const weeks = await getOrCreatePeriods(
+    company.db,
+    company.companyId,
+    parseDate(company.today),
+    3
+  );
+  await forecast(company, [weeks[2]!.id], () => 20);
+  // An open job is actual supply: the run writes it on the job's week.
+  await seedJob(company, { key: "race", quantity: 10 });
+  const person = await connect();
+  const runPid = await backendPid(company.db);
+  const personPid = await backendPid(person);
+  let done = false;
+  let running: Promise<unknown> = Promise.resolve();
+
+  await person.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mrp:${company.companyId}`}, 0))`.execute(
+      trx
+    );
+    running = runMrp(client, company.db, {
+      type: "company",
+      id: company.companyId,
+      companyId: company.companyId,
+      userId: USER
+    }).finally(() => {
+      done = true;
+    });
+    await waitUntilBlocked(await connect(), personPid, runPid, () => done);
+    expect(done).toBe(false);
+    await setPlanningWeekStartDay(trx, {
+      companyId: company.companyId,
+      userId: USER,
+      startDay: "Monday"
+    });
+  });
+  await running;
+
+  const actualWeeks = await company.db
+    .selectFrom("supplyActual as row")
+    .innerJoin("period as p", "p.id", "row.periodId")
+    .select("p.startDate")
+    .where("row.companyId", "=", company.companyId)
+    .execute();
+  expect(weekdays(actualWeeks)).toEqual(new Set([0]));
+  expect(weekdays(await orderWeeks(company))).toEqual(new Set([0]));
+  expect(weekdays(await actionWeeks(company))).toEqual(new Set([0]));
+});
+
+// The worklist is written after the plan, in a transaction of its own: a
+// change can commit between the two.
+test("the worklist of a run that planned in the old start day is not written", async ({
+  company
+}) => {
+  const [week] = await seedPlanningWeeks(company, 1, "2296-04-05");
+  await seedPlanningAction(company, {
+    key: "open",
+    type: "Order",
+    periodId: week!.id
+  });
+  await setStartDay(company, "Monday");
+  const write = (weekStartDay: "Sunday" | "Monday") =>
+    writePlanningActions(company.db, {
+      companyId: company.companyId,
+      userId: USER,
+      candidates: [],
+      periods: [],
+      toleranceDays: 7,
+      weekStartDay
+    });
+
+  await expect(write("Sunday")).rejects.toBeInstanceOf(
+    PlanningWeekChangedError
+  );
+  expect(Object.keys(await actionsByKey(company))).toEqual(["open"]);
+
+  // In the company's day it writes: no candidate needs the action now.
+  expect((await write("Monday"))?.deleteIds).toHaveLength(1);
+  expect(await actionsByKey(company)).toEqual({});
 });

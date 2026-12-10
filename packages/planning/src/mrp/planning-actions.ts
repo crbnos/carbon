@@ -394,8 +394,9 @@ export async function generatePlanningActions(
     runStartedAt?: string;
     /**
      * The planning week start day the run planned in. The worklist's weeks
-     * are the run's weeks, so it never reads the setting again: a change
-     * that committed since would key the actions to other weeks.
+     * are the run's weeks, so it never plans in a day read again. When the
+     * company's day changed since, the write throws
+     * `PlanningWeekChangedError` and the run plans again.
      */
     weekStartDay: WeekStartDay;
     /**
@@ -766,7 +767,8 @@ export async function generatePlanningActions(
     toleranceDays,
     pegging,
     plannedOrderSnapshot: plannedOrders?.snapshot,
-    runStartedAt: args.runStartedAt
+    runStartedAt: args.runStartedAt,
+    weekStartDay
   });
   if (!diff) return { inserted: 0, updated: 0, deleted: 0 };
 

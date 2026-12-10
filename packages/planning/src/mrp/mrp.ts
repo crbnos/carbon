@@ -36,6 +36,7 @@ import { loadPlannedOrderInputs } from "./planned-order-inputs.ts";
 import {
   type PlannedOrderSnapshot,
   PlannedOrdersChangedError,
+  PlanningWeekChangedError,
   readPlannedOrderSnapshot,
   retryOnPlannedOrderChange,
   writePlannedOrderDiff
@@ -241,10 +242,11 @@ export async function runMrp(
       } catch (err) {
         // Any other error is logged once, by the run's catch below.
         if (err instanceof PlannedOrdersChangedError) {
-          logger.info(
-            "planned orders changed before the worklist write; planning again",
-            { companyId, attempt }
-          );
+          logger.info("planning again: changed before the worklist write", {
+            companyId,
+            attempt,
+            reason: err.message
+          });
         }
         throw err;
       }
@@ -286,7 +288,8 @@ async function loadPlanAndWrite(
 
   // Read after the start: a planning week start day changed before it is the
   // one this attempt plans in, and an attempt that started earlier never saves
-  // over this one (`newestRunSaves`).
+  // over this one (`newestRunSaves`). A day changed after this read makes both
+  // writes throw `PlanningWeekChangedError`, and the run plans again.
   const weekStartDay = await getPlanningWeekStartDay(db, companyId);
   const periods = await getOrCreateDemandPeriods(
     db,
@@ -333,6 +336,7 @@ async function loadPlanAndWrite(
         companyId,
         userId,
         runStartedAt,
+        weekStartDay,
         locationIds: locations.map((l) => l.id),
         plan,
         snapshot: plannedOrderSnapshot
@@ -367,9 +371,10 @@ async function loadPlanAndWrite(
   } catch (err) {
     // Any other error is logged once, by `runMrp`'s catch.
     if (err instanceof PlannedOrdersChangedError) {
-      logger.info("planned orders changed during the run; planning again", {
+      logger.info("planning again: changed during the run", {
         companyId,
-        attempt
+        attempt,
+        reason: err.message
       });
     }
     throw err;
@@ -788,6 +793,8 @@ async function writeMrpPlan(
     companyId: string;
     userId: string;
     runStartedAt: string;
+    /** The planning week start day the plan's weeks start on. */
+    weekStartDay: WeekStartDay;
     locationIds: string[];
     plan: PlanCompanyOutputs;
     snapshot: PlannedOrderSnapshot;
@@ -844,11 +851,20 @@ async function writeMrpPlan(
     updatedAt: datetime.timestamp(),
     snapshot: args.snapshot
   });
-  await trx
+  // The update locks the settings row, as a change of the planning week start
+  // does first (`setPlanningWeekStartDay`). A change that committed since the
+  // run read the day deleted the old weeks' actuals: this plan would write
+  // them back, where no later run zeroes them. So the run plans again. A
+  // change that comes after waits for this save, then moves what it wrote.
+  const settings = await trx
     .updateTable("companySettings")
     .set({ lastMrpRunStartedAt: runStartedAt })
     .where("id", "=", companyId)
-    .execute();
+    .returning("planningWeekStartDay")
+    .executeTakeFirst();
+  if (settings && settings.planningWeekStartDay !== args.weekStartDay) {
+    throw new PlanningWeekChangedError();
+  }
 
   // Delete existing MRP forecasts
   await trx

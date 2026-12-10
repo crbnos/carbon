@@ -1100,9 +1100,9 @@ const employeeOrNone = z.string().min(1).nullable();
  * (`planningWeekStartDay`, Sunday or Monday; Monday with calendar weeks gives
  * ISO 8601 weeks). MRP's weekly periods, the planning grids, demand forecasts,
  * planning purchase orders and the delivery date check group dates by that
- * week. A change moves each demand projection to the new week that shares six
- * of its seven days, and runs MRP; `warning` says when that run failed (the
- * change stays).
+ * week. A change moves each demand projection, and each open or dismissed
+ * planning action, to the new week that shares six of its seven days, and
+ * runs MRP; `warning` says when that run failed (the change stays).
  *
  * @mcp
  */
@@ -1198,12 +1198,15 @@ export const updatePlanningSettings = defineServiceFn({
           userId: ctx.auditUserId,
           startDay: planningWeekStartDay
         });
-        const written = await service.saveCompanySettingsIn(
-          tx.asSystem.pg,
-          ctx.company.id,
-          fields
-        );
-        if (!written) {
+        // null: the company has no settings row, as the other branch reports.
+        if (
+          changed === null ||
+          !(await service.saveCompanySettingsIn(
+            tx.asSystem.pg,
+            ctx.company.id,
+            fields
+          ))
+        ) {
           return tx.error("internal", "Failed to update planning settings");
         }
         return changed;
@@ -1219,53 +1222,58 @@ export const updatePlanningSettings = defineServiceFn({
       if (saved) return saved;
     }
 
-    if (location) {
-      // Resources → Locations owns the row: the planning owner is written as
-      // the system, for this company's location only.
-      const result = await service.setLocationResponsibleEmployee(
-        ctx.asSystem.supabase,
-        {
-          companyId: ctx.company.id,
-          locationId: location.locationId,
-          employeeId: location.responsibleEmployee,
-          userId: ctx.auditUserId
-        }
-      );
-      if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update location ownership",
-          result.error
+    const saveOwners = async (): Promise<CarbonError | null> => {
+      if (location) {
+        // Resources → Locations owns the row: the planning owner is written as
+        // the system, for this company's location only.
+        const result = await service.setLocationResponsibleEmployee(
+          ctx.asSystem.supabase,
+          {
+            companyId: ctx.company.id,
+            locationId: location.locationId,
+            employeeId: location.responsibleEmployee,
+            userId: ctx.auditUserId
+          }
         );
+        if (result.error) {
+          return ctx.error(
+            "internal",
+            "Failed to update location ownership",
+            result.error
+          );
+        }
+        // No row back: the location is not this company's.
+        if ((result.data?.length ?? 0) === 0) {
+          return ctx.error("notFound", "Location not found");
+        }
       }
-      // No row back: the location is not this company's.
-      if ((result.data?.length ?? 0) === 0) {
-        return ctx.error("notFound", "Location not found");
-      }
-    }
 
-    if (itemGroup) {
-      const result = await service.upsertItemPostingGroupResponsibility(
-        ctx.asCaller.supabase,
-        {
-          companyId: ctx.company.id,
-          locationId: itemGroup.locationId,
-          itemPostingGroupId: itemGroup.itemPostingGroupId,
-          employeeId: itemGroup.responsibleEmployee,
-          userId: ctx.auditUserId
-        }
-      );
-      if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update item group ownership",
-          result.error
+      if (itemGroup) {
+        const result = await service.upsertItemPostingGroupResponsibility(
+          ctx.asCaller.supabase,
+          {
+            companyId: ctx.company.id,
+            locationId: itemGroup.locationId,
+            itemPostingGroupId: itemGroup.itemPostingGroupId,
+            employeeId: itemGroup.responsibleEmployee,
+            userId: ctx.auditUserId
+          }
         );
+        if (result.error) {
+          return ctx.error(
+            "internal",
+            "Failed to update item group ownership",
+            result.error
+          );
+        }
       }
-    }
+      return null;
+    };
+    const ownersRefused = await saveOwners();
 
     let warning: string | null = null;
-    // The planning screens read MRP's rows on the new weeks.
+    // The week start change is committed: the planning screens read MRP's rows
+    // on the new weeks, so MRP runs even when an owner was refused.
     if (
       weekStartChanged &&
       !(await replanAfterChange(ctx, "planning week start day changed"))
@@ -1273,6 +1281,7 @@ export const updatePlanningSettings = defineServiceFn({
       warning =
         "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
     }
+    if (ownersRefused) return ownersRefused;
     return { ...input, warning };
   }
 });
