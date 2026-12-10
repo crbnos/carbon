@@ -1,7 +1,7 @@
 ---
 title: Connect Ramp
 plan: Business
-description: Connect Ramp to Carbon in four steps, and pick how the two should work together.
+description: Connect Ramp to Carbon in five steps, and pick how the two should work together, which Ramp environment, and which Ramp app.
 ---
 
 Connect Ramp to keep purchase orders, bills and card spend in sync between Ramp
@@ -55,9 +55,27 @@ their vendors there. Two things to know:
     <Screenshot src="/screens/setup-ramp-mode.png" label="Carbon's How will you use Ramp? dialog with the two choices" />
   </Step>
   <Step>
+  ### Choose the environment and the app
+
+  Pick **Production** or **Sandbox**. Ramp's sandbox is a separate Ramp with
+  test data, for trying the integration out first.
+
+  - On **Production**, pick **Carbon's Ramp app** or **Your own Ramp app**.
+    Carbon's app is offered only when your Carbon has one; on Carbon Cloud it
+    does.
+  - On **Sandbox**, you always use your own Ramp app.
+
+  For your own app, enter its **Client ID** and **Client secret**, and add the
+  **Redirect URL** shown to the app in Ramp (see
+  [Use your own Ramp app](#use-your-own-ramp-app)). Then press **Connect**.
+
+    <Screenshot label="Carbon's Connect Ramp dialog with Sandbox chosen, showing the client ID, client secret and redirect URL fields" />
+  </Step>
+  <Step>
   ### Allow Carbon in Ramp
 
-  Sign in to Ramp as an Admin or Business Owner, and allow access.
+  Sign in to Ramp as an Admin or Business Owner, and allow access. For the
+  sandbox, Carbon sends you to Ramp's sandbox sign-in at `demo.ramp.com`.
 
   {/* Replace with /screens/setup-ramp-consent.png */}
   <Screenshot label="Ramp's consent screen for Carbon, listing the access requested" ratio="tall" />
@@ -65,8 +83,9 @@ their vendors there. Two things to know:
   <Step>
   ### Finish in Carbon
 
-  You land back in Carbon. Open the Ramp integration and choose what syncs under
-  **Sync**. Everything is on to start with.
+  You land back in Carbon. A sandbox connection shows a **Sandbox** badge on the
+  Ramp card. Open the Ramp integration and choose what syncs under **Sync**.
+  Everything is on to start with.
 
   If you picked **Carbon is my accounting system**, also fill in the accounts under
   **Accounts**. Card spend can't sync until **Card liability account** is set.
@@ -134,28 +153,60 @@ vendors:write
 | --- | --- |
 | *Another system is connected to Ramp as its accounting system* | Your other accounting system already holds Ramp's one spot. Uninstall Ramp in Carbon, then connect again and pick **Another system posts my ledger**. Or disconnect the other system in Ramp, then open the Ramp integration in Carbon and save its settings. |
 | *Ramp denied the connection* | Ramp refused access, for example because it was cancelled. Connect again and allow access, signed in as an Admin or Business Owner. |
-| *The Ramp connection expired* | Carbon couldn't match this sign-in to one you started: it took over an hour, or finished in another browser or Carbon account. Start again from **Settings → Integrations**. |
+| *The Ramp connection expired* | Carbon couldn't match this sign-in to one you started: it took over an hour, finished in another browser or Carbon account, or someone started another Ramp connection in the meantime. Start again from **Settings → Integrations**. |
+| *Ramp rejected the authorization* | Ramp refused the app's credentials. With your own app, check its client secret and that its redirect URL matches the one Carbon shows, and that the app belongs to the environment you picked. |
+| *Your Ramp app is missing* | Enter both the client ID and the client secret of your Ramp app. |
+| *Carbon's Ramp app isn't available here* | Carbon's app connects to Ramp production only, and only when your Carbon has one. Use your own Ramp app. |
 | A bill didn't reach Ramp, and **Sync Activity** says the supplier *needs a contact email*, *a country* or *a two-letter state* | Add the missing detail to the supplier in Carbon. The bill is retried on the next sync. |
 | *Ramp connected but setup didn't finish* | Open the Ramp integration and save its settings to finish setup. If that fails too, uninstall Ramp and connect again. |
 
-Picked the wrong answer to the first question? Uninstall Ramp in Carbon and
-connect again.
+## Change the mode, environment or app
 
-## Running Carbon on your own servers?
+The mode, the environment and the app are fixed for the install. The Ramp
+integration's settings show all three. To change any of them, uninstall Ramp in
+Carbon and connect again.
 
-Skip this on Carbon Cloud. The Ramp app is already set up.
+Ramp's sandbox and production share nothing. When you connect in the other
+environment, Carbon forgets what pointed into the old one:
 
-On your own servers, you create the Ramp app once:
+- The **Entity ID** setting.
+- The chart of accounts, cost centers and projects it sent to Ramp. Carbon sends
+  them to the new environment again.
+- The vendors, purchase orders and payment requests it sent. Carbon finds or
+  creates them again in the new environment. A payment request that was already
+  **Sent** stays Sent and isn't sent again.
+- The **Sync Activity** warnings about items from the old environment.
 
-1. In Ramp's developer settings, create an app and turn on the **refresh token**
-   grant.
+Charges, bills, reimbursements and payments already in Carbon stay. If you switch
+back, Carbon doesn't import them twice. Reconnecting in the same environment keeps
+everything.
+
+## Use your own Ramp app
+
+Use your own Ramp app for Ramp's sandbox, or for production when your Carbon has
+no Ramp app. Sandbox and production need separate apps: create the app in the
+environment you connect to.
+
+1. Sign in to Ramp as an Admin, at `app.ramp.com` for production or
+   `demo.ramp.com` for the sandbox. In Ramp's developer settings, create an app
+   and turn on the **refresh token** grant.
 2. Open **Set scopes** and turn on every scope in the first list above (it includes
    the second). If one is missing, Ramp refuses the connection with
    `invalid_scope`, and Carbon shows *Ramp denied the connection*.
-3. Add this redirect URL, where your Carbon address is the one in `ERP_URL`:
+3. Add the **Redirect URL** that Carbon's connect dialog shows:
    `https://<your Carbon address>/api/integrations/ramp/oauth`.
-4. Set `RAMP_CLIENT_ID` and `RAMP_CLIENT_SECRET` in Carbon's environment, then
-   restart Carbon. Until then the Ramp card says **Not Configured**.
+4. Copy the app's client ID and client secret into Carbon's connect dialog.
+   Carbon stores the secret encrypted.
+
+## Running Carbon on your own servers?
+
+Skip this on Carbon Cloud. Carbon's Ramp app is already set up.
+
+On your own servers, Carbon's Ramp app is optional. Without it, every company
+connects through its own Ramp app. To offer one-click production connects,
+create the app once in Ramp production, as in
+[Use your own Ramp app](#use-your-own-ramp-app). Then set `RAMP_CLIENT_ID` and
+`RAMP_CLIENT_SECRET` in Carbon's environment and restart Carbon.
 
 <Screenshot src="/screens/setup-ramp-scopes-1.png" label="Ramp's Set scopes dialog, top half, with Carbon's scopes switched on" />
 <Screenshot src="/screens/setup-ramp-scopes-2.png" label="Ramp's Set scopes dialog, scrolled down, with the rest of Carbon's scopes switched on" caption="Ramp's Set scopes dialog. Check your switches against the lists above rather than copying this picture." />

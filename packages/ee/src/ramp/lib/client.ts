@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { getLogger } from "@carbon/logger";
 import { z } from "zod";
+import { rampHosts } from "../hosts";
 import { RAMP_SCOPES } from "../scopes";
 import type { RampCredentials } from "./models";
 import {
@@ -18,8 +19,6 @@ import {
 } from "./models";
 
 const logger = getLogger("ee", "ramp");
-
-export const RAMP_HOST = "https://api.ramp.com";
 
 // The canonical scope lists live in the browser-safe `../scopes` module so the
 // client-bundled `config.tsx` can share them without importing this file (which
@@ -86,9 +85,9 @@ function toSearchParams(init?: SearchParamsInit): URLSearchParams {
 // \********************************************************/
 
 /**
- * Server-only wiring for the OAuth2 (authorization-code) path. `oauthApp` is
- * Carbon's single registered Ramp OAuth application (client id/secret from env,
- * NOT the customer's) — required to exchange a code and to refresh. Refresh
+ * Server-only wiring for the OAuth2 (authorization-code) path. `oauthApp` is the
+ * Ramp app the connection was made with — the deployment's or the company's own
+ * (`resolveRampOAuthApp`) — required to exchange a code and to refresh. Refresh
  * tokens are NOT rotated by Ramp (a refresh returns a new access token only), so
  * `onTokensRefreshed` persists just the new access token + expiry; the refresh
  * token is unchanged.
@@ -114,9 +113,9 @@ export class RampClient {
     private readonly credentials: RampCredentials,
     private readonly options: RampClientOptions = {}
   ) {
-    // `RAMP_API_HOST` points a dev stack at Ramp's sandbox
-    // (https://demo-api.ramp.com). Read lazily, like the OAuth app below.
-    this.host = process.env.RAMP_API_HOST || RAMP_HOST;
+    // Tokens work only in the environment that issued them, so every call,
+    // exchange and refresh goes to the stored environment's host.
+    this.host = rampHosts(credentials.environment).apiHost;
     if (credentials.type === "oauth2") {
       this.oauthAccessToken = credentials.accessToken;
       this.oauthExpiresAt = credentials.expiresAt
@@ -127,7 +126,7 @@ export class RampClient {
 
   /**
    * Exchange an OAuth authorization code for tokens (the Connect-flow callback).
-   * Uses Carbon's OAuth app credentials with HTTP Basic auth.
+   * Uses the OAuth app's credentials with HTTP Basic auth.
    */
   async exchangeAuthorizationCode(
     code: string,
@@ -154,7 +153,7 @@ export class RampClient {
     };
   }
 
-  /** POST /token with Carbon's OAuth app credentials (Basic auth). */
+  /** POST /token with the OAuth app's credentials (Basic auth). */
   private async oauthTokenRequest(body: Record<string, string>): Promise<{
     access_token: string;
     refresh_token?: string;
@@ -164,7 +163,7 @@ export class RampClient {
     const app = this.options.oauthApp;
     if (!app?.clientId || !app?.clientSecret) {
       throw new Error(
-        "Ramp OAuth app credentials are not configured (RAMP_CLIENT_ID / RAMP_CLIENT_SECRET)"
+        "No Ramp app for this connection: the deployment's app serves production only, and a company's own app needs its client id and secret — reconnect Ramp"
       );
     }
     const basic = Buffer.from(`${app.clientId}:${app.clientSecret}`).toString(

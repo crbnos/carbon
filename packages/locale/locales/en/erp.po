@@ -3443,6 +3443,9 @@ msgstr "Add header"
 msgid "Add Invoice"
 msgstr "Add Invoice"
 
+msgid "Add it to your app's redirect URLs."
+msgstr "Add it to your app's redirect URLs."
+
 msgid "Add Item"
 msgstr "Add Item"
 
@@ -7042,6 +7045,9 @@ msgstr "Carbon-only · fill in real targets for this customer. They see the valu
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon-only · the customer sees this text, locked."
 
+msgid "Carbon's {integrationName} app"
+msgstr "Carbon's {integrationName} app"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 
@@ -7053,6 +7059,9 @@ msgstr "Carbon's planning run nets supply against demand and explodes methods, s
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "Carbon's Ramp app isn't available here"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
@@ -7538,6 +7547,9 @@ msgstr "Choose how to add lines to this return."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "Choose Production or Sandbox, then connect again."
+
 msgid "Choose Return To for {unitName}"
 msgstr "Choose Return To for {unitName}"
 
@@ -7606,6 +7618,9 @@ msgstr "Chosen"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
+
+msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
+msgstr "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
 
 msgid "Chosen while the project is Draft"
 msgstr "Chosen while the project is Draft"
@@ -7705,6 +7720,12 @@ msgstr "Click or drop to replace"
 
 msgid "Click to rename"
 msgstr "Click to rename"
+
+msgid "Client ID"
+msgstr "Client ID"
+
+msgid "Client secret"
+msgstr "Client secret"
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8395,6 +8416,9 @@ msgstr "Connect"
 msgid "Connect {appName}"
 msgstr "Connect {appName}"
 
+msgid "Connect {integrationName}"
+msgstr "Connect {integrationName}"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Connect Carbon to your accounting, project management, and CAD tools and much more."
 
@@ -8930,6 +8954,9 @@ msgstr "Copy Quote number"
 msgid "Copy quote unique identifier"
 msgstr "Copy quote unique identifier"
 
+msgid "Copy redirect URL"
+msgstr "Copy redirect URL"
+
 msgid "Copy return number"
 msgstr "Copy return number"
 
@@ -9317,6 +9344,9 @@ msgstr "Couldn't start the {name} connection"
 
 msgid "Couldn't start the authorization."
 msgstr "Couldn't start the authorization."
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Couldn't start the Ramp connection"
 
 msgid "Count"
 msgstr "Count"
@@ -13096,6 +13126,9 @@ msgstr "Enter debits as positive and credits as negative amounts. The CSV needs 
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 
+msgid "Enter its client ID and client secret, then connect again."
+msgstr "Enter its client ID and client secret, then connect again."
+
 msgid "Enter number…"
 msgstr "Enter number…"
 
@@ -13192,6 +13225,9 @@ msgstr "Entry updated"
 
 msgid "Entry window (days)"
 msgstr "Entry window (days)"
+
+msgid "Environment"
+msgstr "Environment"
 
 msgid "Environmental"
 msgstr "Environmental"
@@ -14554,6 +14590,9 @@ msgstr "Fixed assets exist"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Fixed cost amortization variance when batch size differs from standard"
+
+msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
+msgstr "Fixed for this install. To change the environment or app, uninstall and reconnect."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
@@ -16967,6 +17006,9 @@ msgstr "Issues: Hold Units"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "It connects to Ramp production only. Use your own Ramp app."
+
 msgid "It could not start. Try again."
 msgstr "It could not start. Try again."
 
@@ -17131,6 +17173,9 @@ msgstr "Its amounts go back to what each line has left to invoice."
 
 msgid "Its design may change before the change notice is released."
 msgstr "Its design may change before the change notice is released."
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "Its Ramp app was replaced or not saved. Connect Ramp again."
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "Its revenue goes back to what each line has left to recognize."
@@ -21283,6 +21328,9 @@ msgstr "No Quote Reason"
 
 msgid "No Quote Reasons"
 msgstr "No Quote Reasons"
+
+msgid "No Ramp environment chosen"
+msgstr "No Ramp environment chosen"
 
 msgid "No rate"
 msgstr "No rate"
@@ -26092,6 +26140,9 @@ msgstr "Red"
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "Red is short-staffed, green is covered, amber is more people than the work needs."
 
+msgid "Redirect URL"
+msgstr "Redirect URL"
+
 msgid "Redirecting to verification page..."
 msgstr "Redirecting to verification page..."
 
@@ -30765,6 +30816,9 @@ msgstr "Store a fixed number of days on this item. Expiry start date is set on e
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 
+msgid "Stored encrypted."
+msgstr "Stored encrypted."
+
 msgid "Straight line"
 msgstr "Straight line"
 
@@ -34883,6 +34937,9 @@ msgstr "Try a different name."
 msgid "Try again"
 msgstr "Try again"
 
+msgid "Try connecting again."
+msgstr "Try connecting again."
+
 msgid "Try this first"
 msgstr "Try this first"
 
@@ -37498,6 +37555,12 @@ msgstr "Your Name"
 msgid "Your organization requires an authenticator app."
 msgstr "Your organization requires an authenticator app."
 
+msgid "Your own {integrationName} app"
+msgstr "Your own {integrationName} app"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "Your own {integrationName} app ({ownClientId})"
+
 msgid "Your own answer"
 msgstr "Your own answer"
 
@@ -37515,6 +37578,9 @@ msgstr "Your project end to end: the plan, the gates, and go-live"
 
 msgid "Your Project Team"
 msgstr "Your Project Team"
+
+msgid "Your Ramp app is missing"
+msgstr "Your Ramp app is missing"
 
 msgid "Your rate"
 msgstr "Your rate"

@@ -55,6 +55,8 @@ export type IntegrationHealth = {
    * not to see credentials.
    */
   installMode?: string;
+  /** The provider environment it is connected to, for one with a connect step. */
+  environment?: string;
 };
 
 export function IntegrationCard({
@@ -89,10 +91,16 @@ export function IntegrationCard({
   // working card. The role conflict is surfaced here so a customer never meets
   // the database's one-per-role refusal as a failed install, and it names the
   // incumbent, so the next step is obvious.
-  const { comingSoon, conflictsWith, modes, needsModeChoice } = useInstallGate(
-    integration,
-    !!installed
-  );
+  const { comingSoon, conflictsWith, modes, needsModeChoice, connectStep } =
+    useInstallGate(integration, !!installed);
+  // Only a non-default environment gets a badge: the first is what every
+  // connection without the choice is.
+  const connectedEnvironment =
+    connectStep && installed?.environment
+      ? connectStep.step.environments.find(
+          (e, index) => index > 0 && e.id === installed.environment
+        )
+      : undefined;
 
   // An OAuth callback that ran inside the popup `onClientInstall` opened posts
   // its outcome here and closes the popup (see oauth-popup.server.ts).
@@ -133,9 +141,14 @@ export function IntegrationCard({
         <integration.logo className="h-10 w-auto" />
         {integration.active ? (
           installed ? (
-            <Badge className="flex-shrink-0" variant="green">
-              <Trans>Installed</Trans>
-            </Badge>
+            <div className="flex flex-shrink-0 items-center gap-2">
+              {connectedEnvironment && (
+                <Badge variant="orange">{connectedEnvironment.label}</Badge>
+              )}
+              <Badge variant="green">
+                <Trans>Installed</Trans>
+              </Badge>
+            </div>
           ) : comingSoon ? (
             <Badge className="flex-shrink-0" variant="secondary">
               <Trans>Coming soon</Trans>
@@ -224,8 +237,10 @@ export function IntegrationCard({
       </CardFooter>
       <InstallModeDialog
         open={modeDialog.isOpen}
+        integrationId={integration.id}
         integrationName={integration.name}
         modes={modes}
+        connectStep={connectStep}
         onClose={modeDialog.onClose}
         onChoose={(mode) => startOAuthConnect(integration.id, mode)}
       />

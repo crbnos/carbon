@@ -18,13 +18,18 @@ export {
   rampClassificationForClass,
   toRampGlAccountPayload
 } from "./chart-of-accounts";
+export type { RampOAuthApp } from "./connection";
 export {
   advanceRampCursor,
   buildRampClient,
   clearRampConnectionMetadata,
   ensureRampConnection,
   exchangeRampOAuthCode,
-  getRampIntegration
+  getRampIntegration,
+  planRampCallbackApp,
+  readStoredRampEnvironment,
+  readStoredRampMetadata,
+  resolveRampOAuthApp
 } from "./connection";
 export type {
   RampCostCenterMapping,

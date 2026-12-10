@@ -3443,6 +3443,9 @@ msgstr "Adicionar cabeçalho"
 msgid "Add Invoice"
 msgstr "Adicionar Fatura"
 
+msgid "Add it to your app's redirect URLs."
+msgstr ""
+
 msgid "Add Item"
 msgstr "Adicionar Item"
 
@@ -7042,6 +7045,9 @@ msgstr "Apenas Carbon · preencha os objetivos reais para este cliente. Eles vee
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Apenas Carbon · o cliente vê este texto, bloqueado."
 
+msgid "Carbon's {integrationName} app"
+msgstr ""
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Login sem senha padrão do Carbon: um link de uso único enviado por email que inicia sua sessão quando aberto, sem uma senha para lembrar ou vazar."
 
@@ -7053,6 +7059,9 @@ msgstr "A execução de planejamento do Carbon balanceia suprimento contra deman
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "A ordem de produção do Carbon — uma ordem de produção constrói uma quantidade de um item a partir de seu próprio método copiado e roteiro."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr ""
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "O aplicativo de chão de fábrica do Carbon onde operadores executam operações, relatam quantidades, fazem requisição de material e registram tempo contra ordens de produção liberadas em tempo real."
@@ -7538,6 +7547,9 @@ msgstr "Escolha como adicionar linhas a esta devolução."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Escolha Mover no estoque para enviá-lo a outro local, ou Preencher em uma unidade de armazenamento que precisa de estoque."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr ""
+
 msgid "Choose Return To for {unitName}"
 msgstr "Escolha a Devolução para {unitName}"
 
@@ -7606,6 +7618,9 @@ msgstr "Escolhido"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Escolhido quando você se conectou e fixado para esta instalação. Para alterá-lo, desinstale e reconecte em um modo diferente."
+
+msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
+msgstr ""
 
 msgid "Chosen while the project is Draft"
 msgstr "Escolhido enquanto o projeto está em Rascunho"
@@ -7705,6 +7720,12 @@ msgstr "Clique ou arraste para substituir"
 
 msgid "Click to rename"
 msgstr "Clique para renomear"
+
+msgid "Client ID"
+msgstr ""
+
+msgid "Client secret"
+msgstr ""
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8395,6 +8416,9 @@ msgstr "Conectar"
 msgid "Connect {appName}"
 msgstr "Conectar {appName}"
 
+msgid "Connect {integrationName}"
+msgstr ""
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Conecte o Carbon às suas ferramentas de contabilidade, gerenciamento de projetos, CAD e muito mais."
 
@@ -8930,6 +8954,9 @@ msgstr "Copiar número da Cotação"
 msgid "Copy quote unique identifier"
 msgstr "Copiar identificador único do orçamento"
 
+msgid "Copy redirect URL"
+msgstr ""
+
 msgid "Copy return number"
 msgstr "Copiar número de devolução"
 
@@ -9317,6 +9344,9 @@ msgstr "Não foi possível iniciar a conexão com {name}"
 
 msgid "Couldn't start the authorization."
 msgstr "Não foi possível iniciar a autorização."
+
+msgid "Couldn't start the Ramp connection"
+msgstr ""
 
 msgid "Count"
 msgstr "Contagem"
@@ -13096,6 +13126,9 @@ msgstr "Digite débitos como valores positivos e créditos como valores negativo
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Informe quanto do lote de {lotSize} foi aprovado. A quantidade aceita está pronta para armazenagem. O restante fica retido até que sua NCR seja encerrada."
 
+msgid "Enter its client ID and client secret, then connect again."
+msgstr ""
+
 msgid "Enter number…"
 msgstr "Digite o número…"
 
@@ -13192,6 +13225,9 @@ msgstr "Entrada atualizada"
 
 msgid "Entry window (days)"
 msgstr "Janela de entrada (dias)"
+
+msgid "Environment"
+msgstr ""
 
 msgid "Environmental"
 msgstr "Ambiental"
@@ -14554,6 +14590,9 @@ msgstr "Existem ativos fixos"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Variação de amortização de custo fixo quando o tamanho do lote difere do padrão"
+
+msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
+msgstr ""
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Fixado após períodos contábeis serem contabilizados ou fechados. Exclua todos os períodos abertos para alterá-lo."
@@ -16967,6 +17006,9 @@ msgstr "Problemas: suspender unidades"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "Também estorna seus recebimentos {receipts}: o estoque que eles trouxeram é removido e suas contabilizações são estornadas. A operação é recusada se esse estoque tiver sido usado desde então."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Não foi possível iniciar. Tente novamente."
 
@@ -17131,6 +17173,9 @@ msgstr "Seus valores voltam ao que cada linha ainda tem a faturar."
 
 msgid "Its design may change before the change notice is released."
 msgstr "Seu design pode mudar antes do aviso de alteração ser liberado."
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr ""
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "Sua receita volta para o que cada linha ainda precisa reconhecer."
@@ -21283,6 +21328,9 @@ msgstr "Sem Motivo de Cotação"
 
 msgid "No Quote Reasons"
 msgstr "Sem Motivos de Cotação"
+
+msgid "No Ramp environment chosen"
+msgstr ""
 
 msgid "No rate"
 msgstr "Sem taxa"
@@ -26092,6 +26140,9 @@ msgstr "Vermelho"
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "Vermelho é insuficiente de pessoal, verde está coberto, âmbar é mais pessoas do que o trabalho necessita."
 
+msgid "Redirect URL"
+msgstr ""
+
 msgid "Redirecting to verification page..."
 msgstr "Redirecionando para página de verificação..."
 
@@ -30765,6 +30816,9 @@ msgstr "Armazene um número fixo de dias neste item. A data de início da valida
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "Armazene um número fixo de dias neste item. A data de início da validade é definida em cada lote ou série quando é recebido."
 
+msgid "Stored encrypted."
+msgstr ""
+
 msgid "Straight line"
 msgstr "Linear"
 
@@ -34883,6 +34937,9 @@ msgstr "Tente um nome diferente."
 msgid "Try again"
 msgstr "Tente novamente"
 
+msgid "Try connecting again."
+msgstr ""
+
 msgid "Try this first"
 msgstr "Tente isto primeiro"
 
@@ -37495,6 +37552,12 @@ msgstr "Seu Nome"
 msgid "Your organization requires an authenticator app."
 msgstr "Sua organização requer um aplicativo autenticador."
 
+msgid "Your own {integrationName} app"
+msgstr ""
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr ""
+
 msgid "Your own answer"
 msgstr "Sua própria resposta"
 
@@ -37512,6 +37575,9 @@ msgstr "Seu projeto do início ao fim: o plano, os gates e o go-live"
 
 msgid "Your Project Team"
 msgstr "Sua Equipe de Projeto"
+
+msgid "Your Ramp app is missing"
+msgstr ""
 
 msgid "Your rate"
 msgstr "Sua taxa"

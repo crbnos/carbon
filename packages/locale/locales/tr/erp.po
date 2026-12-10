@@ -3443,6 +3443,9 @@ msgstr "Başlık ekle"
 msgid "Add Invoice"
 msgstr "Fatura Ekle"
 
+msgid "Add it to your app's redirect URLs."
+msgstr ""
+
 msgid "Add Item"
 msgstr "Öğe Ekle"
 
@@ -7042,6 +7045,9 @@ msgstr "Yalnızca Carbon · bu müşteri için gerçek hedefleri doldurun. Değe
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon-only · müşteri bu metni görür, kilitli."
 
+msgid "Carbon's {integrationName} app"
+msgstr ""
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbon'un varsayılan parolasız oturum açma: e-postayla gönderilen, açıldığında sizi oturum açan ve hatırlanması veya sızması gereken bir parola olmayan tek kullanımlık bir bağlantı."
 
@@ -7053,6 +7059,9 @@ msgstr "Carbon'un planlama çalışması arz ve talep tarafından net ve açıl�
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Carbon'ın üretim emri — bir iş emri, kopyalanan yöntem ve rotasından bir stok kartının miktarını oluşturur."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr ""
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbon'ın operatörlerin operasyonları çalıştırdığı, miktarları rapor ettiği, malzemeyi çıkış yaptığı ve serbest bırakılmış iş emirlerine karşı zamanı gerçek zamanlı olarak kaydettiği atölye uygulaması."
@@ -7538,6 +7547,9 @@ msgstr "Bu iade için satırları nasıl ekleyeceğinizi seçin."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Stoğu başka bir yere göndermek için stokta Taşı'yı, stoğa ihtiyacı olan bir depolama biriminde ise Doldur'u seçin."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr ""
+
 msgid "Choose Return To for {unitName}"
 msgstr "{unitName} için İade Yeri Seçin"
 
@@ -7606,6 +7618,9 @@ msgstr "Seçilen"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Bağlandığınızda seçildi ve bu kurulum için sabitlendi. Değiştirmek için kaldırın ve farklı bir modda yeniden bağlanın."
+
+msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
+msgstr ""
 
 msgid "Chosen while the project is Draft"
 msgstr "Proje Taslak iken seçildi"
@@ -7705,6 +7720,12 @@ msgstr "Değiştirmek için tıklayın veya sürükleyin"
 
 msgid "Click to rename"
 msgstr "Yeniden adlandırmak için tıklayın"
+
+msgid "Client ID"
+msgstr ""
+
+msgid "Client secret"
+msgstr ""
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8395,6 +8416,9 @@ msgstr "Bağlan"
 msgid "Connect {appName}"
 msgstr "{appName} bağla"
 
+msgid "Connect {integrationName}"
+msgstr ""
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Carbon'ı muhasebe, proje yönetimi ve CAD araçlarınızla ve çok daha fazlasıyla bağlayın."
 
@@ -8930,6 +8954,9 @@ msgstr "Teklif numarasını kopyala"
 msgid "Copy quote unique identifier"
 msgstr "Teklif benzersiz tanıtıcısını kopyala"
 
+msgid "Copy redirect URL"
+msgstr ""
+
 msgid "Copy return number"
 msgstr "İade numarasını kopyala"
 
@@ -9317,6 +9344,9 @@ msgstr "{name} bağlantısı başlatılamadı"
 
 msgid "Couldn't start the authorization."
 msgstr "Yetkilendirme başlatılamadı."
+
+msgid "Couldn't start the Ramp connection"
+msgstr ""
 
 msgid "Count"
 msgstr "Adet"
@@ -13096,6 +13126,9 @@ msgstr "Borçları pozitif, alacakları negatif tutarlar olarak girin. CSV için
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "{lotSize} lotunun ne kadarının geçtiğini girin. Kabul edilen miktar yerleştirmeye hazırdır. Kalanı NCR'si kapanana kadar bekletilir."
 
+msgid "Enter its client ID and client secret, then connect again."
+msgstr ""
+
 msgid "Enter number…"
 msgstr "Sayı girin…"
 
@@ -13192,6 +13225,9 @@ msgstr "Giriş güncellendi"
 
 msgid "Entry window (days)"
 msgstr "Giriş Penceresi (gün)"
+
+msgid "Environment"
+msgstr ""
 
 msgid "Environmental"
 msgstr "Kayıt güncellendi"
@@ -14554,6 +14590,9 @@ msgstr "Sabit kıymetler mevcut"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Sabit maliyet amortisman sapması parti boyutu standarttan farklı olduğunda"
+
+msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
+msgstr ""
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Muhasebe dönemleri bir kez nakliye yapıldığında veya kapatıldığında sabitlenir. Değiştirmek için tüm açık dönemleri silin."
@@ -16967,6 +17006,9 @@ msgstr "Sorunlar: birimleri askıya al"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "Ayrıca mal kabullerini {receipts} de ters çevirir: getirdikleri stok kaldırılır ve muhasebeleştirmeleri ters kayıtla geri alınır. O zamandan beri bu stok kullanıldıysa reddedilir."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Başlatılamadı. Yeniden deneyin."
 
@@ -17131,6 +17173,9 @@ msgstr "Tutarları, her satırın faturalandırılacak kalanına geri döner."
 
 msgid "Its design may change before the change notice is released."
 msgstr "Tasarımı, değişiklik bildirisi yayınlanmadan önce değişebilir."
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr ""
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "Hasılat, her satırın tanıması gereken kalanına geri döner."
@@ -21283,6 +21328,9 @@ msgstr "Teklif Nedeni Yok"
 
 msgid "No Quote Reasons"
 msgstr "Teklif Nedeni Yok"
+
+msgid "No Ramp environment chosen"
+msgstr ""
 
 msgid "No rate"
 msgstr "Kur yok"
@@ -26092,6 +26140,9 @@ msgstr "Kırmızı"
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "Kırmızı yetersiz personeli gösterir, yeşil yeterli personeli gösterir, sarı işin ihtiyaç duyduğundan daha fazla personeli gösterir."
 
+msgid "Redirect URL"
+msgstr ""
+
 msgid "Redirecting to verification page..."
 msgstr "Doğrulama sayfasına yönlendiriliyor..."
 
@@ -30765,6 +30816,9 @@ msgstr "Bu öğe için sabit sayıda gün saklayın. Son kullanma tarihi başlan
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "Bu stok kartında sabit gün sayılı raf ömrü belirleyin. Partiye veya seriye alındığında, son kullanma başlangıç tarihi ayarlanır."
 
+msgid "Stored encrypted."
+msgstr ""
+
 msgid "Straight line"
 msgstr "Doğrusal"
 
@@ -34883,6 +34937,9 @@ msgstr "Farklı bir ad deneyin."
 msgid "Try again"
 msgstr "Tekrar deneyin"
 
+msgid "Try connecting again."
+msgstr ""
+
 msgid "Try this first"
 msgstr "Önce bunu deneyin"
 
@@ -37496,6 +37553,12 @@ msgstr "Adınız"
 msgid "Your organization requires an authenticator app."
 msgstr "Kuruluşunuz doğrulayıcı uygulamasını gerektiriyor."
 
+msgid "Your own {integrationName} app"
+msgstr ""
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr ""
+
 msgid "Your own answer"
 msgstr "Kendi yanıtınız"
 
@@ -37513,6 +37576,9 @@ msgstr "Projeniz baştan sona: plan, kapılar ve canlı yayına geçiş"
 
 msgid "Your Project Team"
 msgstr "Proje Ekibiniz"
+
+msgid "Your Ramp app is missing"
+msgstr ""
 
 msgid "Your rate"
 msgstr "Sizin kurunuz"

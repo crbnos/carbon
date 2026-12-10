@@ -64,7 +64,8 @@ export function defineIntegration<
     /**
      * Computes whether an integration should be active based on its configuration.
      * - If `active` is explicitly false, return false
-     * - If the integration has OAuth config, also require clientId to be set and non-empty
+     * - If the integration has OAuth config, also require clientId to be set and non-empty,
+     *   unless it has a `connectStep` (a company may bring its own app)
      * - Otherwise, use the `active` value (defaults to true)
      */
     get active() {
@@ -75,8 +76,9 @@ export function defineIntegration<
         return false;
       }
 
-      // If the integration has OAuth config, also require clientId to be configured
-      if (options.oauth) {
+      // An OAuth integration needs the deployment's client id, unless a company
+      // can connect it through its own app (`connectStep`).
+      if (options.oauth && !options.connectStep) {
         return !!options.oauth.clientId;
       }
 

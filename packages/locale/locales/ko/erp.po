@@ -3443,6 +3443,9 @@ msgstr "헤더 추가"
 msgid "Add Invoice"
 msgstr "송장 추가"
 
+msgid "Add it to your app's redirect URLs."
+msgstr ""
+
 msgid "Add Item"
 msgstr "품목 추가"
 
@@ -7042,6 +7045,9 @@ msgstr "Carbon 전용 · 이 고객을 위한 실제 목표를 입력하십시�
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon 전용 · 고객은 이 텍스트를 볼 수 있습니다(잠김)."
 
+msgid "Carbon's {integrationName} app"
+msgstr ""
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbon의 기본 암호 없는 로그인: 열 때 로그인하는 이메일 일회용 링크로, 기억하거나 유출할 암호가 없습니다."
 
@@ -7053,6 +7059,9 @@ msgstr "Carbon의 계획 실행은 공급과 소요량을 상쇄하고 방법을
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Carbon의 생산 주문 — 하나의 작업 지시는 자신의 복사된 방법과 라우팅으로부터 하나의 품목의 수량을 구축합니다."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr ""
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbon의 현장 앱으로 작업자가 공정을 실행하고, 수량을 보고하고, 자재를 불출하며, 릴리스된 작업 지시에 대해 실시간으로 시간을 기록합니다."
@@ -7538,6 +7547,9 @@ msgstr "이 반품에 라인을 추가하는 방법을 선택하세요."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "다른 곳으로 보낼 재고는 이동을, 재고가 필요한 보관 단위는 채우기를 선택하세요."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr ""
+
 msgid "Choose Return To for {unitName}"
 msgstr "{unitName}을(를) 반환할 위치 선택"
 
@@ -7606,6 +7618,9 @@ msgstr "선택됨"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "연결할 때 선택되었으며 이 설치에 대해 고정되어 있습니다. 변경하려면 제거한 후 다른 모드로 다시 연결하세요."
+
+msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
+msgstr ""
 
 msgid "Chosen while the project is Draft"
 msgstr "프로젝트가 초안일 때 선택됨"
@@ -7705,6 +7720,12 @@ msgstr "클릭하거나 드래그하여 교체"
 
 msgid "Click to rename"
 msgstr "클릭하여 이름 바꾸기"
+
+msgid "Client ID"
+msgstr ""
+
+msgid "Client secret"
+msgstr ""
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8395,6 +8416,9 @@ msgstr "연결"
 msgid "Connect {appName}"
 msgstr "{appName} 연결"
 
+msgid "Connect {integrationName}"
+msgstr ""
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Carbon을 회계, 프로젝트 관리, CAD 도구 등과 연동하세요."
 
@@ -8930,6 +8954,9 @@ msgstr "견적 번호 복사"
 msgid "Copy quote unique identifier"
 msgstr "견적서 고유 식별자 복사"
 
+msgid "Copy redirect URL"
+msgstr ""
+
 msgid "Copy return number"
 msgstr "반품 번호 복사"
 
@@ -9317,6 +9344,9 @@ msgstr "{name} 연결을 시작할 수 없습니다"
 
 msgid "Couldn't start the authorization."
 msgstr "인증을 시작할 수 없습니다."
+
+msgid "Couldn't start the Ramp connection"
+msgstr ""
 
 msgid "Count"
 msgstr "실사"
@@ -13096,6 +13126,9 @@ msgstr "차변을 양수로, 대변을 음수로 입력하세요. CSV는 account
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "{lotSize}개 로트 중 통과한 수량을 입력하세요. 수락 수량은 적치할 수 있습니다. 나머지는 NCR이 종료될 때까지 보류됩니다."
 
+msgid "Enter its client ID and client secret, then connect again."
+msgstr ""
+
 msgid "Enter number…"
 msgstr "숫자 입력…"
 
@@ -13192,6 +13225,9 @@ msgstr "항목이 업데이트되었습니다"
 
 msgid "Entry window (days)"
 msgstr "입력 창(일)"
+
+msgid "Environment"
+msgstr ""
 
 msgid "Environmental"
 msgstr "항목 업데이트"
@@ -14554,6 +14590,9 @@ msgstr "고정자산이 있음"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "배치 크기가 표준과 다를 때 고정 원가 상각 차이"
+
+msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
+msgstr ""
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "회계 기간이 게시되거나 종료되면 고정됩니다. 변경하려면 모든 공개 기간을 삭제하십시오."
@@ -16967,6 +17006,9 @@ msgstr "이슈: 유닛 보류"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "또한 입고 {receipts}도 역분개합니다. 해당 입고로 들어온 재고는 제거되고 그 전기는 역분개됩니다. 이후 그 재고가 사용되었다면 거부됩니다."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "시작할 수 없습니다. 다시 시도하세요."
 
@@ -17131,6 +17173,9 @@ msgstr "그 금액들은 각 라인이 송장으로 발행할 남은 금액으�
 
 msgid "Its design may change before the change notice is released."
 msgstr "변경 통지가 발행되기 전에 설계가 변경될 수 있습니다."
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr ""
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "그 매출은 각 라인이 인식해야 할 남은 부분으로 돌아갑니다."
@@ -21283,6 +21328,9 @@ msgstr "견적 거절 사유"
 
 msgid "No Quote Reasons"
 msgstr "견적 거절 사유"
+
+msgid "No Ramp environment chosen"
+msgstr ""
 
 msgid "No rate"
 msgstr "환율 없음"
@@ -26092,6 +26140,9 @@ msgstr "빨간색"
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "빨간색은 인력 부족, 녹색은 충분한 인원, 황색은 필요한 작업보다 더 많은 인원입니다."
 
+msgid "Redirect URL"
+msgstr ""
+
 msgid "Redirecting to verification page..."
 msgstr "인증 페이지로 이동 중..."
 
@@ -30765,6 +30816,9 @@ msgstr "이 품목에 고정 일수를 저장합니다. 유통기한 시작일�
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "이 품목에 고정 일수를 저장합니다. 유통기한 시작일은 각 배치 또는 시리얼이 수령될 때 설정됩니다."
 
+msgid "Stored encrypted."
+msgstr ""
+
 msgid "Straight line"
 msgstr "정액법"
 
@@ -34883,6 +34937,9 @@ msgstr "다른 이름을 시도하세요."
 msgid "Try again"
 msgstr "다시 시도"
 
+msgid "Try connecting again."
+msgstr ""
+
 msgid "Try this first"
 msgstr "먼저 이것을 시도하세요"
 
@@ -37495,6 +37552,12 @@ msgstr "이름"
 msgid "Your organization requires an authenticator app."
 msgstr "조직에서 인증자 앱을 요구합니다."
 
+msgid "Your own {integrationName} app"
+msgstr ""
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr ""
+
 msgid "Your own answer"
 msgstr "직접 입력한 답변"
 
@@ -37512,6 +37575,9 @@ msgstr "프로젝트 전체: 계획, 단계별 게이트, 도입"
 
 msgid "Your Project Team"
 msgstr "프로젝트 팀"
+
+msgid "Your Ramp app is missing"
+msgstr ""
 
 msgid "Your rate"
 msgstr "사용자 환율"

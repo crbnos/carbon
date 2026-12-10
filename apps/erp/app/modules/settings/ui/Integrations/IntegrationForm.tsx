@@ -7,6 +7,8 @@ import type {
   IntegrationSetting,
   IntegrationSettingGroup,
   IntegrationSettingOption,
+  OAuthConnectStep,
+  OAuthConnectTarget,
   SyncProviderCapabilities
 } from "@carbon/ee";
 import {
@@ -722,6 +724,29 @@ export function IntegrationForm({
     return declared ? { ...declared, detail: resolved?.detail } : undefined;
   }, [integration, metadata]);
 
+  // Which environment and app this install connected with, for an integration
+  // with a connect step. Read-only for the same reason as the mode.
+  const connectTarget = useMemo(() => {
+    const descriptor = integration as {
+      connectStep?: OAuthConnectStep;
+      resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
+    };
+    if (!descriptor?.connectStep || !descriptor.resolveConnectTarget) {
+      return undefined;
+    }
+    const target = descriptor.resolveConnectTarget(metadata);
+    const index = descriptor.connectStep.environments.findIndex(
+      (e) => e.id === target.environment
+    );
+    return {
+      ...target,
+      environmentLabel:
+        descriptor.connectStep.environments[index]?.label ?? target.environment,
+      // The first environment is the default; only another one gets a badge.
+      isDefaultEnvironment: index <= 0
+    };
+  }, [integration, metadata]);
+
   // `integration` is a union of concrete descriptors and some members simply have
   // no `setupInstructions`, so the property cannot be read off the union. This
   // used to be two `@ts-expect-error`s at the render site, which is exactly how
@@ -839,6 +864,9 @@ export function IntegrationForm({
   }
 
   const hasTabs = tabs.length > 0;
+  // Named, so the catalog ids read `{integrationName}`, not `{0}`.
+  const integrationName = integration.name;
+  const ownClientId = connectTarget?.clientId;
 
   // Rendered above the settings. When the settings are collapsed they move
   // inside with them: the instructions exist to help fill those fields in, so
@@ -956,6 +984,11 @@ export function IntegrationForm({
                 {integration.name}
               </Heading>
             </DrawerTitle>
+            {installed &&
+              connectTarget &&
+              !connectTarget.isDefaultEnvironment && (
+                <Badge variant="orange">{connectTarget.environmentLabel}</Badge>
+              )}
             {installed && <Badge variant="green">Installed</Badge>}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -975,28 +1008,61 @@ export function IntegrationForm({
           </span>
         </div>
       )}
-      {installed && installMode && (
+      {installed && (installMode || connectTarget) && (
         <div className="flex flex-col gap-1 rounded-md border border-border bg-muted/40 px-3 py-2 max-md:border-0 max-md:p-0 max-md:rounded-none max-md:bg-transparent">
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">{installMode.label}</Badge>
-            {installMode.detail && (
-              // Named as the PROVIDER's report, not as a Carbon integration.
-              // "Ledger held by Rillet" reads as "your Rillet integration"; this
-              // is a free-text name the provider returns and routinely names a
-              // system Carbon has no integration for at all.
-              <span className="text-xs text-muted-foreground">
-                <Trans>{integration.name} reports the ledger is held by</Trans>{" "}
-                <span className="font-medium text-foreground">
-                  {installMode.detail}
+          {installMode && (
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{installMode.label}</Badge>
+              {installMode.detail && (
+                // Named as the PROVIDER's report, not as a Carbon integration.
+                // "Ledger held by Rillet" reads as "your Rillet integration"; this
+                // is a free-text name the provider returns and routinely names a
+                // system Carbon has no integration for at all.
+                <span className="text-xs text-muted-foreground">
+                  <Trans>
+                    {integration.name} reports the ledger is held by
+                  </Trans>{" "}
+                  <span className="font-medium text-foreground">
+                    {installMode.detail}
+                  </span>
                 </span>
-              </span>
-            )}
-          </div>
+              )}
+            </div>
+          )}
+          {connectTarget && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+              <dt className="text-muted-foreground">
+                <Trans>Environment</Trans>
+              </dt>
+              <dd className="font-medium text-foreground">
+                {connectTarget.environmentLabel}
+              </dd>
+              <dt className="text-muted-foreground">
+                <Trans>App</Trans>
+              </dt>
+              <dd className="min-w-0 break-all font-medium text-foreground">
+                {ownClientId ? (
+                  <Trans>
+                    Your own {integrationName} app ({ownClientId})
+                  </Trans>
+                ) : (
+                  <Trans>Carbon's {integrationName} app</Trans>
+                )}
+              </dd>
+            </dl>
+          )}
           <p className="text-xs text-muted-foreground">
-            <Trans>
-              Chosen when you connected and fixed for this install. To change
-              it, uninstall and reconnect in a different mode.
-            </Trans>
+            {connectTarget ? (
+              <Trans>
+                Chosen when you connected and fixed for this install. To change
+                them, uninstall and reconnect.
+              </Trans>
+            ) : (
+              <Trans>
+                Chosen when you connected and fixed for this install. To change
+                it, uninstall and reconnect in a different mode.
+              </Trans>
+            )}
           </p>
         </div>
       )}

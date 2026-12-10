@@ -23,6 +23,7 @@
     "./integrations/secrets": "./src/integrations/secrets.ts",
     "./integrations/connections": "./src/integrations/connections.ts",
     "./integrations/connect": "./src/integrations/connect.ts",
+    "./integrations/pending-app": "./src/integrations/pending-app.ts",
     "./issue-sync": "./src/issue-sync/index.ts",
     "./issue-sync.server": "./src/issue-sync/index.server.ts",
     "./oee": "./src/oee/index.ts",

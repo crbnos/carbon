@@ -51,6 +51,9 @@ export type {
   IntegrationSettingGroup,
   IntegrationSettingOption,
   OAuthConfig,
+  OAuthConnectStep,
+  OAuthConnectTarget,
+  OAuthEnvironment,
   QuickInstallConnector
 } from "./types";
 

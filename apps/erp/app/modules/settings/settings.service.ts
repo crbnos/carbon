@@ -11096,6 +11096,70 @@ export function planIntegrationConnect(args: {
   return { mode: chosen.id, scopes: chosen.scopes };
 }
 
+/** The connect step's choices as the connect form posts them. */
+export type IntegrationConnectAppRequest = {
+  environment: string | null;
+  /** `carbon` for the deployment's app, `own` for the company's. */
+  app: string | null;
+  clientId: string | null;
+  clientSecret: string | null;
+};
+
+/**
+ * The environment and OAuth app of a connect, or why it is refused before
+ * consent. `authorize` is all the consent URL needs; the own app's secret is
+ * kept apart from it so it can only be staged in the vault.
+ */
+export function planIntegrationConnectApp(
+  args: {
+    step: {
+      environments: readonly { id: string; authUrl: string }[];
+      carbonAppEnvironment: string;
+    };
+    /** The deployment's app, empty when it has none. */
+    carbonClientId: string;
+  } & IntegrationConnectAppRequest
+):
+  | { error: "invalid-environment" | "invalid-app" | "app-required" }
+  | {
+      environment: string;
+      authorize: { authUrl: string; clientId: string };
+      ownApp?: { clientId: string; clientSecret: string };
+    } {
+  const environment = args.step.environments.find(
+    (e) => e.id === args.environment
+  );
+  if (!environment) return { error: "invalid-environment" };
+
+  if (args.app === "carbon") {
+    // The deployment's app is registered in one environment; its client id is
+    // refused everywhere else, after the customer has already been sent there.
+    if (
+      environment.id !== args.step.carbonAppEnvironment ||
+      !args.carbonClientId
+    ) {
+      return { error: "invalid-app" };
+    }
+    return {
+      environment: environment.id,
+      authorize: {
+        authUrl: environment.authUrl,
+        clientId: args.carbonClientId
+      }
+    };
+  }
+
+  if (args.app !== "own") return { error: "invalid-app" };
+  const clientId = args.clientId?.trim() ?? "";
+  const clientSecret = args.clientSecret?.trim() ?? "";
+  if (!clientId || !clientSecret) return { error: "app-required" };
+  return {
+    environment: environment.id,
+    authorize: { authUrl: environment.authUrl, clientId },
+    ownApp: { clientId, clientSecret }
+  };
+}
+
 export type XeroConnection = {
   id: string;
   authEventId?: string;

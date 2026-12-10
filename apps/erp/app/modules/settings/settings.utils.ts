@@ -553,6 +553,29 @@ export const integrationErrors = {
     "seat-conflict": {
       title: msg`Another system is connected to Ramp as its accounting system`,
       description: msg`Ramp allows only one. Disconnect the other system in Ramp, or connect Carbon again choosing "Another system posts my ledger".`
+    },
+    // The connect step, refused before consent.
+    "invalid-environment": {
+      title: msg`No Ramp environment chosen`,
+      description: msg`Choose Production or Sandbox, then connect again.`
+    },
+    "invalid-app": {
+      title: msg`Carbon's Ramp app isn't available here`,
+      description: msg`It connects to Ramp production only. Use your own Ramp app.`
+    },
+    "app-required": {
+      title: msg`Your Ramp app is missing`,
+      description: msg`Enter its client ID and client secret, then connect again.`
+    },
+    "connect-failed": {
+      title: msg`Couldn't start the Ramp connection`,
+      description: msg`Try connecting again.`
+    },
+    // The callback found no pending app for its state: a later connect
+    // replaced it, or it was never saved.
+    "app-missing": {
+      title: msg`The Ramp connection expired`,
+      description: msg`Its Ramp app was replaced or not saved. Connect Ramp again.`
     }
   },
   onshape: onshapeErrors,
