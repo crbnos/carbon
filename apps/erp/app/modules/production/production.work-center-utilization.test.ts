@@ -10,6 +10,8 @@ import {
 
 const HOUR = 60 * 60 * 1000;
 const NOW = "2026-01-05T12:00:00Z";
+const CURRENT = { end: NOW, now: NOW };
+const PREVIOUS = { end: "2026-01-05T00:00:00Z", now: NOW };
 
 const workCenters = [
   { id: "wc_lathe", name: "Lathe" },
@@ -36,7 +38,7 @@ describe("getWorkCenterUtilization", () => {
           event({ endTime: "2026-01-05T09:00:00Z" })
         ],
         workCenters,
-        NOW
+        CURRENT
       )
     ).toEqual([
       { key: "wc_gone", value: 2 * HOUR },
@@ -60,7 +62,7 @@ describe("getWorkCenterUtilization", () => {
           })
         ],
         workCenters,
-        NOW
+        CURRENT
       )
     ).toEqual([{ key: "Lathe", value: 3 * HOUR }]);
   });
@@ -77,7 +79,7 @@ describe("getWorkCenterUtilization", () => {
           })
         ],
         workCenters,
-        NOW
+        CURRENT
       )
     ).toEqual([
       { key: "Mill", value: 3 * HOUR },
@@ -90,8 +92,40 @@ describe("getWorkCenterUtilization", () => {
       getWorkCenterUtilization(
         [event({ workCenterId: null })],
         workCenters,
-        NOW
+        CURRENT
       )
     ).toEqual([]);
+  });
+
+  describe("previous period", () => {
+    it("leaves out an event still running that started when the period ended", () => {
+      expect(
+        getWorkCenterUtilization(
+          [
+            event({
+              startTime: "2026-01-04T08:00:00Z",
+              endTime: "2026-01-04T10:00:00Z"
+            }),
+            event({
+              workCenterId: "wc_mill",
+              startTime: PREVIOUS.end,
+              endTime: null
+            })
+          ],
+          workCenters,
+          PREVIOUS
+        )
+      ).toEqual([{ key: "Lathe", value: 2 * HOUR }]);
+    });
+
+    it("ends an event still running at the end of the period", () => {
+      expect(
+        getWorkCenterUtilization(
+          [event({ startTime: "2026-01-04T21:00:00Z", endTime: null })],
+          workCenters,
+          PREVIOUS
+        )
+      ).toEqual([{ key: "Lathe", value: 3 * HOUR }]);
+    });
   });
 });

@@ -73,6 +73,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .select("startTime, endTime, workCenterId")
             .eq("companyId", companyId)
             .gte("startTime", start)
+            .lt("startTime", end)
             .or(`endTime.lte.${end},endTime.is.null`)
             .order("startTime", { ascending: false })
             .order("endTime", { ascending: false }),
@@ -81,20 +82,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .select("startTime, endTime, workCenterId")
             .eq("companyId", companyId)
             .gte("startTime", previousStart.toString())
+            .lt("startTime", previousEnd.toString())
             .or(`endTime.lte.${previousEnd.toString()},endTime.is.null`)
             .order("startTime", { ascending: false })
             .order("endTime", { ascending: false })
         ]);
 
       const [data, previousPeriodData] = [
-        productionEvents.data ?? [],
-        previousProductionEvents.data ?? []
-      ].map((events) =>
-        getWorkCenterUtilization(
-          events,
-          workCenters.data ?? [],
-          currentDate.toString()
-        )
+        { events: productionEvents.data ?? [], end },
+        {
+          events: previousProductionEvents.data ?? [],
+          end: previousEnd.toString()
+        }
+      ].map((period) =>
+        getWorkCenterUtilization(period.events, workCenters.data ?? [], {
+          end: period.end,
+          now: currentDate.toString()
+        })
       );
 
       return {
