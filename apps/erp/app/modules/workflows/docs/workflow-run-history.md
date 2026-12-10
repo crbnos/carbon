@@ -53,10 +53,22 @@ cd tests && pnpm exec vitest list integration/workflows/run-log integration/work
 
 - engine — writes the run and step rows through the ledger; see `packages/jobs/src/workflows/docs/workflow-engine.md`.
 - matcher and scheduler — insert Blocked and Skipped runs directly; see `packages/jobs/src/workflows/docs/workflow-matcher.md`.
-- event system — Postgres wakes the nightly job only when it has work (`util.workflow_run_retention_has_work`). The wake needs the Vault secret `inngest_event_url` (`.claude/rules/event-system.md`).
+- event system — Postgres wakes the nightly job only when it has work (`util.workflow_run_retention_has_work`). That function repeats the pass ages; the `scheduled-sql-constants` check fails when the two disagree. The wake needs the Vault secret `inngest_event_url` (`.claude/rules/event-system.md`).
 - realtime — the list follows `workflowRun` for the company; the drawer filters `workflowStepRun` on `runId` and `workflowRun` on `id` (`.claude/rules/realtime-system.md`).
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+pnpm exec turbo run typecheck --filter=erp
+```
 
 ## Design records
 
+- `.ai/specs/implemented/2026-07-31-workflows-run-history.md`
 - Module guide: `apps/erp/app/modules/workflows/AGENTS.md`
 - Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-run-history.md`, which loads for those files and points here.

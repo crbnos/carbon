@@ -8,6 +8,8 @@ paths:
 
 # Authentication System
 
+Sign-in, sessions, MFA, SAML SSO, API keys, the OAuth server for MCP, and the console pin-in, across every app. The route gate and the claims cache are in `packages/auth/AGENTS.md`.
+
 ## The rules are the test titles
 
 ```bash
@@ -61,6 +63,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 
 - Use a service-role client unless `authorize` passed `bypassRls` for an employee: it skips RLS, so company scoping is then yours.
 - Treat an API key with no grants as full access, or pass `allowPortalAccounts` on a route that returns company data.
+- Change a membership or role without `clearClaims`.
 - Write on a GET without `rejectCrossSiteNavigation`, drop `securityMiddleware`, or add a webhook to `CROSS_ORIGIN_ENDPOINTS`.
 - Classify a session as SSO with `getSsoProviderIdFromUser`. Use `getSsoProviderIdFromSession`, which reads the session's `amr`.
 - Start BotID in the browser where the server cannot verify it. The page uses the loader's `botProtection` value in `useBotProtection`.
@@ -73,5 +76,30 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - Give a cross-company domain-verify conflict its own message: it would tell who verified which domain.
 - Widen `allowsBypassSignIn`: `DEV_BYPASS_EMAIL` signs in on a dev server or a local test build only.
 - Memoize claims across an action, re-read claims after `authorize`, or copy `getUserClaims` into an app.
+- Cache a rejected `verifyAuthSession` verdict: a network error also reads as null.
 - Write `companySettings.consoleEnabled` except through `updateConsoleSetting`.
 - Insert a `companyPlan` row to raise a company's API limit: `company-cleanup` treats a plan row as a paying company.
+
+## How it connects
+
+- @carbon/auth — owns sessions, MFA, the gate and the API-key path.
+- @carbon/ee — SSO, `writeAccessGrants`, `saveApiKey`, console PINs.
+- @carbon/database — `get_claims`, `admits`, `check_api_key_rate_limit`.
+- @carbon/kv — Redis for claims, the key cache, refresh sharing and MFA factors.
+- @carbon/account — the Security pane enrolls TOTP and passkeys.
+- erp — the public routes, the OAuth server and the MCP endpoint.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/auth
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
+## Design records
+
+- `packages/auth/AGENTS.md`, `packages/account/AGENTS.md`
+- Identity graph: `.claude/rules/user-employee-job-relationships.md`
+- SSO: `.ai/specs/2026-08-21-enterprise-saml-sso.md`, `.ai/specs/2026-08-27-sso-domain-verification.md`, `.ai/specs/2026-08-29-saml-sso-account-linking.md`
+- Page permissions: `.ai/specs/2026-10-18-page-level-permissions.md`
+- MCP tools: `.claude/rules/mcp-tools-reference.md`

@@ -9,7 +9,7 @@ How a bill of materials line gets its sourcing type and method type: from the co
 cd apps/erp && pnpm exec vitest list app/modules/items -t setItemSourcing
 ```
 
-The database tests have none for sourcing.
+The database tests have none for sourcing. Write a title as the rule ("a Draft method's line follows its item's sourcing"), never as the mechanism.
 
 ## Rules no test proves yet
 
@@ -30,10 +30,12 @@ The database tests have none for sourcing.
 ## Domain terms
 
 - Sourcing — how a component of a Buy and Make parent is fulfilled: Specified, Drop Ship, Ship from Inventory. It is shown on the component only when a parent is Buy and Make, never because the item itself is.
+- Method type — Purchase to Order, Pull from Inventory, Make to Order. The bill of materials labels it "Finish To" for Make to Order and "Pull From" otherwise.
 - Sourcing card — the bill of materials shows it when the parent is Buy and Make (`showSourcing`). Its select writes the component item, so the change reaches every Draft method that uses the item.
 
 ## Never
 
+- Treat a method line's `sourcingType` or `methodType` from a form as the truth. Change the item.
 - Edit a line on an Active or Archived method to follow a sourcing change. Make a new version.
 - Copy the sourcing to method type mapping into another writer. Call `deriveItemMethodUpdate`.
 
@@ -43,7 +45,17 @@ The database tests have none for sourcing.
 - production — a job copies the method lines with their method type.
 - ee (Onshape panel) — `packages/ee/src/onshape/panel/plan.ts` restates the same rule for its preview.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - Items module: `apps/erp/app/modules/items/AGENTS.md`
 - Method versions: `apps/erp/app/modules/items/docs/revision-system.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/method-material-sourcing.md`, which loads for those files and points here.

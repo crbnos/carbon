@@ -22,6 +22,7 @@ cd tests && pnpm exec vitest list integration/workflows/piece-auth
 - A vendor workspace belongs to one company (`ConnectionWorkspaceTakenError`). No unique index spans companies, so the check is not race-proof.
 - Uninstalling a piece's card revokes every account of it (`revokeConnectionsForPiece`, through `pieceHooks`).
 - Install writes the card's `companyIntegration` row and never overwrites its metadata (`markIntegrationInstalled`).
+- The allowlist version equals the installed package version (`assertPinnedVersions`, run by the catalog check).
 
 ## Where to start reading
 
@@ -49,7 +50,7 @@ cd tests && pnpm exec vitest list integration/workflows/piece-auth
 - Same account — a consent landing on an existing row must be the same account (Slack `team_id`, else the account label), or every workflow on that row would act as someone else.
 - Reconnect needed — the account lacks a scope the piece needs (`missingScopes` against `requiredScopesFor`). Grants never recorded are never flagged.
 - Pin and omit — allowlist `props` overrides: a pinned `value` is merged at run time, never stored, and a node value wins. `omit` keeps a prop off the form entirely. Hidden props go to `advancedInputs`, outside the validator's reach.
-- Refuse, never degrade — a half-described action never reaches a canvas.
+- Refuse, never degrade — an unmappable prop or an action with no `outputSchema` fails the generator. A half-described action never reaches a canvas.
 - `outputSchema` — authoring metadata, not a contract: a field that does not match is `null`, never a failed step.
 - Options source — a fetched dropdown names a `provider`, never a piece.
 - Slack — the Slack card is the piece card; the Assistant uses a connection too (`getSlackWorkspace`).
@@ -59,7 +60,7 @@ cd tests && pnpm exec vitest list integration/workflows/piece-auth
 - Import a piece package outside `registry.ts`, or `@carbon/jobs/integrations` from browser code. `packages/ee/src/workflows` is bundled for the browser.
 - Read a connection or its token through the owner's client. Use the service role with the run's `companyId` (`resolvePieceAuth`).
 - Delete a connection row on disconnect. A saved node references its id.
-- Log a callback's parameter values: `code` is a live credential.
+- Accept a consent whose state is not the cookie-bound one, or log a callback's parameter values: `code` is a live credential.
 - Support a non-OAuth2 piece through this path (`UnsupportedPieceAuthError`), or widen Gmail past send-only without a compliance decision (restricted scopes need an annual security assessment).
 
 ## How it connects
@@ -68,6 +69,18 @@ cd tests && pnpm exec vitest list integration/workflows/piece-auth
 - engine — `integrationExecutor` calls `ctx.services.runIntegration`; links render only where the input declares `links`.
 - settings — a piece is an ordinary integration card; its Accounts tab is `apps/erp/app/modules/settings/ui/Integrations/ConnectionsTab.tsx`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
 ## Design records
 
+- `.ai/specs/implemented/2026-08-31-workflow-integration-outputs.md` and the `2026-09-01-*-workflow-piece.md` specs in the same folder
 - Actions: `packages/jobs/src/workflows/docs/workflow-actions.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-integrations.md`, which loads for those files and points here.

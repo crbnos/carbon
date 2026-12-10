@@ -1,6 +1,17 @@
 # @carbon/stripe
 
+Stripe for Carbon Cloud: the company's own subscription (checkout, webhooks, the plan mirror) and Stripe Connect (a company sends its sales invoices through its own Stripe account).
+
 ## The rules are the test titles
+
+This package has no tests of its own. Its rules are tested by its callers:
+
+```bash
+# The line mapping and the dates of a Stripe invoice
+cd packages/jobs && pnpm exec vitest list src/invoicing/stripe-invoice-lines
+# Invoice automation, with Stripe's API replaced by a recorder
+cd tests && pnpm exec vitest list integration/invoicing/automate-invoice
+```
 
 Write a title as the rule ("sends the net unit price unrounded"), never as the mechanism. A new pure rule goes in `src/connect-invoice.ts`, which has no client and no env, so it can be tested.
 
@@ -13,9 +24,18 @@ Write a title as the rule ("sends the net unit price unrounded"), never as the m
 - `retrieveConnectCustomer` answers null for a missing or deleted customer.
 - A Connect event verified with the platform secret fails (`constructConnectWebhookEvent`).
 
+## Where to start reading
+
+- A Stripe event for Carbon's own billing: `processStripeEvent`, then `syncStripeDataToKV` (`src/stripe.server.ts`).
+- Sending a posted sales invoice: `sendPostedSalesInvoiceViaStripe` (`src/send-sales-invoice.server.ts`).
+- What a Carbon invoice is worth to Stripe: the header of `src/connect-invoice.ts`, then `toStripeInvoiceLines`.
+- The Stripe calls of a send: `createAndSendConnectInvoice` (`src/connect.server.ts`).
+- Connect customers: `upsertConnectCustomer`, `findConnectCustomersByEmail` (`packages/stripe/src/connect.server.ts`).
+
 ## Domain terms
 
 - Platform and Connect — two Stripe clients, two API versions, two webhook endpoints, two secrets. `stripe` bills the company for Carbon; `stripeConnect` and every call with `stripeAccount` act on the company's own account.
+- `stripe` is null when `STRIPE_SECRET_KEY` is unset, which is every edition but Cloud. Every function handles it.
 - `companyPlan` — the durable mirror of the subscription. Its `id` is the company id. Redis holds the same state by Stripe customer id.
 - Partner plans — stored as `PARTNER-300` and the like. Compare a plan only after `normalizePlanId` (`@carbon/utils`).
 - `taxPercent` — a fraction between 0 and 1 in Carbon; Stripe's `percentage` is out of 100.
@@ -37,7 +57,21 @@ Ask before adding a webhook event, changing the plan catalog or price ids, or th
 
 ## How it connects
 
+- erp — the routes `api+/webhook.stripe.ts` and `api+/webhook.stripe-connect.ts`, billing settings, and `postSalesInvoice`.
+- @carbon/jobs — invoice automation calls the same send (`sendPostedInvoiceViaStripe`).
+- @carbon/ee — records a Connect payment as a Carbon payment and gates features by plan. It imports this package; this package never imports it, which is why the send takes `linkStripeInvoice` as an argument.
 - invoicing — reading Carbon's customer tax settings into Stripe's `none`, `exempt` or `reverse` is the ERP's job, not this package's.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/stripe
+```
+
+## Design records
+
+- Billing architecture and who may manage billing: `packages/stripe/docs/billing-system.md`
+- The Connect payment recorder: `packages/ee/src/stripe-connect/AGENTS.md`
 
 ## Feature guides
 

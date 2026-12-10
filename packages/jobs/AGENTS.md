@@ -1,5 +1,20 @@
 # @carbon/jobs
 
+Server-only Inngest functions: the event queue drain, integration syncs, notifications, workflow runs, scheduled jobs and long-running tasks.
+
+## The rules are the test titles
+
+```bash
+# Unit tests beside the code
+cd packages/jobs && pnpm exec vitest list
+# Integration tests of this package's functions: run on every pull request
+cd tests && pnpm exec vitest list integration/integrations integration/workflows
+```
+
+- More database tests import this package: `tests/integration/platform/` (backup scope, purge, scheduled companies), `tests/integration/invoicing/automate-invoice.test.ts` and `tests/integration/accounting/lease-reminders.test.ts`.
+- There are no browser tests of a job. A job is proven by its unit and database tests only.
+- `pnpm db:check:backups` answers one question: would existing customer backups still restore on this schema.
+
 ## Rules no test proves yet
 
 - A message with an unknown handler type is archived, so it cannot stop the drain (`src/inngest/functions/events/queue.ts`).
@@ -8,6 +23,17 @@
 - Project billing runs before contract billing, because the contract step ends a contract past its end date (`src/inngest/functions/scheduled/recurring-billing.ts`).
 - One failed source or step of the daily billing job never skips the others (same file).
 - The step ids, their order and the result shape of the Ramp coordinator (`src/inngest/functions/integrations/ramp-sync.ts`) stay as they are when a family module changes.
+
+## Where to start reading
+
+`src/` paths are in this package.
+
+- Every function, and so every trigger, cron and concurrency key: `src/inngest/index.ts`. Read the function's own file for its contract.
+- Sending an event from app code: `trigger`, `batchTrigger` (`packages/lib/src/trigger.ts`).
+- The queue drain and its fan-out by handler type: `src/inngest/functions/events/queue.ts`.
+- One workflow run: `src/workflows/engine/execute.ts`, then `getOwnerClient`.
+- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`).
+- Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/` (`packages/jobs/src/table-jobs/handlers.ts`).
 
 ## Domain terms
 
@@ -18,6 +44,9 @@
 - Step id — the durable name of a step. Inngest replays a run by step id, so a renamed step runs again.
 - Sweeper — a pg_cron job that sends an event only when its `util.*_has_work()` function finds work. The job itself has no cron.
 - Concurrency key — Inngest counts every executing step of a function against the function's keys. `onshape-fetch` is its own function so that only it holds `ASSEMBLER_CONCURRENCY`.
+- Process pool — one pool per Node process, shared with the app's requests (`getProcessPool`). `getJobDatabaseClient` returns the one client over it.
+- Family — one Ramp record type (card, bill, reimbursement, repayment). The coordinator only orders the steps; the logic of a family is in its own `ramp-sync-*` file beside it.
+- `--stage` — `db:check:backups` writes nothing when you run it. The pre-commit hook passes `--stage`, which rewrites and stages `packages/jobs/manifests/schema.json`.
 
 ## Never
 
@@ -32,8 +61,27 @@
 
 ## How it connects
 
+- erp — serves the functions at `api+/inngest.ts`, fills the seams and registers the postings. This package never imports app code.
 - database — triggers put changes on the queue (`dispatch_event_batch`). A job never writes the handler tables. The event system is not for data integrity; use a constraint or an interceptor.
+- @carbon/lib — owns `trigger` and the `Events` type. An event name and its payload come from there.
 - @carbon/ee — the Ramp, OEE and Onshape logic and the workflow catalog. A workflow action is declared in `packages/ee/src/workflows/catalog/` before it is written in `src/workflows/actions/`.
+- @carbon/api — `posting` and `postingOrThrow`.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+```
+
+## Design records
+
+- Queue and drain: `.claude/rules/event-system.md`
+- Accounting sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
+- Ramp: `packages/ee/src/ramp/AGENTS.md`
+- Workflows: `packages/jobs/src/workflows/docs/workflow-engine.md`, `packages/jobs/src/workflows/docs/workflow-actions.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md`, `packages/jobs/src/workflows/docs/workflow-integrations.md`
+- OEE and Onshape: `packages/ee/src/oee/AGENTS.md`, `packages/ee/src/onshape/AGENTS.md`
+- Backups: `packages/jobs/src/backups/AGENTS.md`
+- Table jobs: `.claude/rules/table-csv-export.md`
 
 ## Feature guides
 

@@ -8,6 +8,10 @@ paths:
 
 # Authoring a changelog entry
 
+Applies when you write or change an entry in `docs/content/changelog/`, its thumbnail, or the feed, entry page and RSS code that render it. The end-to-end workflow is the `changelog-entry` skill; this file is its rules.
+
+An entry is read in four places: the `/changelog` feed (`title`, `description`, the first three tags), the entry page (the body), `/changelog/rss.xml` (`description` and the body as HTML) and the ERP "What's new" panel (`title` and `description`, read by `getChangelogPanelEntry`).
+
 ## Do
 
 - Name the file `YYYY-MM-DD-slug.mdx`. Its date must match the frontmatter `date`: Carbon has no versions, so `date` is the ordering key.
@@ -21,6 +25,7 @@ paths:
 - Say where the feature is in the app (`Automate → Workflows`) only when you verified the path.
 - State plan gating inline ("available on the Business plan").
 - Put `<Accordion title="Improvements">` and `"Fixes"` last, one line per bullet.
+- When you add a component to the entry vocabulary, add its plain-HTML stand-in to `docs/lib/changelog-feed-components.tsx` in the same change. A missing one renders `undefined` and fails the build, on purpose.
 - Use the Reference `Callout` (`type`, `title`), not the Guides one (`tone`, `badge`).
 - Give a subject with no motif a new entry in `MOTIFS` plus a drawing function.
 - Before you commit: `pnpm --filter docs typecheck`, check that `curl -s localhost:3002/changelog/rss.xml | grep -c '<item>'` counts every entry, and check every `/docs/...` link resolves (block below).
@@ -29,9 +34,15 @@ paths:
 
 - Invent a product fact to fill the shape. Describe what merged; leave out what you cannot verify.
 - Hand-draw a one-off SVG thumbnail: the set drifts out of style.
+- Put text, logos, gradients, shadows or `fill-opacity` in a thumbnail, or more than one accent colour. Thumbnails render at ~56 % in the feed.
 - Draw a third party's logo or use real tenant data in a thumbnail.
 - Draw realistic app screens. For realism, screenshot the running app with the `satellite` dataset, like the images in `docs/public/screens/`.
 - Leave a `/docs/...` link that has no file: it 404s silently in the feed and the newsletter.
+
+## Enforced by a check
+
+- A component with no stand-in in `docs/lib/changelog-feed-components.tsx` fails the docs build.
+- The thumbnail house style (1200×675, the palette, solid fills) is fixed by the drawing primitives in `docs/scripts/generate-changelog-thumbnail.mjs`.
 
 ## Copy from
 
@@ -48,3 +59,8 @@ cd docs && for l in $(grep -oh "](/docs/[^)]*)" content/changelog/*.mdx \
   [ -f "content/docs/$l.mdx" ] || [ -f "content/docs/$l/index.mdx" ] \
     || echo "MISSING $l"; done
 ```
+
+## See also
+
+- `.claude/skills/changelog-entry/SKILL.md` — the workflow, end to end.
+- `docs/content/AGENTS.md` — the docs content package.

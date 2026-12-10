@@ -9,7 +9,7 @@
     "ambiguityRule": "Entries with an `ambiguity` note have a non-domain English meaning too. The approved rendering applies ONLY to the domain sense — do not blanket-replace.",
     "variantsRule": "`englishVariants` are alternate English spellings already present in the catalogs that mean the same thing and must share one translation.",
     "seeAlso": "`seeAlso` links an abbreviation to its spelled-out entry. They are RELATED but translated independently — an abbreviation may stay Latin where the full form is translated.",
-    "verifyAfterFilling": "Run `node packages/locale/scripts/check-glossary.mjs --locale <code>` to see how far the filled terms disagree with what is already in the catalogs. A high count is expected on first fill and means the existing translations need correcting — it does NOT mean the new term is wrong.",
+    "verifyAfterFilling": "Run `node .claude/skills/translate/scripts/check-glossary.mjs --locale <code>` to see how far the filled terms disagree with what is already in the catalogs. A high count is expected on first fill and means the existing translations need correcting — it does NOT mean the new term is wrong.",
     "editedBy": "Anyone — a person or a model. This file is edited directly and deliberately; the /translate skill only READS it and must never write to it.",
     "locales": [
       "fr",

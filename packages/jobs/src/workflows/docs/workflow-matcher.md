@@ -18,6 +18,7 @@ cd tests && pnpm exec vitest list integration/workflows/workflow-publish
 ## Rules no test proves yet
 
 - A blocked firing is stored as a Blocked run with its reason, and no queued event is sent for it (`insertRunsAndBuildEvents`).
+- A second delivery of one announcement inserts no run and sends nothing: the `workflowRun_dedupe_key` constraint with `ON CONFLICT DO NOTHING` (`matchAndQueue`).
 - Only the trigger rows of the published version match (`matchAndQueue`).
 - `syncWorkflowTriggers` touches only the company's `WORKFLOW` subscriptions. It never resets a WEBHOOK, SEARCH or AUDIT row.
 
@@ -43,6 +44,8 @@ cd tests && pnpm exec vitest list integration/workflows/workflow-publish
 
 ## Never
 
+- Write through anything but the owner's client inside a workflow. An untagged write looks like a person's, and the origin filter and both guards go blind.
+- Drop a blocked firing silently. The Blocked row is the only way a customer sees why a chain stopped.
 - Edit `workflowTriggerEvent` or a `WORKFLOW` subscription by hand. Call `syncWorkflowTriggers` on publish, on trigger edit, and on unpublish.
 - Call `syncWorkflowTriggers` without authorizing first. It uses Kysely and bypasses RLS; the route's Edit check on the workflows page is the only gate.
 - Run two reconciliations of one company at once. The caller passes the company lock (`lockCompany` in `apps/erp/app/modules/workflows/workflows.service.ts`).
@@ -55,6 +58,19 @@ cd tests && pnpm exec vitest list integration/workflows/workflow-publish
 - auth — `getUserScopedClient(userId, { workflowRunId })` mints the `workflow_run_id` claim that `dispatch_event_batch()` reads.
 - `@carbon/workflows-core` — holds `runTriggerSchema`, so `@carbon/lib` can type the queued event without depending on `@carbon/ee`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
 ## Design records
 
+- `.ai/specs/implemented/2026-07-30-workflows-matcher.md`
+- `.ai/specs/implemented/2026-07-31-workflows-scheduling.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-matcher.md`, which loads for those files and points here.

@@ -1,8 +1,21 @@
 # Ramp Integration
 
+Carbon is Ramp's accounting provider. Ramp's card spend, bills, bill payments, reimbursements and repayments come into Carbon's ledger. Carbon pushes its accounts, cost centers and projects so spend is coded in Ramp, and pushes purchase orders and draft bills back.
+
 ## The rules are the test titles
 
+```bash
+# Unit tests beside the code
+cd packages/ee && pnpm exec vitest list src/ramp src/spend
+cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/ramp
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/integrations/ramp integration/accounting/post-charge
+cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-charge
+```
+
+- The webhook route: the Ramp block of `tests/integration/integrations/webhooks.test.ts`.
 - Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It is run by hand with psql; its header has the command.
+- A charge void before the cutover: `tests/integration/accounting/activate-accounting/pre-cutover-voids.test.ts`.
 
 ## Rules no test proves yet
 
@@ -10,7 +23,18 @@
 - A reimbursement's employee is the one whose email is the Ramp user's. None or several fail the item; it never creates an employee (`resolveReimbursementEmployee`).
 - The repayment cursor moves only over covered work: a failed item holds it before its own `repaid_at` (`computeRepaymentCursor`).
 - A cost-center line refuses to post when the company group has no active Cost Center dimension (`postCharge`).
+- In push-only, a draft bill is coded with the seat holder's option ids, not Carbon's account ids (`codingIdentityIntegrationId`).
+- Recording a failure never fails the family (`recordRampSyncFailures`).
 - The supplier contact and location setting is turned on by a Ramp install and never turned off by an uninstall (`applyPartyContactRequirements`).
+
+## Where to start reading
+
+- Install and every settings save: `convergeRamp` (`hooks.server.ts`).
+- The sync coordinator and its step order: `rampSyncFunction` (`packages/jobs/src/inngest/functions/integrations/ramp-sync.ts`).
+- Coding and amounts off the wire: `codeSelections` (`packages/ee/src/ramp/lib/coding.ts`), `normalizeRampTransactionAmount` (`packages/ee/src/ramp/lib/money.ts`).
+- The outbound push: `RampPurchaseOrderSyncer` (`packages/ee/src/ramp/entities/purchase-order.ts`), `RampBillSyncer` (`packages/ee/src/ramp/entities/bill.ts`); the Carbon half is in `packages/ee/src/spend/`.
+- Payment requests to bills: the `ramp-payment-requests` step (`packages/ee/src/ramp/lib/payment-requests.ts`).
+- Card posting: `postCharge`, `buildChargeJournal` (`apps/erp/app/modules/accounting/accounting.service.ts`).
 
 ## Domain terms
 
@@ -46,4 +70,27 @@ Each inbound family records a `Warning` row on the shared `accountingSyncOperati
 
 ## How it connects
 
+- accounting — `postCharge` posts a charge; the ledger provider then gets it as a card-charge object.
+- invoicing — the charge and reimbursement screens.
 - purchasing — a supplier needs an emailable contact and an addressed location before release (`requireSupplierContactAndLocation`).
+- @carbon/jobs — the inbound families and the sweep. The push runs on the shared event engine (`resolveSyncProvider`).
+- settings — the Sync Activity tab (`producesSyncOperations`); mode-gated settings (`availableWhen`).
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/ee
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+pnpm exec turbo run typecheck --filter=erp
+```
+
+## Design records
+
+- Spec: `.ai/specs/2026-09-19-ramp-integration.md`
+- Reimbursements: `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`
+- Sync engine: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
+- Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`, `apps/erp/app/modules/invoicing/AGENTS.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/ramp-integration.md`, which loads for those files and points here.

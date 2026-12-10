@@ -8,6 +8,8 @@ paths:
 
 # User, employee, employee job and permissions
 
+How one person is a `user`, a member of companies, an `employee` in each, and holds grants there.
+
 ## The rules are the test titles
 
 ```bash
@@ -42,7 +44,9 @@ cd packages/jobs && pnpm exec vitest list src/invite-refresh
 
 ## Domain terms
 
+- User — the global identity; `id` is the Supabase auth user's id. One user can belong to many companies.
 - Membership — a `userToCompany` row. Its `role` is `employee`, `customer` or `supplier`. That role is not the job title.
+- Employee — the user in one company. Key `(id, companyId)`, and `id` is the user's id. `employeeTypeId` names the permission set.
 - Employee job — the person's placement: title, location, department, shift, manager. "Job" is a role in the company, not a production `job`.
 - Employee type — a company's role. `systemType` marks the one Admin and the one Console Operator type; only the server sets it.
 - Grant — a `permission` row for a type, a person or an API key: module, optional page, level. The Admin type is Full with no rows.
@@ -55,4 +59,27 @@ cd packages/jobs && pnpm exec vitest list src/invite-refresh
 - Read or write `employee` or `employeeJob` by `id` alone. Scope by `companyId` too.
 - Change a person's employee type or grants outside `writeAccessGrants`, or a membership or role without `clearClaims`.
 - Treat an `employeeJob` row as current staff. Check `employee.active` too.
+- Save a user id into a column that references `user` without `isActiveCompanyEmployee`: the database takes any company's user.
 - Add a writer of a user `membership` without `ON CONFLICT DO NOTHING`: a user is in a group once (`membership_groupId_memberUserId_key`).
+
+## How it connects
+
+- @carbon/auth — the route gate, the claims cache and deactivation. See `packages/auth/AGENTS.md`.
+- @carbon/database — `get_claims`, the RLS helpers and `levelOf`. Helpers are managed SQL; read the file, not a migration.
+- @carbon/ee — `writeAccessGrants` and the Admin-type checks (`adminTypeChangeRefusal`).
+- @carbon/jobs — the `carbon/user-admin` job deactivates and resends invites queued in bulk.
+- people — shifts, timecards and attributes read `employee` and `employeeJob`.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/auth
+pnpm exec turbo run typecheck --filter=erp
+```
+
+## Design records
+
+- Sessions, claims, gates: `.claude/rules/authentication-system.md`
+- Policies and RLS helpers: `.claude/rules/authz-manifest.md`
+- The modules: `apps/erp/app/modules/people/AGENTS.md`, `packages/auth/AGENTS.md`
+- Page permissions: `.ai/specs/2026-10-18-page-level-permissions.md`

@@ -15,6 +15,7 @@ cd apps/erp && pnpm exec vitest list ui/Schedule capacity-buckets production/for
 cd tests && pnpm exec vitest list integration/planning/persist-location integration/production/job-operations
 ```
 
+- `packages/planning/src/scheduling/determinism.test.ts` pins that need-by targets never move a placement.
 - The board read leaves out Outside Processing: `tests/integration/sql/outside-processing-off-the-floor.test.sql`.
 - The browser tests of scheduling are `tests/e2e/production/scheduling.e2e.ts`: the Forecast regenerated, a job's best case, an operation's projected finish, the settings, a released job on the Operations and Dates boards, and a person put at a station on the People board.
 - Placement read from stored shifts, the manning board and processes: `tests/integration/planning/schedule-placement.test.ts`.
@@ -41,7 +42,7 @@ cd tests && pnpm exec vitest list integration/planning/persist-location integrat
 
 ## Domain terms
 
-- Forward only — the projected finish is the lateness verdict.
+- Forward only — every operation is placed forward from now, as soon as it can run. The projected finish is the lateness verdict. Need-by targets (`computeNeedByDates`) are outputs and never constrain placement.
 - Committed due date — only a Hard or Soft Deadline job has one (`committedDueDate`). A date left on an ASAP or No Deadline job is ignored.
 - Operating hours — per work center: `alwaysOn` (lights-out, 24×7), else its `workCenterShift` rows, else its location's shifts, else Monday to Friday 08:00–16:00 (`STOCK_WEEK_SHIFTS`). Open maintenance dispatches with `takesWorkCenterOffline` come off, and so do company holidays, except on a lights-out station.
 - Capacity 1 — a work center runs one operation at a time.
@@ -55,6 +56,7 @@ cd tests && pnpm exec vitest list integration/planning/persist-location integrat
 
 ## Never
 
+- Make a placement wait for `jobOperation.dueDate`.
 - Compute need-by targets from hours with maintenance downtime taken off. They read `workCenterCalendars`, so a machine that is down does not move them.
 - Reuse one finite context across what-if simulations. The selector changes its reservations; clone it (`cloneFiniteContext`).
 - Count a placeholder reservation as booked capacity.
@@ -71,7 +73,22 @@ cd tests && pnpm exec vitest list integration/planning/persist-location integrat
 - sales — the quote lead time (`runQuoteLeadTimeWhatIf`).
 - MES — reads `get_active_job_operations_by_location`; it never schedules.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/planning
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - The package: `packages/planning/AGENTS.md`
 - Need-by and projection: `apps/erp/app/modules/production/AGENTS.md`
+- Finite scheduling: `.ai/specs/implemented/2026-08-12-forecast-first-finite-scheduling.md`
+- In-process engine: `.ai/specs/2026-08-19-schedule-in-process-node.md`
+- Batches: `.ai/specs/2026-08-21-job-operation-batching.md`
+- Quote lead time: `.ai/specs/2026-09-22-quote-lead-time-prediction.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/scheduling-data-structures.md`, which loads for those files and points here.

@@ -147,7 +147,7 @@ describe("every registered check proves itself on the fix it encodes", () => {
           .filter((other) => other.file === file && other.check !== check)
           .flatMap((other) => other.check.provenance?.incidents ?? []),
         unproven: UNPROVEN_CHECKS.has(id),
-        guardsRuleExists: check.provenance?.guards?.rule
+        guardsRuleExists: check.provenance?.guards
           ? existsSync(join(REPO_ROOT, check.provenance.guards.rule))
           : false
       });

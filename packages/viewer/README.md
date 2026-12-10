@@ -1,8 +1,9 @@
 # @carbon/viewer
 
 Animated assembly work-instruction playback built on react-three-fiber.
-Implements the shared contracts: graph.json, step motion JSON, `AssemblyStep`, and
-the step playback semantics.
+Implements the shared contracts in
+`.ai/specs/2026-07-04-animated-work-instructions-contracts.md` (graph.json, step motion
+JSON, `AssemblyStep`, and the step playback semantics).
 
 ## Usage
 

@@ -38,10 +38,12 @@ The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).
 
 ## Domain terms
 
+- Edition — `CARBON_EDITION`: cloud, enterprise, community or test. Billing exists only on Cloud.
 - Plan — a `plan` row keyed by a natural id (`STARTER`, `BUSINESS`, `PARTNER-300`). Compare after `normalizePlanId`, which folds every partner tier into `Plan.Partner`.
 - `companyPlan` — the subscription, one row per paying company, `id` equal to the company id. Only the Stripe checkout and sync write it. There is no subscription table.
 - Bypass — `STRIPE_BYPASS_COMPANY_IDS` and `STRIPE_BYPASS_USER_IDS`. A bypassed company passes every gate and gets a synthetic Partner subscription with no Stripe call.
 - Owner — the company group's `ownerId`. Only the owner manages billing; Settings → Billing at Edit is needed as well, never instead. An API key or a job is never the owner. Stripe webhooks and the seat sync are not user calls and check no owner.
+- Inactive — a company with no plan row, in a group where no company has one, more than 7 days old, and not protected. The group is the unit: a paying customer's second company has no row of its own.
 - Protected — a bypassed company, or a group whose owner is bypassed or has an internal email (`isCarbonOwnedCompany`).
 - Canceled — the customer cancelled at period end and the period is still paid. It is not inactive. The plan row goes when the subscription ends.
 - Warned first — the weekly job emails the group owner (`CompanyDeletionWarningEmail`) and deletes on or after the date it named. A company with no group owner is never warned, so never deleted.
@@ -63,7 +65,19 @@ The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).
 - MCP — the `MCP` feature gates `POST /api/mcp` with `companyHasFeature`.
 - backups — the purge wipes tables in replica mode, as a restore does; without that permission (`canSetReplicationRole`) it falls back to a plain cascade, which fails for a company that ever posted.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/ee
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+```
+
 ## Design records
 
+- `.ai/specs/2026-08-19-licensing-entitlement-system.md`
 - `.claude/rules/commercial-licensing.md`
 - `packages/stripe/AGENTS.md`, `packages/ee/AGENTS.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/billing-system.md`, which loads for those files and points here.

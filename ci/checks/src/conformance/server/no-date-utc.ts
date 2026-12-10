@@ -28,6 +28,7 @@ export const noDateUtc = defineCheck({
       "@internationalized/date calendar operations or @carbon/utils/date",
     since: "2026-12-09",
     guards: {
+      rule: ".claude/rules/date-handling.md",
       reason:
         "hand-rolled calendar maths with Date is where leap years, month ends and timezones go wrong"
     }

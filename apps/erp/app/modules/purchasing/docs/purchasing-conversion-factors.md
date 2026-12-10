@@ -34,7 +34,10 @@ The freight and tax spread of a purchase invoice over inventory units is in `app
 ## Domain terms
 
 - Conversion factor — inventory units in one purchase unit. Inventory quantity = purchase quantity × factor; inventory unit cost = purchase unit price ÷ factor. It is 1 when the two units match.
+- Where it lives — `conversionFactor` on `purchaseOrderLine`, `purchaseInvoiceLine`, `receiptLine`, `supplierQuoteLine` and `supplierPart`. The supplier part is the default for new lines. Quote and sales order lines have one unit and no factor.
+- Purchase quantity from a need — round the division first, then round up, so float noise (0.07 ÷ 0.01) does not add a whole purchase unit.
 - Supplier part price — `supplierUnitPrice` on `supplierPart` and `supplierPartPrice` is per purchase unit, in `supplierPart.currencyCode` (NULL is the base currency). Break quantities are purchase quantities. No converted copy is stored: every reader converts at the current rate.
+- Learned price — a part a writer creates takes the document's currency; an existing part keeps its own currency and the price is converted into it.
 
 ## Never
 
@@ -51,7 +54,17 @@ The freight and tax spread of a purchase invoice over inventory units is in `app
 - items — supplier parts and their price breaks; see the items guide.
 - sales — quote costing reads `getSupplierPriceBreaksForItems`, base per inventory unit.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - Purchasing module: `apps/erp/app/modules/purchasing/AGENTS.md`
 - Number scales: `.claude/rules/numeric-precision.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/purchasing-conversion-factors.md`, which loads for those files and points here.

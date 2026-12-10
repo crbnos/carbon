@@ -38,6 +38,8 @@ A picking list line's `storageUnitId` is the bin suggested when the list was mad
 
 ## Domain terms
 
+- Serial cost — a layer booked for one serial unit carries `costLedger.trackedEntityId`. That unit's own layer leaves first, then unstamped layers, then another unit's layer. Receipt and job output layers are unstamped, so a received serial is FIFO-costed.
+- Layer children — price variance, revaluation and write-down rows (`appliesToCostLedgerId`) go with their parent layer.
 - Scrap and Unscrap — scrap is a negative adjustment offset to `scrapAccount`; the tracked unit becomes Scrapped. Unscrap restores it at its scrapped cost and bin, with the scrap's reason.
 - Correction — one opposite delta movement, dated as the original, so repeat corrections converge.
 
@@ -59,6 +61,7 @@ An empty bin field never means "no storage unit". Each writer of a negative untr
 - Read on-hand from `trackedEntity`, or from the dead `itemInventory` table. Use the ledger reads.
 - Change the `itemStockQuantities` key without the `apply_item_stock_quantities` ON CONFLICT in the same release; between the two every ledger insert fails.
 - Write `storageUnit.effectiveNettable`, or walk the tree per row for a planning read.
+- Move stock an open inspection lot holds outside a release (`withInspectionRelease`); see `apps/erp/app/modules/quality/docs/inspection-system.md`.
 - In `issueJobOperationMaterials` or the `partToOperation` issue, never take the draw lock (`lockUntrackedDraws`) before the operation row lock (several in id order), nor lock or read the job material before the draw lock.
 - In the `jobOperationSerialComplete` issue, never lock the operation or the unit before the job (`lockProductionJob`).
 - In a lot draw (`consumeTrackedEntitiesIntoOperation`, `trackedEntitiesToBatch`, the maintenance and service draws), never read a lot's quantity or ledger, or lock a job material, before the lots are locked in id order.
@@ -71,7 +74,19 @@ An empty bin field never means "no storage unit". Each writer of a negative untr
 - planning — MRP nets nettable on-hand per stripe segment (`packages/planning/docs/mrp-system.md`).
 - kanbans and supersession — `apps/erp/app/modules/inventory/docs/kanban-system.md`, `apps/erp/app/modules/items/docs/supersession-system.md`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
-- Inspection hold: `apps/erp/app/modules/quality/docs/inspection-system.md`
+- Scrap and unscrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
+- Projects: `.ai/specs/2026-10-03-projects.md` (Project stock)
+- Inspection hold: `.ai/specs/2026-11-03-goods-in-inspection-hold.md`, `apps/erp/app/modules/quality/docs/inspection-system.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/inventory-system.md`, which loads for those files and points here.

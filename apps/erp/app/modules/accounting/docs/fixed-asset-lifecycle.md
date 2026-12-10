@@ -41,6 +41,7 @@ cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 
 - Journal source types — `Asset Depreciation` for runs, `Asset Disposal` for the manual scrap, `Asset Transfer` for every inventory ↔ asset move and job → asset completion, `Lease` for lease events, `Manual` for registration. The two-step sale uses the shipment and invoice types.
 - post-asset-transfer — the one writer of `fixedAssetTransfer`: capitalize, return, attachJob, capitalizeCip, adjustCost. Each call creates the transfer and posts it in one transaction, so its `status` is always Posted.
+- Fleet status — derived by the `fleetAssets` view, first match wins: Returned to Stock, Sold, Under Construction, On Rent, In Maintenance, Reserved, Available. Any Disposed asset not returned to stock reads Sold. Reserved means a live Pending line, and every line of a Draft agreement is Pending.
 - Disposal clearing — `writeOffAccountId` parks the net book value between shipment and invoice and nets to zero; the gain and loss accounts carry the gain or loss. `writeDownAccountId` is unused.
 - Construction in progress (CIP) — a class with `isConstructionInProgress`. Its assets sit Under Construction and are not depreciated. Capitalization sums the `fixedAssetCipCost` rows, not `acquisitionCost`. The screens hide CIP while `CONSTRUCTION_IN_PROGRESS_ENABLED` is false; the server paths run regardless.
 - Capital projects — a project with `costTreatment` Capitalize builds CIP assets. A cost posted after its asset went into service is a row with `postCapitalization`, and that asset then depreciates Straight Line over its remaining life. Other assets keep their schedule.
@@ -65,8 +66,20 @@ cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 - production — Make to Asset (`makeToAssetItemError` on the job).
 - projects — Capitalize projects write CIP rows and place assets in service (`placeProjectAssetsInService`).
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
+- Fleet, rentals, sales-type leases: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
+- Lessee leases: `.ai/specs/2026-10-11-lessee-leases.md`
 - Module guides: `apps/erp/app/modules/accounting/AGENTS.md`, `apps/erp/app/modules/purchasing/AGENTS.md`
 - Capital projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 - A returned unit's cost layer: `apps/erp/app/modules/inventory/docs/inventory-system.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/fixed-asset-lifecycle.md`, which loads for those files and points here.

@@ -28,6 +28,9 @@ cd packages/kv && pnpm exec vitest list
 
 ## Domain terms
 
+- One container, many databases — `carbon-redis` on `127.0.0.1:6379`, shared by every worktree, isolated mode included. A worktree's `REDIS_URL` is `redis://localhost:6379/<index>`.
+- `REDIS_URL` — the only Redis setting: a full URL, required and secret (`packages/env/src/schema.ts`). There is no host, port or password split and no default in code.
+- Database count — `REDIS_DATABASES` in `~/.carbon/shared/.env`: the pool, or one past a higher index a slot still holds. A new count recreates only `redis`; the append-only file keeps the keys.
 - External volume — `carbon-redis-data` is declared `external` and created by `ensureRedisVolume`, so compose never deletes it.
 - Redis after a Docker restart — `restart: on-failure` restarts a crash only. Redis stays down until the next `crbn up`; the apps keep working because `@carbon/kv` fails soft.
 - Self-host Redis — the Swarm stack runs its own `redis` service, reached at `redis://redis:6379` (see `contrib/deploying/AGENTS.md`). Managed deployments set an external `REDIS_URL`.
@@ -37,6 +40,7 @@ cd packages/kv && pnpm exec vitest list
 - Never give a worktree its own Redis container. Use its index.
 - Never release a slot's index without flushing it.
 - Never hardcode the port, the container or the volume name. Read them from `src/topology.ts`.
+- Never clear cached permissions with a key outside `@carbon/auth`. `getPermissionCacheKey` is internal to it; call `clearClaims(userIds)` from `@carbon/auth/users.server`.
 
 ## How it connects
 
@@ -46,7 +50,18 @@ cd packages/kv && pnpm exec vitest list
 - `@carbon/stripe` — `packages/stripe/src/stripe.server.ts`.
 - `crbn up` — boots Redis with the shared containers, or alone with the edge runtime in isolated mode.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/dev
+pnpm exec turbo run typecheck --filter=@carbon/kv
+```
+
 ## Design records
 
 - `packages/dev/docs/dev-shared-services.md` — the other shared containers
 - `packages/kv/AGENTS.md`, `packages/dev/AGENTS.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/dev-shared-redis.md`, which loads for those files and points here.

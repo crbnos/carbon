@@ -2,6 +2,8 @@
 
 The tables behind customers, suppliers, their contacts, locations, payment and shipping terms, and the `customers` and `suppliers` views.
 
+The columns are in `packages/database/src/types.ts`; the newest migration wins.
+
 ## The rules are the test titles
 
 ```bash
@@ -12,7 +14,7 @@ cd tests && pnpm exec vitest list integration/sales/sales-guards integration/pur
 - The readable id's sequence: `tests/integration/sql/document-sequence.test.sql`.
 - The policies: `tests/integration/sql/authz-pieces.test.sql`.
 
-Few tests cover these tables directly.
+Few tests cover these tables directly. Write a title as the rule ("deleting a stage clears it and leaves the supplier status"), never as the mechanism.
 
 ## Rules no test proves yet
 
@@ -34,13 +36,17 @@ Few tests cover these tables directly.
 - The two families mirror each other — `customer*` tables belong to sales, `supplier*` to purchasing. Each has a type, contacts, locations, a payment row and a shipping row (one per party, keyed by its id), and portal accounts.
 - Status is not symmetric — a customer points at the `customerStatus` table (`customerStatusId`). A supplier has an enum column, `supplierStatus` (`supplierStatusType`). There is no supplier status table.
 - Supplier stage — `supplierStageId`, an onboarding label for employees. It gates nothing and is separate from the status.
+- Default contact — `customer.salesContactId`, `supplier.purchasingContactId`. The invoice contact is on the payment row.
 - Contact — shared by both families. `isCustomer` says which side; it is set on insert. A contact has no address: addresses live in `address`, linked through a location. Paperless Parts reuses a contact found by email, so one contact can link to several customers.
+- Location — a `customerLocation` or `supplierLocation` row joining the party to an `address`. An address is inserted first, then the location.
 - Phone and fax — the views take them from the primary contact. The `phone` and `fax` columns on the party tables are not the display source.
 - External id — not a column. Read `externalIntegrationMapping`, or the `externalId` the views compute from it.
+- `countryCode` — `address.countryCode` references `country`, whose key is the ISO alpha-2 code.
 
 ## Never
 
 - Add an `invoicingContactId` column to `customer` or `supplier`.
+- Assume `contact.email` is required or unique. It is neither.
 - Read the party's `phone` or `fax` column for display. Use the view.
 - Insert a contact without its link. Use `insertCustomerContact` or `insertSupplierContact`.
 
@@ -51,7 +57,17 @@ Few tests cover these tables directly.
 - integrations — external ids live in `externalIntegrationMapping`.
 - customer and supplier portals — `customerAccount`, `supplierAccount`; a customer portal user reads its own customer through the policy.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/purchasing/AGENTS.md`
 - `.claude/rules/conventions-database.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/customer-supplier-database-schema.md`, which loads for those files and points here.

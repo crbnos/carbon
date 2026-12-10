@@ -30,9 +30,12 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 
 ## Domain terms
 
-- Revision — a full `item` row told apart by `revision`. There is no revision table.
+- Revision — a full `item` row with the same `readableId`, `companyId` and `type`, told apart by `revision`. There is no revision table. Unique on (readableId, revision, companyId, type), so a Part and a Consumable may share a readable id.
 - Initial revision — `revision` of `'0'`, empty or NULL. Every reader treats the three alike.
+- Type row — `part`, `material`, `tool`, `consumable`, `service`. Its `id` is the item's `readableId`, so one type row serves every revision. Join on `readableId` and `companyId`.
+- Shown revision — no flag marks it. A list view row is one type row; it shows the latest item by: active first, a named revision over the initial one, newest `createdAt`, then `id`. A detail page routes by item id.
 - Make method version — `makeMethod.version` with status Draft, Active or Archived. Each revision has its own make method. `activeMakeMethods` picks Active first, then the highest version, never Archived. No index enforces one Active version; the activation lock does.
+- Version on a job or quote — `jobMakeMethod.version` and `quoteMakeMethod.version` copy the method version at creation.
 
 ## Never
 
@@ -49,7 +52,17 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 - purchasing — a revision's supplier parts are copies; a purchase line names one revision's item id.
 - ee (Onshape) — a released model maps onto the item of that number and revision.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - Items module: `apps/erp/app/modules/items/AGENTS.md`
 - Method line sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/revision-system.md`, which loads for those files and points here.

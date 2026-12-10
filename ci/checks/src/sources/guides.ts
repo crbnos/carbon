@@ -10,9 +10,8 @@ import type { SourceFile } from "../check";
 
 export type Guides = {
   /**
-   * Every tracked `AGENTS.md`, `CLAUDE.md`, rule (see `isRule`), feature doc
-   * (see `isFeatureDoc`), README (see `isReadme`) and skill (see `isSkill`),
-   * with its text. A `CLAUDE.md` is loaded so
+   * Every tracked `AGENTS.md`, `CLAUDE.md`, rule (see `isRule`) and feature
+   * doc (see `isFeatureDoc`), with its text. A `CLAUDE.md` is loaded so
    * `no-claude-md` can see it.
    */
   guides: SourceFile[];
@@ -55,16 +54,6 @@ export function isReadme(path: string): boolean {
 }
 
 /**
- * A project skill's Markdown: its `SKILL.md` and the references it loads.
- * An agent runs a skill's steps as written, so a path, name or command in
- * one that no longer exists fails the run. Skills linked in from another
- * package are untracked and left out.
- */
-export function isSkill(path: string): boolean {
-  return /^\.claude\/skills\/[^/]+\/.+\.md$/.test(path);
-}
-
-/**
  * A feature doc: `<folder>/docs/<name>.md` under `apps/`, `packages/`,
  * `contrib/` or `crates/`. It holds what one feature needs, beside its code,
  * and is read on demand: the nearest `AGENTS.md` at or above `<folder>` names
@@ -91,8 +80,7 @@ export function loadGuides(root: string): Guides {
         isRule(path) ||
         isFeatureDoc(path) ||
         isContractDoc(path) ||
-        isReadme(path) ||
-        isSkill(path)
+        isReadme(path)
     )
     .map((path) => ({
       file: path,
@@ -166,8 +154,7 @@ export function loadGuideNames(root: string): GuideNames {
     isRule(path) ||
     isFeatureDoc(path) ||
     isContractDoc(path) ||
-    isReadme(path) ||
-    isSkill(path);
+    isReadme(path);
   const mentions: GuideName[] = [];
   for (const file of tracked.filter(isGuide)) {
     const lines = readFileSync(join(root, file), "utf8").split("\n");
@@ -224,7 +211,7 @@ export function loadGuideCommands(root: string): GuideCommand[] {
     isFeatureDoc(path) ||
     isContractDoc(path) ||
     isReadme(path) ||
-    isSkill(path);
+    /^\.claude\/skills\/.+\.md$/.test(path);
   const out: GuideCommand[] = [];
   for (const file of tracked.filter(isGuide)) {
     const lines = readFileSync(join(root, file), "utf8").split("\n");

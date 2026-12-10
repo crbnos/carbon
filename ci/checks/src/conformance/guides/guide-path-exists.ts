@@ -29,7 +29,7 @@ export const guidePathExists = defineCheck({
   reads: { repo: loadGuides },
   rule() {
     const roots =
-      /^(?:apps|packages|ci|e2e|scripts|docs|contrib|crates|\.claude|\.github|\.ai)\//;
+      /^(?:apps|packages|ci|e2e|scripts|docs|contrib|crates|\.claude|\.github)\//;
     const notLiteral = /[*{}<>$…(\s]/;
 
     return ({ repo }) => {

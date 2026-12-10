@@ -47,7 +47,7 @@ cd packages/ee && pnpm exec vitest list src/project-revenue
 - Fixed Price — a project contract's Fixed line. It bills on its billing events, never through billable items.
 - Billable item — `projectBillableItem` with `customerContractLineId`. A hold's reason is in `statusReason`.
 - Funded amount and funded cost — `fundedAmount` stops billing; `fundedCost` (without the fee) is the base of the funding notice.
-- Line owner of a ledger row — billing, Percent Complete actuals and cost relief all read `progressLedgerRows`.
+- Line owner of a ledger row — the line with the latest start on or before the row's date; a row before every start belongs to the earliest line. Billing, Percent Complete actuals and cost relief all read `progressLedgerRows`.
 - Cost relief — a ledger row whose journal debit is on an Asset account other than inventory is relieved once, by the run or by the project's close. `projectCostRelief` holds exactly one of the schedule row or the close journal.
 - Part CLINs — a project contract line may name a Part, built by a job on the line's task. The job bills through the billing element, not the job: T&M through items, Cost Plus through the generator, Fixed Price on its events. A Fixed Price delivery moves its share of the next Planned billing event to the delivery date. T&M and Cost Plus deliveries change no billing. A contract invoice line never ships stock (`isDirectItemLine`).
 
@@ -67,6 +67,19 @@ cd packages/ee && pnpm exec vitest list src/project-revenue
 - accounting — the run, its journal and `contractLossProvisionAccount`.
 - government contracting — funding actions and DCAA shop labor: `apps/erp/app/modules/projects/docs/government-contracting.md`; burden billing: `packages/ee/src/indirect-rates/AGENTS.md`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
 ## Design records
 
+- `.ai/specs/implemented/2026-10-09-project-billing.md`
+- `.ai/specs/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/project-billing.md`, which loads for those files and points here.

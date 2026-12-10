@@ -9,13 +9,18 @@ paths:
 
 # Flash messages and toasts
 
+Applies when an action, loader or component tells the user that something succeeded or failed. An action writes a `Result` into the session cookie; the next request reads it once, and `flashClientMiddleware` shows the toast. Every app (`erp`, `mes`, `academy`, `starter`) uses it.
+
 ## Do
 
+- Build the result with `success(message)` or `error(cause, message)` from `@carbon/auth`. `flash` writes only a result whose `success` is a boolean.
 - Pass the real error object as the cause of `error()`. It logs it once and turns it into the `reason` (`describeCause`).
+- After a navigating form's service function, use `respond(request, result).redirect(to, { message })` (`@carbon/api/carbon.server`). A refused save stays on the form with `{ formError }` plus the flash (`flashData`).
 - Elsewhere, `throw redirect(to, await flash(request, …))` with `redirect` from `@carbon/utils/redirect`, or `return data(value, await flash(request, …))` to stay on the page.
 - Send one flash per response: the cookie holds a single message.
 - Return a validation failure with `validationError(…)`, not a flash.
 - Give every error toast a title (what failed) and, when the cause says something, a second line (why). The why travels as data, a `FailureReason` `reason` (`code` + `values`), and the browser translates it with `<ErrorReason>`. A `raw` reason (a SQL `RAISE`, an exception's message) shows as it is.
+- In a service function, fail with `ctx.error("internal", "Failed to …", cause)`; `toResult` sends the title and the reason.
 - In a custom `useAction` `onError`, call `toastServiceError(data)` (`@carbon/query`).
 - In a browser `catch`, a storage upload or a fetcher result, call `toastError(title, cause)` (`@carbon/react`).
 - Wrap a single-record update or delete by id in `requireAffected(…select("id"))` (`@carbon/utils`), so a write that RLS skipped fails instead of succeeding silently.
@@ -31,6 +36,11 @@ paths:
 - Rely on `Result.flash` or `FlashOverlay` (MES): nothing calls or renders them.
 - Redirect an action with a flash to a record's `_index` that redirects again: the second hop skips the root loader (`rootShouldRevalidate`). Redirect to the details page.
 
+## Enforced by a check
+
+- `no-raw-redirect` — `redirect` comes from `@carbon/utils`, not `react-router`.
+- `route-action-shape` — an ERP route writes only through a service function.
+
 ## Copy from
 
 - Flash after a service function: `apps/erp/app/routes/x+/inspection+/$id.accept.tsx` (`action`).
@@ -38,3 +48,8 @@ paths:
 - The root wiring: `apps/erp/app/root.tsx` (`middleware`, `clientMiddleware`, `loader`).
 - The toast and its second line: `flashClientMiddleware` (`packages/auth/src/middleware/flash.client.ts`), `errorDescription` (`packages/react/src/ErrorReason.tsx`).
 - The reason codes: `packages/utils/src/error-reason.ts`.
+
+## See also
+
+- `.claude/rules/module-files.md` — service functions, `respond`.
+- `packages/auth/AGENTS.md`

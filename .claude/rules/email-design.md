@@ -39,6 +39,11 @@ Applies when you write or change an email template in `packages/documents/src/em
 - Swap the logo for dark mode, or delete an image an email has referenced: mail already sent still loads it.
 - Put more than one button in an email.
 
+## Enforced by a check
+
+- `darkModeMedia` throws on a selector with no class.
+- `pnpm --filter @carbon/documents typecheck` for the templates.
+
 ## Copy from
 
 - A notification with details: `packages/documents/src/email/NotificationEmail.tsx`.
@@ -47,3 +52,7 @@ Applies when you write or change an email template in `packages/documents/src/em
 - A document email's card: `packages/documents/src/email/components/DocumentCard.tsx`.
 - The `text` part and the unsubscribe header: `entryEmailContent` (`packages/jobs/src/inngest/functions/tasks/changelog-dispatch.feed.ts`) and `packages/jobs/src/inngest/functions/tasks/changelog-dispatch.ts`.
 - The dark palette and the Outlook guard: `emailTheme`, `darkModeMedia` (`packages/documents/src/email/components/Theme.tsx`).
+
+## See also
+
+- `packages/documents/AGENTS.md`

@@ -10,6 +10,8 @@ paths:
 
 # Audit Log System
 
+A per-company, append-only change log of key business records. Each company's rows are in its own `auditLog_{companyId}` table, written by the AUDIT event handler, read only through RPCs, and archived after 30 days. A change to any table of a record is filed under that record (the entity).
+
 ## The rules are the test titles
 
 ```bash
@@ -43,14 +45,17 @@ cd tests && pnpm exec vitest list integration/platform/audit-log-writes
 
 - Entity — the business record a change rolls up to, keyed in `auditConfig.entities`. Keys are not always table names (`salesQuote`, `productionJob`).
 - Table role — `root` (its id is the entity id), `extension` (1:1, INSERT not logged), a child with `entityIdColumn`, or `resolve` through a junction.
+- `tableName` and `recordId` — the raw table and row a change came from; they differ from `entityType` and `entityId` for a child.
 - Actor — `auth.uid()` at write time. On a direct Kysely connection it is null, so the handler falls back to the row's `updatedBy`, then `createdBy`. A write that stamps neither logs as "System".
 - Snapshot — the display value of a foreign key frozen into the diff, so a later rename does not rewrite history. Targets come from `fkDisplayRegistry`, one-hop targets from `fkDisplayHops`, and a column with no foreign key in the schema needs a per-table `snapshotFields` override.
+- Append-only — UPDATE is always refused; DELETE only inside the archive path, which sets `app.audit_archiving` for its transaction.
 - Opt-in — `company.auditLogEnabled`, a commercial entitlement, except under `CONTROLLED_ENVIRONMENT` (ITAR/CUI), where it is mandatory.
 - Archive path — the job writes `{companyId}/audit-logs/{year}/{month}/{YYYY-MM-DD}.jsonl.gz`; it does not use `auditConfig.archivePath`.
 
 ## Never
 
 - Write an audit row directly. Use the event pipeline, or `insertAuditLogEntries` for entries a service function writes itself.
+- Run CREATE POLICY, DROP POLICY or DROP TRIGGER, even `IF EXISTS`, in the path of a company's first write. Supabase's hook locks its own tables for each one, and concurrent traffic deadlocked.
 - Replace the `assert_audit_log_access` guard with `REVOKE EXECUTE`. Calling a function without EXECUTE as an API role crashes the backend.
 - Take `ipAddress` or `userAgent` from an operation's input; they come from `ctx.origin`.
 - Render `change.old` or `change.new` raw. Use `ChangeRow`, or foreign keys show as bare ids.
@@ -58,3 +63,18 @@ cd tests && pnpm exec vitest list integration/platform/audit-log-writes
 ## How it connects
 
 - event system — an audited table needs `events: true` in `packages/database/src/event-system/attachments.ts` and an AUDIT subscription (`syncAuditSubscriptions` adds one for entities added after enable). The skipped columns must equal `auditConfig.skipFields` (`event-ignored-columns`).
+- settings — `apps/erp/app/routes/x+/settings+/audit-logs.tsx` (switch, archives) and `audit-logs.details.tsx` (the global table).
+- documents — the Activity tab of `DocumentSidebar` renders `AuditLogFeed`; it is hidden without View on Audit Logs.
+- workflow matcher — reuses the same differ (`computeDiff`).
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+pnpm exec turbo run typecheck --filter=erp
+```
+
+## Design records
+
+- Module guide: `apps/erp/app/modules/settings/AGENTS.md`
+- The audit SQL functions are managed files: `.claude/rules/authz-manifest.md`

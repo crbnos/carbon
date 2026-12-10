@@ -33,13 +33,13 @@ export type Provenance = {
    */
   incidents?: string[];
   /**
-   * For a check that protects a rule before anyone has broken it, in place of
-   * `incidents`: why breaking it costs, and the file that states the rule when
-   * one does (the check is the rule's only statement otherwise). The check's
+   * For a check that protects a written rule before anyone has broken it, in
+   * place of `incidents`: the file that states the rule (a spec, a
+   * `.claude/rules` file, an AGENTS.md) and why breaking it costs. The check's
    * test file needs a case that names the check's id and expects a finding on
    * code shaped as the app would write it. Enforced by `provenance.test.ts`.
    */
-  guards?: { rule?: string; reason: string };
+  guards?: { rule: string; reason: string };
 };
 
 /** A module folder and its top-level entry names. */

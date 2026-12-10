@@ -15,6 +15,8 @@ paths:
 
 # Service workers, the offline page, the app badge and installing
 
+Each app's one service worker (`public/service-worker.js`, scope `/`), the offline page, the installed app's icon badge and the web manifest.
+
 ## The rules are the test titles
 
 ```bash
@@ -45,19 +47,29 @@ The workers themselves have no tests. Each one opens with a comment that states 
 
 - One worker per scope — a browser keeps one registration per scope, so push, offline and caching all live in the same file.
 - Badge count — the user's unread top-level notifications (no digest children) in every company they are an employee of, not just the current one.
+- Offline caches — ERP `OFFLINE_CACHE`, MES `SHELL_CACHE`. A worker saves `offline.html` only when it installs, and installs only when its own file changes.
 - Installable — `site.webmanifest` keeps `id`, `start_url` and `scope` at `/`: Chrome's install needs `start_url`, and `id` keeps a changed manifest on the same installed app. `apple-touch-icon.png` is opaque white, because iOS fills transparency with black; `icon-maskable-512.png` keeps the mark at 60 %.
 - Badge limits — macOS shows it only with notification permission and "Badge app icon" on. Chrome on macOS drops it when the window closes, and a later push does not bring it back.
 
 ## Never
 
 - Add a second worker or scope. Put new worker behaviour into `service-worker.js`.
+- Change `offline.html` in one app only, or without bumping both offline caches. The `offline-page-cache-bumped` check fails and names the new cache names.
 - Cache a page or loader data in a worker: it would outlive a sign-out.
 - Draw a separate dark-mode app icon: a web app gets one icon.
 
 ## How it connects
 
+- notifications — `send-push` sends `badge` in the payload, omitted when the count fails; the push still goes.
+- auth — the login page clears the badge on sign-out.
 - health — `offline.html` polls `GET /health` every 10 s while the device is online, because the `online` event never fires when only Carbon is unreachable.
+- docs, academy, starter — carry the same icon files, rendered from `carbon-favicon.svg`.
 
 ## Typecheck
 
 The workers and `offline.html` are plain JS: no oxlint, no typecheck, no bundling. Check a worker with `node --check apps/erp/public/service-worker.js`.
+
+## Design records
+
+- Web push: `.ai/specs/2026-10-08-web-push-notifications.md`
+- Notification jobs: `packages/jobs/AGENTS.md`

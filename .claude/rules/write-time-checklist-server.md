@@ -11,6 +11,8 @@ paths:
 
 # Write-time checklist: server code
 
+The server part of `write-time-checklist.md`: answer it the same way, before you write and again over the diff. Skip a line marked Only if unless its condition holds. The questions for a migration are in `workflow-database-migration.md`.
+
 ## Writes (service function, route action, engine, job)
 
 - Does every UPDATE or DELETE carry each predicate you checked (status, companyId, location)? End it with `.select("id")` or `.returning(...)`. An empty result means "changed since read", never success. [database-patterns]
@@ -29,6 +31,7 @@ paths:
 - Does every supabase-js write carry `.eq("companyId", …)`, including inside a helper you call? A scoped read before it protects nothing. [database-patterns]
 - In a `bypassRls` route, parse `action` or `intent` before `authorize` and pass that branch's level. Do not re-gate branches the task does not touch.
 - Only if the table joins the authz manifest: explicit `read:`; `create/update/delete: false` for service-role-only writes; `ENABLE ROW LEVEL SECURITY` before the first policy. [authz-manifest]
+- Only if a column holds a user id other than `createdBy`/`updatedBy`: is it an active employee of this company, checked before the write, with a field error on failure? [user-employee-job-relationships]
 - Only if the page is location-scoped: `.eq("locationId", …)` on reads. A write to a record at another location is refused (409 for one record, not counted in a batch).
 - Only if you cloned a component from another module: grep the clone for the source module's name in `permissions.can`, `path.to.*` and `*_view`.
 
@@ -40,7 +43,9 @@ paths:
 
 ## Errors
 
+- Is every `{ error }` read, including each element of a `Promise.all` and each service-function result? `?? []` only after the error branch has returned or thrown. [coding-conventions]
 - A failed read or write logs with context and throws or returns an error. A loader must not render an empty list that looks like success. Rejected input logs `warn`.
 - Bad input is never a 500. A ValidatedForm action validates with `validator(schema)` and returns a 422 field error. A JSON action uses `safeParse` and returns 400. Never `.parse()` on request input. [conventions-forms]
 - Only if the action does follow-up work after a committed write: wrap it, `logger.error` it, report it in its own response bucket, and let `success` depend on it. Never 500 an action that already applied.
+- Only if the table has a UNIQUE constraint: branch on `isUniqueViolation`. A form write returns a field error.
 - Only if a scheduled job: an empty source list warns; "nothing due" stays silent.

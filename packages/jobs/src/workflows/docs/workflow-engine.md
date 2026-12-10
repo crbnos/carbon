@@ -21,7 +21,7 @@ cd tests && pnpm exec vitest list integration/workflows/run
 
 ## Where to start reading
 
-- The orchestration: `executeWorkflowRun` (`engine/execute.ts`).
+- The orchestration: `executeWorkflowRun` (`engine/execute.ts`). Its durable steps are `"load"`, `"custom-fields"`, `"permissions"`, `node:<nodeId>`, `node:<nodeId>:<itemKey>` and `"finish"`.
 - Should this run start at all: `startDecision`.
 - One step's context and services: `contextFor`, then `createWorkflowServices`.
 - The graph: `packages/jobs/src/workflows/engine/walk.ts`.
@@ -57,7 +57,19 @@ cd tests && pnpm exec vitest list integration/workflows/run
 - `@carbon/workflows-core` — holds `runTriggerSchema`: a run starts from a record change, a moment or a schedule. A scheduled run starts with no record.
 - `@carbon/notifications` — `renderSlackMrkdwn` turns a markdown link into Slack's form for the notify action.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
 ## Design records
 
+- `.ai/specs/implemented/2026-07-30-workflows-engine.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
 - Run history, redaction, retention: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-engine.md`, which loads for those files and points here.

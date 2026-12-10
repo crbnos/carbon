@@ -9,6 +9,8 @@ paths:
 
 # Docs content → site, agent, apps
 
+`@carbon/content` (`docs/content`): the docs MDX, the glossary, and the in-app agent that answers from them (`apps/erp/app/modules/agent`).
+
 ## The rules are the test titles
 
 ```bash
@@ -40,6 +42,7 @@ No database or browser test covers the agent's threads.
 
 - One corpus — the site, `/llms.txt`, `/llms-full.txt`, site search and the agent all read the same MDX. All machine readers strip it through the one `stripComponents`, so they never disagree about a page.
 - No committed copy — `import.meta.glob` bakes every page into the ERP server build. A docs edit reaches the agent at the next ERP build, and at once in dev. The ERP image copies `docs/content`, and a push to it redeploys ERP and MES.
+- Section — doc search indexes a page split at its `##`/`###` headings. A section's anchor is the site's own (`headingAnchor`).
 - Bounded reads — every tool result is re-sent on every later step, so every read has a size cap.
 - Server-owned thread — the browser sends only its new question (or a retry) and the thread id. Nothing the browser holds reaches the model.
 - Read-only, docs-only — the agent has no tool that reads the customer's data.
@@ -48,5 +51,26 @@ No database or browser test covers the agent's threads.
 
 - Import `@carbon/content/agent-kb` outside a Vite build (the docs app, Node scripts): `import.meta.glob` is Vite-only. Feed raw MDX to `parsePage` instead.
 - Add `fs` or any Node-only import to `@carbon/content`: browser code imports `@carbon/content/glossary` from it.
+- Hardcode a docs URL without keeping `links.test.ts` green.
 - Move doc search ranking into `@carbon/content`: the corpus is AGPL and the ranking stays in `packages/ee`, on purpose.
 - Move the MDX out of `docs/`: fumadocs-mdx drops the leading `../` of a content folder outside the app, which breaks `getText("raw")`.
+
+## How it connects
+
+- docs site — Fumadocs reads `docs/content/docs` and `docs/content/guides` via `docs/source.config.ts`.
+- ee / MCP — `createDocSearch` shares the `search_tools` engine, aliases and `stemInflection`.
+- utils — the model is `agentChatModel` (`packages/utils/src/llm.ts`).
+- jobs — `purgeStaleAgentThreads` runs from `cleanup`.
+- ERP/MES field help — `@carbon/content/glossary`; any docs link uses `docUrl` / `DOCS_URL`.
+
+## Typecheck
+
+```bash
+pnpm --filter @carbon/content typecheck
+pnpm exec turbo run typecheck --filter=erp
+```
+
+## Design records
+
+- The package: `docs/content/AGENTS.md`
+- The chat SDK: `apps/erp/app/modules/agent/AGENTS.md`

@@ -43,6 +43,7 @@ export const noQueryInLoop = defineCheck({
       "one query over all the ids (.in(), an embed, a view), or one multi-row write",
     since: "2026-12-09",
     guards: {
+      rule: "AGENTS.md",
       reason:
         "each query is a network round trip, so a per-item query makes a list's cost grow with its length"
     }

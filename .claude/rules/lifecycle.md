@@ -10,8 +10,11 @@ paths:
 
 # Lifecycles: every status move is declared
 
+A lifecycle column is an enum `status` (or `*Status`) whose value moves from one state to the next. Each has one machine in `packages/database/src/lifecycle/<table>.ts`, built with `defineMachine` (`machine.ts`): its states, the states a new row starts in, the moves allowed out of each state, and named sets (`locked`, `open`) the code asks about.
+
 ## Do
 
+- Write a status with the machine's from-states as the predicate: `.update({ status: to }).in("status", salesOrderStatus.from(to))`, or `.where("status", "in", salesOrderStatus.from(to))` in Kysely. A derived status works the same way: compute `to`, then guard with `from(to)`.
 - Rows that set a status through `updateRowsById` pass the machine as its last argument: each row is then guarded by `from(to)`, and a refused row throws, so a posting fails whole.
 - Throw a refusal as `MoveRefusedError` (status 422: a rule refusal), never a plain `Error`.
 - A status set in raw SQL carries the same predicate: `AND "status"::text = ANY(${[...machine.from(to)]}::text[])`. No check sees raw SQL.
@@ -23,5 +26,12 @@ paths:
 
 ## Never
 
+- Never write a lifecycle column by id alone, or check its value in code and then write it.
 - Never add a move out of a final state to make a write pass. Reopening is its own move with its own operation (`reopenPurchaseOrder`).
 - Never copy a status list into a module: name a set in the machine.
+
+## Enforced by a check
+
+- `status-write-guarded`: a lifecycle write checks the state it moves from, or runs under a row lock that read it.
+- `status-write-through-machine`: that check comes from the column's machine: the predicate is `<machine>.from(to)`, or the function asks `<machine>.can(…)`.
+- `packages/database/src/lifecycle/lifecycle.test.ts`: every lifecycle column has a machine, and every machine names only states of its enum.

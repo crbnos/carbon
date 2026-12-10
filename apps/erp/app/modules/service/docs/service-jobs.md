@@ -17,6 +17,9 @@ cd packages/utils && pnpm exec vitest list src/service-job
 
 ## Rules no test proves yet
 
+The code states these. Add the test before you rely on one, then delete its line here. The module guide lists more.
+
+- An employee has one running clock (`CLOCK_ALREADY_RUNNING`, backed by the unique index `serviceJobTime_open_clock_key`).
 - Send files the estimate PDF before it changes anything; a failed email keeps the send and returns a warning (`sendServiceJobEstimate`).
 - A serial-tracked Service or Warranty line is not received without its serial (`postReceipt`).
 - A unit ships back only when its job is in `SHIP_BACK_JOB_STATUSES` and its asset is At Depot (`shipServiceUnits`).
@@ -34,6 +37,7 @@ cd packages/utils && pnpm exec vitest list src/service-job
 
 ## Domain terms
 
+- Locked — Completed, Invoiced and Cancelled (`SERVICE_JOB_LOCKED_STATUSES`). Child writes go through `editableServiceJob`, postings through `lockServiceJob`.
 - No WIP — the customer owns the unit, so time and parts cost go straight to the coverage account.
 - Contract coverage — posts like Billable but has no invoice action.
 - Time posting date — an entry posts on its `entryDate`, or on the company's today when that period is Closed or Locked or the day is before the cutover. An entry posted before the cutover cannot change.
@@ -59,6 +63,19 @@ cd packages/utils && pnpm exec vitest list src/service-job
 - projects — My Time shows service rows; they never enter submit, approval or DCAA.
 - datasets — each seeds labor rates, five jobs and an RMA: `packages/database/src/datasets/docs/onboarding-company-templates.md`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+pnpm exec turbo run typecheck --filter=mes
+```
+
 ## Design records
 
 - Module guide: `apps/erp/app/modules/service/AGENTS.md`
+- `.ai/specs/2026-10-22-service-jobs-and-returns.md`
+- `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/service-jobs.md`, which loads for those files and points here.

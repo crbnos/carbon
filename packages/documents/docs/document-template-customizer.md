@@ -44,7 +44,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Catalog text — every printed heading, label, column header and fixed sentence. Only changed texts are stored, so a default changed in code reaches every template that never edited it. An empty string prints nothing.
 - Values are variables — a value prints from a text (`Date: {order.date}`), not from code. Images, QR codes, barcodes, signatures, rich text, custom field blocks, the tax label, the footer id and registration line stay code. The Production Record prints every value from code, because it is evidence: its texts hold only the words around them.
 - Figure — money or a quantity (`amount: true` in `mergeFields.ts`). A text may not drop one or put a number or sign beside one. Fixed values (numbers, revisions, units, serials) cannot be retyped by one document either.
-- Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template.
+- Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft. An edit cannot hide a block that `BLOCK_META` marks not hideable: the save refuses it (`validateDocumentEdit`). `settings.added` holds the sections only this document has, whole; `settings.order` holds every block id in print order; `settings.headerOptions` holds the header parts. The `documentEdit` columns have no comment: `documentEditSchema` is where these keys are defined. The save refuses an added built-in block and an order with an unknown or repeated id (`validateDocumentEdit`).
 - Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
 - Label size — not in the template: a print-time choice (`labelSizes`).
 
@@ -66,6 +66,20 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - production — a job has one production record edit (`documentId` is the job's id), never locked. The live record and every version print the company template with it (`renderProductionRecordPdf`).
 - MES — reads templates through `apps/mes/app/services/inventory.service.ts`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/documents
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
+- Editable texts: `.ai/specs/2026-11-04-editable-block-content.md`
+- One document's edits: `.ai/specs/2026-11-04-per-document-edits.md`
+- Approval signatures: `.ai/specs/2026-10-28-approval-signatures.md`
 - The package: `packages/documents/AGENTS.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/document-template-customizer.md`, which loads for those files and points here.

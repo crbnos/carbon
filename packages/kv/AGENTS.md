@@ -2,14 +2,37 @@
 
 The Redis client and what is built on it: rate limiting, account lockout, leases and the shared feature-flags store. Redis is a cache here, never the source of truth.
 
+## The rules are the test titles
+
+```bash
+cd packages/kv && pnpm exec vitest list
+```
+
+No test in `tests/integration/` covers this package. Tests there use `redis` to clear what an operation cached.
+
 ## Rules no test proves yet
 
 - Importing the package with `REDIS_URL` unset throws (`src/client.ts`).
+- A process has one client, kept on the global object across reloads.
+- `redisFlagsStore` keeps one flags document per source in Redis, with a refresh lease beside it.
+
+## Where to start reading
+
+- Why a command never throws: `withResilience` in `src/resilient.ts`.
+- Rate limits: `Ratelimit` and its three algorithms.
+- Locking an account after failed sign-ins: `AccountLockout` (`packages/kv/src/lockout/lockout.ts`).
+- One worker at a time: `withLease` in `src/lease.ts`.
+- The flags store: `redisFlagsStore` (`packages/kv/src/flags-store.ts`).
 
 ## Domain terms
 
 - Fail soft — when Redis is unreachable or slower than `REDIS_TIMEOUT_MS`, a read answers `null`, a collection read an empty list, a write `null`, and a pipeline an empty list. Treat `null` as a cache miss and read the database.
 - Fail open — when Redis is down, `Ratelimit` and `AccountLockout` let the request through. A cache outage never blocks sign-in.
+- Rate limit answer — the limiter only reports. The caller answers 429 when `success` is false.
+- Refund — gives back a token that `limit` took, for a caller that takes one before it knows the attempt counts.
+- Lease — a lock with an owner that lapses when its holder stops renewing. An unavailable Redis is reported as unavailable, never as held.
+- Lockout level — each repeat offense doubles the lock, up to a cap, and earlier offenses are forgotten after a day.
+- Duration — a string such as "10 s" or "1 m" (`Duration`).
 
 ## Never
 
@@ -21,4 +44,20 @@ The Redis client and what is built on it: rate limiting, account lockout, leases
 
 ## How it connects
 
+- @carbon/env — gives `REDIS_URL` and the `FlagsStore` interface this package implements. This package imports only it and `@carbon/logger`.
+- @carbon/auth — caches permission claims per user (`getPermissionCacheKey`) and limits sign-in.
+- @carbon/printing — caches printer configuration.
+- apps, jobs, ee, api, lib, stripe — use `redis` and the limiters.
 - API key rate limiting is not here: it is Postgres, in `packages/database/src/ratelimit.ts`.
+- `@carbon/config`'s Vitest preset sets a stub `REDIS_URL`, so a test can import this package without mocking it.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/kv
+```
+
+## Design records
+
+- `packages/kv/README.md`
+- `packages/dev/docs/dev-shared-redis.md` — Redis in local development.

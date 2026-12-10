@@ -24,6 +24,7 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 - Typing the first note in a task of a Registered issue starts the issue (`IssueTask.tsx`).
 - Requiring MRB adds an Engineering and a Quality reviewer; dropping MRB deletes the reviewers (the `nonConformanceTasks` case of `createDocument`).
 - A system required action cannot be deleted, and its `systemType` does not change (`sync_protect_system_required_actions`).
+- An issue type's name is unique in the company, ignoring case (`getIssueTypeByName` and a unique index).
 - A supplier return ships back units an inspection reject wrote off by first putting them back, at the write-off's cost (`getReturnLineWriteOffs`).
 
 ## Where to start reading
@@ -36,9 +37,12 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 
 ## Domain terms
 
+- Status — Registered → In Progress → Closed (`nonConformanceStatus`). `setIssueStatus` takes only Registered and In Progress; Closed comes only from `completeIssue`.
 - Disposition — one per `nonConformanceItem` row. The database enum has eleven values; the picker offers the `disposition` array in `quality.models.ts`, a deliberate subset. An untracked row carries a quantity and no unit links; a tracked row's quantity is the sum of its links.
 - What a disposition posts — tracked Scrap and Return to Supplier draw each unit from the bins it has stock in. Untracked Scrap of a row no inspection rejected writes its quantity off (the reject already wrote off a rejected lot). Use As Is and Rework of an inspection-rejected lot restore its write-off. An inspection-rejected Return to Supplier posts nothing at close. Non-Inventory moves no value.
+- Required action — a `nonConformanceRequiredAction`; the issue holds their ids in `requiredActionIds`, one action task each. A system one has a `systemType` (Containment, Corrective, Preventive, Verification, Communication); a custom one has none.
 - Investigation — a required action like any other. The `investigation` branches in `IssueTask.tsx` name a table that does not exist; do not build on them.
+- Containment status — computed by the `issues` view: Contained when a Containment task is In Progress or Completed, Uncontained when one exists, else N/A.
 - Quality hold — an open issue linked to a serial unit holds the unit in the MES when `holdUnitsWithOpenIssues` is on. See `apps/mes/app/components/JobOperation/AGENTS.md` (Quality hold).
 
 ## Never
@@ -54,6 +58,17 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 - inventory — `getReturnLineWriteOffs` in the supplier return shipment.
 - accounting — the write-off's offset is the company's `scrapAccount`; see the comment above `postNonConformanceInput`.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
 ## Design records
 
 - The quality module: `apps/erp/app/modules/quality/AGENTS.md`
+- Disposition posting: `.ai/plans/2026-07-25-inspection-disposition-gl-posting.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/issue-module.md`, which loads for those files and points here.

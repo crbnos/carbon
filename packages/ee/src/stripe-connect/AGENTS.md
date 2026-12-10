@@ -1,5 +1,14 @@
 # @carbon/ee/stripe-connect
 
+Stripe Connect: a paid Stripe invoice becomes a Carbon payment, settled against its sales invoice and posted to the ledger. A refund or a void reverses it.
+
+## The rules are the test titles
+
+This folder has no tests of its own. Two neighbours test what it writes:
+
+- The fee and the void of a recorded payment: `tests/integration/invoicing/post-payment/processor-fee.test.ts`.
+- The sweep's cursor: `packages/jobs/src/inngest/functions/integrations/stripe-connect-pull-sweep.test.ts`.
+
 ## Rules no test proves yet
 
 - A second delivery of the same paid amount records nothing (`recordStripeConnectPayment`).
@@ -8,6 +17,13 @@
 - A missing bank account, fee account or sequence throws, so Stripe retries.
 - `voidStripeConnectPayment` reverses every payment of the invoice that is not Voided.
 - `stripeConnectHealthcheck` is false until charges and payouts are both enabled.
+
+## Where to start reading
+
+- Recording a payment: `recordStripeConnectPayment` in `packages/ee/src/stripe-connect/payment.server.ts`.
+- Reversing one: `voidStripeConnectPayment` (`payment.server.ts`).
+- The webhook that calls both: `apps/erp/app/routes/api+/webhook.stripe-connect.ts`.
+- The sweep for missed webhooks: `packages/jobs/src/inngest/functions/integrations/stripe-connect-pull-sweep.ts`.
 
 ## Domain terms
 
@@ -23,3 +39,22 @@
 - Delete a `payment` row outside that function. Its settlements would be left behind.
 - Advance the sweep's cursor on the paid time. The Stripe query filters on `created`, so the cursor moves on `created`.
 - Report a sent invoice as failed because a later step failed. The caller would retry and send a second Stripe invoice.
+- Import `@carbon/stripe/connect.server` from `config.tsx`. It is bundled for the browser.
+
+## How it connects
+
+- @carbon/stripe — the Stripe calls (`getConnectAccountStatus`, `getConnectInvoicePaymentDetails`, `fromStripeAmount`). See `packages/stripe/AGENTS.md`.
+- invoicing — the journal is built by the `post-payment` posting; the fee is its `fee` field and a reversal is its `void` operation.
+- accounting — the bank, receivable and fee accounts come from `accountDefault` when the payment is recorded.
+- @carbon/ee — `StripeConnect` is exported from the root barrel, and the hooks are registered in `packages/ee/src/hooks.server.ts`. `stripeConnectOnInstall` and `stripeConnectOnUninstall` do nothing.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
+## Design records
+
+- Plan and edition gating: `packages/stripe/docs/billing-system.md`
+- The mapping service: `packages/ee/AGENTS.md`

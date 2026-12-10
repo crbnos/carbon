@@ -43,7 +43,9 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - Traveler — a picking list prints one label per live unit of each job's top-level make method, in serial order (`getPickingListTravelerEntities`).
 - Traveler claim — `pickingList.travelersPrintedAt`, set by one conditional update when the list leaves Draft. Only the call that sets it prints.
 - Operation label — printed at the first operation of a make method unless a printed traveler already carries it, and at the last operation of the top-level make method when the item's serial sequence asks for it.
+- Kanban card in ZPL — needs media of at least 3" x 2" (`canHoldKanbanLabel`); a PDF printer with smaller media prints the company's `kanbanLabelSize`.
 - Unsent job — a completed job with an empty `printerUrl` was never sent: no printer was found (no location on the request, or no route assigned). Its content waits for a reprint (`processDocumentType`).
+- Job retention — the daily cleanup (`packages/jobs/src/inngest/functions/scheduled/cleanup.ts`) deletes completed jobs after 30 days and failed jobs after 90. A job still generating, queued or printing is never deleted.
 
 ## Never
 
@@ -62,7 +64,18 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - file routes — `apps/erp/app/routes/file+/*/…labels[.]{pdf,zpl}.tsx` download labels when no printer is set up.
 - Labelary — the print jobs table (`apps/erp/app/modules/settings/ui/Printing/PrintJobsTable.tsx`) previews a ZPL job by posting its content from the browser to the public Labelary API.
 
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/printing
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+```
+
 ## Design records
 
 - The package: `packages/printing/AGENTS.md`
 - Kanban labels: `apps/erp/app/modules/inventory/docs/kanban-system.md` (Labels)
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/printing-system.md`, which loads for those files and points here.
