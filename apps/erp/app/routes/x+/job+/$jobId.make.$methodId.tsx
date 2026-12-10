@@ -9,6 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import { jobStatus } from "@carbon/database/lifecycle";
 import type { JSONContent } from "@carbon/react";
 import { Spinner, useMount, VStack } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
@@ -134,7 +135,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .getProductionDataByOperations({
         jobOperationIds: operations?.data?.map((o) => o.id)
       })
-      .then(dataOrThrow),
+      .then(dataOrThrow)
+      // The instant open events are measured to: the server and the browser
+      // render the same actual times.
+      .then((data) => ({ ...data, asOf: datetime.timestamp() })),
     files: getPartDocuments(client, companyId, makeMethod.data),
     model: api.shared
       .getModelByItemId({ itemId: makeMethod.data.itemId! })
@@ -202,6 +206,7 @@ export default function JobMakeMethodRoute() {
                 productionEvents={resolvedProductionData.events}
                 productionQuantities={resolvedProductionData.quantities}
                 notes={resolvedProductionData.notes}
+                asOf={resolvedProductionData.asOf}
               />
             )}
           </Await>

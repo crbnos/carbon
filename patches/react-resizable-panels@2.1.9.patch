@@ -1,0 +1,176 @@
+diff --git a/dist/react-resizable-panels.browser.cjs.js b/dist/react-resizable-panels.browser.cjs.js
+index 321d468be4e274f3994326093a075b43760c73d2..6a3b91e0e7101b3ab15be31dcb1525cb72e252e3 100644
+--- a/dist/react-resizable-panels.browser.cjs.js
++++ b/dist/react-resizable-panels.browser.cjs.js
+@@ -1940,7 +1940,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.browser.development.cjs.js b/dist/react-resizable-panels.browser.development.cjs.js
+index dc915a751c3d6296cdc6ea7aa1ce61a114881ebb..7785ed2ee678b605d12d6c49dd03c5e0ffecdaec 100644
+--- a/dist/react-resizable-panels.browser.development.cjs.js
++++ b/dist/react-resizable-panels.browser.development.cjs.js
+@@ -2046,7 +2046,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.browser.development.esm.js b/dist/react-resizable-panels.browser.development.esm.js
+index 8a7d541e63311be99d4523de592305e785d9ae49..4203bf61f1db32f29ba6bcaa778fee191f6efd9e 100644
+--- a/dist/react-resizable-panels.browser.development.esm.js
++++ b/dist/react-resizable-panels.browser.development.esm.js
+@@ -2023,7 +2023,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.browser.esm.js b/dist/react-resizable-panels.browser.esm.js
+index 5a7297c9a54fb84fb629c014ce4f304f2d8a738e..a3249f0e133cbbb76d294299c0f2e0a2cead3d0a 100644
+--- a/dist/react-resizable-panels.browser.esm.js
++++ b/dist/react-resizable-panels.browser.esm.js
+@@ -1917,7 +1917,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.cjs.js b/dist/react-resizable-panels.cjs.js
+index a1808200101bb3bdd18b752be45a0846fdcaa4fe..114d90c08b738b6bb5de1cad0c826a4a78bb7f9b 100644
+--- a/dist/react-resizable-panels.cjs.js
++++ b/dist/react-resizable-panels.cjs.js
+@@ -1942,7 +1942,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.development.cjs.js b/dist/react-resizable-panels.development.cjs.js
+index 0e6d2598072792d5e243225caefb5deb59ac4058..fa0b8d80bd775f5126fa173701f861c6e42a7f34 100644
+--- a/dist/react-resizable-panels.development.cjs.js
++++ b/dist/react-resizable-panels.development.cjs.js
+@@ -2053,7 +2053,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.development.esm.js b/dist/react-resizable-panels.development.esm.js
+index f112007074169f7296fff3a571eee9b8e91606ee..61ef136d90025e281fd4459119fb083b70d30d92 100644
+--- a/dist/react-resizable-panels.development.esm.js
++++ b/dist/react-resizable-panels.development.esm.js
+@@ -2030,7 +2030,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);
+diff --git a/dist/react-resizable-panels.esm.js b/dist/react-resizable-panels.esm.js
+index e8ea3b446bdf797b6c9d727684935690ffb545f2..1a4d8fffdfd64279aede8efd4b3e3ab5820d2b84 100644
+--- a/dist/react-resizable-panels.esm.js
++++ b/dist/react-resizable-panels.esm.js
+@@ -1919,7 +1919,16 @@ function PanelGroupWithForwardedRef({
+         panelConstraints: panelDataArray.map(panelData => panelData.constraints)
+       });
+       if (!areEqual(prevLayout, nextLayout)) {
+-        setLayout(nextLayout);
++        // Carbon patch: the first layout of a group whose panels all have a
++        // defaultSize equals what the server painted. Set it in a transition:
++        // a sync update here changes the context above every Suspense boundary
++        // still hydrating inside the panels, and React drops their server HTML.
++        const matchesPainted = prevLayout.length === 0 && panelDataArray.every((panelData, index) => panelData.constraints.defaultSize != null && fuzzyNumbersEqual(panelData.constraints.defaultSize, nextLayout[index]));
++        if (matchesPainted) {
++          React.startTransition(() => setLayout(nextLayout));
++        } else {
++          setLayout(nextLayout);
++        }
+         eagerValuesRef.current.layout = nextLayout;
+         if (onLayout) {
+           onLayout(nextLayout);

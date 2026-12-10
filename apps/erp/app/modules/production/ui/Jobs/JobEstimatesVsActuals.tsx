@@ -40,7 +40,6 @@ import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { getItemReadableId } from "@carbon/utils/items";
 import {
   getLocalTimeZone,
-  now,
   parseAbsolute,
   toZoned
 } from "@internationalized/date";
@@ -103,13 +102,16 @@ const JobEstimatesVsActuals = ({
   materials,
   productionEvents,
   productionQuantities,
-  notes
+  notes,
+  asOf
 }: {
   operations: Operation[];
   materials: Material[];
   productionEvents: ProductionEvent[];
   productionQuantities: ProductionQuantity[];
   notes: Database["public"]["Tables"]["jobOperationNote"]["Row"][];
+  /** When the events were read: an open event's time runs to this instant. */
+  asOf: string;
 }) => {
   const { carbon } = useCarbon();
   const { jobId } = useParams();
@@ -174,7 +176,7 @@ const JobEstimatesVsActuals = ({
     const operationEvents = productionEvents.filter(
       (pe) => pe.jobOperationId === operation.id
     );
-    const timeNow = now(getLocalTimeZone());
+    const timeNow = parseAbsolute(asOf, getLocalTimeZone());
     const actualTimes = operationEvents.reduce(
       (acc, event) => {
         if (event.endTime && event.type) {

@@ -138,6 +138,36 @@ index e835fa4a0a38c152c06252675a79adbf99a464d9..4900f108172f9212e4bac3463a24f029
        decoded,
        allowPartial
      );
+diff --git a/dist/development/dom-export.js b/dist/development/dom-export.js
+index 7b14591f6c715534b62159022008e4555b9ef15a..b91f1cb285f5949728668b910ed0840f3d6e60ea 100644
+--- a/dist/development/dom-export.js
++++ b/dist/development/dom-export.js
+@@ -209,7 +209,9 @@ function HydratedRouter(props) {
+   );
+   React2.useEffect(() => {
+     if (process.env.NODE_ENV === "development") {
+-      setCriticalCss(void 0);
++      // Carbon patch: a transition, so the context change waits for the
++      // Suspense boundaries still hydrating instead of discarding their HTML.
++      React2.startTransition(() => setCriticalCss(void 0));
+     }
+   }, []);
+   React2.useEffect(() => {
+diff --git a/dist/development/dom-export.mjs b/dist/development/dom-export.mjs
+index bfcbf4d895bf10e8b19681430889cf2e8e11b658..1752911b2b21a93613bd9630b463795f1f44ed23 100644
+--- a/dist/development/dom-export.mjs
++++ b/dist/development/dom-export.mjs
+@@ -201,7 +201,9 @@ function HydratedRouter(props) {
+   );
+   React2.useEffect(() => {
+     if (process.env.NODE_ENV === "development") {
+-      setCriticalCss(void 0);
++      // Carbon patch: a transition, so the context change waits for the
++      // Suspense boundaries still hydrating instead of discarding their HTML.
++      React2.startTransition(() => setCriticalCss(void 0));
+     }
+   }, []);
+   React2.useEffect(() => {
 diff --git a/dist/development/index-react-server.js b/dist/development/index-react-server.js
 index eb0de5fb801e374345930b3ab429667fd8d7dc45..28c08de416e6ae82e28b0bb473999af8c28ff815 100644
 --- a/dist/development/index-react-server.js
@@ -418,6 +448,36 @@ index c2670cdea85263ef9e74658e9314df7174241225..3d860be2671afaf6436fd651195a27a8
        decoded,
        allowPartial
      );
+diff --git a/dist/production/dom-export.js b/dist/production/dom-export.js
+index 2485b52da50c67badc9e38fe32b05ca2a5df612c..fafdd10f5ad668ecf169cd06b7558d83b42eb9c5 100644
+--- a/dist/production/dom-export.js
++++ b/dist/production/dom-export.js
+@@ -209,7 +209,9 @@ function HydratedRouter(props) {
+   );
+   React2.useEffect(() => {
+     if (process.env.NODE_ENV === "development") {
+-      setCriticalCss(void 0);
++      // Carbon patch: a transition, so the context change waits for the
++      // Suspense boundaries still hydrating instead of discarding their HTML.
++      React2.startTransition(() => setCriticalCss(void 0));
+     }
+   }, []);
+   React2.useEffect(() => {
+diff --git a/dist/production/dom-export.mjs b/dist/production/dom-export.mjs
+index abeb6017c7fceb5a9d33a002e769fcb829a996e2..a92ef16c9311aa739b28b0738d0ba4825e6b0a9c 100644
+--- a/dist/production/dom-export.mjs
++++ b/dist/production/dom-export.mjs
+@@ -201,7 +201,9 @@ function HydratedRouter(props) {
+   );
+   React2.useEffect(() => {
+     if (process.env.NODE_ENV === "development") {
+-      setCriticalCss(void 0);
++      // Carbon patch: a transition, so the context change waits for the
++      // Suspense boundaries still hydrating instead of discarding their HTML.
++      React2.startTransition(() => setCriticalCss(void 0));
+     }
+   }, []);
+   React2.useEffect(() => {
 diff --git a/dist/production/index-react-server.js b/dist/production/index-react-server.js
 index eb0de5fb801e374345930b3ab429667fd8d7dc45..28c08de416e6ae82e28b0bb473999af8c28ff815 100644
 --- a/dist/production/index-react-server.js

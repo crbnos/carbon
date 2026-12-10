@@ -31,6 +31,7 @@ cd packages/react && pnpm exec vitest list
 - A route that renders as a modal or drawer: `useRouteDialog` (`packages/react/src/hooks/useRouteDialog.ts`).
 - How a dialog decides to stay open (toast, drag, outside press): `packages/react/src/utils/dialog.ts`.
 - The outlet of every record page: `RecordOutlet` (`packages/react/src/RecordOutlet.tsx`).
+- A value the server cannot know (a client cache, storage): `useHydratedValue`, or `useIsHydrating` for a first state (`packages/react/src/hooks/useIsHydrating.ts`). It switches in a transition, so a Suspense boundary still hydrating keeps its server HTML.
 - Binding a key: `useShortcutKeys`, with the combos in `SHORTCUTS` (`packages/react/src/hooks/useShortcutKeys.ts`).
 - What a shortcut opens skips its animation: `openedByShortcut` (`packages/react/src/utils/shortcutOpen.ts`), read by `DialogRoot`.
 - The shell's left nav: `NavRail` (`packages/react/src/NavRail.tsx`).

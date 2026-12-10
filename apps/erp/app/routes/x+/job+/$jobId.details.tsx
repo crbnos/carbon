@@ -21,6 +21,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import { LuShoppingCart } from "react-icons/lu";
@@ -99,7 +100,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       productionData: Promise.resolve({
         quantities: [],
         events: [],
-        notes: []
+        notes: [],
+        asOf: datetime.timestamp()
       }),
       methodSummary: null
     };
@@ -156,7 +158,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .getProductionDataByOperations({
         jobOperationIds: operations?.data?.map((o) => o.id) ?? []
       })
-      .then(dataOrThrow),
+      .then(dataOrThrow)
+      // The instant open events are measured to: the server and the browser
+      // render the same actual times.
+      .then((data) => ({ ...data, asOf: datetime.timestamp() })),
     methodSummary: methodSummary.data
   };
 }
@@ -282,6 +287,7 @@ export default function JobDetailsRoute() {
                 productionEvents={resolvedProductionData.events}
                 productionQuantities={resolvedProductionData.quantities}
                 notes={resolvedProductionData.notes}
+                asOf={resolvedProductionData.asOf}
               />
             )}
           </Await>
