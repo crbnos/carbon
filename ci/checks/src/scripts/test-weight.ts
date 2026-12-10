@@ -552,7 +552,8 @@ function main() {
                 timeLeft()
               );
               runs++;
-              if (all.timedOut) {
+              // No report (a crashed run) says nothing about the other tests.
+              if (all.timedOut || all.tests.size === 0) {
                 skipped = true;
                 continue;
               }
@@ -571,7 +572,7 @@ function main() {
                   timeLeft()
                 );
                 runs++;
-                if (again.timedOut) {
+                if (again.timedOut || again.tests.size === 0) {
                   skipped = true;
                   continue;
                 }
