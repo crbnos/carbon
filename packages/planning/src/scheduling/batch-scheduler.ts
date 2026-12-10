@@ -663,6 +663,7 @@ export async function placeReleasedBatches(args: {
         .where("workCenterId", "is", null)
         .executeTakeFirst();
       if (Number(assigned.numUpdatedRows ?? 0) > 0) {
+        // execution-state write: the batch's work center, set by the scheduler
         await trx
           .updateTable("jobOperation")
           .set({ workCenterId, updatedBy: userId })

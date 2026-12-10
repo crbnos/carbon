@@ -1160,39 +1160,6 @@ export function workInstructionFromText(text: string) {
   return text.trim() ? TiptapText(text).toDocument() : {};
 }
 
-/**
- * Replaces one operation's work instruction, as the caller. The text is
- * Markdown, stored as the editor's document; empty text clears it. An id the
- * caller cannot see, or of another company, is `notFound`.
- */
-export async function setOperationWorkInstruction(
-  ctx: ServiceContext,
-  table: "jobOperation" | "methodOperation" | "quoteOperation",
-  id: string,
-  text: string
-) {
-  const updated = await ctx.asCaller.supabase
-    .from(table as "jobOperation")
-    .update({
-      workInstruction: workInstructionFromText(text),
-      updatedBy: ctx.auditUserId,
-      updatedAt: datetime.timestamp()
-    })
-    .eq("id", id)
-    .eq("companyId", ctx.company.id)
-    .select("id")
-    .maybeSingle();
-  if (updated.error) {
-    return ctx.error(
-      "internal",
-      "Failed to save the work instruction",
-      updated.error
-    );
-  }
-  if (!updated.data) return ctx.error("notFound", "Operation not found");
-  return { id: updated.data.id };
-}
-
 export async function getCustomFieldsCacheKey(args?: {
   companyId?: string;
   module?: string;

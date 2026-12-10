@@ -38,6 +38,76 @@ describe("methodWritesThroughCommit", () => {
     ]);
   });
 
+  it("flags a Kysely write through a table alias", () => {
+    const ts = [
+      "export async function rename(db: Db) {",
+      '  await db.updateTable("jobOperation as o").set({ name }).execute();',
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual([[2, "rename: jobOperation"]]);
+  });
+
+  it("flags raw SQL in lower case, with a schema or with ONLY", () => {
+    const ts = [
+      "export async function raw(db: Db) {",
+      '  await sql`update "jobOperation" set name = ${name}`.execute(db);',
+      '  await sql`insert into "jobOperation" (id) values (${id})`.execute(db);',
+      '  await sql`delete from "jobOperation" where id = ${id}`.execute(db);',
+      '  await sql`UPDATE public."jobOperation" SET name = ${name}`.execute(db);',
+      '  await sql`UPDATE ONLY "jobOperation" SET name = ${name}`.execute(db);',
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual(
+      [2, 3, 4, 5, 6].map((l) => [l, "raw: jobOperation"])
+    );
+  });
+
+  it("flags a write whose table is a variable the function types as a method table", () => {
+    const ts = [
+      "export async function rename(",
+      "  db: Db,",
+      '  t: "jobOperation" | "methodOperation"',
+      ") {",
+      "  await db.updateTable(t).set({ name }).execute();",
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual([[5, "rename: t (jobOperation)"]]);
+  });
+
+  it("flags a client write through a cast to a method table", () => {
+    const ts = [
+      "export async function setInstruction(client: Client, table: string) {",
+      "  await client",
+      '    .from(table as "jobOperation")',
+      "    .update({ workInstruction })",
+      '    .eq("id", id);',
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual([
+      [3, 'setInstruction: table as "jobOperation" (jobOperation)']
+    ]);
+  });
+
+  it("ignores a variable table in a function that names no method table", () => {
+    const ts = [
+      'export async function rename(db: Db, t: "job" | "item") {',
+      "  await db.updateTable(t).set({ name }).execute();",
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual([]);
+  });
+
+  it("does not take a stamp named in a comment for a stamp", () => {
+    const ts = [
+      "export async function rename(db: Db) {",
+      "  // later: stampMethodRevision(db)",
+      "  /* or applyMethodWrites(db, rows) */",
+      '  await sql`UPDATE "jobOperation" SET name = ${name}`.execute(db);',
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual([[4, "rename: jobOperation"]]);
+  });
+
   it("allows a copy that stamps the method's revision in the same function", () => {
     const ts = [
       "export async function copy(db: Db) {",

@@ -219,10 +219,14 @@
       "file": "apps/erp/app/modules/items/items.service.ts",
       "functions": [
         "commitMethodChange",
-        "stampMethodRevision",
         "lockMethodRows",
         "methodNotEditable"
       ],
+      "tests": ["tests/integration/items/method-commit-concurrency.test.ts"]
+    },
+    {
+      "file": "packages/database/src/method-revision.ts",
+      "functions": ["stampMethodRevision"],
       "tests": ["tests/integration/items/method-commit-concurrency.test.ts"]
     },
     {
