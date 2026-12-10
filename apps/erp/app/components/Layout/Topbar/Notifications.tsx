@@ -38,6 +38,7 @@ import {
   LuGitPullRequestArrow,
   LuGraduationCap,
   LuHammer,
+  LuHand,
   LuInbox,
   LuLightbulb,
   LuListChecks,
@@ -294,6 +295,7 @@ const NOTIFICATION_ICONS: Partial<Record<NotificationEvent, React.ReactNode>> =
     [NotificationEvent.ChangeNoticeDone]: <LuGitPullRequestArrow />,
     [NotificationEvent.DigitalQuoteResponse]: <LuDollarSign />,
     [NotificationEvent.GaugeCalibrationExpired]: <LuCircleGauge />,
+    [NotificationEvent.HelpCallCreated]: <LuHand />,
     [NotificationEvent.SalesRuleViolation]: <LuShieldAlert />,
     [NotificationEvent.IntegrationSync]: <LuRefreshCw />,
     [NotificationEvent.TableExport]: <LuFileSpreadsheet />,
@@ -355,7 +357,7 @@ function GenericNotification({
     <Notification
       icon={icon}
       to={target?.path ?? path.to.authenticatedRoot}
-      reloadDocument={target?.download}
+      reloadDocument={target?.download || target?.external}
       {...props}
     />
   );
