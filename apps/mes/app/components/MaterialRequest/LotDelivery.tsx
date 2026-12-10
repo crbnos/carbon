@@ -7,7 +7,6 @@ import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
 import type { useAction } from "@carbon/query";
 import {
   Button,
-  ChoiceCardGroup,
   IconButton,
   ModalBody,
   toast,
@@ -18,7 +17,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuScanLine, LuX } from "react-icons/lu";
 import type {
-  MaterialRequestBin,
   MaterialRequestForDelivery,
   MaterialRequestLot
 } from "#/services/material-request.service";
@@ -37,13 +35,13 @@ import type { MaterialRequestTarget, Result } from "./dialog";
 /**
  * A serial or batch part's delivery: the feeder scans the label of each lot
  * they take, and delivering issues those lots into the request's unit, as a
- * station scan would. Choosing a lot by hand is for a label that will not scan.
+ * station scan would. Every bin and its lots stay listed, so a lot whose label
+ * will not scan is tapped instead.
  */
 export function LotDelivery({
   target,
   request,
   lots,
-  bins,
   delivery,
   job,
   what,
@@ -53,7 +51,6 @@ export function LotDelivery({
   target: MaterialRequestTarget;
   request: MaterialRequestForDelivery;
   lots: MaterialRequestLot[];
-  bins: MaterialRequestBin[];
   delivery: MaterialRequestDelivery;
   job: string;
   what: string;
@@ -65,7 +62,6 @@ export function LotDelivery({
   const requested = request.quantity ?? null;
   const unit = request.item?.unitOfMeasureCode ?? "";
   const [scanned, setScanned] = useState<ScannedLot[]>([]);
-  const [isChoosing, setIsChoosing] = useState(false);
   // A lot split across bins is drawn from where it holds the most, as the
   // posting draws it: the first row is that one.
   const lotById = useMemo(() => {
@@ -213,20 +209,9 @@ export function LotDelivery({
               )}
             </p>
           )}
-          {lots.length > 0 &&
-            (isChoosing ? (
-              <ChooseLot
-                lots={lots}
-                bins={bins}
-                unit={unit}
-                taken={scanned}
-                onTake={take}
-              />
-            ) : (
-              <Button variant="ghost" onClick={() => setIsChoosing(true)}>
-                <Trans>Label will not scan? Choose it</Trans>
-              </Button>
-            ))}
+          {lots.length > 0 && (
+            <LotsByBin lots={lots} unit={unit} taken={scanned} onTake={take} />
+          )}
         </VStack>
       </ModalBody>
       <DeliveryFooter
@@ -242,68 +227,86 @@ export function LotDelivery({
 }
 
 /**
- * The fallback for a label that will not scan: the feeder chooses the bin,
- * then the lot in it they took.
+ * Each bin holding the part, with how much of it the bin holds, and the lots in
+ * it not yet taken: tapping one takes it, as scanning its label would. Bins come
+ * in the order of their first lot, so the one to use first leads.
  */
-function ChooseLot({
+function LotsByBin({
   lots,
-  bins,
   unit,
   taken,
   onTake
 }: {
   lots: MaterialRequestLot[];
-  bins: MaterialRequestBin[];
   unit: string;
   taken: ScannedLot[];
   onTake: (lot: MaterialRequestLot) => void;
 }) {
   const { t } = useLingui();
-  const [chosenBinId, setChosenBinId] = useState<string | null>(
-    bins.length === 1 ? bins[0]!.storageUnitId : null
-  );
+  const bins = useMemo(() => {
+    const byBin = new Map<
+      string,
+      { name: string; quantity: number; lots: MaterialRequestLot[] }
+    >();
+    for (const lot of lots) {
+      const bin = byBin.get(lot.storageUnitId);
+      if (bin) {
+        bin.quantity += lot.quantity;
+        bin.lots.push(lot);
+      } else {
+        byBin.set(lot.storageUnitId, {
+          name: lot.storageUnitName,
+          quantity: lot.quantity,
+          lots: [lot]
+        });
+      }
+    }
+    return [...byBin.entries()];
+  }, [lots]);
   const takenIds = new Set(taken.map((lot) => lot.trackedEntityId));
-  const inBin = lots.filter(
-    (lot) =>
-      lot.storageUnitId === chosenBinId && !takenIds.has(lot.trackedEntityId)
-  );
+
   return (
-    <VStack spacing={2}>
-      <ChoiceCardGroup
-        label={t`Bin you took it from`}
-        value={chosenBinId ?? ""}
-        onChange={setChosenBinId}
-        direction="grid"
-        options={bins.map((bin) => ({
-          value: bin.storageUnitId,
-          title: bin.storageUnitName,
-          description: `${bin.quantity} ${unit}`
-        }))}
-      />
-      {chosenBinId && (
-        <ul
-          aria-label={t`Serials and batches in this bin`}
-          className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3"
-        >
-          {inBin.map((lot) => (
-            <li key={lot.trackedEntityId}>
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full justify-between"
-                onClick={() => onTake(lot)}
+    <VStack spacing={4}>
+      {bins.map(([storageUnitId, bin]) => {
+        const binName = bin.name;
+        const open = bin.lots.filter(
+          (lot) => !takenIds.has(lot.trackedEntityId)
+        );
+        return (
+          <section key={storageUnitId} className="w-full">
+            <h3 className="mb-2 flex items-baseline justify-between gap-6 text-sm">
+              <span className="truncate font-medium">{bin.name}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">
+                {bin.quantity} {unit}
+              </span>
+            </h3>
+            {open.length > 0 && (
+              <ul
+                aria-label={t`Serials and batches in ${binName}`}
+                className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3"
               >
-                <span className="truncate">
-                  {lot.readableId ?? lot.trackedEntityId}
-                </span>
-                <span className="tabular-nums text-muted-foreground">
-                  {lot.quantity} {unit}
-                </span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+                {open.map((lot) => (
+                  <li key={lot.trackedEntityId}>
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      className="w-full justify-between gap-6"
+                      onClick={() => onTake(lot)}
+                    >
+                      <span className="truncate">
+                        {lot.readableId ?? lot.trackedEntityId}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        {lot.quantity} {unit}
+                      </span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
     </VStack>
   );
 }

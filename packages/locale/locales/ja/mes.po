@@ -658,9 +658,6 @@ msgstr "ビン"
 msgid "Bin to deliver from"
 msgstr "払出元のビン"
 
-msgid "Bin you took it from"
-msgstr "取り出し元のビン"
-
 msgid "Bins"
 msgstr "ビン"
 
@@ -1757,9 +1754,6 @@ msgstr "キット担当者"
 
 msgid "Kitting and preparation"
 msgstr "キット組立と準備"
-
-msgid "Label will not scan? Choose it"
-msgstr "ラベルがスキャンできない場合は、選択してください"
 
 msgid "Labor"
 msgstr "労務"
@@ -3446,8 +3440,8 @@ msgstr "シリアル番号"
 msgid "Serialized"
 msgstr "シリアル化済"
 
-msgid "Serials and batches in this bin"
-msgstr "このビン内のシリアルとバッチ"
+msgid "Serials and batches in {binName}"
+msgstr "{binName}内のシリアル番号およびバッチ"
 
 msgid "Service"
 msgstr "外注サービス"

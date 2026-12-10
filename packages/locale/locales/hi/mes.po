@@ -658,9 +658,6 @@ msgstr "बिन"
 msgid "Bin to deliver from"
 msgstr "वह बिन जहाँ से डिलीवर करना है"
 
-msgid "Bin you took it from"
-msgstr "वह बिन जहाँ से आपने इसे लिया"
-
 msgid "Bins"
 msgstr "बिन"
 
@@ -1757,9 +1754,6 @@ msgstr "किटर"
 
 msgid "Kitting and preparation"
 msgstr "किटिंग और तैयारी"
-
-msgid "Label will not scan? Choose it"
-msgstr "लेबल स्कैन नहीं हो रहा? इसे चुनें"
 
 msgid "Labor"
 msgstr "श्रम"
@@ -3446,8 +3440,8 @@ msgstr "सीरियल नंबर"
 msgid "Serialized"
 msgstr "क्रमांकित"
 
-msgid "Serials and batches in this bin"
-msgstr "इस बिन में सीरियल और बैच"
+msgid "Serials and batches in {binName}"
+msgstr "{binName} में सीरियल नंबर और बैच"
 
 msgid "Service"
 msgstr "सेवा"

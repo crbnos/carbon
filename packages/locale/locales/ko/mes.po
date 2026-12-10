@@ -658,9 +658,6 @@ msgstr "빈"
 msgid "Bin to deliver from"
 msgstr "출고할 빈"
 
-msgid "Bin you took it from"
-msgstr "꺼내 온 빈"
-
 msgid "Bins"
 msgstr "빈"
 
@@ -1757,9 +1754,6 @@ msgstr "키팅 담당자"
 
 msgid "Kitting and preparation"
 msgstr "키팅 및 준비"
-
-msgid "Label will not scan? Choose it"
-msgstr "라벨이 스캔되지 않나요? 직접 선택하세요"
 
 msgid "Labor"
 msgstr "노무"
@@ -3446,8 +3440,8 @@ msgstr "시리얼 번호"
 msgid "Serialized"
 msgstr "일련화됨"
 
-msgid "Serials and batches in this bin"
-msgstr "이 빈의 시리얼 및 배치"
+msgid "Serials and batches in {binName}"
+msgstr "{binName}의 시리얼 번호 및 배치"
 
 msgid "Service"
 msgstr "서비스"

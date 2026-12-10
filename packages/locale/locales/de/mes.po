@@ -658,9 +658,6 @@ msgstr "Lagerplatz"
 msgid "Bin to deliver from"
 msgstr "Lagerplatz, aus dem geliefert wird"
 
-msgid "Bin you took it from"
-msgstr "Lagerplatz, von dem du es genommen hast"
-
 msgid "Bins"
 msgstr "Lagerplätze"
 
@@ -1757,9 +1754,6 @@ msgstr "Setzusammensteller"
 
 msgid "Kitting and preparation"
 msgstr "Set-Zusammenstellung und Vorbereitung"
-
-msgid "Label will not scan? Choose it"
-msgstr "Lässt sich das Etikett nicht scannen? Wähle es aus"
 
 msgid "Labor"
 msgstr "Personal"
@@ -3446,8 +3440,8 @@ msgstr "Seriennummern"
 msgid "Serialized"
 msgstr "Serialisiert"
 
-msgid "Serials and batches in this bin"
-msgstr "Seriennummern und Lose in diesem Lagerplatz"
+msgid "Serials and batches in {binName}"
+msgstr "Seriennummern und Lose in {binName}"
 
 msgid "Service"
 msgstr "Dienstleistung"

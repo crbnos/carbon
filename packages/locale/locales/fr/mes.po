@@ -658,9 +658,6 @@ msgstr "Casier"
 msgid "Bin to deliver from"
 msgstr "Casier d'où livrer"
 
-msgid "Bin you took it from"
-msgstr "Casier d'où vous l'avez prélevé"
-
 msgid "Bins"
 msgstr "Casiers"
 
@@ -1757,9 +1754,6 @@ msgstr "Préparateur de kits"
 
 msgid "Kitting and preparation"
 msgstr "Préparation des kits"
-
-msgid "Label will not scan? Choose it"
-msgstr "L'étiquette ne se scanne pas ? Choisissez-la"
 
 msgid "Labor"
 msgstr "Main-d'œuvre"
@@ -3446,8 +3440,8 @@ msgstr "Numéros de série"
 msgid "Serialized"
 msgstr "Sérialisé"
 
-msgid "Serials and batches in this bin"
-msgstr "Numéros de série et lots de production dans ce casier"
+msgid "Serials and batches in {binName}"
+msgstr "Numéros de série et lots de production dans {binName}"
 
 msgid "Service"
 msgstr "Prestation"
