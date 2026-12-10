@@ -32,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Each serial keeps its own expiration date. The serial editor sends a date only as that unit's own (`expiryDateScope: "unit"`); a save without a date keeps the saved one. A date sent without the scope came from a page that showed one date for the line, and is refused for a unit whose own date differs while the line's units carry different dates (`planSerialExpiryWrite`).
 - The receipt's tracking is read whole, in id order past the API's row cap (`getReceiptTracking`). A failed read stops the page and the post dialog; it is never shown as a receipt without units.
 - The lines' editor shows the server's units with the person's unconfirmed edits on top (`serialBoxesOf`), and counts its saves in flight and their failures (`createReceiptSaveTracker`, `useReceiptSaves`), so a whole-draft action waits for them.
+- A Draft purchase order receipt imports supplier serials from a CSV (`ReceiptSerialImportModal`, behind the `receipt-serial-import` flag, which its route `$receiptId.import-serials.tsx` checks before either intent). Columns are matched in the browser (`matchReceiptSerialImportHeaders`); the header-mapping AI is never called. Preview first waits for the editor's saves and stops on any failure; Apply reports success only once the receipt's own data shows the written quantities, serials and dates, and the wizard cannot be closed before that.
 
 ## Rules no test proves yet
 
