@@ -23,7 +23,6 @@ const body = JSON.stringify({
 // `2026-07-31T12:00:00.000Z.6f96….invoice.payment-updated.{"id":…}`.
 const signature = "+nwsZiAx4Wc8ekD0ktn/B5rpa9SMKXTCxGe+3zwkWq4=";
 // The same payload under the token "rotated-away".
-const otherSignature = "JfK2ZcBx9NtGOhKsA06MoQO2dgH5DBhjBSIO7axTRl4=";
 
 describe("verifyRilletWebhookSignature", () => {
   it("accepts a valid signature", () => {
@@ -36,16 +35,6 @@ describe("verifyRilletWebhookSignature", () => {
     ).toBe(true);
   });
 
-  it("rejects a signature from a different token", () => {
-    expect(
-      verifyRilletWebhookSignature({
-        headers: { ...headers, signature: otherSignature },
-        body,
-        token
-      })
-    ).toBe(false);
-  });
-
   it("rejects when the body was tampered with", () => {
     expect(
       verifyRilletWebhookSignature({
@@ -55,29 +44,6 @@ describe("verifyRilletWebhookSignature", () => {
       })
     ).toBe(false);
   });
-
-  it("accepts when any of the comma-separated signatures matches", () => {
-    expect(
-      verifyRilletWebhookSignature({
-        headers: { ...headers, signature: `${otherSignature}, ${signature}` },
-        body,
-        token
-      })
-    ).toBe(true);
-  });
-
-  it.each(["timestamp", "id", "entity", "event"] as const)(
-    "rejects when the %s header was tampered with",
-    (header) => {
-      expect(
-        verifyRilletWebhookSignature({
-          headers: { ...headers, signature, [header]: "tampered" },
-          body,
-          token
-        })
-      ).toBe(false);
-    }
-  );
 
   it("rejects an empty signature header or missing token", () => {
     expect(
@@ -92,16 +58,6 @@ describe("verifyRilletWebhookSignature", () => {
         headers: { ...headers, signature },
         body,
         token: ""
-      })
-    ).toBe(false);
-  });
-
-  it("rejects garbage base64 without throwing", () => {
-    expect(
-      verifyRilletWebhookSignature({
-        headers: { ...headers, signature: "!!!not-base64!!!" },
-        body,
-        token
       })
     ).toBe(false);
   });

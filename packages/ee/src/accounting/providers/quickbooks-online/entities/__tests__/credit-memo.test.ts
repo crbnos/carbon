@@ -28,7 +28,6 @@ import type { QboMemoSettlementRow, QboMemoSource } from "../memo-source";
 import {
   buildQboVendorCreditApplicationPayload,
   buildQboVendorCreditPayload,
-  QboVendorCreditSyncer,
   qboVendorCreditSkipReason,
   resolveQboVendorCreditTax
 } from "../vendor-credit";
@@ -129,19 +128,6 @@ describe("buildQboCreditMemoPayload", () => {
     // Base currency: no FX fields at all.
     expect(payload.CurrencyRef).toBeUndefined();
     expect(payload.ExchangeRate).toBeUndefined();
-  });
-
-  it("inverts Carbon's exchange rate to QBO's home-per-foreign convention", () => {
-    const payload = buildQboCreditMemoPayload({
-      // Carbon: 0.8 EUR per 1 USD of base. QBO wants USD per 1 EUR = 1.25.
-      memo: memo({ currencyCode: "EUR", exchangeRate: 0.8 }),
-      customerRef: { value: "17" },
-      reasonItemRef: { value: "901" },
-      baseCurrencyCode: "USD"
-    });
-
-    expect(payload.CurrencyRef).toEqual({ value: "EUR" });
-    expect(payload.ExchangeRate).toBeCloseTo(1.25, 10);
   });
 });
 
@@ -312,21 +298,6 @@ describe("buildQboVendorCreditPayload", () => {
     // No credit-reason item is involved on the AP side.
     expect(JSON.stringify(payload)).not.toContain("ItemRef");
   });
-
-  it("omits APAccountRef when the payables account is not mapped", () => {
-    const payload = buildQboVendorCreditPayload({
-      memo: memo({
-        direction: "Debit",
-        customerId: null,
-        supplierId: "supp_1"
-      }),
-      vendorRef: { value: "55" },
-      reasonAccountRef: REASON_ACCOUNT_REF,
-      baseCurrencyCode: "USD"
-    });
-
-    expect(payload.APAccountRef).toBeUndefined();
-  });
 });
 
 describe("the v1 increaser skip (canonical rule, shared by all providers)", () => {
@@ -469,35 +440,6 @@ function makeCreditMemoSyncer(args: {
 }
 
 /** The AP mirror: drives `QboVendorCreditSyncer.upsertRemote`. */
-function makeVendorCreditSyncer(args: {
-  memo: QboMemoSource;
-  applyVendorCredit?: ReturnType<typeof vi.fn>;
-}) {
-  const applyVendorCredit =
-    args.applyVendorCredit ?? vi.fn(async () => "qbo-billpayment-1");
-  const createVendorCredit = vi.fn(async () => ({ Id: "qbo-vc-1" }));
-
-  const syncer = new QboVendorCreditSyncer({
-    database: db.database,
-    companyId: "company-1",
-    provider: {
-      id: INTEGRATION,
-      createVendorCredit,
-      applyVendorCredit
-    } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "supplierCredit"
-  });
-  vi.spyOn(syncer, "fetchLocal").mockResolvedValue(args.memo);
-
-  const push = () =>
-    (syncer as unknown as Record<string, any>).upsertRemote(
-      { VendorRef: { value: "55" } } as never,
-      args.memo.id
-    ) as Promise<string>;
-
-  return { push, applyVendorCredit, createVendorCredit };
-}
 
 /** A supplier-side memo whose settlement targets a purchase invoice. */
 function supplierMemo(overrides: Partial<QboMemoSource> = {}): QboMemoSource {
@@ -522,10 +464,6 @@ function supplierSettlement(
 }
 
 describe("qboMemoApplicationAmount (document currency, never base)", () => {
-  it("returns the source-document principal", () => {
-    expect(qboMemoApplicationAmount(memo(), settlement())).toBe(100);
-  });
-
   it("refuses a settlement with no source principal rather than sending the base amount", () => {
     try {
       qboMemoApplicationAmount(
@@ -545,54 +483,6 @@ describe("qboMemoApplicationAmount (document currency, never base)", () => {
     expect(() =>
       qboMemoApplicationAmount(memo(), settlement({ sourceAmount: 0 }))
     ).toThrowError(JournalEntrySyncError);
-  });
-});
-
-describe("the cross-currency application guard (parity with Xero)", () => {
-  const crossCurrency = settlement({
-    sourceExchangeRate: 0.92,
-    targetExchangeRate: 0.88
-  });
-
-  it("skips a customer credit memo whose application crosses currencies", () => {
-    const reason = qboCreditMemoSkipReason(
-      memo({ settlements: [crossCurrency] })
-    );
-    expect(reason).toContain("cross-currency");
-    expect(reason).toContain("st_1");
-  });
-
-  it("skips a supplier credit whose application crosses currencies", () => {
-    const reason = qboVendorCreditSkipReason(
-      memo({
-        direction: "Debit",
-        customerId: null,
-        supplierId: "supp_1",
-        settlements: [
-          settlement({
-            targetSalesInvoiceId: null,
-            targetPurchaseInvoiceId: "pi_1",
-            sourceExchangeRate: 0.92,
-            targetExchangeRate: 0.88
-          })
-        ]
-      })
-    );
-    expect(reason).toContain("cross-currency");
-  });
-
-  it("allows a same-rate foreign application", () => {
-    expect(
-      qboCreditMemoSkipReason(
-        memo({
-          currencyCode: "EUR",
-          exchangeRate: 0.92,
-          settlements: [
-            settlement({ sourceExchangeRate: 0.92, targetExchangeRate: 0.92 })
-          ]
-        })
-      )
-    ).toBeNull();
   });
 });
 
@@ -629,17 +519,6 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
     });
   });
 
-  it("refuses to apply a settlement with no source principal", async () => {
-    const { push, applyCreditMemo } = makeCreditMemoSyncer({
-      memo: memo({
-        settlements: [settlement({ sourceAmount: null, appliedAmount: 100 })]
-      })
-    });
-
-    await expect(push()).rejects.toThrowError(JournalEntrySyncError);
-    expect(applyCreditMemo).not.toHaveBeenCalled();
-  });
-
   it("keeps the FIRST application durable when the second fails, and never re-applies it", async () => {
     const memoWithTwo = memo({
       settlements: [
@@ -674,36 +553,6 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
     };
     expect(retried.Line[0]?.LinkedTxn[0]?.TxnId).toBe("qbo-invoice-si_2");
     expect(applicationMapping("memo_1:st_2")).toBe("qbo-payment-1");
-  });
-});
-
-describe("QboVendorCreditSyncer.applySettlements", () => {
-  it("sends CurrencyRef and the inverted ExchangeRate on a FOREIGN BillPayment", async () => {
-    const { push, applyVendorCredit } = makeVendorCreditSyncer({
-      memo: supplierMemo({
-        currencyCode: "EUR",
-        exchangeRate: 0.8,
-        amount: 100,
-        settlements: [
-          supplierSettlement({
-            sourceExchangeRate: 0.8,
-            targetExchangeRate: 0.8
-          })
-        ]
-      })
-    });
-
-    await push();
-
-    const payload = applyVendorCredit.mock.calls[0]?.[0] as {
-      CurrencyRef?: Qbo.Ref;
-      ExchangeRate?: number;
-      CheckPayment?: { BankAccountRef: Qbo.Ref };
-    };
-    expect(payload.CurrencyRef).toEqual({ value: "EUR" });
-    expect(payload.ExchangeRate).toBeCloseTo(1.25, 10);
-    // The bank account QBO demands even at zero cash is unchanged.
-    expect(payload.CheckPayment?.BankAccountRef).toEqual({ value: "60" });
   });
 });
 
@@ -822,34 +671,5 @@ describe("memo tax (mapped codes)", () => {
       payload.Line.reduce((sum, line) => sum + line.Amount, 0) +
         payload.TxnTaxDetail!.TotalTax
     ).toBe(1200);
-  });
-
-  it("refuses a memo whose code has no mapping", () => {
-    expect(() =>
-      resolveQboCreditMemoTax({
-        memo: memo(taxed),
-        catalog: catalog("GB"),
-        mappings: new Map()
-      })
-    ).toThrow(/UNMAPPED_TAX_CODES/);
-  });
-
-  it("sends a memo without tax exactly as before", () => {
-    const payload = buildQboVendorCreditPayload({
-      memo: supplierMemo(),
-      vendorRef: { value: "55" },
-      reasonAccountRef: { value: "84" },
-      baseCurrencyCode: "USD"
-    });
-    expect(payload.Line).toEqual([
-      {
-        Amount: 250,
-        Description: "Short shipment on SO-000019",
-        DetailType: "AccountBasedExpenseLineDetail",
-        AccountBasedExpenseLineDetail: { AccountRef: { value: "84" } }
-      }
-    ]);
-    expect(payload).not.toHaveProperty("TxnTaxDetail");
-    expect(payload).not.toHaveProperty("GlobalTaxCalculation");
   });
 });

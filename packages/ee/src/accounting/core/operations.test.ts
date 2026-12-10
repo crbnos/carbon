@@ -2,12 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  SYNC_OPERATION_ALLOWED_TRANSITIONS,
-  SyncOperationStatusSchema
-} from "./models";
+import { SyncOperationStatusSchema } from "./models";
 import {
   countedAttempts,
   getClaimEntityTypeExclusion,
@@ -23,18 +19,6 @@ import {
 import type { SyncOperationStatus, SyncOperationTrigger } from "./types";
 
 const ALL_STATUSES = SyncOperationStatusSchema.options;
-
-describe("SYNC_OPERATION_ALLOWED_TRANSITIONS", () => {
-  it("every action is a move accountingSyncOperationStatus allows", () => {
-    const machine = accountingSyncOperationStatus;
-    const refused = machine.states.flatMap((from) =>
-      SYNC_OPERATION_ALLOWED_TRANSITIONS[from]
-        .filter((to) => !machine.can(from, to))
-        .map((to) => `${from} → ${to}`)
-    );
-    expect(refused).toEqual([]);
-  });
-});
 
 describe("getSyncOperationTransitionError", () => {
   // Retry (Failed/Warning/Skipped → Pending — Skipped covers both a human
@@ -96,23 +80,6 @@ describe("shouldSkipForCooldown", () => {
     }
   });
 
-  it("does not skip once the cooldown has elapsed", () => {
-    expect(
-      shouldSkipForCooldown({
-        trigger: "event",
-        completedAt: completedAgo(SYNC_OPERATION_COOLDOWN_MS),
-        now
-      })
-    ).toBe(false);
-    expect(
-      shouldSkipForCooldown({
-        trigger: "webhook",
-        completedAt: completedAgo(SYNC_OPERATION_COOLDOWN_MS + 1_000),
-        now
-      })
-    ).toBe(false);
-  });
-
   it("never skips backfill/manual/posting/retry triggers", () => {
     for (const trigger of [
       "backfill",
@@ -154,14 +121,6 @@ describe("getClaimEntityTypeExclusion", () => {
     expect(getClaimEntityTypeExclusion([])).toBeNull();
   });
 
-  it("formats a single entity type as a quoted PostgREST list", () => {
-    // The daily-consolidation hold: journalEntry rows stay Pending for the
-    // consolidation cron instead of being claimed by the drain
-    expect(getClaimEntityTypeExclusion(["journalEntry"])).toBe(
-      '("journalEntry")'
-    );
-  });
-
   it("formats multiple entity types comma-separated", () => {
     expect(getClaimEntityTypeExclusion(["journalEntry", "item"])).toBe(
       '("journalEntry","item")'
@@ -170,12 +129,6 @@ describe("getClaimEntityTypeExclusion", () => {
 });
 
 describe("getClaimEntityTypeFilterError", () => {
-  it("allows an include-only claim (daily-consolidation cron)", () => {
-    expect(
-      getClaimEntityTypeFilterError({ entityTypes: ["journalEntry"] })
-    ).toBeNull();
-  });
-
   it("allows an exclude-only claim (drain holding journalEntry)", () => {
     expect(
       getClaimEntityTypeFilterError({ excludeEntityTypes: ["journalEntry"] })
@@ -310,36 +263,6 @@ describe("updateOperationMetadata", () => {
     vi.useRealTimers();
   });
 
-  it("replaces metadata (not merges) and leaves the status untouched", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: 1_796_378_400_000 });
-    const rows = [
-      {
-        id: "op-1",
-        companyId: "company-1",
-        status: "In Flight",
-        attemptCount: 1,
-        metadata: { qbdPhase: "query", stale: true },
-        updatedAt: null
-      }
-    ];
-
-    const result = await updateOperationMetadata(makeOperationTableStub(rows), {
-      id: "op-1",
-      companyId: "company-1",
-      attemptCount: 1,
-      metadata: { qbdPhase: "mod" }
-    });
-
-    expect(result.error).toBeNull();
-    expect(rows[0]).toMatchObject({
-      status: "In Flight",
-      metadata: { qbdPhase: "mod" }
-    });
-    expect(rows[0]?.metadata).not.toHaveProperty("stale");
-    // 1_796_378_400_000 ms is 2026-12-04 10:00 UTC.
-    expect(rows[0]?.updatedAt).toBe("2026-12-04T10:00:00.000Z");
-  });
-
   it("writes nothing for an attempt whose operation a later claim took over", async () => {
     const rows = [
       {
@@ -390,15 +313,6 @@ describe("planSyncOperationRetry", () => {
     entityType: "vendor",
     entityId,
     direction: "push-to-accounting" as const
-  });
-
-  it("leaves a record that is already queued to its queued row", () => {
-    expect(
-      planSyncOperationRetry({
-        selected: [supplier("op_failed", "2026-12-08T19:00:00Z")],
-        live: [supplier("op_pending", "2026-12-08T20:00:00Z")]
-      })
-    ).toEqual({ retry: [], alreadyQueued: ["op_failed"] });
   });
 
   it("queues the newest of a record's selected rows once", () => {

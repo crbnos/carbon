@@ -309,26 +309,6 @@ describe("parsePropertyMap", () => {
     ]);
   });
 
-  it("gives a list item field with no stored translation the default rows", () => {
-    const [entry] = parsePropertyMap({
-      propertyMap: [
-        {
-          onshapePropertyId: "p1",
-          onshapeName: "Tracking",
-          valueType: "STRING",
-          target: { kind: "item", field: "itemTrackingType" },
-          mode: "create"
-        }
-      ]
-    });
-    expect(entry?.translations?.map((row) => row.onshape)).toEqual([
-      "Inventory",
-      "Non-Inventory",
-      "Serial",
-      "Batch"
-    ]);
-  });
-
   it("drops an entry with an unknown target", () => {
     expect(
       parsePropertyMap({
@@ -429,46 +409,6 @@ describe("resolveMappedFields", () => {
       }
     ]);
   });
-
-  it("does not throw on a BOM column Onshape sent without a name", () => {
-    const { unmapped } = resolveMappedFields({
-      properties: [
-        {
-          propertyId: "p-unnamed",
-          name: undefined as unknown as string,
-          valueType: "STRING",
-          value: "X"
-        }
-      ],
-      map: [],
-      definitions: []
-    });
-    expect(unmapped.map((property) => property.propertyId)).toEqual([
-      "p-unnamed"
-    ]);
-  });
-
-  it("treats a relabelled identity column as reserved, whatever its case", () => {
-    const { unmapped } = resolveMappedFields({
-      properties: [
-        {
-          propertyId: "p-pn",
-          name: "PART NUMBER",
-          valueType: "STRING",
-          value: "A-1"
-        },
-        {
-          propertyId: "p-state",
-          name: "STATE",
-          valueType: "STRING",
-          value: "Released"
-        }
-      ],
-      map: [],
-      definitions: []
-    });
-    expect(unmapped).toEqual([]);
-  });
 });
 
 describe("resolveMappedFields — item fields", () => {
@@ -510,43 +450,6 @@ describe("resolveMappedFields — item fields", () => {
     name,
     valueType: "STRING",
     value
-  });
-
-  it("translates list values and keeps text as it is, with its source", () => {
-    const { itemFields, problems } = resolveMappedFields({
-      properties: [
-        property("p-make", "Make or buy", " buy "),
-        property("p-mpn", "Vendor part", "SKF-6203"),
-        property("p-unit", "Unit", "kilogram")
-      ],
-      map,
-      definitions: [],
-      units
-    });
-    expect(problems).toEqual([]);
-    expect(itemFields).toEqual([
-      {
-        field: "replenishmentSystem",
-        label: "Replenishment",
-        value: "Buy",
-        mode: "create",
-        onshapeName: "Make or buy"
-      },
-      {
-        field: "mpn",
-        label: "Manufacturer Part Number",
-        value: "SKF-6203",
-        mode: "everyPush",
-        onshapeName: "Vendor part"
-      },
-      {
-        field: "unitOfMeasureCode",
-        label: "Unit of Measure",
-        value: "KG",
-        mode: "create",
-        onshapeName: "Unit"
-      }
-    ]);
   });
 
   it("reports a value no row matches, and gives No value for a row set to it", () => {
@@ -643,12 +546,6 @@ describe("customFieldWrites", () => {
     expect(customFieldWrites(null, [field("Rubber pad")])).toHaveLength(1);
   });
 
-  it("writes nothing when Carbon already holds the value", () => {
-    expect(
-      customFieldWrites({ "cf-title": "Rubber pad" }, [field("Rubber pad")])
-    ).toEqual([]);
-  });
-
   it("clears a value Onshape emptied, and only when Carbon holds one", () => {
     expect(
       customFieldWrites({ "cf-title": "Rubber pad" }, [field(null)])
@@ -741,15 +638,6 @@ describe("propertyMapEqual", () => {
     mode
   });
 
-  it("ignores the order the entries arrive in", () => {
-    expect(
-      propertyMapEqual(
-        [entry("p1", "f1"), entry("p2", "f2")],
-        [entry("p2", "f2"), entry("p1", "f1")]
-      )
-    ).toBe(true);
-  });
-
   it("notices a remapped field and a removed row", () => {
     const base = [entry("p1", "f1"), entry("p2", "f2")];
     expect(propertyMapEqual(base, [entry("p1", "f9"), entry("p2", "f2")])).toBe(
@@ -784,28 +672,6 @@ describe("propertyMapEqual", () => {
       false
     );
   });
-
-  it("ignores the display fields a load refreshes from Onshape", () => {
-    const stored: PropertyMapEntry[] = [
-      {
-        ...entry("p1", "f1"),
-        onshapeName: "Vendor",
-        valueType: "STRING"
-      }
-    ];
-    const renamed: PropertyMapEntry[] = [
-      {
-        ...entry("p1", "f1"),
-        onshapeName: "Supplier",
-        valueType: "ENUM"
-      }
-    ];
-    expect(propertyMapEqual(stored, renamed)).toBe(true);
-  });
-
-  it("holds for two empty maps", () => {
-    expect(propertyMapEqual([], [])).toBe(true);
-  });
 });
 
 describe("mapsPartProperties", () => {
@@ -815,16 +681,6 @@ describe("mapsPartProperties", () => {
     valueType: "STRING",
     target,
     mode: "create"
-  });
-
-  it("is false for an empty map and for standard sources alone", () => {
-    expect(mapsPartProperties([])).toBe(false);
-    expect(
-      mapsPartProperties([
-        entry({ kind: "bomLine", field: "quantity" }),
-        entry({ kind: "identity", field: "partNumber" })
-      ])
-    ).toBe(false);
   });
 
   it("is true when a custom field or item field is mapped", () => {

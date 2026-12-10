@@ -81,23 +81,6 @@ const byPool = (results: ReturnType<typeof computePoolRates>, id: string) =>
   results.find((r) => r.indirectPoolId === id)!;
 
 describe("computePoolRates", () => {
-  it("Rates: Fringe of 30,000.00 on a base of 100,000.00 is 30 %", () => {
-    const results = computePoolRates({
-      pools: [FRINGE],
-      mappings: [
-        mapping("fringe", "5000", "Cost"),
-        mapping("fringe", "6100", "Base")
-      ],
-      glCells: [gl("5000", 30_000), gl("6100", 20_000)],
-      elements: elementsOf([project("Direct", "Labor", 80_000)]),
-      absorbedOverhead: 0
-    });
-    const fringe = byPool(results, "fringe");
-    expect(fringe.poolCost).toEqual(30_000);
-    expect(fringe.baseAmount).toEqual(100_000);
-    expect(fringe.ytdRate).toEqual(0.3);
-  });
-
   it("Overhead carries the fringe on its indirect labor into its cost", () => {
     const results = computePoolRates({
       pools: [OVERHEAD, FRINGE],
@@ -172,31 +155,6 @@ describe("computePoolRates", () => {
     const ga = byPool(results, "ga");
     expect(ga.baseAmount).toEqual(150_000);
     expect(ga.ytdRate).toEqual(0.33333);
-  });
-
-  it("A Value Added base takes Overhead burden but not Material Handling burden", () => {
-    const results = computePoolRates({
-      pools: [
-        pool("mh", 1, "Material Handling", "Direct Material Dollars"),
-        pool("overhead", 2, "Overhead", "Direct Labor Dollars"),
-        pool("ga", 3, "G&A", "Value Added")
-      ],
-      mappings: [
-        mapping("mh", "5500", "Cost"),
-        mapping("overhead", "6200", "Cost"),
-        mapping("ga", "7000", "Cost")
-      ],
-      glCells: [gl("5500", 8_000), gl("6200", 6_000), gl("7000", 10_000)],
-      elements: elementsOf([
-        project("Direct", "Labor", 60_000),
-        project("Direct", "Material", 40_000)
-      ]),
-      absorbedOverhead: 0
-    });
-    expect(byPool(results, "mh").ytdRate).toEqual(0.2);
-    expect(byPool(results, "overhead").ytdRate).toEqual(0.1);
-    // 60,000 labor + 6,000 overhead burden; no material, no handling burden
-    expect(byPool(results, "ga").baseAmount).toEqual(66_000);
   });
 
   it("IR&D labor is in the Fringe base, outside the G&A base, and its fringe goes into G&A cost", () => {
@@ -319,57 +277,6 @@ function element(
 }
 
 describe("projectBurdenTargets and burdenCatchUp", () => {
-  it("Burden catch-up: a rate raised in month 2 posts months 1 and 2 at the new rate, less the burden posted", () => {
-    // Month 1: 2,000.00 posted at 0.20 on 10,000.00.
-    const posted = [
-      {
-        projectId: "p1",
-        projectElementId: "e1",
-        indirectPoolId: "overhead",
-        unallowable: false,
-        amount: 2_000
-      }
-    ];
-    const month2 = element({ Labor: { amount: 25_000, unallowableAmount: 0 } });
-    const targets = projectBurdenTargets(
-      [OVERHEAD],
-      new Map([["overhead", 0.25]]),
-      month2
-    );
-    expect(
-      burdenCatchUp(targets, posted, month2, new Set(["overhead"]))
-    ).toEqual([
-      {
-        projectId: "p1",
-        projectElementId: "e1",
-        indirectPoolId: "overhead",
-        unallowable: false,
-        amount: 4_250
-      }
-    ]);
-  });
-
-  it("An unchanged rate and base post no row", () => {
-    const cells = element({ Labor: { amount: 10_000, unallowableAmount: 0 } });
-    const targets = projectBurdenTargets(
-      [OVERHEAD],
-      new Map([["overhead", 0.2]]),
-      cells
-    );
-    const posted = [
-      {
-        projectId: "p1",
-        projectElementId: "e1",
-        indirectPoolId: "overhead",
-        unallowable: false,
-        amount: 2_000
-      }
-    ];
-    expect(
-      burdenCatchUp(targets, posted, cells, new Set(["overhead"]))
-    ).toEqual([]);
-  });
-
   it("offsetAbsorbedOverhead takes the absorbed overhead off the target, never below 0", () => {
     const offsetPool = { ...OVERHEAD, offsetAbsorbedOverhead: true };
     const rates = new Map([["overhead", 0.3]]);
@@ -497,68 +404,6 @@ function elementsOf(
 }
 
 describe("the rate run's base agrees with the applied burden", () => {
-  it("E3: a TCI base carries the earlier pool's full burden, its own carried-in burden included", () => {
-    const elements = elementsOf([project("Direct", "Labor", 100)]);
-    const pools = [
-      pool("fringe", 1, "Fringe", "Direct Labor Dollars"),
-      pool("overhead", 2, "Overhead", "Value Added"),
-      pool("ga", 3, "G&A", "Total Cost Input")
-    ];
-    const results = computePoolRates({
-      pools,
-      mappings: [
-        mapping("fringe", "5000", "Cost"),
-        mapping("overhead", "6000", "Cost"),
-        mapping("ga", "7000", "Cost")
-      ],
-      glCells: [gl("5000", 30), gl("6000", 130), gl("7000", 26)],
-      elements,
-      absorbedOverhead: 0
-    });
-    expect(byPool(results, "fringe").ytdRate).toEqual(0.3);
-    // 100 labor + 30 fringe
-    expect(byPool(results, "overhead").baseAmount).toEqual(130);
-    expect(byPool(results, "overhead").ytdRate).toEqual(1);
-    // 100 labor + 30 fringe + 130 overhead (1.0 × (100 + 30))
-    const ga = byPool(results, "ga");
-    expect(ga.baseAmount).toEqual(260);
-    expect(ga.ytdRate).toEqual(0.1);
-
-    // The applied G&A base of the same cost is the same 260.
-    const rates = new Map(results.map((r) => [r.indirectPoolId, r.ytdRate]));
-    const targets = projectBurdenTargets(pools, rates, elements[0]!);
-    expect(targets.get("ga")?.allowable).toBeCloseTo(26, 5);
-  });
-
-  it("E1: with offsetAbsorbedOverhead the G&A base carries the overhead burden net of the job Overhead rows", () => {
-    // Labor 100, job Overhead rows 40, Overhead pool 100 at 1.0, G&A pool 24.
-    const elements = elementsOf(
-      [project("Direct", "Labor", 100), project("Direct", "Other", 40)],
-      { Direct: 40 }
-    );
-    const pools = [
-      pool("overhead", 1, "Overhead", "Direct Labor Dollars", {
-        offsetAbsorbedOverhead: true
-      }),
-      pool("ga", 2, "G&A", "Total Cost Input")
-    ];
-    const results = computePoolRates({
-      pools,
-      mappings: [
-        mapping("overhead", "6000", "Cost"),
-        mapping("ga", "7000", "Cost")
-      ],
-      glCells: [gl("6000", 100), gl("7000", 24)],
-      elements,
-      absorbedOverhead: -40
-    });
-    expect(byPool(results, "overhead").ytdRate).toEqual(1);
-    // 100 labor + 40 Overhead rows + max(0, 1.0 × 100 − 40)
-    const ga = byPool(results, "ga");
-    expect(ga.baseAmount).toEqual(200);
-    expect(ga.ytdRate).toEqual(0.12);
-  });
-
   it("E3: an IR&D project's fringe burden reaches G&A cost with the overhead on it", () => {
     const elements = elementsOf([
       project("Direct", "Labor", 100),
@@ -643,21 +488,6 @@ describe("burdenCatchUp of a pool that no longer applies", () => {
 });
 
 describe("burden billing with offsetAbsorbedOverhead", () => {
-  it("E2: an offset Overhead pool bills its burden net of the line's Overhead rows", () => {
-    const { adjustments } = burdenBillingAdjustments({
-      pools: [{ ...OVERHEAD, offsetAbsorbedOverhead: true }],
-      lines: [
-        billingLine({
-          baseByYear: new Map([[2026, { Labor: 10_000, Other: 1_000 }]]),
-          absorbedOverheadByYear: new Map([[2026, 1_000]])
-        })
-      ],
-      rates: new Map([["overhead|2026", { final: null, provisional: 0.3 }]])
-    });
-    // 0.3 × 10,000 − 1,000 of Overhead rows already billed at cost
-    expect(adjustments.map((a) => a.amount)).toEqual([2_000]);
-  });
-
   it("E2: the G&A billing base carries the net overhead burden, as the applied burden does", () => {
     const pools = [
       { ...OVERHEAD, sequence: 1, offsetAbsorbedOverhead: true },

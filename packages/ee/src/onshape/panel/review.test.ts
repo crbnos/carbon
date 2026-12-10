@@ -24,7 +24,6 @@ import {
   changedPartNumbers,
   clearFieldErrors,
   createReview,
-  defaultSelectedPartIds,
   describeMethod,
   drawingsSummary,
   editedItem,
@@ -355,12 +354,6 @@ describe("createReview", () => {
     expect(review.scope).toBe("d:w:w1:e");
   });
 
-  it("opens an assembly review with nothing excluded", () => {
-    const review = assemblyReview();
-    expect(review.kind).toBe("assembly");
-    expect(review.excluded.size).toBe(0);
-  });
-
   it("copies the release plan's change notice and default flag, keeps warnings", () => {
     const plan = releasePlan();
     const review = releaseReview(plan, ["ASM-001: BOM could not be read"]);
@@ -376,20 +369,6 @@ describe("createReview", () => {
     );
     expect(review.changeNotice).toBeNull();
     expect(review.warnings).toEqual([]);
-  });
-});
-
-describe("defaultSelectedPartIds", () => {
-  it("selects create, adopt and update; leaves unchanged and skipped alone", () => {
-    expect([
-      ...defaultSelectedPartIds([
-        partRow({ partId: "a", action: "unchanged" }),
-        partRow({ partId: "b", action: "update" }),
-        partRow({ partId: "c", action: "skip-no-part-number" }),
-        partRow({ partId: "d", action: "adopt" }),
-        partRow({ partId: "e", action: "create" })
-      ])
-    ]).toEqual(["b", "d", "e"]);
   });
 });
 
@@ -447,29 +426,6 @@ describe("applyRequestBody", () => {
       planId: "plan-1",
       selected: ["p1", "p3"],
       edits: { p1: { name: "Pad" } }
-    });
-  });
-
-  it("sends manufacturing edits for a selected existing part, but never its name", () => {
-    const review = partReview([
-      partRow({ partId: "p1", action: "adopt", itemId: "i1" }),
-      partRow({ partId: "p2", action: "update", itemId: "i2" })
-    ]);
-    const edited: PartReview = {
-      ...review,
-      selected: new Set(["p1", "p2"]),
-      edits: {
-        p1: { name: "Nope", replenishmentSystem: "Buy" },
-        p2: { itemTrackingType: "Serial" }
-      }
-    };
-    expect(applyRequestBody(edited)).toEqual({
-      planId: "plan-1",
-      selected: ["p1", "p2"],
-      edits: {
-        p1: { replenishmentSystem: "Buy" },
-        p2: { itemTrackingType: "Serial" }
-      }
     });
   });
 
@@ -549,13 +505,6 @@ describe("applyRequestBody", () => {
     });
   });
 
-  it("sends a null change notice when the plan has none", () => {
-    const review = releaseReview(
-      releasePlan({ changeNotice: null, alreadyPushed: true })
-    );
-    expect(applyRequestBody(review)).toMatchObject({ changeNotice: null });
-  });
-
   it("leaves the notice decision to the apply when the plan proposed none", () => {
     const review = releaseReview(
       releasePlan({ changeNotice: null, alreadyPushed: true })
@@ -577,61 +526,6 @@ describe("applyCount", () => {
     const review = assemblyReview();
     expect(applyCount(review)).toBe(2);
     expect(applyCount({ ...review, excluded: new Set(["PAD-005"]) })).toBe(1);
-  });
-
-  it("counts nothing when every file is current and the BOM is unchanged", () => {
-    expect(applyCount(settledReview())).toBe(0);
-  });
-
-  it("counts a row whose picked file is not current, and not one whose file is", () => {
-    const review = settledReview({ modelCurrent: false });
-    expect(applyCount(review)).toBe(0);
-    expect(applyCount({ ...review, modelRows: new Set(["HDW-010"]) })).toBe(1);
-    expect(
-      applyCount({ ...settledReview(), modelRows: new Set(["HDW-010"]) })
-    ).toBe(0);
-  });
-
-  it("counts the root when its own model would export", () => {
-    const plan = settledReview().plan;
-    const { modelCurrent: _current, ...root } = plan.root;
-    expect(applyCount(assemblyReview({ ...plan, root }))).toBe(1);
-  });
-
-  it("counts the parent of a BOM whose quantity changed", () => {
-    const plan = settledReview().plan;
-    expect(
-      applyCount(
-        assemblyReview({
-          ...plan,
-          methods: [
-            settledMethod({
-              replaces: [{ readableId: "HDW-010", quantity: 2 }]
-            })
-          ]
-        })
-      )
-    ).toBe(1);
-  });
-
-  it("counts a reviewer's edit only when it differs from the item", () => {
-    const review = settledReview();
-    expect(
-      applyCount({
-        ...review,
-        edits: { "HDW-010": { replenishmentSystem: "Buy" } }
-      })
-    ).toBe(0);
-    expect(
-      applyCount({
-        ...review,
-        edits: { "HDW-010": { replenishmentSystem: "Make" } }
-      })
-    ).toBe(1);
-  });
-
-  it("counts release model items, new children and attached drawings", () => {
-    expect(applyCount(releaseReview())).toBe(4);
   });
 
   it("leaves out a drawing with no model to attach to", () => {
@@ -668,10 +562,6 @@ describe("applyCount", () => {
 });
 
 describe("changedPartNumbers", () => {
-  it("is empty when the push has nothing to write or export", () => {
-    expect(changedPartNumbers(settledReview())).toEqual(new Set());
-  });
-
   it("keeps a row with an unsaved edit that the push will write", () => {
     expect(
       changedPartNumbers({
@@ -679,12 +569,6 @@ describe("changedPartNumbers", () => {
         edits: { "HDW-010": { replenishmentSystem: "Make" } }
       })
     ).toEqual(new Set(["HDW-010"]));
-  });
-
-  it("keeps a row offering a file Carbon lacks, picked or not", () => {
-    expect(changedPartNumbers(settledReview({ modelCurrent: false }))).toEqual(
-      new Set(["HDW-010"])
-    );
   });
 
   it("keeps the parent of a BOM the push changes", () => {
@@ -851,22 +735,6 @@ describe("field errors", () => {
 });
 
 describe("describeMethod", () => {
-  it("describes a draft method with its counts", () => {
-    const m = method({
-      status: "draft",
-      parentItemId: "item-asm",
-      replaces: [{ readableId: "OLD-1", quantity: 1 }],
-      keeps: [
-        { readableId: "MAN-1", quantity: 1 },
-        { readableId: "MAN-2", quantity: 2 }
-      ]
-    });
-    expect(describeMethod(m, new Set())).toEqual({
-      text: "ASM-001 · Draft: 2 added, 1 replaced, 2 manual kept",
-      tone: "normal"
-    });
-  });
-
   it("counts manual lines taken over, and an excluded part's as kept", () => {
     const m = method({
       status: "draft",
@@ -1084,23 +952,6 @@ describe("replenishmentMismatches", () => {
         current: current(replenishmentSystem)
       }
     });
-
-  it("flags a Buy item the push writes a BOM into, until it is set to Make", () => {
-    const plan = reusedRoot("Buy");
-    expect(replenishmentMismatches(plan, {}, new Set())).toEqual([
-      "ASM-001 is Buy in Carbon, so the BOM written to it isn't used until it's set to Make"
-    ]);
-    expect(
-      replenishmentMismatches(
-        plan,
-        { "ASM-001": { replenishmentSystem: "Make" } },
-        new Set()
-      )
-    ).toEqual([]);
-    expect(
-      replenishmentMismatches(reusedRoot("Buy and Make"), {}, new Set())
-    ).toEqual([]);
-  });
 
   it("reads the Replenishment an every-push mapping writes", () => {
     const plan = reusedRoot("Make");

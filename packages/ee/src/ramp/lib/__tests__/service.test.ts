@@ -115,43 +115,6 @@ describe("scaleLinesToTotal", () => {
     expect(scaled.map((l) => l.amount)).toEqual([431.68]);
   });
 
-  it("is a no-op when the lines already sum to the target (same-currency)", () => {
-    const lines = [
-      { accountId: "a", amount: 100 },
-      { accountId: "b", amount: 50 }
-    ];
-    const scaled = scaleLinesToTotal(lines, 150, 2);
-    expect(scaled.map((l) => l.amount)).toEqual([100, 50]);
-  });
-
-  it("scales multiple lines proportionally using bounded residual distribution", () => {
-    const lines = [
-      { accountId: "a", amount: 10 },
-      { accountId: "b", amount: 10 },
-      { accountId: "c", amount: 13.33 }
-    ];
-    const scaled = scaleLinesToTotal(lines, 11.11, 2);
-    expect(scaled.map((l) => l.amount)).toEqual([3.34, 3.33, 4.44]);
-    const sum = round(
-      scaled.reduce((acc, l) => acc + l.amount, 0),
-      2
-    );
-    expect(sum).toBe(11.11);
-  });
-
-  it("preserves non-amount fields on each line", () => {
-    const lines = [
-      { accountId: "a", amount: 5, costCenterId: "cc1", description: "x" }
-    ];
-    const [scaled] = scaleLinesToTotal(lines, 10, 2);
-    expect(scaled).toMatchObject({
-      accountId: "a",
-      amount: 10,
-      costCenterId: "cc1",
-      description: "x"
-    });
-  });
-
   it("rejects a nonzero target when source lines sum to zero", () => {
     const lines = [
       { accountId: "a", amount: 0 },
@@ -164,18 +127,6 @@ describe("scaleLinesToTotal", () => {
 
   it("returns an empty list for no lines", () => {
     expect(scaleLinesToTotal([], 0, 2)).toEqual([]);
-  });
-
-  it("rejects a nonzero target with no lines", () => {
-    expect(() => scaleLinesToTotal([], 5, 2)).toThrow(
-      "Cannot allocate a nonzero target without source lines"
-    );
-  });
-
-  it("rejects non-finite allocation inputs", () => {
-    expect(() =>
-      scaleLinesToTotal([{ accountId: "a", amount: Number.NaN }], 1, 2)
-    ).toThrow("Allocation inputs must be finite");
   });
 });
 

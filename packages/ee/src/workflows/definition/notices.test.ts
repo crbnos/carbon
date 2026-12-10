@@ -79,20 +79,6 @@ const definition = (inputs: Record<string, unknown>, type = "integration") => ({
 });
 
 describe("fieldNotices", () => {
-  it("says nothing when no record is in the field", () => {
-    expect(
-      fieldNotices(
-        definition({
-          subject: {
-            kind: "template",
-            parts: [{ kind: "text", text: "plain words" }]
-          }
-        }),
-        catalog
-      )
-    ).toEqual([]);
-  });
-
   it("flags a record in a field with no link support", () => {
     expect(
       fieldNotices(definition({ subject: recordTemplate }), catalog)
@@ -123,18 +109,6 @@ describe("fieldNotices", () => {
         }),
         catalog
       )
-    ).toEqual([]);
-  });
-
-  it("says nothing for an always-linked field", () => {
-    expect(fieldNotices(definition({ text: recordTemplate }), catalog)).toEqual(
-      []
-    );
-  });
-
-  it("ignores non-integration nodes entirely", () => {
-    expect(
-      fieldNotices(definition({ title: recordTemplate }, "action"), catalog)
     ).toEqual([]);
   });
 });

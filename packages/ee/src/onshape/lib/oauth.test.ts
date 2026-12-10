@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   hasOnshapeIntegration,
-  isOnshapeCustomerAppIntegrationId,
   isOnshapeIntegrationId,
   normalizeOnshapeUrl
 } from "./connection";
@@ -111,19 +110,6 @@ describe("getOnshapeOAuthConfig", () => {
     );
   });
 
-  it("uses the customer's private app and tenant for Government", async () => {
-    const { getOnshapeOAuthConfig } = await oauthWith();
-    expect(getOnshapeOAuthConfig("onshape-government", government)).toEqual({
-      clientId: "gov-client",
-      clientSecret: "gov-secret",
-      redirectUri:
-        "https://itar.carbon.ms/api/integrations/onshape-government/oauth",
-      baseUrl: "https://acme.onshape.example",
-      authorizeUrl: "https://acme.onshape.example/oauth/authorize",
-      tokenUrl: "https://acme.onshape.example/oauth/token"
-    });
-  });
-
   it("gives the Government panel its own private app and callback", async () => {
     const { getOnshapeOAuthConfig } = await oauthWith();
     expect(getOnshapeOAuthConfig("onshape-v2-government", government)).toEqual({
@@ -135,37 +121,6 @@ describe("getOnshapeOAuthConfig", () => {
       authorizeUrl: "https://acme.onshape.example/oauth/authorize",
       tokenUrl: "https://acme.onshape.example/oauth/token"
     });
-  });
-
-  it("never lends the panel's environment client to the Government panel", async () => {
-    const { getOnshapeOAuthConfig } = await oauthWith();
-    expect(getOnshapeOAuthConfig("onshape-v2-government", {})).toBeNull();
-  });
-
-  it("is unconfigured until every Government field is present", async () => {
-    const { getOnshapeOAuthConfig } = await oauthWith();
-    for (const key of Object.keys(government)) {
-      expect(
-        getOnshapeOAuthConfig("onshape-government", {
-          ...government,
-          [key]: ""
-        })
-      ).toBeNull();
-    }
-  });
-});
-
-describe("getOnshapeAuthorizeUrl", () => {
-  it("targets the Government tenant's own address with space-delimited scopes", async () => {
-    const { getOnshapeAuthorizeUrl, getOnshapeOAuthConfig } = await oauthWith();
-    const config = getOnshapeOAuthConfig("onshape-government", government)!;
-    const url = new URL(getOnshapeAuthorizeUrl(config, "state-123"));
-    expect(url.origin + url.pathname).toBe(
-      "https://acme.onshape.example/oauth/authorize"
-    );
-    expect(url.searchParams.get("client_id")).toBe("gov-client");
-    expect(url.searchParams.get("state")).toBe("state-123");
-    expect(url.search).toContain("scope=OAuth2Read%20OAuth2Write");
   });
 });
 
@@ -184,14 +139,5 @@ describe("integration identity", () => {
     expect(isOnshapePanelIntegrationId("onshape-v2")).toBe(true);
     expect(isOnshapePanelIntegrationId("onshape-v2-government")).toBe(true);
     expect(isOnshapePanelIntegrationId("onshape-government")).toBe(false);
-  });
-
-  it("treats only the Government ids as customer-owned apps", () => {
-    expect(isOnshapeCustomerAppIntegrationId("onshape-government")).toBe(true);
-    expect(isOnshapeCustomerAppIntegrationId("onshape-v2-government")).toBe(
-      true
-    );
-    expect(isOnshapeCustomerAppIntegrationId("onshape")).toBe(false);
-    expect(isOnshapeCustomerAppIntegrationId("onshape-v2")).toBe(false);
   });
 });

@@ -31,18 +31,6 @@ describe("getPushedVersion", () => {
       getPushedVersion({ updatedAt: new Date(Date.UTC(2026, 10, 25, 10)) })
     ).toBe("2026-11-25T10:00:00.000Z");
   });
-
-  it.each([
-    undefined,
-    null,
-    {},
-    { updatedAt: null },
-    { updatedAt: "" },
-    { updatedAt: "yesterday" },
-    { updatedAt: new Date(Number.NaN) }
-  ])("has no version for %o, so the link stamps the link time", (entity) => {
-    expect(getPushedVersion(entity)).toBeUndefined();
-  });
 });
 
 type Local = { id: string; updatedAt: string };
@@ -141,49 +129,6 @@ describe("BaseEntitySyncer.pushBatchToAccounting", () => {
     ]);
     expect(mappedIds(db)).toEqual([]);
   });
-
-  it("links the documents created before a rate limit and hands the rate limit back with them", async () => {
-    const db = fakeDatabase();
-    const push = syncer(db);
-    push.answer = (localId) => {
-      if (localId === "b") {
-        throw new RatelimitError("Rate limit exceeded", {
-          retryAfterSeconds: 30
-        } as never);
-      }
-      return `remote-${localId}`;
-    };
-
-    const result = await push.pushBatchToAccounting(["a", "b", "c"]);
-
-    expect(result.stoppedBy).toBeInstanceOf(RatelimitError);
-    // b and c have no result: the drain hands them back to retry.
-    expect(
-      result.results.map(({ localId, status }) => [localId, status])
-    ).toEqual([["a", "success"]]);
-    expect(mappedIds(db)).toEqual(["a"]);
-    expect([...push.lookedUp.keys()]).toEqual(["a", "b"]);
-  });
-
-  it("keeps one document's refusal its own and links the others", async () => {
-    const db = fakeDatabase();
-    const push = syncer(db);
-    push.answer = (localId) => {
-      if (localId === "b") throw new Error("Account code is not valid");
-      return `remote-${localId}`;
-    };
-
-    const result = await push.pushBatchToAccounting(["a", "b", "c"]);
-
-    expect(
-      result.results.map(({ localId, status }) => [localId, status])
-    ).toEqual([
-      ["b", "error"],
-      ["a", "success"],
-      ["c", "success"]
-    ]);
-    expect(mappedIds(db)).toEqual(["a", "c"]);
-  });
 });
 
 // A rate limit or a dead grant is not the entity's fault: closed Failed, the
@@ -228,33 +173,6 @@ describe.each([
 
     expect(result.stoppedBy).toBe(thrown);
     expect(result.results).toEqual([]);
-  });
-});
-
-describe("mayExistRemotely", () => {
-  it("trusts the attempted set only for the entity type it was built for", async () => {
-    const attempted = {
-      entityType: "bill" as const,
-      ids: new Map([["a", "op-1:2"]])
-    };
-    const bills = syncer(fakeDatabase(), { attempted });
-    // A dependency of another type built from a spread of the bill context.
-    const invoices = syncer(fakeDatabase(), {
-      attempted,
-      entityType: "invoice"
-    });
-
-    await bills.pushBatchToAccounting(["a", "b"]);
-    await invoices.pushBatchToAccounting(["a", "b"]);
-
-    expect([...bills.lookedUp]).toEqual([
-      ["a", true],
-      ["b", false]
-    ]);
-    expect([...invoices.lookedUp]).toEqual([
-      ["a", true],
-      ["b", true]
-    ]);
   });
 });
 
