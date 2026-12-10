@@ -9,10 +9,20 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import {
   applyDatasetTiers,
+  type Ctx,
   DATASETS,
   resolveCompanyTimeZone
 } from "@carbon/database/datasets";
+import { today } from "@internationalized/date";
 import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
+import { createItem } from "@packages/database/src/datasets/helpers/items";
+import {
+  insertId,
+  insertRow,
+  one,
+  quote
+} from "@packages/database/src/datasets/sql";
+import { buildCtx } from "@packages/database/src/datasets/types";
 import { expect, test as base } from "@tests/helpers/test";
 import { type Kysely, sql } from "kysely";
 import type { PoolClient } from "pg";
@@ -40,10 +50,24 @@ const test = base.extend("demo", async ({ transaction: { db, client } }) => {
       wipeFirst,
       tiers
     });
+  /** The dataset helpers' handle on the company, for rows a tier would write. */
+  const ctx = async () => {
+    const timeZone = await resolveCompanyTimeZone(pg, company.companyId);
+    return buildCtx(
+      pg,
+      company.companyId,
+      USER,
+      DATASETS.satellite,
+      today(timeZone),
+      timeZone,
+      () => undefined
+    );
+  };
   return {
     db,
     company,
     other,
+    ctx,
     wipe: () => run(true, []),
     apply: () => run(false, null)
   };
@@ -308,6 +332,156 @@ for (const status of ["Planned", "Paid"] as const) {
     }).toEqual({ requests: 0, invoices: 0, payments: 0 });
   });
 }
+
+type OverrideScope = "customer" | "customerType" | "allCustomers";
+
+function seedOverrides(...scopes: OverrideScope[]) {
+  return async (ctx: Ctx): Promise<void> => {
+    const item = await createItem(ctx, {
+      readableId: "PRICE-WIPE-1",
+      name: "PRICE-WIPE-1",
+      type: "Part"
+    });
+    for (const [index, scope] of scopes.entries()) {
+      const name = `Price Wipe ${index + 1}`;
+      const target =
+        scope === "customer"
+          ? { customerId: await insertId(ctx, "customer", { name }) }
+          : scope === "customerType"
+            ? { customerTypeId: await insertId(ctx, "customerType", { name }) }
+            : {};
+      const overrideId = await insertId(ctx, "customerItemPriceOverride", {
+        itemId: item.id,
+        ...target
+      });
+      await insertRow(ctx, "customerItemPriceOverrideBreak", {
+        customerItemPriceOverrideId: overrideId,
+        quantity: 1,
+        overridePrice: 10
+      });
+    }
+  };
+}
+
+async function twoShifts(ctx: Ctx): Promise<string[]> {
+  return [
+    await insertId(ctx, "shift", {
+      name: "Day",
+      startTime: "06:00",
+      endTime: "14:00",
+      locationId: ctx.locationId
+    }),
+    await insertId(ctx, "shift", {
+      name: "Evening",
+      startTime: "14:00",
+      endTime: "22:00",
+      locationId: ctx.locationId
+    })
+  ];
+}
+
+async function seedTwoShiftAssignments(ctx: Ctx): Promise<void> {
+  const workCenterId = await insertId(ctx, "workCenter", {
+    name: "Assembly",
+    locationId: ctx.locationId
+  });
+  for (const shiftId of await twoShifts(ctx)) {
+    await insertRow(ctx, "peopleAssignment", {
+      locationId: ctx.locationId,
+      workCenterId,
+      employeeId: ctx.userId,
+      date: DATE,
+      shiftId
+    });
+  }
+}
+
+async function seedTwoShiftAbsences(ctx: Ctx): Promise<void> {
+  for (const shiftId of await twoShifts(ctx)) {
+    await insertRow(ctx, "peopleAbsence", {
+      employeeId: ctx.userId,
+      date: DATE,
+      shiftId
+    });
+  }
+}
+
+// One scrap of two lots: its rows share the idempotency key.
+async function seedScrapOfTwoLots(ctx: Ctx): Promise<void> {
+  const item = await createItem(ctx, {
+    readableId: "SCRAP-WIPE-1",
+    name: "SCRAP-WIPE-1",
+    type: "Part",
+    trackingType: "Batch"
+  });
+  const reason = await one<{ id: string }>(
+    ctx.client,
+    `SELECT id FROM "scrapReason" WHERE "companyId" = $1 ORDER BY id LIMIT 1`,
+    [ctx.companyId]
+  );
+  for (const readableId of ["LOT-1", "LOT-2"]) {
+    const trackedEntityId = await insertId(ctx, "trackedEntity", {
+      itemId: item.id,
+      readableId,
+      quantity: 5,
+      sourceDocument: "Item",
+      sourceDocumentId: item.id
+    });
+    await insertRow(ctx, "jobMaterialScrap", {
+      jobMaterialId: "scrap-wipe-material",
+      jobOperationId: "scrap-wipe-operation",
+      itemId: item.id,
+      trackedEntityId,
+      quantity: 1,
+      scrapReasonId: reason.id,
+      replacement: "Shelf",
+      idempotencyKey: "scrap-wipe"
+    });
+  }
+}
+
+// Nulling the foreign key gives these rows one index key, so the wipe deletes
+// them before its FK-nulling pass.
+test.for([
+  [
+    "two customers' overrides on one item",
+    "customerItemPriceOverride",
+    seedOverrides("customer", "customer")
+  ],
+  [
+    "a customer's and a customer type's override on one item",
+    "customerItemPriceOverride",
+    seedOverrides("customer", "customerType")
+  ],
+  [
+    "a customer's and an all-customers override on one item",
+    "customerItemPriceOverride",
+    seedOverrides("customer", "allCustomers")
+  ],
+  ["one scrap of two lots", "jobMaterialScrap", seedScrapOfTwoLots],
+  [
+    "a person's assignments to two shifts on one day",
+    "peopleAssignment",
+    seedTwoShiftAssignments
+  ],
+  [
+    "a person's absences from two shifts on one day",
+    "peopleAbsence",
+    seedTwoShiftAbsences
+  ]
+] as const)("wipes %s", async ([, table, seed], { demo: { ctx, wipe } }) => {
+  const handle = await ctx();
+  await seed(handle);
+
+  await wipe();
+
+  const left = await one<{ count: number }>(
+    handle.client,
+    `SELECT count(*)::int AS count FROM ${quote(table)} WHERE "companyId" = $1`,
+    [handle.companyId]
+  );
+  expect(left.count).toBe(0);
+});
 
 test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
   demo: { db, company, other, wipe, apply }
