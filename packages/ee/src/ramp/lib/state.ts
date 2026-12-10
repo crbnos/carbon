@@ -3,11 +3,18 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database, Json } from "@carbon/database";
+import {
+  type Kysely,
+  type KyselyDatabase,
+  withTransaction
+} from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { PENDING_APP_REMOVAL } from "../../integrations/pending-app";
 import {
   type IntegrationStatePatch,
   patchIntegrationState
 } from "../../integrations/secrets";
+import { rampEnvironmentOf } from "../hosts";
 import type { RampCredentials, RampCursors } from "./models";
 
 const RAMP = "ramp";
@@ -71,7 +78,11 @@ export async function patchRampSettings(
   });
 }
 
-/** OAuth owns its token set; reconnect also removes obsolete client credentials. */
+/**
+ * OAuth owns its token set, the environment and the app it was issued by. A
+ * connect through the deployment's app removes any own app a previous connect
+ * left, and every connect removes the pending app it consumed.
+ */
 export async function patchRampOAuthCredentials(
   serviceRole: SupabaseClient<Database>,
   companyId: string,
@@ -92,6 +103,11 @@ export async function patchRampOAuthCredentials(
      * in `.ai/plans/implemented/2026-09-23-spend-push-only-mode.md`).
      */
     accountingConnectionProvider?: string;
+    /**
+     * The connection moved to another Ramp environment: remove the state that
+     * names the old environment's objects (`RAMP_ENVIRONMENT_STATE`).
+     */
+    environmentChanged?: boolean;
   }
 ) {
   const { credentials } = args;
@@ -99,7 +115,8 @@ export async function patchRampOAuthCredentials(
     "credentials.accessToken": credentials.accessToken
   };
   const metadata: Record<string, Json | undefined> = {
-    "credentials.type": credentials.type
+    "credentials.type": credentials.type,
+    "credentials.environment": rampEnvironmentOf(credentials.environment)
   };
   if (args.syncMode) metadata.syncMode = args.syncMode;
   if (args.grantedScopes) metadata.grantedScopes = args.grantedScopes;
@@ -107,10 +124,15 @@ export async function patchRampOAuthCredentials(
     metadata.accountingConnectionProvider = args.accountingConnectionProvider;
   }
 
-  // `credentials.environment` is the retired sandbox/production stamp; a
-  // reconnect clears it from installs made while the sandbox switch was live.
-  const removeMetadata = ["credentials.clientId", "credentials.environment"];
-  const removeSecrets = ["credentials.clientSecret"];
+  const removeMetadata = [...PENDING_APP_REMOVAL.removeMetadata];
+  const removeSecrets = [...PENDING_APP_REMOVAL.removeSecrets];
+  if (credentials.clientId && credentials.clientSecret) {
+    metadata["credentials.clientId"] = credentials.clientId;
+    secrets["credentials.clientSecret"] = credentials.clientSecret;
+  } else {
+    removeMetadata.push("credentials.clientId");
+    removeSecrets.push("credentials.clientSecret");
+  }
   if (credentials.expiresAt) {
     metadata["credentials.expiresAt"] = credentials.expiresAt;
   } else {
@@ -120,6 +142,12 @@ export async function patchRampOAuthCredentials(
     secrets["credentials.refreshToken"] = credentials.refreshToken;
   } else {
     removeSecrets.push("credentials.refreshToken");
+  }
+  if (args.environmentChanged) {
+    // A key this connect writes (`accountingConnectionProvider`) is set again
+    // by the patch below: removals apply first.
+    removeMetadata.push(...RAMP_ENVIRONMENT_STATE.metadata);
+    removeSecrets.push(...RAMP_ENVIRONMENT_STATE.secrets);
   }
 
   return patchRampState(serviceRole, companyId, {
@@ -199,6 +227,72 @@ export async function patchRampCursor(
 ) {
   return patchRampState(serviceRole, companyId, {
     metadata: { [`cursors.${key}`]: value }
+  });
+}
+
+/**
+ * What names one Ramp environment's objects. Ids from one environment do not
+ * exist in the other, so a connect that moves the company to the other
+ * environment removes these (`patchRampOAuthCredentials`,
+ * `clearRampEnvironmentRows`). A reconnect in the same environment keeps them.
+ *
+ * Kept on a switch: the mappings of what Carbon imported (`charge`,
+ * `cardBillPayment`, `bill`, `reimbursement`, `payment`, `merchant`). Ramp ids
+ * never repeat across environments, so they cannot match the new one, and they
+ * are the only guard against importing the same item twice if the company
+ * switches back. Carbon's own documents are never touched.
+ */
+export const RAMP_ENVIRONMENT_STATE = {
+  metadata: [
+    "connectionId",
+    "webhookId",
+    // The entity filter names an entity of the old environment; convergence
+    // refuses an id the new one does not have.
+    "entityId",
+    "cursors",
+    "accountingConnectionProvider",
+    "grantedScopes"
+  ],
+  secrets: ["webhookSecret"],
+  /**
+   * Outbound and master-data links. Left in place they would stop the push
+   * (the chart of accounts looks already pushed) or send ids the new
+   * environment refuses. Each is re-found or re-created there.
+   */
+  mappingEntityTypes: [
+    "vendor",
+    "purchaseOrder",
+    "paymentRequest",
+    "account",
+    "costCenter",
+    "project",
+    "costCenterField",
+    "projectField"
+  ]
+} as const;
+
+/**
+ * Delete the rows that name the old environment's objects: the mappings in
+ * `RAMP_ENVIRONMENT_STATE` and the inbound Sync Activity rows, which name Ramp
+ * items that can never sync in the new environment. One transaction.
+ */
+export async function clearRampEnvironmentRows(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+): Promise<void> {
+  await withTransaction(db, async (trx) => {
+    await trx
+      .deleteFrom("externalIntegrationMapping")
+      .where("companyId", "=", companyId)
+      .where("integration", "=", RAMP)
+      .where("entityType", "in", [...RAMP_ENVIRONMENT_STATE.mappingEntityTypes])
+      .execute();
+    await trx
+      .deleteFrom("accountingSyncOperation")
+      .where("companyId", "=", companyId)
+      .where("integration", "=", RAMP)
+      .where("direction", "=", "pull-from-accounting")
+      .execute();
   });
 }
 

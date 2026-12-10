@@ -5,7 +5,16 @@
 import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  matchPendingOAuthApp,
+  type PendingOAuthApp
+} from "../../integrations/pending-app";
 import { resolveIntegrationSecrets } from "../../integrations/secrets";
+import {
+  isRampEnvironment,
+  type RampEnvironment,
+  rampEnvironmentOf
+} from "../hosts";
 import { buildRampIdempotencyKey, RampClient } from "./client";
 import {
   CARBON_PROVIDER_NAME,
@@ -38,6 +47,9 @@ import {
  */
 
 export const RAMP = "ramp";
+
+/** A Ramp OAuth app: the deployment's, or a company's own. */
+export type RampOAuthApp = { clientId: string; clientSecret: string };
 
 const logger = getLogger("ee", "ramp");
 
@@ -83,6 +95,31 @@ export async function readStoredRampMetadata(
 }
 
 /**
+ * The environment of the company's stored Ramp connection, active or not:
+ * what its environment-bound state names. Production when none is stored, as
+ * every connection was before the choice existed.
+ *
+ * @throws the read's error, so a caller never mistakes a failed read for
+ * "production".
+ */
+export async function readStoredRampEnvironment(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string
+): Promise<RampEnvironment> {
+  const { data, error } = await serviceRole
+    .from("companyIntegration")
+    .select("metadata")
+    .eq("id", RAMP)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (error) throw error;
+  const credentials = (
+    data?.metadata as { credentials?: { environment?: unknown } } | null
+  )?.credentials;
+  return rampEnvironmentOf(credentials?.environment);
+}
+
+/**
  * Advance a single Ramp sync cursor (`metadata.cursors.<key>`) without reading
  * or replacing any sibling state.
  */
@@ -113,29 +150,45 @@ export async function clearRampConnectionMetadata(
 // \********************************************************/
 
 /**
- * Build a {@link RampClient} wired for OAuth2 token refresh: it carries Carbon's
- * OAuth app credentials (from env, needed to run the `refresh_token` grant) and
- * an `onTokensRefreshed` hook that persists a refreshed oauth2 access token back
- * to the vault. Shared by every caller that constructs a client so none of them
- * builds one that cannot refresh an expired oauth2 token.
+ * The Ramp app a connection exchanges and refreshes its tokens with: the
+ * company's own app when the credentials carry its client id, otherwise the
+ * deployment's (`RAMP_CLIENT_ID`), which is registered in production only.
+ * Undefined when the connection has no usable app, so a refresh fails with a
+ * reconnect message instead of calling the wrong environment.
+ */
+export function resolveRampOAuthApp(
+  credentials: RampCredentials,
+  deploymentApp: RampOAuthApp | undefined
+): RampOAuthApp | undefined {
+  if (credentials.type === "oauth2" && credentials.clientId) {
+    return credentials.clientSecret
+      ? {
+          clientId: credentials.clientId,
+          clientSecret: credentials.clientSecret
+        }
+      : undefined;
+  }
+  return rampEnvironmentOf(credentials.environment) === "production"
+    ? deploymentApp
+    : undefined;
+}
+
+/**
+ * Build a {@link RampClient} wired for OAuth2 token refresh: it carries the
+ * connection's own Ramp app (`resolveRampOAuthApp`, needed to run the
+ * `refresh_token` grant) and an `onTokensRefreshed` hook that persists a
+ * refreshed oauth2 access token back to the vault. The client talks to the
+ * environment stored on the credentials. Shared by every caller that
+ * constructs a client so none of them builds one that cannot refresh an
+ * expired oauth2 token.
  */
 export function buildRampClient(
   serviceRole: SupabaseClient<Database>,
   companyId: string,
   credentials: RampCredentials
 ): RampClient {
-  // Carbon's OAuth app — read lazily from process.env (importing @carbon/env
-  // here would eagerly validate unrelated required vars and break server-only
-  // tests).
-  const rampClientId = process.env.RAMP_CLIENT_ID;
-  const rampClientSecret = process.env.RAMP_CLIENT_SECRET;
-  const oauthApp =
-    rampClientId && rampClientSecret
-      ? { clientId: rampClientId, clientSecret: rampClientSecret }
-      : undefined;
-
   return new RampClient(credentials, {
-    oauthApp,
+    oauthApp: resolveRampOAuthApp(credentials, deploymentRampApp()),
     // Only oauth2 connections refresh; client-credentials mint fresh tokens.
     onTokensRefreshed:
       credentials.type === "oauth2"
@@ -190,13 +243,20 @@ export async function getRampIntegration(
 
 /**
  * Exchange an OAuth authorization code (the Connect-flow callback) for oauth2
- * credentials, using Carbon's registered Ramp OAuth app. The caller stores
- * these via the atomic Ramp OAuth patch (which vaults the access + refresh
- * tokens) and then runs `rampOnInstall`.
+ * credentials, at the chosen environment's token host and with the app the
+ * consent was given to: the company's own app when `ownApp` is passed,
+ * otherwise the deployment's, which serves production only. The credentials
+ * carry the environment and the own app, so every later call and refresh uses
+ * them. The caller stores them via the atomic Ramp OAuth patch (which vaults the
+ * tokens and the own app's secret) and then runs `rampOnInstall`.
+ *
+ * @throws Error when no app can serve the environment, or when Ramp refuses
+ * the exchange.
  */
 export async function exchangeRampOAuthCode(
   code: string,
-  redirectUri: string
+  redirectUri: string,
+  connection: { environment: RampEnvironment; ownApp?: RampOAuthApp }
 ): Promise<{
   credentials: Extract<RampCredentials, { type: "oauth2" }>;
   /**
@@ -210,18 +270,19 @@ export async function exchangeRampOAuthCode(
    */
   grantedScopes?: string[];
 }> {
-  const clientId = process.env.RAMP_CLIENT_ID;
-  const clientSecret = process.env.RAMP_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
+  const { environment, ownApp } = connection;
+  const app =
+    ownApp ?? (environment === "production" ? deploymentRampApp() : undefined);
+  if (!app) {
     throw new Error(
-      "Ramp OAuth is not configured (set RAMP_CLIENT_ID / RAMP_CLIENT_SECRET)"
+      `No Ramp app for a ${environment} connection: set RAMP_CLIENT_ID / RAMP_CLIENT_SECRET for production, or connect with your own Ramp app`
     );
   }
   // A placeholder access token just to construct the client; the exchange only
-  // uses the OAuth app credentials.
+  // uses the app and the environment's host.
   const client = new RampClient(
-    { type: "oauth2", accessToken: "" },
-    { oauthApp: { clientId, clientSecret } }
+    { type: "oauth2", accessToken: "", environment },
+    { oauthApp: app }
   );
   const tokens = await client.exchangeAuthorizationCode(code, redirectUri);
   return {
@@ -229,10 +290,61 @@ export async function exchangeRampOAuthCode(
       type: "oauth2",
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      expiresAt: tokens.expiresAt
+      expiresAt: tokens.expiresAt,
+      environment,
+      ...(ownApp
+        ? { clientId: ownApp.clientId, clientSecret: ownApp.clientSecret }
+        : {})
     },
     grantedScopes: tokens.scope?.split(" ").filter(Boolean)
   };
+}
+
+/**
+ * The environment and app a callback exchanges its code with, read from the
+ * signed state, or why it is refused. An own app must be the pending app the
+ * same connect staged: same id, environment and client id. Anything else means
+ * a later connect replaced it or it was never staged, and adopting it would
+ * exchange the code with an app the consent was not given to.
+ */
+export function planRampCallbackApp(
+  state: { environment?: string; clientId?: string; pendingAppId?: string },
+  pending: PendingOAuthApp | null
+):
+  | { error: "invalid-environment" | "app-missing" }
+  | { environment: RampEnvironment; ownApp?: RampOAuthApp } {
+  // A state issued before the connect step existed names none: production.
+  const environment = state.environment ?? "production";
+  if (!isRampEnvironment(environment)) return { error: "invalid-environment" };
+
+  if (!state.clientId) {
+    // The deployment's app is registered in production only.
+    return environment === "production"
+      ? { environment }
+      : { error: "app-missing" };
+  }
+
+  const matched = matchPendingOAuthApp(pending, {
+    id: state.pendingAppId,
+    environment,
+    clientId: state.clientId
+  });
+  if (!matched) return { error: "app-missing" };
+  return {
+    environment,
+    ownApp: { clientId: matched.clientId, clientSecret: matched.clientSecret }
+  };
+}
+
+/**
+ * The deployment's Ramp app, read lazily from process.env: importing
+ * `@carbon/env` here would eagerly validate unrelated required vars and break
+ * server-only tests.
+ */
+function deploymentRampApp(): RampOAuthApp | undefined {
+  const clientId = process.env.RAMP_CLIENT_ID;
+  const clientSecret = process.env.RAMP_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
 /**

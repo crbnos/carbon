@@ -205,8 +205,8 @@ export type IntegrationConfig = {
   id: string;
   /**
    * Whether the integration is available for use.
-   * For OAuth integrations, this must be true AND the OAuth clientId must be configured.
-   * Defaults to true if not specified.
+   * For OAuth integrations, this must be true AND the OAuth clientId must be configured,
+   * unless the integration declares a `connectStep`. Defaults to true if not specified.
    */
   active?: boolean;
   /**
@@ -310,8 +310,46 @@ export type IntegrationConfig = {
   resolveInstallCapabilities?: (
     metadata: unknown
   ) => SyncProviderCapabilities | undefined;
+  /**
+   * A second pre-consent step: which of the provider's environments to connect
+   * to, and through whose OAuth app. Declared by a provider whose sandbox and
+   * production need separate apps. With it, Install asks for both, and the
+   * connect route takes them in a POST, because the company's own app comes
+   * with a client secret. Like the mode, the choice is fixed for the install.
+   */
+  connectStep?: OAuthConnectStep;
+  /**
+   * Which environment and app THIS install connected with, for read-only
+   * display. The metadata keys are the integration's own.
+   */
+  resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
   /** Available actions that can be triggered on an installed integration */
   actions?: IntegrationAction[];
+};
+
+/** One environment of the provider, with its own consent screen. */
+export type OAuthEnvironment = {
+  id: string;
+  label: string;
+  /** The consent URL of this environment. */
+  authUrl: string;
+};
+
+export type OAuthConnectStep = {
+  /** The first is the default. */
+  environments: readonly OAuthEnvironment[];
+  /**
+   * The one environment the deployment's own app (`oauth.clientId`) is
+   * registered in, when the deployment has one. Every other environment, and
+   * every deployment without one, connects through the company's own app.
+   */
+  carbonAppEnvironment: string;
+};
+
+export type OAuthConnectTarget = {
+  environment: string;
+  /** The company's own app's client id; undefined for the deployment's app. */
+  clientId?: string;
 };
 
 /**

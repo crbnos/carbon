@@ -48,6 +48,7 @@ cd tests && pnpm exec vitest list integration/integrations
 - Root barrel — `@carbon/ee` reaches `@carbon/auth`, which reads the whole server environment on import. A test, a job or browser code that needs sync rules imports `@carbon/ee/sync`, which takes the registry as an argument.
 - Client-safe pair — `@carbon/ee/<feature>` is safe in the browser; `@carbon/ee/<feature>.server` is not. A type the client half exports must not come from the server half.
 - Integration connection — a named account for a workflow piece (`integrationConnection`). It is not `companyIntegration`, which holds one row per integration per company.
+- Pending app — a company's own OAuth app, held in the vault from a connect step (`connectStep`) until its callback (`stagePendingOAuthApp`).
 
 ## Never
 

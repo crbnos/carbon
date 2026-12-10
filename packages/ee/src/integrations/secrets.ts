@@ -50,11 +50,14 @@ export const SECRET_KEYS: Record<string, string[]> = {
   ],
   xero: ["credentials.accessToken", "credentials.refreshToken"],
   quickbooks: ["credentials.accessToken", "credentials.refreshToken"],
+  // `credentials.clientSecret` is the company's own Ramp app, when it brought
+  // one; `pendingApp.clientSecret` is that app between connect and callback.
   ramp: [
     "credentials.clientSecret",
     "credentials.accessToken",
     "credentials.refreshToken",
-    "webhookSecret"
+    "webhookSecret",
+    "pendingApp.clientSecret"
   ],
   rillet: ["credentials.apiKey", "credentials.providerMetadata.webhookToken"],
   "paperless-parts": ["apiKey", "secretKey"],
