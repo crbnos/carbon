@@ -123621,6 +123621,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
           },
           {
@@ -123628,9 +123631,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
             $ref: "#/parameters/select"
@@ -124010,6 +124010,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
           },
           {
@@ -124017,9 +124020,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -124353,6 +124353,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
           },
           {
@@ -124360,9 +124363,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -205586,6 +205586,10 @@ export default {
           format: "boolean",
           type: "boolean"
         },
+        operationIdleTimeoutMinutes: {
+          format: "integer",
+          type: "integer"
+        },
         stepOrderPolicy: {
           default: "Off",
           format: "text",
@@ -205600,10 +205604,6 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
-        },
-        operationIdleTimeoutMinutes: {
-          format: "integer",
-          type: "integer"
         }
       },
       type: "object"
@@ -272521,6 +272521,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.companySettings.operationIdleTimeoutMinutes": {
+      name: "operationIdleTimeoutMinutes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.companySettings.stepOrderPolicy": {
       name: "stepOrderPolicy",
       required: false,
@@ -272535,12 +272541,6 @@ export default {
     },
     "rowFilter.companySettings.requireNextJob": {
       name: "requireNextJob",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.companySettings.operationIdleTimeoutMinutes": {
-      name: "operationIdleTimeoutMinutes",
       required: false,
       in: "query",
       type: "string"
