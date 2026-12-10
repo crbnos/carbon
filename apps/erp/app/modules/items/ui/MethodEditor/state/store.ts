@@ -3,11 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createStore } from "zustand";
+import { valuesEqual } from "~/modules/shared/shared.utils";
 import { path } from "~/utils/path";
 import type { MethodChange, MethodRoot } from "../../../items.models";
 import type {
   MethodConflict,
   MethodDocument,
+  MethodLabels,
   MethodRefusal
 } from "../../../items.utils";
 import {
@@ -18,15 +20,18 @@ import {
   createRow,
   deleteRows,
   issueKey,
+  linkStep,
   loadModel,
   type MethodModel,
   moveRows,
   type RowKey,
   redoCommand,
   rowKey,
+  type StepLink,
   setFields,
   toChangeset,
-  undoCommand
+  undoCommand,
+  unlinkStep
 } from "./model";
 
 /** `pending`: changes wait for the draft save; `saved`: the server holds them. */
@@ -54,6 +59,11 @@ export type MethodEditorState = {
   root: MethodRoot;
   /** The saved method the changes apply to. */
   head: MethodDocument;
+  /**
+   * Display names by id: the head's, plus those of values picked in the
+   * editor. Kept apart from the model, so a label is not a change.
+   */
+  labels: MethodLabels;
   /** Mutated in place by commands; `version` moves with each change so selectors run again. */
   model: MethodModel;
   version: number;
@@ -86,12 +96,18 @@ export type MethodEditorState = {
   ) => void;
   /** One undo step for all `keys`. */
   remove: (keys: readonly RowKey[]) => void;
+  /** One undo step: links a step to a tool or part of its operation, or sets a part link's quantity. */
+  link: (step: RowKey, link: StepLink) => void;
+  /** One undo step: takes a link off a step. */
+  unlink: (step: RowKey, link: Pick<StepLink, "entity" | "target">) => void;
   undo: () => void;
   redo: () => void;
   /** Drops every change and the server draft. Not undoable. */
   discard: () => void;
   /** The changeset for a draft save, a preview or a commit, built from the model now. */
   changeset: () => MethodChangeset;
+  /** Adds display names for picked values. Merges each map, never deletes; not an undo step. */
+  addLabels: (labels: Partial<MethodLabels>) => void;
   setPreview: (preview: MethodPreview | null) => void;
   /** A newer saved method under the same changes; the user has been shown what changed. */
   rebase: (head: MethodDocument) => void;
@@ -105,6 +121,21 @@ export type MethodEditorState = {
 
 const DRAFT_DELAY_MS = 2000;
 const NO_ISSUES = new Map<string, RowIssues>();
+
+/** The newer names win; names only the older set holds stay. */
+const mergeLabels = (
+  older: MethodLabels,
+  newer: MethodLabels
+): MethodLabels => ({
+  items: { ...older.items, ...newer.items },
+  processes: { ...older.processes, ...newer.processes },
+  workCenters: { ...older.workCenters, ...newer.workCenters },
+  procedures: { ...older.procedures, ...newer.procedures },
+  supplierProcesses: {
+    ...older.supplierProcesses,
+    ...newer.supplierProcesses
+  }
+});
 
 const newLineage = () => `lin_${crypto.randomUUID().replaceAll("-", "")}`;
 
@@ -226,6 +257,7 @@ export function createMethodEditorStore({
     return {
       root,
       head,
+      labels: head.labels,
       model: loadModel(head, draft, newLineageId),
       version: 0,
       resetKey: 0,
@@ -251,6 +283,12 @@ export function createMethodEditorStore({
       remove: (keys) => {
         run(deleteRows(get().model, keys));
       },
+      link: (step, link) => {
+        run(linkStep(get().model, step, link));
+      },
+      unlink: (step, link) => {
+        run(unlinkStep(get().model, step, link));
+      },
       undo: () => {
         const command = past.pop();
         if (!command) return;
@@ -273,12 +311,33 @@ export function createMethodEditorStore({
         void saveNow();
       },
       changeset,
+      addLabels: (partial) => {
+        const labels = get().labels;
+        let next: MethodLabels | null = null;
+        for (const name of Object.keys(partial) as (keyof MethodLabels)[]) {
+          const entries = partial[name];
+          if (!entries) continue;
+          const current = labels[name] as Record<string, unknown>;
+          const fresh = Object.entries(entries).filter(
+            ([id, label]) => !valuesEqual(current[id], label)
+          );
+          if (fresh.length === 0) continue;
+          next ??= { ...labels };
+          (next as Record<string, unknown>)[name] = {
+            ...current,
+            ...Object.fromEntries(fresh)
+          };
+        }
+        if (next) set({ labels: next });
+      },
       setPreview: (preview) => set({ preview, issues: issuesOf(preview) }),
       rebase: (head) => {
         const { changes } = toChangeset(get().model);
         // The user has seen the newer method, so its values are the new base.
         reset(loadModel(head, { changes, baseValues: {} }, newLineageId), {
           head,
+          // Picked values may still be on the rows: keep their names.
+          labels: mergeLabels(get().labels, head.labels),
           baseRevision: head.root.revision
         });
         schedule();
@@ -288,6 +347,7 @@ export function createMethodEditorStore({
         clearTimeout(timer);
         reset(buildModel(head), {
           head,
+          labels: head.labels,
           baseRevision: head.root.revision,
           draftState: "idle"
         });

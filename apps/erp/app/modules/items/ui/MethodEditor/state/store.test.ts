@@ -14,6 +14,9 @@ const head = (revision = 6): MethodDocument => ({
     revision,
     status: "Draft",
     itemId: "ASSY",
+    readableId: "ASSY",
+    version: 1,
+    itemType: "Part",
     scope: {}
   },
   rows: {
@@ -199,5 +202,23 @@ describe("createMethodEditorStore", () => {
         fields: { description: "Laser" }
       }
     ]);
+  });
+
+  it("adds picked values' names without an undo step, and keeps them over a rebase", () => {
+    const s = store();
+    const before = s.getState().labels;
+    s.getState().addLabels({ workCenters: {} });
+    expect(s.getState().labels).toBe(before);
+    s.getState().addLabels({ workCenters: { wc1: "TIG" } });
+    const after = s.getState().labels;
+    expect(after.workCenters).toEqual({ wc1: "TIG" });
+    expect(after.items).toBe(before.items);
+    expect(s.getState().canUndo).toBe(false);
+    s.getState().addLabels({ workCenters: { wc1: "TIG" } });
+    expect(s.getState().labels).toBe(after);
+    s.getState().rebase(head(7));
+    expect(s.getState().labels.workCenters).toEqual({ wc1: "TIG" });
+    s.getState().committed(head(8));
+    expect(s.getState().labels.workCenters).toEqual({});
   });
 });

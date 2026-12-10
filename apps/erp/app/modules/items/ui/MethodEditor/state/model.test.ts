@@ -15,9 +15,11 @@ import {
   moveRows,
   redoCommand,
   rowChange,
+  linkStep,
   setFields,
   toChangeset,
-  undoCommand
+  undoCommand,
+  unlinkStep
 } from "./model";
 
 const doc = (type: "make" | "job" = "make"): MethodDocument => ({
@@ -28,6 +30,9 @@ const doc = (type: "make" | "job" = "make"): MethodDocument => ({
     revision: 3,
     status: "Draft",
     itemId: "ASSY",
+    readableId: "ASSY",
+    version: 1,
+    itemType: "Part",
     scope: {}
   },
   rows: {
@@ -74,7 +79,7 @@ const doc = (type: "make" | "job" = "make"): MethodDocument => ({
     ]
   },
   toolSteps: [],
-  materialSteps: [],
+  materialSteps: [{ materialId: "m1", stepId: "s2", quantity: 2 }],
   materialUses: [],
   kitContents: new Map(),
   labels: {
@@ -360,12 +365,12 @@ describe("loadModel", () => {
   });
 
   it("keeps a change it cannot place, to send as it is", () => {
-    const link = {
+    const use = {
       op: "create",
-      entity: "toolStep",
-      ref: "l",
+      entity: "materialUse",
+      ref: "u",
       parent: { lineageId: "s1" },
-      fields: { tool: { lineageId: "t1" } }
+      fields: { kitMaterial: { lineageId: "m1" }, itemId: "BOLT" }
     } as const;
     const gone = {
       op: "update",
@@ -375,10 +380,10 @@ describe("loadModel", () => {
     } as const;
     const m = loadModel(
       doc(),
-      { changes: [link, gone], baseValues: {} },
+      { changes: [use, gone], baseValues: {} },
       lineage
     );
-    expect(changes(m)).toEqual([link, gone]);
+    expect(changes(m)).toEqual([use, gone]);
   });
 });
 
@@ -399,5 +404,123 @@ describe("countChanges", () => {
       moved: 1,
       deleted: 1
     });
+  });
+});
+
+describe("step links", () => {
+  it("links, re-quantifies and unlinks as changes, each one undo step", () => {
+    const m = fresh();
+    const tool = run(
+      linkStep(m, "step:s1", {
+        entity: "toolStep",
+        target: "tool:t1",
+        quantity: 5
+      })
+    );
+    run(
+      linkStep(m, "step:s2", {
+        entity: "materialStep",
+        target: "material:m1",
+        quantity: 3
+      })
+    );
+    run(
+      unlinkStep(m, "step:s2", {
+        entity: "materialStep",
+        target: "material:m1"
+      })
+    );
+    expect(changes(m)).toEqual([
+      {
+        op: "create",
+        entity: "toolStep",
+        ref: "t1:s1",
+        parent: { lineageId: "s1" },
+        fields: { tool: { lineageId: "t1" } }
+      },
+      { op: "delete", entity: "materialStep", lineageId: "m1:s2" }
+    ]);
+    expect(rowChange(m, "step:s1").edited).toBe(true);
+    expect(countChanges(m).edited).toBe(2);
+    undoCommand(tool);
+    expect(rowChange(m, "step:s1").edited).toBe(false);
+  });
+
+  it("sends a part link's new quantity with the saved one", () => {
+    const m = fresh();
+    run(
+      linkStep(m, "step:s2", {
+        entity: "materialStep",
+        target: "material:m1",
+        quantity: null
+      })
+    );
+    expect(toChangeset(m)).toEqual({
+      changes: [
+        {
+          op: "update",
+          entity: "materialStep",
+          lineageId: "m1:s2",
+          fields: { quantity: null }
+        }
+      ],
+      baseValues: { "materialStep:m1:s2:quantity": 2 }
+    });
+  });
+
+  it("refuses a link to the wrong kind of row, and a link that is already there", () => {
+    const m = fresh();
+    expect(
+      linkStep(m, "step:s1", {
+        entity: "toolStep",
+        target: "material:m1",
+        quantity: null
+      })
+    ).toBeNull();
+    expect(
+      linkStep(m, "step:s2", {
+        entity: "materialStep",
+        target: "material:m1",
+        quantity: 2
+      })
+    ).toBeNull();
+  });
+
+  it("a link of a deleted step is not named: the server deletes it with the step", () => {
+    const m = fresh();
+    run(
+      linkStep(m, "step:s1", {
+        entity: "toolStep",
+        target: "tool:t1",
+        quantity: null
+      })
+    );
+    run(deleteRows(m, ["step:s1", "step:s2"]));
+    expect(changes(m)).toEqual([
+      { op: "delete", entity: "step", lineageId: "s2" },
+      { op: "delete", entity: "step", lineageId: "s1" }
+    ]);
+  });
+
+  it("a saved draft's links restore to the same changeset", () => {
+    const m = fresh();
+    run(
+      createRow(m, { entity: "step", parent: "operation:o10", fields: {} }, "x")
+    );
+    run(
+      linkStep(m, "step:x", {
+        entity: "materialStep",
+        target: "material:m1",
+        quantity: 1
+      })
+    );
+    run(
+      unlinkStep(m, "step:s2", {
+        entity: "materialStep",
+        target: "material:m1"
+      })
+    );
+    const saved = toChangeset(m);
+    expect(toChangeset(loadModel(doc(), saved, lineage))).toEqual(saved);
   });
 });

@@ -41,6 +41,16 @@ export type Row = {
   baseParent: RowKey | null;
 };
 
+/** A step's link to a tool or a part of its operation. */
+export type LinkEntity = "toolStep" | "materialStep";
+export type StepLink = {
+  readonly entity: LinkEntity;
+  /** The operation's `tool:` or `material:` row. */
+  readonly target: RowKey;
+  /** A part link's quantity, null for the line's whole quantity. Always null for a tool. */
+  readonly quantity: number | null;
+};
+
 /** The rows of one entity under one parent (`null`: the method itself). */
 type Group = `${RowKey | ""}>${MethodRowEntity}`;
 export const groupKey = (
@@ -57,6 +67,10 @@ export type MethodModel = {
   children: Map<Group, readonly RowKey[]>;
   /** The lists as saved: the arrays are never mutated, so this is a copy of the first map. */
   baseChildren: ReadonlyMap<Group, readonly RowKey[]>;
+  /** Each step's links. A list is replaced, never mutated; a step with none has no entry. */
+  links: Map<RowKey, readonly StepLink[]>;
+  /** The links as saved: a copy of the first map. */
+  baseLinks: ReadonlyMap<RowKey, readonly StepLink[]>;
   /** Only fields whose value differs from `row.data`. */
   edits: Map<RowKey, ReadonlyMap<string, unknown>>;
   created: Set<RowKey>;
@@ -69,6 +83,7 @@ export type MethodModel = {
 };
 
 export const EMPTY_KEYS: readonly RowKey[] = Object.freeze([]);
+export const EMPTY_LINKS: readonly StepLink[] = Object.freeze([]);
 
 const PARENT_ENTITY: Record<MethodRowEntity, "operation" | "step" | null> = {
   operation: null,
@@ -107,7 +122,9 @@ export function buildModel(doc: MethodDocument): MethodModel {
   const lists = new Map<Group, RowKey[]>();
   const keyOfId = {
     operation: new Map<string, RowKey>(),
-    step: new Map<string, RowKey>()
+    step: new Map<string, RowKey>(),
+    tool: new Map<string, RowKey>(),
+    material: new Map<string, RowKey>()
   };
   const materialParent = METHOD_ROOT_TABLES[doc.root.type].materialOperation;
 
@@ -125,8 +142,8 @@ export function buildModel(doc: MethodDocument): MethodModel {
       const up = parentEntity
         ? (keyOfId[parentEntity].get(data[parentField] as string) ?? null)
         : null;
-      if (entity === "operation" || entity === "step")
-        keyOfId[entity].set(data.id, key);
+      if (entity in keyOfId)
+        keyOfId[entity as keyof typeof keyOfId].set(data.id, key);
       rows.set(key, {
         key,
         entity,
@@ -153,12 +170,40 @@ export function buildModel(doc: MethodDocument): MethodModel {
     );
   }
   const children = new Map<Group, readonly RowKey[]>(lists);
+
+  const links = new Map<RowKey, StepLink[]>();
+  const addLink = (
+    stepId: string,
+    entity: LinkEntity,
+    target: RowKey | undefined,
+    quantity: number | null
+  ) => {
+    const step = keyOfId.step.get(stepId);
+    if (!step || !target) return;
+    const link = { entity, target, quantity };
+    const list = links.get(step);
+    if (list) list.push(link);
+    else links.set(step, [link]);
+  };
+  for (const l of doc.toolSteps)
+    addLink(l.stepId, "toolStep", keyOfId.tool.get(l.toolId), null);
+  for (const l of doc.materialSteps)
+    addLink(
+      l.stepId,
+      "materialStep",
+      keyOfId.material.get(l.materialId),
+      l.quantity
+    );
+  const stepLinks = new Map<RowKey, readonly StepLink[]>(links);
+
   return {
     root: doc.root,
     rows,
     parent,
     children,
     baseChildren: new Map(children),
+    links: stepLinks,
+    baseLinks: new Map(stepLinks),
     edits: new Map(),
     created: new Set(),
     moved: new Set(),
@@ -367,6 +412,57 @@ export function deleteRows(
   return done(tx);
 }
 
+const LINK_TARGET: Record<LinkEntity, "tool" | "material"> = {
+  toolStep: "tool",
+  materialStep: "material"
+};
+const sameLink = (a: StepLink, b: Pick<StepLink, "entity" | "target">) =>
+  a.entity === b.entity && a.target === b.target;
+
+/** Links a step to a tool or a part, or sets a part link's quantity. The server checks that both are on one operation. */
+export function linkStep(
+  m: MethodModel,
+  step: RowKey,
+  { entity, target, quantity }: StepLink
+): Command | null {
+  if (!step.startsWith("step:") || !m.rows.has(step) || isGone(m, step))
+    return null;
+  if (
+    !target.startsWith(`${LINK_TARGET[entity]}:`) ||
+    !m.rows.has(target) ||
+    isGone(m, target)
+  )
+    return null;
+  const link: StepLink = {
+    entity,
+    target,
+    quantity: entity === "toolStep" ? null : quantity
+  };
+  const list = m.links.get(step) ?? EMPTY_LINKS;
+  const i = list.findIndex((l) => sameLink(l, link));
+  if (i >= 0 && list[i]!.quantity === link.quantity) return null;
+  const tx = new Recorder();
+  tx.set(
+    m.links,
+    step,
+    i < 0 ? [...list, link] : list.map((l, j) => (j === i ? link : l))
+  );
+  return tx.patches;
+}
+
+export function unlinkStep(
+  m: MethodModel,
+  step: RowKey,
+  link: Pick<StepLink, "entity" | "target">
+): Command | null {
+  const list = m.links.get(step) ?? EMPTY_LINKS;
+  const next = list.filter((l) => !sameLink(l, link));
+  if (next.length === list.length) return null;
+  const tx = new Recorder();
+  tx.set(m.links, step, next.length > 0 ? next : ABSENT);
+  return tx.patches;
+}
+
 // -----------------------------------------------------------------------------
 // Reads, derived on demand.
 // -----------------------------------------------------------------------------
@@ -402,9 +498,22 @@ const ROW_CHANGES: readonly RowChange[] = Array.from({ length: 8 }, (_, n) =>
   Object.freeze({ isNew: !!(n & 1), edited: !!(n & 2), moved: !!(n & 4) })
 );
 
+/** A step whose links differ from the saved ones, in any order. */
+function linksChanged(m: MethodModel, step: RowKey): boolean {
+  const now = m.links.get(step) ?? EMPTY_LINKS;
+  const was = m.baseLinks.get(step) ?? EMPTY_LINKS;
+  if (now === was) return false;
+  return (
+    now.length !== was.length ||
+    now.some(
+      (l) => !was.some((w) => sameLink(w, l) && w.quantity === l.quantity)
+    )
+  );
+}
+
 export function rowChange(m: MethodModel, key: RowKey): RowChange {
   const isNew = m.created.has(key);
-  const edited = !isNew && m.edits.has(key);
+  const edited = !isNew && (m.edits.has(key) || linksChanged(m, key));
   const moved = !isNew && m.moved.has(key) && !inPlace(m, key);
   return ROW_CHANGES[+isNew | (+edited << 1) | (+moved << 2)]!;
 }
@@ -429,6 +538,15 @@ export function countChanges(m: MethodModel): ChangeCounts {
   for (const key of m.created) if (!isGone(m, key)) counts.created++;
   for (const key of m.edits.keys())
     if (!m.created.has(key) && !isGone(m, key)) counts.edited++;
+  // A step whose only change is its links is edited too.
+  for (const step of new Set([...m.links.keys(), ...m.baseLinks.keys()]))
+    if (
+      !m.edits.has(step) &&
+      !m.created.has(step) &&
+      !isGone(m, step) &&
+      linksChanged(m, step)
+    )
+      counts.edited++;
   for (const key of m.moved)
     if (!isGone(m, key) && !inPlace(m, key)) counts.moved++;
   for (const key of m.deleted) if (!m.created.has(key)) counts.deleted++;
@@ -513,6 +631,44 @@ export function toChangeset(m: MethodModel): {
     }
   }
 
+  // Links after the rows they name exist. A link of a deleted step, tool or
+  // part goes with it on the server, so it is not named.
+  for (const step of new Set([...m.links.keys(), ...m.baseLinks.keys()])) {
+    if (isGone(m, step) || !linksChanged(m, step)) continue;
+    const now = m.links.get(step) ?? EMPTY_LINKS;
+    const was = m.baseLinks.get(step) ?? EMPTY_LINKS;
+    const id = (l: StepLink) =>
+      `${m.rows.get(l.target)!.lineageId}:${m.rows.get(step)!.lineageId}`;
+    for (const w of was)
+      if (!isGone(m, w.target) && !now.some((l) => sameLink(l, w)))
+        changes.push({ op: "delete", entity: w.entity, lineageId: id(w) });
+    for (const l of now) {
+      if (isGone(m, l.target)) continue;
+      const saved = was.find((w) => sameLink(w, l));
+      if (!saved)
+        changes.push({
+          op: "create",
+          entity: l.entity,
+          ref: id(l),
+          parent: ref(step),
+          fields:
+            l.entity === "toolStep"
+              ? { tool: ref(l.target) }
+              : { material: ref(l.target), quantity: l.quantity }
+        });
+      else if (saved.quantity !== l.quantity) {
+        changes.push({
+          op: "update",
+          entity: l.entity,
+          lineageId: id(l),
+          fields: { quantity: l.quantity }
+        });
+        const k = `${l.entity}:${id(l)}:quantity`;
+        baseValues[k] = k in m.baseValues ? m.baseValues[k] : saved.quantity;
+      }
+    }
+  }
+
   // A saved row the server deletes with its saved parent (a move of a deleted
   // row is not sent). An item method's parts outlive their operation.
   for (const row of m.rows.values()) {
@@ -573,7 +729,9 @@ export function loadModel(
 
   for (const change of draft.changes) {
     let applied = false;
-    if (change.op === "create" && isRowEntity(change.entity)) {
+    if (change.entity === "toolStep" || change.entity === "materialStep") {
+      applied = loadLink(m, change, find);
+    } else if (change.op === "create" && isRowEntity(change.entity)) {
       const entity = change.entity;
       const parentEntity = PARENT_ENTITY[entity];
       const parent =
@@ -617,6 +775,51 @@ export function loadModel(
   m.extra = extra;
   m.baseValues = draft.baseValues;
   return m;
+}
+
+/** A draft's link change laid over the model; false when the model cannot hold it. */
+function loadLink(
+  m: MethodModel,
+  change: MethodChange,
+  find: (entity: MethodRowEntity, ref: EntityRef) => RowKey | undefined
+): boolean {
+  const entity = change.entity as LinkEntity;
+  const targetEntity = LINK_TARGET[entity];
+  if (change.op === "create") {
+    const ref = change.fields[targetEntity] as EntityRef | undefined;
+    const step = change.parent && find("step", change.parent);
+    const target = ref && find(targetEntity, ref);
+    if (!step || !target) return false;
+    const quantity = change.fields.quantity;
+    return !!linkStep(m, step, {
+      entity,
+      target,
+      quantity: quantity == null ? null : Number(quantity)
+    });
+  }
+  if (change.op !== "update" && change.op !== "delete") return false;
+  const [targetLineage, stepLineage, ...rest] = change.lineageId.split(":");
+  if (!targetLineage || !stepLineage || rest.length > 0) return false;
+  const step = rowKey("step", stepLineage);
+  const target = rowKey(targetEntity, targetLineage);
+  if (!m.rows.has(step) || !m.rows.has(target)) return false;
+  if (change.op === "delete") return !!unlinkStep(m, step, { entity, target });
+  const linked = (m.links.get(step) ?? EMPTY_LINKS).some((l) =>
+    sameLink(l, { entity, target })
+  );
+  if (
+    !linked ||
+    entity !== "materialStep" ||
+    Object.keys(change.fields).some((k) => k !== "quantity")
+  )
+    return false;
+  const quantity = change.fields.quantity;
+  linkStep(m, step, {
+    entity,
+    target,
+    quantity: quantity == null ? null : Number(quantity)
+  });
+  return true;
 }
 
 /** A refusal or conflict's row: `"{entity}:{key}"`, a work instruction its operation's. Link entities keep their own entity. */

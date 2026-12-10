@@ -7,16 +7,18 @@ import { createContext, useContext, useMemo, useRef } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { MethodRowEntity } from "../../../items.utils";
+import type { MethodLabels, MethodRowEntity } from "../../../items.utils";
 import {
   type ChangeCounts,
   countChanges,
   EMPTY_KEYS,
+  EMPTY_LINKS,
   groupKey,
   type Row,
   type RowChange,
   type RowKey,
   rowChange,
+  type StepLink,
   rowValues
 } from "./model";
 import {
@@ -53,6 +55,11 @@ export function useMethodEditor<T>(selector: (s: MethodEditorState) => T): T {
   return useStore(useMethodEditorStore(), selector);
 }
 
+/** Display names by id: the saved method's and those of values picked since. */
+export function useLabels(): MethodLabels {
+  return useMethodEditor((s) => s.labels);
+}
+
 export type RowView = Row & { values: Readonly<Record<string, unknown>> };
 
 /** One row with its edits laid over it. Its identity changes only when that row or its edits do. */
@@ -73,6 +80,11 @@ export function useChildren(
   return useMethodEditor(
     (s) => s.model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS
   );
+}
+
+/** A step's links to tools and parts, in the order they were made. */
+export function useStepLinks(step: RowKey): readonly StepLink[] {
+  return useMethodEditor((s) => s.model.links.get(step) ?? EMPTY_LINKS);
 }
 
 export function useParent(key: RowKey): RowKey | null {
