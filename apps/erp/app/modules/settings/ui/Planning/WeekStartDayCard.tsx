@@ -34,8 +34,12 @@ export function WeekStartDayCard({
   const permissions = usePermissions();
   const fetcher = useAction({
     onSuccess: ({ data }) => {
-      if (data?.warning) toast.warning(data.warning);
-      else toast.success(t`Planning week start updated`);
+      // `warning` is the operation's English text, for an API caller.
+      if (data?.warning) {
+        toast.warning(
+          t`Planning week start updated, but MRP did not run. Recalculate on a planning page.`
+        );
+      } else toast.success(t`Planning week start updated`);
     }
   });
 
