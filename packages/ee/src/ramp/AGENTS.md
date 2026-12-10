@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 ```
 
 - The webhook route: the Ramp block of `tests/integration/integrations/webhooks.test.ts`.
-- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It is run by hand with psql; its header has the command.
+- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone.
 - A charge void before the cutover: `tests/integration/accounting/activate-accounting/pre-cutover-voids.test.ts`.
 
 ## Rules no test proves yet

@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/ui/Traceability
 cd tests && pnpm exec vitest list integration/inventory
 ```
 
-- `get_traveler_target` is proven in `tests/integration/sql/traveler-target.test.sql` (run by hand with psql).
+- `get_traveler_target` is proven in `tests/integration/sql/traveler-target.test.sql` (it runs in CI with the integration tests (`crbn test --integration`)).
 - A lot's stripe: `packages/api/src/stock-stripes.test.ts`.
 - Sweeps that return picked lots: `tests/integration/production/cancel-job.test.ts`, `tests/integration/mes/operation-writes.test.ts`.
 - An operation's scrap of a used part names its `jobMaterialScrap` row on the Scrap activity (`attributes["Job Material Scrap"]`), which the Production Record reads: `tests/integration/inventory/scrap-job-part-tracked.test.ts`, `tests/integration/production/production-record-scrap.test.ts`.

@@ -17,7 +17,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/kanbanLabelZPL
 cd apps/mes && pnpm exec vitest list app/utils/kanban
 ```
 
-- The projected quantity, the breach set and the two CHECK constraints are proven in `tests/integration/sql/kanban-replenishment-level.test.sql` (run by hand with psql, as its header says).
+- The projected quantity, the breach set and the two CHECK constraints are proven in `tests/integration/sql/kanban-replenishment-level.test.sql` (it runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone).
 - MES Start and Complete scans: `tests/integration/mes/operation-writes.test.ts` (titles start "a kanban").
 
 ## Rules no test proves yet
