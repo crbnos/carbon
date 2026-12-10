@@ -170,7 +170,7 @@ msgid "{completed} of {quantity}"
 msgstr "{completed} / {quantity}"
 
 msgid "{completed} of {total} completed"
-msgstr ""
+msgstr "{total}件中{completed}件が完了"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions}個の合格ユニットが完了します。"

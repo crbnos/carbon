@@ -170,7 +170,7 @@ msgid "{completed} of {quantity}"
 msgstr "{completed} di {quantity}"
 
 msgid "{completed} of {total} completed"
-msgstr ""
+msgstr "{completed} di {total} completati"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} unità superate verranno completate."

@@ -170,7 +170,7 @@ msgid "{completed} of {quantity}"
 msgstr "{completed} / {quantity}"
 
 msgid "{completed} of {total} completed"
-msgstr ""
+msgstr "{total} içinden {completed} tamamlandı"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} geçti birim(ler) tamamlanacak."

@@ -170,7 +170,7 @@ msgid "{completed} of {quantity}"
 msgstr "{quantity} में से {completed}"
 
 msgid "{completed} of {total} completed"
-msgstr ""
+msgstr "{total} में से {completed} पूर्ण"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} उत्तीर्ण इकाई(यों) को पूर्ण किया जाएगा।"

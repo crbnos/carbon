@@ -170,7 +170,7 @@ msgid "{completed} of {quantity}"
 msgstr "{completed} 的 {quantity}"
 
 msgid "{completed} of {total} completed"
-msgstr ""
+msgstr "已完成 {completed} / {total}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} 个已通过的件将被完成。"
