@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import {
+  Badge,
+  Button,
+  Heading,
+  IconButton,
+  Kbd,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useShortcutKeyMap
+} from "@carbon/react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { type ReactNode, useState } from "react";
+import { LuMonitorPlay, LuRedo2, LuUndo2 } from "react-icons/lu";
+import { useBeforeUnload } from "react-router";
+import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
+import { type AddRowTarget, AddRowPicker } from "./AddRowPicker";
+import { Inspector } from "./Inspector";
+import { INSPECTOR_ID, MethodTree, TreeSlice } from "./MethodTree";
+import { ReviewSheet } from "./ReviewSheet";
+import { useSelection } from "./selection";
+import { ShopFloorPreview } from "./ShopFloorPreview";
+import {
+  useChangeCounts,
+  useMethodEditor,
+  useMethodEditorStore
+} from "./state/hooks";
+import type { RowKey } from "./state/model";
+import {
+  CollapsePaneButton,
+  PaneSlice,
+  WorkspaceSplit
+} from "./WorkspaceSplit";
+
+/**
+ * The method editor page: what the method is and its state on top, unsaved
+ * changes under it, then the operations list beside the editor for the
+ * selected row. Every edit stays in the draft until Review and save.
+ */
+export function Workspace({
+  title,
+  status,
+  isDisabled,
+  lockReason,
+  actions
+}: {
+  /** The record's readable id. */
+  title: string;
+  /** "Version 2 · Draft", from the route that knows the root's lifecycle. */
+  status: ReactNode;
+  isDisabled: boolean;
+  /** Why the method cannot be edited, shown when `isDisabled`. */
+  lockReason?: string;
+  /** Extra header actions (History, ⋯). */
+  actions?: ReactNode;
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const { primary, select } = useSelection();
+  const [adding, setAdding] = useState<AddRowTarget | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const counts = useChangeCounts();
+  const changes =
+    counts.edited + counts.created + counts.moved + counts.deleted;
+  const previewOperation = useMethodEditor((s) =>
+    primary === null || primary.startsWith("operation:")
+      ? primary
+      : (s.model.parent.get(primary) ?? null)
+  );
+
+  useBeforeUnload(() => void store.getState().flush());
+  useShortcutKeyMap(
+    [
+      {
+        shortcut: METHOD_EDITOR_SHORTCUTS.undo,
+        action: () => store.getState().undo()
+      },
+      {
+        shortcut: METHOD_EDITOR_SHORTCUTS.redo,
+        action: () => store.getState().redo()
+      },
+      {
+        shortcut: METHOD_EDITOR_SHORTCUTS.review,
+        action: () => changes > 0 && setReviewing(true)
+      }
+    ],
+    { disabled: isDisabled }
+  );
+
+  const added = (key: RowKey) => {
+    setAdding(null);
+    select([key]);
+    requestAnimationFrame(() => document.getElementById(INSPECTOR_ID)?.focus());
+  };
+  const materialParent = (): RowKey | null => {
+    if (primary === null) return null;
+    if (primary.startsWith("operation:")) return primary;
+    return store.getState().model.parent.get(primary) ?? null;
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <Heading size="h3" className="truncate whitespace-nowrap">
+            <Trans>{title} · How it is made</Trans>
+          </Heading>
+          {status}
+        </div>
+        {actions}
+        <Button
+          variant="secondary"
+          leftIcon={<LuMonitorPlay />}
+          isDisabled={previewOperation === null}
+          onClick={() => setPreviewing(true)}
+        >
+          <Trans>Shop floor preview</Trans>
+        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              isDisabled={isDisabled || changes === 0}
+              onClick={() => setReviewing(true)}
+            >
+              {changes === 0 ? (
+                <Trans>No changes</Trans>
+              ) : (
+                <Trans>Review and save</Trans>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <Kbd>⌘</Kbd>
+            <Kbd>↵</Kbd>
+          </TooltipContent>
+        </Tooltip>
+      </header>
+
+      {isDisabled ? (
+        <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+          {lockReason ?? t`This method is read only.`}
+        </div>
+      ) : (
+        changes > 0 && <ChangesBar counts={counts} total={changes} />
+      )}
+
+      <div className="min-h-0 flex-1">
+        <WorkspaceSplit
+          focusEditor={primary !== null}
+          list={
+            <MethodTree
+              isDisabled={isDisabled}
+              onAddOperation={() =>
+                setAdding({ entity: "operation", after: undefined })
+              }
+              onAddMaterial={() =>
+                setAdding({ entity: "material", parent: materialParent() })
+              }
+              toolbar={<CollapsePaneButton pane="list" />}
+            />
+          }
+          listSlice={
+            <PaneSlice pane="list">
+              <TreeSlice />
+            </PaneSlice>
+          }
+          editor={
+            <Inspector
+              isDisabled={isDisabled}
+              onPreview={() => setPreviewing(true)}
+            />
+          }
+          editorSlice={<PaneSlice pane="editor">{null}</PaneSlice>}
+        />
+      </div>
+
+      <AddRowPicker
+        target={adding}
+        onClose={() => setAdding(null)}
+        onAdded={added}
+      />
+      <ReviewSheet open={reviewing} onOpenChange={setReviewing} />
+      <ShopFloorPreview
+        open={previewing && previewOperation !== null}
+        onOpenChange={setPreviewing}
+        operation={previewOperation}
+      />
+    </div>
+  );
+}
+
+function ChangesBar({
+  counts,
+  total
+}: {
+  counts: ReturnType<typeof useChangeCounts>;
+  total: number;
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const canUndo = useMethodEditor((s) => s.canUndo);
+  const canRedo = useMethodEditor((s) => s.canRedo);
+  const draftState = useMethodEditor((s) => s.draftState);
+  const [confirming, setConfirming] = useState(false);
+  const { edited, created, moved, deleted } = counts;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-blue-200 bg-blue-50 px-4 py-1.5 text-sm dark:border-blue-900 dark:bg-blue-950/40">
+      <span className="font-medium">
+        <Plural
+          value={total}
+          one="# unsaved change."
+          other="# unsaved changes."
+        />
+      </span>
+      <span className="text-muted-foreground">
+        <Trans>Nothing changes on the shop floor until you save.</Trans>
+      </span>
+      <span className="flex flex-wrap gap-1.5">
+        {edited > 0 && (
+          <Badge variant="blue">
+            <Plural value={edited} one="# edited" other="# edited" />
+          </Badge>
+        )}
+        {created > 0 && (
+          <Badge variant="green">
+            <Plural value={created} one="# new" other="# new" />
+          </Badge>
+        )}
+        {moved > 0 && (
+          <Badge variant="purple">
+            <Plural value={moved} one="# moved" other="# moved" />
+          </Badge>
+        )}
+        {deleted > 0 && (
+          <Badge variant="red">
+            <Plural value={deleted} one="# removed" other="# removed" />
+          </Badge>
+        )}
+      </span>
+      <span className="ml-auto flex items-center gap-1">
+        <span className="mr-2 text-xs text-muted-foreground" aria-live="polite">
+          {draftState === "saving" || draftState === "pending"
+            ? t`Saving draft…`
+            : draftState === "error"
+              ? t`Draft not saved. Your changes are still here.`
+              : draftState === "saved"
+                ? t`Draft saved`
+                : null}
+        </span>
+        <IconButton
+          variant="ghost"
+          size="sm"
+          aria-label={t`Undo last change`}
+          icon={<LuUndo2 />}
+          isDisabled={!canUndo}
+          onClick={() => store.getState().undo()}
+        />
+        <IconButton
+          variant="ghost"
+          size="sm"
+          aria-label={t`Redo`}
+          icon={<LuRedo2 />}
+          isDisabled={!canRedo}
+          onClick={() => store.getState().redo()}
+        />
+        <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+          <Trans>Discard all changes</Trans>
+        </Button>
+      </span>
+      <Modal open={confirming} onOpenChange={setConfirming}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              <Trans>Discard all changes?</Trans>
+            </ModalTitle>
+            <ModalDescription>
+              <Plural
+                value={total}
+                one="# unsaved change and its draft are removed. This cannot be undone."
+                other="# unsaved changes and their draft are removed. This cannot be undone."
+              />
+            </ModalDescription>
+          </ModalHeader>
+          <ModalBody />
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
+              <Trans>Keep editing</Trans>
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                store.getState().discard();
+                setConfirming(false);
+              }}
+            >
+              <Trans>Discard all changes</Trans>
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+    </div>
+  );
+}

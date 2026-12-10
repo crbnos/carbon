@@ -9,7 +9,6 @@ import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
 import { Alert, AlertDescription, Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
-import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuLock } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
@@ -27,7 +26,7 @@ import {
   MethodCorrections
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
@@ -40,14 +39,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
-  const [makeMethod, methodOperations, tags, methodDocument, methodDraft] =
-    await Promise.all([
+  const [makeMethod, methodOperations, tags, methodSummary] = await Promise.all(
+    [
       api.items.getMakeMethodById({ makeMethodId }),
       api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
       api.shared.getTagsList({ table: "operation" }),
-      api.items.getMethodDocument({ root: { type: "make", id: makeMethodId } }),
-      api.items.getMethodDraft({ root: { type: "make", id: makeMethodId } })
-    ]);
+      api.items.getMethodSummary({ root: { type: "make", id: makeMethodId } })
+    ]
+  );
 
   if (makeMethod.error) {
     throw redirect(
@@ -68,16 +67,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     );
   }
-  if (methodDocument.error || methodDraft.error) {
+  if (methodSummary.error) {
     throw redirect(
       path.to.serviceDetails(itemId),
-      await flash(
-        request,
-        error(
-          methodDocument.error ?? methodDraft.error,
-          "Failed to load method"
-        )
-      )
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
@@ -92,8 +85,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
-    methodDocument: methodDocument.data,
-    methodDraft: methodDraft.data.draft,
+    methodSummary: methodSummary.data,
     methodOperations:
       methodOperations.data?.map((operation) => ({
         ...operation,
@@ -119,7 +111,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export default function ServiceMakeMethodPage() {
-  const { t } = useLingui();
   const loaderData = useLoaderData<typeof loader>();
   const permissions = usePermissions();
   const { makeMethod, makeMethods, methodOperations, tags } = loaderData;
@@ -154,16 +145,14 @@ export default function ServiceMakeMethodPage() {
           </AlertDescription>
         </Alert>
       )}
-      <MethodEditor
+      <MethodSummary
         root={{ type: "make", id: makeMethodId }}
-        document={loaderData.methodDocument}
-        draft={loaderData.methodDraft}
+        summary={loaderData.methodSummary}
         isDisabled={
           !permissions.has({ "parts.services": "Edit" }) ||
           makeMethod.status !== "Draft" ||
           !!draftLock
         }
-        title={t`Method`}
       />
       <MethodCorrections
         key={`corrections:${makeMethod.id}`}

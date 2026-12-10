@@ -50,7 +50,7 @@ import {
 } from "~/modules/items/ui/Item";
 import ItemManufacturingForm from "~/modules/items/ui/Item/ItemManufacturingForm";
 import { methodVersionSlot } from "~/modules/items/ui/Item/MakeMethodTools";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import { ConfigurationParametersForm } from "~/modules/items/ui/Parts";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import { getCustomFields, setCustomFields } from "~/utils/form";
@@ -118,7 +118,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // method's rows; every other part edits through the method editor.
   const configurable = !!partManufacturing.data?.requiresConfiguration;
   const root = { type: "make" as const, id: makeMethod.id };
-  const [fullMethod, methodRows, methodEditor] = await Promise.all([
+  const [fullMethod, methodRows, methodSummary] = await Promise.all([
     getMakeMethodByIdOnce(client, makeMethod.id, companyId),
     configurable
       ? Promise.all([
@@ -132,12 +132,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           api.items.getConfigurationRules({ itemId }).then(dataOrThrow)
         ])
       : null,
-    configurable
-      ? null
-      : Promise.all([
-          api.items.getMethodDocument({ root }),
-          api.items.getMethodDraft({ root })
-        ])
+    configurable ? null : api.items.getMethodSummary({ root })
   ]);
   const [
     methodMaterials,
@@ -146,12 +141,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     configurationRules
   ] = methodRows ?? [null, null, { groups: [], parameters: [] }, []];
   const configData = { configurationParametersAndGroups, configurationRules };
-  const [methodDocument, methodDraft] = methodEditor ?? [null, null];
   const readError =
-    methodMaterials?.error ??
-    methodOperations?.error ??
-    methodDocument?.error ??
-    methodDraft?.error;
+    methodMaterials?.error ?? methodOperations?.error ?? methodSummary?.error;
   if (readError) {
     throw redirect(
       path.to.part(itemId),
@@ -173,8 +164,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     methodData: {
       makeMethod: fullMethod.data,
-      methodDocument: methodDocument?.data ?? null,
-      methodDraft: methodDraft?.data?.draft ?? null,
+      methodSummary: methodSummary?.data ?? null,
       methodMaterials:
         methodMaterials?.data?.map((m) => ({
           ...m,
@@ -342,17 +332,15 @@ export default function PartDetailsRoute() {
             <>
               {/* Phones: the method version chip, right above the method. */}
               <methodVersionSlot.Target className="flex md:hidden [&_button]:h-9 [&_button]:rounded-full [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3" />
-              {methodData.methodDocument ? (
-                <MethodEditor
+              {methodData.methodSummary ? (
+                <MethodSummary
                   root={{ type: "make", id: methodData.makeMethod.id }}
-                  document={methodData.methodDocument}
-                  draft={methodData.methodDraft}
+                  summary={methodData.methodSummary}
                   isDisabled={
                     !permissions.has({ "parts.parts": "Edit" }) ||
                     methodData.makeMethod.status !== "Draft" ||
                     !!draftLock
                   }
-                  title={t`Method`}
                 />
               ) : (
                 <>

@@ -10,14 +10,13 @@ import { jobStatus } from "@carbon/database/lifecycle";
 import type { JSONContent } from "@carbon/react";
 import { Spinner, useMount, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
-import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import { usePanels } from "~/components/Layout";
 import { usePermissions } from "~/hooks";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import {
   getJobCorrections,
   getPartDocuments
@@ -30,7 +29,7 @@ import JobCorrections from "~/modules/production/ui/Jobs/JobCorrections";
 import JobMakeMethodTools from "~/modules/production/ui/Jobs/JobMakeMethodTools";
 import {
   JobLiveProvider,
-  jobMethodPanels
+  JobOperationSummary
 } from "~/modules/production/ui/Jobs/JobMethodPanels";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
@@ -54,23 +53,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
 
   const root = { type: "job" as const, id: methodId };
-  const [
-    job,
-    makeMethod,
-    materials,
-    operations,
-    corrections,
-    methodDocument,
-    methodDraft
-  ] = await Promise.all([
-    api.production.getJob({ id: jobId }),
-    api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
-    api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
-    api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
-    getJobCorrections(client, methodId, companyId),
-    api.items.getMethodDocument({ root }),
-    api.items.getMethodDraft({ root })
-  ]);
+  const [job, makeMethod, materials, operations, corrections, methodSummary] =
+    await Promise.all([
+      api.production.getJob({ id: jobId }),
+      api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
+      api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
+      api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
+      getJobCorrections(client, methodId, companyId),
+      api.items.getMethodSummary({ root })
+    ]);
 
   if (job.error) {
     throw redirect(
@@ -89,16 +80,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  if (methodDocument.error || methodDraft.error) {
+  if (methodSummary.error) {
     throw redirect(
       path.to.job(jobId),
-      await flash(
-        request,
-        error(
-          methodDocument.error ?? methodDraft.error,
-          "Failed to load method"
-        )
-      )
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
@@ -144,8 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       })) ?? [],
     makeMethod: makeMethod.data,
     corrections: corrections.data ?? [],
-    methodDocument: methodDocument.data,
-    methodDraft: methodDraft.data.draft,
+    methodSummary: methodSummary.data,
     productionData: api.production
       .getProductionDataByOperations({
         jobOperationIds: operations?.data?.map((o) => o.id)
@@ -159,7 +143,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export default function JobMakeMethodRoute() {
-  const { t } = useLingui();
   const permissions = usePermissions();
   const { methodId, jobId } = useParams();
   if (!methodId) throw new Error("Could not find methodId");
@@ -189,19 +172,14 @@ export default function JobMakeMethodRoute() {
         <JobMakeMethodTools makeMethod={makeMethod} />
 
         <JobLiveProvider operations={operations} job={job}>
-          <MethodEditor
-            panels={jobMethodPanels}
+          <MethodSummary
             root={{ type: "job", id: methodId }}
-            document={loaderData.methodDocument}
-            draft={loaderData.methodDraft}
+            summary={loaderData.methodSummary}
+            operationSummary={JobOperationSummary}
             isDisabled={
               !permissions.has({ "production.jobs": "Edit" }) ||
-              jobStatus.is(
-                "locked",
-                loaderData.methodDocument.root.status as never
-              )
+              jobStatus.is("locked", loaderData.methodSummary.status as never)
             }
-            title={t`Method`}
           />
         </JobLiveProvider>
         <JobCorrections

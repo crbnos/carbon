@@ -32,7 +32,7 @@ import {
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
@@ -45,21 +45,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
-  const [
-    makeMethod,
-    methodOperations,
-    tags,
-    methodDocument,
-    methodDraft,
-    revisionLock
-  ] = await Promise.all([
-    api.items.getMakeMethodById({ makeMethodId }),
-    api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
-    api.shared.getTagsList({ table: "operation" }),
-    api.items.getMethodDocument({ root: { type: "make", id: makeMethodId } }),
-    api.items.getMethodDraft({ root: { type: "make", id: makeMethodId } }),
-    getRevisionLock(client, { itemId, companyId })
-  ]);
+  const [makeMethod, methodOperations, tags, methodSummary, revisionLock] =
+    await Promise.all([
+      api.items.getMakeMethodById({ makeMethodId }),
+      api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
+      api.shared.getTagsList({ table: "operation" }),
+      api.items.getMethodSummary({ root: { type: "make", id: makeMethodId } }),
+      getRevisionLock(client, { itemId, companyId })
+    ]);
 
   if (makeMethod.error) {
     throw redirect(
@@ -80,16 +73,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     );
   }
-  if (methodDocument.error || methodDraft.error) {
+  if (methodSummary.error) {
     throw redirect(
       path.to.toolDetails(itemId),
-      await flash(
-        request,
-        error(
-          methodDocument.error ?? methodDraft.error,
-          "Failed to load method"
-        )
-      )
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
@@ -104,8 +91,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
-    methodDocument: methodDocument.data,
-    methodDraft: methodDraft.data.draft,
+    methodSummary: methodSummary.data,
     methodOperations:
       methodOperations.data?.map((operation) => ({
         ...operation,
@@ -183,17 +169,15 @@ export default function ToolMakeMethodPage() {
           </AlertDescription>
         </Alert>
       )}
-      <MethodEditor
+      <MethodSummary
         root={{ type: "make", id: makeMethodId }}
-        document={loaderData.methodDocument}
-        draft={loaderData.methodDraft}
+        summary={loaderData.methodSummary}
         isDisabled={
           !permissions.has({ "parts.tools": "Edit" }) ||
           makeMethod.status !== "Draft" ||
           isReleaseLocked ||
           !!draftLock
         }
-        title={t`Method`}
       />
       <MethodCorrections
         key={`corrections:${makeMethod.id}`}

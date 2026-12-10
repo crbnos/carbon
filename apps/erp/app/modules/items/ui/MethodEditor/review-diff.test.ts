@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import type { MethodDocument, RevisionChange } from "../../items.utils";
+import {
+  plainText,
+  reviewContext,
+  reviewGroups,
+  reviewValue
+} from "./review-diff";
+import {
+  buildModel,
+  createRow,
+  deleteRows,
+  moveRows,
+  setFields
+} from "./state/model";
+
+const doc = (): MethodDocument => ({
+  root: {
+    type: "make",
+    id: "mm",
+    revisionRootId: "mm",
+    revision: 3,
+    status: "Draft",
+    itemId: "ASSY",
+    readableId: "ASSY",
+    version: 1,
+    itemType: "Part",
+    scope: {}
+  },
+  rows: {
+    operation: [
+      {
+        id: "op10",
+        lineageId: "o10",
+        order: 10,
+        description: "Cut",
+        workCenterId: "wc-saw",
+        laborTime: 2,
+        laborUnit: "Hours/Piece"
+      },
+      { id: "op20", lineageId: "o20", order: 20, description: "Weld" }
+    ],
+    step: [
+      {
+        id: "s1",
+        lineageId: "s1",
+        operationId: "op10",
+        sortOrder: 1,
+        name: "Deburr"
+      },
+      {
+        id: "s2",
+        lineageId: "s2",
+        operationId: "op10",
+        sortOrder: 2,
+        name: "Inspect"
+      }
+    ],
+    slide: [],
+    parameter: [],
+    tool: [
+      {
+        id: "t1",
+        lineageId: "t1",
+        operationId: "op10",
+        toolId: "tool-probe",
+        quantity: 1
+      }
+    ],
+    material: [
+      {
+        id: "m1",
+        lineageId: "m1",
+        order: 1,
+        methodOperationId: null,
+        itemId: "bolt",
+        quantity: 4,
+        unitOfMeasureCode: "EA"
+      }
+    ]
+  },
+  toolSteps: [],
+  materialSteps: [],
+  materialUses: [],
+  kitContents: new Map(),
+  labels: {
+    items: {
+      bolt: {
+        readableIdWithRevision: "M4X8",
+        name: "Bolt",
+        unitOfMeasureCode: "EA"
+      },
+      "tool-probe": {
+        readableIdWithRevision: "TL-PROBE",
+        name: "Probe",
+        unitOfMeasureCode: null
+      }
+    },
+    processes: {},
+    workCenters: { "wc-saw": "Saw", "wc-tig": "TIG" },
+    procedures: {},
+    supplierProcesses: {}
+  }
+});
+
+const setup = () => {
+  const d = doc();
+  const model = buildModel(d);
+  return { model, labels: d.labels };
+};
+
+describe("reviewGroups", () => {
+  it("groups changes by operation in the method's order, then the parts of the whole method", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "material",
+        lineageId: "m1",
+        op: "update",
+        fields: { quantity: { before: 4, after: 6 } }
+      },
+      {
+        entity: "operation",
+        lineageId: "o20",
+        op: "update",
+        fields: { description: { before: "Weld", after: "TIG weld" } }
+      },
+      {
+        entity: "step",
+        lineageId: "s2",
+        op: "update",
+        fields: { name: { before: "Inspect", after: "Check" } }
+      }
+    ];
+    setFields(model, "operation:o20", { description: "TIG weld" });
+    const groups = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(groups.map((g) => [g.order, g.name])).toEqual([
+      ["10", "Cut"],
+      ["20", "TIG weld"],
+      [null, null]
+    ]);
+    expect(groups[0]!.rows[0]).toMatchObject({
+      entity: "step",
+      name: "Inspect",
+      step: "2"
+    });
+  });
+
+  it("labels each field and shows ids by name and numbers with their unit", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "operation",
+        lineageId: "o10",
+        op: "update",
+        fields: {
+          workCenterId: { before: "wc-saw", after: "wc-tig" },
+          laborTime: { before: 2, after: 1.75 }
+        }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    const [work, labor] = group!.rows[0]!.fields;
+    expect(work!.label.message).toBe("Work center");
+    expect([work!.before, work!.after]).toEqual([
+      { type: "text", text: "Saw" },
+      { type: "text", text: "TIG" }
+    ]);
+    expect(labor!.label.message).toBe("Labor time");
+    expect(labor!.after).toEqual({
+      type: "number",
+      value: 1.75,
+      unit: "Hours/Piece"
+    });
+  });
+
+  it("shows a new step by its number, without its parent and place as fields", () => {
+    const { model, labels } = setup();
+    createRow(
+      model,
+      {
+        entity: "step",
+        parent: "operation:o10",
+        fields: { name: "Wash", type: "Task" }
+      },
+      "s3"
+    );
+    const diff: RevisionChange[] = [
+      {
+        entity: "step",
+        lineageId: "s3",
+        op: "create",
+        fields: {
+          name: { before: null, after: "Wash" },
+          type: { before: null, after: "Task" },
+          operationId: { before: null, after: "op10" },
+          sortOrder: { before: null, after: 3 }
+        }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    const row = group!.rows[0]!;
+    expect(row).toMatchObject({ op: "create", step: "3", name: "Wash" });
+    expect(row.fields.map((f) => f.field)).toEqual(["name", "type"]);
+    expect(row.fields[0]!.before).toEqual({ type: "empty" });
+  });
+
+  it("shows a move between operations by their numbers", () => {
+    const { model, labels } = setup();
+    moveRows(model, ["step:s1"], { to: "operation:o20" });
+    const diff: RevisionChange[] = [
+      {
+        entity: "step",
+        lineageId: "s1",
+        op: "move",
+        fields: { operationId: { before: "o10", after: "o20" } }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.order).toBe("20");
+    expect(group!.rows[0]!.move).toEqual({
+      from: { type: "operation", order: "10" },
+      to: { type: "operation", order: "20" }
+    });
+  });
+
+  it("leaves out the deletes the server makes with their parent", () => {
+    const { model, labels } = setup();
+    deleteRows(model, ["operation:o10"]);
+    const diff: RevisionChange[] = [
+      { entity: "step", lineageId: "s1", op: "delete", auto: true },
+      { entity: "operation", lineageId: "o10", op: "delete" }
+    ];
+    const groups = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.rows).toEqual([
+      expect.objectContaining({ op: "delete", name: "Cut" })
+    ]);
+  });
+
+  it("puts a refusal on its row, and builds the row of a refused change from the editor's edits", () => {
+    const { model, labels } = setup();
+    setFields(model, "material:m1", { quantity: -1 });
+    const refusal = {
+      code: "required_field" as const,
+      entity: "material" as const,
+      key: "m1",
+      message: "quantity must be at least 0"
+    };
+    const groups = reviewGroups(reviewContext(model, labels), [], [refusal]);
+    expect(groups.map((g) => g.operation)).toEqual([null]);
+    const row = groups[0]!.rows[0]!;
+    expect(row).toMatchObject({ name: "M4X8 · Bolt", refusals: [refusal] });
+    expect(row.fields[0]).toMatchObject({
+      label: { message: "Quantity per parent" },
+      before: { type: "number", value: 4, unit: "EA" },
+      after: { type: "number", value: -1, unit: "EA" }
+    });
+  });
+
+  it("places a tool the server adds for a moved step under the operation its id names", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "tool",
+        lineageId: "lin_auto",
+        op: "create",
+        auto: true,
+        fields: {
+          operationId: { before: null, after: "op20" },
+          toolId: { before: null, after: "tool-probe" }
+        }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.order).toBe("20");
+    expect(group!.rows[0]).toMatchObject({ auto: true, name: "TL-PROBE" });
+  });
+});
+
+describe("reviewValue", () => {
+  it("names the operation a part is issued to, or the whole method", () => {
+    const { model, labels } = setup();
+    const ctx = reviewContext(model, labels);
+    expect(reviewValue(ctx, "material", "methodOperationId", "o20")).toEqual({
+      type: "operation",
+      order: "20"
+    });
+    expect(reviewValue(ctx, "material", "methodOperationId", null)).toEqual({
+      type: "operation",
+      order: null
+    });
+  });
+});
+
+describe("plainText", () => {
+  it("reads the text of a rich text document as one cut line", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        { type: "heading", content: [{ type: "text", text: "Safety" }] },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Wear   gloves." }]
+        }
+      ]
+    };
+    expect(plainText(doc)).toBe("Safety Wear gloves.");
+    expect(plainText(JSON.stringify(doc), 10)).toBe("Safety We…");
+    expect(plainText("<p>Hold <b>firmly</b></p>")).toBe("Hold firmly");
+  });
+});

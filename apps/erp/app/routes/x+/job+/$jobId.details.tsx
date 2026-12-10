@@ -22,7 +22,6 @@ import {
   VStack
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
-import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuShoppingCart } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -35,7 +34,7 @@ import {
 } from "~/components";
 import { usePanels } from "~/components/Layout";
 import { usePermissions, useRouteData } from "~/hooks";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import {
   JOB_LOCKED_MESSAGE,
   jobFormRefusalField,
@@ -53,7 +52,7 @@ import JobCorrections from "~/modules/production/ui/Jobs/JobCorrections";
 import JobMakeMethodTools from "~/modules/production/ui/Jobs/JobMakeMethodTools";
 import {
   JobLiveProvider,
-  jobMethodPanels
+  JobOperationSummary
 } from "~/modules/production/ui/Jobs/JobMethodPanels";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
@@ -102,39 +101,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         events: [],
         notes: []
       }),
-      methodDocument: null,
-      methodDraft: null
+      methodSummary: null
     };
   }
 
   const methodId = rootMethod.data.id;
 
   const root = { type: "job" as const, id: methodId };
-  const [
-    materials,
-    operations,
-    makeMethod,
-    corrections,
-    methodDocument,
-    methodDraft
-  ] = await Promise.all([
-    api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
-    api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
-    api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
-    getJobCorrections(client, methodId, companyId),
-    api.items.getMethodDocument({ root }),
-    api.items.getMethodDraft({ root })
-  ]);
-  if (methodDocument.error || methodDraft.error) {
+  const [materials, operations, makeMethod, corrections, methodSummary] =
+    await Promise.all([
+      api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
+      api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
+      api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
+      getJobCorrections(client, methodId, companyId),
+      api.items.getMethodSummary({ root })
+    ]);
+  if (methodSummary.error) {
     throw redirect(
       path.to.jobs,
-      await flash(
-        request,
-        error(
-          methodDocument.error ?? methodDraft.error,
-          "Failed to load method"
-        )
-      )
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
@@ -172,8 +157,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         jobOperationIds: operations?.data?.map((o) => o.id) ?? []
       })
       .then(dataOrThrow),
-    methodDocument: methodDocument.data,
-    methodDraft: methodDraft.data.draft
+    methodSummary: methodSummary.data
   };
 }
 
@@ -210,7 +194,6 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function JobDetailsRoute() {
-  const { t } = useLingui();
   const {
     notes,
     purchaseOrderLines,
@@ -220,8 +203,7 @@ export default function JobDetailsRoute() {
     productionData,
     files,
     corrections,
-    methodDocument,
-    methodDraft
+    methodSummary
   } = useLoaderData<typeof loader>();
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
@@ -255,18 +237,16 @@ export default function JobDetailsRoute() {
 
         {methodId && (
           <>
-            {methodDocument && (
+            {methodSummary && (
               <JobLiveProvider operations={operations} job={jobData.job}>
-                <MethodEditor
-                  panels={jobMethodPanels}
+                <MethodSummary
                   root={{ type: "job", id: methodId }}
-                  document={methodDocument}
-                  draft={methodDraft}
+                  summary={methodSummary}
+                  operationSummary={JobOperationSummary}
                   isDisabled={
                     !permissions.has({ "production.jobs": "Edit" }) ||
-                    jobStatus.is("locked", methodDocument.root.status as never)
+                    jobStatus.is("locked", methodSummary.status as never)
                   }
-                  title={t`Method`}
                 />
               </JobLiveProvider>
             )}

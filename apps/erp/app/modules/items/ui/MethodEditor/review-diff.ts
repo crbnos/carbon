@@ -1,0 +1,643 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import type { MethodEntity } from "../../items.models";
+import {
+  METHOD_ROOT_TABLES,
+  type MethodLabels,
+  type MethodRefusal,
+  type RevisionChange
+} from "../../items.utils";
+import {
+  EMPTY_KEYS,
+  groupKey,
+  issueKey,
+  type MethodModel,
+  type RowKey,
+  rowKey,
+  rowValues
+} from "./state/model";
+
+// The review's view of the server's preview: the diff, grouped by the
+// operation each change belongs to, with every field labelled and every id
+// named. The server decides what changes and what is refused; this only lays
+// its answer out.
+
+/** A value as the review shows it, before it is translated and formatted. */
+export type ReviewValue =
+  | { type: "empty" }
+  | { type: "text"; text: string }
+  | { type: "number"; value: number; unit: string | null }
+  | { type: "boolean"; value: boolean }
+  /** `order` null: the whole method, no operation. */
+  | { type: "operation"; order: string | null }
+  | { type: "count"; value: number }
+  /** A document or file the review cannot name. */
+  | { type: "attached" };
+
+export type ReviewField = {
+  field: string;
+  label: MessageDescriptor;
+  before: ReviewValue;
+  after: ReviewValue;
+};
+
+export type ReviewRow = {
+  /** The row's `issueKey`: refusals and conflicts name rows the same way. */
+  key: string;
+  /** A work instruction is shown as its operation. */
+  entity: Exclude<MethodEntity, "workInstruction">;
+  op: "create" | "update" | "delete";
+  /** The row's own name: a description, a step name, an item's ID. */
+  name: string | null;
+  /** A step's number; a link's step. */
+  step: string | null;
+  move: { from: ReviewValue; to: ReviewValue } | null;
+  /** Placed elsewhere among the same siblings. */
+  reordered: boolean;
+  /** Made by the server for another change (a tool that follows its step). */
+  auto: boolean;
+  fields: ReviewField[];
+  refusals: MethodRefusal[];
+};
+
+export type ReviewGroup = {
+  /** null: rows on no operation (parts for the whole method). */
+  operation: RowKey | null;
+  order: string | null;
+  name: string | null;
+  rows: ReviewRow[];
+};
+
+type Show =
+  | "text"
+  | "number"
+  | "boolean"
+  | "item"
+  | "process"
+  | "workCenter"
+  | "procedure"
+  | "supplierProcess"
+  | "document"
+  | "richText"
+  | "list"
+  | "operation";
+
+type FieldSpec = { label: MessageDescriptor; show: Show; unit?: string };
+
+const ISSUED_TO: FieldSpec = { label: msg`Issued to`, show: "operation" };
+
+/** Every field a change may write (`EDITABLE_FIELDS`), by name. */
+const FIELDS: Record<string, FieldSpec> = {
+  description: { label: msg`Description`, show: "text" },
+  processId: { label: msg`Process`, show: "process" },
+  workCenterId: { label: msg`Work center`, show: "workCenter" },
+  operationType: { label: msg`Done by`, show: "text" },
+  operationOrder: { label: msg`Runs`, show: "text" },
+  setupTime: { label: msg`Setup time`, show: "number", unit: "setupUnit" },
+  setupUnit: { label: msg`Setup time unit`, show: "text" },
+  laborTime: { label: msg`Labor time`, show: "number", unit: "laborUnit" },
+  laborUnit: { label: msg`Labor time unit`, show: "text" },
+  machineTime: {
+    label: msg`Machine time`,
+    show: "number",
+    unit: "machineUnit"
+  },
+  machineUnit: { label: msg`Machine time unit`, show: "text" },
+  operationSupplierProcessId: {
+    label: msg`Supplier`,
+    show: "supplierProcess"
+  },
+  operationMinimumCost: { label: msg`Minimum cost`, show: "number" },
+  operationLeadTime: { label: msg`Lead time (days)`, show: "number" },
+  operationUnitCost: { label: msg`Supplier unit cost`, show: "number" },
+  workInstruction: { label: msg`Work instruction`, show: "richText" },
+  procedureId: { label: msg`Procedure`, show: "procedure" },
+  assemblyInstructionId: {
+    label: msg`Assembly instruction`,
+    show: "document"
+  },
+  inspectionDocumentId: { label: msg`Inspection plan`, show: "document" },
+  tags: { label: msg`Tags`, show: "list" },
+  customFields: { label: msg`Custom fields`, show: "list" },
+  laborRate: { label: msg`Labor rate`, show: "number" },
+  machineRate: { label: msg`Machine rate`, show: "number" },
+  overheadRate: { label: msg`Overhead rate`, show: "number" },
+  name: { label: msg`Name`, show: "text" },
+  required: { label: msg`Required`, show: "boolean" },
+  type: { label: msg`Step type`, show: "text" },
+  unitOfMeasureCode: { label: msg`Unit of measure`, show: "text" },
+  minValue: { label: msg`Minimum`, show: "number" },
+  maxValue: { label: msg`Maximum`, show: "number" },
+  listValues: { label: msg`Options`, show: "list" },
+  fileTypes: { label: msg`File types`, show: "list" },
+  photoCaptures: { label: msg`Photos`, show: "number" },
+  imagePath: { label: msg`Image`, show: "document" },
+  caption: { label: msg`Caption`, show: "text" },
+  size: { label: msg`Size`, show: "text" },
+  annotations: { label: msg`Annotations`, show: "list" },
+  modelUploadId: { label: msg`3D model`, show: "document" },
+  key: { label: msg`Parameter`, show: "text" },
+  value: { label: msg`Value`, show: "text" },
+  toolId: { label: msg`Tool`, show: "item" },
+  quantity: { label: msg`Quantity`, show: "number" },
+  itemId: { label: msg`Item`, show: "item" },
+  itemType: { label: msg`Item type`, show: "text" },
+  methodType: { label: msg`Method type`, show: "text" },
+  scrapQuantity: {
+    label: msg`Scrap quantity`,
+    show: "number",
+    unit: "unitOfMeasureCode"
+  },
+  kit: { label: msg`Kit`, show: "boolean" },
+  sourcingType: { label: msg`Sourcing`, show: "text" },
+  storageUnitIds: { label: msg`Storage units`, show: "list" },
+  storageUnitId: { label: msg`Storage unit`, show: "document" },
+  unitCost: { label: msg`Unit cost`, show: "number" },
+  unitCostSource: { label: msg`Unit cost from`, show: "text" },
+  estimatedQuantity: {
+    label: msg`Estimated quantity`,
+    show: "number",
+    unit: "unitOfMeasureCode"
+  },
+  requiresBatchTracking: { label: msg`Batch tracked`, show: "boolean" },
+  requiresSerialTracking: { label: msg`Serial tracked`, show: "boolean" },
+  methodOperationId: ISSUED_TO,
+  quoteOperationId: ISSUED_TO,
+  jobOperationId: ISSUED_TO
+};
+
+/** Where one entity's field means something else than the same name elsewhere. */
+const ENTITY_FIELDS: Record<string, FieldSpec> = {
+  "step.description": { label: msg`Instructions`, show: "richText" },
+  "material.quantity": {
+    label: msg`Quantity per parent`,
+    show: "number",
+    unit: "unitOfMeasureCode"
+  }
+};
+
+/** PURE. A field's label and how its value shows; undefined for a field the review hides. */
+export function fieldSpec(
+  entity: MethodEntity,
+  field: string
+): FieldSpec | undefined {
+  return ENTITY_FIELDS[`${entity}.${field}`] ?? FIELDS[field];
+}
+
+const text = (value: unknown) =>
+  value === null || value === undefined || value === "" ? null : String(value);
+
+const TAG = /<[^>]+>/g;
+
+/** PURE. A rich text value (tiptap JSON, or HTML) as one line of plain text, cut to `max` characters. */
+export function plainText(value: unknown, max = 80): string {
+  let doc = value;
+  if (typeof value === "string" && value.trimStart().startsWith("{")) {
+    try {
+      doc = JSON.parse(value);
+    } catch {
+      doc = value;
+    }
+  }
+  const parts: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const { text, content } = node as { text?: unknown; content?: unknown };
+    if (typeof text === "string") parts.push(text);
+    if (Array.isArray(content)) content.forEach(walk);
+  };
+  if (typeof doc === "string") parts.push(doc.replace(TAG, " "));
+  else walk(doc);
+  const line = parts.join(" ").replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
+/** What a review needs to name the rows and values of one method. */
+export type ReviewContext = {
+  model: MethodModel;
+  labels: MethodLabels;
+  /** An operation's number ("10"), by lineage: the server's for a planned one. */
+  opOrder: (lineageId: string) => string | null;
+};
+
+/** PURE. The context of a review; `diff` gives the numbers the server planned. */
+export function reviewContext(
+  model: MethodModel,
+  labels: MethodLabels,
+  diff: readonly RevisionChange[] = []
+): ReviewContext {
+  const planned = new Map<string, unknown>();
+  for (const entry of diff)
+    if (entry.entity === "operation" && entry.fields?.order)
+      planned.set(entry.lineageId, entry.fields.order.after);
+  return {
+    model,
+    labels,
+    opOrder: (lineageId) => {
+      if (planned.has(lineageId)) return text(planned.get(lineageId));
+      const key = rowKey("operation", lineageId);
+      const row = model.rows.get(key);
+      return row ? text(rowValues(row, model.edits.get(key)).order) : null;
+    }
+  };
+}
+
+/**
+ * PURE. One value of `field` as the review shows it: ids by their names,
+ * numbers with `unit`, rich text as a short excerpt.
+ */
+export function reviewValue(
+  ctx: ReviewContext,
+  entity: MethodEntity,
+  field: string,
+  value: unknown,
+  unit: unknown = null
+): ReviewValue {
+  const spec = fieldSpec(entity, field);
+  if (spec?.show === "operation")
+    return {
+      type: "operation",
+      order: typeof value === "string" ? ctx.opOrder(value) : null
+    };
+  if (value === null || value === undefined || value === "")
+    return { type: "empty" };
+  const named = (names: Record<string, string>) =>
+    typeof value === "string" && names[value] !== undefined
+      ? { type: "text" as const, text: names[value] }
+      : { type: "attached" as const };
+  switch (spec?.show) {
+    case "item": {
+      const item =
+        typeof value === "string" ? ctx.labels.items[value] : undefined;
+      return item
+        ? { type: "text", text: item.readableIdWithRevision }
+        : { type: "attached" };
+    }
+    case "process":
+      return named(ctx.labels.processes);
+    case "workCenter":
+      return named(ctx.labels.workCenters);
+    case "procedure":
+      return named(ctx.labels.procedures);
+    case "supplierProcess":
+      return named(ctx.labels.supplierProcesses);
+    case "document":
+      return { type: "attached" };
+    case "richText": {
+      const line = plainText(value);
+      return line ? { type: "text", text: line } : { type: "empty" };
+    }
+    case "boolean":
+      return { type: "boolean", value: Boolean(value) };
+    case "list":
+      if (Array.isArray(value)) {
+        return value.every((v) => typeof v === "string")
+          ? value.length > 0
+            ? { type: "text", text: value.join(", ") }
+            : { type: "empty" }
+          : { type: "count", value: value.length };
+      }
+      return typeof value === "object"
+        ? { type: "count", value: Object.keys(value).length }
+        : { type: "text", text: String(value) };
+    case "number": {
+      const number = Number(value);
+      return Number.isFinite(number)
+        ? { type: "number", value: number, unit: text(unit) }
+        : { type: "text", text: String(value) };
+    }
+    default:
+      return typeof value === "object"
+        ? { type: "attached" }
+        : { type: "text", text: String(value) };
+  }
+}
+
+const ENTITY_RANK: Record<ReviewRow["entity"], number> = {
+  operation: 0,
+  step: 1,
+  slide: 2,
+  toolStep: 3,
+  materialStep: 3,
+  materialUse: 3,
+  tool: 4,
+  parameter: 5,
+  material: 6
+};
+
+const ROW_ENTITIES = new Set([
+  "operation",
+  "step",
+  "slide",
+  "parameter",
+  "tool",
+  "material"
+]);
+const isRowKey = (key: string): key is RowKey =>
+  ROW_ENTITIES.has(key.slice(0, key.indexOf(":")));
+
+/**
+ * PURE. The server's preview as the review lays it out: one group per
+ * operation, in the method's order, then the rows on no operation. A refusal
+ * sits on its row; a refused change has no diff entry, so its row is built
+ * from the editor's changes. Deletes the server makes with their parent are
+ * left out: the parent's row says it.
+ */
+export function reviewGroups(
+  ctx: ReviewContext,
+  diff: readonly RevisionChange[],
+  refusals: readonly MethodRefusal[]
+): ReviewGroup[] {
+  const { model, labels, opOrder } = ctx;
+  const materialColumn = METHOD_ROOT_TABLES[model.root.type].materialOperation;
+  const keyOfId = new Map<string, RowKey>();
+  for (const row of model.rows.values())
+    if (row.id) keyOfId.set(row.id, row.key);
+
+  const valuesOf = (key: string) => {
+    if (!isRowKey(key)) return undefined;
+    const row = model.rows.get(key);
+    return row && rowValues(row, model.edits.get(key));
+  };
+  /** The operation at or above `start`. */
+  const operationAbove = (start: RowKey | null | undefined) => {
+    for (let k = start ?? null; k; k = model.parent.get(k) ?? null)
+      if (k.startsWith("operation:")) return k;
+    return null;
+  };
+  const stepNumber = (step: RowKey) => {
+    const group = groupKey(model.parent.get(step) ?? null, "step");
+    let i = (model.children.get(group) ?? EMPTY_KEYS).indexOf(step);
+    if (i < 0) i = (model.baseChildren.get(group) ?? EMPTY_KEYS).indexOf(step);
+    return i < 0 ? null : String(i + 1);
+  };
+  const itemName = (id: unknown) =>
+    typeof id === "string"
+      ? (labels.items[id]?.readableIdWithRevision ?? null)
+      : null;
+  const rowName = (
+    entity: ReviewRow["entity"],
+    values: Record<string, unknown>
+  ) => {
+    switch (entity) {
+      case "operation":
+        return text(values.description);
+      case "step":
+        return text(values.name);
+      case "tool":
+        return itemName(values.toolId);
+      case "material": {
+        const item =
+          typeof values.itemId === "string"
+            ? labels.items[values.itemId]
+            : undefined;
+        return item ? `${item.readableIdWithRevision} · ${item.name}` : null;
+      }
+      case "parameter":
+        return text(values.key);
+      case "slide":
+        return text(values.caption);
+      default:
+        return null;
+    }
+  };
+  /** A link's lineage is `"{tool or part lineage}:…:{step lineage}"`. */
+  const linkParts = (entity: MethodEntity, lineageId: string) => {
+    const parts = lineageId.split(":");
+    const step = rowKey("step", parts.at(-1) ?? "");
+    const target =
+      entity === "toolStep"
+        ? rowKey("tool", parts[0] ?? "")
+        : rowKey("material", parts[0] ?? "");
+    const name =
+      entity === "materialUse"
+        ? itemName(parts[1])
+        : rowName(
+            target.startsWith("tool:") ? "tool" : "material",
+            valuesOf(target) ?? {}
+          );
+    return { step, name };
+  };
+
+  const operationOf = (
+    entity: ReviewRow["entity"],
+    lineageId: string,
+    fields: RevisionChange["fields"]
+  ): RowKey | null => {
+    if (entity === "operation") return rowKey(entity, lineageId);
+    if (
+      entity === "toolStep" ||
+      entity === "materialStep" ||
+      entity === "materialUse"
+    )
+      return operationAbove(linkParts(entity, lineageId).step);
+    const key = rowKey(entity, lineageId);
+    if (model.rows.has(key)) return operationAbove(model.parent.get(key));
+    // A row the server made (a tool that follows its step) names its parent by id.
+    const parentId =
+      fields?.operationId?.after ?? fields?.[materialColumn]?.after;
+    return typeof parentId === "string"
+      ? operationAbove(keyOfId.get(parentId))
+      : null;
+  };
+
+  const groups = new Map<RowKey | null, ReviewRow[]>();
+  const rows = new Map<string, ReviewRow>();
+  const rowAt = (
+    entity: ReviewRow["entity"],
+    lineageId: string,
+    fields: RevisionChange["fields"],
+    auto: boolean
+  ) => {
+    const key = issueKey(entity, lineageId);
+    const found = rows.get(key);
+    if (found) {
+      found.auto &&= auto;
+      return found;
+    }
+    const isLink =
+      entity === "toolStep" ||
+      entity === "materialStep" ||
+      entity === "materialUse";
+    const link = isLink ? linkParts(entity, lineageId) : null;
+    const values =
+      valuesOf(key) ??
+      Object.fromEntries(
+        Object.entries(fields ?? {}).map(([f, v]) => [f, v.after])
+      );
+    const row: ReviewRow = {
+      key,
+      entity,
+      op: "update",
+      name: link ? link.name : rowName(entity, values),
+      step: link
+        ? stepNumber(link.step)
+        : entity === "step"
+          ? stepNumber(rowKey("step", lineageId))
+          : null,
+      move: null,
+      reordered: false,
+      auto,
+      fields: [],
+      refusals: []
+    };
+    rows.set(key, row);
+    const group = operationOf(entity, lineageId, fields);
+    const list = groups.get(group);
+    if (list) list.push(row);
+    else groups.set(group, [row]);
+    return row;
+  };
+
+  const parentColumn = (entity: ReviewRow["entity"]) =>
+    entity === "material" ? materialColumn : "operationId";
+  const unitOf = (
+    key: string,
+    spec: FieldSpec,
+    fields: RevisionChange["fields"],
+    side: "before" | "after"
+  ) => {
+    if (!spec.unit) return null;
+    const changed = fields?.[spec.unit];
+    if (changed) return changed[side];
+    const row = isRowKey(key) ? model.rows.get(key) : undefined;
+    if (side === "before" && row) return row.data[spec.unit];
+    return valuesOf(key)?.[spec.unit] ?? fields?.[spec.unit]?.after ?? null;
+  };
+  const addFields = (
+    row: ReviewRow,
+    fields: RevisionChange["fields"],
+    creating: boolean
+  ) => {
+    for (const [field, { before, after }] of Object.entries(fields ?? {})) {
+      const spec = fieldSpec(row.entity, field);
+      // A new row's parent and place are its group and number.
+      if (
+        !spec ||
+        (creating && (spec.show === "operation" || text(after) === null))
+      )
+        continue;
+      row.fields.push({
+        field,
+        label: spec.label,
+        before: creating
+          ? { type: "empty" }
+          : reviewValue(
+              ctx,
+              row.entity,
+              field,
+              before,
+              unitOf(row.key, spec, fields, "before")
+            ),
+        after: reviewValue(
+          ctx,
+          row.entity,
+          field,
+          after,
+          unitOf(row.key, spec, fields, "after")
+        )
+      });
+    }
+  };
+  const opValue = (lineageId: unknown): ReviewValue => ({
+    type: "operation",
+    order: typeof lineageId === "string" ? opOrder(lineageId) : null
+  });
+
+  for (const entry of diff) {
+    if (entry.auto && entry.op === "delete") continue;
+    const entity =
+      entry.entity === "workInstruction" ? "operation" : entry.entity;
+    const row = rowAt(entity, entry.lineageId, entry.fields, !!entry.auto);
+    if (entry.op === "create") {
+      row.op = "create";
+      addFields(row, entry.fields, true);
+    } else if (entry.op === "delete") {
+      row.op = "delete";
+    } else if (entry.op === "update") {
+      addFields(row, entry.fields, false);
+    } else {
+      const fields = entry.fields ?? {};
+      const parent = fields[parentColumn(entity)];
+      if (entity === "operation" && fields.order) {
+        row.move = {
+          from: { type: "operation", order: text(fields.order.before) },
+          to: { type: "operation", order: text(fields.order.after) }
+        };
+      } else if (parent) {
+        row.move = { from: opValue(parent.before), to: opValue(parent.after) };
+      } else row.reordered = true;
+    }
+  }
+
+  for (const refusal of refusals) {
+    const key = issueKey(refusal.entity, refusal.key);
+    let row = rows.get(key);
+    if (!row) {
+      const entity =
+        refusal.entity === "workInstruction" ? "operation" : refusal.entity;
+      row = rowAt(entity, refusal.key, undefined, false);
+      const saved = isRowKey(key) ? model.rows.get(key) : undefined;
+      if (saved && model.created.has(saved.key)) {
+        row.op = "create";
+        addFields(
+          row,
+          Object.fromEntries(
+            Object.entries(valuesOf(key) ?? {}).map(([f, after]) => [
+              f,
+              { before: null, after }
+            ])
+          ),
+          true
+        );
+      } else if (saved && model.deleted.has(saved.key)) {
+        row.op = "delete";
+      } else if (saved) {
+        addFields(
+          row,
+          Object.fromEntries(
+            [...(model.edits.get(saved.key) ?? [])].map(([f, after]) => [
+              f,
+              { before: saved.data[f] ?? null, after }
+            ])
+          ),
+          false
+        );
+        const now = model.parent.get(saved.key) ?? null;
+        if (model.moved.has(saved.key) && now !== saved.baseParent)
+          row.move = {
+            from: opValue(saved.baseParent?.slice("operation:".length)),
+            to: opValue(now?.slice("operation:".length))
+          };
+      }
+    }
+    row.refusals.push(refusal);
+  }
+
+  const order = new Set<RowKey | null>([
+    ...(model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS),
+    ...(model.baseChildren.get(groupKey(null, "operation")) ?? EMPTY_KEYS),
+    ...groups.keys()
+  ]);
+  order.delete(null);
+  order.add(null);
+  return [...order].flatMap((operation) => {
+    const list = groups.get(operation);
+    if (!list) return [];
+    const lineageId = operation?.slice("operation:".length);
+    return [
+      {
+        operation,
+        order: lineageId ? opOrder(lineageId) : null,
+        name: operation ? text(valuesOf(operation)?.description) : null,
+        rows: list.toSorted(
+          (a, b) => ENTITY_RANK[a.entity] - ENTITY_RANK[b.entity]
+        )
+      }
+    ];
+  });
+}

@@ -37,7 +37,7 @@ import {
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import type {
   ItemType,
   MethodItemType,
@@ -61,8 +61,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     tags,
     partManufacturing,
     revisionLock,
-    methodDocument,
-    methodDraft
+    methodSummary
   ] = await Promise.all([
     api.items.getMakeMethodById({ makeMethodId }),
     api.items.getMethodMaterialsByMakeMethod({ makeMethodId }),
@@ -70,8 +69,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     api.shared.getTagsList({ table: "operation" }),
     api.items.getItemManufacturing({ id: itemId }),
     getRevisionLock(client, { itemId, companyId }),
-    api.items.getMethodDocument({ root: { type: "make", id: makeMethodId } }),
-    api.items.getMethodDraft({ root: { type: "make", id: makeMethodId } })
+    api.items.getMethodSummary({ root: { type: "make", id: makeMethodId } })
   ]);
 
   if (makeMethod.error) {
@@ -84,16 +82,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  if (methodDocument.error || methodDraft.error) {
+  if (methodSummary.error) {
     throw redirect(
       path.to.partDetails(itemId),
-      await flash(
-        request,
-        error(
-          methodDocument.error ?? methodDraft.error,
-          "Failed to load method"
-        )
-      )
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
@@ -140,8 +132,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
-    methodDocument: methodDocument.data,
-    methodDraft: methodDraft.data.draft,
+    methodSummary: methodSummary.data,
     methodMaterials:
       methodMaterials.data?.map((m) => ({
         ...m,
@@ -270,17 +261,15 @@ export default function PartMakeMethodPage() {
               </AlertDescription>
             </Alert>
           )}
-          <MethodEditor
+          <MethodSummary
             root={{ type: "make", id: makeMethodId }}
-            document={loaderData.methodDocument}
-            draft={loaderData.methodDraft}
+            summary={loaderData.methodSummary}
             isDisabled={
               !permissions.has({ "parts.parts": "Edit" }) ||
               makeMethod.status !== "Draft" ||
               isReleaseLocked ||
               !!draftLock
             }
-            title={t`Method`}
           />
         </>
       )}

@@ -43,7 +43,7 @@ import {
   MakeMethodTools
 } from "~/modules/items/ui/Item";
 import ItemManufacturingForm from "~/modules/items/ui/Item/ItemManufacturingForm";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
@@ -96,29 +96,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const root = { type: "make" as const, id: fullMethod.data.id };
-  const [methodDocument, methodDraft, toolManufacturing] = await Promise.all([
-    api.items.getMethodDocument({ root }),
-    api.items.getMethodDraft({ root }),
+  const [methodSummary, toolManufacturing] = await Promise.all([
+    api.items.getMethodSummary({ root }),
     api.items.getItemManufacturing({ id: itemId })
   ]);
-  if (methodDocument.error || methodDraft.error) {
+  if (methodSummary.error) {
     throw redirect(
       path.to.tool(itemId),
-      await flash(
-        request,
-        error(
-          methodDocument.error ?? methodDraft.error,
-          "Failed to load method"
-        )
-      )
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
   return {
     methodData: {
       makeMethod: fullMethod.data,
-      methodDocument: methodDocument.data,
-      methodDraft: methodDraft.data.draft,
+      methodSummary: methodSummary.data,
       toolManufacturing: toolManufacturing.data
     },
     ...changeNoticeData
@@ -247,16 +239,14 @@ export default function ToolDetailsRoute() {
             toolData.toolSummary?.replenishmentSystem ?? ""
           ) && (
             <>
-              <MethodEditor
+              <MethodSummary
                 root={{ type: "make", id: methodData.makeMethod.id }}
-                document={methodData.methodDocument}
-                draft={methodData.methodDraft}
+                summary={methodData.methodSummary}
                 isDisabled={
                   !permissions.has({ "parts.tools": "Edit" }) ||
                   methodData.makeMethod.status !== "Draft" ||
                   !!draftLock
                 }
-                title={t`Method`}
               />
             </>
           )}

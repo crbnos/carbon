@@ -1880,6 +1880,8 @@ export const path = {
     memoNew: `${x}/credits/new`,
     memoPost: (id: string) => generatePath(`${x}/credits/${id}/post`),
     memoVoid: (id: string) => generatePath(`${x}/credits/${id}/void`),
+    method: (rootType: string, rootId: string) =>
+      generatePath(`${x}/method/${rootType}/${rootId}`),
     methodCorrection: (id: string) =>
       generatePath(`${x}/items/methods/correction/${id}`),
     methodCorrectionDelete: (id: string) =>

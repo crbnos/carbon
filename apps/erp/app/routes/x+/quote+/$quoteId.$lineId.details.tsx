@@ -17,7 +17,7 @@ import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import type { Tree } from "~/components/TreeView";
 import { usePermissions, useRealtime, useRouteData, useUser } from "~/hooks";
-import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import { quoteLineValidator } from "~/modules/sales/sales.models";
 import {
   getConfigurationParametersByQuoteLineId,
@@ -90,26 +90,19 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     ? await (async () => {
         const methodId = rootMethod.data.id;
         const root = { type: "quote" as const, id: methodId };
-        const [methodDocument, methodDraft] = await Promise.all([
-          api.items.getMethodDocument({ root }),
-          api.items.getMethodDraft({ root })
-        ]);
-        if (methodDocument.error || methodDraft.error) {
+        const methodSummary = await api.items.getMethodSummary({ root });
+        if (methodSummary.error) {
           throw redirect(
             path.to.quote(quoteId),
             await flash(
               request,
-              error(
-                methodDocument.error ?? methodDraft.error,
-                "Failed to load method"
-              )
+              error(methodSummary.error, "Failed to load method")
             )
           );
         }
 
         return {
-          methodDocument: methodDocument.data,
-          methodDraft: methodDraft.data.draft,
+          methodSummary: methodSummary.data,
           configurationParameters: getConfigurationParametersByQuoteLineId(
             serviceRole,
             lineId,
@@ -243,15 +236,13 @@ export default function QuoteLine() {
       />
 
       {methodData && (
-        <MethodEditor
+        <MethodSummary
           root={{ type: "quote", id: methodData.rootMethodId }}
-          document={methodData.methodDocument}
-          draft={methodData.methodDraft}
+          summary={methodData.methodSummary}
           isDisabled={
             !permissions.has({ "sales.quotes": "Edit" }) ||
-            methodData.methodDocument.root.status !== "Draft"
+            methodData.methodSummary.status !== "Draft"
           }
-          title={t`Method`}
         />
       )}
 

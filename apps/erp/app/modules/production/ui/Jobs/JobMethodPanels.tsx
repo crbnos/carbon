@@ -148,11 +148,12 @@ export function JobLiveProvider({
   );
 }
 
-function JobOperationSummary({ row }: { row: MethodRow }) {
+/** A job operation's live status, assignee, dates and floor actions. Needs a `JobLiveProvider`. */
+export function JobOperationSummary({ operationId }: { operationId: string }) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const live = useContext(JobLiveContext);
-  const operation = live?.operations.get(row.id);
+  const operation = live?.operations.get(operationId);
   if (!live || !operation) return null;
   const projected = operation.projectedCompletionAt?.slice(0, 10) ?? null;
   // Calendar days, compared as dates: positive is a projected finish that is late.
@@ -249,10 +250,14 @@ function JobOperationSummary({ row }: { row: MethodRow }) {
 
 /** A job's panels under the method editor's saved rows. */
 export const jobMethodPanels: MethodEditorPanels = {
-  operationSummary: JobOperationSummary,
+  operationSummary: JobOperationRowSummary,
   operation: JobOperationPanel,
   step: JobStepRecords
 };
+
+function JobOperationRowSummary({ row }: { row: MethodRow }) {
+  return <JobOperationSummary operationId={row.id} />;
+}
 
 function JobOperationPanel({ row }: { row: MethodRow }) {
   if (row.operationType === "Outside Processing") return null;

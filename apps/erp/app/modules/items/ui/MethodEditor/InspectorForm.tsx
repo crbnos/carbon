@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { ValidatedForm } from "@carbon/form";
+import { cn, type JSONContent, RichTextView } from "@carbon/react";
+import { Editor, type MentionSuggestion } from "@carbon/react/Editor";
+import { Trans, useLingui } from "@lingui/react/macro";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useRef,
+  useState
+} from "react";
+import { useImageUpload } from "~/hooks/useImageUpload";
+import { methodRowFieldsValidator } from "../../items.models";
+import type { MethodLabels } from "../../items.utils";
+import {
+  type RowView,
+  useLabels,
+  useMethodEditor,
+  useMethodEditorStore
+} from "./state/hooks";
+
+export const options = (values: readonly string[]) =>
+  values.map((value) => ({ value, label: value }));
+
+export const text = (value: unknown) =>
+  value === null || value === undefined ? "" : String(value);
+
+type RowFormApi = {
+  row: RowView;
+  isDisabled: boolean;
+  /** One undo step for the fields given. */
+  set: (fields: Record<string, unknown>) => void;
+  /** Sets a field back to its saved value and shows it. */
+  revert: (field: string) => void;
+  /** Remounts the fields, to show values set by code rather than typed. */
+  reload: () => void;
+};
+
+const RowFormContext = createContext<RowFormApi | null>(null);
+
+export function useRowForm(): RowFormApi {
+  const api = useContext(RowFormContext);
+  if (!api) throw new Error("useRowForm needs a RowForm");
+  return api;
+}
+
+/**
+ * One form for the selected row. Fields commit to the store on blur or
+ * close; the form is keyed by the store's reset key, so undo and redo show
+ * the restored values, and typing never remounts it.
+ */
+export function RowForm({
+  row,
+  isDisabled,
+  children
+}: {
+  row: RowView;
+  isDisabled: boolean;
+  children: ReactNode;
+}) {
+  const store = useMethodEditorStore();
+  const resetKey = useMethodEditor((s) => s.resetKey);
+  const [reloads, setReloads] = useState(0);
+  const api = useMemo<RowFormApi>(() => {
+    const set = (fields: Record<string, unknown>) =>
+      store.getState().setFields(row.key, fields);
+    const reload = () => setReloads((n) => n + 1);
+    return {
+      row,
+      isDisabled,
+      set,
+      reload,
+      revert: (field) => {
+        set({ [field]: row.data[field] ?? null });
+        reload();
+      }
+    };
+  }, [row, isDisabled, store]);
+  return (
+    <RowFormContext.Provider value={api}>
+      <ValidatedForm
+        key={`${row.key}:${resetKey}:${reloads}`}
+        validator={methodRowFieldsValidator}
+        defaultValues={row.values}
+        isDisabled={isDisabled}
+        // Enter must not post the form: changes are saved on review.
+        onSubmit={(_, event) => event.preventDefault()}
+        className="@container flex flex-col gap-6"
+      >
+        {children}
+      </ValidatedForm>
+    </RowFormContext.Provider>
+  );
+}
+
+/** A titled group of fields, one or two columns by the pane's width. */
+export function Section({
+  title,
+  description,
+  children,
+  grid = true
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  children: ReactNode;
+  grid?: boolean;
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h3 className="text-sm font-medium text-foreground">{title}</h3>
+        {description && (
+          <p className="text-xs text-muted-foreground text-pretty">
+            {description}
+          </p>
+        )}
+      </div>
+      {grid ? (
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 @md:grid-cols-2">
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </section>
+  );
+}
+
+const ID_LABELS: Partial<Record<string, Exclude<keyof MethodLabels, "items">>> =
+  {
+    processId: "processes",
+    workCenterId: "workCenters",
+    procedureId: "procedures",
+    operationSupplierProcessId: "supplierProcesses"
+  };
+const ITEM_FIELDS = new Set(["itemId", "toolId"]);
+
+/** A saved value in words: names for ids, never the id itself. */
+function useSavedText() {
+  const { t } = useLingui();
+  const labels = useLabels();
+  return (field: string, value: unknown): string => {
+    if (
+      value === null ||
+      value === undefined ||
+      value === "" ||
+      (Array.isArray(value) && value.length === 0)
+    )
+      return t`empty`;
+    const names = ID_LABELS[field];
+    if (names) return labels[names][String(value)] ?? t`another one`;
+    if (ITEM_FIELDS.has(field))
+      return (
+        labels.items[String(value)]?.readableIdWithRevision ?? t`another item`
+      );
+    if (field === "storageUnitIds") return t`other storage units`;
+    if (field.endsWith("Id")) return t`another document`;
+    if (typeof value === "boolean") return value ? t`Yes` : t`No`;
+    if (Array.isArray(value)) return value.join(", ");
+    if (typeof value === "object") return t`the earlier text`;
+    return String(value);
+  };
+}
+
+/**
+ * A field with, once edited, its saved value under it and an Undo that sets
+ * it back. A new row has no saved value to show.
+ */
+export function Field({
+  name,
+  label,
+  className,
+  children
+}: {
+  name: string;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { t } = useLingui();
+  const { row, revert, isDisabled } = useRowForm();
+  const edited = useMethodEditor(
+    (s) => s.model.edits.get(row.key)?.has(name) ?? false
+  );
+  const saved = useSavedText()(name, row.data[name]);
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      {children}
+      {edited && row.id !== null && (
+        <p className="text-xs text-muted-foreground">
+          <Trans>Before your edit: {saved}</Trans>{" "}
+          <button
+            type="button"
+            className="font-medium text-foreground underline-offset-2 hover:underline disabled:opacity-50"
+            aria-label={t`Undo the edit of ${label}`}
+            disabled={isDisabled}
+            onClick={() => revert(name)}
+          >
+            <Trans>Undo</Trans>
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** `@` names a tool or part of the method, from the labels the document carries. */
+function useMentions(): { char: string; items: MentionSuggestion[] }[] {
+  const head = useMethodEditor((s) => s.head);
+  const labels = useLabels();
+  return useMemo(() => {
+    const ids = new Set<string>();
+    for (const tool of head.rows.tool) ids.add(text(tool.toolId));
+    for (const part of head.rows.material) ids.add(text(part.itemId));
+    const items: MentionSuggestion[] = [];
+    for (const id of ids) {
+      const item = labels.items[id];
+      if (item)
+        items.push({
+          id,
+          label: item.readableIdWithRevision,
+          helper: item.name
+        });
+    }
+    return [{ char: "@", items }];
+  }, [head, labels]);
+}
+
+/**
+ * A rich-text field. What is typed stays in the editor and joins the changes
+ * when focus leaves it, not on every keystroke.
+ */
+export function RichTextField({
+  name,
+  label,
+  placeholder
+}: {
+  name: string;
+  label: string;
+  placeholder?: string;
+}) {
+  const { row, set, isDisabled } = useRowForm();
+  const onUpload = useImageUpload("parts");
+  const mentions = useMentions();
+  const typed = useRef<JSONContent | null>(null);
+  const value = row.values[name];
+  // Rows written before rich text hold plain text, or nothing.
+  const initial: JSONContent =
+    value && typeof value === "object" ? (value as JSONContent) : {};
+  return (
+    <Field name={name} label={label}>
+      {isDisabled ? (
+        <RichTextView
+          content={initial}
+          empty={
+            <span className="text-sm text-muted-foreground">
+              <Trans>No instruction yet</Trans>
+            </span>
+          }
+          className="prose prose-sm dark:prose-invert"
+        />
+      ) : (
+        <div
+          className="overflow-hidden rounded-lg border border-border"
+          onBlur={(event) => {
+            if (
+              event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              return;
+            if (typed.current) set({ [name]: typed.current });
+          }}
+        >
+          <Editor
+            label={label}
+            toolbar
+            placeholder={placeholder}
+            initialValue={initial}
+            onUpload={onUpload}
+            mentions={mentions}
+            onChange={(content) => {
+              typed.current = content;
+            }}
+            className="min-h-32 px-3 py-2"
+          />
+        </div>
+      )}
+    </Field>
+  );
+}
