@@ -1570,6 +1570,9 @@ msgstr "Hard deadline"
 msgid "Heading {level}"
 msgstr "Heading {level}"
 
+msgid "Help"
+msgstr "Help"
+
 msgid "Help calls"
 msgstr "Help calls"
 

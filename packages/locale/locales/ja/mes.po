@@ -1570,6 +1570,9 @@ msgstr "厳守納期"
 msgid "Heading {level}"
 msgstr "見出し {level}"
 
+msgid "Help"
+msgstr "ヘルプ"
+
 msgid "Help calls"
 msgstr "ヘルプコール"
 

@@ -1570,6 +1570,9 @@ msgstr "Harte Frist"
 msgid "Heading {level}"
 msgstr "Überschrift {level}"
 
+msgid "Help"
+msgstr "Hilfe"
+
 msgid "Help calls"
 msgstr "Hilfeanrufe"
 

@@ -1570,6 +1570,9 @@ msgstr "Prazo fixo"
 msgid "Heading {level}"
 msgstr "Título {level}"
 
+msgid "Help"
+msgstr "Ajuda"
+
 msgid "Help calls"
 msgstr "Chamadas de ajuda"
 

@@ -159,9 +159,7 @@ export default function HelpCallsRoute() {
           </TabsList>
         </Tabs>
         {calls.length > 0 ? (
-          // The floating Help button sits over the bottom right corner: the bottom
-          // padding keeps the last card's buttons clear of it.
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4 p-4 pb-32">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4 p-4">
             {calls.map((call) => (
               <HelpCallCard key={call.id} call={call} />
             ))}

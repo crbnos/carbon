@@ -1570,6 +1570,9 @@ msgstr "Жесткий срок"
 msgid "Heading {level}"
 msgstr "Заголовок {level}"
 
+msgid "Help"
+msgstr "Помощь"
+
 msgid "Help calls"
 msgstr "Вызовы помощи"
 

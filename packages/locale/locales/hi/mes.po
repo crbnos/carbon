@@ -1570,6 +1570,9 @@ msgstr "सख़्त समय-सीमा"
 msgid "Heading {level}"
 msgstr "शीर्षक {level}"
 
+msgid "Help"
+msgstr "सहायता"
+
 msgid "Help calls"
 msgstr "सहायता कॉल"
 

@@ -1570,6 +1570,9 @@ msgstr "Kesin son tarih"
 msgid "Heading {level}"
 msgstr "Başlık {level}"
 
+msgid "Help"
+msgstr "Yardım"
+
 msgid "Help calls"
 msgstr "Yardım çağrıları"
 

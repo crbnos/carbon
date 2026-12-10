@@ -1570,6 +1570,9 @@ msgstr "Échéance ferme"
 msgid "Heading {level}"
 msgstr "Titre {level}"
 
+msgid "Help"
+msgstr "Aide"
+
 msgid "Help calls"
 msgstr "Demandes d'aide"
 

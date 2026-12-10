@@ -706,6 +706,17 @@ export default function AuthenticatedRoute() {
                         dismissLabel={t`Dismiss`}
                         defaultLinkLabel={t`Learn more`}
                       />
+                      {consoleMode && pinnedInUser && (
+                        <ConsolePill
+                          user={pinnedInUser}
+                          companyId={company.companyId!}
+                          locationEmployeeIds={locationEmployeeIds}
+                          sessionUserId={user?.id ?? ""}
+                        >
+                          {/* Operators call for help from a console; supervisors answer on the board. */}
+                          <HelpCallButton />
+                        </ConsolePill>
+                      )}
                       <Outlet key={companyId} />
                     </main>
                     <MesTabBar
@@ -715,8 +726,6 @@ export default function AuthenticatedRoute() {
                       moreOpen={moreOpen}
                       onMoreOpenChange={setMoreOpen}
                     />
-                    {/* Operators call for help from a console; supervisors answer on the board. */}
-                    {consoleMode && <HelpCallButton />}
                     <ShortcutHelp canCallForHelp={consoleMode} />
                     {user && company?.id && (
                       <AccountSettings
@@ -752,14 +761,6 @@ export default function AuthenticatedRoute() {
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
                         hasPinnedUser={false}
-                      />
-                    )}
-                    {consoleMode && pinnedInUser && (
-                      <ConsolePill
-                        user={pinnedInUser}
-                        companyId={company.companyId!}
-                        locationEmployeeIds={locationEmployeeIds}
-                        sessionUserId={user?.id ?? ""}
                       />
                     )}
                   </TooltipProvider>

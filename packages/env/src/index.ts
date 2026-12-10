@@ -425,6 +425,9 @@ export const DEFAULT_LANGUAGE = getEnv("DEFAULT_LANGUAGE") ?? "en";
  */
 export const LOG_LEVEL = getEnv("LOG_LEVEL");
 
+/** Whether the ERP and MES show the React Query devtools button in development. */
+export const QUERY_DEVTOOLS = parseBoolean(getEnv("QUERY_DEVTOOLS"), true);
+
 export const RATE_LIMIT = parseInt(getEnv("RATE_LIMIT") || "10", 10);
 
 // Vercel's own VERCEL_URL is a bare host; an APP_URL set by hand is an origin.
@@ -491,6 +494,7 @@ export function getBrowserEnv() {
     ONSHAPE_V2_CLIENT_ID,
     POSTHOG_API_HOST,
     POSTHOG_PROJECT_PUBLIC_KEY,
+    QUERY_DEVTOOLS: QUERY_DEVTOOLS ? "true" : "false",
     QUICKBOOKS_CLIENT_ID,
     RAMP_CLIENT_ID,
     SUPABASE_ANON_KEY,

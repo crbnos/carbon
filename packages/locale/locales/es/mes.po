@@ -1570,6 +1570,9 @@ msgstr "Fecha límite fija"
 msgid "Heading {level}"
 msgstr "Encabezado {level}"
 
+msgid "Help"
+msgstr "Ayuda"
+
 msgid "Help calls"
 msgstr "Llamadas de ayuda"
 

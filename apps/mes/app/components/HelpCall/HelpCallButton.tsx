@@ -4,10 +4,11 @@
 
 import { useLoaderQuery } from "@carbon/query";
 import { Count, useDisclosure, useShortcutKeys } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
 import { LuHand } from "react-icons/lu";
 import { useMatches } from "react-router";
+import { ConsolePillButton } from "#/components/ConsolePill";
 import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
@@ -37,7 +38,7 @@ type OperationScreen = {
 };
 
 /**
- * The floating Help button of the MES shell. Its badge counts the caller's
+ * The Help pill beside the console's operator pill. Its count is the caller's
  * active calls; on an operation screen the sheet also offers that
  * operation's flows (material, maintenance, quality).
  */
@@ -63,20 +64,18 @@ export function HelpCallButton() {
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={t`Call for help`}
-        onClick={sheet.onOpen}
-        className="fixed right-4 bottom-4 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-[box-shadow,scale] duration-150 ease-out hover:shadow-xl active:scale-[0.98] max-md:bottom-[calc(var(--mes-bottom-bar-h,var(--mes-tab-bar-h))+8px)]"
-      >
-        <LuHand className="size-6" aria-hidden />
+      <ConsolePillButton aria-label={t`Call for help`} onClick={sheet.onOpen}>
+        <LuHand className="size-3.5 text-primary" aria-hidden />
+        <span className="text-xs font-medium">
+          <Trans>Help</Trans>
+        </span>
         {activeCount > 0 && (
           <Count
             count={activeCount}
-            className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground"
+            className="bg-destructive text-destructive-foreground"
           />
         )}
-      </button>
+      </ConsolePillButton>
 
       <HelpCallSheet
         isOpen={sheet.isOpen}

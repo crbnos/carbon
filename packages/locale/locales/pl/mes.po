@@ -1570,6 +1570,9 @@ msgstr "Twardy termin"
 msgid "Heading {level}"
 msgstr "Nagłówek {level}"
 
+msgid "Help"
+msgstr "Pomoc"
+
 msgid "Help calls"
 msgstr "Wezwania pomocy"
 

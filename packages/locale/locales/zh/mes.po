@@ -1570,6 +1570,9 @@ msgstr "硬性截止日期"
 msgid "Heading {level}"
 msgstr "标题 {level}"
 
+msgid "Help"
+msgstr "求助"
+
 msgid "Help calls"
 msgstr "求助呼叫"
 
