@@ -10,6 +10,10 @@
 // synthetic.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
+import {
+  recordedLogs,
+  recordLogs
+} from "@packages/logger/src/log-test-fixture";
 import { clientPausingAfter } from "@tests/helpers/callers";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
@@ -444,7 +448,7 @@ describe("what a confirmation applies", () => {
     expect(await stateOf(company, receipt)).toEqual(edited);
   });
 
-  test("an edited confirmation, another receipt's and a file replaced at the same path apply nothing", async ({
+  test("an edited confirmation, another receipt's, a copy of the file and a file replaced at the same path apply nothing", async ({
     as,
     company
   }) => {
@@ -473,6 +477,13 @@ describe("what a confirmation applies", () => {
           receiptId: other.receiptId
         })
       ).error?.category
+    ).toBe("validation");
+
+    // The same bytes uploaded again are another file.
+    const copy = upload(company, fileOf(company, serialsFrom(company, 1, 2)));
+    expect(
+      (await applyReceiptSerialImport(ctx, { ...review, filePath: copy })).error
+        ?.category
     ).toBe("validation");
 
     upload(company, fileOf(company, serialsFrom(company, 50, 2)), filePath);
@@ -516,6 +527,41 @@ describe("what a confirmation applies", () => {
     );
     expect(error?.category).toBe("internal");
     expect(await stateOf(company, receipt)).toEqual(before);
+  });
+
+  test("a failed write reports no value from the file, in its answer or its logs", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, "quiet");
+    const serial = `QUIET-${company.prefix}-7731`;
+    const review = await reviewed(
+      ctx,
+      receipt,
+      upload(company, fileOf(company, [serial]))
+    );
+    recordLogs();
+    // The refused row, serial included, is in Postgres's error detail.
+    const { error } = await withRefusedWrites(
+      company.db,
+      "trackedEntity",
+      sql`"readableId" = ${sql.lit(serial)}`,
+      () => applyReceiptSerialImport(ctx, review)
+    );
+    expect(error?.category).toBe("internal");
+    expect(JSON.stringify(error)).not.toContain(serial);
+    const failures = recordedLogs().filter(
+      (record) =>
+        record.rawMessage === "Service function failed: {message}: {error}"
+    );
+    expect(failures.map((record) => record.properties.error)).toEqual([
+      { code: "44000", constraint: null, table: null, column: null }
+    ]);
+    expect(
+      JSON.stringify(recordedLogs().map((record) => record.properties))
+    ).not.toContain(serial);
   });
 
   test("another delivery taking the order's balance after the preview makes it stale with the overflow named", async ({
@@ -884,11 +930,32 @@ describe("competing writers", () => {
       upload(company, fileOf(company, [y, x]))
     );
 
+    // Both wait on the first serial's claim, so each must then take X before
+    // Y: one that took Y first would deadlock with the other.
+    const barrier = await connect();
+    const monitor = await connect();
     const [a, b] = [await connect(), await connect()];
-    const results = await Promise.all([
-      applyReceiptSerialImport(as.system({ pg: a }), reviewOne),
-      applyReceiptSerialImport(as.system({ pg: b }), reviewTwo)
-    ]);
+    const [barrierPid, aPid, bPid] = await Promise.all(
+      [barrier, a, b].map(backendPid)
+    );
+    const first = `receipt-serial:${company.companyId}:${company.prefix}-serial:${x}`;
+    await sql`SELECT pg_advisory_lock(hashtextextended(${first}, 0))`.execute(
+      barrier
+    );
+    const applyingOne = applyReceiptSerialImport(
+      as.system({ pg: a }),
+      reviewOne
+    );
+    await waitUntilBlocked(monitor, barrierPid, aPid);
+    const applyingTwo = applyReceiptSerialImport(
+      as.system({ pg: b }),
+      reviewTwo
+    );
+    await waitUntilBlocked(monitor, barrierPid, bPid);
+    await sql`SELECT pg_advisory_unlock(hashtextextended(${first}, 0))`.execute(
+      barrier
+    );
+    const results = await Promise.all([applyingOne, applyingTwo]);
     const statuses = results.map((result) => unwrap(result).status).sort();
     expect(statuses).toEqual(["applied", "stale"]);
     const holders = await company.db
@@ -1029,6 +1096,73 @@ describe("competing writers", () => {
     ]);
     expect(after.units).toEqual([]);
   });
+
+  test.for(["purchase order", "fixed asset line"] as const)(
+    "a change to the receipt's %s in flight when Apply reads it is waited for and makes the preview stale",
+    async (changed, { as, company, connect }) => {
+      await createSerialPart(company);
+      const receipt = await draftReceipt(company, `held-${changed}`);
+      const asset = `${company.prefix}-fa-${changed.replaceAll(" ", "-")}`;
+      await seed(company, (trx) =>
+        trx
+          .insertInto("receiptFixedAssetLine")
+          .values({
+            id: asset,
+            receiptId: receipt.receiptId,
+            purchaseOrderLineId: receipt.orderLineIds[0],
+            serialNumber: "FA-1",
+            received: false,
+            companyId: company.companyId,
+            createdBy: USER
+          })
+          .execute()
+      );
+      const review = await reviewed(
+        as.system(),
+        receipt,
+        upload(company, fileOf(company, serialsFrom(company, 1, 2)))
+      );
+      const editor = await connect();
+      const monitor = await connect();
+      const importer = await connect();
+
+      let applying: ReturnType<typeof applyReceiptSerialImport> | undefined;
+      await editor.transaction().execute(async (trx) => {
+        if (changed === "purchase order") {
+          await trx
+            .updateTable("purchaseOrder")
+            .set({ status: "Closed" })
+            .where("id", "=", receipt.purchaseOrderId)
+            .execute();
+        } else {
+          await trx
+            .updateTable("receiptFixedAssetLine")
+            .set({ received: true })
+            .where("id", "=", asset)
+            .execute();
+        }
+        applying = applyReceiptSerialImport(
+          as.system({ pg: importer }),
+          review
+        );
+        await waitUntilBlocked(
+          monitor,
+          await backendPid(trx),
+          await backendPid(importer)
+        );
+      });
+      const result = unwrap(await applying!);
+      expect(result.status).toBe("stale");
+      if (result.status === "stale" && changed === "fixed asset line") {
+        expect(
+          result.preview.status === "ready" && result.preview.alsoPosting
+        ).toEqual([
+          { type: "fixedAsset", fixedAssetLineId: asset, serialNumber: "FA-1" }
+        ]);
+      }
+      expect((await stateOf(company, receipt)).units).toEqual([]);
+    }
+  );
 
   test("an Apply that commits while a post has read the draft is never posted unchecked or dropped", async ({
     as,

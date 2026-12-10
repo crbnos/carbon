@@ -1209,13 +1209,18 @@ export const previewReceiptSerialImport = defineServiceFn({
         rows: loaded.file.rows
       });
     } catch (error) {
-      return ctx.error("internal", "Failed to preview the import", error);
+      return ctx.error(
+        "internal",
+        "Failed to preview the import",
+        service.importFailureCause(error)
+      );
     }
     if (!state) return ctx.error("notFound", RECEIPT_NOT_FOUND);
     const plan = planReceiptSerialImport(loaded.file, state);
     const preview = service.receiptSerialImportPreview(ctx, {
       secret: SESSION_SECRET ?? "",
       receiptId: input.receiptId,
+      filePath: input.filePath,
       mapping: input.mapping,
       digest: loaded.digest,
       file: loaded.file,
@@ -1263,6 +1268,7 @@ export const applyReceiptSerialImport = defineServiceFn({
       !confirmation ||
       confirmation.companyId !== ctx.company.id ||
       confirmation.receiptId !== input.receiptId ||
+      confirmation.path !== input.filePath ||
       confirmation.userId !== ctx.auditUserId
     ) {
       return ctx.error("validation", RECEIPT_IMPORT_UNVERIFIED);
@@ -1315,7 +1321,11 @@ export const applyReceiptSerialImport = defineServiceFn({
     } catch (error) {
       if (service.isLockTimeout(error))
         return ctx.error("conflict", RECEIPT_IMPORT_BUSY);
-      return ctx.error("internal", "Failed to apply the import", error);
+      return ctx.error(
+        "internal",
+        "Failed to apply the import",
+        service.importFailureCause(error)
+      );
     }
 
     switch (staged.outcome) {
@@ -1356,6 +1366,7 @@ export const applyReceiptSerialImport = defineServiceFn({
         preview: service.receiptSerialImportPreview(ctx, {
           secret: SESSION_SECRET ?? "",
           receiptId: input.receiptId,
+          filePath: input.filePath,
           mapping: input.mapping,
           digest: loaded.digest,
           file: loaded.file,

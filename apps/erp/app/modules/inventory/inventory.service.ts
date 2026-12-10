@@ -1987,6 +1987,7 @@ export async function releaseReceiptClaim(
 // `applyReceiptSerialImport`). The writer's lock order, the same as every
 // receipt writer's: the receipt (`FOR UPDATE` here, `FOR SHARE` for a single
 // draft edit, `FOR UPDATE` for the posting claim), then its lines in id
+// order, then the import alone takes its fixed asset lines and its purchase
 // order, then the purchase order lines in id order, then the serial claim
 // keys in key order (`lockSerialClaims`).
 // ---------------------------------------------------------------------------
@@ -2399,7 +2400,7 @@ export async function stageReceiptSerialImport(
     );
     const receipt = await trx
       .selectFrom("receipt")
-      .select(["status", "sourceDocument"])
+      .select(["status", "sourceDocument", "sourceDocumentId"])
       .where("id", "=", receiptId)
       .where("companyId", "=", companyId)
       .forUpdate()
@@ -2420,6 +2421,24 @@ export async function stageReceiptSerialImport(
       .orderBy("id")
       .forUpdate()
       .execute();
+    // Everything the summary shows is held still until the write commits.
+    await trx
+      .selectFrom("receiptFixedAssetLine")
+      .select("id")
+      .where("receiptId", "=", receiptId)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forShare()
+      .execute();
+    if (receipt.sourceDocumentId) {
+      await trx
+        .selectFrom("purchaseOrder")
+        .select("id")
+        .where("id", "=", receipt.sourceDocumentId)
+        .where("companyId", "=", companyId)
+        .forShare()
+        .execute();
+    }
     const orderLineIds = [
       ...new Set(lines.flatMap((line) => (line.lineId ? [line.lineId] : [])))
     ].sort();
@@ -2576,6 +2595,8 @@ export type ReceiptSerialImportConfirmation = {
   companyId: string;
   receiptId: string;
   userId: string;
+  /** The upload's path: another upload of the same bytes is another file. */
+  path: string;
   /** The uploaded bytes. */
   file: string;
   mapping: [string, string | null, string | null, string | null];
@@ -2745,6 +2766,7 @@ export function receiptSerialImportPreview(
   args: {
     secret: string;
     receiptId: string;
+    filePath: string;
     mapping: ReceiptSerialImportMapping;
     digest: string;
     file: ReceiptSerialImportFile;
@@ -2773,12 +2795,30 @@ export function receiptSerialImportPreview(
       companyId: ctx.company.id,
       receiptId: args.receiptId,
       userId: ctx.auditUserId,
+      path: args.filePath,
       file: args.digest,
       mapping: receiptSerialImportMappingKey(args.mapping),
       before: sha256Hex(receiptSerialImportStateKey(args.state)),
       result: sha256Hex(receiptSerialImportResultKey(args.state, plan)),
       changesQuantity: plan.changesQuantity
     })
+  };
+}
+
+/**
+ * A database error an import reports, without its message, detail or hint:
+ * those can quote a row of the supplier's file. The code and the names of
+ * the constraint, table and column say what failed.
+ */
+export function importFailureCause(error: unknown) {
+  if (error === null || typeof error !== "object") return { code: null };
+  const { code, constraint, table, column } = error as Record<string, unknown>;
+  const named = (value: unknown) => (typeof value === "string" ? value : null);
+  return {
+    code: named(code),
+    constraint: named(constraint),
+    table: named(table),
+    column: named(column)
   };
 }
 
