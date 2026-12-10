@@ -9,7 +9,7 @@ import {
 } from "@carbon/database/help-call";
 import { helpCallStatus } from "@carbon/database/lifecycle";
 import { getLogger } from "@carbon/logger";
-import { useAction, useRevalidator } from "@carbon/query";
+import { useAction } from "@carbon/query";
 import {
   Badge,
   Button,
@@ -24,14 +24,14 @@ import {
 import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { LuCheck, LuMapPin, LuRefreshCw, LuUserCheck } from "react-icons/lu";
+import { LuCheck, LuMapPin, LuUserCheck } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
 import Avatar from "#/components/Avatar";
 import { WaitTime } from "#/components/HelpCall/WaitTime";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
-import { MesEmptyState } from "#/components/MesEmptyState";
+import { MesEmptyState, MesRetryButton } from "#/components/MesEmptyState";
 import { userContext } from "#/context";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
@@ -113,7 +113,6 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 export default function HelpCallsRoute() {
   const { tab, calls, loadFailed, noLocation } = useLoaderData<typeof loader>();
   const [, setSearchParams] = useSearchParams();
-  const revalidator = useRevalidator();
   const { t } = useLingui();
   const title = <Trans>Help calls</Trans>;
   // An acknowledged call has a responder on the way: only Open calls still wait.
@@ -180,18 +179,7 @@ export default function HelpCallsRoute() {
                 empty[tab]
               )
             }
-            action={
-              loadFailed && (
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  leftIcon={<LuRefreshCw />}
-                  onClick={() => revalidator.revalidate()}
-                >
-                  <Trans>Try again</Trans>
-                </Button>
-              )
-            }
+            action={loadFailed && <MesRetryButton />}
           />
         )}
       </div>
