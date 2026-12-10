@@ -371,9 +371,12 @@ export type UtilizationEvent = {
 };
 
 /**
- * The time logged at each work center, longest first, for the Work Center
- * Utilization KPI. Overlapping events at one work center count once, and an
- * event still running ends at `now`.
+ * The time logged at each work center in a period, longest first, for the
+ * Work Center Utilization KPI. Overlapping events at one work center count
+ * once.
+ *
+ * An event still running counts until `now`, or until `end` for a period that
+ * is over; one that starts after that point counts nothing here.
  *
  * A work center is labelled by its name whether or not it is active. One
  * missing from `workCenters` keeps its id as the label, so its time still
@@ -382,12 +385,24 @@ export type UtilizationEvent = {
 export function getWorkCenterUtilization(
   events: UtilizationEvent[],
   workCenters: { id: string; name: string }[],
-  now: string
+  period: { end: string; now: string }
 ): { key: string; value: number }[] {
+  const runningUntil =
+    new Date(period.now).getTime() < new Date(period.end).getTime()
+      ? period.now
+      : period.end;
+  const runningUntilTime = new Date(runningUntil).getTime();
+
   const grouped = events.reduce<
     Record<string, { startTime: string; endTime: string }[]>
   >((acc, event) => {
     if (!event.workCenterId) return acc;
+    if (
+      event.endTime === null &&
+      new Date(event.startTime).getTime() >= runningUntilTime
+    ) {
+      return acc;
+    }
 
     if (!acc[event.workCenterId]) {
       acc[event.workCenterId] = [];
@@ -395,7 +410,7 @@ export function getWorkCenterUtilization(
 
     acc[event.workCenterId].push({
       startTime: event.startTime,
-      endTime: event.endTime === null ? now : event.endTime
+      endTime: event.endTime === null ? runningUntil : event.endTime
     });
     return acc;
   }, {});
