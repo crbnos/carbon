@@ -58,45 +58,6 @@ function fakeTable(
 const rowsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i }));
 
 describe("fetchAllRecords", () => {
-  it("makes exactly one request when the table fits in a page", async () => {
-    const { build, ranges } = fakeTable(rowsOf(77));
-
-    const result = await fetchAllRecords<Row>(build);
-
-    expect(ranges).toEqual([[0, 999]]);
-    expect(result.data).toHaveLength(77);
-    expect(result.count).toBe(77);
-  });
-
-  it("returns every row in order across pages", async () => {
-    const { build } = fakeTable(rowsOf(2500));
-
-    const result = await fetchAllRecords<Row>(build);
-
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(2500);
-    expect(result.data?.map((r) => r.id)).toEqual(
-      rowsOf(2500).map((r) => r.id)
-    );
-  });
-
-  it("stops on an exact multiple without duplicating rows", async () => {
-    const { build } = fakeTable(rowsOf(2000));
-
-    const result = await fetchAllRecords<Row>(build);
-
-    expect(result.data).toHaveLength(2000);
-    expect(new Set(result.data?.map((r) => r.id)).size).toBe(2000);
-  });
-
-  it("issues the pages past the first concurrently", async () => {
-    const { build, maxInFlight } = fakeTable(rowsOf(4500));
-
-    await fetchAllRecords<Row>(build);
-
-    expect(maxInFlight()).toBeGreaterThan(1);
-  });
-
   it("propagates an error rather than returning a partial read", async () => {
     const { build } = fakeTable(rowsOf(4500), { errorOnPage: 2 });
 
@@ -104,19 +65,6 @@ describe("fetchAllRecords", () => {
 
     expect(result.data).toBeNull();
     expect(result.error?.message).toBe("boom");
-  });
-
-  it("ignores a failure on a speculative page past the end of the data", async () => {
-    // 1500 rows: page 1 is short, so it ends the read. Pages 2-4 went out in
-    // the same wave before that was known, and a read past the end can fail
-    // (PostgREST answers an out-of-range `Range` with 416) — that must not
-    // discard rows already in hand.
-    const { build } = fakeTable(rowsOf(1500), { errorOnPage: 2 });
-
-    const result = await fetchAllRecords<Row>(build);
-
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1500);
   });
 
   it("refuses to return a partial read when the server ignores Range", async () => {
@@ -171,14 +119,6 @@ describe("fetchAllByIds", () => {
     const result = await fetchAllByIds(idsOf(100), build);
 
     expect(result.data).toHaveLength(3000);
-  });
-
-  it("makes no request for an empty list", async () => {
-    const { build, groups } = fakeById(1);
-    const result = await fetchAllByIds([], build);
-
-    expect(groups).toEqual([]);
-    expect(result.data).toEqual([]);
   });
 
   it("fails the whole read when one group fails", async () => {

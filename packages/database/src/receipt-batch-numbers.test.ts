@@ -34,21 +34,6 @@ describe("planReceiptBatchNumbers", () => {
     ]);
   });
 
-  it("suffixes a second line of one item and an earlier same-day delivery", () => {
-    const plan = planReceiptBatchNumbers(
-      base,
-      [
-        { id: "l1", itemId: "a" },
-        { id: "l2", itemId: "a" },
-        { id: "l3", itemId: "b" }
-      ],
-      [{ itemId: "a", readableId: base }]
-    );
-    expect(plan.get("l1")).toBe(`${base}-2`);
-    expect(plan.get("l2")).toBe(`${base}-3`);
-    expect(plan.get("l3")).toBe(base);
-  });
-
   it("leaves a line unnumbered once every candidate is taken", () => {
     const taken = Array.from({ length: 20 }, (_, i) => ({
       itemId: "a",

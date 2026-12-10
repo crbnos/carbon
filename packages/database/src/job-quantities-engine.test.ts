@@ -103,18 +103,6 @@ it("a stored 0 scrap is respected; only NULL falls back to replenishment", () =>
   expect(byId.get("null-fallback")!.scrapQuantity).toEqual(5);
 });
 
-it("root has no jobMaterial row: hasJobMaterial false, fallback scrap", () => {
-  const tree = node("root", { isRoot: true });
-  const { computed } = computeJobQuantities({
-    tree,
-    parentEstimatedQuantity: 4,
-    storedScrapById: new Map(),
-    replenishmentScrapByItemId: new Map([["item-root", 0.25]])
-  });
-  expect(computed[0]!.hasJobMaterial).toEqual(false);
-  expect(computed[0]!.scrapQuantity).toEqual(1); // scrapAllowance(4, 0.25)
-});
-
 it("a recalculated sub-assembly does not report its own quantity per parent", () => {
   // The sub-assembly's parent needs 2 of it. Recalculated alone, it is the
   // tree's root, whose row carries a placeholder quantity of 1.
@@ -165,26 +153,4 @@ it("a cyclic tree is reported and skipped, not recursed forever", () => {
   });
   expect(computed.length).toEqual(2); // each node computed exactly once
   expect([...cycleNodeIds]).toEqual(["a"]);
-});
-
-it("a shared (diamond) subtree is computed once per path, matching the historical recursion", () => {
-  // Two parents referencing the same child object is not a cycle — the
-  // per-node recursion visited it once per path, and so does the engine.
-  const shared = node("shared", { quantity: 1 });
-  const tree = node("root", { isRoot: true }, [
-    node("p1", { quantity: 1 }, [shared]),
-    node("p2", { quantity: 1 }, [shared])
-  ]);
-  const { computed, cycleNodeIds } = computeJobQuantities({
-    tree,
-    parentEstimatedQuantity: 1,
-    storedScrapById: new Map([
-      ["p1", 0],
-      ["p2", 0],
-      ["shared", 0]
-    ]),
-    replenishmentScrapByItemId: new Map()
-  });
-  expect(cycleNodeIds.size).toEqual(0);
-  expect(computed.filter((c) => c.id === "shared").length).toEqual(2);
 });

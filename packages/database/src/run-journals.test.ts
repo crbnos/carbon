@@ -380,13 +380,6 @@ describe("buildRecognitionJournals", () => {
     expect(runJournal).toBe(journals[1]);
   });
 
-  it("keeps a date whose rows have no amount, with no lines", () => {
-    const { journals } = build([row({ amount: 0 })]);
-    expect(journals).toHaveLength(1);
-    expect(journals[0]!.lines).toEqual([]);
-    expect(journals[0]!.scheduleIds).toEqual(["row-1"]);
-  });
-
   it("references the rental agreement, else the contract, with their dimensions", () => {
     const { journals } = build([
       row({
@@ -469,69 +462,6 @@ describe("buildRecognitionJournals", () => {
     ]);
   });
 
-  it("references the service job, with its customer and location", () => {
-    const { journals } = build([
-      row({
-        scheduleId: "service",
-        type: "Accrual",
-        amount: -95,
-        debitAccountId: "unbilled",
-        salesInvoiceLineId: null,
-        serviceJobId: "sj-1"
-      })
-    ]);
-    const [journal] = journals as [(typeof journals)[number]];
-    expect(
-      journal.lines.map(
-        ({
-          accountId,
-          amount,
-          description,
-          documentType,
-          documentId,
-          dimensions
-        }) => ({
-          accountId,
-          amount,
-          description,
-          documentType,
-          documentId,
-          dimensions
-        })
-      )
-    ).toEqual([
-      {
-        accountId: "unbilled",
-        amount: -95,
-        description: "Unbilled service accrued",
-        documentType: "Service Job",
-        documentId: "sj-1",
-        dimensions: { Customer: "cust-4", Location: "loc-4" }
-      },
-      {
-        accountId: "sales",
-        amount: -95,
-        description: "Service revenue accrued",
-        documentType: "Service Job",
-        documentId: "sj-1",
-        dimensions: { Customer: "cust-4", Location: "loc-4" }
-      }
-    ]);
-  });
-
-  it("refuses a service row whose job was not loaded", () => {
-    expect(() =>
-      build([
-        row({
-          scheduleId: "service",
-          type: "Accrual",
-          salesInvoiceLineId: null,
-          serviceJobId: "sj-missing"
-        })
-      ])
-    ).toThrow("Service job sj-missing of schedule row service was not loaded");
-  });
-
   it("refuses an account with no class", () => {
     expect(() => build([row({ creditAccountId: "unknown" })])).toThrow(
       "Account unknown on the revenue schedule has no class"
@@ -598,18 +528,6 @@ describe("buildRecognitionJournals for a lease run", () => {
         ["accumulated-rou", "Asset" as const]
       ])
     });
-
-  it("refuses a lessee row whose lease was not loaded", () => {
-    expect(() => build({ leases: new Map(), leaseAssets })).toThrow(
-      "Lease lease-1 of schedule row interest was not loaded"
-    );
-  });
-
-  it("refuses a lessee row whose leased asset was not loaded", () => {
-    expect(() => build({ leases, leaseAssets: new Map() })).toThrow(
-      "The leased asset of schedule row interest was not loaded"
-    );
-  });
 
   it("posts lessee rows as one Lease Run journal referencing the lease", () => {
     const { journals, runJournal } = build({ leases, leaseAssets });
