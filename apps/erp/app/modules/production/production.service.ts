@@ -183,7 +183,7 @@ import {
   planBatchCompletion
 } from "@carbon/utils/batch-time-split";
 import { HOUR_MS } from "@carbon/utils/date";
-import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
+import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import {
@@ -206,6 +206,7 @@ import {
   validateSubAssemblies
 } from "@carbon/viewer/assembly";
 import {
+  getDayOfWeek,
   parseDate,
   parseDateTime,
   toCalendarDateTime
@@ -283,6 +284,7 @@ import {
   type cameraSchema,
   type deadlineTypes,
   type DemandProjectionRow,
+  demandProjectionFormSpan,
   demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
@@ -31748,14 +31750,10 @@ export async function getJobCorrections(
 
 // --- Demand projections -------------------------------------------------------
 
-/** The weeks a demand forecast form shows, from this week on. */
-const DEMAND_PROJECTION_WEEKS = 52;
-
 /**
- * The weeks the demand forecast forms show, in date order: the new form
- * counts its weeks from the company's today, the edit form from the
- * location's, so both forms' weeks are here (one more when those weeks
- * differ). A week a write takes is one of these, and a delete clears them.
+ * The weeks the demand forecast forms show, in date order: the weeks of both
+ * forms (`demandProjectionFormSpan`). A week a write takes is one of these,
+ * and a delete clears them.
  */
 export async function demandProjectionFormWeeks(
   ctx: ServiceContext,
@@ -31770,15 +31768,16 @@ export async function demandProjectionFormWeeks(
     ),
     getPlanningWeekStartDay(ctx.asSystem.pg, ctx.company.id)
   ]);
-  const sameWeek =
-    startOfPlanningWeek(companyToday, weekStartDay).compare(
-      startOfPlanningWeek(locationToday, weekStartDay)
-    ) === 0;
+  const span = demandProjectionFormSpan(
+    companyToday,
+    locationToday,
+    weekStartDay
+  );
   return getOrCreatePeriods(
     ctx.asSystem.pg,
     ctx.company.id,
-    companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
-    DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1),
+    span.from,
+    span.weeks,
     weekStartDay
   );
 }
@@ -31871,6 +31870,56 @@ export async function planDemandProjections(
 }
 
 /**
+ * The refusal of a demand projection write whose weeks are no longer the
+ * company's, else null: the planning week start day changed between the read
+ * of the form weeks and the write. Call it after the write. The read waits
+ * for a change in flight (`setPlanningWeekStartDay` holds the settings row),
+ * so a change either committed before it, and the weeks are the old day's, or
+ * starts after it, and moves the rows written. A row the write left on an
+ * old-day week is deleted: no screen and no MRP run reads it.
+ */
+export async function refuseDemandProjectionsOnOldWeeks(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string },
+  weeks: { periodId: string; weekStart: string }[]
+): Promise<CarbonError | null> {
+  const db = ctx.asSystem.pg;
+  // A key share waits for the change's row lock, not for MRP's write of the
+  // row's other columns.
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", ctx.company.id)
+    .forKeyShare()
+    .executeTakeFirst();
+  // A week of the other start day's grid, as every read of weeks by date
+  // leaves it out (`otherPlanningWeekIsoDay`).
+  const otherDay = otherPlanningWeekIsoDay(
+    settings?.planningWeekStartDay ?? "Sunday"
+  );
+  const stale = weeks.filter(
+    (week) =>
+      (getDayOfWeek(parseDate(week.weekStart), "en-US") || 7) === otherDay
+  );
+  if (stale.length === 0) return null;
+  await db
+    .deleteFrom("demandProjection")
+    .where("companyId", "=", ctx.company.id)
+    .where("itemId", "=", input.itemId)
+    .where("locationId", "=", input.locationId)
+    .where(
+      "periodId",
+      "in",
+      stale.map((week) => week.periodId)
+    )
+    .execute();
+  return ctx.error(
+    "conflict",
+    "The planning week start day changed during the save. Reload the forecast and check its weeks."
+  );
+}
+
+/**
  * Delete an item's demand projections at a location in `formWeeks`, in one
  * DELETE; returns those weeks, each with a quantity of 0. The caller has
  * checked that the item and the location are the company's.
@@ -31894,15 +31943,18 @@ export async function clearDemandProjections(
         deleted.error
       );
     }
-    return {
-      itemId: input.itemId,
-      locationId: input.locationId,
-      weeks: formWeeks.map((week) => ({
-        weekStart: week.startDate,
-        periodId: week.id,
-        quantity: 0
-      }))
-    };
+    const weeks = formWeeks.map((week) => ({
+      weekStart: week.startDate,
+      periodId: week.id,
+      quantity: 0
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }
@@ -31926,15 +31978,18 @@ export async function writeDemandProjections(
         written.error
       );
     }
-    return {
-      itemId: input.itemId,
-      locationId: input.locationId,
-      weeks: rows.map((row) => ({
-        weekStart: row.weekStart,
-        periodId: row.periodId,
-        quantity: row.forecastQuantity
-      }))
-    };
+    const weeks = rows.map((row) => ({
+      weekStart: row.weekStart,
+      periodId: row.periodId,
+      quantity: row.forecastQuantity
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }

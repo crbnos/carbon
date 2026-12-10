@@ -1101,8 +1101,9 @@ const employeeOrNone = z.string().min(1).nullable();
  * ISO 8601 weeks). MRP's weekly periods, the planning grids, demand forecasts,
  * planning purchase orders and the delivery date check group dates by that
  * week. A change moves each demand projection, and each open or dismissed
- * planning action, to the new week that shares six of its seven days, and
- * runs MRP; `warning` says when that run failed (the change stays).
+ * planning action, to the new week that shares six of its seven days, moves
+ * each Firm planned order to the new week that holds its due date, and runs
+ * MRP; `warning` says when that run failed (the change stays).
  *
  * @mcp
  */

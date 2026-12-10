@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
   assemblyInstructionStepValidator,
+  demandProjectionFormSpan,
   demandProjectionRows,
   isBatchDissolvable,
   isBatchReleasable,
@@ -84,6 +86,41 @@ describe("assemblyInstructionStepValidator list options", () => {
         type: "Task"
       }).success
     ).toBe(true);
+  });
+});
+
+// The company's today and the location's can be a day apart: at a week
+// boundary they are then in two planning weeks, and which boundary that is
+// depends on the day the weeks start on.
+describe("demandProjectionFormSpan", () => {
+  // 2026-10-10 is a Saturday, 2026-10-11 a Sunday, 2026-10-12 a Monday.
+  const saturday = parseDate("2026-10-10");
+  const sunday = parseDate("2026-10-11");
+  const monday = parseDate("2026-10-12");
+
+  it.each([
+    ["Sunday", saturday, sunday, 53],
+    ["Sunday", sunday, monday, 52],
+    ["Monday", saturday, sunday, 52],
+    ["Monday", sunday, monday, 53]
+  ] as const)(
+    "on %s weeks, a company on %s and a location on %s show %i weeks",
+    (startDay, companyToday, locationToday, weeks) => {
+      expect(
+        demandProjectionFormSpan(companyToday, locationToday, startDay)
+      ).toEqual({ from: companyToday, weeks });
+    }
+  );
+
+  it("starts at the location's today when the location is a day behind", () => {
+    expect(demandProjectionFormSpan(monday, sunday, "Monday")).toEqual({
+      from: sunday,
+      weeks: 53
+    });
+  });
+
+  it("shows 52 weeks when both are on the same day", () => {
+    expect(demandProjectionFormSpan(sunday, sunday, "Monday").weeks).toBe(52);
   });
 });
 

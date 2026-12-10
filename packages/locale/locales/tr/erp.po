@@ -23884,6 +23884,9 @@ msgstr "Planlama Haftası"
 msgid "Planning week start updated"
 msgstr "Planlama haftası başlangıcı güncellendi"
 
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Planlama haftası başlangıcı güncellendi, ancak MRP çalıştırılmadı. Bir planlama sayfasında Yeniden Hesapla'yı seçin."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Önerilen yenileme miktarı üzerinde planlamanın alt sınırı; bir tedarikçinin MOQ'sından farklı olan, tedarikçi parçası kaydında bulunan."
 

@@ -23884,6 +23884,9 @@ msgstr "計画週"
 msgid "Planning week start updated"
 msgstr "計画週の開始曜日を更新しました"
 
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "計画週の開始曜日を更新しました。ただし MRP は実行されていません。計画ページで再計算してください。"
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "計画の発注提案数量の下限。仕入先部品レコードにある仕入先のMOQとは別。"
 

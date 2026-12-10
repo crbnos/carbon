@@ -23884,6 +23884,9 @@ msgstr "계획 주"
 msgid "Planning week start updated"
 msgstr "계획 주 시작 요일을 업데이트했습니다"
 
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "계획 주 시작 요일을 업데이트했지만 MRP는 실행되지 않았습니다. 계획 페이지에서 재계산하세요."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "계획에서 제안하는 보충 수량의 하한선으로, 공급업체-부품 레코드에 있는 공급업체의 MOQ와는 별개입니다."
 

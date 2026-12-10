@@ -361,6 +361,101 @@ test("a change of the planning week start drops the company's actuals on the old
   expect(await count(otherCompany)).toEqual([2, 2]);
 });
 
+// MRP never rewrites a Firm order, so the change sets its week: the new week
+// that holds its due date, which is not always the week a day later.
+test("a change of the planning week start moves each Firm planned order to the week that holds its due date", async ({
+  company,
+  otherCompany
+}) => {
+  // 2296-08-02 is a Sunday.
+  const [, week] = await seedPlanningWeeks(company, 2, "2296-08-02");
+  const onSunday = await seedPlannedOrder(company, {
+    key: "firm-sunday",
+    week: week!,
+    status: "Firm",
+    dueDate: "2296-08-09"
+  });
+  const midweek = await seedPlannedOrder(company, {
+    key: "firm-midweek",
+    week: week!,
+    status: "Firm",
+    dueDate: "2296-08-13"
+  });
+  const planned = await seedPlannedOrder(company, {
+    key: "planned",
+    week: week!
+  });
+  const others = await seedPlannedOrder(otherCompany, {
+    key: "firm-other",
+    week: week!,
+    status: "Firm",
+    dueDate: "2296-08-09"
+  });
+  const weekOf = async (f: Company, plannedOrderId: string) =>
+    String(
+      (
+        await f.db
+          .selectFrom("plannedOrder as row")
+          .innerJoin("period as p", "p.id", "row.periodId")
+          .select("p.startDate")
+          .where("row.id", "=", plannedOrderId)
+          .where("row.companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow()
+      ).startDate
+    );
+
+  await setStartDay(company, "Monday");
+
+  // Sunday the 9th is the last day of the Monday week before.
+  expect(await weekOf(company, onSunday)).toBe("2296-08-03");
+  expect(await weekOf(company, midweek)).toBe("2296-08-10");
+  // MRP rewrites a Planned order on its run; another company's stay.
+  expect(await weekOf(company, planned)).toBe("2296-08-09");
+  expect(await weekOf(otherCompany, others)).toBe("2296-08-09");
+
+  await setStartDay(company, "Sunday");
+
+  expect(await weekOf(company, onSunday)).toBe("2296-08-09");
+  expect(await weekOf(company, midweek)).toBe("2296-08-09");
+});
+
+// The settings row lock orders two changes: the second reads the first's day.
+test("two changes of the planning week start at once move each forecast once", async ({
+  company,
+  connect
+}) => {
+  // 2296-09-06 is a Sunday.
+  const weeks = await seedPlanningWeeks(company, 1, "2296-09-06");
+  await forecast(
+    company,
+    weeks.map((week) => week.id)
+  );
+  const person = await connect();
+  const secondPid = await backendPid(company.db);
+  const personPid = await backendPid(person);
+  let done = false;
+  let second: Promise<boolean | null> = Promise.resolve(null);
+
+  await person.transaction().execute(async (trx) => {
+    await setPlanningWeekStartDay(trx, {
+      companyId: company.companyId,
+      userId: USER,
+      startDay: "Monday"
+    });
+    second = setStartDay(company, "Monday").finally(() => {
+      done = true;
+    });
+    await waitUntilBlocked(await connect(), personPid, secondPid, () => done);
+    expect(done).toBe(false);
+  });
+
+  // It is already Monday when the second change reads the day.
+  expect(await second).toBe(false);
+  expect(
+    (await forecastWeeks(company)).filter(([week]) => week! >= "2296-09-01")
+  ).toEqual([["2296-09-07", 10]]);
+});
+
 test("the planning weeks of a company on Monday weeks start on Monday", async ({
   company,
   otherCompany

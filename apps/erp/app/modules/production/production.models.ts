@@ -2,11 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
 import * as lifecycle from "@carbon/database/lifecycle";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { groupBy } from "@carbon/utils/object";
-import { getDayOfWeek, parseDate } from "@internationalized/date";
+import {
+  type CalendarDate,
+  getDayOfWeek,
+  parseDate
+} from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -1526,6 +1531,31 @@ export type DemandProjectionRow = {
   createdBy: string;
   updatedBy: string;
 };
+
+/** The weeks a demand forecast form shows, from this week on. */
+const DEMAND_PROJECTION_WEEKS = 52;
+
+/**
+ * The first day and the number of the weeks the demand forecast forms show.
+ * The new form counts its weeks from the company's today, the edit form from
+ * the location's: the weeks start at the earlier of the two, with one week
+ * more when the two days are in different planning weeks.
+ */
+export function demandProjectionFormSpan(
+  companyToday: CalendarDate,
+  locationToday: CalendarDate,
+  weekStartDay: WeekStartDay
+): { from: CalendarDate; weeks: number } {
+  const sameWeek =
+    startOfPlanningWeek(companyToday, weekStartDay).compare(
+      startOfPlanningWeek(locationToday, weekStartDay)
+    ) === 0;
+  return {
+    from:
+      companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
+    weeks: DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
+  };
+}
 
 /**
  * The demand projection rows for the weeks sent, each week named by its start

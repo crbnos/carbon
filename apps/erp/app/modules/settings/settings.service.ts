@@ -4213,9 +4213,11 @@ export async function saveCompanySettingsIn(
 
 /**
  * Sets the day the company's planning weeks start on, and moves what the
- * company keeps on its weeks onto the new ones: its demand projections and its
- * open and dismissed planning actions. Each moves to the new week that shares
- * six of its seven days: a day later for Monday, a day earlier for Sunday.
+ * company keeps on its weeks onto the new ones: its demand projections, its
+ * open and dismissed planning actions and its Firm planned orders. A
+ * projection or an action moves to the new week that shares six of its seven
+ * days: a day later for Monday, a day earlier for Sunday. A Firm planned
+ * order moves to the new week that holds its due date.
  * Without the move the entered forecast would sit on weeks the planning
  * screens and MRP no longer read, and MRP would read every action of an old
  * week as one of the present week, so a dismissal or an assignee would pass to
@@ -4267,6 +4269,11 @@ export async function setPlanningWeekStartDay(
     LIMIT 1
   )`;
 
+  // The first day of the new week that holds a planned order's due date.
+  const dueWeekStart = sql`(po."dueDate" - (
+    (EXTRACT(ISODOW FROM po."dueDate")::int - ${planningWeekIsoDay(startDay)}::int + 7) % 7
+  ))`;
+
   for (const table of ["demandActual", "supplyActual"] as const) {
     await db
       .deleteFrom(table)
@@ -4311,6 +4318,21 @@ export async function setPlanningWeekStartDay(
         SELECT 1 FROM "period" t
         WHERE t."periodType" = 'Week'
           AND t."startDate" = p."startDate" + ${shift}::int
+      )
+  `.execute(db);
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT ${dueWeekStart}, ${dueWeekStart} + 6, 'Week'::"periodType"
+    FROM "plannedOrder" po
+    JOIN "period" p ON p."id" = po."periodId"
+    WHERE po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = ${dueWeekStart}
       )
   `.execute(db);
 
@@ -4415,6 +4437,27 @@ export async function setPlanningWeekStartDay(
     WHERE p."id" = pa."periodId"
       AND pa."companyId" = ${companyId}
       AND pa."status" <> 'Actioned'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // A Firm order is the planner's: MRP never rewrites it, so its week is set
+  // here, to the new week that holds its due date (a Planned one MRP rewrites
+  // on its run, and a Converted one is history). The order was not edited, so
+  // its `updatedBy` and `updatedAt` stay.
+  await sql`
+    UPDATE "plannedOrder" po
+    SET "periodId" = (
+      SELECT t."id" FROM "period" t
+      WHERE t."periodType" = 'Week'
+        AND t."startDate" = ${dueWeekStart}
+      ORDER BY t."id"
+      LIMIT 1
+    )
+    FROM "period" p
+    WHERE p."id" = po."periodId"
+      AND po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
       AND p."periodType" = 'Week'
       AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
   `.execute(db);

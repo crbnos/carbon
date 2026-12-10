@@ -23884,6 +23884,9 @@ msgstr "计划周"
 msgid "Planning week start updated"
 msgstr "计划周起始日已更新"
 
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "计划周起始日已更新，但 MRP 未运行。请在计划页面上点击“重新计算”。"
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "计划对建议补货数量的下限；不同于供应商的最小订购量 (MOQ)，该值位于供应商-物料记录上。"
 

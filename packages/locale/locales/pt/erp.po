@@ -23884,6 +23884,9 @@ msgstr "Semana de planejamento"
 msgid "Planning week start updated"
 msgstr "Início da semana de planejamento atualizado"
 
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Início da semana de planejamento atualizado, mas o MRP não foi executado. Recalcule em uma página de planejamento."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Limite inferior de planejamento em uma quantidade de reabastecimento sugerida; distinto do MOQ de um fornecedor, que vive no registro de parte do fornecedor."
 

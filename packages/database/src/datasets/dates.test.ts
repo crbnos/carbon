@@ -4,7 +4,11 @@
 
 import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
-import { resolveLocalTimestamp, workdayBefore } from "./dates.ts";
+import {
+  resolveLocalTimestamp,
+  weekRangesFrom,
+  workdayBefore
+} from "./dates.ts";
 
 describe("workdayBefore", () => {
   // 2026-10-12 is a Monday.
@@ -34,5 +38,25 @@ describe("resolveLocalTimestamp", () => {
     expect(resolveLocalTimestamp("2026-10-09", "07:00:00", "UTC")).toBe(
       "2026-10-09T07:00:00.000Z"
     );
+  });
+});
+
+describe("weekRangesFrom", () => {
+  // 2026-10-11 is a Sunday: the first day of its Sunday week, the last of
+  // its Monday week.
+  const sunday = parseDate("2026-10-11");
+
+  it("starts the weeks on the anchor's Sunday by default", () => {
+    expect(weekRangesFrom(sunday, 2, "Sunday")).toEqual([
+      { startDate: "2026-10-11", endDate: "2026-10-17" },
+      { startDate: "2026-10-18", endDate: "2026-10-24" }
+    ]);
+  });
+
+  it("starts the weeks on the Monday of the anchor's week for a Monday company", () => {
+    expect(weekRangesFrom(sunday, 2, "Monday")).toEqual([
+      { startDate: "2026-10-05", endDate: "2026-10-11" },
+      { startDate: "2026-10-12", endDate: "2026-10-18" }
+    ]);
   });
 });

@@ -23884,6 +23884,9 @@ msgstr "योजना सप्ताह"
 msgid "Planning week start updated"
 msgstr "योजना सप्ताह की शुरुआत अपडेट की गई"
 
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "योजना सप्ताह की शुरुआत अपडेट की गई, लेकिन MRP नहीं चला। योजना पृष्ठ पर पुनः गणना करें।"
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "सुझाए गए पुनः भरण मात्रा पर योजना की निचली सीमा; एक आपूर्तिकर्ता के MOQ से अलग, जो आपूर्तिकर्ता-भाग रिकॉर्ड पर रहता है।"
 
