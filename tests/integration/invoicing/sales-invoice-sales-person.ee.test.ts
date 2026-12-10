@@ -20,7 +20,7 @@ import { persistIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
 import { loadIntegrationTopology } from "@packages/jobs/src/inngest/functions/integrations/topology";
-import { callersOf } from "@tests/helpers/callers";
+import { callersOf, clientRefusing } from "@tests/helpers/callers";
 import {
   type Company,
   seed,
@@ -42,6 +42,7 @@ import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   getSalesRepFieldSettings,
   setIntegrationSyncEnabled,
+  updateDimensionSync,
   updateSalesRepField
 } from "~/modules/settings/settings.server";
 import {
@@ -885,13 +886,15 @@ test("finance can choose only a revenue pick list of the connected Rillet organi
 });
 
 /** Holds the next GET /fields until `release` resolves; `entered` resolves
- *  when it arrives. Restores fetch when done. */
+ *  when it arrives. Later reads pass. Restores fetch when done. */
 function pauseFieldsRead() {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const stubbed = globalThis.fetch;
+  let paused = false;
   globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith("/fields")) {
+    if (!paused && String(input).endsWith("/fields")) {
+      paused = true;
       entered.resolve();
       await release.promise;
     }
@@ -1249,4 +1252,188 @@ test("only lines that send a merchandise item decide the rep: a $0 line with no 
     errorCode: "SALES_REP_FIELD_UNRESOLVED"
   });
   expect(rillet.mutations).toHaveLength(writes);
+});
+
+/** The Rillet integration's stored settings. */
+async function storedSettings(f: Company) {
+  const row = await f.db
+    .selectFrom("companyIntegration")
+    .select("metadata")
+    .where("id", "=", "rillet")
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  return (row.metadata as { settings: Record<string, unknown> }).settings;
+}
+
+/** A Dimensions save whose metadata write waits for `meanwhile`: it read the
+ *  settings before `meanwhile` ran, and writes after. */
+async function dimensionsSaveAround(
+  f: Company,
+  onUnmappedDimensionValue: "warn" | "drop",
+  meanwhile: () => Promise<void>
+) {
+  let ran = false;
+  const client = clientRefusing(async (request) => {
+    if (
+      !ran &&
+      request.path === "companyIntegration" &&
+      request.method === "POST"
+    ) {
+      ran = true;
+      await meanwhile();
+    }
+    return false;
+  });
+  unwrap(
+    await updateDimensionSync(callersOf(f, client).system(), {
+      integrationId: "rillet",
+      slots: [],
+      onUnmappedDimensionValue
+    })
+  );
+  expect(ran).toBe(true);
+}
+
+/** The delivered invoice, read back by its mapping's remote id. */
+async function readBack(
+  f: Company,
+  metadata: Awaited<ReturnType<typeof connectRillet>>,
+  invoiceId: string
+) {
+  const mapping = await f.db
+    .selectFrom("externalIntegrationMapping")
+    .select("externalId")
+    .where("companyId", "=", f.companyId)
+    .where("integration", "=", "rillet")
+    .where("entityType", "=", "invoice")
+    .where("entityId", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+  return provider(f, metadata).getInvoice(mapping.externalId!);
+}
+
+test("a Dimensions save racing finance's field choice keeps both, in either order, and the invoice carries the chosen IDs", async ({
+  company: f,
+  client
+}) => {
+  await setUp(f);
+  const avery = await person(f, "Avery", "Sandbox");
+  const invoiceId = await invoiceFromOrder(
+    f,
+    client,
+    await order(f, "race", avery)
+  );
+  await post(f, invoiceId, USER);
+  rillet.org("key-r").fields = ["1", "2"].map((n) => ({
+    id: `field-rep-${n}`,
+    name: `Sales Rep ${n}`,
+    settings: STANDALONE,
+    values: [
+      { id: `value-avery-${n}`, name: "Avery Sandbox", deactivated: false }
+    ]
+  }));
+  const metadata = await connectRillet(f, client, "key-r");
+  const finance = callersOf(f, client).system();
+
+  // Finance chooses while a Dimensions save is between its read and write.
+  await dimensionsSaveAround(f, "warn", async () => {
+    unwrap(
+      await updateSalesRepField(finance, {
+        integrationId: "rillet",
+        fieldId: "field-rep-1"
+      })
+    );
+    expect(
+      unwrap(await getSalesRepFieldSettings(finance, {})).selection?.fieldId
+    ).toBe("field-rep-1");
+  });
+  expect(await storedSettings(f)).toMatchObject({
+    postingSync: { dimensionSlots: [], onUnmappedDimensionValue: "warn" },
+    salesRepField: { fieldId: "field-rep-1" }
+  });
+
+  // A Dimensions save runs whole while finance's choice waits on Rillet.
+  const paused = pauseFieldsRead();
+  try {
+    const saving = updateSalesRepField(finance, {
+      integrationId: "rillet",
+      fieldId: "field-rep-2"
+    });
+    await paused.entered;
+    unwrap(
+      await updateDimensionSync(finance, {
+        integrationId: "rillet",
+        slots: [],
+        onUnmappedDimensionValue: "drop"
+      })
+    );
+    paused.release();
+    unwrap(await saving);
+  } finally {
+    paused.restore();
+  }
+  expect(await storedSettings(f)).toMatchObject({
+    postingSync: { dimensionSlots: [], onUnmappedDimensionValue: "drop" },
+    salesRepField: { fieldId: "field-rep-2" }
+  });
+
+  const sent = await deliver(f, client!, metadata, invoiceId);
+  expect(await operation(f, client!, sent)).toMatchObject({
+    status: "Completed"
+  });
+  expect(rillet.invoiceCreates("key-r")).toHaveLength(1);
+  expect(itemFields(await readBack(f, metadata, invoiceId))).toEqual([
+    [{ field_id: "field-rep-2", field_value_id: "value-avery-2" }]
+  ]);
+});
+
+test("a Dimensions save that read finance's choice before it was cleared does not bring it back", async ({
+  company: f,
+  client
+}) => {
+  await setUp(f);
+  const avery = await person(f, "Avery", "Sandbox");
+  const invoiceId = await invoiceFromOrder(
+    f,
+    client,
+    await order(f, "cleared-race", avery)
+  );
+  await post(f, invoiceId, USER);
+  rillet.org("key-x").fields = [
+    {
+      id: "field-rep",
+      name: "Sales Rep",
+      settings: STANDALONE,
+      values: [{ id: "value-avery", name: "Avery Sandbox", deactivated: false }]
+    }
+  ];
+  const metadata = await connectRillet(f, client, "key-x", {
+    fieldId: "field-rep",
+    fieldName: "Sales Rep"
+  });
+  const finance = callersOf(f, client).system();
+
+  await dimensionsSaveAround(f, "warn", async () => {
+    unwrap(
+      await updateSalesRepField(finance, {
+        integrationId: "rillet",
+        fieldId: null
+      })
+    );
+  });
+  const settings = await storedSettings(f);
+  expect(settings).toMatchObject({
+    postingSync: { onUnmappedDimensionValue: "warn" }
+  });
+  expect(settings).not.toHaveProperty("salesRepField");
+
+  // Opted out: the invoice goes without a rep and delivery reads no Fields.
+  const readsBefore = rillet.reads.length;
+  const sent = await deliver(f, client!, metadata, invoiceId);
+  expect(await operation(f, client!, sent)).toMatchObject({
+    status: "Completed"
+  });
+  expect(itemFields(await readBack(f, metadata, invoiceId))).toEqual([null]);
+  expect(
+    rillet.reads.slice(readsBefore).filter((r) => r.path === "/fields")
+  ).toEqual([]);
 });

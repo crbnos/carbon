@@ -30,3 +30,42 @@ COMMENT ON COLUMN "salesInvoiceLine"."salesPersonName" IS
   'The rep''s display name when captured; matched to the rep value in the accounting provider.';
 COMMENT ON COLUMN "salesInvoiceLine"."salesPersonCapturedAt" IS
   'When the rep was captured. NULL: never captured (a line from before capture existed).';
+
+-- Finance's Rillet sales rep Field (metadata.settings.salesRepField) changes
+-- only through its own writer, which sets carbon.sales_rep_field_write for its
+-- transaction. Every other write of the row sends the whole metadata it read
+-- earlier, so a save that raced finance's choice would drop it, or bring back
+-- one finance cleared: such a write keeps the stored choice instead. A backup
+-- load (app.backup_load) brings its own value.
+CREATE OR REPLACE FUNCTION keep_company_integration_sales_rep_field()
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE
+  v_stored jsonb := OLD.metadata::jsonb #> '{settings,salesRepField}';
+  v_metadata jsonb := NEW.metadata::jsonb;
+BEGIN
+  IF current_setting('carbon.sales_rep_field_write', true) = 'on'
+    OR current_setting('app.backup_load', true) = 'on'
+    OR jsonb_typeof(v_metadata) IS DISTINCT FROM 'object'
+    OR v_stored IS NOT DISTINCT FROM v_metadata #> '{settings,salesRepField}'
+  THEN
+    RETURN NEW;
+  END IF;
+  IF v_stored IS NULL THEN
+    v_metadata := v_metadata #- '{settings,salesRepField}';
+  ELSE
+    IF jsonb_typeof(v_metadata -> 'settings') IS DISTINCT FROM 'object' THEN
+      v_metadata := jsonb_set(v_metadata, '{settings}', '{}'::jsonb);
+    END IF;
+    v_metadata := jsonb_set(v_metadata, '{settings,salesRepField}', v_stored);
+  END IF;
+  NEW.metadata := v_metadata::json;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS "keep_company_integration_sales_rep_field" ON "companyIntegration";
+CREATE TRIGGER "keep_company_integration_sales_rep_field"
+  BEFORE UPDATE OF metadata ON "companyIntegration"
+  FOR EACH ROW
+  WHEN (NEW.id = 'rillet')
+  EXECUTE FUNCTION keep_company_integration_sales_rep_field();

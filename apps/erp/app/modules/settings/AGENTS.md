@@ -25,7 +25,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Marking an integration installed never overwrites its stored settings (`markIntegrationInstalled`).
 - Clearing an item group's planning owner deletes the row (`upsertItemPostingGroupResponsibility`).
 - Writing the missing journals needs Edit on settings and on journal entries (`writeMissingJournals`).
-- The Rillet sales rep field must apply to revenue as a single-value pick list in the current Rillet organization; clearing it opts the company out. The save writes only that key, under the row lock, and is refused if the connection changed since the Field was checked (`updateSalesRepField` → `saveSalesRepFieldSelection`).
+- The Rillet sales rep field must apply to revenue as a single-value pick list in the current Rillet organization; clearing it opts the company out. The save writes only that key, under the row lock, and is refused if the connection changed since the Field was checked (`updateSalesRepField` → `saveSalesRepFieldSelection`). Every other write of the row keeps the stored choice (trigger `keep_company_integration_sales_rep_field`).
 
 ## Where to start reading
 

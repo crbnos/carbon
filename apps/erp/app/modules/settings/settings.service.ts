@@ -4603,7 +4603,8 @@ export async function integrationSettings(
 /**
  * Set or clear `settings.salesRepField` of the company's Rillet integration,
  * and nothing else in its metadata, so a concurrent change to another setting
- * (sync on or off, posting sync) survives. Takes the integration's patch lock
+ * (sync on or off, posting sync) survives. It is the only writer of that key:
+ * a database trigger keeps the stored choice through every other write. Takes the integration's patch lock
  * and the row lock; a selection is saved only while the stored credentials
  * still name the connection finance chose the Field on.
  */
@@ -4630,6 +4631,11 @@ export async function saveSalesRepFieldSelection(
       .forUpdate()
       .executeTakeFirst();
     if (!locked) return "notFound";
+    // The one writer the row's keep_company_integration_sales_rep_field
+    // trigger lets change the choice; every other write keeps it.
+    await sql`SELECT set_config('carbon.sales_rep_field_write', 'on', true)`.execute(
+      trx
+    );
     if (selection) {
       const stored = rilletConnectionScope(
         (locked.metadata as { credentials?: unknown } | null)?.credentials
