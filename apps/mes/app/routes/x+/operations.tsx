@@ -26,6 +26,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import {
@@ -41,7 +42,12 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData } from "react-router";
 import type { ColumnFilter } from "#/components/Filter";
 import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
-import type { Column, DisplaySettings, Item } from "#/components/Kanban";
+import type {
+  Column,
+  DisplaySettings,
+  Item,
+  Progress
+} from "#/components/Kanban";
 import { Kanban } from "#/components/Kanban";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
@@ -837,13 +843,6 @@ interface Event {
   employeeId: string | null;
 }
 
-interface Progress {
-  totalDuration: number;
-  progress: number;
-  active: boolean;
-  employees?: Set<string>;
-}
-
 function useProgressByOperation(
   items: Item[],
   setItems: React.Dispatch<React.SetStateAction<Item[]>>,
@@ -900,10 +899,11 @@ function useProgressByOperation(
   const getProgress = useCallback(() => {
     const timeNow = now(getLocalTimeZone());
     const progress: Record<string, Progress> = {};
+    const itemsById = indexBy(items, (item) => item.id);
 
     Object.entries(productionEventsByOperation).forEach(
       ([operationId, events]) => {
-        const operation = items.find((item) => item.id === operationId);
+        const operation = itemsById.get(operationId);
         const totalDuration =
           (operation?.setupDuration ?? 0) +
           (operation?.laborDuration ?? 0) +

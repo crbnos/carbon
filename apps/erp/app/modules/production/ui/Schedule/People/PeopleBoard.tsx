@@ -2,39 +2,49 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ClientOnly, toast } from "@carbon/react";
-import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors
-} from "@dnd-kit/core";
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconButton,
+  toast
+} from "@carbon/react";
+import { formatTimeOfDay } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
-import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useLocale } from "@react-aria/i18n";
+import type { ReactNode } from "react";
+import { useMemo, useState } from "react";
+import {
+  LuArrowRightLeft,
+  LuClock,
+  LuEllipsis,
+  LuPlus,
+  LuUserMinus
+} from "react-icons/lu";
 import { useFetchers, useSubmit } from "react-router";
+import { EmployeeAvatar } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import {
-  ALWAYS_MEASURE_DROPPABLES,
-  POINTER_SENSOR_OPTIONS,
-  SORTABLE_KEYBOARD_SENSOR_OPTIONS
-} from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
-import { BoardContainer } from "../Kanban/components/ColumnCard";
-import { hasDraggableData } from "../Kanban/utils";
-import type { CardEditorContext, PeopleCardItem } from "./PeopleCard";
-import { PeopleCard } from "./PeopleCard";
-import type { CardHandlers } from "./PeopleColumn";
-import { PeopleColumn } from "./PeopleColumn";
+import { BoardSplit } from "./PeopleBoardLayout";
+import type {
+  CardEditorContext,
+  CardHandlers,
+  PeopleCardItem
+} from "./PeopleCard";
+import { cardId } from "./PeopleCard";
 import { PeopleHoursModal } from "./PeopleHoursModal";
+import { PeoplePicker } from "./PeoplePicker";
+import { PeoplePool } from "./PeoplePool";
 import type {
   PeopleAbsence,
   PeopleAssignment,
-  PeopleEmployee
+  PeopleEmployee,
+  PickerGroup
 } from "./peopleShared";
 import {
   assignmentHours,
@@ -42,9 +52,15 @@ import {
   dayOvertime,
   editorDayRows,
   ladderShiftHours,
+  formatHours,
+  groupByFit,
   ladderShiftTime,
-  UNASSIGNED
+  placedPeople,
+  UNASSIGNED,
+  useAbilityFit,
+  useFitLabels
 } from "./peopleShared";
+import { PeopleStation } from "./PeopleStation";
 
 export type {
   PeopleAbsence,
@@ -106,7 +122,9 @@ function usePendingMoves() {
       return (
         fetcher.formAction === path.to.priorityPeopleUpdate &&
         fetcher.formData != null &&
-        ["assign", "unassign"].includes(String(fetcher.formData.get("intent")))
+        ["assign", "unassign", "move"].includes(
+          String(fetcher.formData.get("intent"))
+        )
       );
     })
     .map((fetcher) => ({
@@ -145,24 +163,23 @@ const PeopleBoard = ({
   defaultShiftEnd
 }: PeopleBoardProps) => {
   const { t } = useLingui();
+  const { locale } = useLocale();
   const permissions = usePermissions();
   const submit = useSubmit();
   const isDisabled = !permissions.has({
     "production.resourcePlanning": "Edit"
   });
 
-  const [activeItem, setActiveItem] = useState<PeopleCardItem | null>(null);
+  // one picker open at a time: a station's people, a person's stations, or
+  // where to move an assigned card
+  const [picker, setPicker] = useState<
+    | { kind: "station"; id: string }
+    | { kind: "person"; key: string }
+    | { kind: "move"; key: string }
+    | null
+  >(null);
   const hoursEditor = useDrawerItem<PeopleCardItem>();
   const editorItem = hoursEditor.item;
-  // a completed drag still fires a click on the source card — swallow it
-  const recentDragRef = useRef(false);
-
-  const sensors = useSensors(
-    // under ~5px of travel is a tap (opens the editor), beyond it a drag
-    useSensor(PointerSensor, POINTER_SENSOR_OPTIONS),
-    useSensor(KeyboardSensor, SORTABLE_KEYBOARD_SENSOR_OPTIONS)
-  );
-
   const pendingMoves = usePendingMoves();
 
   const hoursLadder = { shiftHoursById, employeeShiftHours, defaultShiftHours };
@@ -194,6 +211,46 @@ const PeopleBoard = ({
             hours: null
           }
         ]);
+      } else if (move.intent === "assign") {
+        // a remainder adds its hours where the server will: onto the
+        // person's row at that station, else a new row
+        const added = Number(move.hours);
+        const rows = map.get(move.employeeId) ?? [];
+        const same = rows.find((row) => row.workCenterId === move.workCenterId);
+        map.set(
+          move.employeeId,
+          same
+            ? rows.map((row) =>
+                row === same && row.hours !== null
+                  ? { ...row, hours: Number(row.hours) + added }
+                  : row
+              )
+            : [
+                ...rows,
+                {
+                  id: `pending:${move.employeeId}:${move.workCenterId}`,
+                  workCenterId: move.workCenterId,
+                  employeeId: move.employeeId,
+                  shiftId: employeeShiftId[move.employeeId] ?? null,
+                  note: null,
+                  date,
+                  overtimeHours: 0,
+                  hours: added
+                }
+              ]
+        );
+      } else if (move.intent === "move") {
+        const rows = map.get(move.employeeId);
+        if (rows) {
+          map.set(
+            move.employeeId,
+            rows.map((row) =>
+              row.id === move.id
+                ? { ...row, workCenterId: move.workCenterId }
+                : row
+            )
+          );
+        }
       } else if (move.intent === "unassign") {
         // only the row being removed — a split person keeps their others
         const kept = (map.get(move.employeeId) ?? []).filter(
@@ -228,40 +285,11 @@ const PeopleBoard = ({
     return map;
   }, [absences]);
 
-  // qualification = has an ability row ∧ not expired
-  const qualifiedAbilitiesByEmployee = useMemo(() => {
-    const map = new Map<string, Set<string>>();
-    const today = date;
-    for (const row of employeeAbilities) {
-      // Expiring today = not qualified today, as in the scheduler and MES.
-      if (row.expiresAt && row.expiresAt.slice(0, 10) <= today) continue;
-      const set = map.get(row.employeeId) ?? new Set<string>();
-      set.add(row.abilityId);
-      map.set(row.employeeId, set);
-    }
-    return map;
-  }, [employeeAbilities, date]);
-
-  const requiredByWorkCenter = useMemo(() => {
-    const map = new Map<string, { abilityId: string; abilityName: string }[]>();
-    for (const row of requiredAbilities) {
-      const list = map.get(row.workCenterId) ?? [];
-      if (!list.some((a) => a.abilityId === row.abilityId)) {
-        list.push({ abilityId: row.abilityId, abilityName: row.abilityName });
-      }
-      map.set(row.workCenterId, list);
-    }
-    return map;
-  }, [requiredAbilities]);
-
-  const missingAbilitiesFor = (employeeId: string, workCenterId: string) => {
-    const required = requiredByWorkCenter.get(workCenterId) ?? [];
-    if (required.length === 0) return [];
-    const qualified = qualifiedAbilitiesByEmployee.get(employeeId);
-    return required
-      .filter((a) => !qualified?.has(a.abilityId))
-      .map((a) => a.abilityName);
-  };
+  const { missingAbilitiesFor, fitFor } = useAbilityFit({
+    requiredAbilities,
+    employeeAbilities,
+    onDate: date
+  });
 
   const itemsByColumn = useMemo(() => {
     const map = new Map<string, PeopleCardItem[]>();
@@ -397,8 +425,7 @@ const PeopleBoard = ({
     assignmentsByEmployee,
     elsewhereByEmployee,
     absenceByEmployee,
-    requiredByWorkCenter,
-    qualifiedAbilitiesByEmployee,
+    missingAbilitiesFor,
     shiftHoursById,
     employeeShiftHours,
     defaultShiftHours,
@@ -412,12 +439,15 @@ const PeopleBoard = ({
     employeeAbilityNames
   ]);
 
-  const submitIntent = (payload: Record<string, string>) => {
+  const submitIntent = (
+    payload: Record<string, string>,
+    fetcherKey = `people:${payload.employeeId ?? payload.id ?? "board"}`
+  ) => {
     submit(payload, {
       method: "post",
       action: path.to.priorityPeopleUpdate,
       navigate: false,
-      fetcherKey: `people:${payload.employeeId ?? payload.id ?? "board"}`
+      fetcherKey
     });
   };
 
@@ -427,79 +457,13 @@ const PeopleBoard = ({
   const shiftForEmployee = (employeeId: string) =>
     employeeShiftId[employeeId] ?? null;
 
-  function onDragStart(event: DragStartEvent) {
-    if (!hasDraggableData(event.active)) return;
-    const data = event.active.data.current;
-    if (data?.type === "item") {
-      recentDragRef.current = true;
-      setActiveItem(data.item as unknown as PeopleCardItem);
-    }
-  }
-
-  function onDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    setActiveItem(null);
-    // let this drag's trailing click pass before re-enabling tap-to-open
-    setTimeout(() => {
-      recentDragRef.current = false;
-    }, 0);
-    if (!over || isDisabled) return;
-    if (!hasDraggableData(active)) return;
-
-    const activeData = active.data.current;
-    if (activeData?.type !== "item") return;
-    const item = activeData.item as unknown as PeopleCardItem;
-
-    // Resolve the target column: a column id directly, or the column of the
-    // card we dropped on
-    let targetColumnId: string | null = null;
-    if (hasDraggableData(over)) {
-      const overData = over.data.current;
-      if (overData?.type === "column") {
-        targetColumnId = String(over.id);
-      } else if (overData?.type === "item") {
-        const overItem = overData.item as unknown as PeopleCardItem;
-        targetColumnId = overItem.assignment?.workCenterId ?? UNASSIGNED;
-      }
-    }
-    if (!targetColumnId) return;
-
-    const currentColumnId = item.assignment?.workCenterId ?? UNASSIGNED;
-    if (targetColumnId === currentColumnId) return;
-
-    if (targetColumnId === UNASSIGNED) {
-      if (item.assignment) {
-        submitIntent({
-          intent: "unassign",
-          id: item.assignment.id,
-          employeeId: item.employee.id
-        });
-      }
-      return;
-    }
-
-    if (item.assignment) {
-      // dropping an assigned card on another station always MOVES it —
-      // splitting is done on the card (hours chip) + the free-hours pool
-      submitIntent({
-        intent: "move",
-        id: item.assignment.id,
-        employeeId: item.employee.id,
-        workCenterId: targetColumnId
-      });
-      const employeeName = item.employee.name ?? "";
-      const targetName =
-        workCenters.find((wc) => wc.id === targetColumnId)?.name ?? "";
-      toast.success(t`Moved ${employeeName} to ${targetName}`);
-      return;
-    }
-
-    // pool card: fresh person = whole shift; remainder card = its free hours
+  // pool card: fresh person = whole shift; remainder card = its free hours
+  function assignFromPool(item: PeopleCardItem, workCenterId: string) {
     const assignShiftId = shiftForEmployee(item.employee.id);
     submitIntent({
       intent: "assign",
       employeeId: item.employee.id,
-      workCenterId: targetColumnId,
+      workCenterId,
       locationId,
       date,
       ...(assignShiftId ? { shiftId: assignShiftId } : {}),
@@ -507,11 +471,261 @@ const PeopleBoard = ({
     });
   }
 
+  const stationNameOf = (workCenterId: string) =>
+    workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
+
+  function moveAssignment(item: PeopleCardItem, workCenterId: string) {
+    if (!item.assignment) return;
+    submitIntent({
+      intent: "move",
+      id: item.assignment.id,
+      employeeId: item.employee.id,
+      workCenterId
+    });
+    const employee = item.employee.name ?? "";
+    const station = stationNameOf(workCenterId);
+    toast.success(t`Moved ${employee} to ${station}`);
+  }
+
+  // only this row — a split day keeps its other stations
+  function unassign(item: PeopleCardItem) {
+    if (!item.assignment) return;
+    // the confirmation, with Undo, comes from the answer
+    // (usePeopleBoardFeedback): it restores what the server removed
+    // keyed by the row: a second removal of the same person must not
+    // interrupt this one, whose answer carries its Undo
+    submitIntent(
+      {
+        intent: "unassign",
+        id: item.assignment.id,
+        employeeId: item.employee.id,
+        employeeName: item.employee.name ?? ""
+      },
+      `people-unassign:${item.assignment.id}`
+    );
+  }
+
+  // a person still to place opens "Assign to…"; anyone already placed (or
+  // absent) opens their day in the hours editor
+  const isPlaceable = (item: PeopleCardItem) =>
+    !item.assignment && !item.isAbsent && !item.bookedElsewhere;
   const cardHandlers: CardHandlers = {
     onOpen: (item: PeopleCardItem) => {
-      if (recentDragRef.current) return;
-      hoursEditor.open(item);
+      if (isPlaceable(item) && !isDisabled) {
+        setPicker({ kind: "person", key: cardId(item) });
+      } else {
+        hoursEditor.open(item);
+      }
     }
+  };
+
+  const poolItems = itemsByColumn.get(UNASSIGNED) ?? [];
+  const placed = useMemo(
+    () => placedPeople(itemsByColumn, UNASSIGNED),
+    [itemsByColumn]
+  );
+  const staffedHoursAt = (workCenterId: string) =>
+    (itemsByColumn.get(workCenterId) ?? []).reduce(
+      (sum, item) => sum + (item.displayHours ?? 0),
+      0
+    );
+
+  const fitLabels = useFitLabels();
+
+  // station -> people still free today, by shift start then name, so the
+  // shift you're staffing reads as a block
+  const peopleGroupsFor = (workCenterId: string): PickerGroup[] =>
+    groupByFit(
+      poolItems
+        .filter((item) => !item.isAbsent && !item.bookedElsewhere)
+        .map((item) => {
+          const freeHours =
+            item.freeHours != null ? formatHours(item.freeHours) : null;
+          return {
+            fit: fitFor(item.employee.id, workCenterId),
+            option: {
+              id: cardId(item),
+              label: item.employee.name ?? "",
+              keywords: item.abilities,
+              sortKey: `${item.dayStartTime ?? "99"} ${item.employee.name ?? ""}`,
+              leading: (
+                <EmployeeAvatar
+                  employeeId={item.employee.id}
+                  withName={false}
+                  size="xs"
+                />
+              ),
+              detail: item.abilities.join(" · ") || undefined,
+              aside:
+                freeHours != null
+                  ? t`${freeHours}h free`
+                  : item.dayStartTime
+                    ? formatTimeOfDay(item.dayStartTime, locale)
+                    : undefined
+            }
+          };
+        }),
+      fitLabels,
+      (a, b) => a.sortKey.localeCompare(b.sortKey)
+    );
+
+  // person -> stations, the biggest shortfall against required hours first
+  const stationGroupsFor = (
+    item: PeopleCardItem,
+    exclude: Set<string> = new Set()
+  ): PickerGroup[] =>
+    groupByFit(
+      workCenters
+        .filter((workCenter) => !exclude.has(workCenter.id))
+        .map((workCenter) => {
+          const required = requiredHoursByWorkCenter[workCenter.id] ?? 0;
+          const staffed = staffedHoursAt(workCenter.id);
+          const shortBy = formatHours(required - staffed);
+          const staffedHours = formatHours(staffed);
+          return {
+            fit: fitFor(item.employee.id, workCenter.id),
+            option: {
+              id: workCenter.id,
+              label: workCenter.name,
+              gap: required - staffed,
+              aside:
+                required > 0
+                  ? `${formatHours(staffed)} / ${formatHours(required)}h`
+                  : undefined,
+              detail:
+                required > staffed
+                  ? t`Short ${shortBy}h`
+                  : staffed > 0
+                    ? t`${staffedHours}h staffed`
+                    : t`Nobody yet`
+            }
+          };
+        }),
+      { ...fitLabels, open: t`Stations` },
+      (a, b) => b.gap - a.gap || a.label.localeCompare(b.label)
+    );
+
+  const closePicker = (open: boolean) => {
+    if (!open) setPicker(null);
+  };
+
+  const wrapPoolCard = (item: PeopleCardItem, card: ReactNode) => {
+    const key = cardId(item);
+    if (picker?.kind !== "person" || picker.key !== key) return card;
+    const employee = item.employee.name ?? "";
+    return (
+      <PeoplePicker
+        open
+        onOpenChange={closePicker}
+        anchor={card}
+        side="right"
+        placeholder={t`Assign ${employee} to…`}
+        groups={stationGroupsFor(item)}
+        onSelect={(workCenterId) => assignFromPool(item, workCenterId)}
+        footer={{
+          label: t`Edit hours or split the day…`,
+          onSelect: () => hoursEditor.open(item)
+        }}
+      />
+    );
+  };
+
+  // assigned card: ⋯ → Move to… (the station picker), Edit hours, Unassign
+  const cardActionsFor = (item: PeopleCardItem) => {
+    if (isDisabled || !item.assignment) return null;
+    const key = cardId(item);
+    const name = item.employee.name ?? "";
+    const trigger = (
+      <IconButton
+        aria-label={t`Actions for ${name}`}
+        variant="ghost"
+        size="sm"
+        icon={<LuEllipsis />}
+        // hover-revealed for mouse; always shown where there is no hover
+        className="text-muted-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 data-[state=open]:opacity-100"
+      />
+    );
+    const menu = (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          // the Move picker anchors here; keep focus from bouncing back
+          onCloseAutoFocus={(e) => e.preventDefault()}
+        >
+          <DropdownMenuItem onSelect={() => setPicker({ kind: "move", key })}>
+            <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+            {t`Move to…`}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => hoursEditor.open(item)}>
+            <DropdownMenuIcon icon={<LuClock />} />
+            {t`Edit hours…`}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem destructive onSelect={() => unassign(item)}>
+            <DropdownMenuIcon icon={<LuUserMinus />} />
+            {t`Unassign`}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    return menu;
+  };
+
+  const wrapStationCard = (item: PeopleCardItem, card: ReactNode) => {
+    if (picker?.kind !== "move" || picker.key !== cardId(item)) return card;
+    const employee = item.employee.name ?? "";
+    return (
+      <PeoplePicker
+        open
+        onOpenChange={closePicker}
+        anchor={card}
+        placeholder={t`Move ${employee} to…`}
+        // their own stations aren't a move
+        groups={stationGroupsFor(
+          item,
+          new Set(item.dayRows.map((row) => row.workCenterId))
+        )}
+        onSelect={(workCenterId) => moveAssignment(item, workCenterId)}
+      />
+    );
+  };
+
+  const assignSlotFor = (workCenterId: string, isEmpty: boolean) => {
+    if (isDisabled) return null;
+    const isOpen = picker?.kind === "station" && picker.id === workCenterId;
+    const trigger = (
+      <Button
+        variant="ghost"
+        size="sm"
+        leftIcon={<LuPlus />}
+        className={
+          isEmpty
+            ? "h-auto min-h-11 w-full flex-1 justify-center border border-dashed text-muted-foreground"
+            : "w-full justify-start text-muted-foreground"
+        }
+        onClick={() =>
+          setPicker(isOpen ? null : { kind: "station", id: workCenterId })
+        }
+      >
+        {t`Assign`}
+      </Button>
+    );
+    if (!isOpen) return trigger;
+    return (
+      <PeoplePicker
+        open
+        onOpenChange={closePicker}
+        anchor={trigger}
+        placeholder={t`Search people or skills`}
+        groups={peopleGroupsFor(workCenterId)}
+        closeOnSelect={false}
+        onSelect={(key) => {
+          const item = poolItems.find((candidate) => cardId(candidate) === key);
+          if (item) assignFromPool(item, workCenterId);
+        }}
+      />
+    );
   };
 
   const editor: CardEditorContext = {
@@ -537,62 +751,37 @@ const PeopleBoard = ({
     : [];
 
   return (
-    <DndContext
-      sensors={sensors}
-      // the Unassigned column is position: sticky, so droppable rects must be
-      // re-measured while dragging (cached rects drift when the board scrolls)
-      measuring={ALWAYS_MEASURE_DROPPABLES}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragCancel={() => {
-        setActiveItem(null);
-        setTimeout(() => {
-          recentDragRef.current = false;
-        }, 0);
-      }}
-    >
-      <BoardContainer>
-        <PeopleColumn
-          id={UNASSIGNED}
-          title={t`Unassigned`}
-          items={itemsByColumn.get(UNASSIGNED) ?? []}
-          isDisabled={isDisabled}
-          sticky
-          editor={editor}
-          cardHandlers={cardHandlers}
-        />
+    <>
+      <BoardSplit
+        placed={placed}
+        roster={
+          <PeoplePool
+            items={itemsByColumn.get(UNASSIGNED) ?? []}
+            isDisabled={isDisabled}
+            editor={editor}
+            cardHandlers={cardHandlers}
+            wrapCard={wrapPoolCard}
+          />
+        }
+      >
         {workCenters.map((workCenter) => (
-          <PeopleColumn
+          <PeopleStation
             key={workCenter.id}
-            id={workCenter.id}
-            title={workCenter.name}
+            name={workCenter.name}
             requiredHours={requiredHoursByWorkCenter[workCenter.id] ?? 0}
             items={itemsByColumn.get(workCenter.id) ?? []}
             isDisabled={isDisabled}
             editor={editor}
             cardHandlers={cardHandlers}
+            cardActions={cardActionsFor}
+            wrapCard={wrapStationCard}
+            assignSlot={assignSlotFor(
+              workCenter.id,
+              (itemsByColumn.get(workCenter.id) ?? []).length === 0
+            )}
           />
         ))}
-      </BoardContainer>
-
-      <ClientOnly fallback={null}>
-        {() =>
-          createPortal(
-            <DragOverlay>
-              {activeItem && (
-                <PeopleCard
-                  item={activeItem}
-                  editor={editor}
-                  isOverlay
-                  isDisabled
-                  {...cardHandlers}
-                />
-              )}
-            </DragOverlay>,
-            document.body
-          )
-        }
-      </ClientOnly>
+      </BoardSplit>
 
       {editorItem && (
         <PeopleHoursModal
@@ -640,7 +829,7 @@ const PeopleBoard = ({
           absenceId={editorItem.absenceId}
         />
       )}
-    </DndContext>
+    </>
   );
 };
 

@@ -4,11 +4,13 @@
 
 import type { Database } from "@carbon/database";
 import {
+  RatelimitError,
   resolvePostingSyncSettings,
   resolveSyncConfig
 } from "@carbon/ee/accounting";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { RetryAfterError } from "inngest";
 import { describe, expect, it } from "vitest";
 import {
   getAdvancedPullCursor,
@@ -34,8 +36,36 @@ import {
   planJournalPostingOperation,
   SWEEP_LOOKBACK_DAYS,
   shouldEnqueueMissingDocument,
+  toInngestRetry,
   toIsoDateString
 } from "./accounting-sync-operations";
+
+// ── Rate limits ─────────────────────────────────────────────────────────────
+
+describe("toInngestRetry", () => {
+  const rateLimit = (retryAfterSeconds: number) =>
+    new RatelimitError("Rate limit exceeded", { retryAfterSeconds });
+
+  it("asks Inngest to wait the provider's Retry-After", () => {
+    const limited = rateLimit(60);
+    const retry = toInngestRetry(limited);
+
+    expect(retry).toBeInstanceOf(RetryAfterError);
+    // Inngest keeps the wait in whole seconds.
+    expect((retry as RetryAfterError).retryAfter).toBe("60");
+    expect((retry as RetryAfterError).cause).toBe(limited);
+  });
+
+  it("waits at most five minutes, whatever the provider asks", () => {
+    const retry = toInngestRetry(rateLimit(86_400)) as RetryAfterError;
+    expect(retry.retryAfter).toBe("300");
+  });
+
+  it("passes any other error through unchanged", () => {
+    const error = new Error("Account code is not valid");
+    expect(toInngestRetry(error)).toBe(error);
+  });
+});
 
 // ── Journal posting transition detection ────────────────────────────────────
 // The event-system envelope carries the FULL old and new rows for UPDATEs

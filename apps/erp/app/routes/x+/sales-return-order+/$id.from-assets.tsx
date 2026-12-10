@@ -48,6 +48,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const assets = await api.service.getCustomerAssets({
     search,
     customerId,
+    // A rented unit is the company's own: it comes back on the rental agreement.
+    assetType: "Sale",
     limit:
       Number.isFinite(limitParam) && limitParam > 0
         ? Math.min(limitParam, 100)

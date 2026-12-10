@@ -862,6 +862,7 @@ function PlanLineBody({
   });
 
   const isNew = row.id === null;
+  const unit = unitOfMeasureCode;
   const title =
     row.type === "material"
       ? isNew
@@ -921,7 +922,7 @@ function PlanLineBody({
               />
               <NumberField
                 name="quantity"
-                label={t`Quantity`}
+                label={unit ? t`Quantity (${unit})` : t`Quantity`}
                 minValue={0}
                 formatOptions={INPUT_FORMAT.quantity}
                 step={INPUT_STEP.quantity}

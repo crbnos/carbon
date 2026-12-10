@@ -19,6 +19,7 @@ import {
   getJob,
   getJobFiles,
   getJobMakeMethod,
+  getMethodVersion,
   getJobMaterialsByOperationId,
   getJobMethodBomIdMap,
   getJobOperationBatch,
@@ -111,6 +112,14 @@ export const handle: Handle = {
         const itemIds: string[] = data?.materialItemIds ?? [];
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
+    },
+    {
+      // A replacement the water spider brings clears the material's marker.
+      table: "materialRequest",
+      filter: ({ data, params }) =>
+        data?.batch || !data?.job?.id
+          ? undefined
+          : `jobOperationId=eq.${params.operationId}`
     },
     operationMaintenanceRealtime
   ]
@@ -226,6 +235,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     kanban,
     bomIdMap,
     companySettings,
@@ -266,6 +276,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ),
     unitsPromise,
     makeMethodPromise,
+    makeMethodPromise?.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ) ?? null,
     getKanbanByJobId(serviceRole, jobId),
     getJobMethodBomIdMap(serviceRole, jobId),
     getCompanySettings(serviceRole, companyId),
@@ -496,6 +509,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ...new Set((materialItems.data ?? []).map((row) => row.itemId))
     ],
     jobMakeMethod: jobMakeMethod?.data ?? null,
+    methodVersion,
     kanban: kanban.data,
     pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
       id,
@@ -568,6 +582,7 @@ export default function OperationRoute() {
     files,
     job,
     jobMakeMethod,
+    methodVersion,
     kanban,
     materials,
     operation,
@@ -602,6 +617,7 @@ export default function OperationRoute() {
       pickingLists={pickingLists}
       materials={materials}
       method={jobMakeMethod}
+      methodVersion={methodVersion}
       trackedEntities={trackedEntities}
       unitHolds={unitHolds}
       isFirstOperation={isFirstOperation}

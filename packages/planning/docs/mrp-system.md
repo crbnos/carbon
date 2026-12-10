@@ -29,7 +29,8 @@ cd tests && pnpm exec vitest list integration/planning
 - Plan-line demand nets its consumed PO line (`openProjectMaterialLines`).
 - A run throws when the consumption window cannot be read (`runMrp`).
 - The cron throws when `mrpRunTime` or `company` cannot be read (`mrpFunction`).
-- A failed re-plan never fails the change (`replanAfterChange`).
+- A failed re-plan never fails the change (`replanAfterChange`): a planned order firmed or edited, or an item's planning saved.
+- Switching planning from stock levels queues a run, never runs one in the request (`requestMrpRun`, `mrpRequestedFunction`).
 - The drawer cannot move a supplier-promised due date (`updatePlanningPurchaseOrderLine`).
 - An assignee must pass `isActiveCompanyEmployee` (`assignProductionPlanningActions`, `assignPurchasingPlanningActions`).
 
@@ -46,6 +47,7 @@ cd tests && pnpm exec vitest list integration/planning
 
 - Scope — every run is company-wide. The payload's `type` and `id` are only logged.
 - Projection and forecast — a planner enters `demandProjection`; MRP writes `demandForecast` and `consumedQuantity`. Reads net `forecastQuantity - consumedQuantity`.
+- Reorder-point items — Fixed Reorder Quantity and Maximum Quantity. They never plan a forecast (`planDemandForecast`). With the company's `planReorderPointItemsFromStock` on, their common segment plans from on-hand and open supply alone: no demand nets (`demandExcluded` in `explodeBom`, the `stock_only` CTE of the planning RPCs, `generatePlanningActions`). Their demand rows are still written, and their own planned orders still explode to children. An item that gets no planned order (built inline as Make to Order, superseded) still nets and explodes its demand. A project without project stock is demand in the common segment, so it is excluded too. Delivery date promising still counts the demand.
 - `supplyForecast` — the Order buttons write it; a run only deletes it.
 - Planned orders — `plannedOrder`: Make or Buy supply MRP suggests, in the common segment, for an item on the planning grid (`eligibleOf`). The week's Order / Make action sums them and names none; a change action on a held one carries `plannedOrderId`. An order placed converts them (`convertPlannedOrdersForActions`). A planned order is never frozen.
 - Fence and horizon — the time fence (`planningTimeFenceDays`) holds planned orders in the engine. The horizon (`planningHorizonDays`) only filters what the grids show. At both, 0 means none.

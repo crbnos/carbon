@@ -31,18 +31,30 @@ export type CameraStatus =
   | "busy"
   // No camera, or it went away (unplugged, privacy switch).
   | "unavailable"
+  // The camera opened but sends no picture, even at its default resolution.
+  | "unresponsive"
   // The page may not use a camera at all (not HTTPS, or a permissions policy).
   | "unsupported";
 
-const CONSTRAINTS: MediaStreamConstraints = {
-  audio: false,
-  // A tablet's rear camera where it has one; the best a webcam offers.
-  video: {
-    facingMode: { ideal: "environment" },
-    width: { ideal: 3840 },
-    height: { ideal: 2160 }
-  }
-};
+// Some webcams on Windows report a high resolution, then send no frames when
+// asked for it. 1080p is enough for an inspection photo, and when even that
+// stalls, the fallback asks for nothing, which every camera can serve.
+// Permission is already granted by the fallback, so it shows no second prompt.
+const ATTEMPTS: MediaStreamConstraints[] = [
+  {
+    audio: false,
+    // A tablet's rear camera where it has one.
+    video: {
+      facingMode: { ideal: "environment" },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
+    }
+  },
+  { audio: false, video: true }
+];
+
+// Counted from the stream opening, after any permission prompt has closed.
+const FRAME_TIMEOUT_MS = 4000;
 
 export function statusForError(error: unknown): CameraStatus {
   if (!(error instanceof DOMException)) return "unavailable";
@@ -63,7 +75,8 @@ export function statusForError(error: unknown): CameraStatus {
  * Plays the webcam in `video` and reports each status. Returns the function
  * that turns the camera off, safe to call at any point, even while the
  * browser is still asking for permission. `live` means a frame has arrived,
- * not only that the stream opened.
+ * not only that the stream opened; a stream that sends none is closed and
+ * opened again with no resolution asked, then reported `unresponsive`.
  */
 export function startCamera(
   video: HTMLVideoElement,
@@ -76,35 +89,52 @@ export function startCamera(
   }
 
   let stream: MediaStream | null = null;
+  let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   const report = (status: CameraStatus) => {
     if (!stopped) onStatus(status);
   };
+  const release = () => {
+    clearTimeout(frameTimer);
+    for (const track of stream?.getTracks() ?? []) track.stop();
+    stream = null;
+    video.srcObject = null;
+  };
+
+  const open = (attempt: number) => {
+    mediaDevices
+      .getUserMedia(ATTEMPTS[attempt])
+      .then((s) => {
+        stream = s;
+        // Stopped while the browser asked for permission.
+        if (stopped) return release();
+        for (const track of s.getVideoTracks()) {
+          track.addEventListener("ended", () => {
+            if (stream === s) report("unavailable");
+          });
+        }
+        const onFrame = () => {
+          clearTimeout(frameTimer);
+          report("live");
+        };
+        video.addEventListener("loadeddata", onFrame, { once: true });
+        frameTimer = setTimeout(() => {
+          video.removeEventListener("loadeddata", onFrame);
+          release();
+          if (attempt + 1 < ATTEMPTS.length) open(attempt + 1);
+          else report("unresponsive");
+        }, FRAME_TIMEOUT_MS);
+        video.srcObject = s;
+      })
+      .catch((error: unknown) => report(statusForError(error)));
+  };
 
   onStatus("starting");
-  mediaDevices
-    .getUserMedia(CONSTRAINTS)
-    .then((s) => {
-      stream = s;
-      // Stopped while the browser asked for permission.
-      if (stopped) {
-        for (const track of s.getTracks()) track.stop();
-        return;
-      }
-      for (const track of s.getVideoTracks()) {
-        track.addEventListener("ended", () => report("unavailable"));
-      }
-      video.addEventListener("loadeddata", () => report("live"), {
-        once: true
-      });
-      video.srcObject = s;
-    })
-    .catch((error: unknown) => report(statusForError(error)));
+  open(0);
 
   return () => {
     stopped = true;
-    for (const track of stream?.getTracks() ?? []) track.stop();
-    video.srcObject = null;
+    release();
   };
 }
 

@@ -48,7 +48,10 @@ export async function waitUntilBlocked(
  *  Returns the posts' results in order. */
 export async function raceBehindRowLock<T>(
   connect: Connect,
-  row: { table: "trackedEntity"; id: string },
+  row: {
+    table: "trackedEntity" | "materialRequest" | "jobOperation";
+    id: string;
+  },
   posts: Array<(db: Db) => Promise<T>>
 ): Promise<T[]> {
   const holder = await connect();

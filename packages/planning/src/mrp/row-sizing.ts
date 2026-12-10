@@ -128,7 +128,8 @@ export type DeriveChangeActionsInput = {
   /** all planning periods, chronological (for mapping a date to a period) */
   periods: { id: string; startDate: string }[];
   /**
-   * The reorder policy's terminal stock target (safety stock / reorder point).
+   * The reorder policy's terminal stock target (safety stock, reorder point,
+   * or for Maximum Quantity the maximum).
    * The floor is needed now, so it is claimed first: from on-hand, then the
    * earliest orders. An order holding part of it is never Cancelled, Decreased
    * or Deferred. The floor has no date of its own and never Expedites an order
@@ -640,6 +641,7 @@ function policyFloorFor(row: {
   reorderingPolicy: string;
   demandAccumulationSafetyStock: number;
   reorderPoint: number;
+  maximumInventoryQuantity: number;
   supersessionMode: string | null;
   minimumReserveQuantity: number;
 }): number {
@@ -650,8 +652,14 @@ function policyFloorFor(row: {
     case "Demand-Based Reorder":
       return Number(row.demandAccumulationSafetyStock) || 0;
     case "Fixed Reorder Quantity":
-    case "Maximum Quantity":
       return Number(row.reorderPoint) || 0;
+    // Maximum Quantity orders up to the maximum, so every order up to it is
+    // wanted: holding only the reorder point offered the rest for Cancel.
+    case "Maximum Quantity":
+      return Math.max(
+        Number(row.reorderPoint) || 0,
+        Number(row.maximumInventoryQuantity) || 0
+      );
     default:
       return 0;
   }
