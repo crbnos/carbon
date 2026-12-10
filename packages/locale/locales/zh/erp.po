@@ -13634,6 +13634,9 @@ msgstr "范围内的每个条目和对其所做的每项更改"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "您配置的系统中的每项范围内测试都通过了您的数据。"
 
+msgid "Every item"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name} 的所有工单都已完成。完成了吗？"
 
@@ -18057,6 +18060,9 @@ msgstr "留空以精确匹配"
 msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 msgstr "留空表示不设上限。超过该次数后，MES 仅提供报废或质量问题选项。"
 
+msgid "Leave empty to cover every item."
+msgstr ""
+
 msgid "Leave empty to pick a color from the name"
 msgstr "留空则根据名称自动选择颜色"
 
@@ -19467,6 +19473,9 @@ msgid "Method"
 msgstr "方法"
 
 msgid "Method change"
+msgstr ""
+
+msgid "Method Changes"
 msgstr ""
 
 msgid "Method Id"
@@ -27397,6 +27406,9 @@ msgstr "要求客户联系人填写电子邮件"
 
 msgid "Require an Email on Supplier Contacts"
 msgstr "要求供应商联系人填写电子邮件"
+
+msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
+msgstr ""
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "要求在变更请求改变项目计划前进行审批"

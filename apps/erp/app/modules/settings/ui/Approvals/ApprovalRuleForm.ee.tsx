@@ -29,7 +29,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Employee, Users } from "~/components/Form";
+import { Employee, Item, Users } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { path } from "~/utils/path";
 
@@ -65,6 +65,7 @@ const ApprovalRuleForm = ({
           : [],
         defaultApproverId: rule.defaultApproverId ?? undefined,
         lowerBoundAmount: rule.lowerBoundAmount ?? 0,
+        itemId: rule.itemId ?? undefined,
         escalationDays: rule.escalationDays ?? undefined
       }
     : {
@@ -123,6 +124,16 @@ const ApprovalRuleForm = ({
                     )}
                   />
                 )}
+
+              {effectiveDocumentType === "methodChangeRequest" && (
+                <Item
+                  name="itemId"
+                  label={t`Item`}
+                  type="Item"
+                  isOptional
+                  helperText={t`Leave empty to cover every item.`}
+                />
+              )}
 
               <Users
                 name="approverGroupIds"

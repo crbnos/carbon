@@ -84,12 +84,45 @@ export async function loader({ request }: LoaderFunctionArgs) {
     (r) => r.documentType === "projectChangeRequest"
   );
 
+  const methodRules = enrichedRules.filter(
+    (r) => r.documentType === "methodChangeRequest"
+  );
+  // A rule names its item by id; the card shows the item's readable id.
+  const itemIds = methodRules.flatMap((r) => (r.itemId ? [r.itemId] : []));
+  const items =
+    itemIds.length > 0
+      ? await client
+          .from("item")
+          .select("id, readableIdWithRevision")
+          .in("id", itemIds)
+          .eq("companyId", companyId)
+      : { data: [], error: null };
+  if (items.error) {
+    throw redirect(
+      path.to.settings,
+      await flash(request, error(items.error, "Failed to load approval rules"))
+    );
+  }
+  const itemLabels = new Map(
+    items.data.map((i) => [i.id, i.readableIdWithRevision])
+  );
+  const methodChangeRules = methodRules
+    .map((rule) => ({
+      ...rule,
+      itemReadableId: rule.itemId ? (itemLabels.get(rule.itemId) ?? null) : null
+    }))
+    // The fallback rule first, then items in readable id order.
+    .sort((a, b) =>
+      (a.itemReadableId ?? "").localeCompare(b.itemReadableId ?? "")
+    );
+
   return {
     poRules,
     qdRules,
     supplierRules,
     changeOrderRules,
-    changeRequestRules
+    changeRequestRules,
+    methodChangeRules
   };
 }
 
@@ -99,7 +132,8 @@ export default function ApprovalSettingsRoute() {
     qdRules,
     supplierRules,
     changeOrderRules,
-    changeRequestRules
+    changeRequestRules,
+    methodChangeRules
   } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "APPROVAL_RULES" });
 
@@ -115,6 +149,7 @@ export default function ApprovalSettingsRoute() {
         supplierRules={supplierRules}
         changeOrderRules={changeOrderRules}
         changeRequestRules={changeRequestRules}
+        methodChangeRules={methodChangeRules}
       />
       <RecordOutlet />
     </>

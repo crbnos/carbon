@@ -13634,6 +13634,9 @@ msgstr "Chaque entrée dans la plage et chaque changement apporté à celle-ci"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Tous les tests dans le périmètre réussissent dans votre système configuré, avec vos données."
 
+msgid "Every item"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Chaque ordre de fabrication de {name} est terminé. Est-il fait?"
 
@@ -18057,6 +18060,9 @@ msgstr "Laisser vide pour une correspondance exacte"
 msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 msgstr "Laisser vide pour aucune limite. Au-delà, MES ne propose que le rebut ou un problème qualité."
 
+msgid "Leave empty to cover every item."
+msgstr ""
+
 msgid "Leave empty to pick a color from the name"
 msgstr "Laissez vide pour choisir une couleur d'après le nom"
 
@@ -19467,6 +19473,9 @@ msgid "Method"
 msgstr "Méthode"
 
 msgid "Method change"
+msgstr ""
+
+msgid "Method Changes"
 msgstr ""
 
 msgid "Method Id"
@@ -27397,6 +27406,9 @@ msgstr "Exiger un e-mail pour les contacts clients"
 
 msgid "Require an Email on Supplier Contacts"
 msgstr "Exiger un e-mail pour les contacts fournisseurs"
+
+msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
+msgstr ""
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "Exiger une approbation avant qu'une demande de modification ne modifie le plan du projet"

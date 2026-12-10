@@ -13634,6 +13634,9 @@ msgstr "範囲内のすべてのエントリーと、それに加えられたす
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "スコープ内のすべてのテストが、設定されたシステムで、あなたのデータを使用して合格します。"
 
+msgid "Every item"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}のすべての製造指図が完了しました。完了ですか？"
 
@@ -18057,6 +18060,9 @@ msgstr "正確な一致のために空のままにしてください"
 msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 msgstr "上限を設けない場合は空欄のままにしてください。上限を超えると、MESではスクラップまたは品質問題の登録のみが提示されます。"
 
+msgid "Leave empty to cover every item."
+msgstr ""
+
 msgid "Leave empty to pick a color from the name"
 msgstr "空欄のままにすると、名前から色が選ばれます"
 
@@ -19467,6 +19473,9 @@ msgid "Method"
 msgstr "方法"
 
 msgid "Method change"
+msgstr ""
+
+msgid "Method Changes"
 msgstr ""
 
 msgid "Method Id"
@@ -27397,6 +27406,9 @@ msgstr "得意先担当者のメールアドレスを必須にする"
 
 msgid "Require an Email on Supplier Contacts"
 msgstr "仕入先担当者のメールアドレスを必須にする"
+
+msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
+msgstr ""
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "変更要求がプロジェクトのプランを変更する前に承認を必須にする"

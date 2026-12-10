@@ -13634,6 +13634,9 @@ msgstr "सीमा में प्रत्येक प्रविष्ट
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "आपकी कॉन्फ़िगर की गई सिस्टम में, आपके डेटा के साथ, हर स्कोप में आने वाला टेस्ट पास होता है।"
 
+msgid "Every item"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name} का हर जॉब पूर्ण है। क्या यह हो गया है?"
 
@@ -18057,6 +18060,9 @@ msgstr "सटीक मिलान के लिए खाली छोड़�
 msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 msgstr "सीमा न हो तो खाली छोड़ें। इससे अधिक होने पर MES केवल स्क्रैप या गुणवत्ता समस्या का विकल्प देता है।"
 
+msgid "Leave empty to cover every item."
+msgstr ""
+
 msgid "Leave empty to pick a color from the name"
 msgstr "नाम से रंग चुनने के लिए खाली छोड़ें"
 
@@ -19467,6 +19473,9 @@ msgid "Method"
 msgstr "तरीका"
 
 msgid "Method change"
+msgstr ""
+
+msgid "Method Changes"
 msgstr ""
 
 msgid "Method Id"
@@ -27397,6 +27406,9 @@ msgstr "ग्राहक संपर्कों पर ईमेल अन�
 
 msgid "Require an Email on Supplier Contacts"
 msgstr "आपूर्तिकर्ता संपर्कों पर ईमेल अनिवार्य करें"
+
+msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
+msgstr ""
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "परिवर्तन अनुरोध परियोजना की योजना को बदलने से पहले अनुमोदन की आवश्यकता करें"

@@ -13634,6 +13634,9 @@ msgstr "Каждая запись в диапазоне и каждое внес
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Все тесты в области действия проходят в вашей настроенной системе с вашими данными."
 
+msgid "Every item"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Все производственные заказы {name} завершены. Готово?"
 
@@ -18057,6 +18060,9 @@ msgstr "Оставьте пустым для точного совпадения
 msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 msgstr "Оставьте пустым, если ограничения нет. После этого предела MES предлагает только брак или несоответствие качества."
 
+msgid "Leave empty to cover every item."
+msgstr ""
+
 msgid "Leave empty to pick a color from the name"
 msgstr "Оставьте пустым, чтобы выбрать цвет по названию"
 
@@ -19467,6 +19473,9 @@ msgid "Method"
 msgstr "Метод"
 
 msgid "Method change"
+msgstr ""
+
+msgid "Method Changes"
 msgstr ""
 
 msgid "Method Id"
@@ -27397,6 +27406,9 @@ msgstr "Требовать адрес электронной почты у ко�
 
 msgid "Require an Email on Supplier Contacts"
 msgstr "Требовать адрес электронной почты у контактных лиц поставщиков"
+
+msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
+msgstr ""
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "Требовать утверждение перед тем, как запрос на изменение изменит план проекта"

@@ -13634,6 +13634,9 @@ msgstr "범위의 모든 항목 및 이에 대한 모든 변경"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "설정한 시스템에서 귀사의 데이터로 범위 내 모든 테스트를 통과합니다."
 
+msgid "Every item"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}의 모든 작업 지시가 완료 처리되었습니다. 완료되었습니까?"
 
@@ -18057,6 +18060,9 @@ msgstr "정확히 일치시키려면 비워두세요"
 msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 msgstr "제한이 없으면 비워 두세요. 이 수량을 넘으면 MES는 스크랩 또는 품질 이슈만 제공합니다."
 
+msgid "Leave empty to cover every item."
+msgstr ""
+
 msgid "Leave empty to pick a color from the name"
 msgstr "비워 두면 이름에서 색상을 자동으로 고릅니다"
 
@@ -19467,6 +19473,9 @@ msgid "Method"
 msgstr "제조방법"
 
 msgid "Method change"
+msgstr ""
+
+msgid "Method Changes"
 msgstr ""
 
 msgid "Method Id"
@@ -27397,6 +27406,9 @@ msgstr "고객 담당자 이메일 필수"
 
 msgid "Require an Email on Supplier Contacts"
 msgstr "공급업체 담당자 이메일 필수"
+
+msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
+msgstr ""
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "변경 요청이 프로젝트 계획을 변경하기 전에 승인 필수"

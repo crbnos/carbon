@@ -39,10 +39,17 @@ type ApprovalRuleCardProps = {
   rule: ApprovalRule & { approverGroupNames?: string[] };
   documentType: ApprovalDocumentType;
   upperBound?: number | null;
+  /** What the rule covers, after its type ("Method change · P-100"). */
+  scopeLabel?: string;
 };
 
 const ApprovalRuleCard = memo(
-  ({ rule, documentType, upperBound = null }: ApprovalRuleCardProps) => {
+  ({
+    rule,
+    documentType,
+    upperBound = null,
+    scopeLabel
+  }: ApprovalRuleCardProps) => {
     const { t } = useLingui();
     const [params] = useUrlParams();
     const navigate = useNavigate();
@@ -99,6 +106,7 @@ const ApprovalRuleCard = memo(
                       className="max-md:text-left max-md:min-w-0"
                     >
                       {documentTypeLabel}
+                      {scopeLabel && ` · ${scopeLabel}`}
                       {approvalDocumentTypesWithAmounts.includes(
                         documentType
                       ) &&

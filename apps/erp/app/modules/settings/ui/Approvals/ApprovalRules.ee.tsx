@@ -17,7 +17,7 @@ import {
   ScrollArea,
   VStack
 } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { memo, useMemo } from "react";
 import { LuPlus } from "react-icons/lu";
 import { Link } from "react-router";
@@ -32,6 +32,7 @@ type ApprovalRulesProps = {
   supplierRules: ApprovalRule[];
   changeOrderRules: ApprovalRule[];
   changeRequestRules?: ApprovalRule[];
+  methodChangeRules?: (ApprovalRule & { itemReadableId: string | null })[];
 };
 
 const ApprovalRules = memo(
@@ -40,8 +41,10 @@ const ApprovalRules = memo(
     qdRules,
     supplierRules,
     changeOrderRules,
-    changeRequestRules = []
+    changeRequestRules = [],
+    methodChangeRules = []
   }: ApprovalRulesProps) => {
+    const { t } = useLingui();
     const permissions = usePermissions();
     const canCreate = permissions.has({ "settings.approvalRules": "Edit" });
 
@@ -272,6 +275,49 @@ const ApprovalRules = memo(
                           key={rule.id}
                           rule={rule}
                           documentType="projectChangeRequest"
+                        />
+                      ))}
+                  </VStack>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg">
+                      <Trans>Method Changes</Trans>
+                    </CardTitle>
+                    <CardDescription className="text-sm">
+                      <Trans>
+                        Require approval before a change merges into an item's
+                        or a job's method. An item's own rule replaces the rule
+                        for every item.
+                      </Trans>
+                    </CardDescription>
+                  </div>
+                  {canCreate && (
+                    <Button variant="primary" leftIcon={<LuPlus />} asChild>
+                      <Link to={path.to.newApprovalRule("methodChangeRequest")}>
+                        <Trans>New Rule</Trans>
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {methodChangeRules.length === 0 ? (
+                  <Empty className="my-4" />
+                ) : (
+                  <VStack spacing={3} className="items-stretch">
+                    {methodChangeRules
+                      .filter((r) => r.id)
+                      .map((rule) => (
+                        <ApprovalRuleCard
+                          key={rule.id}
+                          rule={rule}
+                          documentType="methodChangeRequest"
+                          scopeLabel={rule.itemReadableId ?? t`Every item`}
                         />
                       ))}
                   </VStack>
