@@ -275,6 +275,23 @@ test("only the caller cancels a call; to anyone else it is not there", async ({
   expect(idOf(await move(helpCallId, "Cancelled"))).toBe(helpCallId);
 });
 
+// The sheet offers Cancel on an acknowledged call: the operator may fix it
+// before the responder arrives.
+test("a caller cancels a call a responder already acknowledged, and it keeps who acknowledged it", async ({
+  company
+}) => {
+  const { call, move, member, rows } = await helpCallSetup(company);
+  const helpCallId = idOf(await call());
+  idOf(await move(helpCallId, "Acknowledged", { userId: member }));
+  expect(idOf(await move(helpCallId, "Cancelled"))).toBe(helpCallId);
+  const [row] = await rows();
+  expect([row!.status, row!.acknowledgedBy, row!.resolvedAt]).toEqual([
+    "Cancelled",
+    member,
+    null
+  ]);
+});
+
 test("a cancelled call cannot be resolved", async ({ company }) => {
   const { call, move } = await helpCallSetup(company);
   const helpCallId = idOf(await call());

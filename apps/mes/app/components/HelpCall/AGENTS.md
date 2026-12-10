@@ -26,7 +26,7 @@ cd apps/mes && pnpm exec vitest list app/components/HelpCall
 
 ## Domain terms
 
-- Help call — an operator's call for help: Open → Acknowledged → Resolved, or Cancelled by its caller (`helpCallStatus`). One reason and station has at most one active call; a second tap returns it. A reason whose action is not Call opens Need material, Maintenance or Quality issue instead.
+- Help call — an operator's call for help: Open → Acknowledged → Resolved, or Cancelled by its caller (`helpCallStatus`). A caller has at most one active call per reason and station (per location when there is no station); a second tap returns it. A reason whose action is not Call opens Need material, Maintenance or Quality issue instead.
 - Responder — who may acknowledge and resolve a help call: a holder of `production.helpCalls` Edit, or a member of one of the reason's notify groups.
 
 ## Design records

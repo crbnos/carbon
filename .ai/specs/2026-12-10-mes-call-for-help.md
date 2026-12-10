@@ -181,16 +181,21 @@ CREATE TABLE "helpCall" (
     REFERENCES "workCenter"("id", "companyId") ON DELETE SET NULL ("workCenterId"),
   CONSTRAINT "helpCall_jobOperationId_fkey" FOREIGN KEY ("jobOperationId")
     REFERENCES "jobOperation"("id") ON DELETE SET NULL,
-  -- Acknowledged, Resolved: acknowledged. Resolved: resolved. Nothing else.
+  -- Open: not acknowledged. Acknowledged, Resolved: acknowledged. Cancelled: either.
+  -- Resolved: resolved. Nothing else.
   CONSTRAINT "helpCall_stamps_check" CHECK (
-    ("status" IN ('Acknowledged', 'Resolved')) = ("acknowledgedAt" IS NOT NULL)
+    CASE "status"
+      WHEN 'Open' THEN "acknowledgedAt" IS NULL
+      WHEN 'Cancelled' THEN true
+      ELSE "acknowledgedAt" IS NOT NULL
+    END
     AND ("status" = 'Resolved') = ("resolvedAt" IS NOT NULL)
   )
 );
 
--- One active call per caller, reason and work center. A null work center counts as one value.
+-- One active call per caller, reason, location and work center. A null work center counts as one value.
 CREATE UNIQUE INDEX "helpCall_active_unique"
-  ON "helpCall" ("companyId", "createdBy", "reasonId", "workCenterId") NULLS NOT DISTINCT
+  ON "helpCall" ("companyId", "createdBy", "reasonId", "locationId", "workCenterId") NULLS NOT DISTINCT
   WHERE "status" IN ('Open', 'Acknowledged');
 -- The board: the active calls of one location.
 CREATE INDEX "helpCall_active_location_idx"

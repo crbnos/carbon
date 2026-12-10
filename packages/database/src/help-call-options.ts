@@ -31,3 +31,15 @@ export const HELP_CALL_COLORS = [
 ] as const;
 
 export type HelpCallColor = (typeof HELP_CALL_COLORS)[number];
+
+/** A stored icon key the sheet draws; anything else shows the default. */
+export function asHelpCallIcon(value: string | null): HelpCallIcon | undefined {
+  return HELP_CALL_ICONS.find((key) => key === value);
+}
+
+/** A stored colour key the sheet draws; anything else shows gray. */
+export function asHelpCallColor(
+  value: string | null
+): HelpCallColor | undefined {
+  return HELP_CALL_COLORS.find((key) => key === value);
+}

@@ -13,7 +13,13 @@ import { helpCallStatus } from "./lifecycle/helpCall.ts";
 import type { Database } from "./types.ts";
 
 type HelpCallStatus = Database["public"]["Enums"]["helpCallStatus"];
-type Result<T> = { data: T; error: null } | { data: null; error: string };
+/**
+ * A refusal has `error` alone: its message is for the person. A failure also
+ * has `cause`, the thrown error, which the caller logs and reports as its own.
+ */
+type Result<T> =
+  | { data: T; error: null }
+  | { data: null; error: string; cause?: unknown };
 
 /** The moves a person makes on a help call after it is raised. */
 export type HelpCallMove = Exclude<HelpCallStatus, "Open">;
@@ -29,12 +35,20 @@ const MOVE_AMONG: Record<HelpCallMove, readonly HelpCallStatus[]> = {
   Cancelled: ["Open", "Acknowledged"]
 };
 
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+const FAILED = "The help call could not be saved. Try again.";
+
+const failed = (cause: unknown) => ({ data: null, error: FAILED, cause });
+
+// The caller names the location and the work center; a foreign key refuses
+// one that is not in the company.
+const isForeignKeyViolation = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  (error as { code?: unknown }).code === "23503";
 
 /**
  * Raises a help call for a `Call` reason, or returns the caller's active one
- * for the same reason and work center. `created` says which. `notifyGroupIds`
+ * for the same reason, location and work center. `created` says which. `notifyGroupIds`
  * are the reason's groups, for the caller's notification.
  */
 export async function createHelpCall(
@@ -114,6 +128,7 @@ export async function createHelpCall(
         .where("companyId", "=", companyId)
         .where("createdBy", "=", userId)
         .where("reasonId", "=", reasonId)
+        .where("locationId", "=", locationId)
         .where(
           sql<boolean>`${sql.ref("workCenterId")} IS NOT DISTINCT FROM ${workCenterId}`
         )
@@ -130,7 +145,10 @@ export async function createHelpCall(
       error: "The help call changed while it was raised. Try again."
     };
   } catch (error) {
-    return { data: null, error: errorMessage(error) };
+    if (isForeignKeyViolation(error)) {
+      return { data: null, error: "Location or work center not found" };
+    }
+    return failed(error);
   }
 }
 
@@ -147,13 +165,20 @@ export function insertHelpCallQuery(
     createdBy: string;
   }
 ) {
-  // `helpCall_active_unique`: one active call per caller, reason and station.
+  // `helpCall_active_unique`: one active call per caller, reason, location
+  // and station.
   return db
     .insertInto("helpCall")
     .values(values)
     .onConflict((oc) =>
       oc
-        .columns(["companyId", "createdBy", "reasonId", "workCenterId"])
+        .columns([
+          "companyId",
+          "createdBy",
+          "reasonId",
+          "locationId",
+          "workCenterId"
+        ])
         .where("status", "in", helpCallStatus.sets.active)
         .doNothing()
     )
@@ -182,7 +207,7 @@ export async function moveHelpCall(
     if (moved) return { data: moved, error: null };
     return { data: null, error: await explainHelpCallRefusal(db, args) };
   } catch (error) {
-    return { data: null, error: errorMessage(error) };
+    return failed(error);
   }
 }
 

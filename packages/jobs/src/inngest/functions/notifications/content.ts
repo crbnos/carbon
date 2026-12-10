@@ -316,7 +316,7 @@ async function buildEventContent(
       const helpCall = await client
         .from("helpCall")
         .select(
-          "note, createdBy, helpCallReason(name), workCenter(name), location(name)"
+          "note, helpCallReason(name), workCenter(name), location(name), caller:user!helpCall_createdBy_fkey(fullName)"
         )
         .eq("id", documentId)
         .eq("companyId", opts.companyId)
@@ -327,21 +327,9 @@ async function buildEventContent(
         throw documentLookupError(helpCall.error);
       }
 
-      const caller = await client
-        .from("user")
-        .select("fullName")
-        .eq("id", helpCall.data.createdBy)
-        .maybeSingle();
-      if (caller.error) {
-        logger.error("Failed to get the help call's caller", {
-          error: caller.error
-        });
-        throw documentLookupError(caller.error);
-      }
-
       const reason = helpCall.data.helpCallReason?.name ?? "Help";
       return {
-        description: `${caller.data?.fullName ?? "An operator"} needs help: ${reason}`,
+        description: `${helpCall.data.caller?.fullName ?? "An operator"} needs help: ${reason}`,
         reference: reason,
         details: buildDetails([
           { label: "Work center", value: helpCall.data.workCenter?.name },

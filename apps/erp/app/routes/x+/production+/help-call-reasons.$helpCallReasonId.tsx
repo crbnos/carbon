@@ -5,6 +5,10 @@
 import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import {
+  asHelpCallColor,
+  asHelpCallIcon
+} from "@carbon/database/help-call-options";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -54,8 +58,8 @@ export default function EditHelpCallReasonRoute() {
         id: helpCallReason.id,
         name: helpCallReason.name,
         action: helpCallReason.action,
-        icon: helpCallReason.icon ?? undefined,
-        color: helpCallReason.color ?? undefined,
+        icon: asHelpCallIcon(helpCallReason.icon),
+        color: asHelpCallColor(helpCallReason.color),
         notifyGroupIds: helpCallReason.notifyGroupIds ?? [],
         sortOrder: helpCallReason.sortOrder,
         active: helpCallReason.active

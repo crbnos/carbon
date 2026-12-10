@@ -4,6 +4,10 @@
 
 import { type Database, Constants } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
+import {
+  HELP_CALL_COLORS,
+  HELP_CALL_ICONS
+} from "@carbon/database/help-call-options";
 import * as lifecycle from "@carbon/database/lifecycle";
 import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
@@ -1498,8 +1502,10 @@ export const helpCallReasonValidator = z.object({
     .min(1, { message: "Name is required" })
     .max(100, { message: "Use 100 characters or fewer" }),
   action: z.enum(helpCallReasonActions),
-  icon: zfd.text(z.string().optional()),
-  color: zfd.text(z.string().optional()),
+  // Only the keys the MES draws: a planner or an API caller cannot store a
+  // glyph or colour the sheet does not have.
+  icon: zfd.text(z.enum(HELP_CALL_ICONS).optional()),
+  color: zfd.text(z.enum(HELP_CALL_COLORS).optional()),
   notifyGroupIds: z
     .array(z.string().min(1, { message: "Invalid selection" }))
     .optional(),

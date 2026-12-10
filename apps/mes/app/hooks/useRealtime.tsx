@@ -12,8 +12,13 @@ export { useRealtimeRevalidator };
  * Reloads the page's data when `table` changes in the user's company. A route
  * declares its tables in `handle.realtime` instead; this is for a component
  * that is not a route. Only an `id=eq.` / `id=in.()` filter narrows it.
+ * With `enabled` false it listens to nothing.
  */
-export function useRealtime(table: RealtimeTable, filter?: string) {
+export function useRealtime(
+  table: RealtimeTable,
+  filter?: string,
+  enabled = true
+) {
   const { company } = useUser();
-  return useRealtimeTable({ companyId: company.id, table, filter });
+  return useRealtimeTable({ companyId: company.id, table, filter, enabled });
 }

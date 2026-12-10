@@ -41,12 +41,21 @@ export async function helpCallMoveAction(
     at: datetime.timestamp()
   });
   if (moved.error) {
-    logger.warning("Help call move refused", {
-      companyId,
-      helpCallId,
-      to,
-      error: moved.error
-    });
+    if (moved.cause) {
+      logger.error("Failed to move a help call", {
+        companyId,
+        helpCallId,
+        to,
+        error: moved.cause
+      });
+    } else {
+      logger.warning("Help call move refused", {
+        companyId,
+        helpCallId,
+        to,
+        error: moved.error
+      });
+    }
     return { success: false as const, message: moved.error };
   }
   return { success: true as const, message: MOVE_MESSAGES[to] };

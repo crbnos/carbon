@@ -11153,8 +11153,9 @@ export const getHelpCalls = defineServiceFn({
  *
  * @remarks
  * Raises a help call for a `Call` reason and notifies the reason's groups.
- * A second call by the same person for the same reason at the same work
- * center, while the first is active, returns the first: `created` is false.
+ * A second call by the same person for the same reason at the same location
+ * and work center, while the first is active, returns the first: `created`
+ * is false.
  * With `jobOperationId`, the call is placed at the operation's work center
  * and location.
  *
@@ -11190,7 +11191,11 @@ export const createHelpCall = defineServiceFn({
       companyId: ctx.company.id,
       userId: ctx.auditUserId
     });
-    if (!created.data) return ctx.error("rule", created.error);
+    if (!created.data) {
+      return created.cause
+        ? ctx.error("internal", created.error, created.cause)
+        : ctx.error("rule", created.error);
+    }
 
     const { id, notifyGroupIds } = created.data;
     try {

@@ -70,19 +70,24 @@ CREATE TABLE IF NOT EXISTS "helpCall" (
     REFERENCES "location"("id", "companyId") ON DELETE CASCADE,
   CONSTRAINT "helpCall_workCenterId_fkey" FOREIGN KEY ("workCenterId", "companyId")
     REFERENCES "workCenter"("id", "companyId") ON DELETE SET NULL ("workCenterId"),
-  -- Acknowledged and Resolved carry the acknowledgement; only Resolved carries
-  -- the resolution.
+  -- Open has no acknowledgement; Acknowledged and Resolved have one. A caller
+  -- may cancel before or after a responder acknowledges, so Cancelled keeps
+  -- what it had. Only Resolved carries the resolution.
   CONSTRAINT "helpCall_stamps_check" CHECK (
-    ("status" IN ('Acknowledged', 'Resolved')) = ("acknowledgedAt" IS NOT NULL)
+    CASE "status"
+      WHEN 'Open' THEN "acknowledgedAt" IS NULL
+      WHEN 'Cancelled' THEN true
+      ELSE "acknowledgedAt" IS NOT NULL
+    END
     AND ("status" = 'Resolved') = ("resolvedAt" IS NOT NULL)
   )
 );
 
--- One active call per caller, reason and work center: a second tap returns
--- the first call (createHelpCall's ON CONFLICT). A null work center counts as
--- one value.
+-- One active call per caller, reason, location and work center: a second tap
+-- returns the first call (createHelpCall's ON CONFLICT). A null work center
+-- counts as one value, so a call with no station is one per location.
 CREATE UNIQUE INDEX IF NOT EXISTS "helpCall_active_unique"
-  ON "helpCall" ("companyId", "createdBy", "reasonId", "workCenterId") NULLS NOT DISTINCT
+  ON "helpCall" ("companyId", "createdBy", "reasonId", "locationId", "workCenterId") NULLS NOT DISTINCT
   WHERE "status" IN ('Open', 'Acknowledged');
 -- The board: the active calls of one location, oldest first.
 CREATE INDEX IF NOT EXISTS "helpCall_active_location_idx"

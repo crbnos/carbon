@@ -12,6 +12,7 @@ import {
 import { ValidatedForm, useControlField } from "@carbon/form";
 import {
   Button,
+  cn,
   HelpCallReasonIcon,
   HStack,
   ModalDrawer,
@@ -53,14 +54,17 @@ type HelpCallReasonAction = Database["public"]["Enums"]["helpCallReasonAction"];
 const toOptions = (values: readonly string[]) =>
   values.map((value) => ({ label: value, value }));
 
-/** Only a Call raises a help call, so only a Call notifies anyone. */
+/**
+ * Only a Call raises a help call, so only a Call notifies anyone. The field
+ * stays mounted for the other actions: the save sends the whole reason, and an
+ * unmounted field would clear its groups.
+ */
 function NotifyGroupsField() {
   const { t } = useLingui();
   const [action] = useControlField<string>("action");
   const [groupIds] = useControlField<string[] | undefined>("notifyGroupIds");
-  if (action !== "Call") return null;
   return (
-    <VStack spacing={2} className="w-full">
+    <VStack spacing={2} className={cn("w-full", action !== "Call" && "hidden")}>
       <Users name="notifyGroupIds" label={t`Notify groups`} type="employee" />
       {!groupIds?.length && (
         <p className="text-sm text-muted-foreground">

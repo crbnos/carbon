@@ -50,7 +50,7 @@ describe("help call writes", () => {
       createdBy: "u1"
     }).compile();
     expect(query.sql).toContain(
-      'on conflict ("companyId", "createdBy", "reasonId", "workCenterId") where "status" in ($8, $9) do nothing'
+      'on conflict ("companyId", "createdBy", "reasonId", "locationId", "workCenterId") where "status" in ($8, $9) do nothing'
     );
     expect(query.parameters).toEqual([
       "c1",

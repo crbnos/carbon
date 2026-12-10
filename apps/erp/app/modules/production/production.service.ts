@@ -6782,6 +6782,7 @@ export async function moveHelpCall(
     at: datetime.timestamp()
   });
   if (!moved.data) {
+    if (moved.cause) return ctx.error("internal", moved.error, moved.cause);
     return ctx.error(
       moved.error === helpCalls.HELP_CALL_NOT_FOUND ? "notFound" : "rule",
       moved.error

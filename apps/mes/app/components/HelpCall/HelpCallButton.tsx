@@ -7,18 +7,34 @@ import { Count, useDisclosure, useShortcutKeys } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
 import { LuHand } from "react-icons/lu";
-import { useRouteLoaderData } from "react-router";
+import { useMatches } from "react-router";
 import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
+import { useRealtime } from "#/hooks/useRealtime";
 import type { loader as mineLoader } from "#/routes/api+/help-call.mine";
-import type { loader as operationLoader } from "#/routes/x+/operation.$operationId";
 import { HELP_CALL_SHORTCUT } from "#/shortcuts";
 import { path } from "#/utils/path";
 import type { HelpCallForward } from "./HelpCallSheet";
 import { HelpCallSheet } from "./HelpCallSheet";
 
-const OPERATION_ROUTE_ID = "routes/x+/operation.$operationId";
+// The screens of one operation. Each loader returns `operation`; the
+// operation and assembly views also return its `workCenter`.
+const OPERATION_ROUTE_IDS = new Set([
+  "routes/x+/operation.$operationId",
+  "routes/x+/assembly.$operationId",
+  "routes/x+/inspection.$operationId"
+]);
+
+type OperationScreen = {
+  operation?: { id: string } | null;
+  workCenter?: {
+    id: string;
+    name: string;
+    isBlocked: boolean | null;
+    blockingDispatchId: string | null;
+  } | null;
+};
 
 /**
  * The floating Help button of the MES shell. Its badge counts the caller's
@@ -31,12 +47,17 @@ export function HelpCallButton() {
   const [forward, setForward] = useState<HelpCallForward | null>(null);
   const closeForward = useCallback(() => setForward(null), []);
 
-  const screen = useRouteLoaderData<typeof operationLoader>(OPERATION_ROUTE_ID);
+  const screen = useMatches().find((match) => OPERATION_ROUTE_IDS.has(match.id))
+    ?.data as OperationScreen | undefined;
   const operationId = screen?.operation?.id ?? null;
   const workCenter = screen?.workCenter ?? null;
 
   const mine = useLoaderQuery<typeof mineLoader>(path.to.api.helpCallMine);
-  const activeCount = mine.data?.calls.length ?? 0;
+  const myCallIds = mine.data?.calls.map((call) => call.id) ?? [];
+  const activeCount = myCallIds.length;
+  // A responder's acknowledge or resolve reaches the caller's badge and sheet
+  // live. Only the caller's own calls: other calls do not reload this screen.
+  useRealtime("helpCall", `id=in.(${myCallIds.join(",")})`, activeCount > 0);
 
   useShortcutKeys({ shortcut: HELP_CALL_SHORTCUT, action: sheet.onOpen });
 

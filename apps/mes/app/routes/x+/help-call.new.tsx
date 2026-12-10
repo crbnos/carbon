@@ -44,7 +44,14 @@ export async function action({ request, context }: ActionFunctionArgs) {
     locationId
   });
   if (!created.data) {
-    logger.warning("Help call refused", { companyId, error: created.error });
+    if (created.cause) {
+      logger.error("Failed to raise a help call", {
+        companyId,
+        error: created.cause
+      });
+    } else {
+      logger.warning("Help call refused", { companyId, error: created.error });
+    }
     return refuse(created.error);
   }
 
