@@ -670,7 +670,7 @@ describe("who and what may import", () => {
     expect(await stateOf(otherCompany, theirs)).toEqual(before);
   });
 
-  test("View alone cannot import, Create without Edit can fill boxes but not change a quantity, and a refusal writes nothing", async ({
+  test("View alone cannot import, Create without Edit can fill boxes but not change a quantity, even replaying one, and a refusal writes nothing", async ({
     as,
     company
   }) => {
@@ -680,14 +680,26 @@ describe("who and what may import", () => {
     await setQuantity(system, receipt.lineIds[0]!, 2);
     const viewer = as.employee({ "inventory.receipts": ["view"] });
     const creator = as.employee({ "inventory.receipts": ["view", "create"] });
+    // The same user, later granted Edit.
+    const editor = as.employee({
+      "inventory.receipts": ["view", "create", "update"]
+    });
 
     const fill = upload(company, fileOf(company, serialsFrom(company, 1, 2)));
     expect((await preview(viewer, receipt, fill)).error?.category).toBe(
       "forbidden"
     );
 
+    // Two serials fill the two boxes the receiver already has.
+    const review = await reviewed(creator, receipt, fill);
+    expect(review.preview.changesQuantity).toBe(false);
+    expect(unwrap(await applyReceiptSerialImport(creator, review)).status).toBe(
+      "applied"
+    );
+    const filled = await stateOf(company, receipt);
+    expect(filled.units).toHaveLength(2);
+
     // Three serials would make the quantity three: Edit is needed.
-    const before = await stateOf(company, receipt);
     const more = await reviewed(
       creator,
       receipt,
@@ -697,15 +709,23 @@ describe("who and what may import", () => {
     expect(
       (await applyReceiptSerialImport(creator, more)).error?.category
     ).toBe("forbidden");
-    expect(await stateOf(company, receipt)).toEqual(before);
+    expect(await stateOf(company, receipt)).toEqual(filled);
 
-    // Two serials fill the two boxes the receiver already has.
-    const review = await reviewed(creator, receipt, fill);
-    expect(review.preview.changesQuantity).toBe(false);
-    expect(unwrap(await applyReceiptSerialImport(creator, review)).status).toBe(
+    // Once applied with Edit, replaying it writes nothing but still needs Edit.
+    expect(unwrap(await applyReceiptSerialImport(editor, more)).status).toBe(
       "applied"
     );
-    expect((await stateOf(company, receipt)).units).toHaveLength(2);
+    const changed = await stateOf(company, receipt);
+    expect(changed.lines.map((line) => Number(line.receivedQuantity))).toEqual([
+      3
+    ]);
+    expect(
+      (await applyReceiptSerialImport(creator, more)).error?.category
+    ).toBe("forbidden");
+    expect(unwrap(await applyReceiptSerialImport(editor, more)).status).toBe(
+      "unchanged"
+    );
+    expect(await stateOf(company, receipt)).toEqual(changed);
   });
 
   test.for(["Pending", "Posted", "Voided"] as const)(
