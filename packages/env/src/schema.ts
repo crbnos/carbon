@@ -597,6 +597,13 @@ export const schema = define({
   PORT_API: {
     group: "dev",
     description: "Written by crbn: local API gateway port"
+  },
+  QUERY_DEVTOOLS: {
+    group: "dev",
+    description:
+      "Set to false to hide the React Query devtools button in development",
+    type: z.enum(["true", "false"]),
+    browser: true
   }
 });
 
