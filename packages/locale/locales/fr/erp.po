@@ -2573,6 +2573,9 @@ msgstr "Une méthode de revenus qui reconnaît les articles facturables du trava
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Une étape de gamme sur un travail lancé, la propre copie d'une opération du travail, portant un statut que l'atelier fait évoluer de À faire à Terminé."
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Une exécution commence lorsqu'une période se verrouille, ou avec Exécuter la période. Chaque exécution calcule les taux réels, applique les charges aux projets et facture la charge sur les lignes au coût majoré."
 
@@ -12520,6 +12523,9 @@ msgstr "Modifier le compte"
 msgid "Edit Action"
 msgstr "Modifier l'action"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "Modifier la clé API"
 
@@ -16407,6 +16413,9 @@ msgstr "En stock, le reste comme {substitute}"
 
 msgid "In the loop together"
 msgstr "Dans la boucle ensemble"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "À cette étape"
@@ -22606,6 +22615,9 @@ msgstr "Sur le rapport Temps manquant"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "Sur cette opération"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "Demande mise à jour"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "Demandé"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "Les valeurs enfreignent une règle sur cet enregistrement."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Les valeurs enfreignent la règle « {constraint} »."
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "Lors de la réponse à un fil de discussion, rendez également le messag
 
 msgid "When serial numbers are assigned"
 msgstr "Quand les numéros de série sont attribués"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "Quand les réponses des fournisseurs sont attendues ; les fournisseurs voient cette date sur le portail RFQ et Carbon cesse d'accepter les réponses tardives après celle-ci (configurable)."

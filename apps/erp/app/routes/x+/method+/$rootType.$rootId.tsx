@@ -181,6 +181,8 @@ export default function MethodRoute() {
       root={root}
       head={methodDocumentFromJson(document)}
       draft={draft}
+      // A returned request is edited apart from the user's own draft.
+      persist={!approval.resubmit}
     >
       <Workspace
         title={head.readableId}

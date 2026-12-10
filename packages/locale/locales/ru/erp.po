@@ -2573,6 +2573,9 @@ msgstr "Метод выручки, который признает предме�
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Шаг маршрута для запущенного производственного заказа — собственная копия операции заказа, которая получает статус, управляемый цехом от «Ожидание» до «Готово»."
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Прогон начинается, когда период блокируется или с помощью прогона периода. Каждый прогон вычисляет фактические ставки, бремени проектов и выставляет счета бремени на строках Cost Plus."
 
@@ -12520,6 +12523,9 @@ msgstr "Изменить счет"
 msgid "Edit Action"
 msgstr "Изменить действие"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "Изменить API-ключ"
 
@@ -16407,6 +16413,9 @@ msgstr "В наличии, остаток как {substitute}"
 
 msgid "In the loop together"
 msgstr "В курсе дела вместе"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "На этом шаге"
@@ -22606,6 +22615,9 @@ msgstr "В отчете пропущенного времени"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "На эту операцию"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "Запрос обновлён"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "Запрошено"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "Значения нарушают правило для этой зап�
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Значения нарушают правило «{constraint}»."
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "При ответе в теме сделайте сообщение ви
 
 msgid "When serial numbers are assigned"
 msgstr "Когда назначаются серийные номера"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "Когда ожидается ответ поставщиков; поставщики видят эту дату на портале RFQ, и Carbon перестает принимать поздние ответы после нее (настраивается)."

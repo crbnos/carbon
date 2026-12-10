@@ -2573,6 +2573,9 @@ msgstr "एक राजस्व विधि जो माह के अंत
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "एक जारी जॉब पर एक रूटिंग चरण, जॉब की अपनी ऑपरेशन की प्रति, एक स्थिति ले जाता है जो फ़्लोर को करने के लिए कार्य करता है।"
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "एक दौड़ तब शुरू होती है जब एक अवधि लॉक होती है, या चलाएँ अवधि के साथ। प्रत्येक दौड़ वास्तविक दरों की गणना करती है, परियोजनाओं को भारित करती है और लागत-अतिरिक्त पंक्तियों पर भार को बिल करती है।"
 
@@ -12520,6 +12523,9 @@ msgstr "खाता संपादित करें"
 msgid "Edit Action"
 msgstr "कार्रवाई संपादित करें"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "API कुंजी संपादित करें"
 
@@ -16407,6 +16413,9 @@ msgstr "स्टॉक में, शेष {substitute} के रूप म�
 
 msgid "In the loop together"
 msgstr "एक साथ लूप में"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "इस चरण में"
@@ -22606,6 +22615,9 @@ msgstr "लापता समय रिपोर्ट पर"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "इस ऑपरेशन पर"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "अनुरोध अपडेट किया गया"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "अनुरोधित"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "मान इस रिकॉर्ड पर एक नियम को
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "मान नियम \"{constraint}\" को तोड़ते हैं।"
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "किसी थ्रेड का जवाब देते समय,
 
 msgid "When serial numbers are assigned"
 msgstr "सीरियल नंबर असाइन होने पर"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "जब आपूर्तिकर्ता प्रतिक्रिया की उम्मीद की जाती है; आपूर्तिकर्ता आरएफक्यू पोर्टल पर यह तारीख देखते हैं और कार्बन इसके बाद देर से प्रतिक्रिया स्वीकार नहीं करता है (कॉन्फ़िगर करने योग्य)।"

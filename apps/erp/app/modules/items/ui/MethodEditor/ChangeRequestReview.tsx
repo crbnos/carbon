@@ -26,9 +26,11 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { LuMonitorPlay } from "react-icons/lu";
+import { Link } from "react-router";
 import type { StoreApi } from "zustand";
 import { EmployeeAvatar } from "~/components";
 import { Hidden, Submit, TextArea } from "~/components/Form";
+import { useUser } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   type MethodChange,
@@ -42,12 +44,19 @@ import {
 } from "../../items.utils";
 import { postMethodJson, useApproveRequests } from "./change-requests";
 import { ChangeRequestStatus } from "./ChangeRequestStatus";
-import { reviewContext, reviewGroups } from "./review-diff";
+import {
+  fieldSpec,
+  type ReviewContext,
+  reviewContext,
+  reviewGroups,
+  reviewValue
+} from "./review-diff";
 import {
   type MethodApproval,
   ReviewGroups,
   type RowSelection,
-  useCommitPreview
+  useCommitPreview,
+  useValueText
 } from "./ReviewSheet";
 import { ShopFloorPreview } from "./ShopFloorPreview";
 import {
@@ -260,8 +269,27 @@ function RequestBody({
       onClose();
     }
   });
+  const isAuthor = useUser().id === request.createdBy;
+  const canWithdraw =
+    isAuthor &&
+    methodChangeRequestStatus.next(request.status).includes("Withdrawn");
+  const canResubmit =
+    isAuthor && methodChangeRequestStatus.next(request.status).includes("Open");
+  const withdraw = useMutation({
+    mutationFn: () =>
+      postMethodJson(
+        path.to.api.methodChangeRequestAction(request.id, "withdraw"),
+        {},
+        t`The request was not withdrawn`
+      ),
+    onSuccess: () => {
+      toast.success(t`Request withdrawn`);
+      void revalidate();
+      onClose();
+    }
+  });
   const tickedCount = ticked.size;
-  const busy = approve.isPending || reject.isPending;
+  const busy = approve.isPending || reject.isPending || withdraw.isPending;
 
   return (
     <>
@@ -292,6 +320,9 @@ function RequestBody({
             </AlertTitle>
             <AlertDescription>{request.decisionNotes}</AlertDescription>
           </Alert>
+        )}
+        {request.conflicts && request.conflicts.length > 0 && (
+          <RequestConflicts conflicts={request.conflicts} />
         )}
         {!pending ? (
           <p className="text-sm text-muted-foreground">
@@ -339,6 +370,36 @@ function RequestBody({
           readOnly
         />
       </DrawerBody>
+      {(canWithdraw || canResubmit) && !canDecide && (
+        <DrawerFooter className="sm:flex-col sm:space-x-0">
+          {withdraw.error && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {withdraw.error.message}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            {canWithdraw && (
+              <Button
+                variant="secondary"
+                isDisabled={busy}
+                isLoading={withdraw.isPending}
+                onClick={() => withdraw.mutate()}
+              >
+                <Trans>Withdraw</Trans>
+              </Button>
+            )}
+            {canResubmit && (
+              <Button asChild>
+                <Link
+                  to={`${path.to.method(root.type, root.id)}?${new URLSearchParams({ edit: request.id })}`}
+                >
+                  <Trans>Edit and resubmit</Trans>
+                </Link>
+              </Button>
+            )}
+          </div>
+        </DrawerFooter>
+      )}
       {canDecide && (
         <DrawerFooter className="sm:flex-col sm:space-x-0">
           {rejecting ? (
@@ -435,5 +496,66 @@ function RequestBody({
         </DrawerFooter>
       )}
     </>
+  );
+}
+
+/**
+ * Why a returned request went back to its author: each field the version
+ * changed under it, read only. The author settles them in the editor.
+ */
+function RequestConflicts({
+  conflicts
+}: {
+  conflicts: readonly RequestConflict[];
+}) {
+  const { t, i18n } = useLingui();
+  const model = useMethodEditor((s) => s.model);
+  const labels = useMethodEditor((s) => s.labels);
+  const valueText = useValueText();
+  const ctx: ReviewContext = reviewContext(model, labels);
+  return (
+    <Alert variant="warning">
+      <AlertTitle>
+        <Trans>The version changed under this request</Trans>
+      </AlertTitle>
+      <AlertDescription className="flex w-full flex-col gap-2">
+        {conflicts.map((conflict) => {
+          const entity =
+            conflict.entity === "workInstruction"
+              ? "operation"
+              : conflict.entity;
+          const key = `${entity}:${conflict.lineageId}:${conflict.field ?? ""}`;
+          if (!conflict.field)
+            return (
+              <p key={key}>
+                <Trans>A row this request changes is not on the version.</Trans>
+              </p>
+            );
+          const field = conflict.field;
+          const spec = fieldSpec(entity, field);
+          const show = (value: unknown) =>
+            valueText(reviewValue(ctx, entity, field, value));
+          const base = show(conflict.base);
+          const theirs = show(conflict.theirs);
+          const yours = show(conflict.yours);
+          return (
+            <div key={key} className="grid gap-x-4 text-sm md:grid-cols-4">
+              <span className="font-medium">
+                {spec ? i18n._(spec.label) : t`A field`}
+              </span>
+              <span>
+                <Trans>When submitted: {base}</Trans>
+              </span>
+              <span>
+                <Trans>On the version now: {theirs}</Trans>
+              </span>
+              <span>
+                <Trans>In the request: {yours}</Trans>
+              </span>
+            </div>
+          );
+        })}
+      </AlertDescription>
+    </Alert>
   );
 }

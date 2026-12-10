@@ -2573,6 +2573,9 @@ msgstr "Ay sonuna kadar deftere nakledilen işin faturalandırılabilir öğeler
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Serbest bırakıldı iş emrindeki rota adımı — iş emrinin kendi operasyon kopyası — zeminin Yapılacak'tan Bitti'ye kadar yönlendirdiği bir durum taşır."
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Bir çalışma, bir dönem kilitlendiğinde veya Dönem Çalıştır ile başlar. Her çalışma Gerçek oranları hesaplar, projeleri yükler ve Cost Plus satırlarında yükü faturalandırır."
 
@@ -12520,6 +12523,9 @@ msgstr "Hesabı Düzenle"
 msgid "Edit Action"
 msgstr "İşlemi Düzenle"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "API Anahtarını Düzenle"
 
@@ -16407,6 +16413,9 @@ msgstr "Stokta, geri kalanı {substitute} olarak"
 
 msgid "In the loop together"
 msgstr "Birlikte döngüde"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "Bu adımda"
@@ -22606,6 +22615,9 @@ msgstr "Eksik Zaman raporunda"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "Bu operasyonda"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "Talep güncellendi"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "Talep edildi"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "Bir iş akışına yanıt verirken, iletiyi kanalda herkese de görünü
 
 msgid "When serial numbers are assigned"
 msgstr "Seri numaraları atandığında"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "Tedarikçi yanıtlarının ne zaman beklenmesi gerektiği; tedarikçiler RFQ portalında bu tarihi görür ve Carbon bundan sonra geç yanıtları kabul etmeyi durdurur (yapılandırılabilir)."

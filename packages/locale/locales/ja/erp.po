@@ -2573,6 +2573,9 @@ msgstr "月末までに転記された作業の請求可能品目が認識され
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "リリース済の製造指図上の工順ステップ。製造指図自身の工程のコピーで、床面で駆動される「完了する」までのステータスを持つ。"
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "実行は期間がロックされるか、「期間の実行」で開始されます。各実行は実績率を計算し、プロジェクトに負担を付与し、Cost Plus 明細に負担を請求します。"
 
@@ -12520,6 +12523,9 @@ msgstr "アカウントを編集"
 msgid "Edit Action"
 msgstr "アクションを編集"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "APIキーを編集"
 
@@ -16407,6 +16413,9 @@ msgstr "在庫あり、残りは{substitute}として"
 
 msgid "In the loop together"
 msgstr "一緒にループの中にいる"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "このステップで"
@@ -22606,6 +22615,9 @@ msgstr "「欠落時間」レポートに表示"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "この操作で"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "依頼を更新しました"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "依頼済み"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "値がこのレコードのルールに違反しています。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "値がルール「{constraint}」に違反しています。"
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "スレッドに返信するときは、メッセージをチャネル内
 
 msgid "When serial numbers are assigned"
 msgstr "シリアル番号を割り当てるタイミング"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "仕入先の回答が返信予定の日付。仕入先は見積依頼ポータルでこの日付を確認できます。Carbonはこの日付後の遅い回答の受け入れを中止します（設定可能）。"

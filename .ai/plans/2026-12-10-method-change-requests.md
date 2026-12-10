@@ -19,7 +19,7 @@
 - [x] Task 10: Settings: the method change rule card and the Item field
 - [x] Task 11: Method editor: approval state, Submit for approval, target picker
 - [x] Task 12: The Requests sheet and the request review
-- [ ] Task 13: The author's returned request
+- [x] Task 13: The author's returned request
 - [ ] Task 14: History: approved by, self-approved
 - [ ] Task 15: Demo datasets and database checks
 - [ ] Task 16: Docs, guides and the spec changelog

@@ -2573,6 +2573,9 @@ msgstr "Eine Umsatzerlös-Methode, die die abrechenbaren Posten der bis Monatsen
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Ein Arbeitsplanschritt eines freigegebenen Fertigungsauftrags, die eigene Kopie eines Arbeitsgangs, mit einem Status, den die Etage von Todo bis Erledigt steuert."
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Ein Durchlauf startet, wenn eine Periode gesperrt wird, oder mit Periode ausführen. Jeder Durchlauf berechnet die tatsächlichen Sätze, belastet die Projekte und rechnet die Gemeinkosten in Cost-Plus-Positionen ab."
 
@@ -12520,6 +12523,9 @@ msgstr "Konto bearbeiten"
 msgid "Edit Action"
 msgstr "Aktion bearbeiten"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "API-Schlüssel bearbeiten"
 
@@ -16407,6 +16413,9 @@ msgstr "Auf Lager; der Rest wird als {substitute} kommissioniert"
 
 msgid "In the loop together"
 msgstr "Im Prozess dabei"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "In diesem Schritt"
@@ -22606,6 +22615,9 @@ msgstr "Im Bericht für fehlende Zeit"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "Bei diesem Arbeitsgang"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "Anforderung aktualisiert"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "Angefordert"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "Die Werte verletzen eine Regel für diesen Datensatz."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Die Werte verletzen die Regel „{constraint}\"."
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "Wenn Sie auf einen Nachrichtenstrang antworten, machen Sie die Nachricht
 
 msgid "When serial numbers are assigned"
 msgstr "Wann Seriennummern zugewiesen werden"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "Wann Lieferantenreaktionen erwartet werden; Lieferanten sehen dieses Datum auf dem RFQ-Portal und Carbon akzeptiert keine späten Antworten danach (konfigurierbar)."

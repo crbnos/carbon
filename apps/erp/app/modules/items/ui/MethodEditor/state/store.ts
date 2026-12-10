@@ -222,6 +222,7 @@ export function createMethodEditorStore({
     let saving = Promise.resolve();
     const saveNow = () => {
       clearTimeout(timer);
+      if (!persist) return saving;
       saving = saving.then(saveDraft);
       return saving;
     };

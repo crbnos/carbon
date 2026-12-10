@@ -2573,6 +2573,9 @@ msgstr "A revenue method that recognizes the billable items of the work posted b
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 
+msgid "A row this request changes is not on the version."
+msgstr "A row this request changes is not on the version."
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 
@@ -12520,6 +12523,9 @@ msgstr "Edit Account"
 msgid "Edit Action"
 msgstr "Edit Action"
 
+msgid "Edit and resubmit"
+msgstr "Edit and resubmit"
+
 msgid "Edit API Key"
 msgstr "Edit API Key"
 
@@ -16407,6 +16413,9 @@ msgstr "In stock, the remainder as {substitute}"
 
 msgid "In the loop together"
 msgstr "In the loop together"
+
+msgid "In the request: {yours}"
+msgstr "In the request: {yours}"
 
 msgid "In this step"
 msgstr "In this step"
@@ -22606,6 +22615,9 @@ msgstr "On the Missing Time report"
 msgid "On the shop floor"
 msgstr "On the shop floor"
 
+msgid "On the version now: {theirs}"
+msgstr "On the version now: {theirs}"
+
 msgid "On this operation"
 msgstr "On this operation"
 
@@ -27421,6 +27433,9 @@ msgstr "Request rejected"
 
 msgid "Request updated"
 msgstr "Request updated"
+
+msgid "Request withdrawn"
+msgstr "Request withdrawn"
 
 msgid "Requested"
 msgstr "Requested"
@@ -33927,6 +33942,9 @@ msgstr "The request could not be read"
 msgid "The request was not rejected"
 msgstr "The request was not rejected"
 
+msgid "The request was not withdrawn"
+msgstr "The request was not withdrawn"
+
 msgid "The requests could not be read"
 msgstr "The requests could not be read"
 
@@ -34250,6 +34268,9 @@ msgstr "The values break a rule on this record."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "The values break the rule \"{constraint}\"."
+
+msgid "The version changed under this request"
+msgstr "The version changed under this request"
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr "The version changed under your change. It is a request now, returned to you with the conflicts."
@@ -37610,6 +37631,9 @@ msgstr "When replying to a thread, also make the message visible to everyone in 
 
 msgid "When serial numbers are assigned"
 msgstr "When serial numbers are assigned"
+
+msgid "When submitted: {base}"
+msgstr "When submitted: {base}"
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."

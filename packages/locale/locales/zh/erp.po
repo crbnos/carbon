@@ -2573,6 +2573,9 @@ msgstr "一种收入确认方法，确认月底前过账的工作的应计费用
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "已下达工单上的工艺路线步骤，工单对工序的自有副本，其状态由生产车间从待办推进到完成。"
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "运行在期间锁定时或通过\"运行期间\"开始。每次运行都计算实际费率、负担项目并对成本加成行的负担计费。"
 
@@ -12520,6 +12523,9 @@ msgstr "编辑账户"
 msgid "Edit Action"
 msgstr "编辑操作"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "编辑API密钥"
 
@@ -16407,6 +16413,9 @@ msgstr "库存，剩余部分为{substitute}"
 
 msgid "In the loop together"
 msgstr "一起保持沟通"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "在此步骤中"
@@ -22606,6 +22615,9 @@ msgstr "在\"缺失时间\"报告中"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "在此工序上"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "请求已更新"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "已申请"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "这些值违反了此记录上的规则。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则 \"{constraint}\"。"
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "回复线程时，还应使消息对频道中的所有人可见（仅在
 
 msgid "When serial numbers are assigned"
 msgstr "分配序列号时"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "何时预期供应商回复;供应商在RFQ门户上看到该日期,Carbon在之后停止接受迟到的回复(可配置)。"

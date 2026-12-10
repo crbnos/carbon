@@ -122,8 +122,11 @@ describe("createMethodEditorStore", () => {
     s.getState().setFields("operation:o10", { description: "Laser" });
     await vi.advanceTimersByTimeAsync(10_000);
     await s.getState().flush();
+    const changes = s.getState().changeset().changes;
+    s.getState().discard();
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(s.getState().changeset().changes).toEqual([
+    expect(changes).toEqual([
       {
         op: "update",
         entity: "operation",

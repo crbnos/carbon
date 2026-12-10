@@ -2573,6 +2573,9 @@ msgstr "Um método de receita que reconhece os itens faturáveis do trabalho con
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Uma etapa de roteiro em uma ordem de produção liberada, a cópia da ordem de uma operação, carregando um status que o piso dirige de Todo até Feito."
 
+msgid "A row this request changes is not on the version."
+msgstr ""
+
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Uma execução é iniciada quando um período é bloqueado ou com Executar Período. Cada execução calcula as taxas Reais, carrega os projetos e fatura a carga nas linhas Cost Plus."
 
@@ -12520,6 +12523,9 @@ msgstr "Editar Conta"
 msgid "Edit Action"
 msgstr "Editar Ação"
 
+msgid "Edit and resubmit"
+msgstr ""
+
 msgid "Edit API Key"
 msgstr "Editar Chave de API"
 
@@ -16407,6 +16413,9 @@ msgstr "Em estoque, o restante como {substitute}"
 
 msgid "In the loop together"
 msgstr "No circuito juntos"
+
+msgid "In the request: {yours}"
+msgstr ""
 
 msgid "In this step"
 msgstr "Nesta etapa"
@@ -22606,6 +22615,9 @@ msgstr "No relatório de Tempo Faltante"
 msgid "On the shop floor"
 msgstr ""
 
+msgid "On the version now: {theirs}"
+msgstr ""
+
 msgid "On this operation"
 msgstr "Nesta operação"
 
@@ -27421,6 +27433,9 @@ msgstr ""
 
 msgid "Request updated"
 msgstr "Solicitação atualizada"
+
+msgid "Request withdrawn"
+msgstr ""
 
 msgid "Requested"
 msgstr "Solicitado"
@@ -33927,6 +33942,9 @@ msgstr ""
 msgid "The request was not rejected"
 msgstr ""
 
+msgid "The request was not withdrawn"
+msgstr ""
+
 msgid "The requests could not be read"
 msgstr ""
 
@@ -34250,6 +34268,9 @@ msgstr "Os valores violam uma regra neste registro."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Os valores violam a regra „{constraint}\"."
+
+msgid "The version changed under this request"
+msgstr ""
 
 msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
 msgstr ""
@@ -37610,6 +37631,9 @@ msgstr "Ao responder a um tópico, também tornar a mensagem visível para todos
 
 msgid "When serial numbers are assigned"
 msgstr "Quando os números de série forem atribuídos"
+
+msgid "When submitted: {base}"
+msgstr ""
 
 msgid "When supplier responses are expected back; suppliers see this date on the RFQ portal and Carbon stops accepting late responses after it (configurable)."
 msgstr "Quando se espera que os fornecedores respondam; os fornecedores veem esta data no portal RFQ e a Carbon para de aceitar respostas tardias depois dela (configurável)."
