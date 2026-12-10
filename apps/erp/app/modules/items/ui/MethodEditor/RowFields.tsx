@@ -42,6 +42,7 @@ import {
 } from "../../items.models";
 import type { MethodRow } from "../../items.utils";
 import { useMethodEditor, useMethodEditorApi } from "./context";
+import { StepLinks } from "./StepLinks";
 import { StepSlides } from "./StepSlides";
 
 export const options = (values: readonly string[]) =>
@@ -399,6 +400,7 @@ export function StepFields({ row, isDisabled }: FieldsProps) {
         isDisabled={isDisabled}
       />
       <StepSlides row={row} isDisabled={isDisabled} />
+      <StepLinks row={row} isDisabled={isDisabled} />
     </RowForm>
   );
 }

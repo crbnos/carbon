@@ -138,3 +138,107 @@ export function dropChange(
     position: { after: after ? { lineageId: after.row.lineageId } : null }
   };
 }
+
+const STEP_COPY_FIELDS = [
+  "description",
+  "type",
+  "required",
+  "unitOfMeasureCode",
+  "minValue",
+  "maxValue",
+  "listValues",
+  "fileTypes",
+  "photoCaptures"
+] as const;
+const SLIDE_COPY_FIELDS = [
+  "imagePath",
+  "modelUploadId",
+  "caption",
+  "sortOrder",
+  "size",
+  "annotations"
+] as const;
+
+const pick = (row: MethodRow, fields: readonly string[]) =>
+  Object.fromEntries(
+    fields.flatMap((field) =>
+      row[field] === undefined ? [] : [[field, row[field]]]
+    )
+  );
+
+/**
+ * PURE. The changes that copy a step, with its slides and its part and tool
+ * links, right after it on the same operation. Rows the draft deletes are not
+ * copied. `newRef` makes each new row's ref, which is also its lineage.
+ */
+export function duplicateStepChanges(
+  working: WorkingCopy,
+  stepLineageId: string,
+  copyName: (name: string) => string,
+  newRef: () => string
+): MethodChange[] {
+  const { doc, marks } = working;
+  const step = doc.rows.step.find((s) => s.lineageId === stepLineageId);
+  const operation =
+    step && doc.rows.operation.find((o) => o.id === step.operationId);
+  if (!step || !operation) return [];
+  const live = (entity: string, row: MethodRow) =>
+    marks.get(markKey(entity, row.lineageId)) !== "deleted";
+  const lineageById = (rows: MethodRow[]) =>
+    new Map(rows.map((row) => [row.id, row.lineageId]));
+  const tools = lineageById(doc.rows.tool);
+  const materials = lineageById(doc.rows.material);
+
+  const ref = newRef();
+  const parent = { ref };
+  return [
+    {
+      op: "create",
+      entity: "step",
+      ref,
+      lineageId: ref,
+      parent: { lineageId: operation.lineageId },
+      position: { after: { lineageId: step.lineageId } },
+      fields: {
+        ...pick(step, STEP_COPY_FIELDS),
+        name: copyName(String(step.name ?? ""))
+      }
+    },
+    ...doc.rows.slide
+      .filter((slide) => slide.stepId === step.id && live("slide", slide))
+      .map((slide): MethodChange => {
+        const slideRef = newRef();
+        return {
+          op: "create",
+          entity: "slide",
+          ref: slideRef,
+          lineageId: slideRef,
+          parent,
+          fields: pick(slide, SLIDE_COPY_FIELDS)
+        };
+      }),
+    ...doc.toolSteps
+      .filter((link) => link.stepId === step.id && tools.has(link.toolId))
+      .map((link): MethodChange => ({
+        op: "create",
+        entity: "toolStep",
+        ref: newRef(),
+        parent,
+        fields: { tool: { lineageId: tools.get(link.toolId)! } }
+      })),
+    ...doc.materialSteps
+      .filter(
+        (link) => link.stepId === step.id && materials.has(link.materialId)
+      )
+      .map((link): MethodChange => ({
+        op: "create",
+        entity: "materialStep",
+        ref: newRef(),
+        parent,
+        fields: {
+          material: { lineageId: materials.get(link.materialId)! },
+          quantity: link.quantity
+        }
+      }))
+  ];
+}

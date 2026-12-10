@@ -1242,6 +1242,9 @@ msgstr "{missingCount} missing journals and {mismatchCount} mismatched months"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 
+msgid "{name} (copy)"
+msgstr "{name} (copy)"
+
 msgid "{name} at {station}"
 msgstr "{name} at {station}"
 

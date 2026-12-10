@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import { applyChanges } from "./apply-changes";
-import { buildOutline, dropChange } from "./outline";
+import { buildOutline, dropChange, duplicateStepChanges } from "./outline";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -152,5 +152,43 @@ describe("dropChange", () => {
 
   it("changes nothing for a step dropped on itself", () => {
     expect(dropChange(outline, "step:L-s1", "step:L-s1")).toBeNull();
+  });
+});
+
+describe("duplicateStepChanges", () => {
+  it("copies a step after itself with its part links, and the copy commits as one change set", () => {
+    const linked = {
+      ...head,
+      rows: {
+        ...head.rows,
+        step: head.rows.step.map((s) => ({ ...s, type: "Task" }))
+      },
+      materialSteps: [{ materialId: "p1", stepId: "s3", quantity: 2 }]
+    };
+    let n = 0;
+    const changes = duplicateStepChanges(
+      applyChanges(linked, []),
+      "L-s3",
+      (name) => `${name} (copy)`,
+      () => `lin_${++n}`
+    );
+    const working = applyChanges(linked, changes);
+    expect(working.refusals).toEqual([]);
+    expect(names(buildOutline(working, "methodOperationId"))).toEqual([
+      ["Cut", ["Saw", "Deburr"], []],
+      ["Join", ["Weld", "Weld (copy)"], ["BOLT"]]
+    ]);
+    const copy = working.doc.rows.step.find((s) => s.lineageId === "lin_1")!;
+    expect(working.doc.materialSteps).toContainEqual({
+      materialId: "p1",
+      stepId: copy.id,
+      quantity: 2
+    });
+  });
+
+  it("returns no change for a step the method does not hold", () => {
+    expect(
+      duplicateStepChanges(applyChanges(head, []), "L-none", String, () => "x")
+    ).toEqual([]);
   });
 });

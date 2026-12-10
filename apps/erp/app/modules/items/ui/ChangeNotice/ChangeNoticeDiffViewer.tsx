@@ -84,6 +84,7 @@ const FIELD_ORDER: Record<string, number> = Object.fromEntries(
 // diff engine's IGNORED_FIELDS plus a few display-only noise columns.
 const NOISE_FIELDS = new Set<string>([
   "id",
+  "lineageId",
   "companyId",
   "changeOrderId",
   "affectedItemId",
@@ -372,7 +373,7 @@ function SupplierPartEntry({
 const CHILD_BUCKETS: {
   key: "steps" | "parameters" | "tools";
   title: ReactNode;
-  labelOf: (row: Row | null) => string;
+  labelOf: (row: Row | null, items: Items) => string;
   skip: Set<string>;
 }[] = [
   {
@@ -390,9 +391,13 @@ const CHILD_BUCKETS: {
   {
     key: "tools",
     title: <Trans>Tools</Trans>,
-    // Prefer the server-resolved tool readable id over the raw toolId UUID.
-    labelOf: (r) =>
-      (r?.toolReadableId as string) || (r?.toolId as string) || "Tool",
+    // Prefer the server-resolved tool readable id, then the item list's, over
+    // the raw toolId.
+    labelOf: (r, items) =>
+      (r?.toolReadableId as string) ||
+      items.find((i) => i.id === r?.toolId)?.readableIdWithRevision ||
+      (r?.toolId as string) ||
+      "Tool",
     skip: new Set(["toolId", "toolReadableId"])
   }
 ];
@@ -406,6 +411,7 @@ function operationHasChildChanges(entry: OperationDiffEntry): boolean {
 }
 
 function OperationEntry({ entry }: { entry: OperationDiffEntry }) {
+  const [items] = useItems();
   const row = (entry.after ?? entry.before) as Row | null;
   // processId is resolved to the process name server-side; use it as a human
   // fallback label so an operation without a description isn't shown as a number.
@@ -435,7 +441,8 @@ function OperationEntry({ entry }: { entry: OperationDiffEntry }) {
               <TreeNode
                 key={`${bucket.key}-${i}`}
                 label={bucket.labelOf(
-                  (child.after ?? child.before) as Row | null
+                  (child.after ?? child.before) as Row | null,
+                  items
                 )}
                 status={child.status}
                 collapsible={entryHasBody(child, bucket.skip)}

@@ -30,11 +30,13 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { nanoid } from "nanoid";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
   LuArrowRightLeft,
   LuChevronRight,
+  LuCopy,
   LuEllipsisVertical,
   LuGripVertical,
   LuHammer,
@@ -53,6 +55,7 @@ import { useMethodEditor, useMethodEditorApi } from "./context";
 import {
   buildOutline,
   dropChange,
+  duplicateStepChanges,
   type OutlineOperation,
   type OutlineRow
 } from "./outline";
@@ -568,6 +571,7 @@ function StepRow({
   refusals: Map<string, MethodRefusal[]>;
 }) {
   const { t } = useLingui();
+  const store = useMethodEditorApi();
   const sortable = useSortable({ id: step.key, disabled: isDisabled });
   const [open, toggle] = useOpenRows();
   return (
@@ -591,6 +595,23 @@ function StepRow({
           >
             <DropdownMenuIcon icon={<LuArrowRightLeft />} />
             <Trans>Move to Operation</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={isDisabled}
+            onClick={() => {
+              const { working, apply } = store.getState();
+              apply(
+                duplicateStepChanges(
+                  working,
+                  step.row.lineageId,
+                  (name) => t`${name} (copy)`,
+                  () => `lin_${nanoid()}`
+                )
+              );
+            }}
+          >
+            <DropdownMenuIcon icon={<LuCopy />} />
+            <Trans>Duplicate</Trans>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DeleteItem entity="step" row={step} isDisabled={isDisabled} />

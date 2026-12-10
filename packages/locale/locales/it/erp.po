@@ -1242,6 +1242,9 @@ msgstr "{missingCount} prima nota mancanti e {mismatchCount} mesi non corrispond
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# componente selezionato richiede un fornitore. Scegline uno o deselezionalo.} other {# componenti selezionati richiedono un fornitore. Scegline uno o deselezionali.}}"
 
+msgid "{name} (copy)"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} presso {station}"
 

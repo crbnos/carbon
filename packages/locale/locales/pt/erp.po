@@ -1242,6 +1242,9 @@ msgstr "{missingCount} diários faltando e {mismatchCount} meses incompatíveis"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# peça marcada precisa de um fornecedor. Escolha um ou desmarque-a.} other {# peças marcadas precisam de um fornecedor. Escolha um ou desmarque-as.}}"
 
+msgid "{name} (copy)"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} em {station}"
 
