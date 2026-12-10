@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, unique } from "@carbon/testing/helpers";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { test } from "../test.ts";
 
 /** A supplier's serial file: a header row, then one row per unit. */
@@ -19,6 +19,37 @@ function countHeaderMappingRequests(page: Page) {
   });
   return seen;
 }
+
+/** The stored copy of an uploaded import file: a POST into the company's
+ *  imports folder. */
+const isImportUpload = (request: Request) =>
+  request.method() === "POST" &&
+  request.url().includes("/storage/v1/object/") &&
+  request.url().includes("/imports/");
+
+/** A save of a receipt line's serial number or properties: a plain POST,
+ *  or a fetcher's (`.data`). */
+const isTrackingSave = (request: Request) =>
+  request.method() === "POST" &&
+  /\/receipt\/lines\/tracking(\.data)?$/.test(new URL(request.url()).pathname);
+
+/** What a tracking save sends: `serial` or `serialProperties`, from a
+ *  multipart or a URL-encoded body. */
+const trackingKind = (request: Request) => {
+  const body = request.postData() ?? "";
+  return (
+    /name="trackingType"\r?\n\r?\n([^\r\n]*)/.exec(body)?.[1] ??
+    new URLSearchParams(body).get("trackingType")
+  );
+};
+
+/** Every serial box's value on the open receipt, in position order. */
+const shownSerials = (page: Page) =>
+  page
+    .getByPlaceholder(/^Serial \d+$/)
+    .evaluateAll((boxes) =>
+      boxes.map((box) => (box as HTMLInputElement).value)
+    );
 
 /** The serial and expiration date the open receipt shows in box `position`. */
 async function expectBox(
@@ -135,20 +166,27 @@ test.describe("inventory.receipt", () => {
     const receipt = await order.receive();
     const [first, second] = [unique("SN"), unique("SN")];
 
+    const headerMapping = countHeaderMappingRequests(page);
     // The first file's stored copy is held until the second is in. While a
     // file uploads the wizard takes no other, so the second comes after a
     // Cancel and a new wizard.
     const held = Promise.withResolvers<void>();
-    let uploads = 0;
+    const firstArrived = Promise.withResolvers<Request>();
+    let firstUpload: Request | undefined;
     await page.route("**/storage/v1/object/**", async (route) => {
-      uploads += 1;
-      if (uploads === 1) await held.promise;
+      const request = route.request();
+      if (isImportUpload(request) && !firstUpload) {
+        firstUpload = request;
+        firstArrived.resolve(request);
+        await held.promise;
+      }
       await route.continue();
     });
     await receipt.chooseSerialFile(
       csvOf("Part Number,Serial Number", [[part.readableId, first]]),
       "first.csv"
     );
+    const heldUpload = await firstArrived.promise;
     await carbon.ui.in("dialog").press("Cancel");
     await carbon.ui.press("Import serial numbers");
     await receipt.attachSerialFile(
@@ -156,13 +194,22 @@ test.describe("inventory.receipt", () => {
       "second.csv"
     );
     await carbon.ui.in("dialog").sees("second.csv (1 row)");
+
+    // The first upload now lands, after the second.
+    const firstLanded = Promise.race([
+      page.waitForEvent("requestfinished", (r) => r === heldUpload),
+      page.waitForEvent("requestfailed", (r) => r === heldUpload)
+    ]);
     held.resolve();
+    await firstLanded;
 
     await receipt.applySerialFile();
     await expectBox(page, part, 1, second);
     await expect(
       page.getByLabel(`Received quantity for ${part.readableId}`)
     ).toHaveValue("1");
+    // No date column, and no request to the header-mapping AI for it.
+    expect(headerMapping).toEqual([]);
     await page.unroute("**/storage/v1/object/**");
   });
 
@@ -202,9 +249,14 @@ test.describe("inventory.receipt", () => {
     await carbon.ui.in("dialog").press("Apply to draft", { saves: true });
     await carbon.ui.sees("Serial numbers applied to the receipt.");
 
+    // Every box, past the API's 1,000-row page, before anything navigates
+    // and again after a reload.
+    const all = Array.from({ length: 1100 }, (_, at) => serial(at + 1));
+    await expect.poll(() => shownSerials(page)).toEqual(all);
     await expectBox(page, part, 1100, serial(1100), /Jun 30, 2027/);
     await expectBox(page, part, 1099, serial(1099), /Jan 31, 2027/);
     await page.reload();
+    await expect.poll(() => shownSerials(page)).toEqual(all);
     await expectBox(page, part, 1100, serial(1100), /Jun 30, 2027/);
 
     // One unit's own date changes; its neighbour keeps the other date. A
@@ -234,6 +286,221 @@ test.describe("inventory.receipt", () => {
     await receipt.post();
     await receipt.assert.hasStatus("Posted");
     await part.assert.hasStock(1100);
+  });
+
+  test("Preview waits for a serial still saving on the open receipt, then counts it", async ({
+    carbon,
+    page
+  }) => {
+    const supplier = await carbon.approvedSupplier();
+    const part = await carbon.part.create({ itemTrackingType: "Serial" });
+    const order = await carbon.purchaseOrder.create({ supplier });
+    await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 9 });
+    await order.finalize();
+    await order.receive();
+    const [manual, imported] = [unique("SN"), unique("SN")];
+
+    // The serial typed by hand is still on its way when the import opens.
+    const held = Promise.withResolvers<void>();
+    const saveArrived = Promise.withResolvers<void>();
+    await page.route("**/receipt/lines/tracking", async (route) => {
+      if (isTrackingSave(route.request())) {
+        saveArrived.resolve();
+        await held.promise;
+      }
+      await route.continue();
+    });
+    const previews: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        request.url().includes("/import-serials")
+      )
+        previews.push(request.url());
+    });
+    const box = page.getByLabel(`Serial number 1 for ${part.readableId}`, {
+      exact: true
+    });
+    await box.fill(manual);
+    await box.press("Tab");
+    await saveArrived.promise;
+
+    // The page is busy with that save, so the steps below act at once
+    // instead of waiting for the app to settle.
+    await page
+      .getByRole("button", { name: "Import serial numbers", exact: true })
+      .click();
+    const chooser = page.waitForEvent("filechooser");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Choose a CSV file" })
+      .click();
+    await (
+      await chooser
+    ).setFiles({
+      name: "serials.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        csvOf("Part Number,Serial Number", [[part.readableId, imported]])
+      )
+    });
+    await expect(
+      page.getByRole("dialog").getByText("serials.csv (1 row)")
+    ).toBeVisible();
+    const preview = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Preview", exact: true });
+    await preview.click();
+    await expect(preview).toBeDisabled();
+    expect(previews).toEqual([]);
+
+    held.resolve();
+    await carbon.ui
+      .in("dialog")
+      .sees("1 already entered + 1 new = 2 to receive", "1 will stay open");
+    expect(previews).toHaveLength(1);
+    await page.unroute("**/receipt/lines/tracking");
+  });
+
+  test("a property edited while the first serial saves is saved before Preview reads the draft", async ({
+    carbon,
+    page
+  }) => {
+    const supplier = await carbon.approvedSupplier();
+    const part = await carbon.part.create({ itemTrackingType: "Serial" });
+    const order = await carbon.purchaseOrder.create({ supplier });
+    await order.addLine({ part, purchaseQuantity: 2, supplierUnitPrice: 9 });
+    await order.finalize();
+    await order.receive();
+    const [manual, imported, heatLot] = [
+      unique("SN"),
+      unique("SN"),
+      unique("HL")
+    ];
+
+    await carbon.ui.press("Edit Properties");
+    await carbon.ui.in("dialog").type("Label", "Heat Lot");
+    await carbon.ui.in("dialog").press("Add Property");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const heatLotBox = page.getByLabel("Heat Lot", { exact: true });
+    await expect(heatLotBox).toBeVisible();
+
+    // The line's first serial save is held; the property is typed meanwhile,
+    // when the line has no unit to hold it yet.
+    const held = Promise.withResolvers<void>();
+    const saveArrived = Promise.withResolvers<void>();
+    let trackingSaves = 0;
+    await page.route("**/receipt/lines/tracking", async (route) => {
+      if (isTrackingSave(route.request()) && ++trackingSaves === 1) {
+        saveArrived.resolve();
+        await held.promise;
+      }
+      await route.continue();
+    });
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST") return;
+      if (isTrackingSave(request)) sent.push(trackingKind(request) ?? "?");
+      if (request.url().includes("/import-serials")) sent.push("preview");
+    });
+    const box = page.getByLabel(`Serial number 1 for ${part.readableId}`, {
+      exact: true
+    });
+    // Each box saves as it is left; blur leaves it without entering another.
+    await box.fill(manual);
+    await box.blur();
+    await saveArrived.promise;
+    await heatLotBox.fill(heatLot);
+    await heatLotBox.blur();
+
+    await page
+      .getByRole("button", { name: "Import serial numbers", exact: true })
+      .click();
+    const chooser = page.waitForEvent("filechooser");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Choose a CSV file" })
+      .click();
+    await (
+      await chooser
+    ).setFiles({
+      name: "serials.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        csvOf("Part Number,Serial Number", [[part.readableId, imported]])
+      )
+    });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Preview", exact: true })
+      .click();
+    held.resolve();
+
+    await carbon.ui
+      .in("dialog")
+      .sees("1 already entered + 1 new = 2 to receive");
+    // The serial, then the property it lets the line hold, then the preview.
+    expect(sent).toEqual(["serial", "serialProperties", "preview"]);
+    await carbon.ui.in("dialog").press("Cancel");
+    await page.unroute("**/receipt/lines/tracking");
+    await page.reload();
+    await expect(page.getByLabel("Heat Lot", { exact: true })).toHaveValue(
+      heatLot
+    );
+    await expectBox(page, part, 1, manual);
+  });
+
+  test("a serial save that was refused stops Preview, which says why", async ({
+    carbon,
+    page
+  }) => {
+    const supplier = await carbon.approvedSupplier();
+    const part = await carbon.part.create({ itemTrackingType: "Serial" });
+    const order = await carbon.purchaseOrder.create({ supplier });
+    await order.addLine({ part, purchaseQuantity: 2, supplierUnitPrice: 9 });
+    await order.finalize();
+    const receipt = await order.receive();
+
+    // The server refuses the save, as it does a serial used elsewhere.
+    await page.route("**/receipt/lines/tracking", (route) =>
+      isTrackingSave(route.request())
+        ? route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              data: null,
+              error: { message: "Refused for this test" }
+            })
+          })
+        : route.continue()
+    );
+    const previews: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        request.url().includes("/import-serials")
+      )
+        previews.push(request.url());
+    });
+    await carbon.ui.type(
+      `Serial number 1 for ${part.readableId}`,
+      unique("SN")
+    );
+
+    await carbon.ui.press("Import serial numbers");
+    await receipt.attachSerialFile(
+      csvOf("Part Number,Serial Number", [[part.readableId, unique("SN")]])
+    );
+    await carbon.ui.in("dialog").press("Preview");
+    await carbon.ui
+      .in("dialog")
+      .sees(
+        "Finish the receipt's changes first",
+        `Serial 1 of ${part.readableId}: Refused for this test`
+      );
+    expect(previews).toEqual([]);
+    await page.unroute("**/receipt/lines/tracking");
   });
 
   test("opening stock of serial units still imports without an order", async ({
