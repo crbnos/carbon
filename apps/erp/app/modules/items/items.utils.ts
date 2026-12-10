@@ -822,10 +822,7 @@ export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
     "assemblyInstructionId",
     "inspectionDocumentId",
     "tags",
-    "customFields",
-    "laborRate",
-    "machineRate",
-    "overheadRate"
+    "customFields"
   ],
   step: [
     "name",
@@ -846,17 +843,10 @@ export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
     "itemId",
     "itemType",
     "methodType",
-    "materialMakeMethodId",
     "quantity",
     "scrapQuantity",
     "unitOfMeasureCode",
     "kit",
-    "sourcingType",
-    "storageUnitIds",
-    "storageUnitId",
-    "unitCost",
-    "estimatedQuantity",
-    "tags",
     "customFields"
   ]
 };
@@ -871,13 +861,40 @@ const REQUIRED_FIELDS: Record<MethodRowEntity, readonly string[]> = {
   material: ["itemId", "quantity", "unitOfMeasureCode"]
 };
 
-/** Fields only one root type's table has. */
+/** The rates a quote or job operation keeps; an item method's operation has no rate columns. */
+const OPERATION_RATE_FIELDS = ["laborRate", "machineRate", "overheadRate"];
+
+/**
+ * Fields only some root types' tables have. Each list matches the table's
+ * columns (`DOCUMENT_COLUMNS` in `items.service.ts`): a field a table lacks
+ * is refused as `unknown_field` instead of failing the insert.
+ */
 const ROOT_EDITABLE_FIELDS: Partial<
   Record<MethodRootType, Partial<Record<MethodRowEntity, readonly string[]>>>
 > = {
-  quote: { material: ["description", "unitCostSource"] },
+  make: {
+    material: ["materialMakeMethodId", "sourcingType", "storageUnitIds", "tags"]
+  },
+  quote: {
+    operation: OPERATION_RATE_FIELDS,
+    material: [
+      "description",
+      "unitCost",
+      "unitCostSource",
+      "storageUnitId",
+      "tags"
+    ]
+  },
   job: {
-    material: ["description", "requiresBatchTracking", "requiresSerialTracking"]
+    operation: OPERATION_RATE_FIELDS,
+    material: [
+      "description",
+      "unitCost",
+      "storageUnitId",
+      "estimatedQuantity",
+      "requiresBatchTracking",
+      "requiresSerialTracking"
+    ]
   }
 };
 
@@ -939,16 +956,6 @@ export type MaterialItemDefaults = {
   storageUnitId: string | null;
 };
 
-/** The item defaults each root's material table has a column for. */
-const ITEM_DEFAULT_FIELDS: Record<
-  MethodRootType,
-  ReadonlySet<"methodType" | "unitCost" | "storageUnitId">
-> = {
-  make: new Set(["methodType"]),
-  quote: new Set(["methodType", "unitCost", "storageUnitId"]),
-  job: new Set(["methodType", "unitCost", "storageUnitId"])
-};
-
 /**
  * Fills a material line from its item, as the old bill of material editors
  * did, so every caller (the editor, MCP, the API) writes the same row:
@@ -963,8 +970,7 @@ export function withItemDefaults(
   changes: readonly MethodChange[],
   defaults: ReadonlyMap<string, MaterialItemDefaults>
 ): MethodChange[] {
-  const tracks = canWriteField(type, "material", "requiresBatchTracking");
-  const fills = ITEM_DEFAULT_FIELDS[type];
+  const writes = (field: string) => canWriteField(type, "material", field);
   return changes.map((change) => {
     if (change.entity !== "material") return change;
     if (change.op !== "create" && change.op !== "update") return change;
@@ -976,19 +982,19 @@ export function withItemDefaults(
       if (fields.methodType == null && item.defaultMethodType)
         fields.methodType = item.defaultMethodType;
       if (
-        fills.has("unitCost") &&
+        writes("unitCost") &&
         fields.unitCost == null &&
         item.unitCost != null
       )
         fields.unitCost = item.unitCost;
       if (
-        fills.has("storageUnitId") &&
+        writes("storageUnitId") &&
         !fields.storageUnitId &&
         item.storageUnitId
       )
         fields.storageUnitId = item.storageUnitId;
     }
-    if (tracks) {
+    if (writes("requiresBatchTracking")) {
       fields.requiresBatchTracking = item.itemTrackingType === "Batch";
       fields.requiresSerialTracking = item.itemTrackingType === "Serial";
     }

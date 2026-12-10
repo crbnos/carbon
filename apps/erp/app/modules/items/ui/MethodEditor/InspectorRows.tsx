@@ -31,7 +31,11 @@ import {
   operationTypes
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { type MethodLabels, partFieldsOf } from "../../items.utils";
+import {
+  canWriteField,
+  type MethodLabels,
+  partFieldsOf
+} from "../../items.utils";
 import {
   Field,
   options,
@@ -436,7 +440,7 @@ export function PartFields() {
           onChange={(value) => set({ kit: value })}
         />
       </Field>
-      <PullFrom />
+      {canWriteField(rootType, "material", "storageUnitIds") && <PullFrom />}
     </Section>
   );
 }

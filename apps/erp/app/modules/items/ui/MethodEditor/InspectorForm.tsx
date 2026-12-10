@@ -16,7 +16,7 @@ import {
 } from "react";
 import { useImageUpload } from "~/hooks/useImageUpload";
 import { methodRowFieldsValidator } from "../../items.models";
-import type { MethodLabels } from "../../items.utils";
+import { canWriteField, type MethodLabels } from "../../items.utils";
 import {
   type RowView,
   useLabels,
@@ -169,7 +169,8 @@ function useSavedText() {
 
 /**
  * A field with, once edited, its saved value under it and an Undo that sets
- * it back. A new row has no saved value to show.
+ * it back. A new row has no saved value to show. It renders nothing when the
+ * root's table has no such column.
  */
 export function Field({
   name,
@@ -184,10 +185,13 @@ export function Field({
 }) {
   const { t } = useLingui();
   const { row, revert, isDisabled } = useRowForm();
+  const rootType = useMethodEditor((s) => s.root.type);
   const edited = useMethodEditor(
     (s) => s.model.edits.get(row.key)?.has(name) ?? false
   );
   const saved = useSavedText()(name, row.data[name]);
+  // The method tables of items, quotes and jobs do not hold the same columns.
+  if (!canWriteField(rootType, row.entity, name)) return null;
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       {children}

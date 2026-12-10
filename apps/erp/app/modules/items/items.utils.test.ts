@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { MethodChange } from "./items.models";
 import {
   buildMethodSnapshot,
+  canWriteField,
   diffMethod,
   type MethodDocument,
   type MethodRecorded,
@@ -229,6 +230,34 @@ describe("withItemDefaults", () => {
       ])
     ).toEqual(["item_lot", "item_plain"]);
   });
+});
+
+describe("canWriteField", () => {
+  // A field a table lacks must be refused, not fail the insert with a 500.
+  it.each([
+    ["operation", "laborRate", { make: false, quote: true, job: true }],
+    ["material", "unitCost", { make: false, quote: true, job: true }],
+    ["material", "storageUnitId", { make: false, quote: true, job: true }],
+    ["material", "storageUnitIds", { make: true, quote: false, job: false }],
+    [
+      "material",
+      "materialMakeMethodId",
+      { make: true, quote: false, job: false }
+    ],
+    ["material", "sourcingType", { make: true, quote: false, job: false }],
+    ["material", "estimatedQuantity", { make: false, quote: false, job: true }],
+    ["material", "tags", { make: true, quote: true, job: false }],
+    ["material", "quantity", { make: true, quote: true, job: true }]
+  ] as const)(
+    "%s %s is writable only where its table has the column",
+    (entity, field, where) => {
+      expect({
+        make: canWriteField("make", entity, field),
+        quote: canWriteField("quote", entity, field),
+        job: canWriteField("job", entity, field)
+      }).toEqual(where);
+    }
+  );
 });
 
 describe("planMethodChange", () => {
