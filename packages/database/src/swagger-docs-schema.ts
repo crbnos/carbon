@@ -33668,6 +33668,141 @@ export default {
         tags: ["apiKeyRateLimit"]
       }
     },
+    "/materialRequests": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.createdByName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemUnitOfMeasureCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.onBom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobItemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobItemReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobItemName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobOperationDescription"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.workCenterName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.locationName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.resolvedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.resolvedByName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.minutesToResolve"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/materialRequests"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["materialRequests"]
+      }
+    },
     "/companies": {
       get: {
         parameters: [
@@ -130983,6 +131118,110 @@ export default {
         tags: ["(rpc) sync_insert_quote_material_make_method"]
       }
     },
+    "/rpc/get_material_request_summary": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "date",
+            in: "query",
+            name: "p_from",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "date",
+            in: "query",
+            name: "p_to",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_location_id",
+            required: false,
+            type: "string"
+          },
+          {
+            format: '"materialRequestStatus"[]',
+            in: "query",
+            name: "p_statuses",
+            required: false,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_summary"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_from: {
+                  format: "date",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_statuses: {
+                  format: '"materialRequestStatus"[]',
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_to: {
+                  format: "date",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id", "p_from", "p_to"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_summary"]
+      }
+    },
     "/rpc/get_company_groups_for_employee": {
       post: {
         parameters: [
@@ -161937,6 +162176,152 @@ export default {
           default: 1,
           format: "integer",
           type: "integer"
+        }
+      },
+      type: "object"
+    },
+    materialRequests: {
+      properties: {
+        id: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        status: {
+          enum: ["Open", "Resolved", "Dismissed", "Cancelled"],
+          format: 'public."materialRequestStatus"',
+          type: "string"
+        },
+        createdAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdByName: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemReadableId: {
+          format: "text",
+          type: "string"
+        },
+        itemName: {
+          format: "text",
+          type: "string"
+        },
+        itemUnitOfMeasureCode: {
+          format: "text",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        deliveredQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        note: {
+          format: "text",
+          type: "string"
+        },
+        onBom: {
+          format: "boolean",
+          type: "boolean"
+        },
+        jobMaterialId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobMaterial.id`.<fk table='jobMaterial' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        jobReadableId: {
+          format: "text",
+          type: "string"
+        },
+        jobItemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobItemReadableId: {
+          format: "text",
+          type: "string"
+        },
+        jobItemName: {
+          format: "text",
+          type: "string"
+        },
+        jobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationDescription: {
+          format: "text",
+          type: "string"
+        },
+        workCenterId: {
+          format: "text",
+          type: "string"
+        },
+        workCenterName: {
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          format: "text",
+          type: "string"
+        },
+        locationName: {
+          format: "text",
+          type: "string"
+        },
+        resolvedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        resolvedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        resolvedByName: {
+          format: "text",
+          type: "string"
+        },
+        dismissedReason: {
+          format: "text",
+          type: "string"
+        },
+        minutesToResolve: {
+          format: "numeric",
+          type: "number"
         }
       },
       type: "object"
@@ -223835,6 +224220,201 @@ export default {
     },
     "rowFilter.apiKeyRateLimit.requestCount": {
       name: "requestCount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.materialRequests": {
+      name: "materialRequests",
+      description: "materialRequests",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/materialRequests"
+      }
+    },
+    "rowFilter.materialRequests.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.createdByName": {
+      name: "createdByName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemReadableId": {
+      name: "itemReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemName": {
+      name: "itemName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemUnitOfMeasureCode": {
+      name: "itemUnitOfMeasureCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.deliveredQuantity": {
+      name: "deliveredQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.note": {
+      name: "note",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.onBom": {
+      name: "onBom",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobMaterialId": {
+      name: "jobMaterialId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobReadableId": {
+      name: "jobReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobItemId": {
+      name: "jobItemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobItemReadableId": {
+      name: "jobItemReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobItemName": {
+      name: "jobItemName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobOperationId": {
+      name: "jobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobOperationDescription": {
+      name: "jobOperationDescription",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.workCenterId": {
+      name: "workCenterId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.workCenterName": {
+      name: "workCenterName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.locationName": {
+      name: "locationName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.resolvedAt": {
+      name: "resolvedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.resolvedBy": {
+      name: "resolvedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.resolvedByName": {
+      name: "resolvedByName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.dismissedReason": {
+      name: "dismissedReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.minutesToResolve": {
+      name: "minutesToResolve",
       required: false,
       in: "query",
       type: "string"
