@@ -7,6 +7,7 @@ import type {
   AssemblyPlanMethod,
   AssemblyRowDrawing,
   ChangeNoticeEdit,
+  DuplicateLine,
   ItemEdit,
   ItemFieldChange,
   ItemFieldSnapshot,
@@ -19,6 +20,7 @@ import type {
   ProposedItem,
   ReleasePlan
 } from "./plan";
+import { duplicateRemovals } from "./plan";
 import type { PlanCustomField, PlanItemField } from "./properties";
 import { customFieldDisplayValue } from "./properties";
 import type { PanelPartStatus } from "./status";
@@ -56,6 +58,8 @@ export type AssemblyReview = ReviewBase & {
   modelRows: Set<string>;
   /** Part numbers whose drawings export. */
   drawingRows: Set<string>;
+  /** Duplicate hand lines (line ids) the reviewer unticked: they stay. */
+  keptDuplicates: Set<string>;
 };
 
 export type ReleaseReview = ReviewBase & {
@@ -120,7 +124,8 @@ export function createReview(input: {
         plan,
         excluded: new Set(),
         modelRows: new Set(),
-        drawingRows: new Set()
+        drawingRows: new Set(),
+        keptDuplicates: new Set()
       };
     case "release":
       return {
@@ -258,6 +263,8 @@ export type AssemblyApplyBody = {
   excluded: string[];
   modelRows: string[];
   drawingRows: string[];
+  /** Duplicate hand lines (line ids) the push removes. */
+  removeLines: string[];
 };
 
 export type AssetKind = "model" | "drawing";
@@ -415,7 +422,10 @@ export function applyRequestBody(
         edits: collectEdits(review.edits, entries),
         excluded: [...review.excluded],
         modelRows: offers.model.filter((pn) => review.modelRows.has(pn)),
-        drawingRows: offers.drawing.filter((pn) => review.drawingRows.has(pn))
+        drawingRows: offers.drawing.filter((pn) => review.drawingRows.has(pn)),
+        removeLines: [...removedDuplicates(review).values()].flatMap((lines) =>
+          lines.map((line) => line.lineId as string)
+        )
       };
     }
     case "release": {
@@ -454,6 +464,61 @@ export function applyRequestBody(
       };
     }
   }
+}
+
+/**
+ * The duplicate hand lines the review offers to remove, by method parent:
+ * repeated in a method the push writes, with neither their part nor their
+ * method excluded. The others stay, like a kept line.
+ */
+export function offeredDuplicates(
+  review: AssemblyReview
+): Map<string, DuplicateLine[]> {
+  const { methods } = review.plan;
+  const ids = new Set(
+    methods
+      .flatMap((method) => method.duplicates ?? [])
+      .map((line) => line.lineId)
+      .filter((id): id is string => !!id)
+  );
+  const written = new Set(
+    methods
+      .filter(
+        (method) =>
+          method.status !== "missing" &&
+          !review.excluded.has(method.parentPartNumber)
+      )
+      .map((method) => method.parentPartNumber)
+  );
+  return duplicateRemovals(methods, ids, review.excluded, (parent) =>
+    written.has(parent)
+  );
+}
+
+/** The offered duplicates still ticked: every one starts ticked. */
+export function removedDuplicates(
+  review: AssemblyReview
+): Map<string, DuplicateLine[]> {
+  const removed = new Map<string, DuplicateLine[]>();
+  for (const [parent, lines] of offeredDuplicates(review)) {
+    const ticked = lines.filter(
+      (line) => !review.keptDuplicates.has(line.lineId as string)
+    );
+    if (ticked.length > 0) removed.set(parent, ticked);
+  }
+  return removed;
+}
+
+/** Ticks or unticks one duplicate hand line's removal. */
+export function setDuplicateKept(
+  review: AssemblyReview,
+  lineId: string,
+  kept: boolean
+): AssemblyReview {
+  const next = new Set(review.keptDuplicates);
+  if (kept) next.add(lineId);
+  else next.delete(lineId);
+  return { ...review, keptDuplicates: next };
 }
 
 /** What a push changes in one method's BOM. */
@@ -520,7 +585,8 @@ export function methodBomChanges(
 
 function methodWrites(
   method: AssemblyPlanMethod,
-  excluded: ReadonlySet<string>
+  excluded: ReadonlySet<string>,
+  removed: ReadonlyMap<string, DuplicateLine[]>
 ): boolean {
   const changes = methodBomChanges(method, excluded);
   return (
@@ -528,6 +594,7 @@ function methodWrites(
     changes.removed.length > 0 ||
     changes.quantities.length > 0 ||
     changes.reordered ||
+    removed.has(method.parentPartNumber) ||
     (method.status !== "missing" &&
       !excluded.has(method.parentPartNumber) &&
       method.takesOver.some((line) => !excluded.has(line.readableId)))
@@ -584,9 +651,10 @@ function assemblyRowWrites(
 }
 
 function changedMethodParents(review: AssemblyReview): Set<string> {
+  const removed = removedDuplicates(review);
   return new Set(
     review.plan.methods
-      .filter((method) => methodWrites(method, review.excluded))
+      .filter((method) => methodWrites(method, review.excluded, removed))
       .map((method) => method.parentPartNumber)
   );
 }
@@ -755,10 +823,14 @@ export type MethodDescription = {
   tone: "normal" | "muted" | "notice" | "warning";
 };
 
-/** Leaves out excluded children; an excluded parent's method is not applied. */
+/**
+ * Leaves out excluded children; an excluded parent's method is not applied.
+ * `removing`: the duplicate hand lines (line ids) the push removes.
+ */
 export function describeMethod(
   method: AssemblyPlanMethod,
-  excluded: Set<string>
+  excluded: Set<string>,
+  removing: ReadonlySet<string> = new Set()
 ): MethodDescription {
   const parent = method.parentPartNumber;
   if (excluded.has(parent)) {
@@ -776,10 +848,21 @@ export function describeMethod(
   const takenOver = method.takesOver.filter(
     (line) => !excluded.has(line.readableId)
   ).length;
+  const duplicates = method.duplicates ?? [];
+  const removed = duplicates.filter(
+    (line) => !!line.lineId && removing.has(line.lineId)
+  ).length;
+  const kept =
+    method.keeps.length +
+    method.takesOver.length -
+    takenOver +
+    duplicates.length -
+    removed;
   const counts =
     `${added} added, ${method.replaces.length} replaced, ` +
     (takenOver > 0 ? `${takenOver} manual taken over, ` : "") +
-    `${method.keeps.length + method.takesOver.length - takenOver} manual kept`;
+    (removed > 0 ? `${removed} manual removed, ` : "") +
+    `${kept} manual kept`;
   // A released method whose lines already match gets no Draft, unless the
   // reviewer excluded one of its parts (that line would then go).
   if (

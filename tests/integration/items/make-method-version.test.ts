@@ -26,7 +26,10 @@ import {
   createChangeNoticeDraftMethod,
   createMakeMethodVersion
 } from "~/modules/items/items.service";
-import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
+import {
+  ensureDraftMakeMethod,
+  removeManualMethodLines
+} from "~/modules/settings/settings.service";
 import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
 
 const system = getTestServiceRoleClient();
@@ -555,6 +558,121 @@ test("the Onshape Draft leaves nothing behind when its marker cannot be written"
     lines: await companyLines(company),
     mappings: await onshapeMappings(company)
   }).toEqual(before);
+});
+
+async function methodLines(company: Company, makeMethodId: string) {
+  return company.db
+    .selectFrom("methodMaterial")
+    .select("id")
+    .where("makeMethodId", "=", makeMethodId)
+    .where("companyId", "=", company.companyId)
+    .execute()
+    .then((rows) => rows.map((row) => row.id).sort());
+}
+
+test("the Onshape Draft names the copy of each line a review asks to remove", async ({
+  db,
+  company
+}) => {
+  const source = await sourceMethod(company, "Active");
+  const [sourceLine] = await methodLines(company, source);
+
+  const result = await ensureDraftMakeMethod(system, db, {
+    itemId: company.assemblyId,
+    activeMethodId: source,
+    companyId: company.companyId,
+    userId: USER,
+    reusableDraft: null,
+    mapLineIds: [sourceLine!]
+  });
+
+  expect(result).toMatchObject({ ok: true, created: true });
+  const draftId = (result as { id: string }).id;
+  const [copiedLine] = await methodLines(company, draftId);
+  expect([
+    ...(result as { copiedLineIds: Map<string, string> }).copiedLineIds
+  ]).toEqual([[sourceLine, copiedLine]]);
+});
+
+// Hand lines on the Draft: one plain, one an Onshape push owns.
+async function draftWithHandLines(company: Company) {
+  const draft = await sourceMethod(company, "Draft");
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("methodMaterial")
+      .values(
+        [1, 3].map((quantity) => ({
+          makeMethodId: draft,
+          itemId: company.partId,
+          itemType: "Part" as const,
+          quantity,
+          unitOfMeasureCode: "EA",
+          companyId: company.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+  });
+  const byQuantity = new Map(
+    (
+      await company.db
+        .selectFrom("methodMaterial")
+        .select(["id", "quantity"])
+        .where("makeMethodId", "=", draft)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).map((row) => [Number(row.quantity), row.id])
+  );
+  // `sourceMethod` wrote the quantity 2 line.
+  const [first, second, third] = [1, 2, 3].map((q) => byQuantity.get(q));
+  await company.db
+    .insertInto("externalIntegrationMapping")
+    .values({
+      entityType: "methodMaterial",
+      entityId: third!,
+      integration: ONSHAPE_V2,
+      metadata: JSON.stringify({ makeMethodId: draft }),
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+  return { draft, plain: [first!, second!], owned: third! };
+}
+
+test("a push removes a repeated hand line from its Draft, never an owned line or another method's", async ({
+  db,
+  company
+}) => {
+  const { draft, plain, owned } = await draftWithHandLines(company);
+
+  const result = await removeManualMethodLines(db, {
+    companyId: company.companyId,
+    lines: [
+      { lineId: plain[0]!, makeMethodId: draft },
+      { lineId: owned, makeMethodId: draft },
+      // A stale review: the line is not on the method it names.
+      { lineId: plain[1]!, makeMethodId: `${company.prefix}-other-method` }
+    ]
+  });
+
+  expect(result).toEqual({ removed: [plain[0]], error: null });
+  expect(await methodLines(company, draft)).toEqual([plain[1]!, owned].sort());
+});
+
+test("a push never removes a hand line from an Active method", async ({
+  db,
+  company
+}) => {
+  const active = await sourceMethod(company, "Active");
+  const [line] = await methodLines(company, active);
+
+  const result = await removeManualMethodLines(db, {
+    companyId: company.companyId,
+    lines: [{ lineId: line!, makeMethodId: active }]
+  });
+
+  expect(result).toEqual({ removed: [], error: null });
+  expect(await methodLines(company, active)).toEqual([line]);
 });
 
 // The route admits Edit on any item page and the activation runs as the

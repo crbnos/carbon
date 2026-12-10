@@ -215,16 +215,38 @@ export function pickBomChildRow<
   return { row, missingRevision: named && row ? named : null };
 }
 
+/** A write of a method below this one in the push, for {@link pairManualLines}. */
+export type BelowWrite = {
+  parentPartNumber: string;
+  partNumber: string;
+  itemType?: string;
+};
+
+// Item numbers are unique per type; a Material's line is not a Part's.
+function writesLine(
+  write: { partNumber: string; itemType?: string },
+  line: PlanLine
+): boolean {
+  return (
+    line.readableId === write.partNumber &&
+    (!write.itemType || !line.itemType || line.itemType === write.itemType)
+  );
+}
+
 /**
  * Pairs each Onshape line with a pushed line of its part number, else a manual
- * line of the same item type, in order. Unpaired manual lines are kept.
+ * line of the same item type, in order. A manual line left over is a
+ * duplicate when Onshape writes its part in this method or in a method below
+ * it (`below`), else kept: Onshape lists it nowhere in the push.
  */
 export function pairManualLines(
   writes: Array<{ partNumber: string; quantity: number; itemType?: string }>,
   owned: PlanLine[],
-  manual: PlanLine[]
+  manual: PlanLine[],
+  below: BelowWrite[] = []
 ): {
   takesOver: Array<PlanLine & { onshapeQuantity: number }>;
+  duplicates: DuplicateLine[];
   keeps: PlanLine[];
 } {
   const ownedLeft = new Map<string, number>();
@@ -239,17 +261,64 @@ export function pairManualLines(
       ownedLeft.set(write.partNumber, owns - 1);
       continue;
     }
-    // Item numbers are unique per type; a Material's line is not a Part's.
-    const index = manualLeft.findIndex(
-      (line) =>
-        line.readableId === write.partNumber &&
-        (!write.itemType || !line.itemType || line.itemType === write.itemType)
-    );
+    const index = manualLeft.findIndex((line) => writesLine(write, line));
     if (index === -1) continue;
     const [line] = manualLeft.splice(index, 1);
     if (line) takesOver.push({ ...line, onshapeQuantity: write.quantity });
   }
-  return { takesOver, keeps: manualLeft };
+  // Onshape's quantity is already the level's total, so a leftover line for a
+  // part it writes adds on top of it.
+  const duplicates: DuplicateLine[] = [];
+  const keeps: PlanLine[] = [];
+  for (const line of manualLeft) {
+    const inThisMethod = writes.some((write) => writesLine(write, line));
+    const inSubAssemblies = [
+      ...new Set(
+        below
+          .filter((write) => writesLine(write, line))
+          .map((write) => write.parentPartNumber)
+      )
+    ];
+    if (inThisMethod || inSubAssemblies.length > 0) {
+      duplicates.push({ ...line, inThisMethod, inSubAssemblies });
+    } else {
+      keeps.push(line);
+    }
+  }
+  return { takesOver, duplicates, keeps };
+}
+
+/**
+ * The duplicates a push removes, by the parent part number of their method:
+ * the reviewer ticked them (`picked`, line ids), neither their part nor their
+ * method is excluded, and Onshape's line for the part is written in a method
+ * that lists it (`written`). A kept line (`keeps`) is never among them.
+ */
+export function duplicateRemovals(
+  methods: AssemblyPlanMethod[],
+  picked: ReadonlySet<string>,
+  excluded: ReadonlySet<string>,
+  written: (parentPartNumber: string, partNumber: string) => boolean
+): Map<string, DuplicateLine[]> {
+  const removals = new Map<string, DuplicateLine[]>();
+  for (const method of methods) {
+    if (method.status === "missing" || excluded.has(method.parentPartNumber)) {
+      continue;
+    }
+    const lines = (method.duplicates ?? []).filter(
+      (line) =>
+        !!line.lineId &&
+        picked.has(line.lineId) &&
+        !excluded.has(line.readableId) &&
+        ((line.inThisMethod &&
+          written(method.parentPartNumber, line.readableId)) ||
+          line.inSubAssemblies.some((parent) =>
+            written(parent, line.readableId)
+          ))
+    );
+    if (lines.length > 0) removals.set(method.parentPartNumber, lines);
+  }
+  return removals;
 }
 
 /** The latest Part, else the latest row that can be a BOM line, else any. */
@@ -288,6 +357,19 @@ export type PlanLine = {
   quantity: number;
   /** Manual lines only: a takeover must match it. */
   itemType?: string | null;
+  /** Manual lines only: the `methodMaterial` id a removal names. */
+  lineId?: string;
+};
+
+/**
+ * A manual line for a part Onshape already writes: in this method
+ * (`inThisMethod`, after a takeover or a pushed line), or in the methods of
+ * the sub-assemblies below it named in `inSubAssemblies` (parent part numbers).
+ * It adds to Onshape's quantity, so the review offers to remove it.
+ */
+export type DuplicateLine = PlanLine & {
+  inThisMethod: boolean;
+  inSubAssemblies: string[];
 };
 
 /** Configured unit, else "EA", else the first; only codes the company has. */
@@ -1302,6 +1384,11 @@ export type AssemblyPlanItem = MappedRowPlan & {
   itemId: string | null;
   /** Reuse only: matched by part number with no link to this Onshape part. */
   conflict?: boolean;
+  /**
+   * Reuse only: no BOM row of this part number names a part in Onshape (a
+   * non-geometric BOM item), so the push can never link it. Not a conflict.
+   */
+  bomOnly?: true;
   /** Create only. */
   proposed: ProposedItem | null;
   /** Reuse only. */
@@ -1371,10 +1458,14 @@ export type AssemblyPlanMethod = {
   replaces: PlanLine[];
   /** Manual lines taking Onshape's quantity; their operation and scrap stay. */
   takesOver: Array<PlanLine & { onshapeQuantity: number }>;
+  /** Manual lines repeating a part Onshape writes; the review offers removal. */
+  duplicates?: DuplicateLine[];
+  /** Manual lines for parts Onshape lists nowhere in the push. */
   keeps: PlanLine[];
   /**
    * `active` with no reusable Draft: Onshape's lines equal the method's and
-   * none is taken over, so no Draft is made. Apply rechecks child methods.
+   * none is taken over or repeated, so no Draft is made. Apply rechecks child
+   * methods.
    */
   unchanged?: true;
 };
@@ -1540,6 +1631,14 @@ export function buildAssemblyPlan({
       : undefined;
     if (linkedId && readableIdByItemId.get(linkedId) === node.partNumber) {
       linkedPartNumbers.add(node.partNumber);
+    }
+  }
+  // A row naming no part in Onshape (null or partial `itemSource`) has no
+  // source to link, so `linkChildParts` leaves it alone on every push.
+  const sourcedPartNumbers = new Set<string>();
+  for (const node of everything) {
+    if (node.partNumber && externalIdForBomLine(node.itemSource ?? null)) {
+      sourcedPartNumbers.add(node.partNumber);
     }
   }
 
@@ -1732,7 +1831,11 @@ export function buildAssemblyPlan({
           : {}),
         action: "reuse",
         itemId: existing.id,
-        ...(!linkedPartNumbers.has(node.partNumber) ? { conflict: true } : {}),
+        ...(!sourcedPartNumbers.has(node.partNumber)
+          ? { bomOnly: true as const }
+          : !linkedPartNumbers.has(node.partNumber)
+            ? { conflict: true }
+            : {}),
         current: currentItemFields(existing),
         proposed: null,
         ...(assets ? { assets } : {})
@@ -1759,8 +1862,9 @@ export function buildAssemblyPlan({
     });
   }
 
-  // One method per made part number, in tree order; the root first.
-  const methods: AssemblyPlanMethod[] = [];
+  // One method per made part number, in tree order; the root first. Manual
+  // lines pair once every method is known, so a method sees the writes below it.
+  const drafts: PlanMethodDraft[] = [];
   const methodSeen = new Set<string>();
   const addMethod = (
     parentPartNumber: string,
@@ -1798,38 +1902,24 @@ export function buildAssemblyPlan({
     const manual = linesMethodId
       ? (manualLinesByMethodId.get(linesMethodId) ?? [])
       : [];
-    // The type of the item each write points at; a new item is a Part.
-    const { takesOver, keeps } = pairManualLines(
-      writes.map((write) => {
-        const existing = itemByReadableId.get(write.partNumber);
-        return {
-          ...write,
-          itemType: existing ? (bomLineItemType(existing) ?? undefined) : "Part"
-        };
-      }),
-      replaces,
-      manual
-    );
-    const unchanged =
-      status === "active" &&
-      !reusedDraft &&
-      takesOver.length === 0 &&
-      writes.length === replaces.length &&
-      writes.every(
-        (write, index) =>
-          replaces[index]?.readableId === write.partNumber &&
-          replaces[index]?.quantity === write.quantity
-      );
-    methods.push({
+    drafts.push({
       parentPartNumber,
       parentItemId,
       status,
       ...(reusedDraft ? { reusedDraftVersion: reusedDraft.version } : {}),
       writes,
       replaces,
-      takesOver,
-      keeps,
-      ...(unchanged ? { unchanged: true as const } : {})
+      // The type of the item each write points at; a new item is a Part.
+      typedWrites: writes.map((write) => {
+        const existing = itemByReadableId.get(write.partNumber);
+        return {
+          partNumber: write.partNumber,
+          quantity: write.quantity,
+          itemType: existing ? (bomLineItemType(existing) ?? undefined) : "Part"
+        };
+      }),
+      manual,
+      reused: !!reusedDraft
     });
     for (const child of children) {
       if (child.partNumber && child.children.length > 0) {
@@ -1842,6 +1932,10 @@ export function buildAssemblyPlan({
     }
   };
   addMethod(root.partNumber, rootItem?.id ?? null, nodes);
+  // `addMethod` recursed; at `top` only the root's method is written.
+  const methods = pairPlanMethods(
+    depth === "all" ? drafts : drafts.slice(0, 1)
+  );
 
   if (depth === "all") {
     return {
@@ -1881,8 +1975,7 @@ export function buildAssemblyPlan({
     configuration: normalizeConfiguration(configuration),
     root: planRoot,
     items: planItems,
-    // `addMethod` recursed; keep only the root's method.
-    methods: methods.slice(0, 1),
+    methods,
     skipped,
     options,
     depth,
@@ -1893,6 +1986,89 @@ export function buildAssemblyPlan({
       partCount: deeperPartNumbers.size
     }
   };
+}
+
+type PlanMethodDraft = Omit<
+  AssemblyPlanMethod,
+  "takesOver" | "duplicates" | "keeps" | "unchanged"
+> & {
+  typedWrites: Array<{
+    partNumber: string;
+    quantity: number;
+    itemType?: string;
+  }>;
+  manual: PlanLine[];
+  reused: boolean;
+};
+
+/**
+ * The writes of the methods below each method, by its parent part number: a
+ * write naming another method's parent leads into that method.
+ */
+function belowWrites(
+  methods: ReadonlyArray<{
+    parentPartNumber: string;
+    typedWrites: Array<{ partNumber: string; itemType?: string }>;
+  }>
+): Map<string, BelowWrite[]> {
+  const byParent = new Map(
+    methods.map((method) => [method.parentPartNumber, method])
+  );
+  const result = new Map<string, BelowWrite[]>();
+  for (const method of methods) {
+    const seen = new Set<string>([method.parentPartNumber]);
+    const below: BelowWrite[] = [];
+    const walk = (parentPartNumber: string) => {
+      for (const write of byParent.get(parentPartNumber)?.typedWrites ?? []) {
+        if (seen.has(write.partNumber) || !byParent.has(write.partNumber)) {
+          continue;
+        }
+        seen.add(write.partNumber);
+        for (const child of byParent.get(write.partNumber)?.typedWrites ?? []) {
+          below.push({
+            parentPartNumber: write.partNumber,
+            partNumber: child.partNumber,
+            itemType: child.itemType
+          });
+        }
+        walk(write.partNumber);
+      }
+    };
+    walk(method.parentPartNumber);
+    result.set(method.parentPartNumber, below);
+  }
+  return result;
+}
+
+/** Pairs every method's manual lines, with the writes of the methods below it. */
+function pairPlanMethods(drafts: PlanMethodDraft[]): AssemblyPlanMethod[] {
+  const below = belowWrites(drafts);
+  return drafts.map(({ typedWrites, manual, reused, ...method }) => {
+    const { takesOver, duplicates, keeps } = pairManualLines(
+      typedWrites,
+      method.replaces,
+      manual,
+      below.get(method.parentPartNumber) ?? []
+    );
+    const unchanged =
+      method.status === "active" &&
+      !reused &&
+      takesOver.length === 0 &&
+      duplicates.length === 0 &&
+      method.writes.length === method.replaces.length &&
+      method.writes.every(
+        (write, index) =>
+          method.replaces[index]?.readableId === write.partNumber &&
+          method.replaces[index]?.quantity === write.quantity
+      );
+    return {
+      ...method,
+      takesOver,
+      ...nonEmpty("duplicates", duplicates),
+      keeps,
+      ...(unchanged ? { unchanged: true as const } : {})
+    };
+  });
 }
 
 /** `externalId`: the key of the item's link to the row's source. */
@@ -2245,9 +2421,37 @@ export function withRefusedMethods(
       : undefined;
   const refused = plan.methods.filter((method) => reasonFor(method));
   if (refused.length === 0) return plan;
+  // A refused method writes nothing, so a line it alone repeats is kept.
+  const refusedParents = new Set(
+    refused.map((method) => method.parentPartNumber)
+  );
+  const withoutRefused = (method: AssemblyPlanMethod): AssemblyPlanMethod => {
+    if (!method.duplicates) return method;
+    const duplicates: DuplicateLine[] = [];
+    const kept: PlanLine[] = [];
+    for (const line of method.duplicates) {
+      const inSubAssemblies = line.inSubAssemblies.filter(
+        (parent) => !refusedParents.has(parent)
+      );
+      if (line.inThisMethod || inSubAssemblies.length > 0) {
+        duplicates.push({ ...line, inSubAssemblies });
+      } else {
+        const { inThisMethod: _here, inSubAssemblies: _below, ...plain } = line;
+        kept.push(plain);
+      }
+    }
+    const { duplicates: _before, ...rest } = method;
+    return {
+      ...rest,
+      ...nonEmpty("duplicates", duplicates),
+      keeps: [...method.keeps, ...kept]
+    };
+  };
   return {
     ...plan,
-    methods: plan.methods.filter((method) => !reasonFor(method)),
+    methods: plan.methods
+      .filter((method) => !reasonFor(method))
+      .map(withoutRefused),
     skipped: [
       ...plan.skipped,
       ...refused.map(
