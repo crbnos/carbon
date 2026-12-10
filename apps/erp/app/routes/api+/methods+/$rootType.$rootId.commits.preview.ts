@@ -12,7 +12,7 @@ import {
 } from "~/utils/method-api.server";
 
 /**
- * POST `{ baseRevision, changes }` — what committing the changes would write,
+ * POST `{ baseRevision, changes, proposal? }` — what committing the changes would write,
  * refuse and conflict with, planned against the head revision. Writes
  * nothing, so it needs no `Idempotency-Key`.
  */

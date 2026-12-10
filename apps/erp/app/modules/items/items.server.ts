@@ -7841,6 +7841,7 @@ export const getMethodDocument = defineServiceFn({
  * @param root - The method: `{ type: "make" | "quote" | "job", id }`
  * @param baseRevision - The revision the changes were made on
  * @param changes - Creates, updates, moves and deletes, by lineage id
+ * @param proposal - Plan a change request: View is enough, a rule must cover the method, and an Active version is no refusal
  *
  * @mcp read
  */
@@ -7848,12 +7849,29 @@ export const previewMethodCommit = defineServiceFn({
   input: methodCommitPreviewValidator.extend({ root: methodRootValidator }),
   permission: "employee",
   async run(ctx, input) {
+    // A proposal needs only what submitting one needs: View and a rule that
+    // covers the method. Its changes merge into a Draft, so an Active version
+    // is no refusal.
     const refused = await refusalOf(
       ctx,
-      service.methodRootRule("Edit", input.root.type),
+      service.methodRootRule(input.proposal ? "View" : "Edit", input.root.type),
       input.root
     );
     if (refused) return refused;
+    if (
+      input.proposal &&
+      !(await service.methodApprovalRule(
+        ctx.asSystem.supabase,
+        ctx.asSystem.pg,
+        input.root,
+        ctx.company.id
+      ))
+    ) {
+      return ctx.error(
+        "rule",
+        "This method needs no approval. Save the change instead."
+      );
+    }
     const result = await service.previewMethodCommit(
       ctx.asSystem.pg,
       input,

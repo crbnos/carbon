@@ -223,7 +223,7 @@ function RequestBody({
 
   // A decided request's changes are history: a dry run on today's method says nothing.
   const pending = methodChangeRequestStatus.is("authorOwns", request.status);
-  const preview = useCommitPreview(pending);
+  const preview = useCommitPreview(pending, true);
   const data = preview.data;
   const ctx = reviewContext(model, labels, data?.diff);
   const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];

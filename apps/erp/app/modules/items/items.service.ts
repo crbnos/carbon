@@ -13895,13 +13895,14 @@ export async function previewMethodCommit(
     root: MethodRoot;
     baseRevision: number;
     changes: readonly MethodChange[];
+    proposal?: boolean;
   },
   companyId: string
 ): Promise<
   | MethodCommitPreview
   | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
 > {
-  const { root, baseRevision, changes } = input;
+  const { root, baseRevision, changes, proposal = false } = input;
   const read = async (tx: Kysely<KyselyDatabase>) => {
     const doc = await readMethodDocument(tx, root, companyId);
     if (!doc) return { ok: false, error: "not_found" } as const;
@@ -13916,7 +13917,7 @@ export async function previewMethodCommit(
         companyId
       )
     ]);
-    if (editable.refusal) {
+    if (editable.refusal && !proposal) {
       return {
         ok: false,
         error: "method_not_editable",

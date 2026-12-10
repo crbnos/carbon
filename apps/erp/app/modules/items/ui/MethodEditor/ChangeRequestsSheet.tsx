@@ -236,16 +236,20 @@ function RequestQueue({
             variant="secondary"
             isDisabled={tickedIds.length === 0 || approve.isPending}
             isLoading={
-              approve.isPending && approve.variables?.ids === tickedIds
+              approve.isPending && approve.variables?.scope === "selected"
             }
-            onClick={() => approve.mutate({ ids: tickedIds, target })}
+            onClick={() =>
+              approve.mutate({ ids: tickedIds, target, scope: "selected" })
+            }
           >
             <Trans>Approve selected ({tickedCount})</Trans>
           </Button>
           <Button
             isDisabled={approve.isPending}
-            isLoading={approve.isPending && approve.variables?.ids === openIds}
-            onClick={() => approve.mutate({ ids: openIds, target })}
+            isLoading={approve.isPending && approve.variables?.scope === "all"}
+            onClick={() =>
+              approve.mutate({ ids: openIds, target, scope: "all" })
+            }
           >
             <Trans>Approve all</Trans>
           </Button>

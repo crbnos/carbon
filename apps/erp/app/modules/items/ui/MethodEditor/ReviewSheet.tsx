@@ -113,7 +113,7 @@ const isRowEntity = (entity: string): entity is MethodRowEntity =>
  * rebase (the key holds the base revision). Its refusals go to the store, so
  * the rows show them after the sheet closes.
  */
-export function useCommitPreview(enabled: boolean) {
+export function useCommitPreview(enabled: boolean, proposal = false) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
   const root = useMethodEditor((s) => s.root);
@@ -121,7 +121,14 @@ export function useCommitPreview(enabled: boolean) {
   // The sheet's body mounts on each open: a new key, one dry run.
   const [opened] = useState(nanoid);
   return useQuery({
-    queryKey: ["methodCommitPreview", root.type, root.id, opened, baseRevision],
+    queryKey: [
+      "methodCommitPreview",
+      root.type,
+      root.id,
+      opened,
+      baseRevision,
+      proposal
+    ],
     enabled,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
@@ -135,7 +142,7 @@ export function useCommitPreview(enabled: boolean) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ baseRevision, changes }),
+          body: JSON.stringify({ baseRevision, changes, proposal }),
           signal
         }
       );
@@ -365,7 +372,7 @@ function ReviewBody({
   const count = counts.edited + counts.created + counts.moved + counts.deleted;
 
   const unapplied = model.extra.length;
-  const preview = useCommitPreview(count > 0);
+  const preview = useCommitPreview(count > 0, approval?.required === true);
   const commit = useMethodCommit({
     onRejected: () => void preview.refetch(),
     onSaved: onClose

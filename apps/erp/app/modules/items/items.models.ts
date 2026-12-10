@@ -1716,10 +1716,12 @@ export const methodCommitFieldsValidator = z.object({
 });
 
 /** A changeset to preview: what a commit takes, less its message and key. */
-export const methodCommitPreviewValidator = methodCommitFieldsValidator.pick({
-  baseRevision: true,
-  changes: true
-});
+export const methodCommitPreviewValidator = methodCommitFieldsValidator
+  .pick({ baseRevision: true, changes: true })
+  .extend({
+    /** A change request's dry run: the version it was made on may be Active. */
+    proposal: z.boolean().default(false)
+  });
 
 /** A picker's item search: `q` in the item's ID or name, a page at a time. */
 export const itemSearchValidator = z.object({

@@ -298,6 +298,54 @@ test("an item with no rule and no fallback saves directly", async ({
   expect(result.data).toMatchObject({ ok: true, revision: 1 });
 });
 
+// The author reviews a request before sending it; the version it was made on
+// is usually Active, and the request merges into a Draft later.
+test("a proposal's dry run plans a change to an Active version a rule covers", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const preview = (proposal: boolean) =>
+    items.previewMethodCommit(f.employee(f.author), {
+      root: { type: "make", id: f.active },
+      baseRevision: 0,
+      proposal,
+      ...f.describe("Cut fast")
+    });
+
+  const proposed = await preview(true);
+  expect(proposed.error).toBeNull();
+  expect(proposed.data).toMatchObject({ refusals: [], conflicts: [] });
+  expect(proposed.data?.diff).toHaveLength(1);
+  expect((await preview(false)).error?.category).toBe("rule");
+});
+
+test("a proposal's dry run is refused on a method no rule covers", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+
+  const result = await items.previewMethodCommit(f.employee(f.author), {
+    root: { type: "make", id: f.twin },
+    baseRevision: 0,
+    proposal: true,
+    changes: [
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: f.twinLineage.operation,
+        fields: { description: "Cut fast" }
+      }
+    ]
+  });
+
+  expect(result.error).toMatchObject({
+    category: "rule",
+    message: "This method needs no approval. Save the change instead."
+  });
+});
+
 test("a request approved into a Draft version writes one revision with the request and the approver", async ({
   as,
   company

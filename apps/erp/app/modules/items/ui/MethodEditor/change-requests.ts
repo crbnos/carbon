@@ -97,6 +97,8 @@ export function useApproveRequests(
       ids: string[];
       rows?: string[];
       target: string;
+      /** Which button sent it, so only that one shows busy. */
+      scope?: "selected" | "all";
     }) => {
       const fallback = t`The requests were not approved`;
       const { root } = editor.getState();
