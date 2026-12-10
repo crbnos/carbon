@@ -83,7 +83,7 @@ import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { sql, type Transaction } from "kysely";
+import { type RawBuilder, sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
@@ -97,6 +97,11 @@ import type {
   newStepSlideValidator
 } from "~/modules/shared/shared.models";
 import type { ListItem } from "~/types";
+import {
+  buildKeysetFilter,
+  type Cursor,
+  type KeysetSort
+} from "~/utils/cursor";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import {
   listCount,
@@ -176,9 +181,12 @@ import {
   mergeMethodUpgrade,
   METHOD_ROOT_TABLES,
   METHOD_ROW_ENTITIES,
+  type MethodCommitPreview,
   type MethodCommitSummary,
   type MethodConflict,
+  methodConflictValues,
   type MethodDocument,
+  type MethodLabels,
   type MethodPlan,
   type MethodRecorded,
   type MethodRefusal,
@@ -2477,6 +2485,41 @@ export async function getItemMpnsList(
       .neq("mpn", "")
       .order("mpn")
   );
+}
+
+/** The order of an item search, which its page cursors are cut for. */
+export const ITEM_SEARCH_ORDER: KeysetSort[] = [
+  { column: "readableIdWithRevision", ascending: true }
+];
+
+/**
+ * One page of the company's active items whose ID or name holds `q`, in
+ * `ITEM_SEARCH_ORDER` after `after`, and one row more when a next page exists.
+ */
+export async function searchItems(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args: {
+    q: string;
+    types: Database["public"]["Enums"]["itemType"][];
+    limit: number;
+    after: Cursor | null;
+  }
+) {
+  let query = client
+    .from("item")
+    .select("id, readableIdWithRevision, name, type, unitOfMeasureCode")
+    .eq("companyId", companyId)
+    .eq("active", true);
+  if (args.q) query = query.or(searchFilter(["readableId", "name"], args.q));
+  if (args.types.length > 0) query = query.in("type", args.types);
+  if (args.after) {
+    query = query.or(buildKeysetFilter(ITEM_SEARCH_ORDER, args.after, "id"));
+  }
+  return query
+    .order("readableIdWithRevision")
+    .order("id")
+    .limit(args.limit + 1);
 }
 
 export async function getPartsList(
@@ -12263,21 +12306,290 @@ function correctionFilter(root: MethodRoot, alias: "" | "o." | "r.") {
     : sql`AND ${column} IS NULL`;
 }
 
-async function rowsWhereIn<R>(
+const OPERATION_COLUMNS = [
+  "id",
+  "lineageId",
+  "order",
+  "operationOrder",
+  "operationType",
+  "description",
+  "processId",
+  "workCenterId",
+  "procedureId",
+  "assemblyInstructionId",
+  "inspectionDocumentId",
+  "setupTime",
+  "setupUnit",
+  "laborTime",
+  "laborUnit",
+  "machineTime",
+  "machineUnit",
+  "operationSupplierProcessId",
+  "operationMinimumCost",
+  "operationLeadTime",
+  "operationUnitCost",
+  "workInstruction",
+  "tags",
+  "customFields"
+] as const;
+const RATE_COLUMNS = ["laborRate", "machineRate", "overheadRate"] as const;
+const STEP_COLUMNS = [
+  "id",
+  "lineageId",
+  "operationId",
+  "sortOrder",
+  "name",
+  "description",
+  "type",
+  "required",
+  "unitOfMeasureCode",
+  "minValue",
+  "maxValue",
+  "listValues",
+  "fileTypes",
+  "photoCaptures"
+] as const;
+const SLIDE_COLUMNS = [
+  "id",
+  "lineageId",
+  "stepId",
+  "sortOrder",
+  "imagePath",
+  "caption",
+  "size",
+  "annotations",
+  "modelUploadId"
+] as const;
+const PARAMETER_COLUMNS = [
+  "id",
+  "lineageId",
+  "operationId",
+  "key",
+  "value"
+] as const;
+const TOOL_COLUMNS = [
+  "id",
+  "lineageId",
+  "operationId",
+  "toolId",
+  "quantity"
+] as const;
+const MATERIAL_COLUMNS = [
+  "id",
+  "lineageId",
+  "order",
+  "itemId",
+  "itemType",
+  "methodType",
+  "kit",
+  "quantity",
+  "scrapQuantity",
+  "unitOfMeasureCode",
+  "customFields"
+] as const;
+
+/**
+ * The columns a method document reads of each row table: what the planner,
+ * the snapshot and the editor read. An item method's every content column is
+ * read, because its snapshot is the base a job upgrades from.
+ */
+const DOCUMENT_COLUMNS = {
+  methodOperation: [...OPERATION_COLUMNS, "makeMethodId", "methodCorrectionId"],
+  quoteOperation: [...OPERATION_COLUMNS, ...RATE_COLUMNS, "quoteMakeMethodId"],
+  jobOperation: [...OPERATION_COLUMNS, ...RATE_COLUMNS, "jobMakeMethodId"],
+  methodOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId"],
+  quoteOperationStep: STEP_COLUMNS,
+  jobOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId"],
+  methodOperationStepSlide: SLIDE_COLUMNS,
+  quoteOperationStepSlide: SLIDE_COLUMNS,
+  jobOperationStepSlide: SLIDE_COLUMNS,
+  methodOperationParameter: PARAMETER_COLUMNS,
+  quoteOperationParameter: PARAMETER_COLUMNS,
+  jobOperationParameter: PARAMETER_COLUMNS,
+  methodOperationTool: TOOL_COLUMNS,
+  quoteOperationTool: TOOL_COLUMNS,
+  jobOperationTool: TOOL_COLUMNS,
+  methodMaterial: [
+    ...MATERIAL_COLUMNS,
+    "makeMethodId",
+    "methodCorrectionId",
+    "methodOperationId",
+    "materialMakeMethodId",
+    "tags",
+    "productionQuantity",
+    "sourcingType",
+    "storageUnitIds"
+  ],
+  quoteMaterial: [
+    ...MATERIAL_COLUMNS,
+    "quoteMakeMethodId",
+    "quoteOperationId",
+    "tags",
+    "description",
+    "productionQuantity",
+    "storageUnitId",
+    "unitCost",
+    "unitCostSource"
+  ],
+  jobMaterial: [
+    ...MATERIAL_COLUMNS,
+    "jobMakeMethodId",
+    "jobOperationId",
+    "description",
+    "estimatedQuantity",
+    // The planner refuses to delete or move a part the floor has issued.
+    "quantityIssued",
+    "requiresBatchTracking",
+    "requiresSerialTracking",
+    "storageUnitId",
+    "unitCost"
+  ]
+} as const;
+type DocumentTable = keyof typeof DOCUMENT_COLUMNS;
+type ColumnOf<T> = T extends keyof KyselyDatabase
+  ? keyof KyselyDatabase[T] & string
+  : never;
+/**
+ * Columns no document reads, besides `companyId` and the audit columns: the
+ * ids `root.scope` already holds, and a job's schedule and floor state.
+ */
+type UnreadColumns = {
+  quoteOperation: "quoteId" | "quoteLineId";
+  quoteMaterial: "quoteId" | "quoteLineId";
+  jobOperation:
+    | "jobId"
+    | "assignee"
+    | "conflictReason"
+    | "dueDate"
+    | "hasConflict"
+    | "jobOperationBatchId"
+    | "manuallyScheduled"
+    | "operationQuantity"
+    | "priority"
+    | "projectedCompletionAt"
+    | "quantityComplete"
+    | "quantityReworked"
+    | "quantityScrapped"
+    | "readyAt"
+    | "reworkId"
+    | "startDate"
+    | "status"
+    | "targetQuantity";
+  jobOperationStep: "nonConformanceActionId" | "nonConformanceInvestigationId";
+  jobMaterial:
+    | "jobId"
+    | "defaultStorageUnit"
+    | "itemScrapPercentage"
+    | "quantityToIssue"
+    | "substitutedFromItemId"
+    | "substitutionFactor";
+};
+type UndecidedColumn = {
+  [T in DocumentTable]:
+    | Exclude<
+        ColumnOf<T>,
+        | (typeof DOCUMENT_COLUMNS)[T][number]
+        | "companyId"
+        | "createdAt"
+        | "createdBy"
+        | "updatedAt"
+        | "updatedBy"
+        | (T extends keyof UnreadColumns ? UnreadColumns[T] : never)
+      >
+    | Exclude<(typeof DOCUMENT_COLUMNS)[T][number], ColumnOf<T>>;
+}[DocumentTable];
+// A column added to a method table fails the typecheck here until it is read
+// or listed in UnreadColumns, so a snapshot never silently loses content.
+void ([] as UndecidedColumn[] satisfies never[]);
+
+type MethodLabelKind = keyof MethodLabels;
+
+/** The columns of each row entity that name another record, and the labels they fill. */
+const LABELLED_COLUMNS: Partial<
+  Record<MethodRowEntity, readonly (readonly [string, MethodLabelKind])[]>
+> = {
+  operation: [
+    ["processId", "processes"],
+    ["workCenterId", "workCenters"],
+    ["procedureId", "procedures"],
+    ["operationSupplierProcessId", "supplierProcesses"]
+  ],
+  tool: [["toolId", "items"]],
+  material: [["itemId", "items"]]
+};
+
+const LABEL_TABLES = {
+  processes: "process",
+  workCenters: "workCenter",
+  procedures: "procedure"
+} as const;
+
+/**
+ * The label of the record `id` names, as a scalar subquery on its primary key:
+ * it runs in the statement that reads the row, not as a query of its own.
+ */
+function labelOf(
+  kind: MethodLabelKind,
+  id: RawBuilder<unknown>,
+  companyId: RawBuilder<unknown>
+) {
+  if (kind === "items") {
+    return sql`(SELECT jsonb_build_object('readableIdWithRevision', lbl."readableIdWithRevision", 'name', lbl.name, 'unitOfMeasureCode', lbl."unitOfMeasureCode")
+      FROM item lbl WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
+  }
+  if (kind === "supplierProcesses") {
+    return sql`(SELECT s.name FROM "supplierProcess" lbl
+      JOIN supplier s ON s.id = lbl."supplierId" AND s."companyId" = lbl."companyId"
+      WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
+  }
+  return sql`(SELECT lbl.name FROM ${sql.table(LABEL_TABLES[kind])} lbl WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
+}
+
+const emptyMethodLabels = (): MethodLabels => ({
+  items: {},
+  processes: {},
+  workCenters: {},
+  procedures: {},
+  supplierProcesses: {}
+});
+
+/**
+ * One entity's rows of one company where `column` is in `ids`, with the
+ * document's columns and a label for each record a row names, which goes into
+ * `labels`.
+ */
+async function readMethodRows(
   db: Kysely<KyselyDatabase>,
-  table: string,
-  column: string,
-  ids: readonly string[],
-  companyId: string | null,
-  orderBy?: string
-): Promise<R[]> {
-  if (ids.length === 0) return [];
-  const { rows } = await sql<R>`
-    SELECT * FROM ${sql.table(table)}
-    WHERE ${sql.ref(column)} = ANY(${[...ids]}::text[])
-    ${companyId ? sql`AND "companyId" = ${companyId}` : sql``}
-    ${orderBy ? sql`ORDER BY ${sql.ref(orderBy)}, id` : sql``}
+  type: MethodRootType,
+  entity: MethodRowEntity,
+  where: { column: string; ids: readonly string[]; and?: RawBuilder<unknown> },
+  orderBy: string,
+  companyId: string,
+  labels: MethodLabels
+): Promise<MethodRow[]> {
+  if (where.ids.length === 0) return [];
+  const table = METHOD_ROOT_TABLES[type].rows[entity] as DocumentTable;
+  const labelled = LABELLED_COLUMNS[entity] ?? [];
+  const { rows } = await sql<MethodRow>`
+    SELECT ${sql.join([
+      ...DOCUMENT_COLUMNS[table].map((column) => sql.ref(`r.${column}`)),
+      ...labelled.map(
+        ([column, kind]) =>
+          sql`${labelOf(kind, sql.ref(`r.${column}`), sql.ref("r.companyId"))} AS ${sql.id(`label:${column}`)}`
+      )
+    ])}
+    FROM ${sql.table(table)} r
+    WHERE ${sql.ref(`r.${where.column}`)} = ANY(${[...where.ids]}::text[])
+      AND r."companyId" = ${companyId} ${where.and ?? sql``}
+    ORDER BY ${sql.ref(`r.${orderBy}`)}, r.id
   `.execute(db);
+  for (const row of rows) {
+    for (const [column, kind] of labelled) {
+      const label = row[`label:${column}`];
+      delete row[`label:${column}`];
+      if (label != null) labels[kind][row[column] as string] = label as never;
+    }
+  }
   return rows;
 }
 
@@ -12285,7 +12597,8 @@ async function rowsWhereIn<R>(
  * One make-method level with every row a commit can touch: operations, steps,
  * slides, parameters, tools, materials, and their links and points of use.
  * A job document also carries what the floor has recorded, and every document
- * the contents of its kit lines. A bounded number of queries, none per row.
+ * the contents of its kit lines and the labels of what its rows name. A
+ * bounded number of queries, none per row.
  */
 export async function readMethodDocument(
   db: Kysely<KyselyDatabase>,
@@ -12305,9 +12618,9 @@ export async function readMethodDocument(
 /**
  * Many levels of one root type, in the queries one level takes: each table is
  * read once for every level and its rows grouped by level in memory. A
- * level of another company is absent from the result. `recorded` and
- * `kitContents` hold the whole batch's, keyed by row id, so a document reads
- * only its own.
+ * level of another company is absent from the result. `recorded`,
+ * `kitContents` and `labels` hold the whole batch's, keyed by id, so a
+ * document reads only its own.
  */
 export async function readMethodDocuments(
   db: Kysely<KyselyDatabase>,
@@ -12324,84 +12637,77 @@ export async function readMethodDocuments(
     correctionId,
     companyId
   ).execute(db);
-  const roots = head.rows as MethodDocument["root"][];
+  const roots = head.rows as Omit<MethodDocument["root"], "type">[];
   if (roots.length === 0) return documents;
   const levelIds = roots.map((row) => row.id);
+  const labels = emptyMethodLabels();
+  const rowsOf = (
+    entity: MethodRowEntity,
+    column: string,
+    parentIds: readonly string[],
+    orderBy: string,
+    and?: RawBuilder<unknown>
+  ) =>
+    readMethodRows(
+      db,
+      type,
+      entity,
+      { column, ids: parentIds, and },
+      orderBy,
+      companyId,
+      labels
+    );
 
-  const correction = correctionFilter({ type, id: "", correctionId }, "");
-  const [operations, materials] = await Promise.all(
-    (["operation", "material"] as const).map(async (entity) => {
-      const { rows } = await sql<MethodRow>`
-        SELECT * FROM ${sql.table(t.rows[entity])}
-        WHERE ${sql.ref(t.level)} = ANY(${levelIds}::text[]) AND "companyId" = ${companyId} ${correction}
-        ORDER BY "order", id
-      `.execute(db);
-      return rows;
-    })
-  );
+  const correction = correctionFilter({ type, id: "", correctionId }, "r.");
+  const [operations, materials] = await Promise.all([
+    rowsOf("operation", t.level, levelIds, "order", correction),
+    rowsOf("material", t.level, levelIds, "order", correction)
+  ]);
   const operationIds = operations.map((row) => row.id);
   const materialIds = materials.map((row) => row.id);
 
   const [steps, parameters, tools, materialSteps, materialUses] =
     await Promise.all([
-      rowsWhereIn<MethodRow>(
-        db,
-        t.rows.step,
-        "operationId",
-        operationIds,
-        companyId,
-        "sortOrder"
-      ),
-      rowsWhereIn<MethodRow>(
-        db,
-        t.rows.parameter,
-        "operationId",
-        operationIds,
-        companyId,
-        "key"
-      ),
-      rowsWhereIn<MethodRow>(
-        db,
-        t.rows.tool,
-        "operationId",
-        operationIds,
-        companyId,
-        "toolId"
-      ),
-      rowsWhereIn<Record<string, unknown>>(
-        db,
-        t.materialStep.table,
-        t.materialStep.material,
-        materialIds,
-        null
-      ),
-      rowsWhereIn<Record<string, unknown>>(
-        db,
-        t.materialUse.table,
-        "kitMaterialId",
-        materialIds,
-        companyId
-      )
+      rowsOf("step", "operationId", operationIds, "sortOrder"),
+      rowsOf("parameter", "operationId", operationIds, "key"),
+      rowsOf("tool", "operationId", operationIds, "toolId"),
+      materialIds.length === 0
+        ? []
+        : sql<MethodDocument["materialSteps"][number]>`
+            SELECT ${sql.ref(t.materialStep.material)} AS "materialId",
+              ${sql.ref(t.materialStep.step)} AS "stepId", quantity
+            FROM ${sql.table(t.materialStep.table)}
+            WHERE ${sql.ref(t.materialStep.material)} = ANY(${materialIds}::text[])`
+            .execute(db)
+            .then((r) => r.rows),
+      materialIds.length === 0
+        ? []
+        : sql<
+            MethodDocument["materialUses"][number] & {
+              label: MethodLabels["items"][string] | null;
+            }
+          >`
+            SELECT u.id, u."kitMaterialId", u."itemId",
+              ${sql.ref(`u.${t.materialUse.step}`)} AS "stepId", u.quantity,
+              ${labelOf("items", sql.ref("u.itemId"), sql.ref("u.companyId"))} AS label
+            FROM ${sql.table(t.materialUse.table)} u
+            WHERE u."kitMaterialId" = ANY(${materialIds}::text[]) AND u."companyId" = ${companyId}`
+            .execute(db)
+            .then((r) => r.rows)
     ]);
   const stepIds = steps.map((row) => row.id);
   const toolIds = tools.map((row) => row.id);
   const [slides, toolSteps, kitContents, recorded] = await Promise.all([
-    rowsWhereIn<MethodRow>(
-      db,
-      t.rows.slide,
-      "stepId",
-      stepIds,
-      companyId,
-      "sortOrder"
-    ),
-    rowsWhereIn<Record<string, unknown>>(
-      db,
-      t.toolStep.table,
-      t.toolStep.tool,
-      toolIds,
-      null
-    ),
-    readKitContents(db, type, materials, companyId),
+    rowsOf("slide", "stepId", stepIds, "sortOrder"),
+    toolIds.length === 0
+      ? []
+      : sql<MethodDocument["toolSteps"][number]>`
+          SELECT ${sql.ref(t.toolStep.tool)} AS "toolId", ${sql.ref(t.toolStep.step)} AS "stepId"
+          FROM ${sql.table(t.toolStep.table)}
+          WHERE ${sql.ref(t.toolStep.tool)} = ANY(${toolIds}::text[])`
+          .execute(db)
+          .then((r) => r.rows),
+    readKitContents(db, type, materials, companyId, labels),
     type === "job"
       ? readJobRecorded(db, operationIds, stepIds, materials, companyId)
       : Promise.resolve(undefined)
@@ -12422,7 +12728,8 @@ export async function readMethodDocuments(
       materialSteps: [],
       materialUses: [],
       recorded,
-      kitContents
+      kitContents,
+      labels
     });
   }
   // Each row's level, through its parent: rows arrive in read order, so each
@@ -12450,46 +12757,44 @@ export async function readMethodDocuments(
   place("tool", tools, byParent("operationId"));
   place("slide", slides, byParent("stepId"));
 
-  for (const link of toolSteps) {
-    const toolId = link[t.toolStep.tool] as string;
-    levelOf.get(toolId)?.toolSteps.push({
-      toolId,
-      stepId: link[t.toolStep.step] as string
-    });
-  }
+  for (const link of toolSteps) levelOf.get(link.toolId)?.toolSteps.push(link);
   for (const link of materialSteps) {
-    const materialId = link[t.materialStep.material] as string;
-    levelOf.get(materialId)?.materialSteps.push({
-      materialId,
-      stepId: link[t.materialStep.step] as string,
+    levelOf.get(link.materialId)?.materialSteps.push({
+      ...link,
       quantity: link.quantity === null ? null : Number(link.quantity)
     });
   }
-  for (const use of materialUses) {
-    const kitMaterialId = use.kitMaterialId as string;
-    levelOf.get(kitMaterialId)?.materialUses.push({
-      id: use.id as string,
-      kitMaterialId,
-      itemId: use.itemId as string,
-      stepId: use[t.materialUse.step] as string,
-      quantity: Number(use.quantity)
-    });
+  for (const { label, ...use } of materialUses) {
+    if (label) labels.items[use.itemId] = label;
+    levelOf
+      .get(use.kitMaterialId)
+      ?.materialUses.push({ ...use, quantity: Number(use.quantity) });
   }
   return documents;
 }
 
+type KitRow = {
+  kitId: string;
+  itemId: string;
+  quantity: string;
+  label: MethodLabels["items"][string] | null;
+};
+
 /**
- * The parts inside each kit line. A BOM kit's parts are its child method's
- * materials; a loose kit's are its item's active method's. One query each.
+ * The parts inside each kit line, with their labels put into `labels`. A BOM
+ * kit's parts are its child method's materials; a loose kit's are its item's
+ * active method's. One query each.
  */
 async function readKitContents(
   db: Kysely<KyselyDatabase>,
   type: MethodRootType,
   materials: MethodRow[],
-  companyId: string
+  companyId: string,
+  labels: MethodLabels
 ): Promise<Map<string, Map<string, number>>> {
   const contents = new Map<string, Map<string, number>>();
-  const add = (row: { kitId: string; itemId: string; quantity: string }) => {
+  const add = (row: KitRow) => {
+    if (row.label) labels.items[row.itemId] = row.label;
     const parts = contents.get(row.kitId) ?? new Map<string, number>();
     parts.set(row.itemId, (parts.get(row.itemId) ?? 0) + Number(row.quantity));
     contents.set(row.kitId, parts);
@@ -12499,14 +12804,14 @@ async function readKitContents(
     .filter((m) => m.kit !== true)
     .map((m) => ({ id: m.id, itemId: m.itemId }));
   const t = METHOD_ROOT_TABLES[type];
-  type KitRow = { kitId: string; itemId: string; quantity: string };
+  const label = labelOf("items", sql.ref("c.itemId"), sql.ref("c.companyId"));
 
   const [bom, loose] = await Promise.all([
     kitIds.length === 0
       ? { rows: [] as KitRow[] }
       : type === "make"
         ? sql<KitRow>`
-            SELECT k.id AS "kitId", c."itemId", c.quantity
+            SELECT k.id AS "kitId", c."itemId", c.quantity, ${label} AS label
             FROM "methodMaterial" k
             JOIN "methodMaterial" c ON c."makeMethodId" = k."materialMakeMethodId"
               AND c."companyId" = k."companyId" AND c."methodCorrectionId" IS NULL
@@ -12514,7 +12819,7 @@ async function readKitContents(
             db
           )
         : sql<KitRow>`
-            SELECT mm."parentMaterialId" AS "kitId", c."itemId", c.quantity
+            SELECT mm."parentMaterialId" AS "kitId", c."itemId", c.quantity, ${label} AS label
             FROM ${sql.table(t.root)} mm
             JOIN ${sql.table(t.rows.material)} c
               ON c.${sql.ref(t.level)} = mm.id AND c."companyId" = mm."companyId"
@@ -12525,7 +12830,7 @@ async function readKitContents(
     others.length === 0
       ? { rows: [] as KitRow[] }
       : sql<KitRow>`
-          SELECT l.id AS "kitId", c."itemId", c.quantity
+          SELECT l.id AS "kitId", c."itemId", c.quantity, ${label} AS label
           FROM jsonb_to_recordset(${JSON.stringify(others)}::jsonb) AS l(id text, "itemId" text)
           JOIN item i ON i.id = l."itemId" AND i."companyId" = ${companyId} AND i."looseKit"
           JOIN LATERAL (
@@ -13488,6 +13793,72 @@ export async function commitMethodChange(
     }
     return error.result;
   }
+}
+
+/**
+ * What `commitMethodChange` would do with the changeset, without its locks or
+ * writes: the plan against the head revision, every refusal, and each field a
+ * commit after the base also changed. It reads one snapshot in a read-only
+ * transaction, so it writes nothing and is safe to repeat.
+ */
+export async function previewMethodCommit(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRoot;
+    baseRevision: number;
+    changes: readonly MethodChange[];
+  },
+  companyId: string
+): Promise<
+  | MethodCommitPreview
+  | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
+> {
+  const { root, baseRevision, changes } = input;
+  const read = async (tx: Kysely<KyselyDatabase>) => {
+    const doc = await readMethodDocument(tx, root, companyId);
+    if (!doc) return { ok: false, error: "not_found" } as const;
+    const [editable, foreign, later] = await Promise.all([
+      methodNotEditable(tx, root, companyId),
+      foreignReferences(tx, changes, companyId),
+      commitsSince(
+        tx,
+        root.type,
+        doc.root.revisionRootId,
+        baseRevision,
+        companyId
+      )
+    ]);
+    if (editable.refusal) {
+      return {
+        ok: false,
+        error: "method_not_editable",
+        message: editable.refusal
+      } as const;
+    }
+    const plan = planMethodChange(doc, changes, {
+      newId: (prefix) => `${prefix}_${nanoid(22)}`
+    });
+    return {
+      head: doc.root.revision,
+      diff: plan.changes,
+      refusals: [...foreign, ...plan.refusals],
+      conflicts: methodConflictValues(
+        changes,
+        later,
+        conflictsSince(changes, later)
+      ),
+      ...(editable.warning && { warning: editable.warning })
+    };
+  };
+  // One snapshot for the document, the later commits and the references,
+  // so the review never pairs a plan with conflicts from another moment.
+  return db.isTransaction
+    ? read(db)
+    : db
+        .transaction()
+        .setIsolationLevel("repeatable read")
+        .setAccessMode("read only")
+        .execute(read);
 }
 
 /** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */

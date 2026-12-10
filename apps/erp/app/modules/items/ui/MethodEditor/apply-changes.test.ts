@@ -39,7 +39,14 @@ const head: MethodDocument = {
   toolSteps: [],
   materialSteps: [],
   materialUses: [],
-  kitContents: new Map()
+  kitContents: new Map(),
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  }
 };
 
 const stepsOf = (doc: MethodDocument) =>

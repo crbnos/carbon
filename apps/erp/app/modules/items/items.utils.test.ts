@@ -10,6 +10,7 @@ import {
   type MethodDocument,
   type MethodRecorded,
   mergeMethodUpgrade,
+  methodConflictValues,
   planMethodChange,
   selectableUnitsOfMeasure
 } from "./items.utils";
@@ -81,6 +82,13 @@ function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
     materialSteps: [{ materialId: "p1", stepId: "s1", quantity: 4 }],
     materialUses: [],
     kitContents: new Map(),
+    labels: {
+      items: {},
+      processes: {},
+      workCenters: {},
+      procedures: {},
+      supplierProcesses: {}
+    },
     ...over
   };
 }
@@ -853,6 +861,88 @@ const EMPTY = {
   baseOperations: [],
   targetOperations: []
 };
+
+describe("methodConflictValues", () => {
+  const commit = (revision: number, after: string, before: string) => ({
+    revision,
+    createdBy: "u2",
+    createdAt: `2026-12-0${revision}T10:00:00Z`,
+    message: `Commit ${revision}`,
+    source: "Editor" as const,
+    changes: [
+      {
+        entity: "operation" as const,
+        lineageId: "lin-op",
+        op: "update" as const,
+        fields: { description: { before, after } }
+      }
+    ]
+  });
+
+  // Base, theirs and yours are what a reviewer picks between.
+  it("gives a field the value at the base, after the last later commit, and in the changeset", () => {
+    const later = [commit(4, "Weld", "Cut"), commit(5, "Weld twice", "Weld")];
+    const changes: MethodChange[] = [
+      {
+        op: "update",
+        entity: "workInstruction",
+        lineageId: "lin-op",
+        fields: { description: "Grind" }
+      }
+    ];
+
+    expect(
+      methodConflictValues(changes, later, [
+        {
+          entity: "operation",
+          lineageId: "lin-op",
+          field: "description",
+          revision: 5
+        }
+      ])
+    ).toEqual([
+      {
+        entity: "operation",
+        lineageId: "lin-op",
+        field: "description",
+        revision: 5,
+        commit: {
+          revision: 5,
+          createdBy: "u2",
+          createdAt: "2026-12-05T10:00:00Z",
+          message: "Commit 5",
+          source: "Editor"
+        },
+        base: "Cut",
+        theirs: "Weld twice",
+        yours: "Grind"
+      }
+    ]);
+  });
+
+  it("gives a conflict with no field only the later commit", () => {
+    expect(
+      methodConflictValues(
+        [],
+        [commit(4, "Weld", "Cut")],
+        [{ entity: "operation", lineageId: "lin-op", revision: 4 }]
+      )
+    ).toEqual([
+      {
+        entity: "operation",
+        lineageId: "lin-op",
+        revision: 4,
+        commit: {
+          revision: 4,
+          createdBy: "u2",
+          createdAt: "2026-12-04T10:00:00Z",
+          message: "Commit 4",
+          source: "Editor"
+        }
+      }
+    ]);
+  });
+});
 
 describe("diffMethod — materials", () => {
   it("classifies a staged line with no source pointer as added", () => {

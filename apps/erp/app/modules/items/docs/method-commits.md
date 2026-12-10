@@ -25,6 +25,8 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - What a changeset writes, pure, run in the browser too: `planMethodChange` (`items.utils.ts`). Allowed fields: `EDITABLE_FIELDS`, `ROOT_EDITABLE_FIELDS`, `canWriteField`.
 - Bulk writers (a copy, a sync, an import, a change notice draft) keep their SQL and call `stampMethodRevision` (`packages/database/src/method-revision.ts`) in the same transaction.
 - The document a commit plans against: `readMethodDocuments` (`items.service.ts`).
+- The columns a document reads: `DOCUMENT_COLUMNS`; a new column of a method table fails the typecheck until it is read or listed in `UnreadColumns`. Its `labels` name what its rows name, read in the same statements (`labelOf`).
+- A dry run of a commit for the review: `previewMethodCommit` (`items.service.ts`, `items.server.ts`). It plans in a read-only transaction and writes nothing.
 - Released versions: `buildMethodSnapshot` (`items.utils.ts`) runs when a version is made Active; one `methodVersionSnapshot` per version.
 - Job upgrades: `mergeMethodUpgrade` and `methodRolloutState` (`items.utils.ts`), `getMethodRollout` and `upgradeJobMethod` (`items.service.ts`), queued by `upgradeJobMethods` (`production.server.ts`) and run by `methodUpgradeFunction` (`apps/erp/app/utils/method-upgrade.server.ts`).
 - The editor: `apps/erp/app/modules/items/ui/MethodEditor/` (`MethodEditor.tsx`, `store.ts`, `ReviewDialog.tsx`, `RolloutDialog.tsx`).

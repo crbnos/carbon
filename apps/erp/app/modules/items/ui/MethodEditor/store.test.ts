@@ -36,7 +36,14 @@ const headAt = (revision: number): MethodDocument => ({
   toolSteps: [],
   materialSteps: [],
   materialUses: [],
-  kitContents: new Map()
+  kitContents: new Map(),
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  }
 });
 
 const rename = (description: string): MethodChange => ({

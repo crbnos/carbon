@@ -21,6 +21,7 @@ import {
   getMethodCommit,
   getMethodCommits,
   getMethodDraft,
+  previewMethodCommit,
   readMethodDocument,
   saveMethodDraft,
   snapshotMakeMethod
@@ -180,6 +181,162 @@ test("a method document holds the level's rows and links, without its correction
   expect(doc?.materialSteps).toEqual([
     { materialId: id("comp"), stepId: id("a1"), quantity: 2 }
   ]);
+});
+
+// The editor labels its rows from the document alone, so it never loads every item.
+test("a method document labels each record its rows name, and carries no audit column", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId } = await seedMethod(m);
+
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    m.companyId
+  );
+
+  const item = (readableId: string) => ({
+    readableIdWithRevision: readableId,
+    name: readableId,
+    unitOfMeasureCode: "EA"
+  });
+  expect(doc?.labels).toEqual({
+    items: {
+      [m.itemId("TOOL-1")]: item("TOOL-1"),
+      [m.itemId("COMP-1")]: item("COMP-1")
+    },
+    processes: {
+      [m.processId("machining")]: "Machining",
+      [m.processId("bench-assembly")]: "Bench Assembly"
+    },
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  });
+  const columns = new Set(
+    Object.values(doc?.rows ?? {}).flatMap((rows) =>
+      rows.flatMap((row) => Object.keys(row))
+    )
+  );
+  for (const column of [
+    "companyId",
+    "createdAt",
+    "createdBy",
+    "updatedAt",
+    "updatedBy"
+  ]) {
+    expect(columns.has(column), column).toBe(false);
+  }
+  expect(columns.has("lineageId")).toBe(true);
+});
+
+// The review shows the server's own plan, so the browser decides no refusal.
+test("a preview returns the plan and what a commit would refuse, and writes nothing", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const other = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const root = { type: "make", id: makeMethodId } as const;
+  const before = await readMethodDocument(db, root, m.companyId);
+  const cut = before!.rows.operation.find((row) => row.id === id("op-a"))!;
+
+  const preview = await previewMethodCommit(
+    db,
+    {
+      root,
+      baseRevision: 0,
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          lineageId: cut.lineageId,
+          fields: { description: "Mill" }
+        },
+        {
+          op: "create",
+          entity: "operation",
+          ref: "op",
+          fields: {
+            description: "Weld",
+            processId: other.processId("machining")
+          }
+        }
+      ]
+    },
+    m.companyId
+  );
+
+  expect(preview).toMatchObject({
+    head: 0,
+    refusals: [{ code: "foreign_reference", entity: "operation", key: "op" }],
+    conflicts: []
+  });
+  expect("diff" in preview && preview.diff[0]).toEqual({
+    entity: "operation",
+    lineageId: cut.lineageId,
+    op: "update",
+    fields: { description: { before: "Cut", after: "Mill" } }
+  });
+  expect(await readMethodDocument(db, root, m.companyId)).toEqual(before);
+  expect(await getMethodCommits(db, root, m.companyId, { limit: 10 })).toEqual({
+    commits: [],
+    nextBefore: null
+  });
+});
+
+test("a preview after a later commit names each field both changed, with its three values", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const root = { type: "make", id: makeMethodId } as const;
+  const doc = await readMethodDocument(db, root, m.companyId);
+  const lineageId = doc!.rows.operation.find(
+    (row) => row.id === id("op-a")
+  )!.lineageId;
+  const rename = (description: string) => [
+    {
+      op: "update" as const,
+      entity: "operation" as const,
+      lineageId,
+      fields: { description }
+    }
+  ];
+  await commitMethodChange(db, {
+    root,
+    baseRevision: 0,
+    changes: rename("Saw"),
+    message: "Theirs",
+    source: "Editor",
+    idempotencyKey: `${makeMethodId}:theirs`,
+    userId: USER,
+    companyId: m.companyId
+  });
+
+  const preview = await previewMethodCommit(
+    db,
+    { root, baseRevision: 0, changes: rename("Mill") },
+    m.companyId
+  );
+
+  expect(preview).toMatchObject({
+    head: 1,
+    refusals: [],
+    conflicts: [
+      {
+        entity: "operation",
+        lineageId,
+        field: "description",
+        revision: 1,
+        commit: { revision: 1, createdBy: USER, message: "Theirs" },
+        base: "Cut",
+        theirs: "Saw",
+        yours: "Mill"
+      }
+    ]
+  });
 });
 
 test("a method of another company is not found", async ({ db }) => {

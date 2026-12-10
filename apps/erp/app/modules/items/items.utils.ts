@@ -433,6 +433,29 @@ export type MethodDocument = {
   recorded?: MethodRecorded;
   /** The quantity per kit of each part inside each kit line, by the kit line's id and then the item's. */
   kitContents: Map<string, Map<string, number>>;
+  /** Display names of what the rows, uses and kit contents name, by id. */
+  labels: MethodLabels;
+};
+
+/**
+ * What a method's rows name, by the id they hold: items (parts and tools),
+ * processes, work centers, procedures, and the supplier of each supplier
+ * process. An id of a deleted row has no entry.
+ */
+export type MethodLabels = {
+  items: Record<
+    string,
+    {
+      readableIdWithRevision: string;
+      name: string;
+      unitOfMeasureCode: string | null;
+    }
+  >;
+  processes: Record<string, string>;
+  workCenters: Record<string, string>;
+  procedures: Record<string, string>;
+  /** The supplier's name, by `operationSupplierProcessId`. */
+  supplierProcesses: Record<string, string>;
 };
 
 /** One commit of a method's history, without its changes. */
@@ -1869,6 +1892,73 @@ export type MethodCommitSummary = {
   createdAt: string;
   message: string;
   source: MethodRevisionSource;
+};
+
+/** A conflict as a review shows it: the commit that made it, and the field's three values. */
+export type MethodConflictValues = MethodConflict & {
+  /** The later commit that last changed the row. */
+  commit: MethodCommitSummary;
+  /** The field at the changeset's base revision. Absent for a deleted or moved row. */
+  base?: unknown;
+  /** The field after the later commits. */
+  theirs?: unknown;
+  /** The field in the changeset. */
+  yours?: unknown;
+};
+
+/**
+ * PURE. Each conflict with the later commit that made it, and the field's
+ * value at the base revision, after the later commits, and in the changeset.
+ */
+export function methodConflictValues(
+  changes: readonly MethodChange[],
+  later: readonly (MethodCommitSummary & { changes: RevisionChange[] })[],
+  conflicts: readonly MethodConflict[]
+): MethodConflictValues[] {
+  return conflicts.map((conflict) => {
+    const { changes: _, ...commit } = later.find(
+      (c) => c.revision === conflict.revision
+    )!;
+    const { field } = conflict;
+    if (!field) return { ...conflict, commit };
+    const sameRow = (entity: MethodEntity, lineageId: string) =>
+      (entity === "workInstruction" ? "operation" : entity) ===
+        conflict.entity && lineageId === conflict.lineageId;
+    const written = later.flatMap((c) =>
+      c.changes.flatMap((entry) =>
+        sameRow(entry.entity, entry.lineageId) && entry.fields?.[field]
+          ? [entry.fields[field]]
+          : []
+      )
+    );
+    const yours = changes.find(
+      (change) =>
+        change.op === "update" &&
+        sameRow(change.entity, change.lineageId) &&
+        field in change.fields
+    );
+    return {
+      ...conflict,
+      commit,
+      base: written[0]?.before,
+      theirs: written.at(-1)?.after,
+      yours: yours?.op === "update" ? yours.fields[field] : undefined
+    };
+  });
+}
+
+/** What a commit of a changeset would do, planned against the head revision. */
+export type MethodCommitPreview = {
+  /** The method's head revision, which the plan was made against. */
+  head: number;
+  /** What the commit would write, row by row: the entries its history would hold. */
+  diff: RevisionChange[];
+  /** The changes the commit would refuse; it commits none of them while one is refused. */
+  refusals: MethodRefusal[];
+  /** The fields a commit after the base revision also changed. */
+  conflicts: MethodConflictValues[];
+  /** The release-control warning, when the company warns rather than refuses. */
+  warning?: string;
 };
 
 /** Why an upgrade cannot take one of the released version's changes by itself. */

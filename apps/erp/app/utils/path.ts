@@ -238,6 +238,18 @@ export const path = {
         generatePath(`${api}/items/quantities/${locationId}`),
       itemRecipeProcesses: (itemId: string) =>
         generatePath(`${api}/items/${itemId}/recipe-processes`),
+      itemSearch: (search: {
+        q: string;
+        types?: string[];
+        limit?: number;
+        after?: string | null;
+      }) =>
+        `${api}/items/search?${new URLSearchParams({
+          q: search.q,
+          ...(search.types?.length ? { types: search.types.join(",") } : {}),
+          ...(search.limit ? { limit: String(search.limit) } : {}),
+          ...(search.after ? { after: search.after } : {})
+        })}`,
       itemSerialCosts: (itemId: string, locationId: string) =>
         `${generatePath(`${api}/items/${itemId}/serial-costs`)}?${new URLSearchParams(
           { locationId }
@@ -307,6 +319,8 @@ export const path = {
         generatePath(
           `${api}/methods/${rootType}/${rootId}/commits/${revision}`
         ),
+      methodCommitPreview: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/commits/preview`),
       methodCommits: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/commits`),
       methodDocument: (rootType: string, rootId: string) =>

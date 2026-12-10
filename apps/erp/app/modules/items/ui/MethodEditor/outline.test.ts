@@ -56,7 +56,14 @@ const head: MethodDocument = {
   toolSteps: [],
   materialSteps: [],
   materialUses: [],
-  kitContents: new Map()
+  kitContents: new Map(),
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  }
 };
 
 const outlineOf = (changes: Parameters<typeof applyChanges>[1] = []) =>

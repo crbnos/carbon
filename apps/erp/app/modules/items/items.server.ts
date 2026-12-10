@@ -61,6 +61,12 @@ import {
   resolveOperationRates,
   type WorkCenterRate
 } from "~/utils/bom";
+import {
+  cursorMatchesSorts,
+  decodeCursor,
+  encodeCursor,
+  keysetKeys
+} from "~/utils/cursor";
 import { isAssemblerServiceHealthy } from "../production/production.service";
 import {
   invokePosting,
@@ -79,10 +85,12 @@ import {
   itemManufacturingValidator,
   itemPlanningValidator,
   itemReplenishmentSystems,
+  itemSearchValidator,
   itemSupersessionValidator,
   itemTrackingTypes,
   makeMethodVersionValidator,
   methodCommitFieldsValidator,
+  methodCommitPreviewValidator,
   partFields,
   predecessorSupersessionValidator,
   supplierPartPriceBreaksValidator,
@@ -3364,6 +3372,59 @@ export const getMaterialSubstancesList = defineServiceFn({
         ctx.company.id
       )
     );
+  }
+});
+
+/**
+ * Search items by ID or name
+ *
+ * @remarks
+ * The company's active items whose ID or name holds `q`, ordered by ID, one
+ * page at a time: pass the returned `next` as `after` for the next page; it
+ * is null on the last page. Only items of the types you may view are listed.
+ *
+ * @param q - Text to find in the item's ID or name. Empty: every item.
+ * @param types - Only items of these types. Empty: every type.
+ * @param limit - Items per page, from 1 to 50. Default 20.
+ * @param after - The `next` of the page before.
+ *
+ * @mcp read
+ */
+export const searchItems = defineServiceFn({
+  input: itemSearchValidator,
+  permission: anyOfRule("item", "View"),
+  async run(ctx, { after, ...search }) {
+    const cursor = decodeCursor(after ?? null);
+    if (
+      after &&
+      !(cursor && cursorMatchesSorts(cursor, service.ITEM_SEARCH_ORDER))
+    ) {
+      return ctx.error(
+        "validation",
+        "`after` must be the `next` of a page this search returned"
+      );
+    }
+    const result = await service.searchItems(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      { ...search, after: cursor }
+    );
+    if (result.error) {
+      return ctx.error("internal", "Failed to search items", result.error);
+    }
+    const data = result.data.slice(0, search.limit);
+    const last = data.at(-1);
+    return {
+      data,
+      next:
+        last && result.data.length > search.limit
+          ? encodeCursor({
+              values: [last.readableIdWithRevision],
+              id: last.id,
+              keys: keysetKeys(service.ITEM_SEARCH_ORDER)
+            })
+          : null
+    };
   }
 });
 
@@ -7752,6 +7813,46 @@ export const getMethodDocument = defineServiceFn({
     return doc
       ? utils.methodDocumentJson(doc)
       : ctx.error("notFound", "Method not found");
+  }
+});
+
+/**
+ * Preview a commit to a method
+ *
+ * @remarks
+ * Plans the changes as a commit would, against the method's head revision,
+ * and writes nothing. `diff` is what the commit would write, row by row, in
+ * the shape its history keeps. `refusals` are the changes it would refuse:
+ * a commit applies none of them while one is refused. `conflicts` are the
+ * fields a commit after `baseRevision` also changed, each with its value at
+ * the base (`base`), after that commit (`theirs`) and in the changes
+ * (`yours`). A method that takes no commits is refused, as a commit is.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ * @param baseRevision - The revision the changes were made on
+ * @param changes - Creates, updates, moves and deletes, by lineage id
+ *
+ * @mcp read
+ */
+export const previewMethodCommit = defineServiceFn({
+  input: methodCommitPreviewValidator.extend({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, input) {
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("Edit", input.root.type),
+      input.root
+    );
+    if (refused) return refused;
+    const result = await service.previewMethodCommit(
+      ctx.asSystem.pg,
+      input,
+      ctx.company.id
+    );
+    if ("diff" in result) return result;
+    return result.error === "not_found"
+      ? ctx.error("notFound", "The method is not found")
+      : ctx.error("rule", result.message);
   }
 });
 

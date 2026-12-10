@@ -75,7 +75,14 @@ const head: MethodDocument = {
       quantity: 4
     }
   ],
-  kitContents: new Map([["kit", new Map([["BOLT", 8]])]])
+  kitContents: new Map([["kit", new Map([["BOLT", 8]])]]),
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  }
 };
 
 const whereUsed = (changes: Parameters<typeof applyChanges>[1] = []) =>

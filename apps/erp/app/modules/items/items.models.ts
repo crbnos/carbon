@@ -1668,6 +1668,29 @@ export const methodCommitFieldsValidator = z.object({
   idempotencyKey: z.string().min(1).max(200).optional()
 });
 
+/** A changeset to preview: what a commit takes, less its message and key. */
+export const methodCommitPreviewValidator = methodCommitFieldsValidator.pick({
+  baseRevision: true,
+  changes: true
+});
+
+/** A picker's item search: `q` in the item's ID or name, a page at a time. */
+export const itemSearchValidator = z.object({
+  q: z.string().trim().max(100).default(""),
+  types: z
+    .array(
+      z.enum(["Part", "Material", "Tool", "Consumable", "Service", "Fixture"])
+    )
+    .max(6)
+    .default([]),
+  limit: z.coerce
+    .number()
+    .int()
+    .default(20)
+    .transform((limit) => Math.min(50, Math.max(1, limit))),
+  after: z.string().min(1).max(2000).optional()
+});
+
 /** The message the method editor's review asks for before it commits. */
 export const methodCommitMessageValidator = methodCommitFieldsValidator.pick({
   message: true
