@@ -5,6 +5,7 @@
 import type {
   GenealogyAssemblySpec,
   GenealogyInputSpec,
+  HelpCallSpec,
   JobSpec,
   MaterialRequestSpec,
   PickingListSpec,
@@ -555,6 +556,42 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   }
 ];
 
+/**
+ * Calls for help on the in-progress job: one waiting at the running
+ * operation, one a supervisor has acknowledged, one answered yesterday, and
+ * one its operator cancelled.
+ */
+export const HELP_CALLS: HelpCallSpec[] = [
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "Drawing rev on the traveler does not match the router for the proof test. Which one do I run?",
+    status: "Open"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "Proof test rig shows a pressure drift. Need a supervisor to sign off before I continue.",
+    status: "Acknowledged"
+  },
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Not sure which torque pattern the manifold bolts take.",
+    status: "Resolved"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Found the answer in the work instruction.",
+    status: "Cancelled"
+  }
+];
+
 export const precisionProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
@@ -581,5 +618,6 @@ export const precisionProduction: ProductionData = {
     triggeredAtOperationOrder: 2
   },
   pickingLists: PICKING_LISTS,
-  materialRequests: MATERIAL_REQUESTS
+  materialRequests: MATERIAL_REQUESTS,
+  helpCalls: HELP_CALLS
 };

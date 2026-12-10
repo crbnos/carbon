@@ -1699,6 +1699,16 @@ export type MaterialRequestSpec = {
   dismissedReason?: string;
 };
 
+/** A call for help from the floor. Only a `Call` reason makes a help call row. */
+export type HelpCallSpec = {
+  /** A seeded reason name (`helpCallReasons` in seed-data.ts) whose action is Call. */
+  reason: string;
+  job: string;
+  operationOrder: number;
+  note?: string;
+  status: "Open" | "Acknowledged" | "Resolved" | "Cancelled";
+};
+
 export type ProductionData = {
   jobs: JobSpec[];
   /** Production-event blocks, indexed by operation position — not shift rows. */
@@ -1733,6 +1743,7 @@ export type ProductionData = {
   rework: ReworkSpec | null;
   pickingLists: PickingListSpec[];
   materialRequests: MaterialRequestSpec[];
+  helpCalls: HelpCallSpec[];
 };
 
 export type NonConformanceTaskStatus =

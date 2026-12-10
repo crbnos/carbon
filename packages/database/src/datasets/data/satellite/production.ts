@@ -5,6 +5,7 @@
 import type {
   GenealogyAssemblySpec,
   GenealogyInputSpec,
+  HelpCallSpec,
   JobSpec,
   MaterialRequestSpec,
   PickingListSpec,
@@ -555,6 +556,42 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   }
 ];
 
+/**
+ * Calls for help on the in-progress job: one waiting at the running
+ * operation, one a supervisor has acknowledged, one answered yesterday, and
+ * one its operator cancelled.
+ */
+export const HELP_CALLS: HelpCallSpec[] = [
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "The cleanroom log asks for a bake-out record I cannot find. What do I do?",
+    status: "Open"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "Need a supervisor to witness the torque on the flight fasteners.",
+    status: "Acknowledged"
+  },
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Not sure which harness revision goes on this panel.",
+    status: "Resolved"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Found the revision on the kit label.",
+    status: "Cancelled"
+  }
+];
+
 export const satelliteProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
@@ -581,5 +618,6 @@ export const satelliteProduction: ProductionData = {
     triggeredAtOperationOrder: 2
   },
   pickingLists: PICKING_LISTS,
-  materialRequests: MATERIAL_REQUESTS
+  materialRequests: MATERIAL_REQUESTS,
+  helpCalls: HELP_CALLS
 };

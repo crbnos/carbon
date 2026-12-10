@@ -20,6 +20,7 @@ import {
 import type {
   Ctx,
   DayOffset,
+  HelpCallSpec,
   JobSpec,
   MaterialRequestSpec,
   PickingListSpec,
@@ -190,6 +191,7 @@ export async function runTier6(ctx: Ctx): Promise<void> {
   }
   await seedPickingLists(ctx, data);
   await seedMaterialRequests(ctx, data);
+  await seedHelpCalls(ctx, data);
 }
 
 // The interceptor reserves ONE entity for the whole job quantity. A serial job
@@ -826,6 +828,66 @@ async function seedMaterialRequests(
       status: spec.status,
       dismissedReason: spec.dismissedReason ?? null,
       ...(spec.status === "Open" ? {} : closedYesterday(ctx, spec.status))
+    });
+  }
+}
+
+/**
+ * The stamps a help call carries in its status, as the MES writes them. A
+ * closed call was raised and closed yesterday; the stamps CHECK holds.
+ */
+function helpCallStamps(ctx: Ctx, status: HelpCallSpec["status"]) {
+  if (status === "Open") return {};
+  if (status === "Acknowledged") {
+    const raisedAt = resolveTimestamp(ctx.anchor, 0, "07:50:00");
+    const acknowledgedAt = resolveTimestamp(ctx.anchor, 0, "07:54:00");
+    return {
+      createdAt: raisedAt,
+      acknowledgedBy: ctx.userId,
+      acknowledgedAt,
+      updatedBy: ctx.userId,
+      updatedAt: acknowledgedAt
+    };
+  }
+  const raisedAt = resolveTimestamp(ctx.anchor, -1, "10:12:00");
+  const closedAt = resolveTimestamp(ctx.anchor, -1, "10:31:00");
+  if (status === "Cancelled") {
+    return { createdAt: raisedAt, updatedBy: ctx.userId, updatedAt: closedAt };
+  }
+  const acknowledgedAt = resolveTimestamp(ctx.anchor, -1, "10:15:00");
+  return {
+    createdAt: raisedAt,
+    acknowledgedBy: ctx.userId,
+    acknowledgedAt,
+    resolvedBy: ctx.userId,
+    resolvedAt: closedAt,
+    updatedBy: ctx.userId,
+    updatedAt: closedAt
+  };
+}
+
+/** Calls for help from the floor, at the operation's work center and the plant. */
+async function seedHelpCalls(ctx: Ctx, data: ProductionData): Promise<void> {
+  if (data.helpCalls.length === 0) return;
+  // Every job is at the plant (runTier6).
+  const plantId = ctx.refs.locations.Plant ?? ctx.locationId;
+  ctx.log(`help calls — ${data.helpCalls.length}`);
+
+  for (const spec of data.helpCalls) {
+    const jobId = need(ctx.refs.documents, `job:${spec.job}`);
+    const operation = rootOperationAt(
+      await rootOperations(ctx, jobId),
+      spec.operationOrder,
+      `help call on job "${spec.job}"`
+    );
+    await insertRow(ctx, "helpCall", {
+      reasonId: await bootstrapIdByName(ctx, "helpCallReason", spec.reason),
+      locationId: plantId,
+      workCenterId: operation.workCenterId,
+      jobOperationId: operation.id,
+      note: spec.note ?? null,
+      status: spec.status,
+      ...helpCallStamps(ctx, spec.status)
     });
   }
 }

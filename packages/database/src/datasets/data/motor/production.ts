@@ -5,6 +5,7 @@
 import type {
   GenealogyAssemblySpec,
   GenealogyInputSpec,
+  HelpCallSpec,
   JobSpec,
   MaterialRequestSpec,
   PickingListSpec,
@@ -558,6 +559,42 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   }
 ];
 
+/**
+ * Calls for help on the in-progress job: one waiting at the running
+ * operation, one a supervisor has acknowledged, one answered yesterday, and
+ * one its operator cancelled.
+ */
+export const HELP_CALLS: HelpCallSpec[] = [
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "Winding count on the traveler and the screen differ. Which one is right?",
+    status: "Open"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "Need a supervisor at the station. The rotor balance reading is out of the band.",
+    status: "Acknowledged"
+  },
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Not sure which varnish cure cycle this stator takes.",
+    status: "Resolved"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Tapped by mistake.",
+    status: "Cancelled"
+  }
+];
+
 export const motorProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
@@ -584,5 +621,6 @@ export const motorProduction: ProductionData = {
     triggeredAtOperationOrder: 2
   },
   pickingLists: PICKING_LISTS,
-  materialRequests: MATERIAL_REQUESTS
+  materialRequests: MATERIAL_REQUESTS,
+  helpCalls: HELP_CALLS
 };

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  helpCallReasons,
   nonConformanceRequiredActions,
   nonConformanceTypes,
   paymentTerms
@@ -19,6 +20,7 @@ const RESTORABLE_LISTS = new Set([
   "changeOrderType",
   "customerStatus",
   "gaugeType",
+  "helpCallReason",
   "maintenanceFailureMode",
   "nonConformanceRequiredAction",
   "nonConformanceType",
@@ -36,6 +38,10 @@ function restoredRow(table: string, name: string) {
       name,
       systemType: seeded && "systemType" in seeded ? seeded.systemType : null
     };
+  }
+  if (table === "helpCallReason") {
+    const seeded = helpCallReasons.find((r) => r.name === name);
+    return seeded ? { ...seeded } : { name };
   }
   if (table === "paymentTerm") {
     const { createdBy: _, ...seeded } =

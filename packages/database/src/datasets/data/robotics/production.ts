@@ -5,6 +5,7 @@
 import type {
   GenealogyAssemblySpec,
   GenealogyInputSpec,
+  HelpCallSpec,
   JobSpec,
   MaterialRequestSpec,
   PickingListSpec,
@@ -552,6 +553,42 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   }
 ];
 
+/**
+ * Calls for help on the in-progress job: one waiting at the running
+ * operation, one a supervisor has acknowledged, one answered yesterday, and
+ * one its operator cancelled.
+ */
+export const HELP_CALLS: HelpCallSpec[] = [
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "The encoder calibration step has no target values on the screen. Where do I find them?",
+    status: "Open"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 2,
+    note: "Need a supervisor. The joint backlash test failed twice.",
+    status: "Acknowledged"
+  },
+  {
+    reason: "Don't know what to do",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Not sure which grease the gearbox takes.",
+    status: "Resolved"
+  },
+  {
+    reason: "Need a supervisor",
+    job: "in-progress",
+    operationOrder: 1,
+    note: "Tapped by mistake.",
+    status: "Cancelled"
+  }
+];
+
 export const roboticsProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
@@ -578,5 +615,6 @@ export const roboticsProduction: ProductionData = {
     triggeredAtOperationOrder: 2
   },
   pickingLists: PICKING_LISTS,
-  materialRequests: MATERIAL_REQUESTS
+  materialRequests: MATERIAL_REQUESTS,
+  helpCalls: HELP_CALLS
 };
