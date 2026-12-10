@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Proportional time-splitting + completion planning for a job operation batch.
-// See .ai/specs/2026-08-21-job-operation-batching.md.
+// See .ai/specs/implemented/2026-08-21-job-operation-batching.md.
 
 export interface BatchMemberWeight {
   id: string;

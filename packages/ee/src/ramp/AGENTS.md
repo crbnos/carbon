@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 ```
 
 - The webhook route: the Ramp block of `tests/integration/integrations/webhooks.test.ts`.
-- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It is run by hand with psql; its header has the command.
+- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone.
 - A charge void before the cutover: `tests/integration/accounting/activate-accounting/pre-cutover-voids.test.ts`.
 
 ## Rules no test proves yet
@@ -86,7 +86,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Spec: `.ai/specs/2026-09-19-ramp-integration.md`
+- Spec: `.ai/specs/implemented/2026-09-19-ramp-integration.md`
 - Reimbursements: `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`
 - Sync engine: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`, `apps/erp/app/modules/invoicing/AGENTS.md`

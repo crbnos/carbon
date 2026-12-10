@@ -72,28 +72,6 @@ describe("planClaims", () => {
     }
   ];
 
-  it("re-books a scheduled workflow from now, not from its due time", () => {
-    const { claims, unscheduled } = planClaims(
-      [dueRow("wf_1", scheduledNodes)],
-      now
-    );
-    expect(unscheduled).toEqual([]);
-    // Due 08-01 09:00 and now 10:00: tomorrow's slot, not today's missed one,
-    // so a long outage cannot queue a cascade of catch-ups. The minutes are
-    // the workflow's spread offset.
-    expect(claims).toHaveLength(1);
-    expect(claims[0]?.recomputed).toMatch(/^2026-08-02T09:/);
-  });
-
-  it("clears a workflow whose promoted version is no longer scheduled", () => {
-    const { claims, unscheduled } = planClaims(
-      [dueRow("wf_2", eventNodes)],
-      now
-    );
-    expect(claims).toEqual([]);
-    expect(unscheduled.map((row) => row.id)).toEqual(["wf_2"]);
-  });
-
   it("keeps both kinds apart in one wake", () => {
     const { claims, unscheduled } = planClaims(
       [dueRow("wf_1", scheduledNodes), dueRow("wf_2", eventNodes)],

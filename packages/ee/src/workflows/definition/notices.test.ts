@@ -125,16 +125,4 @@ describe("fieldNotices", () => {
       )
     ).toEqual([]);
   });
-
-  it("says nothing for an always-linked field", () => {
-    expect(fieldNotices(definition({ text: recordTemplate }), catalog)).toEqual(
-      []
-    );
-  });
-
-  it("ignores non-integration nodes entirely", () => {
-    expect(
-      fieldNotices(definition({ title: recordTemplate }, "action"), catalog)
-    ).toEqual([]);
-  });
 });

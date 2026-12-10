@@ -161,6 +161,23 @@ jobs:
       - *install
       - run: pnpm test ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
+  # A unit test the pull request adds must catch a mistake no other test does:
+  # mutants of the code it uses run until one only it catches, and a new test
+  # that catches none, or only what another test catches, fails.
+  # HEAD^1 is the base (see the checkout in Lint). Its own runner: one Vitest
+  # instance per package runs every mutant, served from memory.
+  test-weight:
+    name: Test weight
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    # The check stops itself at 240 s (--budget); this catches a hang.
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup
+      - *install
+      - run: pnpm --filter @carbon/checks test-weight HEAD^1
+
   edge-functions:
     name: Edge Functions
     if: github.event_name == 'pull_request'

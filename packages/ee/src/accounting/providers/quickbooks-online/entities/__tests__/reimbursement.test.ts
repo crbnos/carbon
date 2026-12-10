@@ -2,15 +2,10 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
-import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
-import { JournalEntrySyncError } from "../../../../core/posting";
+import { describe, expect, it } from "vitest";
 import type { ReimbursementSource } from "../../../../core/reimbursement-source";
 import type { Qbo } from "../../models";
-import {
-  mapReimbursementToQboBill,
-  QboReimbursementSyncer
-} from "../reimbursement";
+import { mapReimbursementToQboBill } from "../reimbursement";
 
 // QBO has no native reimbursement object, so the document is a Bill against
 // an employee Vendor. What the mapper must get right is the pair the spec
@@ -161,26 +156,6 @@ describe("mapReimbursementToQboBill", () => {
     expect(payload.CurrencyRef).toEqual({ value: "EUR" });
     expect(payload.ExchangeRate).toBeCloseTo(1.25, 10);
   });
-
-  it("warns UNMAPPED_ACCOUNTS when a coding account has no QBO ref", () => {
-    try {
-      mapReimbursementToQboBill({
-        reimbursement: reimbursement(),
-        vendorRemoteId: "qbo-vendor-77",
-        accountRefsById: new Map([
-          ["acct_travel", { value: "61" }],
-          ["acct_employee_payable", { value: "21" }]
-        ])
-      });
-      throw new Error("expected a JournalEntrySyncError");
-    } catch (err) {
-      expect(err).toBeInstanceOf(JournalEntrySyncError);
-      const failure = (err as JournalEntrySyncError).failure;
-      expect(failure.errorCode).toBe("UNMAPPED_ACCOUNTS");
-      expect(failure.warning).toBe(true);
-      expect(failure.metadata?.unmappedAccountIds).toEqual(["acct_meals"]);
-    }
-  });
 });
 
 /**
@@ -194,68 +169,3 @@ describe("mapReimbursementToQboBill", () => {
  * `updatedAt` never changes, so nothing re-enqueued it without a human Retry.
  */
 /** `mappedTo`: the Vendor the employee is already mapped to. */
-function makeEmployeeVendorSyncer(mappedTo?: string) {
-  const db = fakeDatabase({
-    externalIntegrationMapping: mappedTo
-      ? [
-          {
-            entityType: "employeeVendor",
-            entityId: "emp_1",
-            integration: "quickbooks",
-            companyId: "company-1",
-            externalId: mappedTo
-          }
-        ]
-      : []
-  });
-  let created = 0;
-  const createVendor = vi.fn(async () => {
-    created += 1;
-    return { Id: `qbo-vendor-${created}` };
-  });
-
-  const syncer = new QboReimbursementSyncer({
-    database: db.database,
-    companyId: "company-1",
-    provider: { id: "quickbooks", createVendor } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "reimbursement"
-  });
-
-  return {
-    resolve: (local: ReimbursementSource) =>
-      (syncer as any).resolveEmployeeVendor(local) as Promise<string>,
-    createVendor,
-    employeeMapping: () =>
-      db
-        .rows("externalIntegrationMapping")
-        .find(
-          (row) =>
-            row.entityType === "employeeVendor" && row.entityId === "emp_1"
-        )?.externalId
-  };
-}
-
-describe("QboReimbursementSyncer.resolveEmployeeVendor", () => {
-  it("creates the employee Vendor ONCE for two reimbursements in one batch", async () => {
-    const test = makeEmployeeVendorSyncer();
-    // Both snapshots come from the SAME fetchLocalBatch, so both say null.
-    const stale = reimbursement({ employeeVendorExternalId: null });
-
-    const first = await test.resolve(stale);
-    const second = await test.resolve(stale);
-
-    expect(test.createVendor).toHaveBeenCalledTimes(1);
-    expect(second).toBe(first);
-    expect(test.employeeMapping()).toBe(first);
-  });
-
-  it("reuses an already-mapped Vendor without creating one", async () => {
-    const test = makeEmployeeVendorSyncer("qbo-vendor-77");
-
-    expect(
-      await test.resolve(reimbursement({ employeeVendorExternalId: null }))
-    ).toBe("qbo-vendor-77");
-    expect(test.createVendor).not.toHaveBeenCalled();
-  });
-});

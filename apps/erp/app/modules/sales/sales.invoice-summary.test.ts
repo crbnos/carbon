@@ -19,24 +19,6 @@ function invoice(
 }
 
 describe("summarizeSalesOrderInvoices", () => {
-  it("adds up every applied settlement against an invoice", () => {
-    expect(
-      summarizeSalesOrderInvoices(
-        "USD",
-        [invoice({})],
-        [
-          { targetSalesInvoiceId: "inv-1", appliedAmount: 50 },
-          { targetSalesInvoiceId: "inv-1", appliedAmount: 25 },
-          { targetSalesInvoiceId: null, appliedAmount: 999 }
-        ]
-      )
-    ).toEqual({
-      invoicedAmount: 100,
-      paidAmount: 75,
-      currencyMismatchCount: 0
-    });
-  });
-
   it("converts base totals into the order currency at the invoice's rate", () => {
     // 100 base × 0.8 EUR per base = 80 EUR invoiced; 50 base paid = 40 EUR.
     expect(

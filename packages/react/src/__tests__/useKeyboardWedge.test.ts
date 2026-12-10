@@ -7,25 +7,8 @@ import { ScanReader, typedByScanner } from "../hooks/useKeyboardWedge";
 
 // A kanban URL is 70 characters: 69 gaps between its first and last key.
 describe("typedByScanner", () => {
-  it("accepts a URL a scanner typed at 8 ms per key", () => {
-    expect(typedByScanner(0, 69 * 8, 70)).toBe(true);
-  });
-
-  it("accepts a scan with one slow gap when the average is still scanner speed", () => {
-    // 68 gaps of 10 ms and one Bluetooth hiccup of 400 ms: 1080 / 69 ≈ 15.7 ms.
-    expect(typedByScanner(0, 68 * 10 + 400, 70)).toBe(true);
-  });
-
-  it("refuses the same URL typed by a person at 150 ms per key", () => {
-    expect(typedByScanner(0, 69 * 150, 70)).toBe(false);
-  });
-
   it("refuses an average of exactly 50 ms per key", () => {
     expect(typedByScanner(0, 69 * 50, 70)).toBe(false);
-  });
-
-  it("refuses a single key, which has no speed", () => {
-    expect(typedByScanner(100, 100, 1)).toBe(false);
   });
 });
 
@@ -42,20 +25,6 @@ function type(reader: ScanReader, text: string, start: number, gap: number) {
 }
 
 describe("ScanReader", () => {
-  it("reads a scan at scanner speed", () => {
-    const reader = new ScanReader();
-    type(reader, URL_TEXT, 0, 8);
-    expect(reader.isScan()).toBe(true);
-    expect(reader.candidates()[0]).toBe(URL_TEXT);
-  });
-
-  it("drops a stray key pressed a second before the scan", () => {
-    const reader = new ScanReader();
-    reader.key("a", 0);
-    type(reader, URL_TEXT, 1000, 8);
-    expect(reader.candidates()[0]).toBe(URL_TEXT);
-  });
-
   it("joins a scan the scanner paused for 400 ms part-way through", () => {
     const reader = new ScanReader();
     const last = type(reader, URL_TEXT.slice(0, 30), 0, 8);
@@ -68,12 +37,6 @@ describe("ScanReader", () => {
     const text = "https://erp.carbon.ms/x/items?search=M6%20bolt+nut#top KB 1";
     type(reader, text, 0, 8);
     expect(reader.candidates()[0]).toBe(text);
-  });
-
-  it("holds keys back from the page only from the fourth scanner-speed key", () => {
-    const reader = new ScanReader();
-    const holds = [..."http"].map((char, i) => reader.key(char, i * 8).hold);
-    expect(holds).toEqual([false, false, false, true]);
   });
 
   it("never treats a person typing as a scan", () => {

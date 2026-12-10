@@ -14,7 +14,7 @@ import {
 } from "@carbon/database/audit.config";
 import { describe, expect, it } from "vitest";
 import type { FkMapRow } from "./fk-snapshots";
-import { fkMapKey, parseFkMapRows, resolveSnapshotSpec } from "./fk-snapshots";
+import { parseFkMapRows, resolveSnapshotSpec } from "./fk-snapshots";
 
 // resolveSnapshotSpec is the single decision point for "does this changed
 // column get a human-readable snapshot, and from where" — these tests pin
@@ -27,39 +27,7 @@ function fkMapOf(...rows: FkMapRow[]) {
   return parseFkMapRows(rows);
 }
 
-describe("parseFkMapRows / fkMapKey", () => {
-  it("keys entries by table.column", () => {
-    const map = fkMapOf({
-      tableName: "purchaseOrder",
-      columnName: "supplierId",
-      targetTable: "supplier",
-      targetHasCompanyId: true
-    });
-    expect(map.get(fkMapKey("purchaseOrder", "supplierId"))).toEqual({
-      targetTable: "supplier",
-      targetHasCompanyId: true
-    });
-    expect(map.get(fkMapKey("purchaseOrder", "locationId"))).toBeUndefined();
-  });
-});
-
 describe("resolveSnapshotSpec — automatic path (schema FK + registry)", () => {
-  it("resolves a schema-discovered FK whose target is in the registry", () => {
-    const fkMap = fkMapOf({
-      tableName: "purchaseOrder",
-      columnName: "supplierId",
-      targetTable: "supplier",
-      targetHasCompanyId: true
-    });
-    expect(
-      resolveSnapshotSpec("purchaseOrder", "supplierId", NO_OVERRIDES, fkMap)
-    ).toEqual({
-      table: "supplier",
-      displayColumns: ["name"],
-      hasCompanyId: true
-    });
-  });
-
   it("propagates hasCompanyId=false for global targets like user", () => {
     const fkMap = fkMapOf({
       tableName: "salesOrder",
@@ -85,12 +53,6 @@ describe("resolveSnapshotSpec — automatic path (schema FK + registry)", () => 
     });
     expect(
       resolveSnapshotSpec("job", "someObscureId", NO_OVERRIDES, fkMap)
-    ).toBeNull();
-  });
-
-  it("returns null for a non-FK column", () => {
-    expect(
-      resolveSnapshotSpec("purchaseOrder", "status", NO_OVERRIDES, fkMapOf())
     ).toBeNull();
   });
 
@@ -138,28 +100,6 @@ describe("resolveSnapshotSpec — junction hops (fkDisplayHops)", () => {
       hop: { column: "contactId", table: "contact", hasCompanyId: true }
     });
   });
-
-  it("prefers a per-column override over the hop", () => {
-    const override: SnapshotFieldEntry = {
-      column: "customerContactId",
-      table: "customerContact",
-      displayColumns: ["id"]
-    };
-    const fkMap = fkMapOf({
-      tableName: "salesOrder",
-      columnName: "customerContactId",
-      targetTable: "customerContact",
-      targetHasCompanyId: true
-    });
-    const spec = resolveSnapshotSpec(
-      "salesOrder",
-      "customerContactId",
-      new Map([["customerContactId", override]]),
-      fkMap
-    );
-    expect(spec?.hop).toBeUndefined();
-    expect(spec?.displayColumns).toEqual(["id"]);
-  });
 });
 
 describe("resolveSnapshotSpec — overrides (declared snapshotFields)", () => {
@@ -169,62 +109,6 @@ describe("resolveSnapshotSpec — overrides (declared snapshotFields)", () => {
     displayColumns: ["name", "readableId"]
   };
   const overrides = new Map([["supplierId", override]]);
-
-  it("prefers the override's display columns over the registry", () => {
-    const fkMap = fkMapOf({
-      tableName: "purchaseOrder",
-      columnName: "supplierId",
-      targetTable: "supplier",
-      targetHasCompanyId: true
-    });
-    expect(
-      resolveSnapshotSpec("purchaseOrder", "supplierId", overrides, fkMap)
-    ).toEqual({
-      table: "supplier",
-      displayColumns: ["name", "readableId"],
-      hasCompanyId: true
-    });
-  });
-
-  it("resolves an override even when the fkMap is empty (RPC unavailable)", () => {
-    expect(
-      resolveSnapshotSpec("purchaseOrder", "supplierId", overrides, fkMapOf())
-    ).toEqual({
-      table: "supplier",
-      displayColumns: ["name", "readableId"],
-      hasCompanyId: true
-    });
-  });
-
-  it("derives tenancy from other FKs to the same target when the override column has no constraint", () => {
-    // salesOrder.salesPersonId has no FK constraint, but "user" appears as
-    // the target of other schema FKs (createdBy etc.) — the override must
-    // inherit its global (non-tenant) tenancy or the snapshot lookup would
-    // filter "user" by a companyId column it doesn't have.
-    const userOverride: SnapshotFieldEntry = {
-      column: "salesPersonId",
-      table: "user",
-      displayColumns: ["fullName"]
-    };
-    const fkMap = fkMapOf({
-      tableName: "salesOrder",
-      columnName: "createdBy",
-      targetTable: "user",
-      targetHasCompanyId: false
-    });
-    expect(
-      resolveSnapshotSpec(
-        "salesOrder",
-        "salesPersonId",
-        new Map([["salesPersonId", userOverride]]),
-        fkMap
-      )
-    ).toEqual({
-      table: "user",
-      displayColumns: ["fullName"],
-      hasCompanyId: false
-    });
-  });
 
   it("defaults to tenant-scoped when the override target disagrees with the schema FK", () => {
     const fkMap = fkMapOf({

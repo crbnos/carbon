@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // // Scanning units into a Draft inventory count: each row of the spec's scan
-// table (.ai/specs/2026-10-30-inventory-count-tracked-units.md).
+// table (.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md).
 
 import {
   createCompany,

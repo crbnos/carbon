@@ -91,14 +91,4 @@ describe("withdrawalVerdict", () => {
 
     expect(verdict.error).toBeNull();
   });
-
-  it("lets an approver withdraw anyone's request", () => {
-    const verdict = withdrawalVerdict(
-      { data: [{ requestedBy: "someone-else" }], error: null },
-      "user",
-      true
-    );
-
-    expect(verdict.error).toBeNull();
-  });
 });

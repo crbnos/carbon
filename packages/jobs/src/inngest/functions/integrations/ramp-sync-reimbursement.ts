@@ -163,7 +163,7 @@ export function mappedReimbursementNeedsPayout(
  * the charge stager still does, and as this function's purchase-invoice
  * ancestor did) would silently destroy a reviewer's coding with no error and no
  * way to tell it happened. The accepted cost, stated in
- * `.ai/specs/2026-09-23-editable-imported-spend-documents.md`: a provider-side
+ * `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`: a provider-side
  * correction made AFTER import does not flow through — the reviewer sees what
  * originally arrived and can re-edit it.
  *

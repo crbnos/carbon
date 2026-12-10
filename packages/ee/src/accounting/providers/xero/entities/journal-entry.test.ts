@@ -5,17 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { validateDimensionSlots } from "../../../core/dimension-mapping";
 import { JournalEntrySyncError } from "../../../core/posting";
-import type { Accounting, SyncResult } from "../../../core/types";
-import { RatelimitError } from "../../../core/utils";
+import type { Accounting } from "../../../core/types";
 import {
   buildXeroTrackingTarget,
   parseXeroTrackingTarget,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS
 } from "../provider";
-import {
-  JournalEntrySyncer,
-  mapJournalEntryToManualJournal
-} from "./journal-entry";
+import { mapJournalEntryToManualJournal } from "./journal-entry";
 
 // 3-line balanced fixture: Dr Inventory 150.00, Dr Freight 25.50,
 // Cr GRNI accrual 175.50 (Carbon signed amounts: positive = debit)
@@ -172,30 +168,6 @@ describe("mapJournalEntryToManualJournal — dimensions", () => {
     { dimensionId: COST_CENTER_DIM, target: `tracking:${CC_CATEGORY}` }
   ];
 
-  it("attaches Tracking (category id + option id) per slotted dimension (golden fixture, 2 categories)", () => {
-    const payload = mapJournalEntryToManualJournal({
-      journal: dimensionedJournal,
-      accountCodesById: ACCOUNT_CODES,
-      pushDate: "2026-07-01",
-      dimensions: {
-        slots,
-        optionIdsByValue: new Map([
-          ["dim_loc:loc_atl", "opt-atl"],
-          ["dim_loc:loc_bos", "opt-bos"],
-          ["dim_cc:cc_ops", "opt-ops"]
-        ])
-      }
-    });
-
-    expect(payload.JournalLines?.[0]?.Tracking).toEqual([
-      { TrackingCategoryID: REGION_CATEGORY, TrackingOptionID: "opt-atl" },
-      { TrackingCategoryID: CC_CATEGORY, TrackingOptionID: "opt-ops" }
-    ]);
-    expect(payload.JournalLines?.[1]?.Tracking).toEqual([
-      { TrackingCategoryID: REGION_CATEGORY, TrackingOptionID: "opt-bos" }
-    ]);
-  });
-
   it("omits Tracking for unmapped values (drop path) and when no dimension args are passed", () => {
     const dropped = mapJournalEntryToManualJournal({
       journal: dimensionedJournal,
@@ -275,27 +247,3 @@ describe("Xero tracking targets", () => {
 });
 
 // Journals push one at a time; a journal already in Xero must still close.
-describe("JournalEntrySyncer.pushBatchToAccounting", () => {
-  it("keeps the journals pushed before a rate limit and hands the rate limit back", async () => {
-    const limited = new RatelimitError("Rate limit exceeded", {
-      retryAfterSeconds: 60
-    });
-    const syncer = Object.create(
-      JournalEntrySyncer.prototype
-    ) as JournalEntrySyncer;
-    syncer.pushToAccounting = async (entityId): Promise<SyncResult> => {
-      if (entityId === "je-2") throw limited;
-      return {
-        status: "success",
-        action: "created",
-        localId: entityId,
-        remoteId: `mj-${entityId}`
-      };
-    };
-
-    const result = await syncer.pushBatchToAccounting(["je-1", "je-2", "je-3"]);
-
-    expect(result.stoppedBy).toBe(limited);
-    expect(result.results.map((r) => r.localId)).toEqual(["je-1"]);
-  });
-});

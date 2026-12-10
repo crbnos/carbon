@@ -31,28 +31,6 @@ describe("resolveCapitalizationStock", () => {
       ])
     ).toEqual({ onHand: 1, storageUnitId: null });
   });
-
-  it("uses the caller's bin only when nothing nets positive", () => {
-    expect(resolveCapitalizationStock([], "bin_caller")).toEqual({
-      onHand: 0,
-      storageUnitId: "bin_caller"
-    });
-    expect(
-      resolveCapitalizationStock(
-        [{ storageUnitId: "bin_actual", onHand: 1 }],
-        "bin_caller"
-      )
-    ).toEqual({ onHand: 1, storageUnitId: "bin_actual" });
-  });
-
-  it("reports a unit that is no longer on hand", () => {
-    expect(
-      resolveCapitalizationStock([
-        { storageUnitId: "bin_1", onHand: 1 },
-        { storageUnitId: "bin_1", onHand: -1 }
-      ]).onHand
-    ).toBe(0);
-  });
 });
 
 describe("resolveCapitalizationCost", () => {

@@ -15,17 +15,17 @@ Produce a prescriptive AGENTS.md grounded in source. Every claim MUST trace to a
 
 ## Step 1: Identify the target
 
-- **Package**: `packages/{name}/` → budget ≤100 lines
-- **Module**: `apps/erp/app/modules/{name}/` → budget 60–100 lines
+- **Package**: `packages/{name}/` → budget 8,000 characters (`guide-size-budget`)
+- **Module**: `apps/erp/app/modules/{name}/` → budget 8,000 characters (`guide-size-budget`)
 
 ## Step 2: Read the actual source
 
 ```bash
 # Module:
 ls apps/erp/app/modules/{name}/
-grep -n "^export" apps/erp/app/modules/{name}/{name}.service.ts
+grep -n "^export" apps/erp/app/modules/{name}/{name}.server.ts apps/erp/app/modules/{name}/{name}.service.ts
 grep -n "export const.*=.*z\." apps/erp/app/modules/{name}/{name}.models.ts
-grep -rn "\.from(" apps/erp/app/modules/{name}/{name}.service.ts | sed 's/.*\.from("\([^"]*\)").*/\1/' | sort -u
+grep -rn "\.from(" apps/erp/app/modules/{name}/{name}.server.ts apps/erp/app/modules/{name}/{name}.service.ts | sed 's/.*\.from("\([^"]*\)").*/\1/' | sort -u
 grep -rn "\.rpc(" apps/erp/app/modules/{name}/ | sed 's/.*\.rpc("\([^"]*\)".*/\1/' | sort -u
 grep -rn "authorize(" apps/erp/app/routes/x+/{name}* | head -10
 
@@ -43,7 +43,7 @@ cat packages/{name}/package.json | jq '.exports'
 
 ## Step 4: Read the relevant rules
 
-Find the `.claude/rules/` files that govern this area (via the root `AGENTS.md` Task Router) and reference them in the Rules References section — only files that actually exist.
+Find the `.claude/rules/` files that govern this area (via the root `AGENTS.md` Task Router) so the guide does not repeat them. A rule loads by its `paths:` frontmatter; name one only under Design records, and only if it exists.
 
 A feature that needs more than a few lines gets its own file, `docs/<feature>.md` beside the code, named in this `AGENTS.md` under `## Feature guides`. It never goes in `.claude/rules/`: a rule is a convention for code anywhere.
 
@@ -56,54 +56,52 @@ Write for few tokens: the guide is read by a model on every load. No bold. One l
 ````markdown
 # {Module Name} Module
 
-{One line: what this module does in the ERP domain.}
+{One line: what this module holds in the ERP domain.}
 
-## Key Domain Concepts
+## The rules are the test titles
 
-{3–6 terms a non-manufacturing AI needs. **Term** — plain-English definition.
-Include status lifecycles.}
+```bash
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/{name}
+# Unit tests beside the code
+cd apps/erp && pnpm exec vitest list app/modules/{name}
+```
 
-## Safety
+- {Where else its tests live: browser flows in `tests/e2e/{name}/`, SQL tests. One line each.}
 
-### Always
+## Rules no test proves yet
 
-- MUST {do X} — `{function/table}` depends on it. {3–5 rules, grounded}
+- {A rule the code holds that no test proves} (`{function}`). {Delete the line when a test proves it.}
 
-### Ask First
+## Where to start reading
 
-- {action} — {why risky}. {2–3 items}
+- {A task}: `{operation}` (`{name}.server.ts`), which calls `{buildingBlock}` (`{name}.service.ts`).
 
-### Never
+## Domain terms
 
-- {action} — {what breaks}. {2–3 items}
+- {Term} — {plain-English definition; the table name when the screens say something else; status lifecycles}.
 
-## Validation Commands
+## Never
+
+- {Action} — {what breaks}. Use `{the function that does it right}`.
+
+## How it connects
+
+- {module} — {integration point}.
+
+## Typecheck
 
 ```bash
 pnpm exec turbo run typecheck --filter=erp
-pnpm --filter erp test
 ```
 
-## Key Data Model
+## Design records
 
-| Table / View | Purpose |
-| ------------ | ------- |
+- {Topic}: `{spec or docs/ path}`
 
-## Key Service Functions
+## Feature guides {OPTIONAL — only when `docs/<feature>.md` files exist}
 
-- `{functionName}` — {what it does} {only what another module would call}
-
-## Copy From {OPTIONAL — only if this module is a good template}
-
-| To build… | Copy from… | Then change… |
-
-## Related Modules
-
-- **{module}** — {integration point}
-
-## Rules References
-
-- `.claude/rules/{file}.md` — {what it covers}
+- `apps/erp/app/modules/{name}/docs/{feature}.md`: {Title}
 ````
 
 ### Package template
@@ -113,37 +111,54 @@ pnpm --filter erp test
 
 {One line.}
 
-## Always / Ask First / Never
-
-{Same shape as the module template.}
-
-## Validation Commands
+## The rules are the test titles
 
 ```bash
-pnpm --filter @carbon/{name} typecheck
-pnpm --filter @carbon/{name} test
+cd packages/{name} && pnpm exec vitest list
 ```
 
-## Key Exports
+## Rules no test proves yet
 
-| Subpath | Provides |
-| ------- | -------- |
-| `.`     | {…}      | {real subpaths from package.json exports} |
+- {Rule} (`{file or function}`).
 
-## Cross-References
+## Where to start reading
 
-{rules, related packages, consuming apps}
+`src/` paths are in this package.
+
+- {A task}: `{export}` (`src/{file}.ts`).
+
+## Domain terms
+
+- {Term} — {definition}.
+
+## Never
+
+- {Action} — {what breaks}.
+
+## How it connects
+
+- {package or app} — {integration point; consuming apps}.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/{name}
+```
+
+## Design records
+
+- {Topic}: `{path}`
 ````
 
 ## Done when — verify each line
 
 - [ ] Every function name exists: `grep -n "export.*{name}" {file}` hits
-- [ ] Every table name exists: grep in the service file hits
-- [ ] Every import path is real (check the barrel / exports field)
+- [ ] Every table name exists: grep in the `.server.ts` or `.service.ts` file hits
+- [ ] Every import path is real (check the file, or the package.json `exports` field)
 - [ ] Every referenced `.claude/rules/` file exists
 - [ ] Tone is prescriptive ("MUST use X"), not descriptive ("X is used")
-- [ ] Line count within budget; no `{placeholder}` / TBD left
-- [ ] Modules: Key Domain Concepts present; Never section present
+- [ ] Size within budget; no `{placeholder}` / TBD left
+- [ ] Domain terms present; Never section present
 - [ ] Refresh: human-added notes preserved
 
 ## Anti-patterns

@@ -38,9 +38,9 @@ Check `.ai/specs/` before modifying any module. Create or update specs when the 
 
 | Directory | Holds |
 | --- | --- |
-| `.ai/specs/` | Live designs (draft / in-progress) |
-| `.ai/specs/implemented/` | Shipped designs, kept implementation-accurate |
-| `.ai/specs/archived/` | Superseded-before-implementation designs; history only, never precedent (see its README) |
+| `.ai/specs/` | Live designs (`> Status: draft` or `in-progress`) |
+| `.ai/specs/implemented/` | Shipped designs (`> Status: implemented`), kept implementation-accurate |
+| `.ai/specs/archived/` | Superseded-before-implementation designs; history only, never precedent |
 
 ## File Naming Convention
 

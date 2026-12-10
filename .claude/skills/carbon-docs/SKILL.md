@@ -47,7 +47,7 @@ The **holy source of truth is the actual source code + the LATEST database migra
 | --- | --- | --- | --- |
 | **Guides** | `content/guides/*.mdx` → `/guides` | Editorial narrative _tours_, grouped into **flows**. Second-person, opinionated, illustrated. The journey + the "why". | Hand-written MDX |
 | **Reference** | `content/docs/**/*.mdx` → `/docs` | One page per entity/concept. Scannable: tables, cards, field rows. The "what". | Hand-written MDX |
-| **API reference** | `app/api-reference/[module]/[resource]` | PostgREST endpoint docs, **generated at build** from the swagger. | **Generated — do NOT hand-edit.** Edit `scripts/generate-api-docs.mjs` or the swagger schema. |
+| **API reference** | `app/api/data/[module]/[resource]`, `app/api/operations/[operation]` | PostgREST endpoint docs, **generated at build** from the swagger. | **Generated — do NOT hand-edit.** Edit `scripts/generate-api-docs.mjs` or the swagger schema. |
 
 Interlink across surfaces and flows: a Guide links into Reference for detail; Reference links back to the Guide for the story. (Guide chapters were given 12 cross-flow links — interlinking is expected, not optional.)
 
@@ -152,9 +152,9 @@ Two linking mechanisms — use **both**, deliberately, every time you touch a pa
 
 ## Design / styling
 
-- **Light-only.** Warm-paper palette: page bg `#FBFBF9` / `#F5F5F2`; ink `#262323` (+ `rgba(38,35,35,0.x)` for faint); accent `#1E84B0` (links) / `#00B0FF` (focus/brand); hairlines `#E7E7E3` / `#E3E3DF`.
-- **Inline Tailwind arbitrary values** (`text-[15px]`, `bg-[#FBFBF9]`, `border-[#E7E7E3]`) — this app is standalone (NOT `@carbon/react`, NOT the ERP theme). Match the surrounding component's density and colors; don't introduce a new palette.
-- Fonts: DM Sans (body), Fira Code (mono). Callout tone fills/borders: neutral `#EFEFEB/#DADAD5`, blue `#DFF5FF/#A9DAF3`, green `#E4F8DA/#A8DB91`, amber `#FFF2D8/#E6CFA3`.
+- **Light-only.** Warm-paper palette, defined as `ed-*` @theme tokens in `docs/app/global.css`: paper `ed-paper`; ink `ed-ink` (+ `ed-ink-78`/`-66`/`-60`/`-45` for faint); accent `ed-brand-ink` (links) / `ed-brand` (focus/brand); hairlines `ed-hairline` and the `ed-warm-*` ramp.
+- **`ed-*` token utilities** (`text-ed-15`, `bg-ed-paper`, `border-ed-hairline`, `text-ed-ink`), not inline hex. No `@carbon/react`; `global.css` imports the ERP `theme.css` but overrides its fonts and palette. Match the surrounding component's density and colors; don't introduce a new palette.
+- Fonts: Archivo (body and display), JetBrains Mono (mono). Callout tone fills/borders: neutral `ed-warm-150`/`ed-warm-400`, blue `ed-blue-bg`/`ed-blue-border`, green `ed-green-bg`/`ed-green-border`, amber `ed-amber-fill`/`ed-amber-stroke`.
 
 ## Gotchas (hard-won)
 

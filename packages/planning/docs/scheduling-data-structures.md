@@ -85,9 +85,9 @@ pnpm exec turbo run typecheck --filter=erp
 - The package: `packages/planning/AGENTS.md`
 - Need-by and projection: `apps/erp/app/modules/production/AGENTS.md`
 - Finite scheduling: `.ai/specs/implemented/2026-08-12-forecast-first-finite-scheduling.md`
-- In-process engine: `.ai/specs/2026-08-19-schedule-in-process-node.md`
-- Batches: `.ai/specs/2026-08-21-job-operation-batching.md`
-- Quote lead time: `.ai/specs/2026-09-22-quote-lead-time-prediction.md`
+- In-process engine: `.ai/specs/implemented/2026-08-19-schedule-in-process-node.md`
+- Batches: `.ai/specs/implemented/2026-08-21-job-operation-batching.md`
+- Quote lead time: `.ai/specs/implemented/2026-09-22-quote-lead-time-prediction.md`
 
 ## Code outside this folder
 

@@ -17,7 +17,7 @@ cd packages/utils && pnpm exec vitest list src/project-billing
 cd packages/ee && pnpm exec vitest list src/project-revenue
 ```
 
-- `database/projects/project-revenue` also lists `project-revenue-run.test.ts`. The ee tests sit in `tests/` because they call ERP postings, which `packages/ee` cannot import.
+- `integration/projects/project-revenue` also lists `project-revenue-run.test.ts`. The ee tests sit in `tests/` because they call ERP postings, which `packages/ee` cannot import.
 - T&M items at posting: `tests/integration/projects/project-posting.test.ts` (billable items), `tests/integration/production/post-production-event-project-event.test.ts`.
 - Schedule math: `packages/database/src/contract-schedule.test.ts`.
 
@@ -77,7 +77,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 ## Design records
 
 - `.ai/specs/implemented/2026-10-09-project-billing.md`
-- `.ai/specs/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
+- `.ai/specs/implemented/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 
 ## Code outside this folder

@@ -78,6 +78,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Journal entry import: `.ai/specs/2026-11-14-journal-entry-import.md`
+- Journal entry import: `.ai/specs/implemented/2026-11-14-journal-entry-import.md`
 - Quote import: `.ai/specs/2026-07-28-quote-bulk-import.md`
 - Payroll totals: `apps/erp/app/modules/projects/docs/government-contracting.md`

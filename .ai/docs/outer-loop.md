@@ -84,6 +84,7 @@ The harness commits and pushes every doer pass to `loop/<id>` as it goes, so a d
 | Label | Meaning |
 | --- | --- |
 | `agent:working` | Build in flight (lease held) |
+| `agent:needs-grooming` | Open question on the issue; do not dispatch |
 | `agent:groomed` | Spec proposed, ready to assign |
 | `agent:needs-decomposition` | Epic-sized, breakdown proposed |
 | `agent:blocked` | Build failed/plateaued, needs human |

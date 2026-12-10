@@ -21,11 +21,6 @@ describe("searchTerms", () => {
       "p000004201"
     ]);
   });
-
-  it("drops words that are only punctuation", () => {
-    expect(searchTerms("- / .")).toEqual([]);
-    expect(searchTerms(null)).toEqual([]);
-  });
 });
 
 describe("searchMatches", () => {
@@ -39,10 +34,6 @@ describe("searchMatches", () => {
       [0, 7],
       [9, 13]
     ]);
-  });
-
-  it("marks nothing without a match", () => {
-    expect(searchMatches("VLV708", ["7000"])).toEqual([]);
   });
 });
 

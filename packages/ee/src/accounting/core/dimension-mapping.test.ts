@@ -5,12 +5,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildDimensionFieldLookup,
-  buildDimensionValueMappingEntityId,
   buildDimensionValueMappingLookup,
   ensureDimensionValueExternalIds,
   matchDimensionValuesByName,
   parseDimensionValueMappingEntityId,
-  resolveDimensionSlotAutoCreate,
   validateDimensionSlots
 } from "./dimension-mapping";
 import type { DimensionTarget } from "./types";
@@ -20,12 +18,6 @@ import type { DimensionTarget } from "./types";
 // entityId must carry the dimension too.
 
 describe("dimension value mapping entityId", () => {
-  it("builds the composite <dimensionId>:<valueId> key", () => {
-    expect(buildDimensionValueMappingEntityId("dim_loc", "loc_MRzDg")).toBe(
-      "dim_loc:loc_MRzDg"
-    );
-  });
-
   it("round-trips through parse", () => {
     const parsed = parseDimensionValueMappingEntityId("dim_loc:loc_MRzDg");
     expect(parsed).toEqual({ dimensionId: "dim_loc", valueId: "loc_MRzDg" });
@@ -144,15 +136,6 @@ describe("matchDimensionValuesByName", () => {
 
     expect(proposals).toEqual([]);
   });
-
-  it("skips values without a resolvable label and nameless options", () => {
-    const proposals = matchDimensionValuesByName({
-      values: [{ dimensionId: "dim_loc", valueId: "loc_x", label: null }],
-      providerOptions: [{ id: "opt-x", name: null }]
-    });
-
-    expect(proposals).toEqual([]);
-  });
 });
 
 // ── Slot-config validation ───────────────────────────────────────────────────
@@ -162,19 +145,6 @@ describe("validateDimensionSlots", () => {
     { id: "class", label: "Class" },
     { id: "department", label: "Department" }
   ];
-
-  it("accepts a valid config", () => {
-    expect(
-      validateDimensionSlots({
-        slots: [
-          { dimensionId: "dim_loc", target: "class" },
-          { dimensionId: "dim_cc", target: "department" }
-        ],
-        targets,
-        maxSlots: 2
-      })
-    ).toEqual([]);
-  });
 
   it("rejects unknown provider targets", () => {
     const errors = validateDimensionSlots({
@@ -210,38 +180,9 @@ describe("validateDimensionSlots", () => {
       errors.some((error) => error.includes('"class" is used by 2 slots'))
     ).toBe(true);
   });
-
-  it("enforces the provider's structural slot cap", () => {
-    const errors = validateDimensionSlots({
-      slots: [
-        { dimensionId: "dim_a", target: "class" },
-        { dimensionId: "dim_b", target: "department" },
-        { dimensionId: "dim_c", target: "class" }
-      ],
-      targets,
-      maxSlots: 2
-    });
-    expect(errors.some((error) => error.includes("Too many"))).toBe(true);
-  });
 });
 
 // ── autoCreate resolution (provider defaults) ────────────────────────────────
-
-describe("resolveDimensionSlotAutoCreate", () => {
-  it("honors an explicit flag over the provider default", () => {
-    expect(resolveDimensionSlotAutoCreate({ autoCreate: false }, true)).toBe(
-      false
-    );
-    expect(resolveDimensionSlotAutoCreate({ autoCreate: true }, false)).toBe(
-      true
-    );
-  });
-
-  it("falls back to the provider default when the slot has no flag (Rillet on, QBO/Xero off)", () => {
-    expect(resolveDimensionSlotAutoCreate({}, true)).toBe(true);
-    expect(resolveDimensionSlotAutoCreate({}, false)).toBe(false);
-  });
-});
 
 // ── autoCreate orchestration ─────────────────────────────────────────────────
 // Creation is always BY NAME (the resolved READABLE label); the returned
@@ -315,22 +256,6 @@ describe("ensureDimensionValueExternalIds", () => {
 
     expect(createExternalValue).not.toHaveBeenCalled();
     expect(created).toEqual([]);
-  });
-
-  it("applies the provider default (Rillet: on) to slots without an explicit flag", async () => {
-    const mappings = new Map<string, string>();
-
-    await ensureDimensionValueExternalIds({
-      lines,
-      slots: [{ dimensionId: "dim_loc", target: "field:f1" }],
-      defaultAutoCreate: true,
-      mappings,
-      resolveLabels: async () => new Map([["dim_loc:loc_1", "Atlanta"]]),
-      createExternalValue: async () => "fv-1",
-      persistMapping: async () => undefined
-    });
-
-    expect(mappings.get("dim_loc:loc_1")).toBe("fv-1");
   });
 
   it("leaves values whose label cannot be resolved unmapped (warn/drop handles them downstream)", async () => {

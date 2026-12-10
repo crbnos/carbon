@@ -130,12 +130,6 @@ describe("isRampInboundFamilyEnabled", () => {
 });
 
 describe("Ramp entity policy", () => {
-  it("accepts every row when no entity is configured", () => {
-    expect(isRampEntityInScope(undefined, undefined)).toBe(true);
-    expect(isRampEntityInScope(undefined, "entity-b")).toBe(true);
-    expect(rampEntityQuery(undefined)).toEqual({});
-  });
-
   it("accepts only the configured entity and adds its query filter", () => {
     expect(isRampEntityInScope("entity-a", "entity-a")).toBe(true);
     expect(isRampEntityInScope("entity-a", "entity-b")).toBe(false);

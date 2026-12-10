@@ -1,4 +1,4 @@
--- Page-level permissions (.ai/specs/2026-10-18-page-level-permissions.md).
+-- Page-level permissions (.ai/specs/implemented/2026-10-18-page-level-permissions.md).
 --
 -- One table holds every grant: a role's (employeeTypeId), a person's override
 -- (userId) and an API key's (apiKeyId), exactly one per row. A row with no

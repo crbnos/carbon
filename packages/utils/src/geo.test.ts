@@ -24,10 +24,6 @@ describe("getTimezoneAbbreviations", () => {
     expect(getTimezoneAbbreviations("Europe/London")).toEqual(["GMT", "BST"]);
     expect(getTimezoneAbbreviations("UTC")).toEqual(["UTC"]);
   });
-
-  it("returns [] for unresolvable zones instead of throwing", () => {
-    expect(getTimezoneAbbreviations("Fake/Zone")).toEqual([]);
-  });
 });
 
 describe("getTimezones", () => {

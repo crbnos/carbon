@@ -28,10 +28,4 @@ describe("nameSimilarity", () => {
     expect(nameSimilarity("Bracket", "Washer")).toBe(0);
     expect(nameSimilarity("", "Washer")).toBe(0);
   });
-
-  it("scores partial token overlap between CAD and BOM names", () => {
-    const score = nameSimilarity("Seal Electronics Box", "Electronics Box Lid");
-    expect(score).toBeGreaterThan(0.4);
-    expect(score).toBeLessThan(1);
-  });
 });

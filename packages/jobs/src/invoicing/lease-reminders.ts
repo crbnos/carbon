@@ -10,7 +10,7 @@
 // to send them (`loadLeaseReminders`), and the two writes it makes for
 // leases: stamping the reminded dates, and expiring the leases that have run
 // their course.
-// Spec: `.ai/specs/2026-10-11-lessee-leases.md` → Notifications.
+// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md` → Notifications.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { leaseLineStatus, leaseStatus } from "@carbon/database/lifecycle";

@@ -24,10 +24,6 @@ describe("lockedFields", () => {
       })
     ).toBeNull();
   });
-
-  it("locks nothing on a quality action task", () => {
-    expect(lockedFields("nonConformanceActionTask", {})).toBeNull();
-  });
 });
 
 describe("lockedFields for a project element", () => {

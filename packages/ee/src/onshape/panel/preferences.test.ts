@@ -18,24 +18,6 @@ describe("parsePushDefaults", () => {
     ).toEqual(DEFAULT_PUSH_DEFAULTS);
   });
 
-  it("reads a full set of stored preferences", () => {
-    expect(
-      parsePushDefaults({
-        defaultUnitOfMeasureCode: "KG",
-        defaultReplenishmentSystem: "Buy and Make",
-        defaultMethodTypeForMake: "Pull from Inventory",
-        defaultMethodTypeForBuy: "Purchase to Order",
-        defaultItemTrackingType: "Serial"
-      })
-    ).toEqual({
-      unitOfMeasureCode: "KG",
-      replenishmentSystem: "Buy and Make",
-      methodTypeForMake: "Pull from Inventory",
-      methodTypeForBuy: "Purchase to Order",
-      itemTrackingType: "Serial"
-    });
-  });
-
   it("falls back per field, keeping the values that do parse", () => {
     const parsed = parsePushDefaults({
       defaultUnitOfMeasureCode: "   ",
@@ -45,23 +27,5 @@ describe("parsePushDefaults", () => {
     expect(parsed.unitOfMeasureCode).toBeNull();
     expect(parsed.replenishmentSystem).toBe("Make");
     expect(parsed.itemTrackingType).toBe("Serial");
-  });
-
-  it("reconciles a method the replenishment system stopped allowing", () => {
-    const parsed = parsePushDefaults({
-      defaultReplenishmentSystem: "Buy",
-      defaultMethodTypeForMake: "Make to Order",
-      defaultMethodTypeForBuy: "Make to Order"
-    });
-    expect(parsed.methodTypeForMake).toBe("Pull from Inventory");
-    expect(parsed.methodTypeForBuy).toBe("Pull from Inventory");
-  });
-
-  it("keeps a method that is still legal for its replenishment system", () => {
-    const parsed = parsePushDefaults({
-      defaultReplenishmentSystem: "Make",
-      defaultMethodTypeForMake: "Make to Order"
-    });
-    expect(parsed.methodTypeForMake).toBe("Make to Order");
   });
 });

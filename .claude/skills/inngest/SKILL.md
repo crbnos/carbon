@@ -5,7 +5,7 @@ description: "Use when writing, reviewing or debugging Inngest functions in @car
 
 # inngest — platform reference (v3, as Carbon runs it)
 
-Distilled from Inngest's official skill set, corrected to the **v3 API Carbon uses** (`inngest@^3.52.7` in `packages/jobs`, `3.54.0` in `packages/lib`; the client is `packages/lib/src/inngest/client.ts`). Repo wiring (where functions live, registration, PGMQ event system) is in `packages/jobs/AGENTS.md` and `.claude/rules/event-system.md` — this skill is the platform semantics.
+Distilled from Inngest's official skill set, corrected to the **v3 API Carbon uses** (`inngest@^3.54.2` in `packages/jobs`, `3.54.2` in `packages/lib`; the client is `packages/lib/src/inngest/client.ts`). Repo wiring (where functions live, registration, PGMQ event system) is in `packages/jobs/AGENTS.md` and `.claude/rules/event-system.md` — this skill is the platform semantics.
 
 ## The one mental model that prevents most bugs
 
@@ -90,7 +90,7 @@ Memorize: **throttle delays, rateLimit drops, debounce keeps-last; concurrency c
 
 ## Local dev
 
-- Dev server runs in the Carbon stack (`crbn up`; `INNGEST_BASE_URL` in `.env.local`, UI at that port). Standalone: `npx inngest-cli@latest dev`.
+- Dev server runs in the Carbon stack (`crbn up`; `INNGEST_BASE_URL` in `.env.local`, UI at that port). Standalone: `pnpm dlx inngest-cli@latest dev`.
 - Send a test event by hand: `curl -X POST $INNGEST_BASE_URL/e/dev -H 'content-type: application/json' -d '{"name":"carbon/x","data":{}}'` (any event-key segment works locally).
 - Services outside the JS app (e.g. the Rust assembler) push events to the same ingest URL — that's `INNGEST_EVENT_KEY`/`INNGEST_EVENT_URL` on the assembler.
 

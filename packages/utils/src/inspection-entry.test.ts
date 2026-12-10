@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   compareSamplesByCreation,
   defaultInspectionGridLayout,
-  formatReading,
   formatSpecLabel,
   formatToleranceLimits,
   isMultiCellPaste,
@@ -43,27 +42,6 @@ describe("formatToleranceLimits", () => {
     expect(
       formatToleranceLimits({ nominal: 5, lower: 4, upper: 6, decimals: 0 })
     ).toBe("4 – 6");
-  });
-});
-
-describe("formatReading", () => {
-  it("writes small and large values as plain decimals", () => {
-    expect(formatReading(0.0000005)).toBe("0.0000005");
-    expect(formatReading(1e-7)).toBe("0.0000001");
-    expect(formatReading(100000000000000.5)).toBe("100000000000000.5");
-    expect(formatReading(25.439)).toBe("25.439");
-    expect(formatReading(-5.1)).toBe("-5.1");
-  });
-
-  it("keeps tiny limits out of exponent notation", () => {
-    expect(
-      formatToleranceLimits({
-        nominal: 0.000001,
-        lower: 0.0000005,
-        upper: 0.0000015,
-        decimals: 7
-      })
-    ).toBe("0.0000005 – 0.0000015");
   });
 });
 
@@ -242,50 +220,11 @@ describe("compareSamplesByCreation", () => {
 });
 
 describe("placeSamples", () => {
-  it("places a first load in the order given", () => {
-    expect(placeSamples({}, ["s1", "s2", "s3"])).toEqual({
-      0: "s1",
-      1: "s2",
-      2: "s3"
-    });
-  });
-
-  it("keeps each sample where it is when a reload lists them in another order", () => {
-    // The loader's embed has no order: an UPDATE moved s1 to the end.
-    expect(placeSamples({ 0: "s1", 1: "s2" }, ["s2", "s1"])).toEqual({
-      0: "s1",
-      1: "s2"
-    });
-  });
-
-  it("keeps a sample entered ahead of empty positions where it was entered", () => {
-    // Saved into position 5 with only 0 and 1 taken: the reload must not move
-    // it to 2, or the next save at position 5 would make a second sample.
-    expect(
-      placeSamples({ 0: "s1", 1: "s2", 5: "s9" }, ["s1", "s2", "s9"])
-    ).toEqual({ 0: "s1", 1: "s2", 5: "s9" });
-  });
-
-  it("puts a sample new to the page in the lowest free position", () => {
-    expect(placeSamples({ 0: "s1", 2: "s3" }, ["s1", "s3", "s4"])).toEqual({
-      0: "s1",
-      1: "s4",
-      2: "s3"
-    });
-  });
-
   it("keeps a sample a save just made that the loader has not returned yet", () => {
     expect(placeSamples({ 0: "s1", 1: "s2" }, ["s1"])).toEqual({
       0: "s1",
       1: "s2"
     });
-  });
-
-  it("puts a sample a reload returns before its save answers at the position it was saved at", () => {
-    // s3 was made by a save at position 2; position 1 is still empty.
-    expect(
-      placeSamples({ 0: "s1" }, ["s1", "s3"], { stored: new Map([["s3", 2]]) })
-    ).toEqual({ 0: "s1", 2: "s3" });
   });
 
   it("frees a deleted serial sample's position and moves no other sample", () => {

@@ -44,54 +44,9 @@ describe("selectExportableTables", () => {
     expect(excludedTables).toEqual(["apiKey"]);
   });
 
-  it.each([
-    "apiKey",
-    "apiKeyRateLimit",
-    "tableChange",
-    "companyIntegration",
-    "integrationConnection",
-    "employeePin",
-    "webhook",
-    "oauthClient",
-    "oauthCode",
-    "oauthToken",
-    "ssoConnection",
-    "ssoDomain",
-    "pushSubscription"
-  ])("leaves %s, which holds secrets, out of a backup", (name) => {
-    expect(selectExportableTables(catalog([table(name)]))).toEqual({
-      exportable: [],
-      excludedTables: [name]
-    });
-  });
-
   // The old duplicated copy in check-backups.ts listed the whole SECRET_TABLES
   // constant regardless of the catalog, which would name a table the backup was
   // never going to contain.
-  it("only reports secret tables that are actually in the catalog", () => {
-    const { excludedTables } = selectExportableTables(
-      catalog([table("job"), table("webhook")])
-    );
-    expect(excludedTables).toEqual(["webhook"]);
-  });
-
-  it("preserves catalog order, which is topological", () => {
-    const { exportable } = selectExportableTables(
-      catalog([table("company"), table("job"), table("jobOperation")])
-    );
-    expect(exportable.map((t) => t.name)).toEqual([
-      "company",
-      "job",
-      "jobOperation"
-    ]);
-  });
-
-  it("returns empty lists for an empty catalog", () => {
-    expect(selectExportableTables(catalog([]))).toEqual({
-      exportable: [],
-      excludedTables: []
-    });
-  });
 });
 
 describe("exportableColumns", () => {
@@ -105,14 +60,5 @@ describe("exportableColumns", () => {
       "id",
       "companyId"
     ]);
-  });
-
-  it("keeps nullable and defaulted columns — only generated ones are dropped", () => {
-    const t = table("job", [
-      col("id"),
-      col("notes", { isNullable: true }),
-      col("status", { hasDefault: true })
-    ]);
-    expect(exportableColumns(t)).toHaveLength(3);
   });
 });

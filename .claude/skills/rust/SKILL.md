@@ -5,7 +5,7 @@ description: "Use when writing or reviewing Rust in Carbon's cargo workspace (cr
 
 # rust — how Carbon writes Rust (tokio + heavy C++ FFI)
 
-The workspace: `crates/{occt-bridge,collision,converter,planner}` (cxx bridges to OpenCASCADE + FCL, geometry, motion planning) and `apps/assembler` (axum service). The defining constraint: **CPU-bound, non-yielding C++ behind async HTTP** — most rules below exist because of it. Several are measured facts from this repo, not folklore.
+The workspace: `crates/{occt-bridge,draco-bridge,collision,converter,planner,optimize,thumbnail}` (cxx bridges to OpenCASCADE, FCL and Draco, geometry, motion planning, GLB mesh optimization and thumbnails) and `apps/assembler` (axum service). The defining constraint: **CPU-bound, non-yielding C++ behind async HTTP** — most rules below exist because of it. Several are measured facts from this repo, not folklore.
 
 ## Async/tokio discipline — the rules that carry this service
 

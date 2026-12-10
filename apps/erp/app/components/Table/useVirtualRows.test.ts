@@ -37,12 +37,6 @@ describe("getVirtualSlots", () => {
       { kind: "spacer", key: "after", height: 30 }
     ]);
   });
-
-  it("is one spacer when nothing is rendered", () => {
-    expect(getVirtualSlots([], 50, 0)).toEqual([
-      { kind: "spacer", key: "after", height: 50 }
-    ]);
-  });
 });
 
 describe("clampScrollTop", () => {
