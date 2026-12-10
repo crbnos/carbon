@@ -1289,6 +1289,7 @@ export const path = {
         `${MES_URL}/x/start/${id}?type=${type}`,
       mesJobOperationsForJob: (jobId: string) =>
         `${MES_URL}/x/operations?search=${encodeURIComponent(jobId)}`,
+      mesMaterialRequests: `${MES_URL}/x/material-requests`,
       mesServiceJob: (id: string) => `${MES_URL}/x/service/${id}`
     },
     externalCustomer: (id: string) => generatePath(`/share/customer/${id}`),

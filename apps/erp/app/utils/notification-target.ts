@@ -24,11 +24,14 @@ export type NotificationTarget = {
   path: string;
   /** A file download: a resource route that needs a full page request. */
   download: boolean;
+  /** An absolute URL on another Carbon app (the MES), not a path on this one. */
+  external: boolean;
 };
 
 const page = (to: string): NotificationTarget => ({
   path: to,
-  download: false
+  download: false,
+  external: !to.startsWith("/")
 });
 
 /**
@@ -134,7 +137,8 @@ export function notificationTarget(
         ? null
         : {
             path: `${path.to.api.tableExport}/${encodeURIComponent(documentId)}`,
-            download: true
+            download: true,
+            external: false
           };
     case NotificationEvent.TableBulkAction:
       // documentId is the run id, not a record; the title has the counts.

@@ -32891,6 +32891,112 @@ export function materialRequestRefusal(
   return ctx.error("rule", result.error ?? failed);
 }
 
+// Every column of the view: the list is read for analysis, so all of them
+// filter and sort.
+const MATERIAL_REQUESTS_LIST_COLUMNS =
+  "id,companyId,status,createdAt,createdBy,createdByName,itemId,itemReadableId,itemName,itemUnitOfMeasureCode,quantity,deliveredQuantity,note,onBom,jobMaterialId,jobId,jobReadableId,jobItemId,jobItemReadableId,jobItemName,jobOperationId,jobOperationDescription,workCenterId,workCenterName,locationId,locationName,resolvedAt,resolvedBy,resolvedByName,dismissedReason,minutesToResolve" as const;
+
+export const MATERIAL_REQUESTS_PAGING: Paging = {
+  defaultSorts: [{ column: "createdAt", ascending: false }]
+};
+
+/** Material requests of every status, newest first, as flat rows. */
+export async function getMaterialRequests(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args: GenericQueryFilters & { search: string | null }
+) {
+  let query = client
+    .from("materialRequests")
+    .select(MATERIAL_REQUESTS_LIST_COLUMNS, { count: listCount(args) })
+    .eq("companyId", companyId);
+
+  if (args.search) {
+    query = query.or(
+      searchFilter(
+        [
+          "itemReadableId",
+          "itemName",
+          "note",
+          "jobReadableId",
+          "jobItemReadableId",
+          "jobItemName"
+        ],
+        args.search
+      )
+    );
+  }
+
+  query = setGenericQueryFilters(query, args, MATERIAL_REQUESTS_PAGING);
+  return query;
+}
+
+/**
+ * Material requests raised from `from` to `to` (days in the company's time
+ * zone), counted by the part being built and the item asked for.
+ */
+export async function getMaterialRequestSummary(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args: {
+    from: string;
+    to: string;
+    locationId?: string | null;
+    statuses?: Database["public"]["Enums"]["materialRequestStatus"][] | null;
+    limit?: number;
+    offset?: number;
+  }
+) {
+  const query = client.rpc(
+    "get_material_request_summary",
+    {
+      p_company_id: companyId,
+      p_from: args.from,
+      p_to: args.to,
+      p_location_id: args.locationId ?? undefined,
+      p_statuses: args.statuses ?? undefined
+    },
+    { count: "exact" }
+  );
+  const offset = args.offset ?? 0;
+  const page =
+    typeof args.limit === "number"
+      ? query.range(offset, offset + args.limit - 1)
+      : query;
+  return page.overrideTypes<MaterialRequestSummaryRow[]>();
+}
+
+type MaterialRequestSummaryReturn =
+  Database["public"]["Functions"]["get_material_request_summary"]["Returns"][number];
+
+/**
+ * The generated type reads a function's columns as NOT NULL. A note-only
+ * request has no item, a deleted operation leaves no part, and a group with
+ * no quantity given sums to null.
+ */
+type MaterialRequestSummaryRow = Omit<
+  MaterialRequestSummaryReturn,
+  | "jobItemId"
+  | "jobItemReadableId"
+  | "jobItemName"
+  | "itemId"
+  | "itemReadableId"
+  | "itemName"
+  | "itemUnitOfMeasureCode"
+  | "quantityRequested"
+  | "quantityDelivered"
+> & {
+  jobItemId: string | null;
+  jobItemReadableId: string | null;
+  jobItemName: string | null;
+  itemId: string | null;
+  itemReadableId: string | null;
+  itemName: string | null;
+  itemUnitOfMeasureCode: string | null;
+  quantityRequested: number | null;
+  quantityDelivered: number | null;
+};
+
 /**
  * Consumes the serials or batches a line feeder scanned into the unit a
  * material request names: the station scan's posting
