@@ -82,10 +82,10 @@ import {
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
 } from "../ChangeNotice";
-import { RolloutDialog } from "../MethodEditor/RolloutDialog";
 import { getPathToMakeMethod } from "../Methods/utils";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
+import { RolloutDialog } from "./RolloutDialog";
 
 type MakeMethodToolsProps = {
   itemId: string;

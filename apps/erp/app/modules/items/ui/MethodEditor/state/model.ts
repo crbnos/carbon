@@ -825,3 +825,53 @@ function loadLink(
 /** A refusal or conflict's row: `"{entity}:{key}"`, a work instruction its operation's. Link entities keep their own entity. */
 export const issueKey = (entity: MethodEntity, key: string) =>
   `${entity === "workInstruction" ? "operation" : entity}:${key}`;
+
+const operationNumberCache = new WeakMap<
+  readonly RowKey[],
+  ReadonlyMap<RowKey, number>
+>();
+
+/**
+ * PURE. The number each operation carries once saved ("Op 20"): its saved
+ * `order`, or for one created or moved here the order the server gives it
+ * from its place (`orderFor` in `items.utils.ts`: between its neighbours, or
+ * one past the last). Cached by the operation list, which a create, move or
+ * delete replaces.
+ */
+export function operationNumbers(m: MethodModel): ReadonlyMap<RowKey, number> {
+  const list = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const cached = operationNumberCache.get(list);
+  if (cached) return cached;
+  const saved = (key: RowKey) => {
+    if (m.created.has(key) || m.moved.has(key)) return null;
+    const order = Number(m.rows.get(key)?.data.order);
+    return Number.isFinite(order) ? order : null;
+  };
+  const numbers = new Map<RowKey, number>();
+  let prev: number | null = null;
+  for (let i = 0; i < list.length; i++) {
+    const key = list[i]!;
+    const own = saved(key);
+    let number: number;
+    if (own !== null && (prev === null || own > prev)) number = own;
+    else {
+      let next: number | null = null;
+      for (let j = i + 1; j < list.length && next === null; j++) {
+        const later = saved(list[j]!);
+        if (later !== null && (prev === null || later > prev)) next = later;
+      }
+      number =
+        prev === null
+          ? next === null
+            ? 1
+            : next - 1
+          : next === null
+            ? prev + 1
+            : (prev + next) / 2;
+    }
+    numbers.set(key, number);
+    prev = number;
+  }
+  operationNumberCache.set(list, numbers);
+  return numbers;
+}

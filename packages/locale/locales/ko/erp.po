@@ -988,9 +988,6 @@ msgstr ""
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, other {이 작업의 도구 #개가 단계에 연결되어 있지 않아 모든 단계에 표시됩니다.}}"
 
-msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
-msgstr "{count, plural, one {저장되지 않은 변경 #건} other {저장되지 않은 변경 #건}}"
-
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {경고 #건} other {경고 #건}}"
 
@@ -1047,6 +1044,9 @@ msgstr "{count}/{total} 개"
 
 msgid "{count} results"
 msgstr "{count}개 결과"
+
+msgid "{count} selected"
+msgstr ""
 
 msgid "{count} units"
 msgstr "{count}개"
@@ -1280,9 +1280,6 @@ msgstr "{missingSupplier, plural, one {선택한 부품 #개에 공급업체가 
 msgid "{moved, plural, one {# moved} other {# moved}}"
 msgstr ""
 
-msgid "{name} (copy)"
-msgstr "{name} (사본)"
-
 msgid "{name} at {station}"
 msgstr "{name} {station}에서"
 
@@ -1328,17 +1325,11 @@ msgstr "{name}님 돌아오셨습니다!"
 msgid "{name} unassigned"
 msgstr "{name} 할당 해제됨"
 
-msgid "{name} was deleted while you changed it"
-msgstr "변경하는 동안 {name}이(가) 삭제되었습니다"
-
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
-
-msgid "{name}: {field} was changed by both of you"
-msgstr "{name}: {field}을(를) 두 사용자가 모두 변경했습니다"
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -1576,6 +1567,9 @@ msgstr "{typeLabel} 제목"
 
 msgid "{types, plural, one {# type} other {# types}}"
 msgstr "{types, plural, one {# 유형} other {# 유형}}"
+
+msgid "{unapplied, plural, one {# change is to a row that was removed} other {# changes are to rows that were removed}}"
+msgstr ""
 
 msgid "{unbatchedBatchableOperations} awaiting batching"
 msgstr "{unbatchedBatchableOperations} 배치 대기 중"
@@ -3645,12 +3639,6 @@ msgstr "쌍 추가"
 msgid "Add Parameter"
 msgstr "파라미터 추가"
 
-msgid "Add Part"
-msgstr "부품 추가"
-
-msgid "Add Part to the Whole Method"
-msgstr "전체 방법에 부품 추가"
-
 msgid "Add Partner"
 msgstr "파트너 추가"
 
@@ -3769,8 +3757,7 @@ msgid "Add Step"
 msgstr "단계 추가"
 
 #. placeholder {0}: steps.length + 1
-#. placeholder {1}: text(v.order)
-msgid "Add step {0} to Op {1}"
+msgid "Add step {0} to Op {number}"
 msgstr ""
 
 msgid "Add steps to preview the operator view."
@@ -3823,9 +3810,6 @@ msgstr "발주서에 추가"
 
 msgid "Add to stock for future use"
 msgstr "향후 사용을 위해 재고에 추가"
-
-msgid "Add Tool"
-msgstr "공구 추가"
 
 msgid "Add tools"
 msgstr "도구 추가"
@@ -4052,9 +4036,6 @@ msgstr "모든 세무 당국"
 
 msgid "All change requests"
 msgstr "모든 변경 요청"
-
-msgid "All changes saved"
-msgstr "모든 변경 사항이 저장됨"
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "감사 대상 개체에 대한 모든 변경 사항이 기록되고 있습니다."
@@ -4494,6 +4475,9 @@ msgstr "공정에 포함된 시리얼 및 배치 부품을 모두 출고하기 �
 msgid "An operation done by an outside supplier rather than an in-house work center, covered by a subcontracting purchase order."
 msgstr "사내 작업장이 아닌 외부 공급업체에서 수행되고 외주 발주서로 커버되는 공정"
 
+msgid "An operation no longer on the method"
+msgstr ""
+
 msgid "An operation on this job runs in this batch"
 msgstr "이 작업의 공정이 이 배치에서 실행됩니다"
 
@@ -4579,6 +4563,9 @@ msgstr "렌트가 할인되는 연간 요율"
 
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "연간. 회사의 증분 차입 이율부터 시작합니다."
+
+msgid "Another commit removed these rows, so these changes cannot be saved."
+msgstr ""
 
 msgid "Another company in the group has transactions"
 msgstr "그룹 내 다른 회사에 거래 내역이 있습니다"
@@ -6776,8 +6763,20 @@ msgstr "{byUser}"
 msgid "By <0>{0}</0>, <1>{1}</1>"
 msgstr "By <0>{0}</0>, <1>{1}</1>"
 
+msgid "by a change notice"
+msgstr ""
+
+msgid "by a copy"
+msgstr ""
+
+msgid "by a sync"
+msgstr ""
+
 msgid "By accepting the invite, you agree to the <0>Terms of Service</0> and <1>Privacy Policy</1>."
 msgstr "초대를 수락하면 <0>서비스 약관</0> 및 <1>개인정보 처리방침</1>에 동의하는 것으로 간주됩니다."
+
+msgid "by an upgrade"
+msgstr ""
 
 msgid "By characteristic"
 msgstr "특성별"
@@ -7747,9 +7746,6 @@ msgstr "새 발주서 라인에 인쇄할 품번을 선택합니다. 공급업�
 
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "새 견적서, 주문, 송장, 포장명세서 라인에 인쇄할 품번을 선택합니다. 고객 설정으로 이 선택을 바꿀 수 있습니다."
-
-msgid "Choose which value to keep"
-msgstr "유지할 값을 선택하세요"
 
 msgid "Choose your style"
 msgstr "스타일을 선택하세요"
@@ -11712,9 +11708,6 @@ msgstr ""
 msgid "Discard all changes?"
 msgstr ""
 
-msgid "Discard Changes"
-msgstr "변경 사항 취소"
-
 msgid "Discard import"
 msgstr "가져오기 폐기"
 
@@ -12002,9 +11995,6 @@ msgstr "초안은 수정 가능하고, 활성은 사용 중이므로 변경하�
 msgid "Draft Journal Entries"
 msgstr "초안 전표"
 
-msgid "Draft not saved"
-msgstr "초안이 저장되지 않음"
-
 msgid "Draft not saved. Your changes are still here."
 msgstr ""
 
@@ -12085,6 +12075,9 @@ msgstr "PDF 도면이나 STEP 모델을 끌어다 놓으세요"
 
 msgid "Drop an image of your signature"
 msgstr "서명 이미지를 드래그하세요"
+
+msgid "Drop my changes to removed rows"
+msgstr ""
 
 msgid "Drop Ship"
 msgstr "직배송"
@@ -13614,9 +13607,6 @@ msgstr "활성화하기 전에 모든 자산이 지불 라인을 필요로 합�
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "모든 자산의 지불 라인은 지불 약관에서 다시 계산됩니다. 편집, 추가 또는 삭제한 라인은 교체됩니다."
 
-msgid "Every change below is saved together as one revision of the method."
-msgstr "아래의 모든 변경 사항은 방법의 리비전 하나로 함께 저장됩니다."
-
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "활성 리스의 모든 변경 사항, 변경 전후의 금액 포함"
 
@@ -14851,6 +14841,9 @@ msgstr "FLSA 상태"
 
 msgid "Focus on {label}"
 msgstr "{label}에 초점 맞추기"
+
+msgid "Followed another change"
+msgstr ""
 
 msgid "Follows"
 msgstr "따름"
@@ -16301,6 +16294,9 @@ msgstr "열린 메뉴에서"
 msgid "in arrears"
 msgstr "연체로"
 
+msgid "in Carbon"
+msgstr ""
+
 msgid "In DCAA mode, an Exempt employee's week over the standard weekly hours posts at standard hours ÷ hours worked, so the week's cost spreads over every hour."
 msgstr "DCAA 모드에서, 면제 직원의 표준 매주 시간을 초과한 주는 표준 시간 ÷ 근무 시간으로 전기되므로 주의 원가가 모든 시간에 걸쳐 분산됩니다."
 
@@ -16715,9 +16711,6 @@ msgstr ""
 
 msgid "Instructions"
 msgstr "지시사항"
-
-msgid "Instructions and Tags"
-msgstr "지침 및 태그"
 
 msgid "Instructions are inherited from the procedure."
 msgstr "지시사항은 절차서에서 상속됩니다."
@@ -17609,9 +17602,6 @@ msgstr "데모 데이터를 유지하고 이전 데이터를 삭제하시겠습�
 msgid "Keep editing"
 msgstr "계속 편집"
 
-msgid "Keep Editing"
-msgstr "계속 편집"
-
 msgid "Keep existing pricing, only add new items"
 msgstr "기존 가격 책정을 유지하고 새 품목만 추가합니다."
 
@@ -17628,9 +17618,6 @@ msgid "Keep matching items"
 msgstr "일치하는 품목 유지"
 
 msgid "Keep mine"
-msgstr "내 변경 사항 유지"
-
-msgid "Keep Mine"
 msgstr "내 변경 사항 유지"
 
 msgid "Keep my numbers"
@@ -18088,18 +18075,12 @@ msgstr "설정 → 판매의 검사를 사용하려면 비워 두세요."
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "MRP가 계획한 모든 것을 표시하려면 공란으로 두거나 0을 입력하세요."
 
-msgid "Leave the method?"
-msgstr "방법 편집을 나가시겠습니까?"
-
 msgid "Leave this page"
 msgstr "이 페이지 나가기"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” 사용자 정의 필드를 인쇄하려면 값을 비워 두세요."
-
-msgid "Leave without saving"
-msgstr "저장하지 않고 나가기"
 
 msgid "Left item"
 msgstr "왼쪽 품목"
@@ -19784,9 +19765,6 @@ msgstr "자세한 정보"
 msgid "More items for {0}: {1}"
 msgstr "{0}의 추가 품목: {1}"
 
-msgid "More method actions"
-msgstr "방법 추가 작업"
-
 msgid "More options"
 msgstr "추가 옵션"
 
@@ -19901,9 +19879,6 @@ msgstr "그룹으로 이동"
 
 msgid "Move to operation"
 msgstr ""
-
-msgid "Move to Operation"
-msgstr "공정으로 이동"
 
 msgid "Move to tax codes"
 msgstr "세금 코드로 이동"
@@ -21491,9 +21466,6 @@ msgstr "미결 작업에 대상 날짜가 없습니다."
 msgid "No operation"
 msgstr "공정 없음"
 
-msgid "No operation (issued to the whole method)"
-msgstr "공정 없음 (전체 방법에 출고됨)"
-
 msgid "No operations"
 msgstr "공정 없음"
 
@@ -21512,9 +21484,6 @@ msgstr "선택된 공정이 없습니다"
 
 msgid "No operations yet"
 msgstr "아직 공정이 없습니다."
-
-msgid "No operations yet. Add one to start the method."
-msgstr "아직 공정이 없습니다. 방법을 시작하려면 공정을 추가하세요."
 
 msgid "No operators."
 msgstr "작업자가 없습니다."
@@ -22570,6 +22539,9 @@ msgstr "보관 단위에"
 msgid "On the Missing Time report"
 msgstr "누락된 시간 보고서에"
 
+msgid "On the shop floor"
+msgstr ""
+
 msgid "On this operation"
 msgstr "이 작업 시"
 
@@ -22843,10 +22815,6 @@ msgstr "죄송합니다! 접근하려는 링크가 만료되었거나 더 이상
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "이런! 접근하려는 링크가 유효하지 않습니다."
 
-#. placeholder {0}: text(v.order)
-msgid "Op {0}"
-msgstr ""
-
 msgid "Op {at}"
 msgstr ""
 
@@ -22864,6 +22832,9 @@ msgid "Op {opNumber} · {0}"
 msgstr ""
 
 msgid "Op {order}"
+msgstr ""
+
+msgid "Op {order} · {description}"
 msgstr ""
 
 msgid "Op {order} · {name}"
@@ -23470,9 +23441,6 @@ msgstr "발신"
 msgid "Outliers"
 msgstr "이상치"
 
-msgid "Outline"
-msgstr "개요"
-
 msgid "Output"
 msgstr "산출물"
 
@@ -23794,8 +23762,8 @@ msgstr "문서의 품번이 업데이트됨"
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "이 송장의 일부는 이미 기초 재고에 포함되어 있습니다. 그 일부는 재고 대신 이 계정에 전기됩니다."
 
-msgid "Part or Tool"
-msgstr "부품 또는 공구"
+msgid "Part or tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "부품 대체"
@@ -23844,9 +23812,6 @@ msgstr "부품"
 
 msgid "Parts & items"
 msgstr "부품 & 품목"
-
-msgid "Parts issued to the whole method"
-msgstr "방법 전체에 출고된 부품"
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "기한별로 지급할 미지급 잔액의 일부입니다."
@@ -25468,9 +25433,6 @@ msgstr "게시된 버전은 편집할 수 없습니다. 읽기 전용으로 둘�
 
 msgid "Pull"
 msgstr "가져오기"
-
-msgid "Pull From"
-msgstr "출고 위치"
 
 msgid "Pull from {providerName}"
 msgstr "{providerName}에서 끌어오기"
@@ -28038,9 +28000,6 @@ msgstr "검토"
 msgid "Review & create"
 msgstr "검토 및 생성"
 
-msgid "Review & Save"
-msgstr "검토 및 저장"
-
 msgid "Review a correction"
 msgstr "정정 검토"
 
@@ -28055,9 +28014,6 @@ msgstr ""
 
 msgid "Review and save. Nothing changes on the shop floor until you save."
 msgstr ""
-
-msgid "Review Changes"
-msgstr "변경 사항 검토"
 
 msgid "Review Date"
 msgstr "검토일"
@@ -28104,6 +28060,9 @@ msgstr "리비전"
 #. placeholder {0}: revision.revision
 msgid "Revision {0}"
 msgstr "리비전 {0}"
+
+msgid "Revision {revision}"
+msgstr ""
 
 msgid "Revision status"
 msgstr "리비전 상태"
@@ -28673,9 +28632,6 @@ msgstr "차원 설정 저장"
 
 msgid "Save Draft"
 msgstr "초안 저장"
-
-msgid "Save draft and leave"
-msgstr "초안 저장 후 나가기"
 
 msgid "Save Method"
 msgstr "저장 방법"
@@ -29319,6 +29275,9 @@ msgstr "{0}의 전체 선택"
 
 msgid "Select all jobs"
 msgstr "모든 작업 지시 선택"
+
+msgid "Select all loaded jobs"
+msgstr ""
 
 msgid "Select all parts"
 msgstr "모든 부품 선택"
@@ -32164,9 +32123,6 @@ msgstr "마지막 항목 가져오기"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "이 품목을 만드는 데 소비되는 자재 중 가장 짧은 보존 기간을 사용합니다. 제품의 유통기한이 재료에 따라 결정될 때 사용합니다."
 
-msgid "Take Theirs"
-msgstr "상대 버전 채택"
-
 msgid "taken"
 msgstr "사용됨"
 
@@ -33064,9 +33020,6 @@ msgstr "문서를 다운로드할 수 없습니다."
 msgid "The document could not be opened."
 msgstr "문서를 열 수 없습니다."
 
-msgid "The draft could not be saved"
-msgstr "초안을 저장할 수 없습니다"
-
 msgid "the earlier text"
 msgstr ""
 
@@ -33502,14 +33455,8 @@ msgstr "제조하거나 재고에서 가져오는 대신, 해당 특정 주문�
 msgid "The material types you organize your stock by"
 msgstr "재고를 분류하는 자재 유형"
 
-msgid "The method could not be read"
-msgstr "방법을 읽을 수 없습니다"
-
 msgid "The method was not saved"
 msgstr "방법이 저장되지 않았습니다"
-
-msgid "The method was saved by someone else while you edited"
-msgstr "편집하는 동안 다른 사용자가 방법을 저장했습니다"
 
 msgid "The method was saved, but could not be read again. Reload the page."
 msgstr ""
@@ -33649,9 +33596,6 @@ msgstr "부품이 재고로 반환되고 그 원가는 역분개됩니다."
 
 msgid "The part has a newer model than this instruction."
 msgstr "부품이 이 작업 지시보다 최신 모델입니다."
-
-msgid "The part is issued at the operation you choose."
-msgstr "선택한 공정에서 부품이 출고됩니다."
 
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "상위 품목이 제작될 때 이 품목은 별도의 작업으로 제조됩니다."
@@ -34021,9 +33965,6 @@ msgstr "모든 프로젝트 및 서비스 주문이 사용하는 상태. 각 그
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "그 작업장의 교대조로부터의 근무 시간(휴일 및 오프라인으로 만드는 유지보수 제외). 배치된 인원 시간(할당한 사람들)이 아래에 표시됩니다."
 
-msgid "The step takes its tools and its parts with it."
-msgstr "단계를 가져오면 해당 공구와 부품도 함께 가져옵니다."
-
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "단계의 설정입니다 — 이 실행은 사용한 값을 기록하기 전의 것입니다."
 
@@ -34309,9 +34250,6 @@ msgstr "레코드 자체의 메모입니다. 여기에서 변경하면 레코드
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "이 자재 명세서 라인은 품목의 재고 단위와 다른 단위를 사용하므로 재고와 비교할 수 없습니다. 라인 또는 품목의 단위를 수정하세요."
 
-msgid "These changes cannot be saved"
-msgstr "이 변경 사항은 저장할 수 없습니다"
-
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "이러한 사용자 정의 필드는 동일한 태그를 가진 엔터티에만 사용 가능합니다."
 
@@ -34424,6 +34362,9 @@ msgstr "이 변경 통지는 마감되었으므로 변경 사항은 읽기 전�
 
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "이 변경 통지는 승인을 기다리고 있습니다. 승인 또는 거부될 때까지 변경 사항이 잠깁니다."
+
+msgid "This commit changed nothing shown here"
+msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "이 회사의 데이터는 이 백업의 내용으로 바뀝니다. 오늘의 데이터가 먼저 저장되므로 되돌릴 수 있습니다."
@@ -34933,6 +34874,9 @@ msgstr "3자 대사"
 #. placeholder {0}: formatDate(endDate)
 msgid "Through {0}"
 msgstr "{0}까지"
+
+msgid "through the API"
+msgstr ""
 
 msgid "Thumbnail"
 msgstr "썸네일"
@@ -36314,11 +36258,11 @@ msgstr "업그레이드"
 msgid "Upgrade {0}"
 msgstr "{0} 업그레이드"
 
+msgid "Upgrade {count, plural, one {# job} other {# jobs}}"
+msgstr ""
+
 msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
 msgstr "이전 버전으로 만든 미결 작업 지시를 업그레이드합니다. 업그레이드하면 작업 지시에서 변경한 내용과 이미 기록된 작업이 유지됩니다."
-
-msgid "Upgrade Selected"
-msgstr "선택 항목 업그레이드"
 
 msgid "Upgrade to Business"
 msgstr "비즈니스로 업그레이드"
@@ -37719,8 +37663,8 @@ msgstr "이 유지보수 요청의 출처 — 작업자 보고, 예약, 상태 �
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "회사의 공급업체 등록 과정에서 이 공급업체가 어느 단계에 있는지 나타냅니다(예: 잠재, 적격). 이 목록은 회사가 관리하며, 승인이나 사용 가능한 공급업체 선택에는 영향을 주지 않습니다."
 
-msgid "Where Used"
-msgstr "사용처"
+msgid "Where used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "현재 상황"
@@ -37970,9 +37914,6 @@ msgstr ""
 
 msgid "Work center (optional)"
 msgstr "작업장 (선택사항)"
-
-msgid "Work Center and Time"
-msgstr "작업장 및 시간"
 
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} 작업장"
@@ -38262,7 +38203,7 @@ msgstr ""
 msgid "Your changes go into a new draft version released with this change notice."
 msgstr "변경사항이 이 변경 통지로 릴리스된 새로운 초안 버전으로 이동합니다."
 
-msgid "Your changes to it cannot be saved. Continue, then undo them or discard them."
+msgid "Your changes to it cannot be saved. Continue, then drop them."
 msgstr ""
 
 msgid "Your company"
@@ -38312,9 +38253,6 @@ msgstr "초대가 유효하지 않거나 이미 수락되었습니다. 이것이
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "여기서 할 일: 각 행의 실제 샘플을 확인한 후 검증 완료로 표시하세요. 기초 데이터가 먼저 로드되고, 이어서 마스터 레코드, 전환 시점의 미결 거래 순으로 로드됩니다."
-
-msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
-msgstr "최신 변경 사항이 아직 초안에 반영되지 않았습니다. 나중에도 보관하려면 초안을 저장하세요."
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "최근 변경 사항을 저장할 수 없습니다. 이 페이지를 떠나시겠습니까?"

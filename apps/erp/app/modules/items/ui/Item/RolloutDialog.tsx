@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  cachedApiQuery,
   getClientCache,
+  loaderQuery,
   loaderQueryKey,
-  useLoaderQuery
+  loaderRetry
 } from "@carbon/query";
 import {
   Badge,
@@ -24,6 +24,7 @@ import {
   toast
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useMutation, useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { jobStatus } from "~/modules/production/production.models";
@@ -57,6 +58,8 @@ const STATE_VARIANT: Record<
 const chosenByDefault = (job: MethodRolloutJob) =>
   job.state === "ready_unstarted";
 
+const canPick = (job: MethodRolloutJob) => job.state !== "no_base";
+
 /**
  * The open jobs of a released version's item, with where each stands against
  * it, a page at a time. The upgrades of the chosen jobs are queued in one
@@ -79,16 +82,34 @@ export function RolloutDialog({
   // The cursor of every page shown: the first page has none.
   const [pages, setPages] = useState<(string | undefined)[]>([undefined]);
   // Only what the user changed; every other job keeps its default.
-  const [picked, setPicked] = useState<Map<string, boolean>>(new Map());
+  const [picked, setPicked] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [keepJobOnConflict, setKeepJobOnConflict] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const base = path.to.api.methodRollout(makeMethodId);
   const urls = pages.map((after) =>
     after ? `${base}?${new URLSearchParams({ after })}` : base
   );
+  const results = useQueries({
+    queries: urls.map((url) => ({
+      ...loaderQuery<RolloutPage>(url),
+      retry: loaderRetry
+    }))
+  });
   const isChosen = (job: MethodRolloutJob) =>
     picked.get(job.jobId) ?? chosenByDefault(job);
+
+  const pickable = canUpgrade
+    ? results.flatMap((r) => r.data?.jobs.filter(canPick) ?? [])
+    : [];
+  const chosen = pickable.filter(isChosen);
+  const allChosen = pickable.length > 0 && chosen.length === pickable.length;
+
+  const pick = (jobs: readonly MethodRolloutJob[], value: boolean) =>
+    setPicked((current) => {
+      const next = new Map(current);
+      for (const job of jobs) next.set(job.jobId, value);
+      return next;
+    });
 
   const refresh = () => {
     const cache = getClientCache();
@@ -97,36 +118,27 @@ export function RolloutDialog({
     }
   };
 
-  const upgrade = async () => {
-    setIsSubmitting(true);
-    try {
-      // The pages are cached; this reads none of them again.
-      const loaded = await Promise.all(
-        urls.map((url) => cachedApiQuery<RolloutPage>(url))
-      );
-      const jobs = loaded
-        .flatMap((page) => page.jobs)
-        .filter((job) => job.state !== "no_base" && isChosen(job))
-        .map(({ jobId, revision }) => ({ jobId, expectedRevision: revision }));
-      if (jobs.length === 0) return;
+  const upgrade = useMutation({
+    mutationFn: async (jobs: { jobId: string; expectedRevision: number }[]) => {
       const response = await fetch(base, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jobs, keepJobOnConflict })
       });
       const body = await response.json();
-      if (!response.ok) {
-        toast.error(body.error?.message ?? t`The upgrades were not queued`);
-        return;
-      }
-      const queued = (body.queued as string[]).length;
+      if (!response.ok)
+        throw new Error(body.error?.message ?? t`The upgrades were not queued`);
+      return (body.queued as string[]).length;
+    },
+    onSuccess: (queued) => {
       toast.success(t`${queued} job upgrades queued`);
       setPicked(new Map());
       refresh();
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    },
+    onError: (error) => toast.error(error.message)
+  });
+
+  const count = chosen.length;
 
   return (
     <Modal open={open} onOpenChange={(next) => !next && onClose()}>
@@ -143,21 +155,35 @@ export function RolloutDialog({
           </ModalDescription>
         </ModalHeader>
         <ModalBody>
-          <ul className="flex w-full flex-col divide-y divide-border rounded-lg border border-border">
-            {urls.map((url, index) => (
-              <Page
-                key={url}
-                url={url}
-                isLast={index === urls.length - 1}
-                isChosen={isChosen}
-                isDisabled={!canUpgrade}
-                onPick={(jobId, chosen) =>
-                  setPicked((current) => new Map(current).set(jobId, chosen))
-                }
-                onMore={(after) => setPages((current) => [...current, after])}
+          <div className="flex w-full flex-col rounded-lg border border-border">
+            <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-sm">
+              <Checkbox
+                aria-label={t`Select all loaded jobs`}
+                isChecked={allChosen}
+                isIndeterminate={count > 0 && !allChosen}
+                disabled={pickable.length === 0}
+                onCheckedChange={() => pick(pickable, !allChosen)}
               />
-            ))}
-          </ul>
+              <span className="text-muted-foreground">
+                <Trans>{count} selected</Trans>
+              </span>
+            </div>
+            <ul className="flex w-full flex-col divide-y divide-border">
+              {results.map((result, index) => (
+                <Page
+                  key={urls[index]}
+                  page={result.data}
+                  isPending={result.isPending}
+                  isError={!!result.error}
+                  isLast={index === urls.length - 1}
+                  isChosen={isChosen}
+                  isDisabled={!canUpgrade}
+                  onPick={(job, value) => pick([job], value)}
+                  onMore={(after) => setPages((current) => [...current, after])}
+                />
+              ))}
+            </ul>
+          </div>
         </ModalBody>
         <ModalFooter className="justify-between">
           <Switch
@@ -172,11 +198,20 @@ export function RolloutDialog({
               <Trans>Refresh</Trans>
             </Button>
             <Button
-              onClick={upgrade}
-              isLoading={isSubmitting}
-              isDisabled={!canUpgrade || isSubmitting}
+              onClick={() =>
+                upgrade.mutate(
+                  chosen.map(({ jobId, revision }) => ({
+                    jobId,
+                    expectedRevision: revision
+                  }))
+                )
+              }
+              isLoading={upgrade.isPending}
+              isDisabled={count === 0 || upgrade.isPending}
             >
-              <Trans>Upgrade Selected</Trans>
+              <Trans>
+                Upgrade <Plural value={count} one="# job" other="# jobs" />
+              </Trans>
             </Button>
           </div>
         </ModalFooter>
@@ -186,36 +221,39 @@ export function RolloutDialog({
 }
 
 function Page({
-  url,
+  page,
+  isPending,
+  isError,
   isLast,
   isChosen,
   isDisabled,
   onPick,
   onMore
 }: {
-  url: string;
+  page: RolloutPage | undefined;
+  isPending: boolean;
+  isError: boolean;
   isLast: boolean;
   isChosen: (job: MethodRolloutJob) => boolean;
   isDisabled: boolean;
-  onPick: (jobId: string, chosen: boolean) => void;
+  onPick: (job: MethodRolloutJob, chosen: boolean) => void;
   onMore: (after: string) => void;
 }) {
-  const query = useLoaderQuery<RolloutPage>(url);
-  if (query.isPending) {
+  if (isPending) {
     return (
       <li className="p-4">
         <Spinner className="size-4" />
       </li>
     );
   }
-  if (query.error || !query.data) {
+  if (isError || !page) {
     return (
       <li className="p-4 text-sm text-red-600 dark:text-red-400">
         <Trans>The jobs could not be read</Trans>
       </li>
     );
   }
-  const { jobs, nextAfter } = query.data;
+  const { jobs, nextAfter } = page;
   return (
     <>
       {jobs.length === 0 && isLast && (
@@ -228,8 +266,8 @@ function Page({
           key={job.jobId}
           job={job}
           isChosen={isChosen(job)}
-          isDisabled={isDisabled || job.state === "no_base"}
-          onPick={(chosen) => onPick(job.jobId, chosen)}
+          isDisabled={isDisabled || !canPick(job)}
+          onPick={(chosen) => onPick(job, chosen)}
         />
       ))}
       {isLast && nextAfter !== null && (

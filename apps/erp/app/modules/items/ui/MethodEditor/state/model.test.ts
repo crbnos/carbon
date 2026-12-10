@@ -13,6 +13,7 @@ import {
   loadModel,
   type MethodModel,
   moveRows,
+  operationNumbers,
   redoCommand,
   rowChange,
   linkStep,
@@ -522,5 +523,59 @@ describe("step links", () => {
     );
     const saved = toChangeset(m);
     expect(toChangeset(loadModel(doc(), saved, lineage))).toEqual(saved);
+  });
+});
+
+describe("operationNumbers", () => {
+  // The worked numbers follow orderFor in items.utils.ts: between two
+  // neighbours their midpoint, after the last one more, before the first one less.
+  const numbers = (m: MethodModel) => Object.fromEntries(operationNumbers(m));
+
+  it("numbers saved operations by their saved order", () => {
+    expect(numbers(fresh())).toEqual({
+      "operation:o10": 1,
+      "operation:o20": 2
+    });
+  });
+
+  it("numbers a new operation by its place: between, last or first", () => {
+    const m = fresh();
+    run(
+      createRow(
+        m,
+        {
+          entity: "operation",
+          parent: null,
+          after: "operation:o10",
+          fields: {}
+        },
+        "mid"
+      )
+    );
+    run(createRow(m, { entity: "operation", parent: null, fields: {} }, "end"));
+    run(
+      createRow(
+        m,
+        { entity: "operation", parent: null, after: null, fields: {} },
+        "start"
+      )
+    );
+    expect(numbers(m)).toEqual({
+      "operation:start": 0,
+      "operation:o10": 1,
+      "operation:mid": 1.5,
+      "operation:o20": 2,
+      "operation:end": 3
+    });
+  });
+
+  it("renumbers a moved operation from its new place, and back when undone", () => {
+    const m = fresh();
+    const command = run(
+      moveRows(m, ["operation:o10"], { after: "operation:o20" })
+    );
+    expect(numbers(m)).toEqual({ "operation:o20": 2, "operation:o10": 3 });
+    undoCommand(command);
+    expect(numbers(m)).toEqual({ "operation:o10": 1, "operation:o20": 2 });
   });
 });

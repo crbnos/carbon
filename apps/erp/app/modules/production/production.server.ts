@@ -7696,6 +7696,36 @@ export const getJobOperationsList = defineServiceFn({
 });
 
 /**
+ * Get a job method's live operations and job
+ *
+ * @remarks
+ * The execution state the method editor shows beside a job method's rows:
+ * each operation's status, assignee, dates and batch, and the job's item,
+ * sales order line, customer and status.
+ *
+ * @param jobMakeMethodId - The job make method whose operations to read.
+ */
+export const getJobMethodLive = defineServiceFn({
+  input: z.object({ jobMakeMethodId: z.string() }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, input) {
+    const { data, error } = await service.getJobMethodLive(
+      ctx.asCaller.supabase,
+      input.jobMakeMethodId,
+      ctx.company.id
+    );
+    if (error)
+      return ctx.error(
+        "internal",
+        "The job's operations could not be read",
+        error
+      );
+    const operations = data.map(({ job: _job, ...operation }) => operation);
+    return { operations, job: data[0]?.job ?? null };
+  }
+});
+
+/**
  * Get job operations by method id
  *
  * @mcp read

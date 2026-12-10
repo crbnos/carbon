@@ -16,6 +16,7 @@ import {
   groupKey,
   issueKey,
   type MethodModel,
+  operationNumbers,
   type RowKey,
   rowKey,
   rowValues
@@ -239,9 +240,10 @@ export function reviewContext(
     labels,
     opOrder: (lineageId) => {
       if (planned.has(lineageId)) return text(planned.get(lineageId));
-      const key = rowKey("operation", lineageId);
-      const row = model.rows.get(key);
-      return row ? text(rowValues(row, model.edits.get(key)).order) : null;
+      const number = operationNumbers(model).get(
+        rowKey("operation", lineageId)
+      );
+      return number === undefined ? null : String(number);
     }
   };
 }

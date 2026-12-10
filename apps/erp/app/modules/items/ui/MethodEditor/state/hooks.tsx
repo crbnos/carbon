@@ -14,6 +14,7 @@ import {
   EMPTY_KEYS,
   EMPTY_LINKS,
   groupKey,
+  operationNumbers,
   type Row,
   type RowChange,
   type RowKey,
@@ -61,6 +62,14 @@ export function useLabels(): MethodLabels {
 }
 
 export type RowView = Row & { values: Readonly<Record<string, unknown>> };
+
+/** The number an operation shows ("Op 20"), as the server will save it; "" for no operation. */
+export function useOperationNumber(key: RowKey | null): string {
+  return useMethodEditor((s) => {
+    const number = key ? operationNumbers(s.model).get(key) : undefined;
+    return number === undefined ? "" : String(number);
+  });
+}
 
 /** One row with its edits laid over it. Its identity changes only when that row or its edits do. */
 export function useRow(key: RowKey): RowView | undefined {

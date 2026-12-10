@@ -2704,6 +2704,24 @@ export async function getJobOperationsByMethodId(
     .order("order", { ascending: true });
 }
 
+/**
+ * A job make method's live operation state (status, assignee, dates, batch)
+ * and its job, for the method editor's shop-floor panels.
+ */
+export async function getJobMethodLive(
+  client: SupabaseClient<Database>,
+  jobMakeMethodId: string,
+  companyId: string
+) {
+  return client
+    .from("jobOperation")
+    .select(
+      "id, jobId, status, assignee, dueDate, manuallyScheduled, projectedCompletionAt, reworkId, operationSupplierProcessId, jobOperationBatch(readableId, status), job(itemId, salesOrderLineId, customerId, status)"
+    )
+    .eq("jobMakeMethodId", jobMakeMethodId)
+    .eq("companyId", companyId);
+}
+
 export const JOB_OPERATION_STEP_RECORDS_PAGING: Paging = {
   defaultSorts: [{ column: "createdAt", ascending: false }]
 };

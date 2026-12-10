@@ -44,12 +44,14 @@ import {
   useLabels,
   useMethodEditor,
   useMethodEditorStore,
+  useOperationNumber,
   useParent,
   useRow,
   useRowChange,
   useRowIssues
 } from "./state/hooks";
 import { groupKey, isGone, type RowKey } from "./state/model";
+import { isSaved, useMethodEditorPanels } from "./state/panels";
 import { CollapsePaneButton } from "./WorkspaceSplit";
 
 type InspectorProps = {
@@ -132,13 +134,6 @@ function HowToStep({
       </span>
       <span className="pt-0.5 text-pretty">{children}</span>
     </li>
-  );
-}
-
-/** "Op 20", or "Op ?" for an operation the server has not numbered yet. */
-function useOperationNumber(operation: RowKey | null): string {
-  return useMethodEditor((s) =>
-    operation ? text(s.model.rows.get(operation)?.data.order) || "?" : ""
   );
 }
 
@@ -228,7 +223,15 @@ function RowPanel({
   const row = useRow(rowKey);
   const gone = useMethodEditor((s) => isGone(s.model, rowKey));
   const parent = useParent(rowKey);
+  const panels = useMethodEditorPanels();
   if (!row) return <HowTo />;
+  const OperationSummary = panels.operationSummary;
+  const ShopFloor =
+    row.entity === "operation"
+      ? panels.operation
+      : row.entity === "step"
+        ? panels.step
+        : undefined;
   return (
     <Panel
       header={
@@ -244,6 +247,9 @@ function RowPanel({
         </p>
       ) : (
         <>
+          {isSaved(row) && row.entity === "operation" && OperationSummary && (
+            <OperationSummary row={row} />
+          )}
           <Issues rowKey={rowKey} />
           <RowForm row={row} isDisabled={isDisabled}>
             {row.entity === "operation" ? (
@@ -258,6 +264,7 @@ function RowPanel({
               <ParameterFields />
             ) : null}
           </RowForm>
+          {isSaved(row) && ShopFloor && <ShopFloor row={row} />}
         </>
       )}
     </Panel>

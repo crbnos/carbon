@@ -38,10 +38,16 @@ import {
 } from "./state/hooks";
 import type { RowKey } from "./state/model";
 import {
+  type MethodEditorPanels,
+  MethodEditorPanelsProvider
+} from "./state/panels";
+import {
   CollapsePaneButton,
   PaneSlice,
   WorkspaceSplit
 } from "./WorkspaceSplit";
+
+const NO_PANELS: MethodEditorPanels = {};
 
 /**
  * The method editor page: what the method is and its state on top, unsaved
@@ -53,7 +59,8 @@ export function Workspace({
   status,
   isDisabled,
   lockReason,
-  actions
+  actions,
+  panels = NO_PANELS
 }: {
   /** The record's readable id. */
   title: string;
@@ -64,6 +71,8 @@ export function Workspace({
   lockReason?: string;
   /** Extra header actions (History, ⋯). */
   actions?: ReactNode;
+  /** What the root type adds under saved rows: a job's shop floor. */
+  panels?: MethodEditorPanels;
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
@@ -177,10 +186,12 @@ export function Workspace({
             </PaneSlice>
           }
           editor={
-            <Inspector
-              isDisabled={isDisabled}
-              onPreview={() => setPreviewing(true)}
-            />
+            <MethodEditorPanelsProvider value={panels}>
+              <Inspector
+                isDisabled={isDisabled}
+                onPreview={() => setPreviewing(true)}
+              />
+            </MethodEditorPanelsProvider>
           }
           editorSlice={<PaneSlice pane="editor">{null}</PaneSlice>}
         />

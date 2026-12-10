@@ -86,7 +86,13 @@ import {
   toggleLabor,
   type WorkType
 } from "./ShopFloorPreview.sample";
-import { useChildren, useLabels, useMethodEditor, useRow } from "./state/hooks";
+import {
+  useChildren,
+  useLabels,
+  useMethodEditor,
+  useOperationNumber,
+  useRow
+} from "./state/hooks";
 import {
   EMPTY_KEYS,
   groupKey,
@@ -255,12 +261,7 @@ function PreviewBody({ operation }: { operation: RowKey | null }) {
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]">
           <OperationEditor opKey={opKey} onType={setTyping} />
           <DeviceStage device={device}>
-            <SampleRun
-              key={run}
-              opKey={opKey}
-              opNumber={(operations.indexOf(opKey) + 1) * 10}
-              typing={typing}
-            />
+            <SampleRun key={run} opKey={opKey} typing={typing} />
           </DeviceStage>
         </div>
       ) : (
@@ -291,15 +292,16 @@ function OperationSwitcher({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {operations.map((key, index) => (
-          <OperationOption key={key} opKey={key} number={(index + 1) * 10} />
+        {operations.map((key) => (
+          <OperationOption key={key} opKey={key} />
         ))}
       </SelectContent>
     </Select>
   );
 }
 
-function OperationOption({ opKey, number }: { opKey: RowKey; number: number }) {
+function OperationOption({ opKey }: { opKey: RowKey }) {
+  const number = useOperationNumber(opKey);
   const { t } = useLingui();
   const description = text(useRow(opKey)?.values.description);
   return (
@@ -634,15 +636,14 @@ const NO_RECORDS: ReadonlyMap<string, SampleRecord> = new Map();
 
 function SampleRun({
   opKey,
-  opNumber,
   typing
 }: {
   opKey: RowKey;
-  opNumber: number;
   typing: Typing | null;
 }) {
   const { t } = useLingui();
   const model = useMethodEditor((s) => s.model);
+  const opNumber = useOperationNumber(opKey);
   const version = useMethodEditor((s) => s.version);
   const labels = useLabels();
   const itemId = useMethodEditor((s) => s.head.root.itemId);

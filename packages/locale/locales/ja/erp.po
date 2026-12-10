@@ -988,9 +988,6 @@ msgstr ""
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, other {この処理の # 個のツールはステップに紐付いていないため、すべてのステップに表示されます。}}"
 
-msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
-msgstr "{count, plural, one {# 件の未保存の変更} other {# 件の未保存の変更}}"
-
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# 件の警告} other {# 件の警告}}"
 
@@ -1047,6 +1044,9 @@ msgstr "{count} ／ {total} 個"
 
 msgid "{count} results"
 msgstr "{count}件の結果"
+
+msgid "{count} selected"
+msgstr ""
 
 msgid "{count} units"
 msgstr "{count} 個"
@@ -1280,9 +1280,6 @@ msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入�
 msgid "{moved, plural, one {# moved} other {# moved}}"
 msgstr ""
 
-msgid "{name} (copy)"
-msgstr "{name} (コピー)"
-
 msgid "{name} at {station}"
 msgstr "{name}（{station}）"
 
@@ -1328,17 +1325,11 @@ msgstr "{name}が戻ってきました！"
 msgid "{name} unassigned"
 msgstr "{name}の割当を解除"
 
-msgid "{name} was deleted while you changed it"
-msgstr "{name} は、変更中に削除されました"
-
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
-
-msgid "{name}: {field} was changed by both of you"
-msgstr "{name}: {field} は両方のユーザーによって変更されました"
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -1576,6 +1567,9 @@ msgstr "{typeLabel}タイトル"
 
 msgid "{types, plural, one {# type} other {# types}}"
 msgstr "{types, plural, one {# 種類} other {# 種類}}"
+
+msgid "{unapplied, plural, one {# change is to a row that was removed} other {# changes are to rows that were removed}}"
+msgstr ""
 
 msgid "{unbatchedBatchableOperations} awaiting batching"
 msgstr "{unbatchedBatchableOperations} がバッチ化を待機中です"
@@ -3645,12 +3639,6 @@ msgstr "ペアを追加"
 msgid "Add Parameter"
 msgstr "パラメータを追加"
 
-msgid "Add Part"
-msgstr "部品を追加"
-
-msgid "Add Part to the Whole Method"
-msgstr "製法全体に部品を追加"
-
 msgid "Add Partner"
 msgstr "パートナーを追加"
 
@@ -3769,8 +3757,7 @@ msgid "Add Step"
 msgstr "ステップを追加"
 
 #. placeholder {0}: steps.length + 1
-#. placeholder {1}: text(v.order)
-msgid "Add step {0} to Op {1}"
+msgid "Add step {0} to Op {number}"
 msgstr ""
 
 msgid "Add steps to preview the operator view."
@@ -3823,9 +3810,6 @@ msgstr "POに追加"
 
 msgid "Add to stock for future use"
 msgstr "将来の使用のためにストックに追加"
-
-msgid "Add Tool"
-msgstr "工具を追加"
 
 msgid "Add tools"
 msgstr "ツールを追加"
@@ -4052,9 +4036,6 @@ msgstr "すべての当局"
 
 msgid "All change requests"
 msgstr "すべての変更リクエスト"
-
-msgid "All changes saved"
-msgstr "すべての変更を保存しました"
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "監査対象エンティティへのすべての変更が記録されています。"
@@ -4494,6 +4475,9 @@ msgstr "工程は、そこに含まれるシリアル・バッチ管理の部品
 msgid "An operation done by an outside supplier rather than an in-house work center, covered by a subcontracting purchase order."
 msgstr "社内作業区ではなく外部仕入先が実行する工程で、外注発注書でカバーされます。"
 
+msgid "An operation no longer on the method"
+msgstr ""
+
 msgid "An operation on this job runs in this batch"
 msgstr "このジョブの工程がこのバッチで実行されます"
 
@@ -4579,6 +4563,9 @@ msgstr "レンタル料が割引される年間レート"
 
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "年間。会社の増分借入金利から開始します"
+
+msgid "Another commit removed these rows, so these changes cannot be saved."
+msgstr ""
 
 msgid "Another company in the group has transactions"
 msgstr "グループ内の別の会社に取引があります"
@@ -6776,8 +6763,20 @@ msgstr "{byUser}による"
 msgid "By <0>{0}</0>, <1>{1}</1>"
 msgstr "<0>{0}</0> により、<1>{1}</1>"
 
+msgid "by a change notice"
+msgstr ""
+
+msgid "by a copy"
+msgstr ""
+
+msgid "by a sync"
+msgstr ""
+
 msgid "By accepting the invite, you agree to the <0>Terms of Service</0> and <1>Privacy Policy</1>."
 msgstr "招待を受け入れることで、<0>利用規約</0>および<1>プライバシーポリシー</1>に同意するものとします。"
+
+msgid "by an upgrade"
+msgstr ""
 
 msgid "By characteristic"
 msgstr "特性別"
@@ -7747,9 +7746,6 @@ msgstr "新規の発注書明細に印刷する部品番号を選択します。
 
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "新規の見積、受注、請求書、納品書の明細に印刷する部品番号を選択します。得意先ごとにこの設定を上書きできます。"
-
-msgid "Choose which value to keep"
-msgstr "保持する値を選択"
 
 msgid "Choose your style"
 msgstr "あなたのスタイルを選択"
@@ -11712,9 +11708,6 @@ msgstr ""
 msgid "Discard all changes?"
 msgstr ""
 
-msgid "Discard Changes"
-msgstr "変更を破棄"
-
 msgid "Discard import"
 msgstr "インポートを破棄"
 
@@ -12002,9 +11995,6 @@ msgstr "下書きは編集可能です。アクティブは使用中で変更に
 msgid "Draft Journal Entries"
 msgstr "下書き仕訳"
 
-msgid "Draft not saved"
-msgstr "下書きは保存されていません"
-
 msgid "Draft not saved. Your changes are still here."
 msgstr ""
 
@@ -12085,6 +12075,9 @@ msgstr "PDFの図面またはSTEPモデルをドロップ"
 
 msgid "Drop an image of your signature"
 msgstr "署名の画像をドロップ"
+
+msgid "Drop my changes to removed rows"
+msgstr ""
 
 msgid "Drop Ship"
 msgstr "ドロップシップ"
@@ -13614,9 +13607,6 @@ msgstr "有効化する前に、すべての資産が支払明細を必要とし
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "すべての資産の支払明細は支払条件から再度切り出されます。編集、追加、または除去した行は置き換えられます。"
 
-msgid "Every change below is saved together as one revision of the method."
-msgstr "以下のすべての変更は、製法の1つのリビジョンとしてまとめて保存されます。"
-
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "有効リースのすべての変更。変更前後の金額付き。"
 
@@ -14851,6 +14841,9 @@ msgstr "FLSAステータス"
 
 msgid "Focus on {label}"
 msgstr "{label}に焦点を当てる"
+
+msgid "Followed another change"
+msgstr ""
 
 msgid "Follows"
 msgstr "フォロー"
@@ -16301,6 +16294,9 @@ msgstr "開いているメニュー内"
 msgid "in arrears"
 msgstr "後払い"
 
+msgid "in Carbon"
+msgstr ""
+
 msgid "In DCAA mode, an Exempt employee's week over the standard weekly hours posts at standard hours ÷ hours worked, so the week's cost spreads over every hour."
 msgstr "DCAA モードでは、適格外従業員の標準週間時間を超える週は標準時間 ÷ 実際の時間で転記され、週の原価はすべての時間に分散されます。"
 
@@ -16715,9 +16711,6 @@ msgstr ""
 
 msgid "Instructions"
 msgstr "手順"
-
-msgid "Instructions and Tags"
-msgstr "手順とタグ"
 
 msgid "Instructions are inherited from the procedure."
 msgstr "手順は手順書から継承されています。"
@@ -17609,9 +17602,6 @@ msgstr "デモデータを保持し、以前のデータを削除しますか？
 msgid "Keep editing"
 msgstr "編集を続ける"
 
-msgid "Keep Editing"
-msgstr "編集を続ける"
-
 msgid "Keep existing pricing, only add new items"
 msgstr "既存の価格設定を保持し、新しい品目のみを追加"
 
@@ -17628,9 +17618,6 @@ msgid "Keep matching items"
 msgstr "一致する品目を保持"
 
 msgid "Keep mine"
-msgstr "自分の変更を保持"
-
-msgid "Keep Mine"
 msgstr "自分の変更を保持"
 
 msgid "Keep my numbers"
@@ -18088,18 +18075,12 @@ msgstr "空欄のままにすると、設定 → 販売のチェックが使用�
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "空のままにするか、0を入力して、MRPが計画するすべてを表示します。"
 
-msgid "Leave the method?"
-msgstr "製法を離れますか？"
-
 msgid "Leave this page"
 msgstr "このページを離れる"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "カスタムフィールド「{0}」を印刷するには、値を空のままにします。"
-
-msgid "Leave without saving"
-msgstr "保存せずに離れる"
 
 msgid "Left item"
 msgstr "左側の項目"
@@ -19784,9 +19765,6 @@ msgstr "詳細情報"
 msgid "More items for {0}: {1}"
 msgstr "{0}のその他の品目: {1}"
 
-msgid "More method actions"
-msgstr "その他の製法操作"
-
 msgid "More options"
 msgstr "その他のオプション"
 
@@ -19901,9 +19879,6 @@ msgstr "グループに移動"
 
 msgid "Move to operation"
 msgstr ""
-
-msgid "Move to Operation"
-msgstr "工程へ移動"
 
 msgid "Move to tax codes"
 msgstr "税コードに移動"
@@ -21491,9 +21466,6 @@ msgstr "オープン作業に目標日がありません"
 msgid "No operation"
 msgstr "工程なし"
 
-msgid "No operation (issued to the whole method)"
-msgstr "工程なし（製法全体に払い出し）"
-
 msgid "No operations"
 msgstr "工程なし"
 
@@ -21512,9 +21484,6 @@ msgstr "工程が選択されていません"
 
 msgid "No operations yet"
 msgstr "工程はまだありません"
-
-msgid "No operations yet. Add one to start the method."
-msgstr "工程はまだありません。製法を開始するには工程を追加してください。"
 
 msgid "No operators."
 msgstr "作業者がいません。"
@@ -22570,6 +22539,9 @@ msgstr "保管ユニット上"
 msgid "On the Missing Time report"
 msgstr "「欠落時間」レポートに表示"
 
+msgid "On the shop floor"
+msgstr ""
+
 msgid "On this operation"
 msgstr "この操作で"
 
@@ -22843,10 +22815,6 @@ msgstr "申し訳ございません。アクセスしようとしているリン
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "申し訳ございません。アクセスしようとしているリンクは無効です。"
 
-#. placeholder {0}: text(v.order)
-msgid "Op {0}"
-msgstr ""
-
 msgid "Op {at}"
 msgstr ""
 
@@ -22864,6 +22832,9 @@ msgid "Op {opNumber} · {0}"
 msgstr ""
 
 msgid "Op {order}"
+msgstr ""
+
+msgid "Op {order} · {description}"
 msgstr ""
 
 msgid "Op {order} · {name}"
@@ -23470,9 +23441,6 @@ msgstr "発送"
 msgid "Outliers"
 msgstr "外れ値"
 
-msgid "Outline"
-msgstr "アウトライン"
-
 msgid "Output"
 msgstr "出力"
 
@@ -23794,8 +23762,8 @@ msgstr "帳票の部品番号を更新しました"
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "この請求書の一部は、すでに期首在庫に含まれています。その一部は在庫ではなく、この勘定に転記されます。"
 
-msgid "Part or Tool"
-msgstr "部品または工具"
+msgid "Part or tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "部品後継切替"
@@ -23844,9 +23812,6 @@ msgstr "部品"
 
 msgid "Parts & items"
 msgstr "部品・品目"
-
-msgid "Parts issued to the whole method"
-msgstr "製法全体に払い出された部品"
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "期日までに支払う未払残高の一部です。"
@@ -25468,9 +25433,6 @@ msgstr "公開済みバージョンは編集できません。読み取り専用
 
 msgid "Pull"
 msgstr "プル"
-
-msgid "Pull From"
-msgstr "払出元"
 
 msgid "Pull from {providerName}"
 msgstr "{providerName}からプル"
@@ -28038,9 +28000,6 @@ msgstr "レビュー"
 msgid "Review & create"
 msgstr "確認と作成"
 
-msgid "Review & Save"
-msgstr "レビューと保存"
-
 msgid "Review a correction"
 msgstr "修正をレビュー"
 
@@ -28055,9 +28014,6 @@ msgstr ""
 
 msgid "Review and save. Nothing changes on the shop floor until you save."
 msgstr ""
-
-msgid "Review Changes"
-msgstr "変更をレビュー"
 
 msgid "Review Date"
 msgstr "レビュー日"
@@ -28104,6 +28060,9 @@ msgstr "リビジョン"
 #. placeholder {0}: revision.revision
 msgid "Revision {0}"
 msgstr "リビジョン {0}"
+
+msgid "Revision {revision}"
+msgstr ""
 
 msgid "Revision status"
 msgstr "リビジョンステータス"
@@ -28673,9 +28632,6 @@ msgstr "ディメンション設定を保存"
 
 msgid "Save Draft"
 msgstr "下書きを保存"
-
-msgid "Save draft and leave"
-msgstr "下書きを保存して終了"
 
 msgid "Save Method"
 msgstr "メソッドを保存"
@@ -29319,6 +29275,9 @@ msgstr "{0} のすべてを選択"
 
 msgid "Select all jobs"
 msgstr "すべての製造指図を選択"
+
+msgid "Select all loaded jobs"
+msgstr ""
 
 msgid "Select all parts"
 msgstr "すべての部品を選択"
@@ -32164,9 +32123,6 @@ msgstr "最後の品目を取得"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "このアイテムを製造するために消費される材料全体で最短の保存期間を使用してください。製品の使用期限がその成分に依存する場合に使用してください。"
 
-msgid "Take Theirs"
-msgstr "相手の変更を採用"
-
 msgid "taken"
 msgstr "実施"
 
@@ -33064,9 +33020,6 @@ msgstr "文書をダウンロードできませんでした。"
 msgid "The document could not be opened."
 msgstr "文書を開けませんでした。"
 
-msgid "The draft could not be saved"
-msgstr "下書きを保存できませんでした"
-
 msgid "the earlier text"
 msgstr ""
 
@@ -33502,14 +33455,8 @@ msgstr "この材料は、製造または在庫から取得するのではなく
 msgid "The material types you organize your stock by"
 msgstr "あなたが在庫を整理する材料タイプ"
 
-msgid "The method could not be read"
-msgstr "製法を読み込めませんでした"
-
 msgid "The method was not saved"
 msgstr "製法は保存されませんでした"
-
-msgid "The method was saved by someone else while you edited"
-msgstr "編集中に、他のユーザーによって製法が保存されました"
 
 msgid "The method was saved, but could not be read again. Reload the page."
 msgstr ""
@@ -33649,9 +33596,6 @@ msgstr "部品は在庫に戻り、その原価は反対仕訳されます。"
 
 msgid "The part has a newer model than this instruction."
 msgstr "部品はこの指示よりも新しいモデルを持っています。"
-
-msgid "The part is issued at the operation you choose."
-msgstr "部品は選択した工程で払い出されます。"
 
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "必要な親が構築される場合、部品は独自のジョブとして製造されます。"
@@ -34021,9 +33965,6 @@ msgstr "すべてのプロジェクトおよび外注サービスオーダーが
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "シフトからのステーションの営業時間から、休日とステーションをオフラインにする保全を差し引いたもの。割当済みの人員の時間が下に表示されます。"
 
-msgid "The step takes its tools and its parts with it."
-msgstr "ステップは工具と部品も一緒に取り込みます。"
-
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "ステップの設定。この実行は、使用された値の記録より前のものです。"
 
@@ -34309,9 +34250,6 @@ msgstr "これはレコード自体のメモです。ここで変更すると、
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "これらの部品表明細は、品目の在庫単位と異なる単位を使用しているため、在庫と比較できません。明細または品目の単位を修正してください。"
 
-msgid "These changes cannot be saved"
-msgstr "これらの変更は保存できません"
-
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "これらのカスタムフィールドは、同じタグを持つエンティティでのみ利用可能です"
 
@@ -34424,6 +34362,9 @@ msgstr "この変更通知は閉じられているため、変更は読み取り
 
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "この変更通知は承認を待機中です。その変更は承認されるか却下されるまでロック中です。"
+
+msgid "This commit changed nothing shown here"
+msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "この会社のデータはこのバックアップの内容に置き換えられます。今日のデータが最初に保存されるため、元に戻すことができます。"
@@ -34933,6 +34874,9 @@ msgstr "三点照合"
 #. placeholder {0}: formatDate(endDate)
 msgid "Through {0}"
 msgstr "{0}まで"
+
+msgid "through the API"
+msgstr ""
 
 msgid "Thumbnail"
 msgstr "サムネイル"
@@ -36314,11 +36258,11 @@ msgstr "アップグレード"
 msgid "Upgrade {0}"
 msgstr "{0} をアップグレード"
 
+msgid "Upgrade {count, plural, one {# job} other {# jobs}}"
+msgstr ""
+
 msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
 msgstr "古いバージョンから作成されたオープンの製造指図をアップグレードします。アップグレードでは、製造指図で変更された内容と、それまでに記録された作業実績が維持されます。"
-
-msgid "Upgrade Selected"
-msgstr "選択項目をアップグレード"
 
 msgid "Upgrade to Business"
 msgstr "ビジネスプランにアップグレード"
@@ -37719,8 +37663,8 @@ msgstr "この保全リクエストの発生元—作業者報告、スケジュ
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "仕入先との取引の進捗段階です（例: 候補、認定済み）。この一覧は貴社が管理しており、承認や利用できる仕入先には影響しません。"
 
-msgid "Where Used"
-msgstr "使用先"
+msgid "Where used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "今日のあなたの状況"
@@ -37970,9 +37914,6 @@ msgstr ""
 
 msgid "Work center (optional)"
 msgstr "作業区（オプション）"
-
-msgid "Work Center and Time"
-msgstr "作業区と時間"
 
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} の作業区"
@@ -38262,7 +38203,7 @@ msgstr ""
 msgid "Your changes go into a new draft version released with this change notice."
 msgstr "変更内容は、この変更通知とともにリリースされた新しい下書きバージョンに組み込まれます。"
 
-msgid "Your changes to it cannot be saved. Continue, then undo them or discard them."
+msgid "Your changes to it cannot be saved. Continue, then drop them."
 msgstr ""
 
 msgid "Your company"
@@ -38312,9 +38253,6 @@ msgstr "あなたの招待は無効であるか、既に受け入れられてい
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "ここでのあなたの仕事：各行の実際のサンプルを確認してから、検証済みとしてマークしてください。基礎データが最初に読み込まれ、次にマスターレコード、その後カットオーバー時にオープントランザクションが読み込まれます。"
-
-msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
-msgstr "最新の変更はまだ下書きに反映されていません。後で利用できるよう、下書きを保存してください。"
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "最新の変更は保存できませんでした。このページを離れてもよろしいですか？"

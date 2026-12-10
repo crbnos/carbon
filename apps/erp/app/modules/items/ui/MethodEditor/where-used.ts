@@ -2,24 +2,26 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { MethodChange } from "../../items.models";
-import type { MethodRow } from "../../items.utils";
-import { markKey, type WorkingCopy } from "./apply-changes";
+import type { MethodDocument } from "../../items.utils";
+import {
+  EMPTY_KEYS,
+  groupKey,
+  isGone,
+  operationNumbers,
+  type MethodModel,
+  type RowKey,
+  rowValues
+} from "./state/model";
 
-/** The column of parts issued to no operation. */
-export const NO_OPERATION = "";
-
-export type WhereUsedSource = {
-  entity: "material" | "tool";
-  lineageId: string;
-};
+/** An operation's column, or `null`: parts issued to no operation. */
+export type WhereUsedColumn = RowKey | null;
 
 export type WhereUsedCell = {
   quantity: number;
-  /** The steps at this operation that use it. */
+  /** The names of the steps that use it. */
   steps: string[];
-  /** The rows the cell stands for: dragging the cell moves them. None for a kit part's points of use. */
-  sources: WhereUsedSource[];
+  /** The lines the cell stands for: dragging the cell moves them. None for a kit part's points of use. */
+  sources: RowKey[];
 };
 
 export type WhereUsedRow = {
@@ -28,157 +30,149 @@ export type WhereUsedRow = {
   itemId: string;
   unitOfMeasureCode: string | null;
   /** A part inside a kit line, shown where its steps use it, not where the kit is issued. */
-  via?: { kitLineageId: string; kitItemId: string };
-  /** By operation lineage, or `NO_OPERATION`. */
-  cells: Map<string, WhereUsedCell>;
+  via?: { kit: RowKey; kitItemId: string };
+  cells: Map<WhereUsedColumn, WhereUsedCell>;
   /** What the method supplies: the sum of its own lines, or the quantity per kit. Null when unknown. */
   total: number | null;
 };
 
+export type WhereUsedOperation = {
+  key: RowKey;
+  order: string;
+  description: string;
+};
+
 export type WhereUsed = {
   /** The columns, in operation order. */
-  operations: MethodRow[];
+  operations: WhereUsedOperation[];
   hasNoOperation: boolean;
   rows: WhereUsedRow[];
 };
 
-const byOrder = (column: string) => (a: MethodRow, b: MethodRow) =>
-  Number(a[column] ?? 0) - Number(b[column] ?? 0) ||
-  (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const text = (value: unknown) => (value == null ? "" : String(value));
+const newCell = (): WhereUsedCell => ({ quantity: 0, steps: [], sources: [] });
 
 /**
- * PURE. Each part and tool of the method against its operations: a row per
- * item, a cell per operation that holds it, with the quantity and the steps
- * that use it there. A kit's parts show at their points of use. One pass per
- * entity, through maps.
+ * PURE. Each part and tool of the method against its operations, as the
+ * editor holds them now: a row per item, a cell per operation that holds it,
+ * with the quantity and the steps linked to it. A kit's parts show at their
+ * saved points of use (`head.materialUses`), which the editor does not change.
  */
 export function buildWhereUsed(
-  working: WorkingCopy,
-  materialOperation: string
+  model: MethodModel,
+  head: Pick<MethodDocument, "materialUses" | "kitContents">
 ): WhereUsed {
-  const { doc, marks } = working;
-  const live = (entity: string) =>
-    doc.rows[entity as keyof typeof doc.rows].filter(
-      (row) => marks.get(markKey(entity, row.lineageId)) !== "deleted"
-    );
+  const values = (key: RowKey) =>
+    rowValues(model.rows.get(key)!, model.edits.get(key));
+  const opKeys = model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const numbers = operationNumbers(model);
+  const operations = opKeys.map((key) => {
+    const v = values(key);
+    return {
+      key,
+      order: String(numbers.get(key) ?? ""),
+      description: text(v.description)
+    };
+  });
 
-  const operations = live("operation").sort(byOrder("order"));
-  const operationLineage = new Map(
-    operations.map((op) => [op.id, op.lineageId])
-  );
-  const steps = new Map(live("step").map((step) => [step.id, step]));
-  const columnOf = (operationId: unknown) =>
-    operationLineage.get(operationId as string) ?? NO_OPERATION;
-
-  const stepNames = (links: { owner: string; stepId: string }[]) => {
-    const names = new Map<string, string[]>();
+  // Step names by the tool or part line they link to.
+  const stepsOf = new Map<RowKey, string[]>();
+  for (const [step, links] of model.links) {
+    if (!model.rows.has(step) || isGone(model, step)) continue;
+    const name = text(values(step).name);
     for (const link of links) {
-      const step = steps.get(link.stepId);
-      if (!step) continue;
-      const list = names.get(link.owner) ?? [];
-      list.push(String(step.name ?? ""));
-      names.set(link.owner, list);
+      const list = stepsOf.get(link.target);
+      if (list) list.push(name);
+      else stepsOf.set(link.target, [name]);
     }
-    return names;
-  };
-  const materialSteps = stepNames(
-    doc.materialSteps.map((l) => ({ owner: l.materialId, stepId: l.stepId }))
-  );
-  const toolSteps = stepNames(
-    doc.toolSteps.map((l) => ({ owner: l.toolId, stepId: l.stepId }))
-  );
+  }
 
   const rows = new Map<string, WhereUsedRow>();
   const addLine = (
     entity: "material" | "tool",
-    itemKey: string,
-    line: MethodRow,
-    column: string,
-    stepList: string[]
+    key: RowKey,
+    column: WhereUsedColumn
   ) => {
-    const key = `${entity}:${itemKey}`;
-    let row = rows.get(key);
+    const v = values(key);
+    const itemId = text(entity === "tool" ? v.toolId : v.itemId);
+    const id = `${entity}:${itemId}`;
+    let row = rows.get(id);
     if (!row) {
       row = {
-        key,
+        key: id,
         entity,
-        itemId: itemKey,
-        unitOfMeasureCode: (line.unitOfMeasureCode as string) ?? null,
+        itemId,
+        unitOfMeasureCode: (v.unitOfMeasureCode as string | null) ?? null,
         cells: new Map(),
         total: 0
       };
-      rows.set(key, row);
+      rows.set(id, row);
     }
-    const quantity = Number(line.quantity ?? 0);
-    const cell = row.cells.get(column) ?? {
-      quantity: 0,
-      steps: [],
-      sources: []
-    };
+    const quantity = Number(v.quantity ?? 0);
+    let cell = row.cells.get(column);
+    if (!cell) row.cells.set(column, (cell = newCell()));
     cell.quantity += quantity;
-    cell.steps.push(...stepList);
-    cell.sources.push({ entity, lineageId: line.lineageId });
-    row.cells.set(column, cell);
+    cell.sources.push(key);
+    const steps = stepsOf.get(key);
+    if (steps) cell.steps.push(...steps);
     row.total = (row.total ?? 0) + quantity;
   };
 
-  const materials = live("material").sort(byOrder("order"));
-  for (const line of materials) {
-    addLine(
-      "material",
-      line.itemId as string,
-      line,
-      columnOf(line[materialOperation]),
-      materialSteps.get(line.id) ?? []
-    );
-  }
+  for (const key of model.children.get(groupKey(null, "material")) ??
+    EMPTY_KEYS)
+    addLine("material", key, null);
+  for (const op of opKeys)
+    for (const key of model.children.get(groupKey(op, "material")) ??
+      EMPTY_KEYS)
+      addLine("material", key, op);
 
-  const kits = new Map(materials.map((line) => [line.id, line]));
-  const kitRows = new Map<string, WhereUsedRow>();
-  for (const use of doc.materialUses) {
-    const kit = kits.get(use.kitMaterialId);
-    const step = steps.get(use.stepId);
+  // Saved ids to rows still on the method, for the points of use.
+  const live = new Map<string, RowKey>();
+  for (const row of model.rows.values())
+    if (
+      row.id &&
+      (row.entity === "material" || row.entity === "step") &&
+      !isGone(model, row.key)
+    )
+      live.set(row.id, row.key);
+
+  const kitParts = new Map<string, WhereUsedRow>();
+  for (const use of head.materialUses) {
+    const kit = live.get(use.kitMaterialId);
+    const step = live.get(use.stepId);
     if (!kit || !step) continue;
-    const key = `kit:${kit.lineageId}:${use.itemId}`;
-    let row = kitRows.get(key);
+    const id = `kit:${kit}:${use.itemId}`;
+    let row = kitParts.get(id);
     if (!row) {
       row = {
-        key,
+        key: id,
         entity: "material",
         itemId: use.itemId,
         unitOfMeasureCode: null,
-        via: { kitLineageId: kit.lineageId, kitItemId: kit.itemId as string },
+        via: { kit, kitItemId: text(values(kit).itemId) },
         cells: new Map(),
-        total: doc.kitContents.get(kit.id)?.get(use.itemId) ?? null
+        total: head.kitContents.get(use.kitMaterialId)?.get(use.itemId) ?? null
       };
-      kitRows.set(key, row);
+      kitParts.set(id, row);
     }
-    const column = columnOf(step.operationId);
-    const cell = row.cells.get(column) ?? {
-      quantity: 0,
-      steps: [],
-      sources: []
-    };
+    const column = model.parent.get(step) ?? null;
+    let cell = row.cells.get(column);
+    if (!cell) row.cells.set(column, (cell = newCell()));
     cell.quantity += Number(use.quantity);
-    cell.steps.push(String(step.name ?? ""));
-    row.cells.set(column, cell);
+    cell.steps.push(text(values(step).name));
   }
   // A kit's parts follow the kit's own row.
   const partsOfKit = new Map<string, WhereUsedRow[]>();
-  for (const row of kitRows.values()) {
+  for (const row of kitParts.values()) {
     const owner = `material:${row.via!.kitItemId}`;
-    partsOfKit.set(owner, [...(partsOfKit.get(owner) ?? []), row]);
+    const list = partsOfKit.get(owner);
+    if (list) list.push(row);
+    else partsOfKit.set(owner, [row]);
   }
 
-  for (const line of live("tool")) {
-    addLine(
-      "tool",
-      line.toolId as string,
-      line,
-      columnOf(line.operationId),
-      toolSteps.get(line.id) ?? []
-    );
-  }
+  for (const op of opKeys)
+    for (const key of model.children.get(groupKey(op, "tool")) ?? EMPTY_KEYS)
+      addLine("tool", key, op);
 
   const ordered = [...rows.values()].flatMap((row) => [
     row,
@@ -187,35 +181,22 @@ export function buildWhereUsed(
 
   return {
     operations,
-    hasNoOperation: ordered.some((row) => row.cells.has(NO_OPERATION)),
+    hasNoOperation: ordered.some((row) => row.cells.has(null)),
     rows: ordered
   };
 }
 
 /**
- * PURE. The moves a cell dropped on another operation makes: one per row it
- * stands for. Empty when the drop changes nothing or cannot be made: a tool
- * always sits on an operation.
+ * PURE. The lines a cell dropped on another column moves. Empty when the drop
+ * changes nothing; a tool always sits on an operation.
  */
-export function cellDropChanges(
+export function cellDropKeys(
   cell: WhereUsedCell,
-  fromColumn: string,
-  toColumn: string
-): Extract<MethodChange, { op: "move" }>[] {
-  if (fromColumn === toColumn) return [];
-  return cell.sources.flatMap((source) =>
-    source.entity === "tool" && toColumn === NO_OPERATION
-      ? []
-      : [
-          {
-            op: "move" as const,
-            entity: source.entity,
-            lineageId: source.lineageId,
-            to: {
-              operation:
-                toColumn === NO_OPERATION ? null : { lineageId: toColumn }
-            }
-          }
-        ]
-  );
+  from: WhereUsedColumn,
+  to: WhereUsedColumn
+): RowKey[] {
+  if (from === to) return [];
+  return to === null
+    ? cell.sources.filter((key) => !key.startsWith("tool:"))
+    : cell.sources;
 }

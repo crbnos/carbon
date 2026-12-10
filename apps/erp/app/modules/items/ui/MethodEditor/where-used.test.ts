@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
-import { applyChanges } from "./apply-changes";
-import { buildWhereUsed, cellDropChanges, NO_OPERATION } from "./where-used";
+import { buildModel, deleteRows, linkStep, setFields } from "./state/model";
+import { buildWhereUsed, cellDropKeys } from "./where-used";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -88,99 +88,105 @@ const head: MethodDocument = {
   }
 };
 
-const whereUsed = (changes: Parameters<typeof applyChanges>[1] = []) =>
-  buildWhereUsed(applyChanges(head, changes), "methodOperationId");
+const OP10 = "operation:L-op10";
+const OP20 = "operation:L-op20";
+const OP30 = "operation:L-op30";
+
+const whereUsed = (edit?: (model: ReturnType<typeof buildModel>) => void) => {
+  const model = buildModel(head);
+  edit?.(model);
+  return buildWhereUsed(model, head);
+};
 
 describe("buildWhereUsed", () => {
   it("orders the columns by operation and keeps parts on no operation", () => {
     const matrix = whereUsed();
-    expect(matrix.operations.map((op) => op.id)).toEqual([
-      "op10",
-      "op20",
-      "op30"
-    ]);
+    expect(matrix.operations.map((op) => op.key)).toEqual([OP10, OP20, OP30]);
     expect(matrix.hasNoOperation).toBe(true);
     const glue = matrix.rows.find((r) => r.itemId === "GLUE")!;
-    expect(glue.cells.get(NO_OPERATION)?.quantity).toBe(2);
+    expect(glue.cells.get(null)?.quantity).toBe(2);
   });
 
   it("shows a kit part at each point of use and totals it at the quantity per kit", () => {
     const bolt = whereUsed().rows.find((r) => r.itemId === "BOLT")!;
-    expect(bolt.via).toEqual({ kitLineageId: "L-kit", kitItemId: "KIT-1" });
-    expect(bolt.cells.get("L-op20")).toEqual({
+    expect(bolt.via).toEqual({ kit: "material:L-kit", kitItemId: "KIT-1" });
+    expect(bolt.cells.get(OP20)).toEqual({
       quantity: 4,
       steps: ["Fasten"],
       sources: []
     });
-    expect(bolt.cells.get("L-op30")?.steps).toEqual(["Torque"]);
+    expect(bolt.cells.get(OP30)?.steps).toEqual(["Torque"]);
     expect(bolt.total).toBe(8);
   });
 
-  it("puts a kit's parts right after the kit", () => {
+  it("puts a kit's parts right after the kit, parts on no operation first", () => {
     expect(whereUsed().rows.map((r) => r.key)).toEqual([
-      "material:KIT-1",
-      "kit:L-kit:BOLT",
       "material:GLUE",
+      "material:KIT-1",
+      "kit:material:L-kit:BOLT",
       "tool:WRENCH"
     ]);
   });
 
   it("gives one row per tool with a cell per operation and the steps that use it", () => {
     const wrench = whereUsed().rows.find((r) => r.key === "tool:WRENCH")!;
-    expect(wrench.cells.get("L-op20")?.steps).toEqual(["Fasten"]);
-    expect(wrench.cells.get("L-op30")?.steps).toEqual([]);
+    expect(wrench.cells.get(OP20)?.steps).toEqual(["Fasten"]);
+    expect(wrench.cells.get(OP30)?.steps).toEqual([]);
     expect(wrench.total).toBe(2);
   });
 
+  it("follows the editor's unsaved links, names and quantities", () => {
+    const wrench = whereUsed((m) => {
+      linkStep(m, "step:L-s30", {
+        entity: "toolStep",
+        target: "tool:L-t30",
+        quantity: null
+      });
+      setFields(m, "step:L-s30", { name: "Tighten" });
+      setFields(m, "tool:L-t30", { quantity: 3 });
+    }).rows.find((r) => r.key === "tool:WRENCH")!;
+    expect(wrench.cells.get(OP30)).toEqual({
+      quantity: 3,
+      steps: ["Tighten"],
+      sources: ["tool:L-t30"]
+    });
+    expect(wrench.total).toBe(4);
+  });
+
   it("leaves deleted rows out", () => {
-    const matrix = whereUsed([
-      { op: "delete", entity: "material", lineageId: "L-glue" }
-    ]);
+    const matrix = whereUsed((m) => deleteRows(m, ["material:L-glue"]));
     expect(matrix.rows.some((r) => r.itemId === "GLUE")).toBe(false);
     expect(matrix.hasNoOperation).toBe(false);
   });
+
+  it("drops a kit part's point of use when its step is deleted", () => {
+    const bolt = whereUsed((m) => deleteRows(m, ["step:L-s30"])).rows.find(
+      (r) => r.itemId === "BOLT"
+    )!;
+    expect([...bolt.cells.keys()]).toEqual([OP20]);
+  });
 });
 
-describe("cellDropChanges", () => {
+describe("cellDropKeys", () => {
   const wrench = () => whereUsed().rows.find((r) => r.key === "tool:WRENCH")!;
 
-  it("moves each row the cell stands for", () => {
-    expect(
-      cellDropChanges(wrench().cells.get("L-op20")!, "L-op20", "L-op10")
-    ).toEqual([
-      {
-        op: "move",
-        entity: "tool",
-        lineageId: "L-t20",
-        to: { operation: { lineageId: "L-op10" } }
-      }
+  it("moves each line the cell stands for", () => {
+    expect(cellDropKeys(wrench().cells.get(OP20)!, OP20, OP10)).toEqual([
+      "tool:L-t20"
     ]);
   });
 
   it("takes a part off every operation, but never a tool", () => {
-    const glue = whereUsed().rows.find((r) => r.itemId === "KIT-1")!;
-    expect(
-      cellDropChanges(glue.cells.get("L-op10")!, "L-op10", NO_OPERATION)
-    ).toEqual([
-      {
-        op: "move",
-        entity: "material",
-        lineageId: "L-kit",
-        to: { operation: null }
-      }
+    const kit = whereUsed().rows.find((r) => r.itemId === "KIT-1")!;
+    expect(cellDropKeys(kit.cells.get(OP10)!, OP10, null)).toEqual([
+      "material:L-kit"
     ]);
-    expect(
-      cellDropChanges(wrench().cells.get("L-op20")!, "L-op20", NO_OPERATION)
-    ).toEqual([]);
+    expect(cellDropKeys(wrench().cells.get(OP20)!, OP20, null)).toEqual([]);
   });
 
   it("makes nothing for a drop on its own column or a kit part's use", () => {
-    expect(
-      cellDropChanges(wrench().cells.get("L-op20")!, "L-op20", "L-op20")
-    ).toEqual([]);
+    expect(cellDropKeys(wrench().cells.get(OP20)!, OP20, OP20)).toEqual([]);
     const bolt = whereUsed().rows.find((r) => r.itemId === "BOLT")!;
-    expect(
-      cellDropChanges(bolt.cells.get("L-op20")!, "L-op20", "L-op30")
-    ).toEqual([]);
+    expect(cellDropKeys(bolt.cells.get(OP20)!, OP20, OP30)).toEqual([]);
   });
 });

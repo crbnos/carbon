@@ -120,6 +120,9 @@ export function ItemResults({
             <CommandItem
               key={item.id}
               value={item.id}
+              aria-label={[item.readableIdWithRevision, item.name]
+                .filter(Boolean)
+                .join(" ")}
               onSelect={() => pick(item)}
             >
               <span className="w-40 shrink-0 truncate font-medium whitespace-nowrap">

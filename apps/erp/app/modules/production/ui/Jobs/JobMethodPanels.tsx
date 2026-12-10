@@ -67,12 +67,17 @@ import { Hidden, Input, Submit } from "~/components/Form";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { StepFileThumbnails } from "~/components/StepFileThumbnails";
 import { usePermissions, useUser } from "~/hooks";
-import type { MethodRow } from "~/modules/items/items.utils";
-import type { MethodEditorPanels } from "~/modules/items/ui/MethodEditor/context";
+import { Section, text } from "~/modules/items/ui/MethodEditor/InspectorForm";
 import {
+  useChangeCounts,
   useMethodEditor,
-  useMethodEditorApi
-} from "~/modules/items/ui/MethodEditor/context";
+  useMethodEditorStore
+} from "~/modules/items/ui/MethodEditor/state/hooks";
+import type {
+  MethodEditorPanels,
+  SavedRow
+} from "~/modules/items/ui/MethodEditor/state/panels";
+import { reloadHead } from "~/modules/items/ui/MethodEditor/state/reload";
 import type { loader as eventsLoader } from "~/routes/api+/production.job-operation.$operationId.events";
 import type { loader as notesLoader } from "~/routes/api+/production.job-operation.$operationId.notes";
 import type { loader as recordsLoader } from "~/routes/api+/production.job-step.$stepId.records";
@@ -86,7 +91,7 @@ import {
   syncAssemblyToBopValidator
 } from "../../production.models";
 import { syncAssemblyToOperationPermission } from "../../production.utils";
-import type { JobOperation } from "../../types";
+import type { Job, JobOperation } from "../../types";
 import { JobOperationStatus } from "./JobOperationStatus";
 import { OperationDueDatePicker } from "./OperationDueDatePicker";
 
@@ -98,6 +103,7 @@ const EVENTS_PAGE = 25;
 /** A job operation's execution state, as the job page's loader reads it. */
 type LiveOperation = {
   id: string;
+  jobId: string;
   status: JobOperation["status"];
   assignee: string | null;
   dueDate: string | null;
@@ -110,6 +116,8 @@ type LiveOperation = {
 
 type JobLive = {
   operations: Map<string, LiveOperation>;
+  /** For the method editor, where no job route's data holds it. */
+  jobStatus: Job["status"] | null;
   /** What a new issue raised from an operation is filed against. */
   issueParams: Record<string, string>;
 };
@@ -130,18 +138,21 @@ export function JobLiveProvider({
     itemId: string | null;
     salesOrderLineId: string | null;
     customerId: string | null;
+    status?: Job["status"] | null;
   } | null;
   children: ReactNode;
 }) {
   const itemId = job?.itemId ?? "";
   const salesOrderLineId = job?.salesOrderLineId ?? "";
   const customerId = job?.customerId ?? "";
+  const jobStatus = job?.status ?? null;
   const value = useMemo(
     () => ({
       operations: new Map(operations.map((o) => [o.id, o])),
+      jobStatus,
       issueParams: { itemId, salesOrderLineId, customerId }
     }),
-    [operations, itemId, salesOrderLineId, customerId]
+    [operations, jobStatus, itemId, salesOrderLineId, customerId]
   );
   return (
     <JobLiveContext.Provider value={value}>{children}</JobLiveContext.Provider>
@@ -170,7 +181,10 @@ export function JobOperationSummary({ operationId }: { operationId: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <JobOperationStatus operation={operation} />
+        <JobOperationStatus
+          operation={operation}
+          jobStatus={live.jobStatus ?? undefined}
+        />
         {/* Assignee fills its parent's width; a content-sized box keeps it beside the status. */}
         <div className="shrink-0">
           <Assignee
@@ -248,21 +262,21 @@ export function JobOperationSummary({ operationId }: { operationId: string }) {
   );
 }
 
-/** A job's panels under the method editor's saved rows. */
+/** A job's panels in the method editor's inspector, for saved rows. */
 export const jobMethodPanels: MethodEditorPanels = {
   operationSummary: JobOperationRowSummary,
   operation: JobOperationPanel,
   step: JobStepRecords
 };
 
-function JobOperationRowSummary({ row }: { row: MethodRow }) {
+function JobOperationRowSummary({ row }: { row: SavedRow }) {
   return <JobOperationSummary operationId={row.id} />;
 }
 
-function JobOperationPanel({ row }: { row: MethodRow }) {
-  if (row.operationType === "Outside Processing") return null;
+function JobOperationPanel({ row }: { row: SavedRow }) {
+  if (row.values.operationType === "Outside Processing") return null;
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-3">
+    <Section title={<Trans>On the shop floor</Trans>} grid={false}>
       <OperationSyncs row={row} />
       <Tabs defaultValue="events" className="flex flex-col gap-3">
         <TabsList className="self-start">
@@ -280,7 +294,7 @@ function JobOperationPanel({ row }: { row: MethodRow }) {
           <OperationChat operationId={row.id} />
         </TabsContent>
       </Tabs>
-    </div>
+    </Section>
   );
 }
 
@@ -288,16 +302,18 @@ function JobOperationPanel({ row }: { row: MethodRow }) {
  * The syncs rewrite the operation on the server, so they wait for a saved
  * method: a draft would hide what they change.
  */
-function OperationSyncs({ row }: { row: MethodRow }) {
-  const isDirty = useMethodEditor((s) => s.changes.length > 0);
+function OperationSyncs({ row }: { row: SavedRow }) {
+  const counts = useChangeCounts();
+  const isDirty =
+    counts.edited + counts.created + counts.moved + counts.deleted > 0;
   const permissions = usePermissions();
   const [open, setOpen] = useState<"procedure" | "assembly" | null>(null);
+  const { operationType } = row.values;
   const procedureId =
-    row.operationType === "Process" ? (row.procedureId as string | null) : null;
+    (operationType === "Process" && text(row.values.procedureId)) || null;
   const assemblyInstructionId =
-    row.operationType === "Assembly"
-      ? (row.assemblyInstructionId as string | null)
-      : null;
+    (operationType === "Assembly" && text(row.values.assemblyInstructionId)) ||
+    null;
   if (!procedureId && !assemblyInstructionId) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -381,10 +397,10 @@ function SyncModal({
 
 /** Closes the dialog and shows the method the sync saved. */
 function useSynced(onClose: () => void) {
-  const store = useMethodEditorApi();
+  const store = useMethodEditorStore();
   return () => {
     onClose();
-    void store.getState().reload();
+    void reloadHead(store);
   };
 }
 
@@ -703,7 +719,7 @@ function OperationChat({ operationId }: { operationId: string }) {
 }
 
 /** What the shop floor recorded for a step. Read only for a step with records. */
-function JobStepRecords({ row }: { row: MethodRow }) {
+function JobStepRecords({ row }: { row: SavedRow }) {
   const hasRecords = useMethodEditor(
     (s) => s.head.recorded?.stepIdsWithRecords.has(row.id) ?? false
   );
@@ -713,10 +729,7 @@ function JobStepRecords({ row }: { row: MethodRow }) {
   const rows = records.data?.data ?? [];
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-3">
-      <span className="text-sm font-medium">
-        <Trans>Records</Trans>
-      </span>
+    <Section title={<Trans>Records</Trans>} grid={false}>
       <div className="overflow-hidden rounded-lg border">
         {rows.map((record, index) => (
           <div
@@ -741,22 +754,22 @@ function JobStepRecords({ row }: { row: MethodRow }) {
           </div>
         ))}
       </div>
-    </div>
+    </Section>
   );
 }
 
 function StepRecordValue({
-  step,
+  step: { values: step },
   record
 }: {
-  step: MethodRow;
+  step: SavedRow;
   record: StepRecord;
 }) {
   const { t } = useLingui();
   const units = useUnitOfMeasure();
   const [people] = usePeople();
   const numberFormatter = useNumberFormatter();
-  const name = String(step.name ?? "");
+  const name = text(step.name);
   switch (step.type) {
     case "Task":
     case "Checkbox":

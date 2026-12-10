@@ -22,14 +22,32 @@ import {
   methodDocumentFromJson
 } from "~/modules/items/items.utils";
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
+import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
+import {
+  JobLiveProvider,
+  jobMethodPanels
+} from "~/modules/production/ui/Jobs/JobMethodPanels";
 import type { Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
 
+/** A job's shop-floor tables, followed only when the method is a job's. */
+const forJob =
+  (column: "id" | "jobId") =>
+  ({ data }: { data?: { jobId: string | null } }) =>
+    data?.jobId ? `${column}=eq.${data.jobId}` : false;
+
 export const handle: Handle = {
-  appBarSubtitle: msg`Method`
+  appBarSubtitle: msg`Method`,
+  realtime: [
+    { table: "job", filter: forJob("id") },
+    { table: "jobOperation", filter: forJob("jobId") },
+    { table: "jobOperationStep", filter: forJob("jobId") },
+    { table: "jobOperationStepRecord", filter: forJob("jobId") },
+    { table: "productionEvent", filter: forJob("jobId") }
+  ]
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
@@ -45,16 +63,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // The operations gate by the root: the item's page, the quote's or the job's.
   const { api, client, companyId } = await authorize(request);
-  const [document, draft] = await Promise.all([
+  const [document, draft, jobLive] = await Promise.all([
     api.items.getMethodDocument({ root }),
-    api.items.getMethodDraft({ root })
+    api.items.getMethodDraft({ root }),
+    root.type === "job"
+      ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
+      : null
   ]);
-  if (document.error || draft.error) {
+  if (document.error || draft.error || jobLive?.error) {
     throw redirect(
       path.to.authenticatedRoot,
       await flash(
         request,
-        error(document.error ?? draft.error, "Failed to load method")
+        error(
+          document.error ?? draft.error ?? jobLive?.error,
+          "Failed to load method"
+        )
       )
     );
   }
@@ -75,13 +99,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     root,
     document: document.data,
     draft: draft.data.draft,
-    lockReason
+    lockReason,
+    jobId: root.type === "job" ? document.data.root.scope.jobId : null,
+    jobLive: jobLive?.data ?? null
   };
 }
 
 export default function MethodRoute() {
   const { t } = useLingui();
-  const { root, document, draft, lockReason } = useLoaderData<typeof loader>();
+  const { root, document, draft, lockReason, jobLive } =
+    useLoaderData<typeof loader>();
   const permissions = usePermissions();
   const head = document.root;
 
@@ -105,7 +132,7 @@ export default function MethodRoute() {
           ? t`This method is ${head.status}, so it is read only.`
           : null;
 
-  return (
+  const workspace = (
     <MethodEditorStoreProvider
       key={`${root.type}:${root.id}`}
       root={root}
@@ -125,17 +152,28 @@ export default function MethodRoute() {
             )}
           </Badge>
         }
+        panels={jobLive ? jobMethodPanels : undefined}
         isDisabled={reason !== null}
         lockReason={reason ?? undefined}
         actions={
-          <Button variant="ghost" leftIcon={<LuArrowLeft />} asChild>
-            <Link to={backTo(root, head)}>
-              <Trans>Back</Trans>
-            </Link>
-          </Button>
+          <>
+            <HistoryButton />
+            <Button variant="ghost" leftIcon={<LuArrowLeft />} asChild>
+              <Link to={backTo(root, head)}>
+                <Trans>Back</Trans>
+              </Link>
+            </Button>
+          </>
         }
       />
     </MethodEditorStoreProvider>
+  );
+  return jobLive ? (
+    <JobLiveProvider operations={jobLive.operations} job={jobLive.job}>
+      {workspace}
+    </JobLiveProvider>
+  ) : (
+    workspace
   );
 }
 

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { cn, ToggleGroup, ToggleGroupItem } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { memo, useCallback, useRef, useState } from "react";
@@ -12,22 +12,78 @@ import {
   LuPlus,
   LuTriangleAlert
 } from "react-icons/lu";
+import { useSearchParams } from "react-router";
 import { nextSelection, useSelection } from "./selection";
 import {
   useChildren,
   useLabels,
   useMethodEditor,
+  useOperationNumber,
   useRow,
   useRowChange,
   useRowIssues
 } from "./state/hooks";
 import type { RowKey } from "./state/model";
+import { WhereUsed } from "./WhereUsed";
 
 /** The columns of every row: name, work center, labor, unsaved change. Columns drop as the pane narrows. */
 const COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-3 @min-[40rem]:grid-cols-[minmax(0,1fr)_8rem_6.5rem_8.5rem]";
 const WIDE = "hidden @min-[40rem]:block";
 const EMPTY_OPEN = new Set<RowKey>();
+
+const VIEW = "view";
+const WHERE_USED = "where-used";
+type ListView = "operations" | typeof WHERE_USED;
+
+/** The list pane's view lives in the URL (`?view=where-used`), beside the selection. */
+function useListView() {
+  const [params, setParams] = useSearchParams();
+  const view: ListView =
+    params.get(VIEW) === WHERE_USED ? WHERE_USED : "operations";
+  const setView = useCallback(
+    (next: ListView) =>
+      setParams(
+        (current) => {
+          const out = new URLSearchParams(current);
+          if (next === WHERE_USED) out.set(VIEW, WHERE_USED);
+          else out.delete(VIEW);
+          return out;
+        },
+        { replace: true, preventScrollReset: true }
+      ),
+    [setParams]
+  );
+  return [view, setView] as const;
+}
+
+function ViewSwitch({
+  view,
+  onChange
+}: {
+  view: ListView;
+  onChange: (view: ListView) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <ToggleGroup
+      type="single"
+      size="sm"
+      value={view}
+      // An empty value is a click on the pressed item: the view stays.
+      onValueChange={(next) => next && onChange(next as ListView)}
+      aria-label={t`List view`}
+      className="shrink-0"
+    >
+      <ToggleGroupItem value="operations">
+        <Trans>Operations</Trans>
+      </ToggleGroupItem>
+      <ToggleGroupItem value={WHERE_USED}>
+        <Trans>Where used</Trans>
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
 
 type RowHandlers = {
   onSelect: (key: RowKey, event: MouseEvent) => void;
@@ -125,11 +181,25 @@ export function MethodTree({
   );
 
   const tabStop = keys[0] ?? operations[0] ?? null;
+  const [view, setView] = useListView();
+
+  if (view === WHERE_USED) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 px-3 py-2">
+          {toolbar}
+          <ViewSwitch view={view} onChange={setView} />
+        </div>
+        <WhereUsed isDisabled={isDisabled} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 px-3 py-2">
         {toolbar}
+        <ViewSwitch view={view} onChange={setView} />
         <button
           type="button"
           disabled={isDisabled}
@@ -216,6 +286,7 @@ const Operation = memo(function Operation({
   const steps = useChildren(opKey, "step");
   const labels = useLabels();
   const create = useMethodEditor((s) => s.create);
+  const number = useOperationNumber(opKey);
   if (!row) return null;
   const v = row.values;
   const outside = v.operationType === "Outside Processing";
@@ -232,6 +303,7 @@ const Operation = memo(function Operation({
     <div role="group">
       <TreeRow
         rowKey={opKey}
+        label={text(v.description)}
         selected={selected.has(opKey)}
         tabStop={tabStop === opKey}
         onSelect={handlers.onSelect}
@@ -259,7 +331,7 @@ const Operation = memo(function Operation({
             )}
           </button>
           <span className="shrink-0 rounded border border-border bg-card px-1.5 font-mono text-[11px] font-semibold text-muted-foreground">
-            <Trans>Op {text(v.order)}</Trans>
+            <Trans>Op {number}</Trans>
           </span>
           <span className="truncate font-semibold">{text(v.description)}</span>
           <span className="shrink-0 text-xs text-muted-foreground @max-[30rem]:hidden">
@@ -310,7 +382,7 @@ const Operation = memo(function Operation({
               <LuPlus className="size-3" />
             </span>
             <Trans>
-              Add step {steps.length + 1} to Op {text(v.order)}
+              Add step {steps.length + 1} to Op {number}
             </Trans>
           </button>
         </>
@@ -337,6 +409,7 @@ const Step = memo(function Step({
   return (
     <TreeRow
       rowKey={stepKey}
+      label={text(row.values.name)}
       selected={selected}
       tabStop={tabStop}
       onSelect={onSelect}
@@ -436,12 +509,12 @@ function OperationMaterials({
   onSelect: RowHandlers["onSelect"];
 }) {
   const materials = useChildren(opKey, "material");
-  const op = useRow(opKey);
+  const at = useOperationNumber(opKey);
   return materials.map((key) => (
     <Material
       key={key}
       materialKey={key}
-      at={op ? text(op.values.order) : null}
+      at={at}
       selected={selected.has(key)}
       tabStop={tabStop === key}
       onSelect={onSelect}
@@ -470,6 +543,7 @@ const Material = memo(function Material({
   return (
     <TreeRow
       rowKey={materialKey}
+      label={item?.readableIdWithRevision ?? t`Choose a part`}
       selected={selected}
       tabStop={tabStop}
       onSelect={onSelect}
@@ -500,6 +574,7 @@ const Material = memo(function Material({
  */
 function TreeRow({
   rowKey,
+  label,
   selected,
   tabStop,
   onSelect,
@@ -508,6 +583,8 @@ function TreeRow({
   children
 }: {
   rowKey: RowKey;
+  /** The row's name alone, so it can be found by name: the cells around it say more. */
+  label: string;
   selected: boolean;
   tabStop: boolean;
   onSelect: RowHandlers["onSelect"];
@@ -519,6 +596,7 @@ function TreeRow({
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the tree container handles the keys for every row
     <div
       role="treeitem"
+      aria-label={label}
       aria-selected={selected}
       aria-expanded={expanded}
       data-tree-row={rowKey}
@@ -618,8 +696,8 @@ function SliceOperation({
 }) {
   const row = useRow(opKey);
   const change = useRowChange(opKey);
+  const order = useOperationNumber(opKey);
   if (!row) return null;
-  const order = text(row.values.order);
   const changed = change.isNew || change.edited || change.moved;
   return (
     <button

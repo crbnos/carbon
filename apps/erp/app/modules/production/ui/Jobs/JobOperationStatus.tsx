@@ -42,10 +42,13 @@ function useOptimisticJobStatus(operationId: string) {
 
 export function JobOperationStatus({
   operation,
+  jobStatus,
   className,
   onChange
 }: {
   operation: { id?: string; status: JobOperation["status"]; jobId?: string };
+  /** The job's status where no job route is matched (the method editor). */
+  jobStatus?: Job["status"];
   className?: string;
   onChange?: (status: JobOperation["status"]) => void;
 }) {
@@ -55,7 +58,7 @@ export function JobOperationStatus({
   if (!jobId) throw new Error("Job ID is required");
 
   const routeData = useRouteData<{ job: Job }>(path.to.job(jobId));
-  const isPaused = routeData?.job?.status === "Paused";
+  const isPaused = (routeData?.job?.status ?? jobStatus) === "Paused";
   const fetcher = useAction<typeof statusAction>({
     key: `jobOperation:${operation.id}`,
     onSuccess: ({ data }) => {

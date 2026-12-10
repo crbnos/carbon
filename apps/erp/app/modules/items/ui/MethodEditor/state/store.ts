@@ -104,6 +104,8 @@ export type MethodEditorState = {
   redo: () => void;
   /** Drops every change and the server draft. Not undoable. */
   discard: () => void;
+  /** Drops the changes a rebase could not place: their rows were removed by another commit. Not undoable. */
+  dropUnapplied: () => void;
   /** The changeset for a draft save, a preview or a commit, built from the model now. */
   changeset: () => MethodChangeset;
   /** Adds display names for picked values. Merges each map, never deletes; not an undo step. */
@@ -309,6 +311,12 @@ export function createMethodEditorStore({
         });
         // Discarding is deliberate: drop the server draft before the user leaves.
         void saveNow();
+      },
+      dropUnapplied: () => {
+        const { model } = get();
+        if (model.extra.length === 0) return;
+        model.extra = [];
+        schedule();
       },
       changeset,
       addLabels: (partial) => {

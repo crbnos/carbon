@@ -204,6 +204,27 @@ describe("createMethodEditorStore", () => {
     ]);
   });
 
+  it("drops changes to rows another commit removed, keeping the rest", () => {
+    const s = store();
+    s.getState().setFields("operation:o10", { description: "Laser" });
+    s.getState().setFields("operation:o20", { description: "TIG" });
+    const gone = head(7);
+    gone.rows.operation = gone.rows.operation.filter((r) => r.id === "op10");
+    s.getState().rebase(gone);
+    // The edit to Op 20 can no longer apply, so it would only be refused.
+    expect(s.getState().model.extra).toHaveLength(1);
+    s.getState().dropUnapplied();
+    expect(s.getState().model.extra).toEqual([]);
+    expect(s.getState().changeset().changes).toEqual([
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "o10",
+        fields: { description: "Laser" }
+      }
+    ]);
+  });
+
   it("adds picked values' names without an undo step, and keeps them over a rebase", () => {
     const s = store();
     const before = s.getState().labels;

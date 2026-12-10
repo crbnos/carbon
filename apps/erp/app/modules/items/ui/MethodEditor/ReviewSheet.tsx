@@ -43,9 +43,7 @@ import {
   METHOD_ROW_ENTITIES,
   type MethodCommitPreview,
   type MethodConflictValues,
-  type MethodDocumentJson,
-  type MethodRowEntity,
-  methodDocumentFromJson
+  type MethodRowEntity
 } from "../../items.utils";
 import {
   fieldSpec,
@@ -63,6 +61,7 @@ import {
   useMethodEditorStore
 } from "./state/hooks";
 import { rowKey } from "./state/model";
+import { fetchHead } from "./state/reload";
 
 /**
  * The one place the editor's changes are saved: the server's dry run of them,
@@ -88,12 +87,6 @@ export function ReviewSheet({
 type ErrorBody = { error?: { message?: string } } | null;
 
 const messageOf = (body: unknown) => (body as ErrorBody)?.error?.message;
-
-async function readMethodDocument(root: MethodRoot) {
-  const response = await fetch(path.to.api.methodDocument(root.type, root.id));
-  if (!response.ok) return null;
-  return methodDocumentFromJson((await response.json()) as MethodDocumentJson);
-}
 
 const isRowEntity = (entity: string): entity is MethodRowEntity =>
   (METHOD_ROW_ENTITIES as readonly string[]).includes(entity);
@@ -189,7 +182,7 @@ function useMethodCommit({
         if (response.status === 409 || response.status === 422) onRejected();
         throw new Error(messageOf(body) ?? t`The method was not saved`);
       }
-      const head = await readMethodDocument(root);
+      const head = await fetchHead(root);
       if (!head)
         throw new Error(
           t`The method was saved, but could not be read again. Reload the page.`
@@ -208,7 +201,8 @@ function useMethodCommit({
 }
 
 /** Text for a review value: names, numbers with units, Yes or No. */
-function useValueText() {
+/** Formats one review value (names, numbers with their unit, Yes/No) for the review and the history. */
+export function useValueText() {
   const { t } = useLingui();
   const number = useNumberFormatter(SCALE_FORMAT);
   return (value: ReviewValue): string => {
@@ -246,6 +240,7 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
   const counts = useChangeCounts();
   const count = counts.edited + counts.created + counts.moved + counts.deleted;
 
+  const unapplied = model.extra.length;
   const preview = useCommitPreview(count > 0);
   const commit = useMethodCommit({
     onRejected: () => void preview.refetch(),
@@ -253,7 +248,7 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
   });
   const rebase = useMutation({
     mutationFn: async () => {
-      const head = await readMethodDocument(root);
+      const head = await fetchHead(root);
       if (!head) throw new Error(t`The newer method could not be read`);
       store.getState().rebase(head);
     }
@@ -290,6 +285,34 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
         </DrawerDescription>
       </DrawerHeader>
       <DrawerBody className="gap-6">
+        {unapplied > 0 && (
+          <Alert variant="warning">
+            <AlertTitle>
+              <Plural
+                value={unapplied}
+                one="# change is to a row that was removed"
+                other="# changes are to rows that were removed"
+              />
+            </AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-2">
+              <Trans>
+                Another commit removed these rows, so these changes cannot be
+                saved.
+              </Trans>
+              <Button
+                type="button"
+                variant="secondary"
+                isDisabled={preview.isFetching}
+                onClick={() => {
+                  store.getState().dropUnapplied();
+                  if (count > 0) void preview.refetch();
+                }}
+              >
+                <Trans>Drop my changes to removed rows</Trans>
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {count === 0 ? (
           <p className="text-sm text-muted-foreground">
             <Trans>There are no changes to save.</Trans>
@@ -703,8 +726,7 @@ function ConflictCard({
         </AlertTitle>
         <AlertDescription>
           <Trans>
-            Your changes to it cannot be saved. Continue, then undo them or
-            discard them.
+            Your changes to it cannot be saved. Continue, then drop them.
           </Trans>
         </AlertDescription>
       </Alert>
