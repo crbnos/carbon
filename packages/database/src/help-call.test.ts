@@ -12,6 +12,7 @@ import {
 import { describe, expect, it } from "vitest";
 import type { KyselyDatabase } from "./client.ts";
 import {
+  consoleMayMove,
   type HelpCallMove,
   insertHelpCallQuery,
   moveHelpCallQuery
@@ -110,5 +111,13 @@ describe("help call writes", () => {
     expect(cancel.sql).toMatch(/"createdBy" = \$\d+/);
     expect(cancel.sql).not.toContain("groups_for_user");
     expect(move("Resolved", false).sql).not.toMatch(/"createdBy" = \$\d+/);
+  });
+});
+
+describe("consoleMayMove", () => {
+  it("a console cancels its own call but never acknowledges or resolves one", () => {
+    expect(consoleMayMove("Cancelled")).toBe(true);
+    expect(consoleMayMove("Acknowledged")).toBe(false);
+    expect(consoleMayMove("Resolved")).toBe(false);
   });
 });

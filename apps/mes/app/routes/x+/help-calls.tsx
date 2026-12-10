@@ -21,6 +21,7 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuCheck, LuMapPin, LuRefreshCw, LuUserCheck } from "react-icons/lu";
@@ -71,11 +72,21 @@ type BoardCall = Omit<
 };
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  // Every employee may see the board: a notify group member responds without
-  // a page grant. The move routes hold the responder rule.
+  // Every employee may see the board, but not from a console: the operator's
+  // screen calls for help, a supervisor's answers. A notify group member
+  // responds without a page grant; the move routes hold the responder rule.
   const { client, companyId } = await authorize(request, {});
+  const ctx = context.get(userContext);
+  if (ctx?.consoleMode) {
+    // A full page load: entering console mode on this page reloads the shell
+    // and this loader together, and a client redirect would drop the shell's
+    // new console state.
+    throw redirect(path.to.authenticatedRoot, {
+      headers: { "X-Remix-Reload-Document": "true" }
+    });
+  }
   const tab = tabOf(request);
-  const locationId = context.get(userContext)?.locationId;
+  const locationId = ctx?.locationId;
   if (!locationId) return { ...noCalls, tab, noLocation: true };
 
   const result =
@@ -105,7 +116,9 @@ export default function HelpCallsRoute() {
   const revalidator = useRevalidator();
   const { t } = useLingui();
   const title = <Trans>Help calls</Trans>;
-  const waiting = tab === "Active" ? calls.length : 0;
+  // An acknowledged call has a responder on the way: only Open calls still wait.
+  const waiting =
+    tab === "Active" ? calls.filter((c) => c.status === "Open").length : 0;
   const tabs: Record<Tab, string> = {
     Active: t`Active`,
     Resolved: t`Resolved`,

@@ -19,6 +19,7 @@ import {
   useRouteDialog,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher } from "react-router";
@@ -72,6 +73,7 @@ export default function NewOperatorRoute() {
           />
         ) : (
           <ValidatedForm
+            data-testid={getTestId("form", "operator")}
             method="post"
             action={path.to.newOperator}
             validator={createOperatorValidator}

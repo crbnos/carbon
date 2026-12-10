@@ -4,10 +4,15 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { holdsGate } from "@carbon/database/access";
-import { type HelpCallMove, moveHelpCall } from "@carbon/database/help-call";
+import {
+  consoleMayMove,
+  type HelpCallMove,
+  moveHelpCall
+} from "@carbon/database/help-call";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
+import { userContext } from "#/context";
 import { getDatabaseClient } from "./database.server";
 
 const logger = getLogger("mes", "help-call");
@@ -15,16 +20,22 @@ const logger = getLogger("mes", "help-call");
 /**
  * The action of a help call move route. The building block holds the rule:
  * a responder is a help call editor or in a reason's notify group, and only
- * the caller cancels.
+ * the caller cancels. A console only cancels (`consoleMayMove`).
  */
 export async function helpCallMoveAction(
-  { request, params }: ActionFunctionArgs,
+  { request, params, context }: ActionFunctionArgs,
   to: HelpCallMove
 ) {
   const { companyId, userId, permissions } = await authorize(request, {});
   const { helpCallId } = params;
   if (!helpCallId) {
     return { success: false as const, message: "Missing helpCallId" };
+  }
+  if (context.get(userContext)?.consoleMode && !consoleMayMove(to)) {
+    return {
+      success: false as const,
+      message: "Answer help calls from the Help calls board"
+    };
   }
 
   // The table has no API write: the UPDATE holds the company and the rule.

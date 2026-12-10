@@ -9,7 +9,7 @@ export default function HelpCallCreatedPreview() {
     <NotificationEmail
       heading={"Help called"}
       preview={"Help called"}
-      message={"Tom Sawyer needs help: Need a supervisor"}
+      message={"Help called: Need a supervisor"}
       reference={"Need a supervisor"}
       recipientName={"John Doe"}
       ctaLabel={"Open help calls"}

@@ -39,6 +39,17 @@ export function companySettings({ app, ui }: RecordContext) {
       await ui.press("Strict backflush", { saves: true });
       await ui.sees(on ? "Strict backflush is on" : "Strict backflush is off");
     },
+    /** Turns console mode on or off: MES terminals operators pin in at. Off,
+     *  a terminal in console mode leaves it on its next page. */
+    async consoleMode(on: boolean) {
+      await app.goto("/x/settings/people");
+      await ui.sees(
+        on ? "Console mode is disabled" : "Console mode is enabled"
+      );
+      // Turned on the first time, it also shows the user a PIN of their own,
+      // which these tests do not use.
+      await ui.press("Console Mode", { saves: true });
+    },
     /** Which promised dates a sales order line is warned about, for an
      *  item that sets no check of its own. A new company checks none. */
     async checkDeliveryDatesBy(check: "None" | "Lead Time") {

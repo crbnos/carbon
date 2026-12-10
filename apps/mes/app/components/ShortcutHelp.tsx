@@ -17,7 +17,7 @@ import {
  * MES `?` help overlay. Every entry is built from the central shortcut
  * definitions in #/shortcuts — never write a combo literal here.
  */
-const ShortcutHelp = () => {
+const ShortcutHelp = ({ canCallForHelp }: { canCallForHelp: boolean }) => {
   const { t } = useLingui();
 
   const entries = useMemo<ShortcutHelpEntry[]>(() => {
@@ -31,11 +31,16 @@ const ShortcutHelp = () => {
         description: t`Start or pause the operation`,
         group: general
       },
-      {
-        shortcut: HELP_CALL_SHORTCUT,
-        description: t`Call for help`,
-        group: general
-      },
+      // The Help button, and so its shortcut, is on a console only.
+      ...(canCallForHelp
+        ? [
+            {
+              shortcut: HELP_CALL_SHORTCUT,
+              description: t`Call for help`,
+              group: general
+            }
+          ]
+        : []),
       {
         shortcut: SHORTCUTS.save,
         description: t`Save the form you're editing`,
@@ -114,7 +119,7 @@ const ShortcutHelp = () => {
         group: assembly
       }
     ];
-  }, [t]);
+  }, [t, canCallForHelp]);
 
   return (
     <ShortcutHelpOverlay

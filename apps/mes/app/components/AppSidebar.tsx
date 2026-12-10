@@ -116,6 +116,7 @@ export function AppSidebar({
 
   const queues = (
     <QueueLinks
+      consoleMode={consoleMode}
       counts={{
         active: activeEvents,
         maintenance: activeMaintenanceCount,
@@ -460,27 +461,37 @@ export function queueKeyForPath(pathname: string): QueueKey | undefined {
   return pathname.startsWith(`${path.to.jobDag("")}/`) ? "jobs" : undefined;
 }
 
-function QueueLinks({ counts }: { counts: Partial<Record<QueueKey, number>> }) {
+// A console is the operator's screen: it calls for help but has no Help calls board.
+const CONSOLE_QUEUES = QUEUES.filter((queue) => queue.key !== "helpCalls");
+
+function QueueLinks({
+  consoleMode,
+  counts
+}: {
+  consoleMode: boolean;
+  counts: Partial<Record<QueueKey, number>>;
+}) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const titles = useQueueTitles();
+  const queues = consoleMode ? CONSOLE_QUEUES : QUEUES;
 
   useShortcutKeyMap(
     useMemo(
       () =>
-        QUEUES.flatMap((queue) => {
+        queues.flatMap((queue) => {
           const shortcut = QUEUE_SHORTCUTS[queue.key];
           return shortcut
             ? [{ shortcut, action: () => navigate(queue.to) }]
             : [];
         }),
-      [navigate]
+      [navigate, queues]
     )
   );
 
   return (
     <>
-      {QUEUES.map((queue) => (
+      {queues.map((queue) => (
         <NavRailLink
           key={queue.key}
           to={queue.to}

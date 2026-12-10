@@ -1,9 +1,9 @@
 ---
 title: Help calls
-description: An operator calls for help from any MES screen in two taps, and the right people are told and answer from the Help calls board.
+description: An operator calls for help from any screen of an MES console in two taps, and the right people are told and answer from the Help calls board.
 ---
 
-An operator who needs a supervisor, or does not know what to do next, taps the **Call for help** button on any MES screen and then a reason tile. That makes a **help call**. Carbon fills in the location, and on an operation screen also the operation, its job and its work center. The operator types nothing. The reason's notify groups get a notification, and the call shows on the **Help calls** board with a live wait time.
+An operator who needs a supervisor, or does not know what to do next, taps the **Call for help** button on any screen of an MES station in [console mode](/docs/reference/mes#console-shared-station-mode) and then a reason tile. That makes a **help call**. Carbon fills in the location, and on an operation screen also the operation, its job and its work center. The operator types nothing. The reason's notify groups get a notification, and the call shows on the **Help calls** board with a live wait time.
 
 <Screenshot label="MES, the Call for help sheet open over an operation, with reason tiles and the caller's active call waiting 2:14" />
 
@@ -28,7 +28,7 @@ A help call never stops a timer and never marks a work center down.
 
 ## The Help calls board
 
-Open **Help calls** in the MES navigation. The **Active** tab lists the open and acknowledged calls at your location, oldest first. Each card shows the reason in its colour, the caller, the work center, the job, the wait time and who acknowledged it. New calls appear without a reload. The **Resolved** and **Cancelled** tabs show the 50 most recent closed calls.
+Open **Help calls** in the MES navigation. The board is for responders: a station in console mode shows the **Call for help** button but neither the board nor its link, and cannot acknowledge or resolve a call. A signed-in MES outside console mode shows the board but no **Call for help** button. The **Active** tab lists the open and acknowledged calls at your location, oldest first. Each card shows the reason in its colour, the caller, the work center, the job, the wait time and who acknowledged it. New calls appear without a reload. The **Resolved** and **Cancelled** tabs show the 50 most recent closed calls.
 
 <Screenshot label="MES, Help calls board, Active tab with two calls, one Open with Acknowledge and Resolve buttons and one acknowledged" />
 
@@ -57,7 +57,7 @@ A reason that has calls cannot be deleted. Turn **Active** off to hide its tile.
 
 <Cards>
   <Card title="MES" href="/docs/reference/mes">
-    The shop floor screens the Help button sits on.
+    The console stations the Help button sits on.
   </Card>
   <Card title="Notifications" href="/docs/reference/notifications">
     Where a help call notification goes.
@@ -70,7 +70,7 @@ A reason that has calls cannot be deleted. Turn **Active** off to hide its tile.
 <AgentContext>
 ## Troubleshooting
 
-The tables are `helpCall` and `helpCallReason`. The page keys are `production.helpCalls` and `production.helpCallReasons`. The API operations are `createHelpCall`, `acknowledgeHelpCall`, `resolveHelpCall`, `cancelHelpCall` and the reason CRUD in the production module. The keyboard shortcut Alt+H opens the help sheet.
+The tables are `helpCall` and `helpCallReason`. The page keys are `production.helpCalls` and `production.helpCallReasons`. The API operations are `createHelpCall`, `acknowledgeHelpCall`, `resolveHelpCall`, `cancelHelpCall` and the reason CRUD in the production module. The keyboard shortcut Alt+H opens the help sheet on a console.
 
 ### "You are not a responder for this reason"
 The user has no Edit on Help Calls and is in none of the reason's notify groups. Add them to a notify group of the reason.

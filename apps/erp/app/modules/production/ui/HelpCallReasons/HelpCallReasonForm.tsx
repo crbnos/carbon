@@ -62,10 +62,18 @@ const toOptions = (values: readonly string[]) =>
 function NotifyGroupsField() {
   const { t } = useLingui();
   const [action] = useControlField<string>("action");
-  const [groupIds] = useControlField<string[] | undefined>("notifyGroupIds");
+  const [groupIds, setGroupIds] = useControlField<string[] | undefined>(
+    "notifyGroupIds"
+  );
   return (
     <VStack spacing={2} className={cn("w-full", action !== "Call" && "hidden")}>
-      <Users name="notifyGroupIds" label={t`Notify groups`} type="employee" />
+      <Users
+        name="notifyGroupIds"
+        label={t`Notify groups`}
+        type="employee"
+        // Users keeps its picks in its own state; this keeps the warning below in step.
+        onChange={(items) => setGroupIds(items.map((item) => item.id))}
+      />
       {!groupIds?.length && (
         <p className="text-sm text-muted-foreground">
           <Trans>

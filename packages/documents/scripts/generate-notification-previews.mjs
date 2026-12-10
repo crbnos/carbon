@@ -183,7 +183,7 @@ const previews = [
   {
     name: "HelpCallCreated",
     heading: "Help called",
-    message: "Tom Sawyer needs help: Need a supervisor",
+    message: "Help called: Need a supervisor",
     reference: "Need a supervisor",
     cta: "Open help calls",
     url: "https://mes.carbon.ms/x/help-calls",

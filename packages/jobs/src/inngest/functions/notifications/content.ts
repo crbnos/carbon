@@ -315,9 +315,7 @@ async function buildEventContent(
     case NotificationEvent.HelpCallCreated: {
       const helpCall = await client
         .from("helpCall")
-        .select(
-          "note, helpCallReason(name), workCenter(name), location(name), caller:user!helpCall_createdBy_fkey(fullName)"
-        )
+        .select("note, helpCallReason(name), workCenter(name), location(name)")
         .eq("id", documentId)
         .eq("companyId", opts.companyId)
         .single();
@@ -329,7 +327,9 @@ async function buildEventContent(
 
       const reason = helpCall.data.helpCallReason?.name ?? "Help";
       return {
-        description: `${helpCall.data.caller?.fullName ?? "An operator"} needs help: ${reason}`,
+        // The caller is not named here: the bell adds "by {caller}" and the
+        // email a "Called by" row (`getActorLabel`).
+        description: `Help called: ${reason}`,
         reference: reason,
         details: buildDetails([
           { label: "Work center", value: helpCall.data.workCenter?.name },

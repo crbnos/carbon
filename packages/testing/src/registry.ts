@@ -99,6 +99,7 @@ export const TestRegistry = {
     "operation.issue",
     "operation.quantity",
     "operation.step",
+    "operator",
     "part",
     "part.costing",
     "part.inspection",

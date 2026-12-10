@@ -66,7 +66,7 @@ export class Operation extends TestRecord<Made<typeof create>> {
   }
 
   /** The MES's page of it, from the link on its job. */
-  private async openInMes() {
+  async openInMes() {
     await this.app.goto(this.jobPage);
     await this.ui
       .line(this.made.entered.description ?? "")

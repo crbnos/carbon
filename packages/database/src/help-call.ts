@@ -24,6 +24,15 @@ type Result<T> =
 /** The moves a person makes on a help call after it is raised. */
 export type HelpCallMove = Exclude<HelpCallStatus, "Open">;
 
+/**
+ * Whether a console terminal may make a move. A console is the operator's
+ * screen: its caller cancels their own call, and responders answer from the
+ * Help calls board, which a console never shows.
+ */
+export function consoleMayMove(to: HelpCallMove): boolean {
+  return to === "Cancelled";
+}
+
 /** The refusal for a call that is not there, or not the caller's to cancel. */
 export const HELP_CALL_NOT_FOUND = "Help call not found";
 

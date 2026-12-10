@@ -224,7 +224,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
       : Promise.resolve({ count: 0 }),
-    locationId
+    // A console shows no Help calls board, so it needs no count.
+    locationId && !consoleMode
       ? countActiveHelpCalls(client, { companyId, locationId })
       : Promise.resolve({ count: 0 })
   ]);
@@ -714,8 +715,9 @@ export default function AuthenticatedRoute() {
                       moreOpen={moreOpen}
                       onMoreOpenChange={setMoreOpen}
                     />
-                    <HelpCallButton />
-                    <ShortcutHelp />
+                    {/* Operators call for help from a console; supervisors answer on the board. */}
+                    {consoleMode && <HelpCallButton />}
+                    <ShortcutHelp canCallForHelp={consoleMode} />
                     {user && company?.id && (
                       <AccountSettings
                         api={path.to.erpApi}
