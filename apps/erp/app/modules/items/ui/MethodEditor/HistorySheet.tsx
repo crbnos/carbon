@@ -19,6 +19,7 @@ import { formatRelativeTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuChevronDown, LuChevronRight, LuHistory } from "react-icons/lu";
+import { Link } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -246,8 +247,34 @@ function Commit({
           <LuChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         )}
       </button>
+      {commit.approvedBy && <ApprovalLine commit={commit} />}
       {isOpen && <CommitChanges revision={revision} />}
     </li>
+  );
+}
+
+/** Who approved a merged change request; the author approving their own says so. */
+function ApprovalLine({ commit }: { commit: MethodCommitEntry }) {
+  const { t } = useLingui();
+  const approver = commit.approvedByName ?? t`Someone`;
+  const requestId = commit.changeRequestId;
+  const readableId = commit.changeRequestReadableId;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 px-3 pb-2 pl-10 text-xs text-muted-foreground">
+      {commit.approvedBy === commit.createdBy ? (
+        <Trans>Self-approved</Trans>
+      ) : (
+        <Trans>Approved by {approver}</Trans>
+      )}
+      {requestId && readableId && (
+        <Link
+          to={{ search: `?${new URLSearchParams({ request: requestId })}` }}
+          className="font-medium text-foreground underline-offset-2 hover:underline"
+        >
+          {readableId}
+        </Link>
+      )}
+    </p>
   );
 }
 

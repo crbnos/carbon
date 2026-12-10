@@ -4885,6 +4885,9 @@ msgstr "Approuvé <0/> par <1/>"
 msgid "Approved By"
 msgstr "Approuvé par"
 
+msgid "Approved by {approver}"
+msgstr ""
+
 msgid "Approved On"
 msgstr "Approuvé le"
 
@@ -29600,6 +29603,9 @@ msgstr "Sélectionné : {selectedSum} / restant après division : {0}"
 
 msgid "Self Managed"
 msgstr "Autogéré"
+
+msgid "Self-approved"
+msgstr ""
 
 #. placeholder {0}: percentFormatter.format(effectiveRate)
 msgid "Self-assessed rate today: <0>{0}</0>. Lines using this code are charged no tax."

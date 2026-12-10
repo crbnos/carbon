@@ -4885,6 +4885,9 @@ msgstr "अनुमोदित <0/> द्वारा <1/>"
 msgid "Approved By"
 msgstr "द्वारा अनुमोदित"
 
+msgid "Approved by {approver}"
+msgstr ""
+
 msgid "Approved On"
 msgstr "पर अनुमोदित"
 
@@ -29600,6 +29603,9 @@ msgstr "चयनित: {selectedSum} / विभाजन के बाद श
 
 msgid "Self Managed"
 msgstr "स्व प्रबंधित"
+
+msgid "Self-approved"
+msgstr ""
 
 #. placeholder {0}: percentFormatter.format(effectiveRate)
 msgid "Self-assessed rate today: <0>{0}</0>. Lines using this code are charged no tax."

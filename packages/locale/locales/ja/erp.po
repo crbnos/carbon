@@ -4885,6 +4885,9 @@ msgstr "承認済 <0/> 〜 <1/>"
 msgid "Approved By"
 msgstr "承認者"
 
+msgid "Approved by {approver}"
+msgstr ""
+
 msgid "Approved On"
 msgstr "承認日"
 
@@ -29600,6 +29603,9 @@ msgstr "選択済み: {selectedSum} / 分割後の残数: {0}"
 
 msgid "Self Managed"
 msgstr "自己管理"
+
+msgid "Self-approved"
+msgstr ""
 
 #. placeholder {0}: percentFormatter.format(effectiveRate)
 msgid "Self-assessed rate today: <0>{0}</0>. Lines using this code are charged no tax."

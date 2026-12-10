@@ -14721,6 +14721,12 @@ function methodCommitsQuery(
   return db
     .selectFrom("methodRevision as r")
     .leftJoin("user as u", "u.id", "r.createdBy")
+    .leftJoin("user as ap", "ap.id", "r.approvedBy")
+    .leftJoin("methodChangeRequest as cr", (join) =>
+      join
+        .onRef("cr.id", "=", "r.changeRequestId")
+        .onRef("cr.companyId", "=", "r.companyId")
+    )
     .select([
       "r.revision",
       "r.baseRevision",
@@ -14730,7 +14736,11 @@ function methodCommitsQuery(
       "u.fullName as createdByName",
       "r.createdAt",
       "r.fromSnapshotId",
-      "r.toSnapshotId"
+      "r.toSnapshotId",
+      "r.changeRequestId",
+      "cr.readableId as changeRequestReadableId",
+      "r.approvedBy",
+      "ap.fullName as approvedByName"
     ])
     .where(`r.${ROOT_COLUMN[type]}`, "=", revisionRootId)
     .where("r.companyId", "=", companyId);

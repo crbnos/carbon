@@ -4885,6 +4885,9 @@ msgstr "<1/>에 의해 <0/> 승인됨"
 msgid "Approved By"
 msgstr "승인자"
 
+msgid "Approved by {approver}"
+msgstr ""
+
 msgid "Approved On"
 msgstr "승인 날짜"
 
@@ -29600,6 +29603,9 @@ msgstr "선택됨: {selectedSum} / 분할 후 남은 수량: {0}"
 
 msgid "Self Managed"
 msgstr "자체 관리"
+
+msgid "Self-approved"
+msgstr ""
 
 #. placeholder {0}: percentFormatter.format(effectiveRate)
 msgid "Self-assessed rate today: <0>{0}</0>. Lines using this code are charged no tax."

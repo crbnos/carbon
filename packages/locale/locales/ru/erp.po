@@ -4885,6 +4885,9 @@ msgstr "Утверждено <0/> пользователем <1/>"
 msgid "Approved By"
 msgstr "Одобрено"
 
+msgid "Approved by {approver}"
+msgstr ""
+
 msgid "Approved On"
 msgstr "Утверждено"
 
@@ -29600,6 +29603,9 @@ msgstr "Выбрано: {selectedSum} / осталось после раздел
 
 msgid "Self Managed"
 msgstr "Самоуправляемый"
+
+msgid "Self-approved"
+msgstr ""
 
 #. placeholder {0}: percentFormatter.format(effectiveRate)
 msgid "Self-assessed rate today: <0>{0}</0>. Lines using this code are charged no tax."

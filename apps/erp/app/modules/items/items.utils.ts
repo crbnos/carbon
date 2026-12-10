@@ -475,6 +475,11 @@ export type MethodCommitEntry = {
   createdAt: string;
   fromSnapshotId: string | null;
   toSnapshotId: string | null;
+  /** The change request an approval merged; null for a direct save. */
+  changeRequestId: string | null;
+  changeRequestReadableId: string | null;
+  approvedBy: string | null;
+  approvedByName: string | null;
 };
 
 /** A user's unsaved draft of one method, and who else is editing it. */

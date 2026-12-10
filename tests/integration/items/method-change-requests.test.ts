@@ -323,6 +323,32 @@ test("a request approved into a Draft version writes one revision with the reque
   expect(await f.status(requestId)).toBe("Approved");
 });
 
+test("the history of an approved revision names its approver and its request", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+  await f.approve([requestId]);
+
+  const history = await items.getItemMethodCommits(f.employee(f.approver), {
+    makeMethodId: f.draft
+  });
+
+  const request = await getTestServiceRoleClient()
+    .from("methodChangeRequest")
+    .select("readableId")
+    .eq("id", requestId)
+    .single();
+  expect(history.data?.commits[0]).toMatchObject({
+    revision: f.head + 1,
+    createdBy: f.author,
+    approvedBy: f.approver,
+    changeRequestId: requestId,
+    changeRequestReadableId: request.data?.readableId
+  });
+});
+
 test("the Active version does not change when a request is approved", async ({
   as,
   company
