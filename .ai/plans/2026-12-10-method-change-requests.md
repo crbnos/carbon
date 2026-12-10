@@ -23,7 +23,7 @@
 - [x] Task 14: History: approved by, self-approved
 - [x] Task 15: Demo datasets and database checks
 - [x] Task 16: Docs, guides and the spec changelog
-- [ ] Task 17: E2E test and browser verification
+- [x] Task 17: E2E test and browser verification
 
 ## Dependencies
 

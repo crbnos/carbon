@@ -49,3 +49,18 @@ export async function deleteApprovalRule(
   await ui.press("Delete Rule");
   await ui.press("Delete", { saves: true });
 }
+
+/** Makes a change to the method of the item listed as `item` (its ID) wait
+ *  for `approver`, by the name the people picker lists them by. */
+export async function requireMethodChangeApproval(
+  { app, ui }: RecordContext,
+  { item, approver }: { item: string; approver: string }
+) {
+  await app.goto("/x/settings/approval-rules/new?type=methodChangeRequest");
+  const rule = ui.form("approvalRule");
+  // The approvers last: their list stays open over the fields below it.
+  await rule.choose("Item", item);
+  await rule.search("Who Can Approve", approver);
+  await ui.press(approver);
+  await ui.save(newRule, { enabled: true });
+}
