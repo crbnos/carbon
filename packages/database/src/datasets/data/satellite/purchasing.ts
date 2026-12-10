@@ -757,11 +757,22 @@ export const satellitePurchasing: PurchasingData = {
       lowerBoundAmount: 25000,
       escalationDays: 3
     },
-    { documentType: "supplier", lowerBoundAmount: 0 }
+    { documentType: "supplier", lowerBoundAmount: 0 },
+    { documentType: "methodChangeRequest", item: "ANT-PATCH-01" }
   ],
   approvalRequests: [
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
-    { supplier: "Ionix Thrusters", requestedOffset: -4 }
+    { supplier: "Ionix Thrusters", requestedOffset: -4 },
+    {
+      methodChange: {
+        item: "ANT-PATCH-01",
+        operation: 2,
+        description: "RF performance and return-loss test",
+        message:
+          "Add return loss to the RF test: the last two lots passed gain but drifted on match."
+      },
+      requestedOffset: -2
+    }
   ],
   supplierBankAccounts: [
     {

@@ -738,11 +738,22 @@ export const motorPurchasing: PurchasingData = {
       lowerBoundAmount: 25000,
       escalationDays: 3
     },
-    { documentType: "supplier", lowerBoundAmount: 0 }
+    { documentType: "supplier", lowerBoundAmount: 0 },
+    { documentType: "methodChangeRequest", item: "SHF-9000" }
   ],
   approvalRequests: [
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
-    { supplier: "Amperon Winding Works", requestedOffset: -4 }
+    { supplier: "Amperon Winding Works", requestedOffset: -4 },
+    {
+      methodChange: {
+        item: "SHF-9000",
+        operation: 1,
+        description: "Turn and grind shaft journals, keyway and chamfers",
+        message:
+          "Grind the journal chamfers at turning so the bearings press on without scoring."
+      },
+      requestedOffset: -2
+    }
   ],
   supplierBankAccounts: [
     {

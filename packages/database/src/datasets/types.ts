@@ -1395,20 +1395,48 @@ export type PurchaseReturnSpec = {
 };
 
 /** Approvers are the company's Admin employee-type group plus the applying user as default approver. */
-export type ApprovalRuleSpec = {
-  documentType: "purchaseOrder" | "supplier";
-  /** A supplier rule is amount-less, so 0. */
-  lowerBoundAmount: number;
-  escalationDays?: number;
+export type ApprovalRuleSpec =
+  | {
+      documentType: "purchaseOrder" | "supplier";
+      /** A supplier rule is amount-less, so 0. */
+      lowerBoundAmount: number;
+      escalationDays?: number;
+    }
+  | {
+      /**
+       * Covers one made part. No dataset seeds the item-less fallback: it
+       * would turn every method save in the demo into a request.
+       */
+      documentType: "methodChangeRequest";
+      /** ctx.refs.items key of a made part. */
+      item: string;
+      escalationDays?: number;
+    };
+
+/**
+ * An Open method change request on a made part's make method, as "Submit for
+ * approval" in the method editor leaves it: one update to an operation's
+ * description, made on the method's head revision.
+ */
+export type MethodChangeRequestSpec = {
+  /** ctx.refs.items key of a made part a methodChangeRequest rule covers. */
+  item: string;
+  /** The `order` of a bop operation of the part's method. */
+  operation: number;
+  /** The operation's new description. */
+  description: string;
+  message: string;
 };
 
 /**
- * A Pending `approvalRequest`, as PO finalize / supplier "Request approval"
- * write it. A PO request's amount is the order total (purchaseOrders view).
+ * A Pending `approvalRequest`, as PO finalize / supplier "Request approval" /
+ * a method change submit write it. A PO request's amount is the order total
+ * (purchaseOrders view).
  */
 export type ApprovalRequestSpec = { requestedOffset: DayOffset } & (
   | { purchaseOrder: string /** a direct PO's ref, status "Needs Approval" */ }
   | { supplier: string /** status "Pending" */ }
+  | { methodChange: MethodChangeRequestSpec }
 );
 
 export type PurchasingData = {

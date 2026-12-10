@@ -68,6 +68,7 @@ import type {
   JournalEntrySpec,
   JournalLineSpec,
   MakeMethodSpec,
+  MethodChangeRequestSpec,
   ProjectElementLinkSpec,
   ProjectPegSpec,
   ProjectSpec,
@@ -284,9 +285,7 @@ export const COVERAGE = {
       purchaseOrderForceDelete:
         "the seed does not create purchase order force delete requests",
       documentForceDelete:
-        "the seed does not create document force delete requests",
-      methodChangeRequest:
-        "the seed does not create method change approval requests"
+        "the seed does not create document force delete requests"
     }),
     missing: (type) => `purchasing.approvalRequests: no ${type} request`
   },
@@ -3773,12 +3772,13 @@ export function commercial(ctx: ValidationCtx): void {
     fail("purchasing.supplierBankAccounts: must not be empty");
   }
 
-  const poFloors = p.approvalRules
-    .filter((rule) => rule.documentType === "purchaseOrder")
-    .map((rule) => rule.lowerBoundAmount);
-  const supplierRules = p.approvalRules.filter(
-    (rule) => rule.documentType === "supplier"
+  const poFloors = p.approvalRules.flatMap((rule) =>
+    rule.documentType === "purchaseOrder" ? [rule.lowerBoundAmount] : []
   );
+  const supplierFloors = p.approvalRules.flatMap((rule) =>
+    rule.documentType === "supplier" ? [rule.lowerBoundAmount] : []
+  );
+  const methodRuleItems = new Set<string>();
   if (poFloors.length < 2) {
     fail(
       "purchasing.approvalRules: need ≥ 2 purchaseOrder tiers — the rules screen shows a ladder"
@@ -3788,10 +3788,25 @@ export function commercial(ctx: ValidationCtx): void {
     fail("purchasing.approvalRules: two purchaseOrder tiers share a floor");
   }
   // Supplier requests carry no amount, so only a 0-floor rule ever matches them.
-  if (!supplierRules.some((rule) => rule.lowerBoundAmount === 0)) {
+  if (!supplierFloors.includes(0)) {
     fail("purchasing.approvalRules: no supplier rule with lowerBoundAmount 0");
   }
   for (const rule of p.approvalRules) {
+    if (rule.documentType === "methodChangeRequest") {
+      // One rule per item: approvalRule_methodChange_item_key.
+      if (methodRuleItems.has(rule.item)) {
+        fail(
+          `purchasing.approvalRules: two methodChangeRequest rules cover "${rule.item}"`
+        );
+      }
+      methodRuleItems.add(rule.item);
+      if (!dataset.items.methods.some((m) => m.readableId === rule.item)) {
+        fail(
+          `purchasing.approvalRules: "${rule.item}" is not a made part with a method`
+        );
+      }
+      continue;
+    }
     if (rule.lowerBoundAmount < 0) {
       fail(`purchasing.approvalRules: negative floor ${rule.lowerBoundAmount}`);
     }
@@ -3855,6 +3870,14 @@ export function commercial(ctx: ValidationCtx): void {
           `${where}: order total ${po.total} is below the lowest approval tier ${lowestPoFloor}, so finalize would not have asked for approval`
         );
       }
+    } else if ("methodChange" in request) {
+      requestTypes.add("methodChangeRequest");
+      methodChangeRequest(
+        ctx,
+        request.methodChange,
+        methodRuleItems,
+        requested
+      );
     } else {
       requestTypes.add("supplier");
       const where = `purchasing.approvalRequests "${request.supplier}"`;
@@ -3878,6 +3901,42 @@ export function commercial(ctx: ValidationCtx): void {
     }
   }
   checkCoverage(fail, { approvalRequestType: requestTypes });
+}
+
+// The request must open where the submit operation would: on a Draft make
+// method a rule covers, at an operation that exists, with a real change.
+function methodChangeRequest(
+  ctx: ValidationCtx,
+  spec: MethodChangeRequestSpec,
+  ruleItems: Set<string>,
+  requested: Set<string>
+): void {
+  const { dataset, fail } = ctx;
+  const where = `purchasing.approvalRequests methodChange "${spec.item}"`;
+  if (!ruleItems.has(spec.item)) {
+    fail(`${where}: no methodChangeRequest rule covers the item`);
+  }
+  // The tier numbers the request <item>-CR-1.
+  if (requested.has(`mcr:${spec.item}`)) {
+    fail(`${where}: one request per item`);
+  }
+  requested.add(`mcr:${spec.item}`);
+  if (spec.message.trim() === "") fail(`${where}: message is empty`);
+  // A change notice versions or releases its items' methods; the request
+  // must stay on a Draft its approver can merge into.
+  const noticed = dataset.changeOrders.changeOrders.some((co) =>
+    co.affectedItems.some((affected) => affected.item === spec.item)
+  );
+  if (noticed) fail(`${where}: the item is a change notice's affected item`);
+  const method = dataset.items.methods.find((m) => m.readableId === spec.item);
+  const operation = method?.bop.filter((op) => op.order === spec.operation);
+  if (!method) {
+    fail(`${where}: the item has no make method`);
+  } else if (operation?.length !== 1) {
+    fail(`${where}: no single bop operation with order ${spec.operation}`);
+  } else if (operation[0]?.description === spec.description) {
+    fail(`${where}: the description is unchanged`);
+  }
 }
 
 export function returnOrders(ctx: ValidationCtx): void {
