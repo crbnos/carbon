@@ -15,6 +15,7 @@ import {
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useProcesses } from "~/components/Form/Process";
+import { partFieldsOf } from "../../items.utils";
 import {
   ItemResults,
   PART_TYPES,
@@ -136,11 +137,10 @@ function ItemPick({
             entity: "material",
             parent: target.parent,
             fields: {
-              itemId: item.id,
-              itemType: item.type,
+              unitOfMeasureCode: "EA",
+              ...partFieldsOf(item, state.root.type),
               methodType: "Pull from Inventory",
-              quantity: 1,
-              unitOfMeasureCode: item.unitOfMeasureCode ?? "EA"
+              quantity: 1
             }
           });
     if (key) onAdded(key);

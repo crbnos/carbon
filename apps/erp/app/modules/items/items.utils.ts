@@ -904,6 +904,32 @@ export function canWriteField(
   );
 }
 
+/**
+ * The fields a part line takes from the item picked for it: its type, unit
+ * and, where the line has a description of its own (quote and job lines), its
+ * name. Adding a part and changing a part's item both use it.
+ */
+export function partFieldsOf(
+  item: {
+    id: string;
+    name: string;
+    type: string;
+    unitOfMeasureCode: string | null;
+  },
+  rootType: MethodRootType
+) {
+  return {
+    itemId: item.id,
+    itemType: item.type,
+    ...(item.unitOfMeasureCode && {
+      unitOfMeasureCode: item.unitOfMeasureCode
+    }),
+    ...(canWriteField(rootType, "material", "description") && {
+      description: item.name
+    })
+  };
+}
+
 const toolStepKey = (toolId: string, stepId: string) => `${toolId}|${stepId}`;
 /** A step link's quantity: absent or null is the line's whole quantity. */
 const linkQuantity = (value: unknown) =>

@@ -31,7 +31,7 @@ import {
   operationTypes
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { canWriteField, type MethodLabels } from "../../items.utils";
+import { type MethodLabels, partFieldsOf } from "../../items.utils";
 import {
   Field,
   options,
@@ -390,9 +390,7 @@ export function PreviewCard({
 export function PartFields() {
   const { t } = useLingui();
   const { row, set, reload, isDisabled } = useRowForm();
-  const describesParts = useMethodEditor((s) =>
-    canWriteField(s.root.type, "material", "description")
-  );
+  const rootType = useMethodEditor((s) => s.root.type);
   return (
     <Section title={t`Part`}>
       <Field name="itemId" label={t`Item`} className="@md:col-span-2">
@@ -403,14 +401,7 @@ export function PartFields() {
           isDisabled={isDisabled}
           onPick={(item) => {
             // A new item brings its type, name and unit, in one undoable change.
-            set({
-              itemId: item.id,
-              itemType: item.type,
-              ...(item.unitOfMeasureCode && {
-                unitOfMeasureCode: item.unitOfMeasureCode
-              }),
-              ...(describesParts && { description: item.name })
-            });
+            set(partFieldsOf(item, rootType));
             reload();
           }}
         />

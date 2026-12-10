@@ -11,6 +11,7 @@ import {
   type MethodRecorded,
   mergeMethodUpgrade,
   methodConflictValues,
+  partFieldsOf,
   planMethodChange,
   selectableUnitsOfMeasure
 } from "./items.utils";
@@ -102,6 +103,35 @@ function plan(changes: MethodChange[], doc = methodDoc()) {
     newId: (prefix) => `${prefix}_${++n}`
   });
 }
+
+describe("partFieldsOf", () => {
+  const item = {
+    id: "item_1",
+    name: "Hex bolt M6",
+    type: "Part",
+    unitOfMeasureCode: "EA"
+  };
+
+  // Job and quote lines require a description; a part's own method has none.
+  it.each(["job", "quote"] as const)(
+    "a %s line takes the item's name as its description",
+    (rootType) => {
+      expect(partFieldsOf(item, rootType)).toEqual({
+        itemId: "item_1",
+        itemType: "Part",
+        unitOfMeasureCode: "EA",
+        description: "Hex bolt M6"
+      });
+    }
+  );
+
+  it("an item's method line takes no description, and keeps its unit when the item has none", () => {
+    expect(partFieldsOf({ ...item, unitOfMeasureCode: null }, "make")).toEqual({
+      itemId: "item_1",
+      itemType: "Part"
+    });
+  });
+});
 
 describe("planMethodChange", () => {
   // Only quote and job part lines keep a description: an item method's has no such column.
