@@ -37,6 +37,8 @@ export const path = {
         generatePath(
           `${api}/issue-inventory-bins?itemId=${itemId}&operationId=${operationId}`
         ),
+      helpCallMine: `${api}/help-call/mine`,
+      helpCallReasons: `${api}/help-call/reasons`,
       loginVerifyCode: `${api}/login/verify-code`,
       materialRequestCatalog: (search: string) =>
         `${api}/material-request/catalog?${new URLSearchParams({ search })}`,
@@ -238,6 +240,14 @@ export const path = {
     jobMakeMethodDetail: (jobId: string, makeMethodId: string) =>
       `${getAppUrl()}${x}/job/${jobId}/make/${makeMethodId}`,
     jobs: `${x}/jobs`,
+    helpCallAcknowledge: (helpCallId: string) =>
+      generatePath(`${x}/help-call/${helpCallId}/acknowledge`),
+    helpCallCancel: (helpCallId: string) =>
+      generatePath(`${x}/help-call/${helpCallId}/cancel`),
+    helpCallNew: `${x}/help-call/new`,
+    helpCallResolve: (helpCallId: string) =>
+      generatePath(`${x}/help-call/${helpCallId}/resolve`),
+    helpCalls: `${x}/help-calls`,
     lineFeed: `${x}/line-feed`,
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),

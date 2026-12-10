@@ -14,11 +14,14 @@ import {
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import {
+  HELP_CALL_NOT_NOTIFIED,
+  notifyHelpCallCreated
+} from "@carbon/lib/help-call";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import { NotificationEvent } from "@carbon/notifications";
 import { runLocationSchedule } from "@carbon/planning";
 import { chunkArray } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
@@ -11190,27 +11193,15 @@ export const createHelpCall = defineServiceFn({
     if (!created.data) return ctx.error("rule", created.error);
 
     const { id, notifyGroupIds } = created.data;
-    if (notifyGroupIds.length > 0) {
-      try {
-        // The event id makes a retried tap notify once.
-        await trigger(
-          "notify",
-          {
-            event: NotificationEvent.HelpCallCreated,
-            companyId: ctx.company.id,
-            documentId: id,
-            recipient: { type: "group", groupIds: notifyGroupIds },
-            from: ctx.auditUserId
-          },
-          { id: `help-call-created:${id}` }
-        );
-      } catch (error) {
-        return ctx.error(
-          "internal",
-          "The help call is saved, but nobody was told. Try again.",
-          error
-        );
-      }
+    try {
+      await notifyHelpCallCreated({
+        companyId: ctx.company.id,
+        helpCallId: id,
+        notifyGroupIds,
+        from: ctx.auditUserId
+      });
+    } catch (error) {
+      return ctx.error("internal", HELP_CALL_NOT_NOTIFIED, error);
     }
     return { helpCallId: id, created: created.data.created };
   }

@@ -495,6 +495,13 @@ export const scrapPartsValidator = z.object({
   idempotencyKey: z.string().min(1)
 });
 
+export const helpCallValidator = z.object({
+  reasonId: z.string().min(1),
+  jobOperationId: zfd.text(z.string().optional()),
+  workCenterId: zfd.text(z.string().optional()),
+  note: zfd.text(z.string().trim().max(500).optional())
+});
+
 export const materialRequestValidator = z
   .object({
     jobOperationId: z.string().min(1),
