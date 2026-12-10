@@ -1660,7 +1660,7 @@ export const methodDraftValidator = z.object({
 });
 
 // -----------------------------------------------------------------------------
-// Method change requests (.ai/specs/2026-12-10-method-change-requests.md)
+// Method change requests (.ai/specs/implemented/2026-12-10-method-change-requests.md)
 // -----------------------------------------------------------------------------
 
 /** A request covers an item's make method or a job's method; quote methods take no rule. */

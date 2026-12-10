@@ -1,6 +1,7 @@
 # Method change requests: propose, approve, merge
 
-> Status: in-progress
+> Status: implemented
+> Plan: `.ai/plans/2026-12-10-method-change-requests.md`
 > Author: Claude (with Dane Albaugh)
 > Date: 2026-12-10
 > Research: `.ai/research/method-change-approvals.md`
@@ -46,7 +47,7 @@ stateDiagram-v2
 
 1. An author opens the method editor of an item or a job. The editor accepts edits if an approver rule covers the method, even on an Active version.
 2. The author clicks **Submit for approval**. The server stores a `methodChangeRequest` with the changes, the `baseValues` and the method the author edited. It opens an `approvalRequest` and notifies the approvers.
-3. An approver opens the request. It shows the shop-floor view with the changed steps, text and slides marked, and a before/after toggle. The **Changes** tab shows the field table, with a tick box on each row.
+3. An approver opens the request. It shows the field table, with a tick box on each row. A **Preview on the shop floor** button opens the shop-floor view, with the changed operations marked.
 4. For an item method, the approver picks the target version: an existing Draft version, or **New version**. A job method has one target, the job.
 5. The approver approves all rows, approves the ticked rows, or rejects with a note.
 6. The server merges the approved rows into the target as one revision. The revision names the request and the approver.
@@ -106,15 +107,15 @@ The rows the approver did not tick stay on the request. The request goes to `Ret
 | Partial approval | By row, with the rows they depend on added by the server. | User choice. Selecting single fields inside a row is out of scope. |
 | Methods covered | Item methods and job methods. Quote methods are not covered. | User choice. A job takes the rule of the job's item. |
 | Release of a version | Activating a version does not touch open requests; they still wait for a target. | Follows from the approver picking the target. |
-| Review view | The shop-floor view first, with marks; the field table second. | User choice. Instruction changes are easier to judge on the operator's view. |
+| Review view | The field table, with a button that opens the shop-floor view, read only, with marks. | The user chose the shop-floor view first. The preview is a modal, so the build opens it from a button (see Changelog). |
 | Licensing | Commercial, behind `APPROVAL_RULES`. Without the entitlement, no rule matches. | User choice. Same as other approvals. |
 | Conflict check | Per field, against the request's `baseValues`, by lineage. | Works across versions. It needs no revision history of the target. |
 | Idempotency | The server keys the approval commit `approval:{requestId}:{approvalRequestId}`. | A retry never commits twice. A caller key cannot use this prefix (see Risks). |
 | Multi-tenancy (heuristic 1) | `methodChangeRequest` has `companyId`, PK `("id", "companyId")`, `id('mcr')`. | Repo convention. |
-| Service shape (heuristic 2) | Operations in `items.server.ts` and `production.server.ts`; building blocks in `items.service.ts`. The approval body is a posting run through `run`. | Same as the method commit operations. |
+| Service shape (heuristic 2) | Operations in `items.server.ts`, for item and job methods; building blocks in `items.service.ts`. | Same as the method commit operations, which take a `root`. |
 | RLS (heuristic 3) | `methodChangeRequest` is `serviceOnly()` in the authz manifest. | Same as `approvalRequest`. Every read goes through a service function. |
-| Permissions (heuristic 4) | Submit: `itemRule("View")`, or `production.jobs` View. Approve: `canApproveRequest`, checked in the service. | The approver rule is the gate, not the page level. |
-| Forms (heuristic 5) | The submit and decide forms use `ValidatedForm` and validators in `items.models.ts`. | Repo convention. |
+| Permissions (heuristic 4) | Submit: `methodRootRule("View", root.type)`, checked in `run`. Approve: `canApproveRequest`, checked in the service. | The approver rule is the gate, not the page level. |
+| Forms (heuristic 5) | The editor posts JSON to `api+/methods+` routes, which parse it with the validators in `items.models.ts`. | The method editor already saves this way. A request carries a change list, not form fields. |
 | Module layout (heuristic 6) | No new module. Items owns the request; production adds the job operations. | A request is a method change. |
 | Contracts (heuristic 7) | New operations and a new enum value. `commitItemMethod` and `commitJobMethod` refuse a direct save when a rule covers the method. | This changes a published operation. Callers get `approval_required` and use the submit operation. |
 
@@ -133,9 +134,9 @@ erDiagram
 -- Rule scope: null means every item.
 ALTER TABLE "approvalRule" ADD COLUMN "itemId" TEXT;
 ALTER TABLE "approvalRule" ADD CONSTRAINT "approvalRule_itemId_fkey"
-  FOREIGN KEY ("itemId", "companyId") REFERENCES "item"("id", "companyId") ON DELETE CASCADE;
+  FOREIGN KEY ("itemId") REFERENCES "item"("id") ON DELETE CASCADE;
 CREATE UNIQUE INDEX "approvalRule_methodChange_item_key"
-  ON "approvalRule" ("companyId", "documentType", COALESCE("itemId", ''))
+  ON "approvalRule" ("companyId", COALESCE("itemId", ''))
   WHERE "documentType" = 'methodChangeRequest';
 
 ALTER TYPE "approvalDocumentType" ADD VALUE 'methodChangeRequest';
@@ -147,43 +148,52 @@ CREATE TYPE "methodChangeRequestStatus" AS ENUM
 CREATE TABLE "methodChangeRequest" (
   "id" TEXT NOT NULL DEFAULT id('mcr'),
   "companyId" TEXT NOT NULL,
-  "readableId" TEXT NOT NULL,             -- '<item readableId>-CR-<n>', set by the service
+  "readableId" TEXT NOT NULL DEFAULT '',  -- '<item readableId>-CR-<n>', set by the service
   "itemId" TEXT NOT NULL,                 -- the rule is matched on this item
   "makeMethodId" TEXT,                    -- the version the author edited
   "jobMakeMethodId" TEXT,                 -- or the job method
-  "baseRevision" INTEGER NOT NULL,
-  "changes" JSONB NOT NULL,               -- { changes, baseValues }, as methodDraft
-  "message" TEXT NOT NULL,
+  "baseRevision" INTEGER NOT NULL DEFAULT 0,
+  "changes" JSONB NOT NULL DEFAULT '{"changes": [], "baseValues": {}}',
+  "message" TEXT NOT NULL DEFAULT '',
   "status" "methodChangeRequestStatus" NOT NULL DEFAULT 'Open',
   "conflicts" JSONB,                      -- set when an approval returns it
   "submittedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-  "decidedBy" TEXT REFERENCES "user"("id"),
+  "decidedBy" TEXT,
   "decidedAt" TIMESTAMP WITH TIME ZONE,
   "decisionNotes" TEXT,
-  "createdBy" TEXT NOT NULL REFERENCES "user"("id"),
+  "createdBy" TEXT NOT NULL,
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-  "updatedBy" TEXT REFERENCES "user"("id"),
+  "updatedBy" TEXT,
   "updatedAt" TIMESTAMP WITH TIME ZONE,
   CONSTRAINT "methodChangeRequest_pkey" PRIMARY KEY ("id", "companyId"),
-  CONSTRAINT "methodChangeRequest_one_root" CHECK (num_nonnulls("makeMethodId", "jobMakeMethodId") = 1),
-  CONSTRAINT "methodChangeRequest_item_fkey" FOREIGN KEY ("itemId", "companyId") REFERENCES "item"("id", "companyId") ON DELETE CASCADE,
-  CONSTRAINT "methodChangeRequest_makeMethod_fkey" FOREIGN KEY ("makeMethodId", "companyId") REFERENCES "makeMethod"("id", "companyId") ON DELETE SET NULL ("makeMethodId"),
-  CONSTRAINT "methodChangeRequest_jobMakeMethod_fkey" FOREIGN KEY ("jobMakeMethodId", "companyId") REFERENCES "jobMakeMethod"("id", "companyId") ON DELETE CASCADE,
-  CONSTRAINT "methodChangeRequest_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "company"("id") ON DELETE CASCADE
+  -- <= 1, not = 1: deleting the edited Draft version sets makeMethodId to null.
+  CONSTRAINT "methodChangeRequest_one_root" CHECK (num_nonnulls("makeMethodId", "jobMakeMethodId") <= 1),
+  CONSTRAINT "methodChangeRequest_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "company"("id") ON DELETE CASCADE,
+  -- item, makeMethod and jobMakeMethod have a primary key on "id" alone.
+  CONSTRAINT "methodChangeRequest_item_fkey" FOREIGN KEY ("itemId") REFERENCES "item"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodChangeRequest_makeMethod_fkey" FOREIGN KEY ("makeMethodId") REFERENCES "makeMethod"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodChangeRequest_jobMakeMethod_fkey" FOREIGN KEY ("jobMakeMethodId") REFERENCES "jobMakeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodChangeRequest_decidedBy_fkey" FOREIGN KEY ("decidedBy") REFERENCES "user"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodChangeRequest_createdBy_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "methodChangeRequest_updatedBy_fkey" FOREIGN KEY ("updatedBy") REFERENCES "user"("id") ON DELETE SET NULL
 );
 -- The queue of an item, oldest first.
 CREATE INDEX "methodChangeRequest_item_queue_idx"
   ON "methodChangeRequest" ("companyId", "itemId", "status", "submittedAt");
-CREATE INDEX "methodChangeRequest_jobMakeMethodId_idx"
-  ON "methodChangeRequest" ("jobMakeMethodId", "companyId");
+CREATE UNIQUE INDEX "methodChangeRequest_readableId_key"
+  ON "methodChangeRequest" ("companyId", "readableId");
+-- Plus partial indexes on makeMethodId, jobMakeMethodId, createdBy and decidedBy.
 
 -- A revision names the request it came from, and who approved it.
 ALTER TABLE "methodRevision" ADD COLUMN "changeRequestId" TEXT;
-ALTER TABLE "methodRevision" ADD COLUMN "approvedBy" TEXT REFERENCES "user"("id");
+ALTER TABLE "methodRevision" ADD COLUMN "approvedBy" TEXT;
 ALTER TABLE "methodRevision" ADD CONSTRAINT "methodRevision_changeRequest_fkey"
   FOREIGN KEY ("changeRequestId", "companyId") REFERENCES "methodChangeRequest"("id", "companyId") ON DELETE SET NULL ("changeRequestId");
-CREATE INDEX "methodRevision_changeRequestId_idx" ON "methodRevision" ("changeRequestId", "companyId");
+ALTER TABLE "methodRevision" ADD CONSTRAINT "methodRevision_approvedBy_fkey"
+  FOREIGN KEY ("approvedBy") REFERENCES "user"("id") ON DELETE SET NULL;
 ```
+
+The migration is `20261210200840_method-change-requests.sql`. It also adds the `methodChangeRequest` branch to the `approvalRequests` view.
 
 Notes:
 
@@ -195,8 +205,7 @@ Notes:
 
 | Operation | File | Does |
 | --- | --- | --- |
-| `submitItemMethodChange` | `items.server.ts` | Stores a request from the author's changes. It opens the `approvalRequest` and notifies the approvers. Refuses when no rule covers the item. |
-| `submitJobMethodChange` | `production.server.ts` | The same for a job method. |
+| `submitMethodChange` | `items.server.ts` | Stores a request from the author's changes to a `make` or `job` root. It opens the `approvalRequest` and notifies the approvers. It refuses when no rule covers the item. With `approve`, an approver's change merges at once. |
 | `approveMethodChanges` | `items.server.ts` | Approves 1 to 100 requests of one item, oldest first, into one target. Takes `{ requestIds, rows?, target }`. `rows` is for one request only. |
 | `rejectMethodChange` | `items.server.ts` | Rejects one request, with a note. |
 | `withdrawMethodChange` | `items.server.ts` | The author withdraws an `Open` or `Returned` request. |
@@ -207,7 +216,7 @@ Notes:
 
 Changes to existing code:
 
-- `commitItemMethod` and `commitJobMethod` refuse with `approval_required` when a rule covers the method. The approver's one-step save calls `approveMethodChanges` with a new request.
+- `commitItemMethod` and `commitJobMethod` refuse with `approval_required` when a rule covers the method. The approver's one-step save calls `submitMethodChange` with `approve`, which stores the request and merges it in one transaction.
 - `commitMethodChange` takes an optional `{ changeRequestId, approvedBy }` and writes them on the revision.
 - `methodNotEditable` lets a request read an Active version. Commits into an Active version stay refused.
 - `approveRequest` and `rejectRequest` (`packages/ee/src/approvals/service.ts`) get a `methodChangeRequest` branch that only decides the `approvalRequest`. The merge runs in `approveMethodChanges`, which calls `decideApprovalRequest` in its transaction.
@@ -222,18 +231,19 @@ Changes to existing code:
 | Sibling file | Copied as |
 | --- | --- |
 | `packages/database/supabase/migrations/20261021002000_projects-baselines.sql` (`projectChangeRequest`) | The `methodChangeRequest` table shape: `readableId`, `decidedBy`, `decidedAt`, `decisionNotes`, `submittedAt` |
-| `apps/erp/app/routes/x+/project+/$projectId.change-requests.$crId.tsx` | `apps/erp/app/routes/x+/method+/$rootType.$rootId.requests.$requestId.tsx` |
-| `apps/erp/app/routes/x+/project+/$projectId.change-requests.$crId.status.tsx` | `apps/erp/app/routes/x+/method+/$rootType.$rootId.requests.$requestId.decide.tsx` |
+| `apps/erp/app/routes/x+/project+/$projectId.change-requests.$crId.tsx` | `apps/erp/app/routes/api+/methods+/requests.$requestId.ts` (read) and `$rootType.$rootId.requests.ts` (queue and submit) |
+| `apps/erp/app/routes/x+/project+/$projectId.change-requests.$crId.status.tsx` | `apps/erp/app/routes/api+/methods+/requests.$requestId.$action.ts` (reject, withdraw, resubmit) and `requests.approve.ts` |
 | `modules/projects/ui/ChangeRequests/ChangeRequestsTable.tsx` | `modules/items/ui/MethodEditor/ChangeRequestsSheet.tsx` (the queue) |
 | `modules/projects/ui/ChangeRequests/ChangeRequestReview.tsx` | `modules/items/ui/MethodEditor/ChangeRequestReview.tsx` |
 | `modules/projects/ui/ChangeRequests/ChangeRequestStatus.tsx` | `modules/items/ui/MethodEditor/ChangeRequestStatus.tsx` |
-| `apps/erp/app/components/Modals/ApprovalDecision/ApprovalDecision.tsx` | Reused as it is for reject |
+| `apps/erp/app/components/Modals/ApprovalDecision/ApprovalDecision.tsx` | Not reused. The review has its own reject dialog, with a required note. |
 
 Deviations from the sibling:
 
 1. A project change request has a `Draft` status. A method change request does not: the author's `methodDraft` is the draft.
 2. The queue is a sheet inside the method workspace, not a table page. The work is on the method.
 3. The review adds a target version picker and per-row tick boxes.
+4. The routes are JSON `api+` routes. The workspace route (`x+/method+/$rootType.$rootId.tsx`) hosts the sheet and the review.
 
 ## UI Changes
 
@@ -244,7 +254,7 @@ Archetype: the document workspace (the method workspace this branch built), with
    - **Submit for approval** for a non-approver.
    - **Review and save** for an approver, as today. The review sheet adds the target version picker for an item method.
 3. **Queue sheet.** One row per request, oldest first: readable id, author, message, status, change count, age. Tick boxes, then **Approve selected** and **Approve all**. A target version picker sits above the buttons.
-4. **Request review.** It opens from a queue row. The **Preview** tab shows the shop-floor view (`ShopFloorPreview`), with changed steps, text and slides marked. A before/after toggle sits on it. The **Changes** tab shows the review table (`reviewGroups`), with a tick box per row. Its buttons are **Approve**, **Approve ticked rows** and **Reject**.
+4. **Request review.** It opens from a queue row. It shows the review table (`reviewGroups`), with a tick box per row. A **Preview on the shop floor** button opens the shop-floor view (`ShopFloorPreview`), read only, with the changed operations marked. Its buttons are **Approve**, **Approve ticked rows** and **Reject**.
 5. **Author view.** A `Returned` request shows its conflicts in the existing base/theirs/yours cards. The author edits and resubmits, or withdraws.
 6. **Settings → Approval rules.** The rule form shows an **Item** field when the document type is **Method change**. An empty field makes the fallback rule.
 7. **History.** A revision from a request shows "Approved by {name}" and links the request. A self-approved revision shows "Self-approved".
@@ -255,20 +265,22 @@ Copy: "Submit for approval", "Approve selected", "Approve all", "Approve ticked 
 
 ## Acceptance Criteria
 
-- [ ] With a rule on item PN-1001 (approver Jane), a user with View on parts edits the Active method of PN-1001 and submits. Jane gets a notification. The request shows `Open` in the queue.
-- [ ] Jane approves it into the item's Draft version 4. Version 4 has one new revision, with `changeRequestId` set and `approvedBy` Jane. The Active version did not change.
+A ticked criterion has a test in `tests/integration/items/method-change-requests.test.ts` or `tests/e2e/items/method-change-requests.e2e.ts`. An open box has no test yet. The notification in the first criterion has no test.
+
+- [x] With a rule on item PN-1001 (approver Jane), a user with View on parts edits the Active method of PN-1001 and submits. Jane gets a notification. The request shows `Open` in the queue.
+- [x] Jane approves it into the item's Draft version 4. Version 4 has one new revision, with `changeRequestId` set and `approvedBy` Jane. The Active version did not change.
 - [ ] Jane approves it into **New version**. The server creates version 5 as a Draft copy of the Active version, and the change is in version 5.
-- [ ] Two open requests edit different fields of one step. **Approve all** gives 2 revisions, oldest first. Both requests are `Approved`.
-- [ ] Two open requests edit the same field. **Approve all** approves the first and returns the second, with a conflict that shows base, theirs and yours.
-- [ ] A request adds an operation with 2 steps. The approver ticks one step only. The revision holds the new operation and that step. The request is `Returned` with the other step.
-- [ ] Jane edits PN-1001 herself and clicks Save. One revision is written, marked self-approved, with no `Open` request left.
-- [ ] Raj, an approver of the fallback rule only, cannot approve a request on PN-1001 (it has its own rule). The server refuses, whatever the UI shows.
-- [ ] An item with no rule and no fallback rule saves as today. `commitItemMethod` succeeds.
-- [ ] With a rule in place, `commitItemMethod` through MCP refuses with `approval_required`.
-- [ ] A job of PN-1001 takes PN-1001's rule. A supervisor's change to the job method waits for approval.
+- [x] Two open requests edit different fields of one step. **Approve all** gives 2 revisions, oldest first. Both requests are `Approved`.
+- [x] Two open requests edit the same field. **Approve all** approves the first and returns the second, with a conflict that shows base, theirs and yours.
+- [x] A request adds an operation with 2 steps. The approver ticks one step only. The revision holds the new operation and that step. The request is `Returned` with the other step.
+- [x] Jane edits PN-1001 herself and clicks Save. One revision is written, marked self-approved, with no `Open` request left.
+- [x] Raj, an approver of the fallback rule only, cannot approve a request on PN-1001 (it has its own rule). The server refuses, whatever the UI shows.
+- [x] An item with no rule and no fallback rule saves as today. `commitItemMethod` succeeds.
+- [x] With a rule in place, `commitItemMethod` through MCP refuses with `approval_required`.
+- [x] A job of PN-1001 takes PN-1001's rule. A supervisor's change to the job method waits for approval.
 - [ ] Without the `APPROVAL_RULES` entitlement, no rule matches and every save is direct.
-- [ ] A retry of the same approval commits once (same idempotency key).
-- [ ] Two approvers approve the same request at the same time. One commit happens; the other caller gets "already decided".
+- [x] A retry of the same approval commits once (same idempotency key).
+- [x] Two approvers approve the same request at the same time. One commit happens; the other caller gets "already decided".
 - [ ] Activating version 4 leaves open requests `Open`.
 
 ## Risks
@@ -319,3 +331,17 @@ Copy: "Submit for approval", "Approve selected", "Approve all", "Approve ticked 
 | A move to the same state | `lockMethodChangeRequest` refuses a move to the state the request is in. | Without it, a second approval of an Approved request and a resubmit of an Open one passed the machine check. |
 | Review store | The request review and the author's `?edit=` session use an editor store that never saves a draft (`persist: false`). | A review must not overwrite the user's own draft of the same method. |
 | Shop floor preview | The review opens the preview from a button, read only, with the changed operations marked. It is not a tab. | The preview is a modal. A read-only view stops an approver from editing a request. |
+- 2026-12-10: Implemented, and moved to `implemented/`. The build differs from the first draft in these points. The sections above now show the build.
+
+| Topic | Built | Reason |
+| --- | --- | --- |
+| Foreign keys | Single-column keys to `item`, `makeMethod` and `jobMakeMethod`. | Those tables have a primary key on `id` alone. |
+| One root | `CHECK (num_nonnulls(...) <= 1)`, not `= 1`. | Deleting the edited Draft version sets `makeMethodId` to null. |
+| Routes | JSON routes under `api+/methods+`, called with `useMutation`. | The editor already saves through these routes. |
+| Proposal preview | `previewMethodCommit` takes `proposal`. It plans a change to an Active version that a rule covers. | Without it, **Submit for approval** stayed disabled on an Active version. |
+| Per-row operations | The per-row method writes (`deleteMethodOperation` and others) also refuse with `approval_required`. | Without it, a caller could skip the request through a per-row write. |
+| Request number | `<n>` counts the requests of every version of the part number. | Two revisions of one part share the readable id. |
+| Leftover rows | A partial approval returns the rows not approved, pointing at the rows it made. | A resubmit then finds the new rows by lineage. |
+| History source | A revision from a request has the source `Approval`. History shows "from a change request". | The browser check found the label missing. |
+
+Open boxes in Acceptance Criteria have no test yet: a new version as the target, no entitlement, and activating a version.

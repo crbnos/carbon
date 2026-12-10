@@ -14010,7 +14010,7 @@ export async function runMethodCommit(
 
 // ---------------------------------------------------------------------------
 // Method change requests: a proposed changeset an approver merges (spec
-// `.ai/specs/2026-12-10-method-change-requests.md`). Every block below runs in
+// `.ai/specs/implemented/2026-12-10-method-change-requests.md`). Every block below runs in
 // the caller's transaction and locks the request row first; notifications are
 // the caller's, after commit.
 

@@ -1,6 +1,6 @@
 # Method change requests — implementation plan
 
-**Spec:** .ai/specs/2026-12-10-method-change-requests.md
+**Spec:** .ai/specs/implemented/2026-12-10-method-change-requests.md
 **Research:** .ai/research/method-change-approvals.md
 **Closest sibling:** project change request (`projectChangeRequest`)
 **Branch:** dane/adoring-ptolemy-x4l7gi
@@ -757,7 +757,7 @@ pnpm db:check:backups
 - Modify: `apps/erp/app/modules/items/docs/method-commits.md` — the approval path, `approval_required`, the `user:` key prefix
 - Modify: `packages/ee/src/approvals/` guide if one exists (`AGENTS.md`)
 - Modify: `docs/content/docs/reference/methods.mdx` — a "Change requests" section (use the `carbon-docs` skill)
-- Modify: `.ai/specs/2026-12-10-method-change-requests.md` — changelog with the decisions table of this plan; status
+- Modify: `.ai/specs/implemented/2026-12-10-method-change-requests.md` — changelog with the decisions table of this plan; status
 - Create: a changelog entry with the `changelog-entry` skill: `commitItemMethod` and `commitJobMethod` refuse with `approval_required` when a rule covers the method
 
 **Steps:**

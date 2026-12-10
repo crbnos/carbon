@@ -6,7 +6,7 @@
 
 // Method change requests: a rule on an item turns a save into a request that
 // an approver of that rule merges into a Draft version
-// (.ai/specs/2026-12-10-method-change-requests.md).
+// (.ai/specs/implemented/2026-12-10-method-change-requests.md).
 
 import { withTransaction } from "@carbon/database/client";
 import type { TwoCompanies } from "@tests/helpers/callers";
