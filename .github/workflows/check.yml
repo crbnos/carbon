@@ -164,8 +164,8 @@ jobs:
   # A unit test the pull request adds must catch a mistake no other test does:
   # mutants of the code it uses run until one only it catches, and a new test
   # that catches none, or only what another test catches, fails.
-  # HEAD^1 is the base (see the checkout in Lint). Its own runner: every
-  # mutant is a vitest run.
+  # HEAD^1 is the base (see the checkout in Lint). Its own runner: one Vitest
+  # instance per package runs every mutant, served from memory.
   test-weight:
     name: Test weight
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft

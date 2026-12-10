@@ -2,14 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Node, parseTypescript, walk } from "./sources/syntax";
+import { type Node, parseTypescript, walk } from "../sources/syntax";
 
 // A test earns its place when it catches a mistake no other test catches.
 // The mistakes are mutants: small edits to the code under test (a flipped
 // comparison, an emptied body, a dropped filter). A test that kills no mutant
 // the rest of the suite does not also kill is redundant, and one that kills no
-// mutant at all checks nothing in the code it imports. The CLI
-// (`scripts/test-weight.ts`) runs the mutants against the tests.
+// mutant at all checks nothing in the code it imports. This file makes the
+// mutants; `tests.ts` reads the tests, `engine.ts` runs them, `judge.ts`
+// decides.
 
 /** One edit to a source file: replace `[start, end)` with `text`. */
 export type Mutant = { id: string; start: number; end: number; text: string };
@@ -207,138 +208,6 @@ export function applyMutant(source: string, mutant: Mutant): string {
   return source.slice(0, mutant.start) + mutant.text + source.slice(mutant.end);
 }
 
-const titleOf = (node: Node | undefined): string | null =>
-  node?.type === "Literal" && typeof node.value === "string"
-    ? node.value
-    : node?.type === "TemplateLiteral" && node.expressions.length === 0
-      ? (node.quasis[0]?.value.cooked ?? null)
-      : null;
-
-const MODIFIERS = new Set([
-  "skip",
-  "only",
-  "concurrent",
-  "sequential",
-  "todo",
-  "fails"
-]);
-
-/** A test a file declares: its full name and where its call is in the source. */
-export type TestDecl = {
-  name: string;
-  /** The describe titles and the test's own, outermost first. */
-  parts: string[];
-  /** An `it.each` template, whose `%s` and `$name` stand for each case. */
-  each: boolean;
-  start: number;
-  end: number;
-};
-
-/**
- * Every test a file declares, by the full name vitest reports: the describe
- * titles and the test's own, joined by spaces. An `it.each` test is its title
- * template; `matchesTemplate` matches the cases vitest names from it.
- */
-export function testNamesOf(file: string, source: string): string[] {
-  return testsOf(file, source).map((t) => t.name);
-}
-
-/** `testNamesOf`, with each test's range in `source`. */
-export function testsOf(file: string, source: string): TestDecl[] {
-  const names: TestDecl[] = [];
-  const visit = (statements: Node[], prefix: string[]) => {
-    for (const st of statements) {
-      if (
-        st.type !== "ExpressionStatement" ||
-        st.expression.type !== "CallExpression"
-      ) {
-        continue;
-      }
-      const call = st.expression;
-      const callee = call.callee;
-      const each =
-        callee.type === "CallExpression" &&
-        callee.callee.type === "MemberExpression" &&
-        callee.callee.property.type === "Identifier" &&
-        callee.callee.property.name === "each";
-      // `describe.skip(…)`, `it.only(…)`, `describe.concurrent(…)` name the
-      // same blocks as the bare call.
-      const head = each
-        ? callee.type === "CallExpression" &&
-          callee.callee.type === "MemberExpression"
-          ? callee.callee.object
-          : null
-        : callee.type === "MemberExpression" &&
-            callee.property.type === "Identifier" &&
-            MODIFIERS.has(callee.property.name)
-          ? callee.object
-          : callee;
-      const name = head?.type === "Identifier" ? head.name : null;
-      const title = titleOf(call.arguments[0]);
-      if (!name || title === null) continue;
-      if (name === "describe" && !each) {
-        // `describe(title, fn)` or `describe(title, options, fn)`.
-        const fn = call.arguments
-          .slice(1)
-          .find(
-            (arg) =>
-              arg.type === "ArrowFunctionExpression" ||
-              arg.type === "FunctionExpression"
-          );
-        if (
-          fn &&
-          (fn.type === "ArrowFunctionExpression" ||
-            fn.type === "FunctionExpression") &&
-          fn.body?.type === "BlockStatement"
-        ) {
-          visit(fn.body.body, [...prefix, title]);
-        }
-      } else if (name === "it" || name === "test") {
-        names.push({
-          name: [...prefix, title].join(" "),
-          parts: [...prefix, title],
-          each,
-          start: call.start,
-          end: call.end
-        });
-      }
-    }
-  };
-  visit((parseTypescript(file, source).program as { body: Node[] }).body, []);
-  return names;
-}
-
-/** `title` as a regex source; an `it.each` template's `%s` and `$name` match any case. */
-const titlePattern = (title: string, each: boolean): string => {
-  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return each
-    ? escaped.replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*")
-    : escaped;
-};
-
-/**
- * Whether vitest's name for a test comes from `template`: the same name, or,
- * for an `it.each` template (`each`), one of its cases.
- */
-export function matchesTemplate(
-  template: string,
-  name: string,
-  each = true
-): boolean {
-  return new RegExp(`^${titlePattern(template, each)}$`).test(name);
-}
-
-/**
- * A vitest `-t` pattern that selects exactly one test, or every case of an
- * `it.each` template. Vitest matches `-t` against the titles joined by " > ",
- * while its JSON report joins them by spaces. Only the test's own title is a
- * template; its describe titles are read as written.
- */
-export function namePattern(parts: string[], each = true): string {
-  const last = parts.length - 1;
-  return `^${parts.map((part, i) => titlePattern(part, each && i === last)).join(" > ")}$`;
-}
-
 /** The identifiers `source` uses between `start` and `end`. */
 export function identifiersIn(
   file: string,
@@ -398,31 +267,4 @@ export function reachable(
     });
   }
   return order;
-}
-
-/** Tests `head` declares that `base` did not: the ones a change adds. */
-export function newTestNames(base: string[], head: string[]): string[] {
-  const before = new Set(base);
-  return head.filter((name) => !before.has(name));
-}
-
-/**
- * The passing tests a new test is judged against: every test that was already
- * there, and the new tests (`added`, by file) that have earned their place.
- * Judged so, the tests the check fails can all be deleted at once: what each
- * catches stays caught by tests that stay.
- */
-export function judgedAgainst(
-  passing: string[],
-  added: Map<string, { name: string; each: boolean }[]>,
-  earned: Set<string>
-): string[] {
-  return passing.filter((id) => {
-    const [file, ...rest] = id.split(" :: ");
-    const name = rest.join(" :: ");
-    const test = (added.get(file as string) ?? []).find((t) =>
-      matchesTemplate(t.name, name, t.each)
-    );
-    return test === undefined || earned.has(`${file} :: ${test.name}`);
-  });
 }
