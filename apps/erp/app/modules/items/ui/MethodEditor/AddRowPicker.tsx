@@ -139,7 +139,6 @@ function ItemPick({
             fields: {
               unitOfMeasureCode: "EA",
               ...partFieldsOf(item, state.root.type),
-              methodType: "Pull from Inventory",
               quantity: 1
             }
           });

@@ -930,39 +930,59 @@ export function partFieldsOf(
   };
 }
 
+/** What a material line takes from its item when the change does not say. */
+export type MaterialItemDefaults = {
+  itemTrackingType: string | null;
+  defaultMethodType: string | null;
+  unitCost: number | null;
+  /** The item's storage unit at the job's location; null off a job. */
+  storageUnitId: string | null;
+};
+
 /**
- * A new job material with no storage unit takes the one its item keeps at
- * the job's location, so a job can be released and picked without a manual
- * pick. `defaults` maps an item id to that storage unit.
+ * Fills a material line from its item, as the old bill of material editors
+ * did, so every caller (the editor, MCP, the API) writes the same row:
+ *
+ * - a new line with no method type, unit cost or storage unit takes the item's;
+ * - a job line always takes the item's batch and serial tracking, on create
+ *   and when its item changes, because issuing and returning stock read them.
  */
-export function withDefaultStorageUnits(
+export function withItemDefaults(
+  type: MethodRootType,
   changes: readonly MethodChange[],
-  defaults: ReadonlyMap<string, string>
+  defaults: ReadonlyMap<string, MaterialItemDefaults>
 ): MethodChange[] {
+  const tracks = canWriteField(type, "material", "requiresBatchTracking");
   return changes.map((change) => {
-    if (change.op !== "create" || change.entity !== "material") return change;
+    if (change.entity !== "material") return change;
+    if (change.op !== "create" && change.op !== "update") return change;
     const itemId = change.fields.itemId;
-    if (change.fields.storageUnitId || typeof itemId !== "string")
-      return change;
-    const storageUnitId = defaults.get(itemId);
-    return storageUnitId
-      ? { ...change, fields: { ...change.fields, storageUnitId } }
-      : change;
+    const item = typeof itemId === "string" ? defaults.get(itemId) : undefined;
+    if (!item) return change;
+    const fields = { ...change.fields };
+    if (change.op === "create") {
+      if (fields.methodType == null && item.defaultMethodType)
+        fields.methodType = item.defaultMethodType;
+      if (fields.unitCost == null && item.unitCost != null)
+        fields.unitCost = item.unitCost;
+      if (!fields.storageUnitId && item.storageUnitId)
+        fields.storageUnitId = item.storageUnitId;
+    }
+    if (tracks) {
+      fields.requiresBatchTracking = item.itemTrackingType === "Batch";
+      fields.requiresSerialTracking = item.itemTrackingType === "Serial";
+    }
+    return { ...change, fields };
   });
 }
 
-/** The items new materials name, for reading their defaults in one query. */
-export function createdMaterialItemIds(
-  changes: readonly MethodChange[]
-): string[] {
+/** The items that material creates and item changes name, for one read. */
+export function materialItemIds(changes: readonly MethodChange[]): string[] {
   const ids = new Set<string>();
   for (const change of changes) {
-    if (change.op !== "create" || change.entity !== "material") continue;
-    if (
-      !change.fields.storageUnitId &&
-      typeof change.fields.itemId === "string"
-    )
-      ids.add(change.fields.itemId);
+    if (change.entity !== "material") continue;
+    if (change.op !== "create" && change.op !== "update") continue;
+    if (typeof change.fields.itemId === "string") ids.add(change.fields.itemId);
   }
   return [...ids];
 }

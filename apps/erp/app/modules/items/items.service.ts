@@ -203,8 +203,8 @@ import {
   type MethodTableName,
   planMethodChange,
   type RevisionChange,
-  createdMaterialItemIds,
-  withDefaultStorageUnits,
+  withItemDefaults,
+  materialItemIds,
   type UpgradeConflict,
   CHILD_SOURCE_KEY,
   type ChildrenByOperationId,
@@ -13400,36 +13400,66 @@ async function insertByShape(
     await insertRows(tx, table, group as never);
 }
 
-/** Write a plan: inserts parents first, then updates, then deletes children first. */
 /**
- * The storage unit each item keeps at a job's location, for the items new
- * job materials name. One read; items with no default are left out.
+ * Fills material lines from their items (`withItemDefaults`): one read of the
+ * items, their cost and, on a job, their storage unit at the job's location.
  */
-async function jobStorageUnitDefaults(
+async function withMaterialItemDefaults(
   tx: Kysely<KyselyDatabase>,
-  jobId: string | undefined,
-  itemIds: string[],
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
   companyId: string
-): Promise<Map<string, string>> {
-  if (!jobId || itemIds.length === 0) return new Map();
+): Promise<readonly MethodChange[]> {
+  const itemIds = materialItemIds(changes);
+  if (itemIds.length === 0) return changes;
+  const jobId = doc.root.type === "job" ? doc.root.scope.jobId : undefined;
   const rows = await tx
-    .selectFrom("pickMethod")
-    .innerJoin("job", (join) =>
+    .selectFrom("item")
+    .leftJoin("itemCost", (join) =>
       join
-        .onRef("job.locationId", "=", "pickMethod.locationId")
-        .onRef("job.companyId", "=", "pickMethod.companyId")
+        .onRef("itemCost.itemId", "=", "item.id")
+        .onRef("itemCost.companyId", "=", "item.companyId")
     )
-    .select(["pickMethod.itemId", "pickMethod.defaultStorageUnitId"])
-    .where("job.id", "=", jobId)
-    .where("job.companyId", "=", companyId)
-    .where("pickMethod.itemId", "in", itemIds)
-    .where("pickMethod.defaultStorageUnitId", "is not", null)
+    .leftJoin("pickMethod", (join) =>
+      join
+        .onRef("pickMethod.itemId", "=", "item.id")
+        .onRef("pickMethod.companyId", "=", "item.companyId")
+        .on("pickMethod.locationId", "=", (eb) =>
+          eb
+            .selectFrom("job")
+            .select("job.locationId")
+            .where("job.id", "=", jobId ?? null)
+            .where("job.companyId", "=", companyId)
+        )
+    )
+    .select([
+      "item.id",
+      "item.itemTrackingType",
+      "item.defaultMethodType",
+      "itemCost.unitCost",
+      "pickMethod.defaultStorageUnitId"
+    ])
+    .where("item.companyId", "=", companyId)
+    .where("item.id", "in", itemIds)
     .execute();
-  return new Map(
-    rows.map((row) => [row.itemId, row.defaultStorageUnitId as string])
+  return withItemDefaults(
+    doc.root.type,
+    changes,
+    new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          itemTrackingType: row.itemTrackingType,
+          defaultMethodType: row.defaultMethodType,
+          unitCost: row.unitCost == null ? null : Number(row.unitCost),
+          storageUnitId: row.defaultStorageUnitId
+        }
+      ])
+    )
   );
 }
 
+/** Write a plan: inserts parents first, then updates, then deletes children first. */
 async function applyMethodWrites(
   tx: Kysely<KyselyDatabase>,
   type: MethodRootType,
@@ -13754,18 +13784,12 @@ export async function commitMethodChange(
       if (!doc)
         throw new MethodCommitRefused({ ok: false, error: "not_found" });
 
-      const changes =
-        root.type === "job"
-          ? withDefaultStorageUnits(
-              input.changes,
-              await jobStorageUnitDefaults(
-                tx,
-                doc.root.scope.jobId,
-                createdMaterialItemIds(input.changes),
-                companyId
-              )
-            )
-          : input.changes;
+      const changes = await withMaterialItemDefaults(
+        tx,
+        doc,
+        input.changes,
+        companyId
+      );
       const plan = planMethodChange(doc, changes, {
         newId: (prefix) => `${prefix}_${nanoid(22)}`
       });
@@ -13882,9 +13906,11 @@ export async function previewMethodCommit(
         message: editable.refusal
       } as const;
     }
-    const plan = planMethodChange(doc, changes, {
-      newId: (prefix) => `${prefix}_${nanoid(22)}`
-    });
+    const plan = planMethodChange(
+      doc,
+      await withMaterialItemDefaults(tx, doc, changes, companyId),
+      { newId: (prefix) => `${prefix}_${nanoid(22)}` }
+    );
     return {
       head: doc.root.revision,
       diff: plan.changes,

@@ -11,10 +11,10 @@ import {
   type MethodRecorded,
   mergeMethodUpgrade,
   methodConflictValues,
-  createdMaterialItemIds,
   partFieldsOf,
   planMethodChange,
-  withDefaultStorageUnits,
+  materialItemIds,
+  withItemDefaults,
   selectableUnitsOfMeasure
 } from "./items.utils";
 
@@ -135,30 +135,104 @@ describe("partFieldsOf", () => {
   });
 });
 
-describe("withDefaultStorageUnits", () => {
-  const material = (ref: string, fields: Record<string, unknown>) =>
+describe("withItemDefaults", () => {
+  const create = (ref: string, fields: Record<string, unknown>) =>
     ({ op: "create", entity: "material", ref, fields }) as MethodChange;
-  const changes = [
-    material("m1", { itemId: "item_kept" }),
-    material("m2", { itemId: "item_chosen", storageUnitId: "su_chosen" }),
-    material("m3", { itemId: "item_none" })
-  ];
+  const update = (lineageId: string, fields: Record<string, unknown>) =>
+    ({ op: "update", entity: "material", lineageId, fields }) as MethodChange;
   const defaults = new Map([
-    ["item_kept", "su_default"],
-    ["item_chosen", "su_other"]
+    [
+      "item_lot",
+      {
+        itemTrackingType: "Batch",
+        defaultMethodType: "Make to Order",
+        unitCost: 2.5,
+        storageUnitId: "su_default"
+      }
+    ],
+    [
+      "item_plain",
+      {
+        itemTrackingType: "Inventory",
+        defaultMethodType: null,
+        unitCost: null,
+        storageUnitId: null
+      }
+    ]
   ]);
 
-  // A job is released only when each material has a storage unit to pick from.
-  it("gives a new material its item's storage unit, and keeps one already chosen", () => {
-    expect(withDefaultStorageUnits(changes, defaults)).toEqual([
-      material("m1", { itemId: "item_kept", storageUnitId: "su_default" }),
-      material("m2", { itemId: "item_chosen", storageUnitId: "su_chosen" }),
-      material("m3", { itemId: "item_none" })
+  // Issuing and returning a lot read the job line's tracking, not the item's.
+  it("gives a new job line its item's tracking, method type, cost and storage unit", () => {
+    expect(
+      withItemDefaults("job", [create("m1", { itemId: "item_lot" })], defaults)
+    ).toEqual([
+      create("m1", {
+        itemId: "item_lot",
+        methodType: "Make to Order",
+        unitCost: 2.5,
+        storageUnitId: "su_default",
+        requiresBatchTracking: true,
+        requiresSerialTracking: false
+      })
     ]);
   });
 
-  it("reads defaults only for new materials with no storage unit", () => {
-    expect(createdMaterialItemIds(changes)).toEqual(["item_kept", "item_none"]);
+  it("keeps the values a new line already names, but never its own tracking", () => {
+    const chosen = {
+      itemId: "item_lot",
+      methodType: "Pull from Inventory",
+      unitCost: 9,
+      storageUnitId: "su_chosen",
+      requiresBatchTracking: false
+    };
+    expect(withItemDefaults("job", [create("m1", chosen)], defaults)).toEqual([
+      create("m1", {
+        ...chosen,
+        requiresBatchTracking: true,
+        requiresSerialTracking: false
+      })
+    ]);
+  });
+
+  it("re-reads tracking when a job line changes item, and nothing else", () => {
+    expect(
+      withItemDefaults(
+        "job",
+        [update("lin_1", { itemId: "item_plain" })],
+        defaults
+      )
+    ).toEqual([
+      update("lin_1", {
+        itemId: "item_plain",
+        requiresBatchTracking: false,
+        requiresSerialTracking: false
+      })
+    ]);
+  });
+
+  // An item method's line has no tracking columns.
+  it("writes no tracking on an item method", () => {
+    expect(
+      withItemDefaults("make", [create("m1", { itemId: "item_lot" })], defaults)
+    ).toEqual([
+      create("m1", {
+        itemId: "item_lot",
+        methodType: "Make to Order",
+        unitCost: 2.5,
+        storageUnitId: "su_default"
+      })
+    ]);
+  });
+
+  it("reads the items of new lines and of item changes once each", () => {
+    expect(
+      materialItemIds([
+        create("m1", { itemId: "item_lot" }),
+        update("lin_1", { itemId: "item_lot" }),
+        update("lin_2", { quantity: 2 }),
+        create("m2", { itemId: "item_plain" })
+      ])
+    ).toEqual(["item_lot", "item_plain"]);
   });
 });
 
