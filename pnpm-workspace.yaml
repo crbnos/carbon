@@ -277,6 +277,7 @@ catalog:
   class-variance-authority: 0.7.1
   cookie: 1.1.1
   dompurify: 3.4.17
+  fast-check: 4.11.0
   fastify: 5.12.6
   intl-parse-accept-language: 1.0.0
   isbot: '5'

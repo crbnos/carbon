@@ -4,6 +4,7 @@
 
 import {
   fromAbsolute,
+  getDayOfWeek,
   parseAbsolute,
   toCalendarDate
 } from "@internationalized/date";
@@ -57,7 +58,56 @@ export function businessDay(instant: string, timeZone: string): string {
  * the library's sanctioned epoch→calendar bridge.
  */
 export function businessDayFromMs(ms: number, timeZone: string): string {
-  return toCalendarDate(fromAbsolute(ms, timeZone)).toString();
+  return localDayOf(ms, timeZone).dateKey;
+}
+
+/** A local calendar day and the instants [start, end) it covers. epoch-ms. */
+export type LocalDay = {
+  dateKey: string;
+  /** 0 = Sunday .. 6 = Saturday */
+  weekday: number;
+  start: number;
+  end: number;
+};
+
+/**
+ * From here on a local day is one unbroken range of instants in every time
+ * zone, so one lookup answers for the whole day. Before it, a few zones set
+ * their clocks back across midnight and a day came in two parts.
+ */
+const UNBROKEN_DAYS_FROM = Date.UTC(2011, 0, 1);
+
+const localDays = new Map<string, Map<number, LocalDay[]>>();
+
+/**
+ * The local calendar day an epoch-ms instant falls on. A run asks for the same
+ * few hundred days once per person, station and operation, and each answer
+ * costs several time zone conversions, so a day is resolved once per zone.
+ */
+export function localDayOf(ms: number, timeZone: string): LocalDay {
+  // A local day overlaps at most three UTC days.
+  const utcDay = Math.floor(ms / DAY_MS);
+  let zone = localDays.get(timeZone);
+  const known = zone?.get(utcDay);
+  if (known) {
+    for (const day of known) if (day.start <= ms && ms < day.end) return day;
+  }
+  const date = toCalendarDate(fromAbsolute(ms, timeZone));
+  const day: LocalDay = {
+    dateKey: date.toString(),
+    weekday: getDayOfWeek(date, "en-US"),
+    start: date.toDate(timeZone).getTime(),
+    end: date.add({ days: 1 }).toDate(timeZone).getTime()
+  };
+  if (day.start >= UNBROKEN_DAYS_FROM) {
+    if (!zone) {
+      zone = new Map();
+      localDays.set(timeZone, zone);
+    }
+    if (known) known.push(day);
+    else zone.set(utcDay, [day]);
+  }
+  return day;
 }
 
 /**

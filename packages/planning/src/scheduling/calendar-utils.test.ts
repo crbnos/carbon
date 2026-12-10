@@ -2,16 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { fromAbsolute, parseAbsolute } from "@internationalized/date";
+import {
+  CalendarDateTime,
+  fromAbsolute,
+  parseAbsolute
+} from "@internationalized/date";
 import { assert, expect, it } from "vitest";
 import {
   expandCalendar,
+  expandEmployeeShifts,
   findSlot,
   nextWorkingInstant,
   unionWindows
 } from "./calendar-utils.ts";
 
 const utc = (iso: string) => parseAbsolute(iso, "UTC").toDate().getTime();
+const parse = (date: string) =>
+  date.split("-").map(Number) as [number, number, number];
 const iso = (ms: number) => fromAbsolute(ms, "UTC").toAbsoluteString();
 
 // 2026-01-05 is a Monday
@@ -109,6 +116,72 @@ it("expandCalendar: timezone shifts resolve to correct UTC across DST", () => {
   assert(thu && tue);
   expect(thu.start).toEqual(utc("2026-03-05T13:00:00.000Z")); // UTC-5
   expect(tue.start).toEqual(utc("2026-03-10T12:00:00.000Z")); // UTC-4
+});
+
+it.each([
+  ["forward", "2026-03-08", "12:00", "20:00"], // a 23-hour day, UTC-4 by 08:00
+  ["back", "2026-11-01", "13:00", "21:00"] // a 25-hour day, UTC-5 by 08:00
+])(
+  "expandCalendar: a shift on the day the clocks go %s keeps its local hours",
+  (_direction, date, startUtc, endUtc) => {
+    // Sunday in New York; the change at 02:00 moves every later hour of the day
+    const windows = expandCalendar(
+      [{ dayOfWeek: 0, startTime: "08:00", endTime: "16:00" }],
+      utc(`${date}T00:00:00Z`),
+      utc(`${date}T23:59:59Z`),
+      "America/New_York"
+    );
+    expect(windows).toEqual([
+      {
+        start: utc(`${date}T${startUtc}:00Z`),
+        end: utc(`${date}T${endUtc}:00Z`)
+      }
+    ]);
+  }
+);
+
+it("expandCalendar: a shift ending at 24:00 ends when the next day begins, clock change or not", () => {
+  const timeZone = "America/New_York";
+  // Saturday 7 March 2026 is a normal day; the clocks go forward on Sunday 8 March.
+  const local = (date: string, hour: number) =>
+    new CalendarDateTime(...parse(date), hour).toDate(timeZone).getTime();
+  const expand = (dayOfWeek: number, startTime: string) =>
+    expandCalendar(
+      [{ dayOfWeek, startTime, endTime: "24:00" }],
+      utc("2026-03-07T00:00:00Z"),
+      utc("2026-03-10T00:00:00Z"),
+      timeZone
+    );
+
+  expect(expand(6, "00:00")).toEqual([
+    { start: local("2026-03-07", 0), end: local("2026-03-08", 0) }
+  ]);
+  expect(expand(6, "22:00")).toEqual([
+    { start: local("2026-03-07", 22), end: local("2026-03-08", 0) }
+  ]);
+  // the 23-hour day
+  expect(expand(0, "00:00")).toEqual([
+    { start: local("2026-03-08", 0), end: local("2026-03-09", 0) }
+  ]);
+});
+
+it("expandEmployeeShifts: each shift keeps the hours of its own location's time zone", () => {
+  // the same 08:00 to 16:00 Monday shift at a New York and a London location
+  const windows = expandEmployeeShifts(
+    ["America/New_York", "Europe/London"].map((timezone) => ({
+      employeeId: "ann",
+      timezone,
+      dayOfWeek: 1,
+      startTime: "08:00",
+      endTime: "16:00"
+    })),
+    RANGE_START,
+    RANGE_END
+  ).get("ann");
+  expect(windows).toEqual([
+    { start: utc("2026-01-05T08:00:00Z"), end: utc("2026-01-05T16:00:00Z") },
+    { start: utc("2026-01-05T16:00:00Z"), end: utc("2026-01-05T21:00:00Z") }
+  ]);
 });
 
 it("unionWindows: merges member availability into disjoint windows", () => {

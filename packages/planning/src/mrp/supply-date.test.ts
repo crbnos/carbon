@@ -88,3 +88,24 @@ describe("jobCompletionDate", () => {
     expect(jobCompletionDate({}, TODAY)).toBe(TODAY);
   });
 });
+
+// MRP compares these dates as strings (`earlierDate`), which orders them by
+// date only as "YYYY-MM-DD": a timestamp or an unpadded date would compare
+// wrong without an error, so one is refused where it enters.
+describe("a document date that is not an ISO calendar date", () => {
+  it.each([
+    ["a timestamp", "2026-11-20T10:00:00Z"],
+    ["an unpadded date", "2026-9-5"],
+    ["a date written another way", "11/20/2026"]
+  ])("is refused as a promised, required or job due date: %s", (_, date) => {
+    expect(() =>
+      purchaseOrderLineArrivalDate({ promisedDate: date }, TODAY)
+    ).toThrow(/promisedDate/);
+    expect(() =>
+      purchaseOrderLineArrivalDate({ dueDate: date }, TODAY)
+    ).toThrow(/dueDate/);
+    expect(() => jobCompletionDate({ dueDate: date }, TODAY)).toThrow(
+      /dueDate/
+    );
+  });
+});
