@@ -2170,25 +2170,31 @@ export async function readReceiptSerialImportState(
           .executeTakeFirst()
       : undefined,
     db
-      .selectFrom("receiptLine")
+      .selectFrom("receiptLine as rl")
+      .leftJoin("storageUnit as su", (join) =>
+        join
+          .onRef("su.id", "=", "rl.storageUnitId")
+          .onRef("su.companyId", "=", "rl.companyId")
+      )
       .select([
-        "id",
-        "itemId",
-        "lineId",
-        "receivedQuantity",
-        "outstandingQuantity",
-        "orderQuantity",
-        "conversionFactor",
-        "unitPrice",
-        "storageUnitId",
-        "locationId",
-        "requiresSerialTracking",
-        "requiresBatchTracking",
-        "requiresInspection",
-        sql<string>`"createdAt"::text`.as("createdAt")
+        "rl.id",
+        "rl.itemId",
+        "rl.lineId",
+        "rl.receivedQuantity",
+        "rl.outstandingQuantity",
+        "rl.orderQuantity",
+        "rl.conversionFactor",
+        "rl.unitPrice",
+        "rl.storageUnitId",
+        "su.name as storageUnitName",
+        "rl.locationId",
+        "rl.requiresSerialTracking",
+        "rl.requiresBatchTracking",
+        "rl.requiresInspection",
+        sql<string>`rl."createdAt"::text`.as("createdAt")
       ])
-      .where("receiptId", "=", receiptId)
-      .where("companyId", "=", companyId)
+      .where("rl.receiptId", "=", receiptId)
+      .where("rl.companyId", "=", companyId)
       .execute(),
     db
       .selectFrom("receiptFixedAssetLine")

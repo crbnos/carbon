@@ -1406,6 +1406,7 @@ export type ReceiptSerialImportState = {
     conversionFactor: number | null;
     unitPrice: number;
     storageUnitId: string | null;
+    storageUnitName: string | null;
     locationId: string | null;
     requiresSerialTracking: boolean;
     requiresBatchTracking: boolean;
@@ -1836,10 +1837,6 @@ export function planReceiptSerialImport(
     occupied: Set<number>;
     highest: number;
     added: number;
-    /** The least it may receive: only an order line's first split is set to
-     *  the delivery; another keeps the quantity the receiver gave it, so no
-     *  units move to its cost or bin unasked, and its empty boxes fill. */
-    floor: number;
   };
   const splits = new Map<string, Split>();
   const splitOf = (lineId: string): Split => {
@@ -1852,28 +1849,16 @@ export function planReceiptSerialImport(
           return index === null ? [] : [index];
         })
       );
-      const orderLineId = line.lineId;
-      const first = orderLineId
-        ? siblingsOf(orderLineId).find(
-            (sibling) => ineligible(sibling) === null
-          )
-        : undefined;
-      split = {
-        line,
-        occupied,
-        highest: Math.max(-1, ...occupied),
-        added: 0,
-        floor: first?.id === line.id ? 0 : line.receivedQuantity
-      };
+      split = { line, occupied, highest: Math.max(-1, ...occupied), added: 0 };
       splits.set(lineId, split);
     }
     return split;
   };
+  // A split the file adds to receives up to its highest filled box; any
+  // other keeps the quantity the receiver gave it.
   const finalQuantity = (line: ReceiptSerialImportState["lines"][number]) => {
     const split = splits.get(line.id);
-    return split && split.added > 0
-      ? Math.max(split.highest + 1, split.floor)
-      : line.receivedQuantity;
+    return split && split.added > 0 ? split.highest + 1 : line.receivedQuantity;
   };
   const siblingsOf = (orderLineId: string) =>
     state.lines
@@ -1884,7 +1869,32 @@ export function planReceiptSerialImport(
           (line) => line.id
         )
       );
+  // The delivery against the order line's open balance. A split the file
+  // has not reached does not count here: a row goes where the allocation
+  // order puts it, and a sibling's own quantity is checked on the whole
+  // proposal below, so the receiver decides which one changes.
   const orderLineFits = (
+    orderLineId: string,
+    changed: Split,
+    quantity: number
+  ) => {
+    const orderLine = purchaseOrderLines.get(orderLineId)!;
+    const factor = orderLine.conversionFactor || 1;
+    const incoming = siblingsOf(orderLineId).reduce((sum, line) => {
+      if (line.id === changed.line.id) return sum + quantity;
+      return (splits.get(line.id)?.added ?? 0) > 0
+        ? sum + finalQuantity(line)
+        : sum;
+    }, 0);
+    return (
+      incoming / factor + (orderLine.quantityReceived ?? 0) <=
+      (orderLine.purchaseQuantity ?? 0) + EPSILON
+    );
+  };
+
+  // The same, with every sibling's quantity: the first row that puts the
+  // order line over is the one the receiver is told about.
+  const proposalFits = (
     orderLineId: string,
     changed: Split,
     quantity: number
@@ -1901,6 +1911,9 @@ export function planReceiptSerialImport(
       (orderLine.purchaseQuantity ?? 0) + EPSILON
     );
   };
+  const overflowRow = new Map<string, ReceiptSerialImportRow>();
+  const describeLine = (line: ReceiptSerialImportState["lines"][number]) =>
+    `the line ${line.storageUnitName ? `in ${line.storageUnitName}` : "with no storage unit"} already receives ${round(line.receivedQuantity)}`;
 
   const candidatesByItem = new Map<string, string[]>();
   const candidateOrderLines = (itemId: string): string[] => {
@@ -2011,7 +2024,7 @@ export function planReceiptSerialImport(
         const split = splitOf(line.id);
         let index = 0;
         while (split.occupied.has(index)) index++;
-        const quantity = Math.max(split.highest + 1, index + 1, split.floor);
+        const quantity = Math.max(split.highest, index) + 1;
         if (quantity > line.outstandingQuantity + EPSILON) continue;
         if (!orderLineFits(orderLineId, split, quantity)) continue;
         target = { split, index };
@@ -2037,6 +2050,13 @@ export function planReceiptSerialImport(
       continue;
     }
     const { split, index } = target;
+    const orderLineId = split.line.lineId!;
+    if (
+      !overflowRow.has(orderLineId) &&
+      !proposalFits(orderLineId, split, Math.max(split.highest, index) + 1)
+    ) {
+      overflowRow.set(orderLineId, row);
+    }
     split.occupied.add(index);
     split.highest = Math.max(split.highest, index);
     split.added++;
@@ -2085,9 +2105,26 @@ export function planReceiptSerialImport(
       (orderLine.quantityReceived ?? 0) -
       (orderLine.purchaseQuantity ?? 0);
     if (excess > EPSILON) {
-      lineIssue(
-        `Part ${partNumberOf(orderLine.itemId ?? "")} would be received ${round(excess * factor)} over its purchase order line; adjust the draft and preview again`
+      const part = partNumberOf(orderLine.itemId ?? "");
+      const over = round(excess * factor);
+      const untouched = siblings.filter(
+        (line) => !placed.has(line.id) && line.receivedQuantity > 0
       );
+      const which =
+        untouched.length > 0
+          ? `: ${untouched.map(describeLine).join(", ")}. Adjust that line or the file and preview again`
+          : "; adjust the draft and preview again";
+      const row = overflowRow.get(orderLineId);
+      if (row) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} would put part ${part} ${over} over its purchase order line${which}`
+        );
+      } else {
+        lineIssue(
+          `Part ${part} would be received ${over} over its purchase order line${which}`
+        );
+      }
     }
   }
 

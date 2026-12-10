@@ -189,6 +189,39 @@ async function draftReceipt(
 
 type Receipt = Awaited<ReturnType<typeof draftReceipt>>;
 
+/** Splits `quantity` off the receipt's first line into a line that sorts
+ *  after it (a split copies its original's creation time) and returns the
+ *  new line's id. */
+async function splitOff(
+  ctx: ServiceContext,
+  company: Company,
+  receipt: Receipt,
+  quantity: number
+) {
+  unwrap(
+    await splitReceiptLine(ctx, {
+      receiptId: receipt.receiptId,
+      receiptLineId: receipt.lineIds[0]!,
+      locationId: company.locationId,
+      quantity
+    })
+  );
+  const split = await company.db
+    .selectFrom("receiptLine")
+    .select("id")
+    .where("receiptId", "=", receipt.receiptId)
+    .where("id", "<>", receipt.lineIds[0]!)
+    .executeTakeFirstOrThrow();
+  await seed(company, (trx) =>
+    trx
+      .updateTable("receiptLine")
+      .set({ createdAt: sql`"createdAt" + interval '1 second'` })
+      .where("id", "=", split.id)
+      .execute()
+  );
+  return split.id;
+}
+
 async function setQuantity(ctx: ServiceContext, lineId: string, value: number) {
   unwrap(
     await updateReceiptLines(ctx, {
@@ -750,91 +783,169 @@ describe("allocation on a real order", () => {
     ]);
   });
 
-  test("four units for an order line split into two bins of two with empty boxes post two into each bin", async ({
+  test.for([
+    [4, [2, 2]],
+    [3, [2, 1]]
+  ] as const)(
+    "%s units for an order line of four split into two bins of two with empty boxes post as %j, each in its split's bin",
+    async ([count, perBin], { as, company }) => {
+      const ctx = as.system();
+      await createSerialPart(company);
+      const receipt = await draftReceipt(company, `bins-${count}`, [
+        { quantity: 4 }
+      ]);
+      const [binA, binB] = [
+        `${company.prefix}-bin-a`,
+        `${company.prefix}-bin-b`
+      ];
+      await seed(company, (trx) =>
+        trx
+          .insertInto("storageUnit")
+          .values(
+            [binA, binB].map((id) => ({
+              id,
+              name: id,
+              locationId: company.locationId,
+              companyId: company.companyId,
+              createdBy: USER
+            }))
+          )
+          .execute()
+      );
+      const later = await splitOff(ctx, company, receipt, 2);
+      const lines = [{ id: receipt.lineIds[0]! }, { id: later }];
+      const binOf = new Map([
+        [lines[0]!.id, binA],
+        [lines[1]!.id, binB]
+      ]);
+      await seed(company, async (trx) => {
+        for (const [id, storageUnitId] of binOf) {
+          await trx
+            .updateTable("receiptLine")
+            .set({ storageUnitId })
+            .where("id", "=", id)
+            .execute();
+        }
+      });
+
+      const review = await reviewed(
+        ctx,
+        receipt,
+        upload(company, fileOf(company, serialsFrom(company, 1, count)))
+      );
+      unwrap(await applyReceiptSerialImport(ctx, review));
+      const staged = await stateOf(company, receipt);
+      expect(
+        lines.map(
+          (line) =>
+            staged.lines.find((staged) => staged.id === line.id)!
+              .receivedQuantity
+        )
+      ).toEqual(perBin);
+      unwrap(await postReceipt(ctx, { receiptId: receipt.receiptId }));
+
+      const posted = await stateOf(company, receipt);
+      const lineOf = new Map(
+        posted.units.map((unit) => [
+          unit.id,
+          (unit.attributes as Record<string, unknown>)["Receipt Line"] as string
+        ])
+      );
+      const moves = await company.db
+        .selectFrom("itemLedger")
+        .select(["trackedEntityId", "storageUnitId"])
+        .where("documentId", "=", receipt.receiptId)
+        .execute();
+      expect(moves).toHaveLength(count);
+      expect(
+        moves.every(
+          (move) =>
+            move.storageUnitId === binOf.get(lineOf.get(move.trackedEntityId!)!)
+        )
+      ).toBe(true);
+      expect(
+        [binA, binB].map(
+          (bin) => moves.filter((move) => move.storageUnitId === bin).length
+        )
+      ).toEqual(perBin);
+      expect(
+        posted.orderLines.map((line) => Number(line.quantityReceived))
+      ).toEqual([count]);
+    }
+  );
+
+  test("units the first split has room for are refused, naming the sibling, when its own quantity leaves the order line none, and nothing is staged", async ({
     as,
     company
   }) => {
     const ctx = as.system();
     await createSerialPart(company);
-    const receipt = await draftReceipt(company, "bins", [{ quantity: 4 }]);
-    const [binA, binB] = [`${company.prefix}-bin-a`, `${company.prefix}-bin-b`];
-    await seed(company, (trx) =>
-      trx
+    const receipt = await draftReceipt(company, "sibling");
+    // Ten ordered: split into 2 + 8 in its own bin, the first set to nothing.
+    const eight = await splitOff(ctx, company, receipt, 8);
+    const bin = `${company.prefix}-overflow`;
+    await seed(company, async (trx) => {
+      await trx
         .insertInto("storageUnit")
-        .values(
-          [binA, binB].map((id) => ({
-            id,
-            name: id,
-            locationId: company.locationId,
-            companyId: company.companyId,
-            createdBy: USER
-          }))
-        )
-        .execute()
-    );
-    unwrap(
-      await splitReceiptLine(ctx, {
-        receiptId: receipt.receiptId,
-        receiptLineId: receipt.lineIds[0]!,
-        locationId: company.locationId,
-        quantity: 2
+        .values({
+          id: bin,
+          name: "Overflow shelf",
+          locationId: company.locationId,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("receiptLine")
+        .set({ storageUnitId: bin })
+        .where("id", "=", eight)
+        .execute();
+    });
+    await setQuantity(ctx, receipt.lineIds[0]!, 0);
+    // Another receipt of the order receives one.
+    const other = unwrap(
+      await invokeCreate(handlesOf(company.ctx), {
+        type: "receiptFromPurchaseOrder",
+        purchaseOrderId: receipt.purchaseOrderId,
+        locationId: company.locationId
       })
     );
-    const lines = await company.db
+    const otherLine = await company.db
       .selectFrom("receiptLine")
-      .select(["id", "receivedQuantity", "createdAt"])
-      .where("receiptId", "=", receipt.receiptId)
-      .orderBy("createdAt")
-      .orderBy("id")
-      .execute();
-    expect(lines.map((line) => Number(line.receivedQuantity))).toEqual([2, 2]);
-    const binOf = new Map([
-      [lines[0]!.id, binA],
-      [lines[1]!.id, binB]
-    ]);
-    await seed(company, async (trx) => {
-      for (const [id, storageUnitId] of binOf) {
-        await trx
-          .updateTable("receiptLine")
-          .set({ storageUnitId })
-          .where("id", "=", id)
-          .execute();
-      }
-    });
-
-    const review = await reviewed(
-      ctx,
-      receipt,
-      upload(company, fileOf(company, serialsFrom(company, 1, 4)))
+      .select("id")
+      .where("receiptId", "=", other.id)
+      .executeTakeFirstOrThrow();
+    await setQuantity(ctx, otherLine.id, 1);
+    unwrap(
+      await setReceiptLineSerial(ctx, {
+        receiptId: other.id,
+        receiptLineId: otherLine.id,
+        index: 0,
+        serialNumber: `${company.prefix}-other`
+      })
     );
-    expect(review.preview.changesQuantity).toBe(false);
-    unwrap(await applyReceiptSerialImport(ctx, review));
-    unwrap(await postReceipt(ctx, { receiptId: receipt.receiptId }));
+    unwrap(await postReceipt(ctx, { receiptId: other.id }));
+    const before = await stateOf(company, receipt);
 
-    const posted = await stateOf(company, receipt);
-    const lineOf = new Map(
-      posted.units.map((unit) => [
-        unit.id,
-        (unit.attributes as Record<string, unknown>)["Receipt Line"] as string
-      ])
+    // Two fit the first split; with the eight beside them, eleven of ten.
+    const serials = serialsFrom(company, 1, 2);
+    const result = unwrap(
+      await preview(ctx, receipt, upload(company, fileOf(company, serials)))
     );
-    const moves = await company.db
-      .selectFrom("itemLedger")
-      .select(["trackedEntityId", "storageUnitId"])
-      .where("documentId", "=", receipt.receiptId)
-      .execute();
-    expect(moves).toHaveLength(4);
-    expect(
-      moves.map(
-        (move) =>
-          move.storageUnitId === binOf.get(lineOf.get(move.trackedEntityId!)!)
-      )
-    ).toEqual([true, true, true, true]);
-    expect(
-      [binA, binB].map(
-        (bin) => moves.filter((move) => move.storageUnitId === bin).length
-      )
-    ).toEqual([2, 2]);
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "invalid",
+        issues: [
+          {
+            line: 3,
+            partNumber: partOf(company),
+            serialNumber: serials[1],
+            message: `Serial ${serials[1]} would put part ${partOf(company)} 1 over its purchase order line: the line in Overflow shelf already receives 8. Adjust that line or the file and preview again`
+          }
+        ]
+      })
+    );
+    expect(await stateOf(company, receipt)).toEqual(before);
   });
 
   test("six units of a line bought as three cases of four post as 1.5 cases received", async ({

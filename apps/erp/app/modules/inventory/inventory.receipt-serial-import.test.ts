@@ -60,6 +60,7 @@ const receiptLine = (over: Partial<Line> = {}): Line => ({
   conversionFactor: 1,
   unitPrice: 9,
   storageUnitId: null,
+  storageUnitName: null,
   locationId: "loc-1",
   requiresSerialTracking: true,
   requiresBatchTracking: false,
@@ -381,11 +382,11 @@ describe("proposing the delivery", () => {
     }
   );
 
-  it("fills an untouched sibling's empty boxes without changing its quantity, and refuses what is left over", () => {
+  it("refuses a file a sibling's own quantity leaves no room for, naming it, rather than moving a row to that sibling", () => {
     // Ten ordered: the later split already receives eight with no serials,
-    // the file brings eleven.
+    // the file brings three, which the first split alone has room for.
     const plan = planReceiptSerialImport(
-      fileOf("00042", serials(11)),
+      fileOf("00042", serials(3)),
       base({
         lines: [
           receiptLine({
@@ -397,17 +398,27 @@ describe("proposing the delivery", () => {
             id: "rl-2",
             outstandingQuantity: 10,
             receivedQuantity: 8,
+            storageUnitId: "bin-b",
+            storageUnitName: "Bin B",
             createdAt: "2026-12-01 00:00:02+00"
           })
         ]
       })
     );
-    expect(issueMessages(plan)).toEqual([
-      [12, "No open quantity is left for part 00042 on this purchase order"]
+    // The third serial is the first that does not fit beside the eight.
+    expect(plan.issues).toEqual([
+      {
+        line: 4,
+        partNumber: "00042",
+        serialNumber: "SN-0003",
+        message:
+          "Serial SN-0003 would put part 00042 1 over its purchase order line: the line in Bin B already receives 8. Adjust that line or the file and preview again"
+      }
     ]);
-    expect(plan.quantities).toEqual([
-      { receiptLineId: "rl-1", receivedQuantity: 2 },
-      { receiptLineId: "rl-2", receivedQuantity: 8 }
+    expect(plan.units.map((u) => u.receiptLineId)).toEqual([
+      "rl-1",
+      "rl-1",
+      "rl-1"
     ]);
   });
 
@@ -447,6 +458,74 @@ describe("proposing the delivery", () => {
       ["SN-0004", "rl-b", 1]
     ]);
     expect(plan.changesQuantity).toBe(false);
+  });
+
+  it("names the sibling when the draft was over before any row of the file", () => {
+    // Ten ordered: two matched on one line, nine on another in Bin B.
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(2)),
+      base({
+        lines: [
+          receiptLine({ id: "rl-1", receivedQuantity: 2 }),
+          receiptLine({
+            id: "rl-2",
+            receivedQuantity: 9,
+            storageUnitName: "Bin B",
+            createdAt: "2026-12-01 00:00:02+00"
+          })
+        ],
+        units: [
+          unit({ id: "te-1", serialNumber: "SN-0001", index: 0 }),
+          unit({ id: "te-2", serialNumber: "SN-0002", index: 1 })
+        ]
+      })
+    );
+    expect(issueMessages(plan)).toEqual([
+      [
+        null,
+        "Part 00042 would be received 1 over its purchase order line: the line in Bin B already receives 9. Adjust that line or the file and preview again"
+      ]
+    ]);
+  });
+
+  it("receives three units over two splits of two as 2 + 1: a split the file adds to receives what it holds", () => {
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(3)),
+      base({
+        purchaseOrderLines: [orderLine({ purchaseQuantity: 4 })],
+        lines: [
+          receiptLine({
+            id: "rl-a",
+            receivedQuantity: 2,
+            outstandingQuantity: 2,
+            orderQuantity: 4,
+            createdAt: "2026-12-01 00:00:01+00"
+          }),
+          receiptLine({
+            id: "rl-b",
+            receivedQuantity: 2,
+            outstandingQuantity: 2,
+            orderQuantity: 4,
+            createdAt: "2026-12-01 00:00:02+00"
+          })
+        ]
+      })
+    );
+    expect(plan.issues).toEqual([]);
+    expect(
+      plan.units.map((u) => [u.serialNumber, u.receiptLineId, u.index])
+    ).toEqual([
+      ["SN-0001", "rl-a", 0],
+      ["SN-0002", "rl-a", 1],
+      ["SN-0003", "rl-b", 0]
+    ]);
+    expect([plan.quantities, plan.changesQuantity]).toEqual([
+      [
+        { receiptLineId: "rl-a", receivedQuantity: 2 },
+        { receiptLineId: "rl-b", receivedQuantity: 1 }
+      ],
+      true
+    ]);
   });
 
   it("receives six units of a case of four as six each: 1.5 cases", () => {
