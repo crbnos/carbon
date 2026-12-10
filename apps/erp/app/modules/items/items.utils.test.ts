@@ -210,17 +210,12 @@ describe("withItemDefaults", () => {
     ]);
   });
 
-  // An item method's line has no tracking columns.
-  it("writes no tracking on an item method", () => {
+  // An item method's line has no tracking, unit cost or single storage unit column.
+  it("gives an item method's line only its item's method type", () => {
     expect(
       withItemDefaults("make", [create("m1", { itemId: "item_lot" })], defaults)
     ).toEqual([
-      create("m1", {
-        itemId: "item_lot",
-        methodType: "Make to Order",
-        unitCost: 2.5,
-        storageUnitId: "su_default"
-      })
+      create("m1", { itemId: "item_lot", methodType: "Make to Order" })
     ]);
   });
 

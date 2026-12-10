@@ -939,11 +939,22 @@ export type MaterialItemDefaults = {
   storageUnitId: string | null;
 };
 
+/** The item defaults each root's material table has a column for. */
+const ITEM_DEFAULT_FIELDS: Record<
+  MethodRootType,
+  ReadonlySet<"methodType" | "unitCost" | "storageUnitId">
+> = {
+  make: new Set(["methodType"]),
+  quote: new Set(["methodType", "unitCost", "storageUnitId"]),
+  job: new Set(["methodType", "unitCost", "storageUnitId"])
+};
+
 /**
  * Fills a material line from its item, as the old bill of material editors
  * did, so every caller (the editor, MCP, the API) writes the same row:
  *
- * - a new line with no method type, unit cost or storage unit takes the item's;
+ * - a new line with no method type, unit cost or storage unit takes the item's,
+ *   where its root's table has that column;
  * - a job line always takes the item's batch and serial tracking, on create
  *   and when its item changes, because issuing and returning stock read them.
  */
@@ -953,6 +964,7 @@ export function withItemDefaults(
   defaults: ReadonlyMap<string, MaterialItemDefaults>
 ): MethodChange[] {
   const tracks = canWriteField(type, "material", "requiresBatchTracking");
+  const fills = ITEM_DEFAULT_FIELDS[type];
   return changes.map((change) => {
     if (change.entity !== "material") return change;
     if (change.op !== "create" && change.op !== "update") return change;
@@ -963,9 +975,17 @@ export function withItemDefaults(
     if (change.op === "create") {
       if (fields.methodType == null && item.defaultMethodType)
         fields.methodType = item.defaultMethodType;
-      if (fields.unitCost == null && item.unitCost != null)
+      if (
+        fills.has("unitCost") &&
+        fields.unitCost == null &&
+        item.unitCost != null
+      )
         fields.unitCost = item.unitCost;
-      if (!fields.storageUnitId && item.storageUnitId)
+      if (
+        fills.has("storageUnitId") &&
+        !fields.storageUnitId &&
+        item.storageUnitId
+      )
         fields.storageUnitId = item.storageUnitId;
     }
     if (tracks) {
