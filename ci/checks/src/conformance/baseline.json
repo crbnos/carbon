@@ -1570,6 +1570,7 @@
   "no-required-column-without-default::20241210214820_purchasing-redux.sql::ADD COLUMN \"purchaseOrder\".\"supplierInteractionId\" NOT NULL",
   "no-required-column-without-default::20241210214820_purchasing-redux.sql::ADD COLUMN \"supplierQuote\".\"supplierInteractionId\" NOT NULL",
   "no-required-column-without-default::20260402000000_journal-entries.sql::ADD COLUMN \"journal\".\"journalEntryId\" NOT NULL",
+  "no-sibling-subtree-has::packages/config/tailwind/theme.css:::has(~ [data-backdrop][data-state=\"open\"], ~ * [data-backdrop][data-state=\"open\"])",
   "no-state-copy-of-loader-data::apps/erp/app/modules/production/ui/Jobs/JobProperties.tsx::const [deadlineType, setDeadlineType] = useState<string>(",
   "no-state-copy-of-loader-data::apps/erp/app/modules/production/ui/Jobs/JobProperties.tsx::const [type, setType] = useState<MethodItemType>(",
   "no-state-copy-of-loader-data::apps/erp/app/modules/purchasing/ui/SupplierQuote/SupplierQuoteSummary.tsx::const [openItems, setOpenItems] = useState<string[]>(",
