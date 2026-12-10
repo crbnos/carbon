@@ -675,10 +675,6 @@ msgstr "{0} ऑपरेशन · {1} टुकड़े"
 msgid "{0} orders"
 msgstr "{0} ऑर्डर"
 
-#. placeholder {0}: data.partsUnmatched
-msgid "{0} part links had no matching BOM line on the operation"
-msgstr "{0} पार्ट लिंक के पास ऑपरेशन पर कोई मेल खाने वाली BOM पंक्ति नहीं थी"
-
 #. placeholder {0}: payments.length
 msgid "{0} payments"
 msgstr "{0} भुगतान"
@@ -899,9 +895,6 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {# कार्य दिवस के लिए असाइन किया गया} other {# कार्य दिवस के लिए असाइन किए गए}}; {skipped, plural, one {# दिन पहले से ही बुक या बंद रखा गया था} other {# दिन पहले से ही बुक या बंद रखे गए थे}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr "{behindDays, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
-
-msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
 msgid "{billedByContract, plural, one {# line is billed by a contract made from its order} other {# lines are billed by contracts made from their orders}}"
@@ -3688,9 +3681,6 @@ msgstr "लीज की गई संपत्तियों को जोड�
 msgid "Add the materials this item uses."
 msgstr "इस आइटम द्वारा उपयोग की जाने वाली सामग्री जोड़ें।"
 
-msgid "Add the materials this job uses."
-msgstr "इस जॉब द्वारा उपयोग की जाने वाली सामग्री जोड़ें।"
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "अगली क्षमता को एक ही सिस्टम पर जोड़ें, दूसरा टूल खरीदने के बजाय।"
 
@@ -5344,9 +5334,6 @@ msgstr "क्या आप निश्चित हैं कि आप इस
 
 msgid "Are you sure you want to void this shipment? This action will reverse all inventory transactions and cannot be undone."
 msgstr "क्या आप निश्चित हैं कि आप इस शिपमेंट को अमान्य करना चाहते हैं? यह कार्य सभी इन्वेंटरी लेनदेन को उलट देगा और पूर्ववत नहीं किया जा सकता।"
-
-msgid "Are you sure?"
-msgstr "क्या आप सुनिश्चित हैं?"
 
 msgid "Arrears"
 msgstr "बकाया"
@@ -11429,6 +11416,15 @@ msgstr "डिवाइस"
 msgid "Diagram title"
 msgstr "आरेख शीर्षक"
 
+msgid "did {duration} of labor"
+msgstr ""
+
+msgid "did {duration} of machine"
+msgstr ""
+
+msgid "did {duration} of setup"
+msgstr ""
+
 msgid "Difference"
 msgstr "अंतर"
 
@@ -14428,9 +14424,6 @@ msgstr "फिनिश"
 msgid "Finish onboarding"
 msgstr "ऑनबोर्डिंग समाप्त करें"
 
-msgid "Finish To"
-msgstr "समाप्त करने के लिए"
-
 msgid "Finish with material unpicked?"
 msgstr "सामग्री अनचुनी के साथ समाप्त करें?"
 
@@ -14487,9 +14480,6 @@ msgstr "पहला नाम"
 
 msgid "First Name"
 msgstr "पहला नाम"
-
-msgid "First Operation"
-msgstr "पहली ऑपरेशन"
 
 msgid "First week the projected stock goes below zero"
 msgstr "पहला सप्ताह जब प्रक्षेपित स्टॉक शून्य से नीचे चला जाता है"
@@ -18929,9 +18919,6 @@ msgstr "सामग्री"
 msgid "Material Cost"
 msgstr "सामग्री लागत"
 
-msgid "Material created"
-msgstr "सामग्री बनाई गई"
-
 msgid "Material Description"
 msgstr "सामग्री का विवरण"
 
@@ -19048,9 +19035,6 @@ msgstr "सामग्री की इकाई"
 
 msgid "Material units setting updated"
 msgstr "सामग्री इकाइयों सेटिंग अपडेट की गई"
-
-msgid "Material updated"
-msgstr "सामग्री अपडेट की गई"
 
 msgid "Material Usage Variance"
 msgstr "सामग्री उपयोग विचलन"
@@ -21292,6 +21276,9 @@ msgstr "कोई प्रक्रिया चयनित नहीं ह�
 msgid "No production events recorded for this operation yet"
 msgstr "इस ऑपरेशन के लिए अभी तक कोई उत्पादन इवेंट दर्ज नहीं किया गया है"
 
+msgid "No production events yet."
+msgstr ""
+
 msgid "No production recorded yet."
 msgstr "अभी तक कोई उत्पादन दर्ज नहीं किया गया।"
 
@@ -22752,9 +22739,6 @@ msgstr "ऑपरेशन बैच"
 msgid "operation batches"
 msgstr "ऑपरेशन बैच"
 
-msgid "Operation created"
-msgstr "ऑपरेशन बनाया गया"
-
 msgid "Operation lead time"
 msgstr "ऑपरेशन लीड टाइम"
 
@@ -22790,9 +22774,6 @@ msgstr "ऑपरेशन प्रकार"
 
 msgid "Operation unit cost"
 msgstr "ऑपरेशन यूनिट लागत"
-
-msgid "Operation updated"
-msgstr "ऑपरेशन अपडेट किया गया"
 
 msgid "Operations"
 msgstr "ऑपरेशन"
@@ -23255,9 +23236,6 @@ msgstr "पैरामीटर"
 
 msgid "Parameters are inherited from the procedure."
 msgstr "पैरामीटर कार्यविधि से विरासत में मिलते हैं।"
-
-msgid "Params"
-msgstr "पैरामीटर"
 
 msgid "Parent"
 msgstr "माता-पिता"
@@ -24334,9 +24312,6 @@ msgstr "चुनी गई तारीख पर, हर राशि का �
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "चालान पोस्ट करता है और इसे आपके जुड़े हुए Stripe खाते के माध्यम से भुगतान लिंक के साथ भेजता है। एक ग्राहक के लिए बिना लिंक किए गए Stripe ग्राहक के साथ एक चालान पोस्ट किया जाता है और अनभेजा के रूप में चिह्नित किया जाता है।"
 
-msgid "Potential Data Loss"
-msgstr "संभावित डेटा हानि"
-
 msgid "Pre-filled for a new item when expiry is Fixed Duration."
 msgstr "समाप्ति Fixed Duration होने पर नई वस्तु के लिए पूर्व-भरी हुई।"
 
@@ -25029,9 +25004,6 @@ msgstr "प्रकाशित संस्करणों को संपा
 
 msgid "Pull"
 msgstr "खींचें"
-
-msgid "Pull From"
-msgstr "से खींचें"
 
 msgid "Pull from {providerName}"
 msgstr "{providerName} से खींचें"
@@ -26022,6 +25994,10 @@ msgstr "इस कनेक्शन द्वारा पहले से उ�
 
 msgid "Record"
 msgstr "रिकॉर्ड करें"
+
+#. placeholder {0}: record.index + 1
+msgid "Record {0}"
+msgstr ""
 
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "आपूर्तिकर्ता से एक क्रेडिट रिकॉर्ड करें — यह आपके बकाये को कम करता है। विशिष्ट चालानों के लिए आवेदन इसे बनाने के बाद जोड़े जाते हैं।"
@@ -28198,6 +28174,9 @@ msgstr ""
 msgid "Save Method"
 msgstr "विधि सहेजें"
 
+msgid "Save or discard your changes before you sync."
+msgstr ""
+
 msgid "Save signature"
 msgstr "हस्ताक्षर सहेजें"
 
@@ -29025,9 +29004,6 @@ msgstr "चयनित"
 
 msgid "Selected items"
 msgstr "चयनित आइटम"
-
-msgid "Selected Operation"
-msgstr "चयनित ऑपरेशन"
 
 #. placeholder {0}: target.maxQuantity - selectedSum
 msgid "Selected: {selectedSum} / remaining after split: {0}"
@@ -30526,6 +30502,15 @@ msgstr "शुरुआत करें"
 msgid "Started"
 msgstr "शुरू किया गया"
 
+msgid "started labor"
+msgstr ""
+
+msgid "started machine"
+msgstr ""
+
+msgid "started setup"
+msgstr ""
+
 msgid "Starting"
 msgstr "शुरुआत"
 
@@ -30615,9 +30600,6 @@ msgstr "चरण {0} को {1} पर ड्रॉप किया गया �
 msgid "Step {number}"
 msgstr "चरण {number}"
 
-msgid "Step added"
-msgstr "चरण जोड़ा गया"
-
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "चरण विवरण 30 दिनों के लिए रखा जाता है। इस रन के चरण हटाए गए हैं।"
 
@@ -30653,6 +30635,9 @@ msgstr "चरण निरीक्षण योजना से विरा�
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "चरणों को अलग से बनाया जाता है, फिर एक टुकड़े के रूप में फिट किया जाता है: उस चरण में जो इसका उपयोग करता है, या जब कोई इसका उपयोग नहीं करता है, तो इसके अपने चरणों के तुरंत बाद।"
+
+msgid "Steps can be removed"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "अभी भी फर्श पर अंधकार है।"
@@ -31509,11 +31494,17 @@ msgstr "सिंक करें"
 msgid "Sync Activity"
 msgstr "सिंक गतिविधि"
 
+msgid "Sync Assembly Steps"
+msgstr ""
+
 msgid "Sync Off"
 msgstr "सिंक बंद"
 
 msgid "Sync operation"
 msgstr "सिंक संचालन"
+
+msgid "Sync Procedure"
+msgstr ""
 
 msgid "Sync Tie-Out"
 msgstr "सिंक समंजन"
@@ -31524,10 +31515,8 @@ msgstr "सिंक किया गया"
 #. placeholder {0}: data.created
 #. placeholder {1}: data.updated
 #. placeholder {2}: data.deleted
-#. placeholder {3}: data.slidesSynced
-#. placeholder {4}: data.toolsLinked
-msgid "Synced {synced} steps to the BOP ({0} new, {1} updated, {2} removed, {3} slides, {4} tool links)"
-msgstr "BOP को {synced} चरण सिंक किए गए ({0} नया, {1} अपडेट किया गया, {2} हटाया गया, {3} स्लाइड, {4} टूल लिंक)"
+msgid "Synced {count} steps ({0} new, {1} updated, {2} removed)"
+msgstr ""
 
 msgid "System"
 msgstr "सिस्टम"
@@ -32516,6 +32505,9 @@ msgstr "पूर्ण करने का अनुमान {ESTIMATE_MAX_AGE
 msgid "The evening hours, {name}."
 msgstr "शाम के घंटे, {name}।"
 
+msgid "The events could not be read."
+msgstr ""
+
 msgid "The exact material part, not just its properties"
 msgstr "सटीक सामग्री पार्ट, केवल इसके गुण नहीं"
 
@@ -33002,6 +32994,12 @@ msgstr "Onshape V2 Government कनेक्शन समाप्त हो �
 #. placeholder {0}: formatDate(dayBeforeCutover(cutoverDate))
 msgid "The opening balances are as of the end of {0}."
 msgstr "शेष राशि {0} के अंत तक की हैं।"
+
+msgid "The operation takes the procedure's work instructions, steps and parameters. Steps that are not in the procedure are removed."
+msgstr ""
+
+msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
+msgstr ""
 
 msgid "The operations and steps your parts move through"
 msgstr "ऑपरेशन और चरण जिनके माध्यम से आपके पार्ट्स आगे बढ़ते हैं"
@@ -36149,6 +36147,9 @@ msgstr "ग्राहकों को देखें"
 
 msgid "View Employees"
 msgstr "कर्मचारियों को देखें"
+
+msgid "View File"
+msgstr ""
 
 msgid "View full size"
 msgstr "पूरे आकार में देखें"

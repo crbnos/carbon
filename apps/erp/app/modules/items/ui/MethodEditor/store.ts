@@ -5,7 +5,11 @@
 import { createStore } from "zustand";
 import { path } from "~/utils/path";
 import type { MethodChange, MethodRoot } from "../../items.models";
-import type { MethodDocument } from "../../items.utils";
+import {
+  type MethodDocument,
+  type MethodDocumentJson,
+  methodDocumentFromJson
+} from "../../items.utils";
 import {
   applyChanges,
   baseValuesFor,
@@ -39,6 +43,8 @@ export type MethodEditorState = {
   rebase: (head: MethodDocument, conflicts: EditorConflict[]) => void;
   /** A commit saved the changes: they are now the head. */
   committed: (head: MethodDocument) => void;
+  /** Reads the saved method again after a change made outside the editor; a draft keeps its head, so its commit meets the change as a conflict. */
+  reload: () => Promise<void>;
   select: (keys: string[]) => void;
   /** Saves a waiting draft now, before the page is left. */
   flushDraft: () => Promise<void>;
@@ -210,6 +216,17 @@ export function createMethodEditorStore({
           draftState: "idle",
           resetKey: get().resetKey + 1
         });
+      },
+      reload: async () => {
+        const { root } = get();
+        const response = await fetch(
+          path.to.api.methodDocument(root.type, root.id)
+        );
+        if (!response.ok) throw new Error("The method could not be read");
+        const head = methodDocumentFromJson(
+          (await response.json()) as MethodDocumentJson
+        );
+        if (get().changes.length === 0) get().committed(head);
       },
       select: (keys) => set({ selection: keys }),
       holdDraft: () => {

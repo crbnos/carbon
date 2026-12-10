@@ -77,4 +77,35 @@ describe("reviewDiff", () => {
       "unchanged"
     ]);
   });
+
+  // The review names a process as the picker does; the saved method keeps its id.
+  it("shows a changed process by name, and a labelled one that stayed as unchanged", () => {
+    const labels = {
+      processId: new Map([
+        ["SAW", "Saw"],
+        ["LASER", "Laser"]
+      ])
+    };
+    const op = (diff: ReturnType<typeof reviewDiff>) => diff.operations[0];
+    const changed = op(
+      reviewDiff(
+        head,
+        applyChanges(head, [
+          {
+            op: "update",
+            entity: "operation",
+            lineageId: "L-op10",
+            fields: { processId: "LASER" }
+          }
+        ]),
+        labels
+      )
+    );
+    expect(changed?.status).toBe("modified");
+    expect(changed?.before?.processId).toBe("Saw");
+    expect(changed?.after?.processId).toBe("Laser");
+    expect(op(reviewDiff(head, applyChanges(head, []), labels))?.status).toBe(
+      "unchanged"
+    );
+  });
 });

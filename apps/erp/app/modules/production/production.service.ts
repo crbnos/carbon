@@ -34011,3 +34011,46 @@ async function readInChunks<T>(
   }
   return rows;
 }
+
+/** The records the shop floor made for one job step, oldest first, with their files. */
+export async function getJobStepRecords(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  stepId: string
+) {
+  return client
+    .from("jobOperationStepRecord")
+    .select(
+      "id, index, value, numericValue, booleanValue, userValue, createdAt, createdBy, jobOperationStepRecordFile(id, path, label, sortOrder)"
+    )
+    .eq("jobOperationStepId", stepId)
+    .eq("companyId", companyId)
+    .order("index");
+}
+
+/** The messages on one job operation, oldest first. */
+export async function getJobOperationNotes(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  jobOperationId: string
+) {
+  return client
+    .from("jobOperationNote")
+    .select("id, note, createdBy, createdAt")
+    .eq("companyId", companyId)
+    .eq("jobOperationId", jobOperationId)
+    .order("createdAt");
+}
+
+/** Adds a message to a job operation. */
+export async function insertJobOperationNote(
+  client: SupabaseClient<Database>,
+  note: {
+    jobOperationId: string;
+    note: string;
+    companyId: string;
+    createdBy: string;
+  }
+) {
+  return client.from("jobOperationNote").insert(note).select("id").single();
+}

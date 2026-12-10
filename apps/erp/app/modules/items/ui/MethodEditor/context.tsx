@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PropsWithChildren } from "react";
+import type { ComponentType, PropsWithChildren } from "react";
 import { createContext, useContext, useRef } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import type { MethodRow } from "../../items.utils";
 import type { MethodEditorState } from "./store";
 import { createMethodEditorStore } from "./store";
 
@@ -50,4 +51,21 @@ export function MethodEditorProvider({
       {children}
     </MethodEditorContext.Provider>
   );
+}
+
+/** Panels a root type adds under a saved row: a job's activity and records. */
+export type MethodEditorPanels = {
+  /** Under a saved operation's title, open or not. */
+  operationSummary?: ComponentType<{ row: MethodRow }>;
+  operation?: ComponentType<{ row: MethodRow }>;
+  step?: ComponentType<{ row: MethodRow }>;
+};
+
+export const NO_PANELS: MethodEditorPanels = {};
+const PanelsContext = createContext<MethodEditorPanels>(NO_PANELS);
+
+export const MethodEditorPanelsProvider = PanelsContext.Provider;
+
+export function useMethodEditorPanels(): MethodEditorPanels {
+  return useContext(PanelsContext);
 }

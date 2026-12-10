@@ -675,10 +675,6 @@ msgstr "{0} 作業 · {1} 個"
 msgid "{0} orders"
 msgstr "{0}件の注文"
 
-#. placeholder {0}: data.partsUnmatched
-msgid "{0} part links had no matching BOM line on the operation"
-msgstr "{0} 部品リンクは工程上の一致するBOM明細がありません"
-
 #. placeholder {0}: payments.length
 msgid "{0} payments"
 msgstr "{0} 件の支払"
@@ -899,9 +895,6 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {# 営業日割当済} other {# 営業日割当済}}；{skipped, plural, one {# 日がすでに予約または休業のままでした} other {# 日がすでに予約または休業のままでした}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr "{behindDays, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
-
-msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
 
 msgid "{billedByContract, plural, one {# line is billed by a contract made from its order} other {# lines are billed by contracts made from their orders}}"
@@ -3688,9 +3681,6 @@ msgstr "リース資産を追加して、それぞれがどのように計上さ
 msgid "Add the materials this item uses."
 msgstr "この品目で使用する部品を追加。"
 
-msgid "Add the materials this job uses."
-msgstr "この製造指図で使用する部品を追加。"
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "同じシステム上に次の機能を追加して、別のツールを購入する代わりにします。"
 
@@ -5344,9 +5334,6 @@ msgstr "この売上請求書を取消してもよろしいですか？この操
 
 msgid "Are you sure you want to void this shipment? This action will reverse all inventory transactions and cannot be undone."
 msgstr "この出荷を取消してもよろしいですか？この操作はすべての在庫取引を取消し、取り消せません。"
-
-msgid "Are you sure?"
-msgstr "本当ですか？"
 
 msgid "Arrears"
 msgstr "延滞"
@@ -11429,6 +11416,15 @@ msgstr "デバイス"
 msgid "Diagram title"
 msgstr "図のタイトル"
 
+msgid "did {duration} of labor"
+msgstr ""
+
+msgid "did {duration} of machine"
+msgstr ""
+
+msgid "did {duration} of setup"
+msgstr ""
+
 msgid "Difference"
 msgstr "差異"
 
@@ -14428,9 +14424,6 @@ msgstr "仕上げ"
 msgid "Finish onboarding"
 msgstr "オンボーディングを完了"
 
-msgid "Finish To"
-msgstr "完成先"
-
 msgid "Finish with material unpicked?"
 msgstr "ピッキングされていない材料のまま完了しますか？"
 
@@ -14487,9 +14480,6 @@ msgstr "名"
 
 msgid "First Name"
 msgstr "名"
-
-msgid "First Operation"
-msgstr "最初の操作"
 
 msgid "First week the projected stock goes below zero"
 msgstr "予想在庫が初めてゼロを下回る週"
@@ -18929,9 +18919,6 @@ msgstr "材料"
 msgid "Material Cost"
 msgstr "材料費"
 
-msgid "Material created"
-msgstr "材料が作成されました"
-
 msgid "Material Description"
 msgstr "材料の説明"
 
@@ -19048,9 +19035,6 @@ msgstr "材料単位"
 
 msgid "Material units setting updated"
 msgstr "材料単位の設定が更新されました"
-
-msgid "Material updated"
-msgstr "材料が更新されました"
 
 msgid "Material Usage Variance"
 msgstr "材料使用量差異"
@@ -21292,6 +21276,9 @@ msgstr "プロセスが選択されていません"
 msgid "No production events recorded for this operation yet"
 msgstr "この操作で記録された生産イベントはまだありません"
 
+msgid "No production events yet."
+msgstr ""
+
 msgid "No production recorded yet."
 msgstr "生産がまだ記録されていません。"
 
@@ -22752,9 +22739,6 @@ msgstr "工程バッチ"
 msgid "operation batches"
 msgstr "工程バッチ"
 
-msgid "Operation created"
-msgstr "工程が作成されました"
-
 msgid "Operation lead time"
 msgstr "工程リードタイム"
 
@@ -22790,9 +22774,6 @@ msgstr "操作タイプ"
 
 msgid "Operation unit cost"
 msgstr "工程単位原価"
-
-msgid "Operation updated"
-msgstr "工程が更新されました"
 
 msgid "Operations"
 msgstr "工程"
@@ -23255,9 +23236,6 @@ msgstr "パラメータ"
 
 msgid "Parameters are inherited from the procedure."
 msgstr "パラメータは手順書から継承されます。"
-
-msgid "Params"
-msgstr "パラメータ"
 
 msgid "Parent"
 msgstr "親"
@@ -24334,9 +24312,6 @@ msgstr "選択した日付で、すべての金額の符号を反転させた新
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "請求書を転記して、接続されたStripeアカウント経由で支払いリンク付きで送信します。Stripe得意先がリンクされていない得意先の請求書は転記され、未送信としてマークされます。"
 
-msgid "Potential Data Loss"
-msgstr "潜在的データ損失"
-
 msgid "Pre-filled for a new item when expiry is Fixed Duration."
 msgstr "使用期限が固定期間の場合、新規品目に対して事前入力されます。"
 
@@ -25029,9 +25004,6 @@ msgstr "公開済みバージョンは編集できません。読み取り専用
 
 msgid "Pull"
 msgstr "プル"
-
-msgid "Pull From"
-msgstr "から取得"
 
 msgid "Pull from {providerName}"
 msgstr "{providerName}からプル"
@@ -26022,6 +25994,10 @@ msgstr "この接続がすでに使用しているアカウントで再接続す
 
 msgid "Record"
 msgstr "記録"
+
+#. placeholder {0}: record.index + 1
+msgid "Record {0}"
+msgstr ""
 
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "仕入先からのクレジットを記録します — これはあなたが仕入先に負っているものを減らします。特定の請求書への適用は作成後に追加されます。"
@@ -28198,6 +28174,9 @@ msgstr ""
 msgid "Save Method"
 msgstr "メソッドを保存"
 
+msgid "Save or discard your changes before you sync."
+msgstr ""
+
 msgid "Save signature"
 msgstr "署名を保存"
 
@@ -29025,9 +29004,6 @@ msgstr "選択済み"
 
 msgid "Selected items"
 msgstr "選択項目"
-
-msgid "Selected Operation"
-msgstr "選択された操作"
 
 #. placeholder {0}: target.maxQuantity - selectedSum
 msgid "Selected: {selectedSum} / remaining after split: {0}"
@@ -30526,6 +30502,15 @@ msgstr "まず"
 msgid "Started"
 msgstr "開始"
 
+msgid "started labor"
+msgstr ""
+
+msgid "started machine"
+msgstr ""
+
+msgid "started setup"
+msgstr ""
+
 msgid "Starting"
 msgstr "開始中"
 
@@ -30615,9 +30600,6 @@ msgstr "ステップ {0} が {1} にドロップされました"
 msgid "Step {number}"
 msgstr "ステップ {number}"
 
-msgid "Step added"
-msgstr "ステップが追加されました"
-
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "ステップの詳細は30日間保持されます。このランのステップは削除されました。"
 
@@ -30653,6 +30635,9 @@ msgstr "ステップは検査計画から継承されます。"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "ステップは独立して構築された後、1つのピースとして適合されます。使用されるステップ内、または使用されない場合は独自のステップの直後に表示されます。"
+
+msgid "Steps can be removed"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "まだフロアは暗い。"
@@ -31509,11 +31494,17 @@ msgstr "同期"
 msgid "Sync Activity"
 msgstr "同期アクティビティ"
 
+msgid "Sync Assembly Steps"
+msgstr ""
+
 msgid "Sync Off"
 msgstr "同期オフ"
 
 msgid "Sync operation"
 msgstr "同期操作"
+
+msgid "Sync Procedure"
+msgstr ""
 
 msgid "Sync Tie-Out"
 msgstr "同期一致"
@@ -31524,10 +31515,8 @@ msgstr "同期済み"
 #. placeholder {0}: data.created
 #. placeholder {1}: data.updated
 #. placeholder {2}: data.deleted
-#. placeholder {3}: data.slidesSynced
-#. placeholder {4}: data.toolsLinked
-msgid "Synced {synced} steps to the BOP ({0} new, {1} updated, {2} removed, {3} slides, {4} tool links)"
-msgstr "{synced}個のステップをBOPに同期しました（{0}個新規、{1}個更新、{2}個削除、{3}個のスライド、{4}個の工具リンク）"
+msgid "Synced {count} steps ({0} new, {1} updated, {2} removed)"
+msgstr ""
 
 msgid "System"
 msgstr "システム"
@@ -32516,6 +32505,9 @@ msgstr "完了までの推定値は{ESTIMATE_MAX_AGE_MONTHS}ヶ月以上前で�
 msgid "The evening hours, {name}."
 msgstr "夜間のようですね、{name}さん。"
 
+msgid "The events could not be read."
+msgstr ""
+
 msgid "The exact material part, not just its properties"
 msgstr "夜間の時間、{name}。"
 
@@ -33002,6 +32994,12 @@ msgstr "Onshape V2 Government接続が期限切れになりました"
 #. placeholder {0}: formatDate(dayBeforeCutover(cutoverDate))
 msgid "The opening balances are as of the end of {0}."
 msgstr "期首残高は{0}の末日現在です。"
+
+msgid "The operation takes the procedure's work instructions, steps and parameters. Steps that are not in the procedure are removed."
+msgstr ""
+
+msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
+msgstr ""
 
 msgid "The operations and steps your parts move through"
 msgstr "部品が通過する工程とステップ。"
@@ -36149,6 +36147,9 @@ msgstr "得意先を表示"
 
 msgid "View Employees"
 msgstr "従業員を表示"
+
+msgid "View File"
+msgstr ""
 
 msgid "View full size"
 msgstr "フルサイズで表示"

@@ -51,7 +51,11 @@ import type { MethodNewRowEntity } from "../../items.models";
 import { METHOD_ROOT_TABLES, type MethodRefusal } from "../../items.utils";
 import type { NewRowTarget } from "./AddRowDialog";
 import type { RowMark } from "./apply-changes";
-import { useMethodEditor, useMethodEditorApi } from "./context";
+import {
+  useMethodEditor,
+  useMethodEditorApi,
+  useMethodEditorPanels
+} from "./context";
 import {
   buildOutline,
   dropChange,
@@ -217,6 +221,8 @@ type RowShellProps = {
   menu: ReactNode;
   refusals?: MethodRefusal[];
   sortable?: ReturnType<typeof useSortable>;
+  /** Shown under the title whether the row is open or not. */
+  summary?: ReactNode;
   children?: ReactNode;
   className?: string;
 };
@@ -231,6 +237,7 @@ function RowShell({
   menu,
   refusals,
   sortable,
+  summary,
   children,
   className
 }: RowShellProps) {
@@ -312,6 +319,7 @@ function RowShell({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {summary && !deleted && <div className="px-3 pb-2">{summary}</div>}
       <RefusalText refusals={refusals} />
       {isOpen && !deleted && (
         <div className="border-t border-border px-3">{children}</div>
@@ -368,6 +376,8 @@ function OperationRow({
   refusals: Map<string, MethodRefusal[]>;
 }) {
   const { t } = useLingui();
+  const { operation: OperationPanel, operationSummary: OperationSummary } =
+    useMethodEditorPanels();
   const sortable = useSortable({ id: operation.key, disabled: isDisabled });
   const [open, toggle] = useOpenRows();
   const { row } = operation;
@@ -388,15 +398,21 @@ function OperationRow({
     <RowShell
       row={operation}
       sortable={sortable}
+      summary={
+        OperationSummary && operation.mark !== "added" ? (
+          <OperationSummary row={row} />
+        ) : null
+      }
       isOpen={open.has(operation.key)}
       onToggle={() => toggle(operation.key)}
       refusals={refusals.get(lineageId)}
       title={
         <>
-          <span className="mr-2 tabular-nums text-muted-foreground">
+          {/* The number orders the rows; the row is named by its description. */}
+          <span aria-hidden className="mr-2 tabular-nums text-muted-foreground">
             {index}
           </span>
-          {(row.description as string) || t`Untitled operation`}
+          <span>{(row.description as string) || t`Untitled operation`}</span>
         </>
       }
       subtitle={row.operationType as string}
@@ -454,6 +470,7 @@ function OperationRow({
       <OperationFields row={row} isDisabled={isDisabled} />
       <ChildList
         title={t`Steps`}
+        addLabel={t`Add Step`}
         onAdd={isDisabled ? undefined : add("step")}
         empty={operation.steps.length === 0}
       >
@@ -476,6 +493,7 @@ function OperationRow({
       </ChildList>
       <ChildList
         title={t`Tools`}
+        addLabel={t`Add Tool`}
         onAdd={isDisabled ? undefined : add("tool")}
         empty={operation.tools.length === 0}
       >
@@ -491,6 +509,7 @@ function OperationRow({
       </ChildList>
       <ChildList
         title={t`Parameters`}
+        addLabel={t`Add Parameter`}
         onAdd={isDisabled ? undefined : add("parameter")}
         empty={operation.parameters.length === 0}
       >
@@ -506,6 +525,7 @@ function OperationRow({
       </ChildList>
       <ChildList
         title={t`Parts`}
+        addLabel={t`Add Part`}
         onAdd={isDisabled ? undefined : add("material")}
         empty={operation.parts.length === 0}
       >
@@ -520,29 +540,33 @@ function OperationRow({
           />
         ))}
       </ChildList>
+      {OperationPanel && operation.mark !== "added" && (
+        <OperationPanel row={row} />
+      )}
     </RowShell>
   );
 }
 
 function ChildList({
   title,
+  addLabel,
   onAdd,
   empty,
   children
 }: {
   title: string;
+  addLabel: string;
   onAdd?: () => void;
   empty: boolean;
   children: ReactNode;
 }) {
-  const { t } = useLingui();
   return (
     <section className="flex flex-col gap-1 pb-3">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
         {onAdd && (
           <IconButton
-            aria-label={t`Add`}
+            aria-label={addLabel}
             icon={<LuPlus />}
             variant="ghost"
             size="sm"
@@ -572,6 +596,7 @@ function StepRow({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorApi();
+  const { step: StepPanel } = useMethodEditorPanels();
   const sortable = useSortable({ id: step.key, disabled: isDisabled });
   const [open, toggle] = useOpenRows();
   return (
@@ -619,6 +644,7 @@ function StepRow({
       }
     >
       <StepFields row={step.row} isDisabled={isDisabled} />
+      {StepPanel && step.mark !== "added" && <StepPanel row={step.row} />}
     </RowShell>
   );
 }

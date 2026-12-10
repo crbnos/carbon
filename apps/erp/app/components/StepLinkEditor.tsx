@@ -123,7 +123,7 @@ function StepLinkOption({
  * old BOM/tool "Steps" picker). Presentational — the caller owns the linked set and persists
  * changes (immediately via a route for saved steps, or a draft buffer for a step being created).
  * Generic over the noun so both the Parts and Tools sections share one searchable combobox + list.
- * Used by the item method editor (BillOfProcess) and the job editor (JobBillOfProcess).
+ * Used by the configurable-part editor (BillOfProcess) and the method editor (StepLinks).
  */
 export function StepLinkEditor({
   label,

@@ -198,8 +198,8 @@ const AssemblyInstructionProperties = ({
     [step, graphIndex]
   );
 
-  // BOM parts the author can @-mention in a step's instruction — mirrors the
-  // step-description editor in JobBillOfProcess (scoped to the item's BOM).
+  // BOM parts the author can @-mention in a step's instruction, scoped to the
+  // item's BOM.
   const itemMentions = useMemo(
     () =>
       bomMaterials.map((material) => ({

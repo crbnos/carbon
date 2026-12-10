@@ -252,12 +252,18 @@ export const path = {
         generatePath(
           `${api}/production/methods/${id}/bom.csv?withOperations=${withOperations}`
         ),
+      jobOperationEvents: (operationId: string, limit: number) =>
+        `${generatePath(`${api}/production/job-operation/${operationId}/events`)}?limit=${limit}`,
+      jobOperationNotes: (operationId: string) =>
+        generatePath(`${api}/production/job-operation/${operationId}/notes`),
       jobProductionRecordCsv: (jobId: string, version?: number) =>
         `${generatePath(`${api}/job/${jobId}/record.csv`)}${version ? `?version=${version}` : ""}`,
       jobProductionRecordJson: (jobId: string, version?: number) =>
         `${generatePath(`${api}/job/${jobId}/record.json`)}${version ? `?version=${version}` : ""}`,
       jobReceipts: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/receipts`),
+      jobStepRecords: (stepId: string) =>
+        generatePath(`${api}/production/job-step/${stepId}/records`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
       jobs: `${api}/production/jobs`,
@@ -1023,16 +1029,6 @@ export const path = {
     deleteItemPostingGroup: (id: string) =>
       generatePath(`${x}/items/groups/delete/${id}`),
     deleteJob: (id: string) => generatePath(`${x}/job/${id}/delete`),
-    deleteJobMaterials: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/material/delete`),
-    deleteJobOperationParameter: (id: string) =>
-      generatePath(`${x}/job/methods/operation/parameter/delete/${id}`),
-    deleteJobOperationStep: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/delete/${id}`),
-    deleteJobOperationStepSlide: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/slide/delete/${id}`),
-    deleteJobOperationTool: (id: string) =>
-      generatePath(`${x}/job/methods/operation/tool/delete/${id}`),
     copyJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/copy`),
     deleteJournalEntry: (id: string) =>
@@ -1263,8 +1259,6 @@ export const path = {
       generatePath(`${x}/documents/search/view/${id}`),
     download: (token: string) => `/download/${token}`,
     downloadError: (reason: string) => `/download/error?reason=${reason}`,
-    duplicateJobOperationStep: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/duplicate/${id}`),
     duplicateMethodOperationStep: (id: string) =>
       generatePath(`${x}/items/methods/operation/step/duplicate/${id}`),
     duplicatePriceList: `${x}/sales/price-list/duplicate`,
@@ -1723,37 +1717,18 @@ export const path = {
     jobMaterial: (jobId: string, id: string) =>
       generatePath(`${x}/job/methods/${jobId}/material/${id}`),
     jobMaterials: (id: string) => generatePath(`${x}/job/${id}/materials`),
-    jobMaterialsOrder: `${x}/job/methods/material/order`,
     jobMethod: (jobId: string, methodId: string) =>
       generatePath(`${x}/job/${jobId}/method/${methodId}`),
     jobMethodGet: `${x}/job/methods/get`,
     jobMethodSave: `${x}/job/methods/save`,
-    jobOperation: (jobId: string, id: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/${id}`),
     jobOperationDueDate: `${x}/job/methods/operation/due-date`,
-    jobOperationParameter: (id: string) =>
-      generatePath(`${x}/job/methods/operation/parameter/${id}`),
     jobOperationProcedureSync: `${x}/job/methods/operation/procedure/sync`,
     jobOperationStatus: `${x}/job/methods/operation/status`,
-    jobOperationStep: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/${id}`),
-    jobOperationStepMaterial: `${x}/job/methods/operation/step/material`,
-    jobOperationStepOrder: (operationId: string) =>
-      generatePath(`${x}/job/methods/operation/${operationId}/step/order`),
     jobOperationStepRecords: (id: string) =>
       generatePath(`${x}/job/${id}/steps`),
-    jobOperationStepTool: `${x}/job/methods/operation/step/tool`,
     jobOperations: (id: string) => generatePath(`${x}/job/${id}/operations`),
-    jobOperationsDelete: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/delete`),
-    jobOperationsOrder: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/order`),
     jobOperationQuantity: (id: string) =>
       generatePath(`${x}/job/methods/operation/${id}/quantity`),
-    jobOperationWorkInstruction: (id: string) =>
-      generatePath(`${x}/job/methods/operation/${id}/work-instruction`),
-    jobOperationTool: (id: string) =>
-      generatePath(`${x}/job/methods/operation/tool/${id}`),
     jobProductionEvent: (jobId: string, eventId: string) =>
       generatePath(`${x}/job/${jobId}/events/${eventId}`),
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
@@ -2017,14 +1992,6 @@ export const path = {
     newIssueWorkflow: `${x}/issue-workflow/new`,
     newItemPostingGroup: `${x}/items/groups/new`,
     newJob: `${x}/job/new`,
-    newJobMaterial: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/material/new`),
-    newJobOperation: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/new`),
-    newJobOperationParameter: `${x}/job/methods/operation/parameter/new`,
-    newJobOperationStep: `${x}/job/methods/operation/step/new`,
-    newJobOperationStepSlide: `${x}/job/methods/operation/step/slide/new`,
-    newJobOperationTool: `${x}/job/methods/operation/tool/new`,
     newJournalEntry: `${x}/accounting/journals/new`,
     newKanban: `${x}/inventory/kanbans/new`,
     newLaborCategory: `${x}/projects/labor-categories/new`,

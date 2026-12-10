@@ -6,6 +6,7 @@ import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { jobStatus } from "@carbon/database/lifecycle";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -21,6 +22,7 @@ import {
   VStack
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
+import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuShoppingCart } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -33,6 +35,7 @@ import {
 } from "~/components";
 import { usePanels } from "~/components/Layout";
 import { usePermissions, useRouteData } from "~/hooks";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
 import {
   JOB_LOCKED_MESSAGE,
   jobFormRefusalField,
@@ -41,8 +44,6 @@ import {
 import { getJobCorrections } from "~/modules/production/production.service";
 import type { Job, JobPurchaseOrderLine } from "~/modules/production/types";
 import {
-  JobBillOfMaterial,
-  JobBillOfProcess,
   JobDocuments,
   JobEstimatesVsActuals,
   JobNotes,
@@ -50,6 +51,10 @@ import {
 } from "~/modules/production/ui/Jobs";
 import JobCorrections from "~/modules/production/ui/Jobs/JobCorrections";
 import JobMakeMethodTools from "~/modules/production/ui/Jobs/JobMakeMethodTools";
+import {
+  JobLiveProvider,
+  jobMethodPanels
+} from "~/modules/production/ui/Jobs/JobMethodPanels";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { useItems } from "~/stores";
@@ -71,11 +76,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // so the job must be this company's. The check runs beside the reads it
   // guards, not before them: it rejects the whole batch, and nothing read here
   // is returned unless it passes.
-  const [, job, rootMethod, tags] = await Promise.all([
+  const [, job, rootMethod] = await Promise.all([
     requireCompanyRecord(client, "job", companyId, { id: jobId }),
     api.production.getJob({ id: jobId }),
-    api.production.getRootMakeMethod({ jobId }),
-    api.shared.getTagsList({ table: "operation" })
+    api.production.getRootMakeMethod({ jobId })
   ]);
   if (job.error) {
     throw redirect(
@@ -98,18 +102,41 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         events: [],
         notes: []
       }),
-      tags: []
+      methodDocument: null,
+      methodDraft: null
     };
   }
 
   const methodId = rootMethod.data.id;
 
-  const [materials, operations, makeMethod, corrections] = await Promise.all([
+  const root = { type: "job" as const, id: methodId };
+  const [
+    materials,
+    operations,
+    makeMethod,
+    corrections,
+    methodDocument,
+    methodDraft
+  ] = await Promise.all([
     api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
     api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
     api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
-    getJobCorrections(client, methodId, companyId)
+    getJobCorrections(client, methodId, companyId),
+    api.items.getMethodDocument({ root }),
+    api.items.getMethodDraft({ root })
   ]);
+  if (methodDocument.error || methodDraft.error) {
+    throw redirect(
+      path.to.jobs,
+      await flash(
+        request,
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
+      )
+    );
+  }
 
   return {
     notes: (job.data?.notes ?? {}) as JSONContent,
@@ -145,7 +172,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         jobOperationIds: operations?.data?.map((o) => o.id) ?? []
       })
       .then(dataOrThrow),
-    tags: tags.data ?? []
+    methodDocument: methodDocument.data,
+    methodDraft: methodDraft.data.draft
   };
 }
 
@@ -182,6 +210,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function JobDetailsRoute() {
+  const { t } = useLingui();
   const {
     notes,
     purchaseOrderLines,
@@ -189,9 +218,10 @@ export default function JobDetailsRoute() {
     operations,
     makeMethod,
     productionData,
-    tags,
     files,
-    corrections
+    corrections,
+    methodDocument,
+    methodDraft
   } = useLoaderData<typeof loader>();
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
@@ -225,26 +255,21 @@ export default function JobDetailsRoute() {
 
         {methodId && (
           <>
-            <JobBillOfProcess
-              key={`bop:${methodId}`}
-              jobMakeMethodId={methodId}
-              materials={materials}
-              // @ts-expect-error
-              operations={operations}
-              locationId={jobData?.job?.locationId ?? ""}
-              tags={tags}
-              itemId={makeMethod.itemId}
-              salesOrderLineId={jobData?.job.salesOrderLineId ?? ""}
-              customerId={jobData?.job.customerId ?? ""}
-            />
-            <JobBillOfMaterial
-              key={`bom:${methodId}`}
-              jobMakeMethodId={methodId}
-              // @ts-expect-error
-              materials={materials}
-              // @ts-expect-error
-              operations={operations}
-            />
+            {methodDocument && (
+              <JobLiveProvider operations={operations} job={jobData.job}>
+                <MethodEditor
+                  panels={jobMethodPanels}
+                  root={{ type: "job", id: methodId }}
+                  document={methodDocument}
+                  draft={methodDraft}
+                  isDisabled={
+                    !permissions.has({ "production.jobs": "Edit" }) ||
+                    jobStatus.is("locked", methodDocument.root.status as never)
+                  }
+                  title={t`Method`}
+                />
+              </JobLiveProvider>
+            )}
             <JobCorrections
               key={`corrections:${methodId}`}
               corrections={corrections}

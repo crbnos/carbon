@@ -3,8 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getDeadlineIcon } from "./Deadline";
-import JobBillOfMaterial from "./JobBillOfMaterial";
-import JobBillOfProcess from "./JobBillOfProcess";
 import JobBoMExplorer from "./JobBoMExplorer";
 import JobDocuments from "./JobDocuments";
 import JobEstimatesVsActuals from "./JobEstimatesVsActuals";
@@ -32,8 +30,6 @@ export { JobDag } from "./JobDag";
 
 export {
   getDeadlineIcon,
-  JobBillOfMaterial,
-  JobBillOfProcess,
   JobBoMExplorer,
   JobDocuments,
   JobEstimatesVsActuals,

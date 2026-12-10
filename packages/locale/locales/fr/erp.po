@@ -675,10 +675,6 @@ msgstr "{0} opérations · {1} pièces"
 msgid "{0} orders"
 msgstr "{0} commandes"
 
-#. placeholder {0}: data.partsUnmatched
-msgid "{0} part links had no matching BOM line on the operation"
-msgstr "{0} liaisons de pièces n'avaient pas de ligne BOM correspondante sur l'opération"
-
 #. placeholder {0}: payments.length
 msgid "{0} payments"
 msgstr "{0} paiements"
@@ -900,9 +896,6 @@ msgstr "{assigned, plural, one {Assigné pour # jour ouvrable} other {Assigné p
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
 msgstr "{behindDays, plural, one {en retard sur cible de # jour} other {en retard sur cible de # jours}}"
-
-msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
-msgstr "{behindDays, plural, one {En retard sur cible de # jour} other {En retard sur cible de # jours}}"
 
 msgid "{billedByContract, plural, one {# line is billed by a contract made from its order} other {# lines are billed by contracts made from their orders}}"
 msgstr "{billedByContract, plural, one {# ligne est facturée par un contrat créé à partir de sa commande} other {# lignes sont facturées par des contrats créés à partir de leur commande}}"
@@ -3688,9 +3681,6 @@ msgstr "Ajoutez les actifs loués pour voir comment chacun est comptabilisé."
 msgid "Add the materials this item uses."
 msgstr "Ajouter les articles que cet article utilise."
 
-msgid "Add the materials this job uses."
-msgstr "Ajouter les articles que cet ordre de fabrication utilise."
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "Ajoutez la prochaine fonctionnalité sur le même système au lieu d'acheter un autre outil."
 
@@ -5344,9 +5334,6 @@ msgstr "Êtes-vous sûr de vouloir invalider cette facture de vente ? Cette acti
 
 msgid "Are you sure you want to void this shipment? This action will reverse all inventory transactions and cannot be undone."
 msgstr "Êtes-vous sûr de vouloir invalider cette expédition ? Cette action annulera toutes les transactions de stocks et ne peut pas être annulée."
-
-msgid "Are you sure?"
-msgstr "Êtes-vous sûr ?"
 
 msgid "Arrears"
 msgstr "Arriérés"
@@ -11429,6 +11416,15 @@ msgstr "Dispositifs"
 msgid "Diagram title"
 msgstr "Titre du diagramme"
 
+msgid "did {duration} of labor"
+msgstr ""
+
+msgid "did {duration} of machine"
+msgstr ""
+
+msgid "did {duration} of setup"
+msgstr ""
+
 msgid "Difference"
 msgstr "Différence"
 
@@ -14428,9 +14424,6 @@ msgstr "Finition"
 msgid "Finish onboarding"
 msgstr "Terminer l'intégration"
 
-msgid "Finish To"
-msgstr "Terminer vers"
-
 msgid "Finish with material unpicked?"
 msgstr "Terminer avec du matériel non prélevé ?"
 
@@ -14487,9 +14480,6 @@ msgstr "Prénom"
 
 msgid "First Name"
 msgstr "Prénom"
-
-msgid "First Operation"
-msgstr "Première opération"
 
 msgid "First week the projected stock goes below zero"
 msgstr "Première semaine où le stock projeté devient négatif"
@@ -18929,9 +18919,6 @@ msgstr "Matériau"
 msgid "Material Cost"
 msgstr "Coût de matière"
 
-msgid "Material created"
-msgstr "Matière créée"
-
 msgid "Material Description"
 msgstr "Description du matériau"
 
@@ -19048,9 +19035,6 @@ msgstr "Unité de matériau"
 
 msgid "Material units setting updated"
 msgstr "Paramètres d'unités de matière mis à jour"
-
-msgid "Material updated"
-msgstr "Matière mise à jour"
 
 msgid "Material Usage Variance"
 msgstr "Écart d'utilisation de matériel"
@@ -21292,6 +21276,9 @@ msgstr "Aucun processus sélectionné"
 msgid "No production events recorded for this operation yet"
 msgstr "Aucun événement de production n'a encore été enregistré pour cette opération"
 
+msgid "No production events yet."
+msgstr ""
+
 msgid "No production recorded yet."
 msgstr "Aucune production enregistrée pour le moment."
 
@@ -22752,9 +22739,6 @@ msgstr "Lot de production d'opération"
 msgid "operation batches"
 msgstr "Lots de production d'opérations"
 
-msgid "Operation created"
-msgstr "Opération créée"
-
 msgid "Operation lead time"
 msgstr "Délai d'approvisionnement de l'opération"
 
@@ -22790,9 +22774,6 @@ msgstr "Type d'opération"
 
 msgid "Operation unit cost"
 msgstr "Coût unitaire de l'opération"
-
-msgid "Operation updated"
-msgstr "Opération mise à jour"
 
 msgid "Operations"
 msgstr "Opérations"
@@ -23255,9 +23236,6 @@ msgstr "Paramètres"
 
 msgid "Parameters are inherited from the procedure."
 msgstr "Les paramètres sont hérités de la procédure."
-
-msgid "Params"
-msgstr "Paramètres"
 
 msgid "Parent"
 msgstr "Parent"
@@ -24334,9 +24312,6 @@ msgstr "Comptabilise une nouvelle écriture avec tous les montants inversés, à
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Comptabilise la facture et l'envoie via votre compte Stripe connecté avec un lien de paiement. Une facture pour un client sans client Stripe lié est comptabilisée et marquée comme non envoyée."
 
-msgid "Potential Data Loss"
-msgstr "Perte de données potentielle"
-
 msgid "Pre-filled for a new item when expiry is Fixed Duration."
 msgstr "Pré-rempli pour un nouvel article quand la péremption est Durée fixe."
 
@@ -25029,9 +25004,6 @@ msgstr "Les versions publiées ne peuvent pas être modifiées. Consultez en lec
 
 msgid "Pull"
 msgstr "Récupérer"
-
-msgid "Pull From"
-msgstr "Prélever de"
 
 msgid "Pull from {providerName}"
 msgstr "Importer depuis {providerName}"
@@ -26022,6 +25994,10 @@ msgstr "Reconnectez-vous avec le compte que cette connexion utilise déjà, ou u
 
 msgid "Record"
 msgstr "Enregistrer"
+
+#. placeholder {0}: record.index + 1
+msgid "Record {0}"
+msgstr ""
 
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "Enregistrer un avoir fournisseur — il réduit ce que vous lui devez. Les applications à des factures spécifiques sont ajoutées après sa création."
@@ -28198,6 +28174,9 @@ msgstr ""
 msgid "Save Method"
 msgstr "Enregistrer la méthode"
 
+msgid "Save or discard your changes before you sync."
+msgstr ""
+
 msgid "Save signature"
 msgstr "Enregistrer la signature"
 
@@ -29025,9 +29004,6 @@ msgstr "Sélectionné"
 
 msgid "Selected items"
 msgstr "Éléments sélectionnés"
-
-msgid "Selected Operation"
-msgstr "Opération sélectionnée"
 
 #. placeholder {0}: target.maxQuantity - selectedSum
 msgid "Selected: {selectedSum} / remaining after split: {0}"
@@ -30526,6 +30502,15 @@ msgstr "Commencez par"
 msgid "Started"
 msgstr "Commencé"
 
+msgid "started labor"
+msgstr ""
+
+msgid "started machine"
+msgstr ""
+
+msgid "started setup"
+msgstr ""
+
 msgid "Starting"
 msgstr "Démarrage"
 
@@ -30615,9 +30600,6 @@ msgstr "L'étape {0} a été déposée à {1}"
 msgid "Step {number}"
 msgstr "Étape {number}"
 
-msgid "Step added"
-msgstr "Étape ajoutée"
-
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Les détails de l'étape sont conservés pendant 30 jours. Les étapes de cette exécution ont été supprimées."
 
@@ -30653,6 +30635,9 @@ msgstr "Les étapes sont héritées du plan de contrôle."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Les étapes sont construites indépendamment, puis assemblées en une seule pièce : dans l'étape qui les utilise, ou, si rien ne les utilise, immédiatement après ses propres étapes."
+
+msgid "Steps can be removed"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "Toujours sombre à l'atelier."
@@ -31509,11 +31494,17 @@ msgstr "Synchroniser"
 msgid "Sync Activity"
 msgstr "Activité de synchronisation"
 
+msgid "Sync Assembly Steps"
+msgstr ""
+
 msgid "Sync Off"
 msgstr "Synchronisation désactivée"
 
 msgid "Sync operation"
 msgstr "Opération de synchronisation"
+
+msgid "Sync Procedure"
+msgstr ""
 
 msgid "Sync Tie-Out"
 msgstr "Rapprochement de synchronisation"
@@ -31524,10 +31515,8 @@ msgstr "Synchronisé"
 #. placeholder {0}: data.created
 #. placeholder {1}: data.updated
 #. placeholder {2}: data.deleted
-#. placeholder {3}: data.slidesSynced
-#. placeholder {4}: data.toolsLinked
-msgid "Synced {synced} steps to the BOP ({0} new, {1} updated, {2} removed, {3} slides, {4} tool links)"
-msgstr "Synchronisées {synced} étapes à la gamme ({0} nouveau, {1} mis à jour, {2} supprimé, {3} diapositives, {4} liens d'outils)"
+msgid "Synced {count} steps ({0} new, {1} updated, {2} removed)"
+msgstr ""
 
 msgid "System"
 msgstr "Système"
@@ -32516,6 +32505,9 @@ msgstr "L'estimation à terminer a plus de {ESTIMATE_MAX_AGE_MONTHS} mois. Mette
 msgid "The evening hours, {name}."
 msgstr "Les heures du soir, {name}."
 
+msgid "The events could not be read."
+msgstr ""
+
 msgid "The exact material part, not just its properties"
 msgstr "La pièce de matière exacte, pas seulement ses propriétés"
 
@@ -33002,6 +32994,12 @@ msgstr "La connexion à Onshape V2 Government a expiré"
 #. placeholder {0}: formatDate(dayBeforeCutover(cutoverDate))
 msgid "The opening balances are as of the end of {0}."
 msgstr "Les soldes d'ouverture sont arrêtés au {0}."
+
+msgid "The operation takes the procedure's work instructions, steps and parameters. Steps that are not in the procedure are removed."
+msgstr ""
+
+msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
+msgstr ""
 
 msgid "The operations and steps your parts move through"
 msgstr "Les opérations et les étapes par lesquelles vos pièces passent"
@@ -36149,6 +36147,9 @@ msgstr "Afficher les clients"
 
 msgid "View Employees"
 msgstr "Afficher les employés"
+
+msgid "View File"
+msgstr ""
 
 msgid "View full size"
 msgstr "Afficher en taille réelle"

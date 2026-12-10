@@ -36,13 +36,33 @@ function childrenOf(
   return children;
 }
 
+/** Names for id fields, by field: `{ processId: Map<id, name> }`. */
+export type ReviewLabels = Readonly<
+  Record<string, ReadonlyMap<string, string>>
+>;
+
+const NO_LABELS: ReviewLabels = {};
+
+/** The row with each labelled id field shown by its name, when one is known. */
+function named(row: MethodRow, labels: ReviewLabels): MethodRow {
+  let out = row;
+  for (const [field, names] of Object.entries(labels)) {
+    const name = names.get(row[field] as string);
+    if (name !== undefined) out = { ...out, [field]: name };
+  }
+  return out;
+}
+
 /**
  * PURE. What saving the working copy changes in the saved method, paired by
  * lineage, in the change notice diff's shape so its viewer renders it.
+ * Operation id fields in `labels` show by name; both sides map the same way,
+ * so the pairing and what counts as changed do not move.
  */
 export function reviewDiff(
   head: MethodDocument,
-  working: WorkingCopy
+  working: WorkingCopy,
+  labels: ReviewLabels = NO_LABELS
 ): ChangeNoticeItemDiff {
   const live = (entity: string, row: MethodRow) =>
     working.marks.get(markKey(entity, row.lineageId)) !== "deleted";
@@ -52,8 +72,10 @@ export function reviewDiff(
     pairBy: "lineageId",
     baseMaterials: head.rows.material,
     targetMaterials: target.rows.material.filter((r) => live("material", r)),
-    baseOperations: head.rows.operation,
-    targetOperations: target.rows.operation.filter((r) => live("operation", r)),
+    baseOperations: head.rows.operation.map((r) => named(r, labels)),
+    targetOperations: target.rows.operation
+      .filter((r) => live("operation", r))
+      .map((r) => named(r, labels)),
     baseOperationChildren: childrenOf(head, all),
     targetOperationChildren: childrenOf(target, live)
   });

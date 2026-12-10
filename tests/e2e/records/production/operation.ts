@@ -15,16 +15,24 @@ import type {
   issueValidator,
   nonScrapQuantityValidator
 } from "@mes/services/models";
-import type { jobOperationValidator } from "~/modules/production/production.models";
-import type { operationStepValidator } from "~/modules/shared/shared.models";
+import type { methodCommitMessageValidator } from "~/modules/items/items.models";
 
-const newOperation =
-  form<TestFormInput<typeof jobOperationValidator>>("job.operation");
-const newStep =
-  form<TestFormInput<typeof operationStepValidator>>("operation.step");
+const commit =
+  form<TestFormInput<typeof methodCommitMessageValidator>>("method.commit");
 const issued = form<TestFormInput<typeof issueValidator>>("operation.issue");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
+
+/**
+ * Saves the method editor's changes as one revision, through its review: the
+ * editor keeps every edit in a draft until then.
+ */
+export async function saveMethod(ui: RecordContext["ui"]) {
+  await ui.press("Review & Save");
+  await ui.save(commit, { message: faker.lorem.sentence() });
+  // A refused save keeps the review open; a saved one closes it.
+  await ui.lacks("Review Changes");
+}
 
 /** A file as a person picks it from their computer. */
 type File = { name: string; mimeType: string; buffer: Buffer };
@@ -43,17 +51,30 @@ const DATE = "[A-Z][a-z]{2} \\d{1,2}, \\d{4}";
 
 async function create({ app, ui }: RecordContext, input: OperationInput) {
   await app.goto(`/x/job/${input.job.id}/details`);
-  // Opens an empty operation form in the page; nothing is sent yet.
-  await ui.action("job.addOperation").tap();
-  await ui.action("operation.showLabor").tap();
-  const entered = await ui.save(newOperation, {
-    processId: input.workCenter.process,
-    operationType: input.operationType,
-    workCenterId: input.workCenter.name,
-    description: faker.commerce.productDescription(),
-    laborTime: faker.number.int({ min: 1, max: 60 })
-  });
-  return { job: input.job, entered };
+  const description = faker.commerce.productDescription();
+  // A new operation asks for what it is first; the rest is set on its row.
+  await ui.press("Add Operation");
+  await ui.choose("Process", input.workCenter.process);
+  await ui.type("Description", description);
+  if (input.operationType)
+    await ui.choose("Operation Type", input.operationType);
+  await ui.press("Add");
+  const laborTime = faker.number.int({ min: 1, max: 60 });
+  await ui.named(description).click();
+  const row = ui.line(description);
+  await row.choose("Work Center", input.workCenter.name);
+  await row.type("Labor Time", laborTime);
+  await saveMethod(ui);
+  return {
+    job: input.job,
+    entered: {
+      processId: input.workCenter.process,
+      operationType: input.operationType,
+      workCenterId: input.workCenter.name,
+      description,
+      laborTime
+    }
+  };
 }
 
 /** A job's operation: planned in the ERP, worked in the MES. */
@@ -69,7 +90,7 @@ export class Operation extends TestRecord<Made<typeof create>> {
   private async openInMes() {
     await this.app.goto(this.jobPage);
     await this.ui
-      .line(this.made.entered.description ?? "")
+      .line(this.made.entered.description)
       .action("operation.openInMes")
       .tap({ waitForPage: true });
   }
@@ -127,15 +148,21 @@ export class Operation extends TestRecord<Made<typeof create>> {
   }) {
     const { ui } = this;
     await this.app.goto(this.jobPage);
-    await ui.named(this.made.entered.description ?? "").click();
-    await ui.press("Steps");
-    await ui.press("Add Step");
-    await ui.form("operation.step").attach("Add Slide", image);
+    const description = this.made.entered.description;
+    const operation = ui.line(description);
+    await ui.named(description).click();
+    await operation.press("Add Step");
+    await ui.type("Name", name);
+    await ui.press("Add");
+    // A step is a line inside its operation's line.
+    const step = operation.in("listitem", { holding: name });
+    await operation.named(name).click();
+    await step.attach("Add Slide", image);
     for (const part of parts) {
-      await ui.press("Add parts");
-      await ui.press(`${part.readableId} ${part.entered.name}`);
+      await step.press("Add parts");
+      await step.press(`${part.readableId} ${part.entered.name}`);
     }
-    await ui.save(newStep, { name });
+    await saveMethod(ui);
     await ui.sees(name);
   }
 
@@ -173,7 +200,7 @@ export class Operation extends TestRecord<Made<typeof create>> {
     isProjected: async ({ behindTarget }: { behindTarget: boolean }) => {
       await this.app.goto(this.jobPage);
       await this.ui
-        .line(this.made.entered.description ?? "")
+        .line(this.made.entered.description)
         .sees(
           behindTarget
             ? new RegExp(`^Projected ${DATE}, behind target by \\d+ days?$`)
@@ -183,9 +210,9 @@ export class Operation extends TestRecord<Made<typeof create>> {
     /** Its form on the job shows what was `entered`. */
     matchesEntered: async () => {
       await this.app.goto(this.jobPage);
-      await this.ui.named(this.made.entered.description ?? "").click();
-      await this.ui.action("operation.showLabor").tap();
-      await this.ui.form("job.operation").shows(this.made.entered);
+      const { description } = this.made.entered;
+      await this.ui.named(description).click();
+      await this.ui.line(description).shows(this.made.entered);
     },
     /** Its MES page shows the step's slide, which opens full size and closes. */
     showsStepImageInMes: async (step: string) => {

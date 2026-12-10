@@ -49,7 +49,10 @@ import {
 } from "../../items.utils";
 import { AddRowDialog, type NewRowTarget } from "./AddRowDialog";
 import {
+  type MethodEditorPanels,
+  MethodEditorPanelsProvider,
   MethodEditorProvider,
+  NO_PANELS,
   useMethodEditor,
   useMethodEditorApi
 } from "./context";
@@ -67,6 +70,8 @@ type MethodEditorProps = {
   /** A hint only: the commit refuses a method that does not take changes. */
   isDisabled: boolean;
   title: string;
+  /** Panels this root type adds under saved rows. */
+  panels?: MethodEditorPanels;
 };
 
 /**
@@ -78,7 +83,8 @@ export function MethodEditor({
   document,
   draft,
   isDisabled,
-  title
+  title,
+  panels = NO_PANELS
 }: MethodEditorProps) {
   const head = useMemo(() => methodDocumentFromJson(document), [document]);
   return (
@@ -88,7 +94,9 @@ export function MethodEditor({
       head={head}
       draft={draft}
     >
-      <MethodEditorCard isDisabled={isDisabled} title={title} />
+      <MethodEditorPanelsProvider value={panels}>
+        <MethodEditorCard isDisabled={isDisabled} title={title} />
+      </MethodEditorPanelsProvider>
     </MethodEditorProvider>
   );
 }

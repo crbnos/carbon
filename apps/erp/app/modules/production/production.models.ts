@@ -1299,6 +1299,11 @@ export const procedureParameterValidator = z.object({
   value: z.string().min(1, { message: "Value is required" })
 });
 
+/** A message posted on a job operation. */
+export const jobOperationNoteValidator = z.object({
+  note: z.string().trim().min(1, { message: "Message is required" }).max(2000)
+});
+
 export const procedureSyncValidator = z.object({
   operationId: z.string().min(1, { message: "Operation is required" }),
   procedureId: z.string().min(1, { message: "Procedure is required" })

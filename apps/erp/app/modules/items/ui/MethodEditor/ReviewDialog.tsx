@@ -18,12 +18,15 @@ import {
   ModalTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useMemo, useRef, useState } from "react";
 import { EmployeeAvatar } from "~/components";
 import { TextArea } from "~/components/Form";
+import { useProcesses } from "~/components/Form/Process";
+import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { path } from "~/utils/path";
 import {
   type MethodChange,
@@ -80,9 +83,18 @@ export function ReviewDialog({
   // One key per changeset, so a retry after a dropped response is the same commit.
   const attempt = useRef<{ changes: MethodChange[]; key: string } | null>(null);
 
+  const processes = useProcesses();
+  const { options: workCenters } = useWorkCenters({});
+  const labels = useMemo(
+    () => ({
+      processId: new Map(processes.map((o) => [o.value, o.label])),
+      workCenterId: new Map(workCenters.map((o) => [o.value, o.label]))
+    }),
+    [processes, workCenters]
+  );
   const diff = useMemo(
-    () => (open ? reviewDiff(head, working) : undefined),
-    [open, head, working]
+    () => (open ? reviewDiff(head, working, labels) : undefined),
+    [open, head, working, labels]
   );
   const shownRefusals = refusals.length > 0 ? refusals : working.refusals;
 
@@ -166,6 +178,7 @@ export function ReviewDialog({
     >
       <ModalContent size="xxlarge">
         <ValidatedForm
+          data-testid={getTestId("form", "method.commit")}
           validator={methodCommitMessageValidator}
           onSubmit={async (data, event) => {
             // The commit posts as JSON with its idempotency key, not as this form.
@@ -222,6 +235,7 @@ export function ReviewDialog({
             </Button>
             <Button
               type="submit"
+              data-testid={getTestId("action", "submit")}
               isLoading={isSaving}
               isDisabled={
                 isSaving ||

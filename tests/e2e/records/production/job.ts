@@ -12,15 +12,13 @@ import {
 } from "@carbon/testing/helpers";
 import type {
   bulkJobValidator,
-  jobMaterialValidator,
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
 import { laterDate } from "../made-up.ts";
+import { saveMethod } from "./operation.ts";
 
 export const newJob = form<TestFormInput<typeof jobValidator>>("job");
-const newMaterial =
-  form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =
   form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
 
@@ -57,20 +55,26 @@ export class Job extends TestRecord<Made<typeof create>> {
   }
 
   /** Adds `quantity` of a part from stock to what one of the job takes,
-   *  used at its first operation or at the one described `operation`. */
+   *  used at the one operation described `operation`, or at none: the job
+   *  issues those at its first. */
   async addMaterial(input: {
     part: { readableId: string };
     quantity: number;
     operation?: string;
   }) {
+    const { ui } = this;
     await this.app.goto(this.page);
-    await this.ui.press("Add Item");
-    if (input.operation) await this.ui.press("Expand Operation");
-    await this.ui.save(newMaterial, {
-      itemId: input.part.readableId,
-      quantity: input.quantity,
-      jobOperationId: input.operation
-    });
+    if (input.operation) {
+      await ui.named(input.operation).click();
+      await ui.line(input.operation).press("Add Part");
+    } else {
+      await ui.press("More method actions");
+      await ui.press("Add Part to the Whole Method");
+    }
+    await ui.choose("Item", input.part.readableId);
+    await ui.type("Quantity per Parent", input.quantity);
+    await ui.press("Add");
+    await saveMethod(ui);
   }
 
   /** Releases the job to the shop floor. A job needs an operation first. */

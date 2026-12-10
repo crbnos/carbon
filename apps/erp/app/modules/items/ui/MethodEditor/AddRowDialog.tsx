@@ -31,6 +31,7 @@ import {
   procedureStepType
 } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
+import { useItems } from "~/stores";
 import {
   type MethodNewRowEntity,
   methodNewRowValidators
@@ -73,6 +74,9 @@ export function AddRowDialog({
   const store = useMethodEditorApi();
   const entity = target?.entity ?? "operation";
   const [itemType, setItemType] = useState<ItemType>("Part");
+  const [items] = useItems();
+  // A picked part brings its own unit; the user may still change it.
+  const [unitOfMeasureCode, setUnitOfMeasureCode] = useState<string>();
   const [processName, setProcessName] = useState("");
 
   const titles: Record<MethodNewRowEntity, string> = {
@@ -101,6 +105,11 @@ export function AddRowDialog({
             const fields: Record<string, unknown> = { ...data };
             if (entity === "operation" && !fields.description) {
               fields.description = processName;
+            }
+            // A part line is described by its item, as every bill of material names it.
+            if (entity === "material") {
+              fields.description =
+                items.find((i) => i.id === fields.itemId)?.name ?? "";
             }
             const lineageId = `lin_${nanoid()}`;
             store.getState().apply([
@@ -176,8 +185,13 @@ export function AddRowDialog({
                     label={t`Item`}
                     type={itemType}
                     onTypeChange={(type) => setItemType(type as ItemType)}
+                    onChange={(option) =>
+                      setUnitOfMeasureCode(
+                        items.find((i) => i.id === option?.value)
+                          ?.unitOfMeasureCode ?? undefined
+                      )
+                    }
                   />
-                  <input type="hidden" name="itemType" value={itemType} />
                   <Select
                     name="methodType"
                     label={t`Method Type`}
@@ -191,6 +205,10 @@ export function AddRowDialog({
                   <UnitOfMeasure
                     name="unitOfMeasureCode"
                     label={t`Unit of Measure`}
+                    value={unitOfMeasureCode}
+                    onChange={(option) =>
+                      setUnitOfMeasureCode(option?.value ?? undefined)
+                    }
                   />
                 </>
               )}

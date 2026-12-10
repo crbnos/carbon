@@ -675,10 +675,6 @@ msgstr "{0} 작업 · {1} 개"
 msgid "{0} orders"
 msgstr "주문 {0}건"
 
-#. placeholder {0}: data.partsUnmatched
-msgid "{0} part links had no matching BOM line on the operation"
-msgstr "{0}개 부품 링크가 공정의 BOM 라인과 일치하지 않음"
-
 #. placeholder {0}: payments.length
 msgid "{0} payments"
 msgstr "{0}건의 지불"
@@ -899,9 +895,6 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {# 업무일에 할당됨} other {# 업무일에 할당됨}}; {skipped, plural, one {예약되었거나 쉬는 # 일은 유지됨} other {예약되었거나 쉬는 # 일은 유지됨}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr "{behindDays, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
-
-msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
 
 msgid "{billedByContract, plural, one {# line is billed by a contract made from its order} other {# lines are billed by contracts made from their orders}}"
@@ -3688,9 +3681,6 @@ msgstr "리스 자산을 추가하여 각각이 어떻게 회계 처리되는지
 msgid "Add the materials this item uses."
 msgstr "이 품목이 사용하는 자재를 추가하세요."
 
-msgid "Add the materials this job uses."
-msgstr "이 작업 지시가 사용하는 자재를 추가하세요."
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "다른 도구를 구매하는 대신 같은 시스템에 다음 기능을 추가하세요."
 
@@ -5344,9 +5334,6 @@ msgstr "이 매출 송장을 무효 처리하시겠습니까? 이 작업은 모�
 
 msgid "Are you sure you want to void this shipment? This action will reverse all inventory transactions and cannot be undone."
 msgstr "이 출하를 무효 처리하시겠습니까? 이 작업은 모든 재고 관리 거래를 역입금하며 취소할 수 없습니다."
-
-msgid "Are you sure?"
-msgstr "확실합니까?"
 
 msgid "Arrears"
 msgstr "연체금"
@@ -11429,6 +11416,15 @@ msgstr "기기"
 msgid "Diagram title"
 msgstr "다이어그램 제목"
 
+msgid "did {duration} of labor"
+msgstr ""
+
+msgid "did {duration} of machine"
+msgstr ""
+
+msgid "did {duration} of setup"
+msgstr ""
+
 msgid "Difference"
 msgstr "차액"
 
@@ -14428,9 +14424,6 @@ msgstr "마감"
 msgid "Finish onboarding"
 msgstr "온보딩 완료"
 
-msgid "Finish To"
-msgstr "종료 시점"
-
 msgid "Finish with material unpicked?"
 msgstr "자재가 선택되지 않은 상태로 완료하시겠습니까?"
 
@@ -14487,9 +14480,6 @@ msgstr "이름"
 
 msgid "First Name"
 msgstr "이름"
-
-msgid "First Operation"
-msgstr "첫 번째 공정작업"
 
 msgid "First week the projected stock goes below zero"
 msgstr "예상 재고가 0 이하로 내려가는 첫 주"
@@ -18929,9 +18919,6 @@ msgstr "자재"
 msgid "Material Cost"
 msgstr "자재 원가"
 
-msgid "Material created"
-msgstr "자재 생성"
-
 msgid "Material Description"
 msgstr "자재 설명"
 
@@ -19048,9 +19035,6 @@ msgstr "자재 단위"
 
 msgid "Material units setting updated"
 msgstr "자재 단위 설정 업데이트됨"
-
-msgid "Material updated"
-msgstr "자재 업데이트"
 
 msgid "Material Usage Variance"
 msgstr "자재 사용차이"
@@ -21292,6 +21276,9 @@ msgstr "프로세스를 선택하지 않았습니다"
 msgid "No production events recorded for this operation yet"
 msgstr "이 공정작업에 대해 아직 기록된 생산 이벤트가 없습니다"
 
+msgid "No production events yet."
+msgstr ""
+
 msgid "No production recorded yet."
 msgstr "아직 기록된 생산이 없습니다."
 
@@ -22752,9 +22739,6 @@ msgstr "공정 배치"
 msgid "operation batches"
 msgstr "공정 배치"
 
-msgid "Operation created"
-msgstr "공정 생성"
-
 msgid "Operation lead time"
 msgstr "공정 리드타임"
 
@@ -22790,9 +22774,6 @@ msgstr "공정작업 유형"
 
 msgid "Operation unit cost"
 msgstr "공정 단위 원가"
-
-msgid "Operation updated"
-msgstr "공정 업데이트"
 
 msgid "Operations"
 msgstr "공정작업"
@@ -23255,9 +23236,6 @@ msgstr "파라미터"
 
 msgid "Parameters are inherited from the procedure."
 msgstr "매개변수는 절차서에서 상속됩니다."
-
-msgid "Params"
-msgstr "파라미터"
 
 msgid "Parent"
 msgstr "상위 항목"
@@ -24334,9 +24312,6 @@ msgstr "선택한 날짜로 모든 금액의 부호를 반대로 한 새 전표�
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "송장을 전기하고 연결된 Stripe 계정을 통해 지불 링크와 함께 전송합니다. 연결된 Stripe 고객이 없는 고객의 송장은 전기되고 미발송으로 표시됩니다."
 
-msgid "Potential Data Loss"
-msgstr "데이터 손실 가능성"
-
 msgid "Pre-filled for a new item when expiry is Fixed Duration."
 msgstr "유통기한이 고정 기간일 때 새 품목에 대해 미리 입력됨."
 
@@ -25029,9 +25004,6 @@ msgstr "게시된 버전은 편집할 수 없습니다. 읽기 전용으로 둘�
 
 msgid "Pull"
 msgstr "가져오기"
-
-msgid "Pull From"
-msgstr "가져오기 출처"
 
 msgid "Pull from {providerName}"
 msgstr "{providerName}에서 끌어오기"
@@ -26022,6 +25994,10 @@ msgstr "이 연결이 이미 사용하는 계정으로 다시 연결하거나, �
 
 msgid "Record"
 msgstr "기록"
+
+#. placeholder {0}: record.index + 1
+msgid "Record {0}"
+msgstr ""
 
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "공급업체로부터 받은 신용을 기록하세요 — 공급업체에 지불해야 할 금액이 줄어듭니다. 생성된 후 특정 송장에 적용이 추가됩니다."
@@ -28198,6 +28174,9 @@ msgstr ""
 msgid "Save Method"
 msgstr "저장 방법"
 
+msgid "Save or discard your changes before you sync."
+msgstr ""
+
 msgid "Save signature"
 msgstr "서명 저장"
 
@@ -29025,9 +29004,6 @@ msgstr "선택됨"
 
 msgid "Selected items"
 msgstr "선택한 항목"
-
-msgid "Selected Operation"
-msgstr "선택된 공정작업"
 
 #. placeholder {0}: target.maxQuantity - selectedSum
 msgid "Selected: {selectedSum} / remaining after split: {0}"
@@ -30526,6 +30502,15 @@ msgstr "…부터 시작"
 msgid "Started"
 msgstr "시작됨"
 
+msgid "started labor"
+msgstr ""
+
+msgid "started machine"
+msgstr ""
+
+msgid "started setup"
+msgstr ""
+
 msgid "Starting"
 msgstr "시작 중"
 
@@ -30615,9 +30600,6 @@ msgstr "단계 {0}이(가) {1}에서 드롭되었습니다"
 msgid "Step {number}"
 msgstr "단계 {number}"
 
-msgid "Step added"
-msgstr "단계 추가됨"
-
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "단계 세부정보는 30일 동안 유지됩니다. 이 실행의 단계가 제거되었습니다."
 
@@ -30653,6 +30635,9 @@ msgstr "단계는 검사 계획에서 상속됩니다."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "단계들은 독립적으로 구축되며 하나의 부품으로 결합됩니다. 이를 사용하는 단계에서 또는 아무도 사용하지 않을 때 자신의 단계 바로 뒤에 맞춰집니다."
+
+msgid "Steps can be removed"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "작업장은 여전히 어둡습니다."
@@ -31509,11 +31494,17 @@ msgstr "동기화"
 msgid "Sync Activity"
 msgstr "동기화 활동"
 
+msgid "Sync Assembly Steps"
+msgstr ""
+
 msgid "Sync Off"
 msgstr "동기화 해제"
 
 msgid "Sync operation"
 msgstr "동기화 작업"
+
+msgid "Sync Procedure"
+msgstr ""
 
 msgid "Sync Tie-Out"
 msgstr "동기화 일치"
@@ -31524,10 +31515,8 @@ msgstr "동기화됨"
 #. placeholder {0}: data.created
 #. placeholder {1}: data.updated
 #. placeholder {2}: data.deleted
-#. placeholder {3}: data.slidesSynced
-#. placeholder {4}: data.toolsLinked
-msgid "Synced {synced} steps to the BOP ({0} new, {1} updated, {2} removed, {3} slides, {4} tool links)"
-msgstr "{synced}개 단계를 BOP에 동기화함 ({0}개 신규, {1}개 업데이트됨, {2}개 제거됨, {3}개 슬라이드, {4}개 공구 링크)"
+msgid "Synced {count} steps ({0} new, {1} updated, {2} removed)"
+msgstr ""
 
 msgid "System"
 msgstr "시스템"
@@ -32516,6 +32505,9 @@ msgstr "완료 예상치가 {ESTIMATE_MAX_AGE_MONTHS}개월 이상 되었습니�
 msgid "The evening hours, {name}."
 msgstr "저녁 시간, {name}."
 
+msgid "The events could not be read."
+msgstr ""
+
 msgid "The exact material part, not just its properties"
 msgstr "정확한 자재 부품, 그 특성만이 아님"
 
@@ -33002,6 +32994,12 @@ msgstr "Onshape V2 Government 연동이 만료되었습니다."
 #. placeholder {0}: formatDate(dayBeforeCutover(cutoverDate))
 msgid "The opening balances are as of the end of {0}."
 msgstr "개시잔액은 {0} 말 현재입니다."
+
+msgid "The operation takes the procedure's work instructions, steps and parameters. Steps that are not in the procedure are removed."
+msgstr ""
+
+msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
+msgstr ""
 
 msgid "The operations and steps your parts move through"
 msgstr "부품이 이동하는 공정 및 단계"
@@ -36149,6 +36147,9 @@ msgstr "고객 보기"
 
 msgid "View Employees"
 msgstr "직원 보기"
+
+msgid "View File"
+msgstr ""
 
 msgid "View full size"
 msgstr "전체 크기로 보기"

@@ -11323,3 +11323,67 @@ export const getJobMethodCommit = defineServiceFn({
       revision
     )) ?? ctx.error("notFound", "Commit not found")
 });
+
+/**
+ * Get the records of one job step
+ *
+ * @mcp read
+ */
+export const getJobStepRecords = defineServiceFn({
+  input: z.object({ stepId: z.string().min(1) }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, { stepId }) {
+    return unwrap(
+      ctx,
+      await service.getJobStepRecords(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        stepId
+      )
+    );
+  }
+});
+
+/**
+ * Get the messages on a job operation
+ *
+ * @mcp read
+ */
+export const getJobOperationNotes = defineServiceFn({
+  input: z.object({ jobOperationId: z.string().min(1) }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, { jobOperationId }) {
+    return unwrap(
+      ctx,
+      await service.getJobOperationNotes(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        jobOperationId
+      )
+    );
+  }
+});
+
+/**
+ * Post a message on a job operation
+ *
+ * @mcp
+ */
+export const createJobOperationNote = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    note: z.string().trim().min(1).max(2000)
+  }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, { jobOperationId, note }) {
+    return unwrap(
+      ctx,
+      await service.insertJobOperationNote(ctx.asCaller.supabase, {
+        jobOperationId,
+        note,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
+    );
+  }
+});

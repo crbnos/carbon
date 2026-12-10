@@ -28,6 +28,10 @@ import {
 } from "~/modules/production/ui/Jobs";
 import JobCorrections from "~/modules/production/ui/Jobs/JobCorrections";
 import JobMakeMethodTools from "~/modules/production/ui/Jobs/JobMakeMethodTools";
+import {
+  JobLiveProvider,
+  jobMethodPanels
+} from "~/modules/production/ui/Jobs/JobMethodPanels";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
@@ -184,19 +188,22 @@ export default function JobMakeMethodRoute() {
       <VStack spacing={4} className="p-4">
         <JobMakeMethodTools makeMethod={makeMethod} />
 
-        <MethodEditor
-          root={{ type: "job", id: methodId }}
-          document={loaderData.methodDocument}
-          draft={loaderData.methodDraft}
-          isDisabled={
-            !permissions.has({ "production.jobs": "Edit" }) ||
-            jobStatus.is(
-              "locked",
-              loaderData.methodDocument.root.status as never
-            )
-          }
-          title={t`Method`}
-        />
+        <JobLiveProvider operations={operations} job={job}>
+          <MethodEditor
+            panels={jobMethodPanels}
+            root={{ type: "job", id: methodId }}
+            document={loaderData.methodDocument}
+            draft={loaderData.methodDraft}
+            isDisabled={
+              !permissions.has({ "production.jobs": "Edit" }) ||
+              jobStatus.is(
+                "locked",
+                loaderData.methodDocument.root.status as never
+              )
+            }
+            title={t`Method`}
+          />
+        </JobLiveProvider>
         <JobCorrections
           key={`corrections:${methodId}`}
           corrections={corrections}

@@ -675,10 +675,6 @@ msgstr "{0} 道工序 · {1} 件"
 msgid "{0} orders"
 msgstr "{0} 个订单"
 
-#. placeholder {0}: data.partsUnmatched
-msgid "{0} part links had no matching BOM line on the operation"
-msgstr "{0} 个零件链接在工序上没有匹配的 BOM 行"
-
 #. placeholder {0}: payments.length
 msgid "{0} payments"
 msgstr "{0}份付款"
@@ -899,9 +895,6 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {已分配 # 个工作日} other {已分配 # 个工作日}}；{skipped, plural, one {# 个已预订或休息日被保留} other {# 个已预订或休息日被保留}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr "{behindDays, plural, one {目标延后 # 天} other {目标延后 # 天}}"
-
-msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
 msgid "{billedByContract, plural, one {# line is billed by a contract made from its order} other {# lines are billed by contracts made from their orders}}"
@@ -3688,9 +3681,6 @@ msgstr "添加租赁资产以查看每项资产的核算方式。"
 msgid "Add the materials this item uses."
 msgstr "添加该物料使用的原材料。"
 
-msgid "Add the materials this job uses."
-msgstr "添加该工单使用的原材料。"
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "在同一系统上添加下一个功能，而不是购买另一个工具。"
 
@@ -5344,9 +5334,6 @@ msgstr "您确定要作废此销售发票吗？此操作将反转所有财务交
 
 msgid "Are you sure you want to void this shipment? This action will reverse all inventory transactions and cannot be undone."
 msgstr "您确定要作废此发货吗？此操作将反转所有库存交易，无法撤销。"
-
-msgid "Are you sure?"
-msgstr "你确定吗？"
 
 msgid "Arrears"
 msgstr "逾期"
@@ -11429,6 +11416,15 @@ msgstr "设备"
 msgid "Diagram title"
 msgstr "图表标题"
 
+msgid "did {duration} of labor"
+msgstr ""
+
+msgid "did {duration} of machine"
+msgstr ""
+
+msgid "did {duration} of setup"
+msgstr ""
+
 msgid "Difference"
 msgstr "差异"
 
@@ -14428,9 +14424,6 @@ msgstr "完成"
 msgid "Finish onboarding"
 msgstr "完成入职"
 
-msgid "Finish To"
-msgstr "完成至"
-
 msgid "Finish with material unpicked?"
 msgstr "不拣货原材料就完成？"
 
@@ -14487,9 +14480,6 @@ msgstr "名字"
 
 msgid "First Name"
 msgstr "名字"
-
-msgid "First Operation"
-msgstr "首次操作"
 
 msgid "First week the projected stock goes below zero"
 msgstr "投影库存首次低于零的周"
@@ -18929,9 +18919,6 @@ msgstr "原材料"
 msgid "Material Cost"
 msgstr "材料成本"
 
-msgid "Material created"
-msgstr "原材料已创建"
-
 msgid "Material Description"
 msgstr "原材料描述"
 
@@ -19048,9 +19035,6 @@ msgstr "原材料单位"
 
 msgid "Material units setting updated"
 msgstr "原材料单位设置已更新"
-
-msgid "Material updated"
-msgstr "原材料已更新"
 
 msgid "Material Usage Variance"
 msgstr "原材料使用差异"
@@ -21292,6 +21276,9 @@ msgstr "未选择工艺"
 msgid "No production events recorded for this operation yet"
 msgstr "此操作尚未记录任何生产事件"
 
+msgid "No production events yet."
+msgstr ""
+
 msgid "No production recorded yet."
 msgstr "还没有生产记录。"
 
@@ -22752,9 +22739,6 @@ msgstr "工序生产批次"
 msgid "operation batches"
 msgstr "工序生产批次"
 
-msgid "Operation created"
-msgstr "工序已创建"
-
 msgid "Operation lead time"
 msgstr "操作提前期"
 
@@ -22790,9 +22774,6 @@ msgstr "操作类型"
 
 msgid "Operation unit cost"
 msgstr "操作单位成本"
-
-msgid "Operation updated"
-msgstr "工序已更新"
 
 msgid "Operations"
 msgstr "工序"
@@ -23255,9 +23236,6 @@ msgstr "参数"
 
 msgid "Parameters are inherited from the procedure."
 msgstr "参数从程序文件继承。"
-
-msgid "Params"
-msgstr "参数"
 
 msgid "Parent"
 msgstr "父项"
@@ -24334,9 +24312,6 @@ msgstr "按您选择的日期过账一条新分录，所有金额取反，并将
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "过账发票并通过您已连接的Stripe账户发送支付链接。没有关联Stripe客户的客户的发票将被过账并标记为未发送。"
 
-msgid "Potential Data Loss"
-msgstr "潜在数据丢失"
-
 msgid "Pre-filled for a new item when expiry is Fixed Duration."
 msgstr "当有效期为固定期间时，为新物料预填充。"
 
@@ -25029,9 +25004,6 @@ msgstr "已发布的版本无法编辑。以只读方式浏览，或创建新版
 
 msgid "Pull"
 msgstr "拉取"
-
-msgid "Pull From"
-msgstr "从以下位置提取"
 
 msgid "Pull from {providerName}"
 msgstr "从 {providerName} 拉取"
@@ -26022,6 +25994,10 @@ msgstr "请使用此连接已在使用的账户重新连接，或使用“添加
 
 msgid "Record"
 msgstr "录音"
+
+#. placeholder {0}: record.index + 1
+msgid "Record {0}"
+msgstr ""
 
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "记录来自供应商的贷项凭证——它减少了您欠该供应商的金额。与特定发票的关联在创建完成后添加。"
@@ -28198,6 +28174,9 @@ msgstr ""
 msgid "Save Method"
 msgstr "保存方法"
 
+msgid "Save or discard your changes before you sync."
+msgstr ""
+
 msgid "Save signature"
 msgstr "保存签名"
 
@@ -29025,9 +29004,6 @@ msgstr "已选择"
 
 msgid "Selected items"
 msgstr "所选项目"
-
-msgid "Selected Operation"
-msgstr "已选择的操作"
 
 #. placeholder {0}: target.maxQuantity - selectedSum
 msgid "Selected: {selectedSum} / remaining after split: {0}"
@@ -30526,6 +30502,15 @@ msgstr "从以下开始"
 msgid "Started"
 msgstr "开始于"
 
+msgid "started labor"
+msgstr ""
+
+msgid "started machine"
+msgstr ""
+
+msgid "started setup"
+msgstr ""
+
 msgid "Starting"
 msgstr "开始中"
 
@@ -30615,9 +30600,6 @@ msgstr "步骤{0}已在{1}处放置"
 msgid "Step {number}"
 msgstr "步骤 {number}"
 
-msgid "Step added"
-msgstr "已添加步骤"
-
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "步骤详情保留30天。此运行的步骤已被删除。"
 
@@ -30653,6 +30635,9 @@ msgstr "步骤继承自检验计划。"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "步骤独自构建，然后作为一个整体拼接：在使用它的步骤中，或者在没有东西使用它时，紧随其自身步骤之后。"
+
+msgid "Steps can be removed"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "车间仍在黑暗中。"
@@ -31509,11 +31494,17 @@ msgstr "同步"
 msgid "Sync Activity"
 msgstr "同步活动"
 
+msgid "Sync Assembly Steps"
+msgstr ""
+
 msgid "Sync Off"
 msgstr "同步已关闭"
 
 msgid "Sync operation"
 msgstr "同步操作"
+
+msgid "Sync Procedure"
+msgstr ""
 
 msgid "Sync Tie-Out"
 msgstr "同步对账"
@@ -31524,10 +31515,8 @@ msgstr "已同步"
 #. placeholder {0}: data.created
 #. placeholder {1}: data.updated
 #. placeholder {2}: data.deleted
-#. placeholder {3}: data.slidesSynced
-#. placeholder {4}: data.toolsLinked
-msgid "Synced {synced} steps to the BOP ({0} new, {1} updated, {2} removed, {3} slides, {4} tool links)"
-msgstr "同步 {synced} 个步骤到工艺路线（{0} 个新增、{1} 个更新、{2} 个删除、{3} 个幻灯片、{4} 个刀具链接）"
+msgid "Synced {count} steps ({0} new, {1} updated, {2} removed)"
+msgstr ""
 
 msgid "System"
 msgstr "系统"
@@ -32516,6 +32505,9 @@ msgstr "完成的估计已超过{ESTIMATE_MAX_AGE_MONTHS}个月。在提交前�
 msgid "The evening hours, {name}."
 msgstr "傍晚时段，{name}。"
 
+msgid "The events could not be read."
+msgstr ""
+
 msgid "The exact material part, not just its properties"
 msgstr "傍晚时刻，{name}。"
 
@@ -33002,6 +32994,12 @@ msgstr "Onshape V2 Government 连接已过期"
 #. placeholder {0}: formatDate(dayBeforeCutover(cutoverDate))
 msgid "The opening balances are as of the end of {0}."
 msgstr "期初余额截止至 {0} 末。"
+
+msgid "The operation takes the procedure's work instructions, steps and parameters. Steps that are not in the procedure are removed."
+msgstr ""
+
+msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
+msgstr ""
 
 msgid "The operations and steps your parts move through"
 msgstr "您的零件所经历的工序和步骤"
@@ -36149,6 +36147,9 @@ msgstr "查看客户"
 
 msgid "View Employees"
 msgstr "查看员工"
+
+msgid "View File"
+msgstr ""
 
 msgid "View full size"
 msgstr "查看原图"

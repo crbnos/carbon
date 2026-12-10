@@ -90,39 +90,6 @@ export type JobMethodTreeItem = {
   children: JobMethodTreeItem[];
 };
 
-export async function getProductionEventsPage(
-  client: SupabaseClient<Database>,
-  jobOperationId: string,
-  companyId: string,
-  sortDescending: boolean = false,
-  page: number = 1
-) {
-  const pageSize = 20;
-  const offset = (page - 1) * pageSize;
-
-  let query = client
-    .from("productionEvent")
-    .select("*", { count: "exact" })
-    .eq("jobOperationId", jobOperationId)
-    .eq("companyId", companyId)
-    .order("startTime", { ascending: !sortDescending })
-    .range(offset, offset + pageSize - 1);
-
-  const { data, error, count } = await query;
-
-  if (error) {
-    return { error };
-  }
-
-  return {
-    data,
-    count,
-    page,
-    pageSize,
-    hasMore: count !== null && offset + pageSize < count
-  };
-}
-
 /**
  * Maps a DB step row to the viewer's step shape. JSONB columns are validated
  * defensively — `path` motions with invalid keyframes throw inside the viewer,
