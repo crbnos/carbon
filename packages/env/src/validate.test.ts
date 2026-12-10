@@ -11,6 +11,7 @@ const base = {
   SUPABASE_URL: "http://localhost:54321",
   SUPABASE_ANON_KEY: "anon",
   SUPABASE_SERVICE_ROLE_KEY: "service",
+  SUPABASE_JWT_SECRET: "jwt",
   SESSION_SECRET: "session",
   REDIS_URL: "redis://localhost:6379",
   INNGEST_DEV: "1"
