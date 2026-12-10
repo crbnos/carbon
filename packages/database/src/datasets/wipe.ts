@@ -32,6 +32,7 @@ const PRESERVED_TABLES = new Set([
   "fixedAssetClass",
   "gaugeType",
   "group",
+  "helpCallReason",
   "location",
   "maintenanceFailureMode",
   "nonConformanceRequiredAction",

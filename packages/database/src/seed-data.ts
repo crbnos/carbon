@@ -52,6 +52,15 @@ export const customerStatuses = [
 
 export const scrapReasons = ["Defective", "Damaged", "Quality"] as const;
 
+/** The reasons on the MES Help sheet a new company starts with. */
+export const helpCallReasons = [
+  { name: "Need a tool", action: "Material", sortOrder: 1 },
+  { name: "Don't know what to do", action: "Call", sortOrder: 2 },
+  { name: "Need a supervisor", action: "Call", sortOrder: 3 },
+  { name: "Machine problem", action: "Maintenance", sortOrder: 4 },
+  { name: "Quality problem", action: "Quality", sortOrder: 5 }
+] as const;
+
 export const returnReasons = [
   "Defective",
   "Wrong Item Shipped",
