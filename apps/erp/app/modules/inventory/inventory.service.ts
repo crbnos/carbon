@@ -151,7 +151,11 @@ import {
   releaseTravelerPrintClaim
 } from "@carbon/database/travelers";
 import { evaluateLinesForSurface } from "@carbon/ee/rules.server";
-import { storage, storedDocumentPdfName } from "@carbon/files";
+import {
+  isStorageNotFound,
+  storage,
+  storedDocumentPdfName
+} from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -2640,14 +2644,7 @@ export async function downloadReceiptSerialImport(
     .company(args.companyId)
     .download(args.filePath);
   if (file.error || !file.data) {
-    const status = file.error as {
-      status?: number;
-      statusCode?: string;
-    } | null;
-    const missing =
-      status?.status === 404 ||
-      status?.status === 400 ||
-      status?.statusCode === "404";
+    const missing = await isStorageNotFound(file.error);
     return {
       ok: false,
       reason: missing ? "notFound" : "failed",

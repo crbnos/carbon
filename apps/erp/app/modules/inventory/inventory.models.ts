@@ -1261,7 +1261,7 @@ export type ReceiptSerialImportFile = {
 export function readReceiptSerialImportFile(
   parsed: {
     lines: { line: number; cells: string[] }[];
-    errors: { message: string }[];
+    errors: { message: string; code?: string }[];
   },
   mapping: ReceiptSerialImportMapping
 ): ReceiptSerialImportFile {
@@ -1273,12 +1273,17 @@ export function readReceiptSerialImportFile(
   });
   const [header, ...body] = parsed.lines;
   const headers = header?.cells ?? [];
-  if (parsed.errors.length > 0) {
+  // A file of one column or one row gives the parser too little to guess
+  // the delimiter; it reads it as commas, which the mapping then checks.
+  const errors = parsed.errors.filter(
+    (error) => error.code !== "UndetectableDelimiter"
+  );
+  if (errors.length > 0) {
     return {
       headers,
       rowCount: body.length,
       rows: [],
-      issues: parsed.errors.map((error) =>
+      issues: errors.map((error) =>
         fileIssue(`The file cannot be read: ${error.message}`)
       )
     };
@@ -1958,13 +1963,24 @@ export function planReceiptSerialImport(
     }
     let target: { split: Split; index: number } | null = null;
     for (const orderLineId of orderLineIds) {
-      for (const line of siblingsOf(orderLineId)) {
-        if (ineligible(line) !== null) continue;
+      const eligibleSplits = siblingsOf(orderLineId).filter(
+        (line) => ineligible(line) === null
+      );
+      for (const line of eligibleSplits) {
         const split = splitOf(line.id);
         let index = 0;
         while (split.occupied.has(index)) index++;
         const quantity = Math.max(split.highest, index) + 1;
         if (quantity > line.outstandingQuantity + EPSILON) continue;
+        // Only the order line's first split is set to the delivery; another
+        // split keeps the quantity the receiver gave it, so no units move to
+        // its cost or bin unasked.
+        if (
+          line !== eligibleSplits[0] &&
+          quantity < line.receivedQuantity - EPSILON
+        ) {
+          continue;
+        }
         if (!orderLineFits(orderLineId, split, quantity)) continue;
         target = { split, index };
         break;
