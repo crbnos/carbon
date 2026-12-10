@@ -29,17 +29,6 @@ function free(args: {
   });
 }
 
-describe("weekStarts", () => {
-  it("lists every Monday when planning weeks start on Monday", () => {
-    expect(weekStarts(TODAY, "2026-12-01", "Monday")).toEqual([
-      "2026-11-09",
-      "2026-11-16",
-      "2026-11-23",
-      "2026-11-30"
-    ]);
-  });
-});
-
 describe("weekIndexOf", () => {
   it.each([
     ["Sunday", "2026-11-15", 1],

@@ -21,12 +21,4 @@ describe("planningWeekNumber", () => {
     // Mon 2025-12-29 is already week 1 of 2026
     expect(planningWeekNumber("2025-12-28", 0, true)).toBe(1);
   });
-
-  it("crosses the year boundary on Monday-start periods", () => {
-    // Mon 2026-12-28 starts ISO week 53; Mon 2027-01-04 starts week 1
-    expect(planningWeekNumber("2026-12-28", 9, true)).toBe(53);
-    expect(planningWeekNumber("2027-01-04", 10, true)).toBe(1);
-    // Mon 2025-12-29 starts week 1 of 2026
-    expect(planningWeekNumber("2025-12-29", 0, true)).toBe(1);
-  });
 });

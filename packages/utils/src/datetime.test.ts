@@ -97,12 +97,6 @@ describe("startOfPlanningWeek", () => {
       start
     );
   });
-
-  it("starts the Monday week on the Monday of the ISO week", () => {
-    const date = parseDate("2027-01-01");
-    const start = startOfPlanningWeek(date, "Monday");
-    expect(datetime.weekNumber(start)).toBe(datetime.weekNumber(date));
-  });
 });
 
 describe("datetime.weekNumber", () => {

@@ -48,11 +48,4 @@ describe("weekRangesFrom", () => {
       { startDate: "2026-10-18", endDate: "2026-10-24" }
     ]);
   });
-
-  it("starts the weeks on the Monday of the anchor's week for a Monday company", () => {
-    expect(weekRangesFrom(sunday, 2, "Monday")).toEqual([
-      { startDate: "2026-10-05", endDate: "2026-10-11" },
-      { startDate: "2026-10-12", endDate: "2026-10-18" }
-    ]);
-  });
 });

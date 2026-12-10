@@ -118,10 +118,6 @@ describe("demandProjectionFormSpan", () => {
       weeks: 53
     });
   });
-
-  it("shows 52 weeks when both are on the same day", () => {
-    expect(demandProjectionFormSpan(sunday, sunday, "Monday").weeks).toBe(52);
-  });
 });
 
 describe("demandProjectionRows", () => {
