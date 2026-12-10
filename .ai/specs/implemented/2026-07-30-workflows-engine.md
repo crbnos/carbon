@@ -590,14 +590,6 @@ not developer strings.
   compaction and purge passes must filter on a terminal status, never age
   alone, because a live run's step rows are the idempotency ledger.
 
-## Research
-
-- `.ai/research/phase4-act-as-owner.md` — `getUserScopedClient`, `get_claims`,
-  the MCP act-as-user path, the dispatcher, and why service role defeats the
-  phase-3 loop guards.
-- `.ai/research/phase4-jobs-conventions.md` — Inngest v3 conventions in
-  `packages/jobs`, step patterns, `onFailure`, testing and local dev.
-
 ## Changelog
 
 - **2026-07-30** — Initial spec. Seven open questions raised and answered before

@@ -13,7 +13,7 @@
 - **Recommended shape:** single static Rust binary (axum), same HTTP contract as today (`/health`, `/convert`, `/plan`, `/plan/{jobId}`), delivered in two phases:
   - **Phase A — Rust planner, no OCCT at all.** Change `/plan` to consume the **GLB + graph.json that `/convert` already produced** instead of re-reading the STEP. The planner becomes pure Rust (parry3d, rstar, nalgebra, rayon). This is 76% of the code (`plan.py` = 4,103 of 5,410 app LOC) and essentially 100% of the performance pain.
   - **Phase B — Rust converter.** Write a small, owned cxx bridge over `occt-sys` exposing the ~15 OCCT classes `convert.py` actually uses (inventory in §3). Write GLB with `gltf-json` + in-process `meshopt` crate — this also deletes the Node 20 + gltf-transform shell-out.
-- **Deployment simplification is real but bounded:** the service is *not deployed anywhere today* (CI builds the Docker image with `push: false`; no SST entry, no compose entry). The draft spec `.ai/specs/archived/2026-07-06-geometry-service-deployment.md` plans a Fargate service either way. Rust changes the *image* (Python 3.12 + OCCT wheel + Node 20 + gltf-transform → one ~50–100 MB static binary in distroless), not the topology.
+- **Deployment simplification is real but bounded:** the service is *not deployed anywhere today* (CI builds the Docker image with `push: false`; no SST entry, no compose entry). The draft deployment spec plans a Fargate service either way. Rust changes the *image* (Python 3.12 + OCCT wheel + Node 20 + gltf-transform → one ~50–100 MB static binary in distroless), not the topology.
 - **Fallback option (smallest blast radius):** keep the Python service, rewrite only the planning hot core as a PyO3 extension. Captures most of the perf win, none of the deployment win. See §7.
 
 ---
@@ -135,7 +135,7 @@ Notes:
 
 ### Phase C — cutover + deployment — est. 1 week
 1. Single Rust image: `FROM rust:… AS build` (static OCCT via occt-sys) → `FROM gcr.io/distroless/cc` (or debian-slim if OCCT needs fontconfig etc. — verify; the Python image needed libgl/fontconfig, static OCCT may not). Target: one binary, ~50–100 MB image vs today's Python+OCCT+Node stack.
-2. Wire into the deployment plan that already exists (`.ai/specs/archived/2026-07-06-geometry-service-deployment.md`): add to `deploy.yml` matrix, SST `CarbonGeometryService` on `CarbonCluster`, `/health` checks, `GEOMETRY_SERVICE_API_KEY` injection. The Rust rewrite slots into that spec unchanged — smaller image, faster cold start, lower memory.
+2. Wire into the deployment plan that already exists: add to `deploy.yml` matrix, SST `CarbonGeometryService` on `CarbonCluster`, `/health` checks, `GEOMETRY_SERVICE_API_KEY` injection. The Rust rewrite slots into that spec unchanged — smaller image, faster cold start, lower memory.
 3. Optional (carried over from that spec): externalize the `/plan` job store to Redis. In Rust it's a `DashMap` with TTL initially — same restart semantics as today; callers already recover via re-submit. Don't couple this to the rewrite.
 4. Shadow period: run Python and Rust side by side on real conversions/plans (jobs-side env flag per company or percentage), compare outputs, then flip `GEOMETRY_SERVICE_URL` and delete `services/geometry` (Python).
 

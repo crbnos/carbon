@@ -27,9 +27,8 @@ misconfiguration into a live takeover path.
 ## 0. Design revision (v2, 2026-08-29) — grounded against shipped code
 
 The sections below were written before auditing PR #1455, which already shipped much of §5, and
-before verifying GoTrue v2.177.0's linking internals across IdPs. The **implemented** design (see
-`.ai/plans/2026-08-29-saml-sso-account-linking.md`) corrects three things. Where §5/§6 below conflict
-with this section, **this section wins**.
+before verifying GoTrue v2.177.0's linking internals across IdPs. The **implemented** design
+corrects three things. Where §5/§6 below conflict with this section, **this section wins**.
 
 1. **Reuse #1455's tables, don't create `ssoDomainClaim`.** `ssoConnection` + `ssoDomain` (with a
    `pending → verified` DNS-TXT lifecycle in `packages/ee/src/sso/verification.server.ts`,

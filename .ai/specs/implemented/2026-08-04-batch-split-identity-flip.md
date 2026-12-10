@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: Sid (design interview) + Claude
 > Date: 2026-08-04
-> Research: `.ai/research/batch-split-identity.md`
 > Decision source: Slack (Brad Barbin / Davide Codemo / Umberto / Sid), May 15 + Jul 21 2026 —
 > "during a split — existing batch stays on shelf with updated quantity, new batch gets
 > consumed by job." Believed implemented; verified 2026-08-04 it never was.
@@ -66,7 +65,7 @@ On a partial draw of `parent` (shelf/lineside entity) for quantity `q`:
    Quantity` / the flow's drawn-quantity key, plus `"Split Entity ID": child.id` —
    standardized across all writers (post-shipment omits it today).
 4. Ledger: **two** net-zero `Batch Split` rows at the parent's resolved bin
-   (`resolveTrackedEntityBin` — lesson `.ai/lessons.md` "actual bin"): `−q` on parent,
+   (`resolveTrackedEntityBin`): `−q` on parent,
    `+q` on child. (Replaces today's `−full/+kept/+remainder` triplet.) The subsequent
    movement (Transfer pair / Consumption / Shipment) books against **child**.
 5. Everything downstream that tracked the departing portion references **child**:
@@ -266,5 +265,5 @@ All on a batch-tracked item; `X` = shelf entity id before the action.
 
 - 2026-08-04: Created after code-verified blast-radius sweep (5 writers, 10 silent-risk
   sites, no SQL coupling, no test coverage) + desk research
-  (`.ai/research/batch-split-identity.md`) + 4 user-resolved questions. Companion display
+  + 4 user-resolved questions. Companion display
   fixes scoped as a separate first PR.

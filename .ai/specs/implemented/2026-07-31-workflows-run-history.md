@@ -4,13 +4,9 @@
 > Author: aashu
 > Date: 2026-07-31
 > Phase brief: `<local plans>/automations-engine/phases/phase-9-run-history.md`
-> Research: `.ai/research/2026-07-31-workflows-run-history.md` (2112 lines; Zapier, n8n, Make,
-> Temporal, Step Functions, Airflow, Inngest, Trigger.dev, Sentry, Rails, Elastic APM,
-> OpenTelemetry, OWASP, Stripe, OMB M-21-31)
-> Predecessors: `.ai/specs/2026-07-30-workflows-foundation.md` (tables),
-> `.ai/specs/2026-07-30-workflows-matcher.md` (blocked runs),
-> `.ai/specs/2026-07-30-workflows-engine.md` (step ledger),
-> `.ai/specs/2026-07-31-workflows-node-configuration.md` (phase 8)
+> Predecessors: `.ai/specs/implemented/2026-07-30-workflows-foundation.md` (tables),
+> `.ai/specs/implemented/2026-07-30-workflows-matcher.md` (blocked runs),
+> `.ai/specs/implemented/2026-07-30-workflows-engine.md` (step ledger)
 
 ## TLDR
 
@@ -670,5 +666,4 @@ Surfaced while writing, and resolved from the codebase rather than by guess:
   (run-detail surface, not-reached nodes, list placement, retention tiers, redaction scope,
   condition explainability, replay, record links, stale runs, last-run column); three more
   surfaced during writing and resolved against the codebase (where `detail` is stored, which
-  DB client the nightly job uses, whether a JSON viewer exists). Research in
-  `.ai/research/2026-07-31-workflows-run-history.md`.
+  DB client the nightly job uses, whether a JSON viewer exists).

@@ -41,7 +41,7 @@ outer-loop (OpenClaw cron → Claude Code headless)
 
 ## Runtime Layout
 
-Loop runtime state lives under `.ai/runs/<id>/` (`RUNS_DIR` in `layout.ts`). Inside a per-run **directory** only the volatile files are gitignored (`screenshots/`, `run.log.jsonl`, `.tmp/`); its binding, ledger and outcome are tracked so a loop can resume. The markdown run logs from the plan/execute skills (`.ai/runs/*.md`) share the same root and are tracked: commit one on its branch and delete it before the PR is ready (`.ai/README.md`). Run dirs don't exist in a fresh checkout — `run-loop.ts` creates them when a loop executes.
+Loop runtime state lives under `.ai/runs/<id>/` (`RUNS_DIR` in `layout.ts`). Inside a per-run **directory** only the volatile files are gitignored (`screenshots/`, `run.log.jsonl`, `.tmp/`); its binding, ledger and outcome are tracked so a loop can resume. The markdown run logs from the plan/execute skills (`.ai/runs/*.md`) share the same root and are tracked: commit one on its branch and delete it before the PR is ready. Run dirs don't exist in a fresh checkout — `run-loop.ts` creates them when a loop executes.
 
 ```
 .ai/runs/<id>/               # one loop run's artifacts (volatile files gitignored)

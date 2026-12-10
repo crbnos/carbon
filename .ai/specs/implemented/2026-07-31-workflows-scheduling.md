@@ -3,10 +3,9 @@
 Status: **Implemented** (2026-07-31)
 Date: 2026-07-31
 Phase document: `<local plans>/automations-engine/phases/phase-6-scheduling.md`
-Research: `.ai/research/2026-07-31-phase6-scheduling.md`, `.ai/research/2026-07-31-phase6-inngest-verification.md`
-Prior phases: `.ai/specs/2026-07-30-workflows-foundation.md` (schema, validator, `scheduleSchema`),
-`.ai/specs/2026-07-30-workflows-matcher.md` (run creation, loop guards),
-`.ai/specs/2026-07-30-workflows-engine.md` (execution)
+Prior phases: `.ai/specs/implemented/2026-07-30-workflows-foundation.md` (schema, validator, `scheduleSchema`),
+`.ai/specs/implemented/2026-07-30-workflows-matcher.md` (run creation, loop guards),
+`.ai/specs/implemented/2026-07-30-workflows-engine.md` (execution)
 
 ---
 
@@ -473,17 +472,6 @@ Surfaced while writing and resolved from prior specs and the code, not invented:
 - **Phase 9** (run history) must render the two scheduler skip reasons as first-class outcomes rather
   than errors — a `Skipped` run is the answer to "why didn't my workflow run", and hiding it recreates
   the silence this phase exists to remove.
-
----
-
-## Research
-
-- `.ai/research/2026-07-31-phase6-scheduling.md` — the PRD and technical-decisions positions, current
-  schema, engine and matcher behaviour, and the ten questions this spec resolves.
-- `.ai/research/2026-07-31-phase6-inngest-verification.md` — Inngest 3.54.0 verified against current
-  documentation: `sleepUntil` limits, the closed dynamic-cron feature request, the 1000-step run cap,
-  the 24-hour event-id dedupe window, `singleton` semantics, and `step.sendEvent` versus a bare
-  `inngest.send` inside a function.
 
 ---
 

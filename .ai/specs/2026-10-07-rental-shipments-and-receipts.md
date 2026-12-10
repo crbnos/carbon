@@ -67,7 +67,7 @@ delivery ticket.
 
 ### Research
 
-`.ai/research/rental-delivery-and-return.md` surveys SAP S/4HANA, NetSuite
+Research surveyed SAP S/4HANA, NetSuite
 rental SuiteApps, Dynamics 365 rental add-ons (DynaRent), Texada, Wynne and
 Point of Rental. The consensus:
 
@@ -219,7 +219,7 @@ the shorter path when nothing moves.
 |----------|--------|-----------|
 | Documents replace the actions | Deliver and Return always go through a rental shipment or rental receipt. `post-rental-agreement` replaces its `return` type with `release`, for `Pending` units only. | One path changes a line's status when a unit moves (Q1). Every move shows in Inventory. A release moves nothing (Q8). |
 | Where a unit sits on the document | `shipmentFixedAssetLine` / `receiptFixedAssetLine`, with a new nullable `rentalAgreementLineId` | These tables already carry assets that are not stock, with their own UI and posting. An ordinary `shipmentLine` needs an `itemId` and serial tracking, and its tracking refuses a `Consumed` entity. |
-| Stock and GL effect | None for a `Rental` line. A `Sale` line's residual return keeps today's stock adjustment and journal. | The unit is a capitalized asset. SAP movement types 631 and 632 also post no value. The PO-sourced shipment already posts no `itemLedger` (`.ai/lessons.md`). |
+| Stock and GL effect | None for a `Rental` line. A `Sale` line's residual return keeps today's stock adjustment and journal. | The unit is a capitalized asset. SAP movement types 631 and 632 also post no value. The PO-sourced shipment already posts no `itemLedger`. |
 | Ship-from location | `rentalAgreement.locationId`, which the user can change on the shipment. No warning when a unit's own yard differs. | Q2. The document records whether, when and where. One document per trip is the industry pattern. |
 | Return location | Posting sets `fixedAsset.locationId` to the receipt's location. No transfer document and no journal. | Q2. Texada and Wynne do the same. The fleet register then shows where the unit is. |
 | Dates | One date per document (Delivered on / Returned on). The post modal asks for it. It defaults to today. The user can backdate it but cannot set it in the future. `post-shipment` and `post-receipt` take an optional `postingDate` input and use it for the rental source only. Posting writes it to `postingDate`. | Q3. No separate off-rent date. A Draft keeps `postingDate` null, because the UI reads a set `postingDate` as posted (`$shipmentId.delete.tsx`, `ShipmentsTable.tsx`). |
@@ -529,8 +529,7 @@ heading is a literal in `HeaderBlock.tsx`, so `PackingSlipData` gains a
 
 ## Changelog
 
-- 2026-10-07: Created. Q1–Q6 resolved with Brad before writing. Research:
-  `.ai/research/rental-delivery-and-return.md`.
+- 2026-10-07: Created. Q1–Q6 resolved with Brad before writing.
 - 2026-10-07: The post modal supplies the date. A set `postingDate` means
   posted in the UI, so a Draft cannot hold it.
 - 2026-10-08: Planning corrections. The void also refuses an `Accrual` row

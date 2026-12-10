@@ -86,7 +86,7 @@ A first-time user cannot tell how a project bills, posts and earns revenue.
    today, the user must know about charge numbers, consume-to-project, project
    stock and plan lines. Nothing ships a part against a CLIN.
 
-Research: `.ai/research/project-billing-onboarding-ux.md`. Unanet and Costpoint
+Unanet and Costpoint
 keep a project's contract money on one project view, and D365 and Unanet show
 what a post will write before it posts.
 
@@ -253,8 +253,8 @@ delivers a prototype with no projects training. The measure: three actions on
 the CLIN (**Build**, **Deliver**, then the invoice), and no setting that the
 user must know about in advance.
 
-Research: `.ai/research/jamis-prototype-clins.md` (JAMIS Prime, SAP, Costpoint,
-Unanet). Every one of them makes the user choose when a production order's cost
+Research covered JAMIS Prime, SAP, Costpoint and
+Unanet. Every one of them makes the user choose when a production order's cost
 reaches the contract: SAP's valuated or non-valuated project stock, Costpoint's
 Expensed or Asset inventory abbreviation, Acumatica's `PJ` order type and Update
 Project checkbox. Carbon derives that choice from the CLIN's billing method.
@@ -536,7 +536,7 @@ The fixes:
 | D32 | Receiving report | The shipment PDF's `Customer Contract` branch, printed; no WAWF export | Same choice as the SF 1443 in the contract financing spec. |
 | D33 | Project stock for a Fixed Price job | None. A prototype job always consumes to the project. Supersedes "receive to project stock without the flag" | Brad, 2026-10-22 (option 1). The superseded choice left a stripe that 6 readers cannot see (D30). |
 | D34 | Billing on delivery | Posting a Fixed Price delivery of N units takes N × `rate` out of the line's next Planned billing event onto a Planned event on the delivery date (a split; the whole row moves when it holds exactly that amount). Void puts it back | Brad, 2026-10-22. An Active contract's events cannot be edited, so the delivery must move the event. One row holds quantity × rate, so moving the whole row would bill every unit at the first delivery. |
-| D35 | The CLIN's next step | One primary action by state: Build, then Deliver | JAMIS 8.0 guides users to "the next logical steps" (`.ai/research/jamis-prototype-clins.md`). A prompt costs less than training (D28). |
+| D35 | The CLIN's next step | One primary action by state: Build, then Deliver | JAMIS 8.0 guides users to "the next logical steps". A prompt costs less than training (D28). |
 | D36 | Is a job an element type? | No. The job attaches to a task, and the task shows it read-only (badge, scheduled finish, serial) | Brad, 2026-10-22. Element types say what the work is; a job is how it is made. Elements are plan records (change requests, baselines, templates); a job is an execution record. |
 | D37 | Labor category of shop labor | `employeeJob.laborCategoryId`, stamped on the Labor ledger row by `post-production-event` | Brad, 2026-10-22. The column exists. Without it, T&M billing holds every shop hour. |
 | D38 | Shop labor under DCAA | A Draft `timesheetEntry` with `jobId`, certified with the week; `post-timesheet` posts the cost | Brad, 2026-10-22. DCAA needs certified time for project labor. The service visit already routes its time this way. |
@@ -750,4 +750,4 @@ delivers an item.
 ## Changelog
 
 - 2026-10-21: Created. Q1 to Q3 answered by Brad; Brad delegated the rest ("go with your recommendations"); those answers are marked Delegated.
-- 2026-10-22: Added section 10 (prototypes: a part CLIN, built by a job), problems 7 to 9, D23 to D32, and their data model, acceptance criteria and risks. Delivery (A for T&M and Cost Plus, B for Fixed Price) and the job link are in scope. Brad answered the two section 10 questions (D33, D34). Added the research file `.ai/research/jamis-prototype-clins.md` and D35 (the CLIN's next step) from it. While planning: Build refuses on a locked plan and cleans up on failure (no shared transaction); D34 splits the billing row per delivered unit. Added section 10.6 (the job and the project), D36 (a job is not an element type), and D37 to D39 (shop labor: labor category, DCAA timekeeping, milestone hours); Brad took the recommendations. After plan Task 21: option 1 — every prototype job consumes to the project and no delivery moves stock (D30, D33 superseded); the task serial fill (10.6 item 4) is dropped.
+- 2026-10-22: Added section 10 (prototypes: a part CLIN, built by a job), problems 7 to 9, D23 to D32, and their data model, acceptance criteria and risks. Delivery (A for T&M and Cost Plus, B for Fixed Price) and the job link are in scope. Brad answered the two section 10 questions (D33, D34). Added D35 (the CLIN's next step) from research into JAMIS prototype CLINs. While planning: Build refuses on a locked plan and cleans up on failure (no shared transaction); D34 splits the billing row per delivered unit. Added section 10.6 (the job and the project), D36 (a job is not an element type), and D37 to D39 (shop labor: labor category, DCAA timekeeping, milestone hours); Brad took the recommendations. After plan Task 21: option 1 — every prototype job consumes to the project and no delivery moves stock (D30, D33 superseded); the task serial fill (10.6 item 4) is dropped.

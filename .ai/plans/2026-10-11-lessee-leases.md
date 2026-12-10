@@ -1,8 +1,6 @@
 # Lessee leases and the lease run — implementation plan
 
 **Spec:** .ai/specs/implemented/2026-10-11-lessee-leases.md
-**Research:** .ai/research/2026-10-11-lessee-lease-accounting.md
-**Run log:** .ai/runs/2026-10-11-lessee-leases.md
 **Branch:** tirana
 
 ## Plan decisions not in the spec
@@ -79,7 +77,6 @@
 
 ## Conventions for every task
 
-- Read `.ai/lessons.md` sections "A migration file created while migrations are running is recorded as applied — empty", "A new FK on a busy table breaks bare PostgREST embeds of it (TS2589)" and "A sales invoice's documents…" (the opportunity lesson) before Task 1.
 - Never create or edit a migration file while `pnpm db:migrate` or `crbn up` runs.
 - In a server function, every Kysely read and write filters on `companyId`.
 - Refusals the user must read throw `InvalidInputError` from `../errors`. A missing record throws `NotFoundError`.

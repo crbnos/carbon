@@ -4,7 +4,6 @@
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-14
 > Branch: feat/service (merged)
-> Research: `.ai/research/service-make-to-order-jobs.md`
 > Related: `.ai/specs/2026-07-04-revenue-recognition.md` (issue #1048 — the incoming rev-rec workstream this spec leaves seams for), `.ai/specs/implemented/2026-07-13-raw-materials-finished-goods-accounts.md` (the account split whose latest `complete_job_to_inventory` this spec forks)
 
 ## TLDR
@@ -139,7 +138,7 @@ Minimal — the surfaces already render; the fixes make them function:
 - **Sales order line detail** (`$orderId.$lineId.details.tsx`): the "Jobs / Make to Order" card already renders for `methodType === 'Make to Order'`; no change. A `Make` service line reaches it.
 - **Sales order summary** (`SalesOrderSummary.tsx`): "Create Jobs" already includes service lines; the converter fix makes it succeed.
 - **Job page**: a service job shows operations (labor) and materials from the make method; completion marks the job Completed. Consider showing "Completed" rather than a `0/n` shipped count for a Non-Inventory job (cosmetic; `SalesOrderJobItem` shows shipped/quantity — a completed service job has `quantityShipped = 0` by design). Optional polish, not required for correctness.
-- Flash messages on job creation/completion per `.ai/rules/flash-system.md` (existing).
+- Flash messages on job creation/completion per `.claude/rules/flash-system.md` (existing).
 
 ## Acceptance Criteria
 
@@ -179,4 +178,4 @@ Minimal — the surfaces already render; the fixes make them function:
 ## Changelog
 
 - 2026-07-14 (e2e revisions): (1) Fulfillment moved from the TS completion route into `complete_job_to_inventory` — the `sync_finish_job_operation` interceptor auto-completes jobs at the DB level, bypassing any app-level hook (commit 6c6565d0c). (2) "Jobs Required" card now also renders at status "To Invoice" when a Make-to-Order Service line exists — `getSalesOrderStatus` counts Service lines as shipped, so an all-service order skips the "To Ship" states the card gated on (commit b68962287). (3) Confirmed inherited zero-cost edge during e2e: issuing an item with no cost layers/unit cost posts no Job Consumption journal and no costLedger (`issue/index.ts` `if (cost <= 0) continue`) — pre-existing, applies to physical jobs equally, documented not changed.
-- 2026-07-14: Created. Grounded in `.ai/research/service-make-to-order-jobs.md` (Epicor Make Direct), the in-flight revenue-recognition spec (`2026-07-04`, issue #1048), and codebase tracing of the live posting path (`complete_job_to_inventory` newest def `20260713222236`; dropped Non-Inventory branch `20260707022142`; WIP accumulation `issue`/`post-production-event`; `close-job` variance sweep; `post-shipment` Non-Inventory/service handling; `convertSalesOrderLinesToJobs` converter; service item wiring `serviceReplenishmentSystems`/`ServiceForm`/`20260707022141`). Three grounding-surfaced questions (OQ‑1 accounts, OQ‑2 rev-rec stubs, OQ‑3 fulfillment) resolved with Brad before writing.
+- 2026-07-14: Created. Grounded in research into Epicor Make Direct, the in-flight revenue-recognition spec (`2026-07-04`, issue #1048), and codebase tracing of the live posting path (`complete_job_to_inventory` newest def `20260713222236`; dropped Non-Inventory branch `20260707022142`; WIP accumulation `issue`/`post-production-event`; `close-job` variance sweep; `post-shipment` Non-Inventory/service handling; `convertSalesOrderLinesToJobs` converter; service item wiring `serviceReplenishmentSystems`/`ServiceForm`/`20260707022141`). Three grounding-surfaced questions (OQ‑1 accounts, OQ‑2 rev-rec stubs, OQ‑3 fulfillment) resolved with Brad before writing.

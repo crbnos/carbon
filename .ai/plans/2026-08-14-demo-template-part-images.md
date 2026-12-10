@@ -80,8 +80,7 @@ ls .ai/plans/assets
 # Expected: exactly one entry, demo-template-image-prompts.md
 ```
 
-**Out of scope:** do not touch `.ai/plans/assets/demo-template-image-prompts.md`; do not
-rename any SVG.
+**Out of scope:** do not rename any SVG.
 
 ---
 

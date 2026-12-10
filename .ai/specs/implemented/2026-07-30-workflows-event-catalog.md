@@ -6,7 +6,7 @@
 > Phase doc: `<local plans>/automations-engine/phases/phase-2-event-catalog.md`
 > PRD: `<local plans>/automations-engine/prd.md`
 > Technical decisions: `<local plans>/automations-engine/technical-decisions.md` (problem 2)
-> Phase 1 spec: `.ai/specs/2026-07-30-workflows-foundation.md`
+> Phase 1 spec: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`
 > Research: N/A — no external precedent applies. This phase is entirely internal plumbing over
 > Carbon's own schema and service code; the product-level survey of how other ERPs ship automation
 > already lives in `<local plans>/automations-engine/research/research.md` and is
@@ -564,7 +564,7 @@ separate file, that entity properties are generated with FK refs gated on regist
   Node; and the entity slate substitutes `item` for `part` and `nonConformance` for `issue` because
   the originals cannot emit record-change announcements. The moment count is 9 rather than the
   document's ~30, by user decision, with the seven scattered candidates named and deferred to phase 3.
-- 2026-07-30: Implemented per `.ai/plans/2026-07-30-workflows-event-catalog.md`. 106 events (97 record
+- 2026-07-30: Implemented. 106 events (97 record
   + 9 moments) and 15 entity property maps generated; all nine raise sites in place; five build checks
   green as the `catalog` job. Four corrections found while building, all against the real schema:
   - **`CatalogEvent` gains `permission` and `match` only — no `label`.** Labels live solely in

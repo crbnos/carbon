@@ -1,6 +1,6 @@
 # Field Service Research: Best Practices Survey
 
-> Research date: 2026-10-08. Input to `.ai/specs/implemented/2026-10-08-field-service.md`. Companion: `.ai/research/serial-service-cost-treatment.md` (capitalize or expense, decided by the unit's owner).
+> Research date: 2026-10-08. Input to `.ai/specs/archived/2026-10-08-field-service.md`.
 
 ## Summary
 

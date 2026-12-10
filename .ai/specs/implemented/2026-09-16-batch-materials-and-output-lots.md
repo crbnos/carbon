@@ -3,9 +3,6 @@
 > Status: implemented
 > Author: Claude (with Sid)
 > Date: 2026-09-16
-> Research: `.ai/research/batch-aggregated-material-consumption.md` (2026-09-15, input side) +
-> `.ai/research/batch-output-lot-identity.md` (2026-08-27, output side) +
-> `.ai/research/job-operation-batching.md` (composition/costing)
 > Builds on: `.ai/specs/implemented/2026-08-21-job-operation-batching.md` (shipped, #1550) and
 > `.ai/specs/implemented/2026-08-04-batch-split-identity-flip.md` (shipped — the `"Merge"` activity
 > and `Batch Split` ledger patterns this spec reuses)
@@ -173,7 +170,7 @@ After the migration: `pnpm run generate:types` before typecheck.
   merged entity (fresh id, new batch number via the tracking sequence, earliest expiry,
   agreed properties); writes the `Merge` activity (inputs = parents, output = merged);
   net-zero `Batch Merge` ledger rows at the resolved bin
-  (`resolveTrackedEntityBin` — see `.ai/lessons.md` "actual bin"); parents `Consumed`.
+  (`resolveTrackedEntityBin`); parents `Consumed`.
   Returns `{ trackedEntityId }`.
 
 ### `batch-operations` edge function

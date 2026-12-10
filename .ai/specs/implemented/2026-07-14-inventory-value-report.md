@@ -3,8 +3,6 @@
 > Status: implemented (on main, #1149)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-14
-> Research: `.ai/research/inventory-value-report.md` (SAP / NetSuite / BC / Fishbowl / Odoo survey + per-location-costing addendum)
-> Run record: `.ai/runs/2026-07-14-inventory-value-report.md`
 > Companions: `.ai/specs/2026-07-04-inventory-valuation-completeness.md` (costing engine — revaluation, LCNRV, adjustment GL; this report reads the layer math that spec defines) · `.ai/specs/implemented/2026-07-13-raw-materials-finished-goods-accounts.md` (the RM/FG account split the tie-out panel reads)
 
 ## TLDR
@@ -176,7 +174,7 @@ Service function (precedent: `getArTieOut`, `invoicing.service.ts:2286`):
 - **GL side**: balance per account = `Σ journalLine.amount` for
   `accountDefault.rawMaterialsAccount` and `accountDefault.finishedGoodsAccount`
   where `postingDate <= asOfDate` (accounts resolved **by id** from
-  `accountDefault` — never by number, per `.ai/lessons.md`).
+  `accountDefault` — never by number).
 - Output: `[{ accountKind: 'rawMaterials' | 'finishedGoods', accountId, accountName,
   subledgerValue, glBalance, variance }]` + totals row.
 - Rendered as an ARAPWorkbench-style Popover panel; visible only when
@@ -202,7 +200,7 @@ Service function (precedent: `getArTieOut`, `invoicing.service.ts:2286`):
   group subtotal styling, grand-total footer; filter bar with `DatePicker`
   (asOfDate → `setParams`), group-by `Select`, `Location` combobox, tie-out
   `Popover`. Uses the ERP `Table` component → CSV export comes free
-  (`.ai/rules/table-csv-export.md`); currency via `useCurrencyFormatter`; all
+  (`.claude/rules/table-csv-export.md`); currency via `useCurrencyFormatter`; all
   strings through `useLingui`/`<Trans>`.
 - **Drill-through**: item detail rows link to
   `path.to.inventoryItemActivity(itemId)` (the existing ledger activity page) —
@@ -268,7 +266,7 @@ CREATE FUNCTION get_inventory_valuation(
 --   Average:  ic."unitCost"    Standard: ic."standardCost"
 -- final SELECT: quantities × carrying joined to item/location, company-scoped.
 $$;
--- plpgsql (never LANGUAGE sql): internal ORDER BY must survive PostgREST (.ai/lessons.md)
+-- plpgsql (never LANGUAGE sql): internal ORDER BY must survive PostgREST
 
 COMMENT ON FUNCTION get_inventory_value_by_location(TEXT) IS
   'Deprecated: superseded by get_inventory_valuation (method-faithful costs, status breakdown, as-of-date).';
@@ -362,7 +360,7 @@ Design Decisions 13–15 and revisitable without schema churn.
 
 ## Changelog
 
-- 2026-07-14: Created — after competitor research (`.ai/research/inventory-value-report.md`)
+- 2026-07-14: Created — after competitor research
   and a 6-question grill with Brad (all resolutions inline above). Grounded in
   code exploration: dead RPC `20260325031223`, cost layers + `appliesToCostLedgerId`
   (`20260504000000`, completeness spec), snapshot pattern `20260713235406`,

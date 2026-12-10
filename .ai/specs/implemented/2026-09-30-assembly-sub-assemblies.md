@@ -3,9 +3,6 @@
 - **Status:** Implemented (on main; approved 2026-09-30)
 - **Date:** 2026-09-30
 - **Branch:** `feat/sub-assemblies` (merged)
-- **Replaces:** `.ai/specs/archived/2026-09-28-assembly-subassembly-staging.md` ("Build off to the side")
-- **Research:** `.ai/research/2026-09-30-assembly-sub-assemblies-domain.md` (other tools),
-  `.ai/research/2026-09-30-assembly-sub-assemblies-code.md` (current code)
 - **Prototype (agreed look and flow):** `plans/sub-assemblies/prototype.html` in the parent folder
   (`<local plans>/sub-assemblies/prototype.html`)
 

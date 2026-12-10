@@ -37,9 +37,8 @@ change the frame. Every company and every user therefore sees the same grey
 frame. A user who works in 2 companies, or on 2 screens, cannot tell them
 apart at a glance.
 
-A reference team chat app solves this with themes that color the frame (see
-`.ai/research/2026-11-03-theme-colors.md`). The user picks a frame color or a
-gradient. The message pane stays neutral.
+A reference team chat app solves this with themes that color the frame. The user
+picks a frame color or a gradient. The message pane stays neutral.
 
 ## Proposed Solution
 

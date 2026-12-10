@@ -8,7 +8,7 @@ removed 2026-08-13 — the behavior now lives in `packages/ee/src/accounting/doc
 and git). AR/AP document representation:
 `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`. The AR/AP
 journal-families mode (formerly v3 Phase 4) is now owned by
-`.ai/plans/2026-08-13-accounting-sync-automated-postings-only.md`.
+a separate plan.
 
 ## Why this spec exists
 
@@ -184,7 +184,7 @@ the decision).
 - Full existing suites (ee 537 / jobs 458 at time of writing) stay green.
 - Chaos check on the dev stack: drop a subscription, post an invoice, kill
   an event mid-flight — assert convergence within one sweep, as v4's run
-  record demonstrated (`.ai/runs/2026-08-11-sync-robustness-run.md`).
+  record demonstrated.
 - Latency check: event→remote push still completes in seconds on the dev
   stack.
 

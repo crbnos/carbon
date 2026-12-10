@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: Sid
 > Date: 2026-10-28
-> Research: `.ai/research/2026-10-28-feature-flags.md`
 
 ## TLDR
 
@@ -678,7 +677,7 @@ None in the ERP or the MES. The admin form is in each source (section 6).
 | A flag turns into a permanent configuration switch | Low | The lifecycle in section 6. The archive warning shows code that still reads an old flag. |
 | A browser flag leaks targeting data | Low | Only evaluated values reach the browser. An acceptance criterion checks the page source. |
 | A flag check leaks into jobs, where no provider runs | Low | The provider is set up only in the ERP and MES entries. In jobs, `flags.*` returns the registry default. |
-| A new subpath export of `@carbon/env` answers 500 in dev | Low | `.ai/lessons.md`: restart every running dev server after the exports change. |
+| A new subpath export of `@carbon/env` answers 500 in dev | Low | Restart every running dev server after the exports change. |
 
 ## Open Questions
 

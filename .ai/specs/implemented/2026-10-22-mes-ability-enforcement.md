@@ -2,7 +2,6 @@
 
 > Status: implemented (on main)
 > Date: 2026-10-22
-> Research: `.ai/research/mes-ability-enforcement.md`
 
 ## TL;DR
 

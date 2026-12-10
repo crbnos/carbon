@@ -89,7 +89,7 @@ See `packages/ee/src/oee/AGENTS.md` → "The Sense webhook".) The API key is com
 company from the key. On 2026-10-12 the staging company had 3 sites and 55
 stations. One site (`Reston - 2`) had the timezone `UTC`.
 
-Research: `.ai/research/oee-provider-integration.md`. No surveyed product
+No surveyed product
 infers the job from an on/off signal. Each product keeps one active job per
 machine, and a person or the ERP sets it. MachineMetrics keeps unmatched run
 time as an "Unknown Job" that a person assigns later. This spec copies both
@@ -159,8 +159,7 @@ The Sense adapter (`packages/ee/src/sense/`) maps Sense statuses to
 | `Offline` | `Offline` |
 
 If Sense returns another status, the adapter throws. The sync job then fails
-that device and keeps its cursor (`.ai/lessons.md` → "Financial
-discriminators require explicit verified allowlists").
+that device and keeps its cursor.
 
 Sense ignores `offset`, and `offset=0` returns HTTP 400 (verified against
 staging on 2026-10-13). So the adapter pages by time: it requests
@@ -585,7 +584,7 @@ its filters.
 | `Alert` and `Offline` | Both end machine time. `Offline` means "no data", not "down". | Research: vendors treat a sensor gap as unknown, never as running. |
 | Blocked work center | Running time goes to the unattributed list | Maintenance run time must not reach a job. The supervisor dismisses it as maintenance. |
 | Backfill | None. A mapping charges no time before the moment of the save. | The first sync reads the 24 hours before the mapping only to learn the starting state. |
-| Load storage | The history table `workCenterLoad`. The open row is the load. | A pointer column held the same fact twice. Clearing its timestamp on unload let a late event load a replaced operation (`.ai/lessons.md`). |
+| Load storage | The history table `workCenterLoad`. The open row is the load. | A pointer column held the same fact twice. Clearing its timestamp on unload let a late event load a replaced operation. |
 | Who gets each moment | The owner rule (section 5) | The same facts give the same result in any order of arrival. |
 | Sync errors | `lastSyncError` and `lastSyncedAt` on `workCenterDevice`, shown in the Devices tab | `accountingSyncOperation.direction` allows only accounting directions. A per-device column is enough for v1. |
 | Heuristic 1: multi-tenancy | Every new table has `companyId`, composite PK `("id", "companyId")` and `id('prefix')` | `.claude/rules/conventions-database.md` |
@@ -743,7 +742,7 @@ a company with no OEE integration does not see it.
 |---|---|---|
 | A stale loaded operation: nobody finishes or reloads it, so another job's run time goes to it | Med | The work center display shows the loaded operation. Any timer start on the right operation reloads. A supervisor can edit the event on the job's Events tab until the operation is finished. |
 | The staging host is plain HTTP, so the API key travels unencrypted | Med | Production uses HTTPS. The Staging option says "testing only" in its description. |
-| Sense rate limits and backfill behavior are not documented | Med | Verify with one curl before the job is wired into the cron (`.ai/lessons.md` → "A VERIFY-flagged provider endpoint in a cron loop is an outage"). The 10-minute overlap tolerates late events. Confirm the limits with Sense before launch. |
+| Sense rate limits and backfill behavior are not documented | Med | Verify with one curl before the job is wired into the cron. The 10-minute overlap tolerates late events. Confirm the limits with Sense before launch. |
 | Inngest cost of a 2-minute cron | Low | The sweep sends events only for companies with at least one mapped device. |
 | `sync_set_job_operation_in_progress` reopens a Done operation on an open-event insert | Low | The engine opens an event only on an `assignable` operation, which is never Done or Canceled. Assign inserts a closed event and refuses a Done or Canceled operation. |
 | A long Sensor Offline gap hides real run time | Low | Offline ends machine time. The Devices tab shows `currentState` = Offline and the time of the last sync. |
@@ -766,7 +765,7 @@ a company with no OEE integration does not see it.
 ## Changelog
 
 - 2026-10-14: Sensor time posts when it ends (Q5 revised). The sync, assign, unmap/remap, the Sense uninstall and a Down maintenance dispatch post the Machine events they end. `post-production-event` locks the event row, and `complete_job_to_inventory` locks the unposted events it posts (migration `20261014135003`), so two callers never post one event twice.
-- 2026-10-14: Fixes from the strict self-review (`.ai/plans/2026-10-14-oee-review-fixes.md`). The open `workCenterLoad` row is the load: the migration drops `workCenter.loadedJobOperationId` and `loadedAt`. A load older than the newest boundary in the history writes nothing. An unload ends the open row at `GREATEST(NOW(), loadedAt)`. The engine applies one owner rule to every piece of a run. Open sensor time follows its owner across load, block and press edges. A late stop trims the closed queue rows. A press takes its time under the locks and records `unplannedPressAt`. A Machine start writes the press, the event and the tracked activity in one transaction. The routes check permission before any write and post every event a press ends. Uninstalling Sense ends its open sensor time. The ERP review keeps the list filters and spans the days of the row.
+- 2026-10-14: Fixes from the strict self-review. The open `workCenterLoad` row is the load: the migration drops `workCenter.loadedJobOperationId` and `loadedAt`. A load older than the newest boundary in the history writes nothing. An unload ends the open row at `GREATEST(NOW(), loadedAt)`. The engine applies one owner rule to every piece of a run. Open sensor time follows its owner across load, block and press edges. A late stop trims the closed queue rows. A press takes its time under the locks and records `unplannedPressAt`. A Machine start writes the press, the event and the tracked activity in one transaction. The routes check permission before any write and post every event a press ends. Uninstalling Sense ends its open sensor time. The ERP review keeps the list filters and spans the days of the row.
 - 2026-10-13: Build changes. Unattributed time became a queue with no status. Maintenance blocks became periods. The load gained its history table, `workCenterLoad`. The OEE tables became read-only through the API, with composite foreign keys to `workCenter`. The MES press rules apply on every work center.
 - 2026-10-12: Planning pass. Corrected the secret path, the interceptor timing, the view recreation and the indexes. Added the engine's inputs, applied state (`appliedThrough`) and first-sync rules. The steady-state rule now reopens time on the loaded operation when the rules allow it.
-- 2026-10-12: Created. Research: `.ai/research/oee-provider-integration.md`. Prior thinking: the kyoto session of 2026-10-07 ("Current clip job identification").
+- 2026-10-12: Created. Prior thinking: the kyoto session of 2026-10-07 ("Current clip job identification").

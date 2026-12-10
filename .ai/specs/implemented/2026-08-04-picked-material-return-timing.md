@@ -15,7 +15,7 @@ operation's unconsumed remainder back when that operation completes, extends aut
 returns to untracked material (both timings), and fixes the ERP-side completion paths
 that today never trigger any return. Consumed material never returns automatically.
 
-Research: `.ai/research/material-staging-return-timing.md` — no competitor auto-returns
+Research: no competitor auto-returns
 at operation completion (Katana auto-returns at MO completion only; Epicor blocks
 post-op returns entirely), so the per-operation option is novel surface and is guarded:
 an "owed backflush" hold-back keeps enough staged stock for completion-time backflush,
@@ -141,9 +141,8 @@ No trigger change, no view change (`update_picking_list_status` untouched;
 ## Changelog
 
 - 2026-08-04 — Spec written after research + grill (5 questions user-resolved).
-  Implementation plan: `.ai/plans/2026-08-04-picked-material-return-timing.md`.
-- 2026-08-04 — Implemented + migration applied + partially browser-verified
-  (playbook `.ai/playbooks/picked-material-return-timing.md`): op-scope return
+- 2026-08-04 — Implemented + migration applied + partially browser-verified:
+  op-scope return
   with owed hold-back (job In Progress), job-scope return via MES finish AND the
   ERP Complete button, policy='job' no-op at op-Done, header non-demotion,
   "Returned N" badge, ledger closure (lineside nets to 0). Not yet exercised in

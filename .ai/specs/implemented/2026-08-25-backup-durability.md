@@ -3,7 +3,6 @@
 Date: 2026-08-25
 Status: implemented (on main)
 Supersedes: the first draft of this file (same path, earlier today)
-Reader-facing companion: none in the repo (`.ai/docs/backup-durability-eli5.html` was never committed)
 
 **This document has been through one correction pass.** After the feature was built,
 reading it back end-to-end showed that three of its decisions acted on customer data
@@ -34,7 +33,7 @@ are in the table below and under Rejected alternatives.
 >
 > Review feedback on the PR overturned this spec's reading of the cross-tenant rows.
 > **Three things below no longer describe the branch**, and the reasoning that produced
-> them was wrong. Full write-up: `.ai/reviews/2026-08-26-tenant-leak-feedback.md`.
+> them was wrong.
 >
 > **D3 (export skips unrestorable rows) is REVERTED.** The export refusing was never a
 > backup defect — it was a tenant leak surfacing. RLS hides another tenant's rows from

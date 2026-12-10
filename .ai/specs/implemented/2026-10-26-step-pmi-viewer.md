@@ -10,8 +10,6 @@ A STEP AP242 file can carry PMI (Product Manufacturing Information): dimensions,
 
 This spec adds a `pmi.json` artifact that the assembler writes during the model ingest. It also adds a PMI layer and a PMI panel to `ModelPreview`. The user sees the author's annotations on the model, reads each tolerance in a list, opens the saved views, and picks an item to highlight the faces it controls. The change is view-only. Inspection characteristics from PMI are a later change.
 
-Research: `.ai/research/step-pmi-viewer.md`.
-
 ## Overview diagram
 
 ```mermaid

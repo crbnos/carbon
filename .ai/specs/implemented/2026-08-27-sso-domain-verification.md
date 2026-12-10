@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: naveen + Claude
 > Date: 2026-08-27
-> Research: [.ai/research/sso-domain-verification.md](../../research/sso-domain-verification.md)
 > Parent spec: [2026-08-21-enterprise-saml-sso.md](2026-08-21-enterprise-saml-sso.md)
 
 ## TLDR
@@ -260,7 +259,7 @@ domains-only update; `ssoConnection` references to `domains` swept across ee tes
 ## Changelog
 
 - 2026-08-27: Created. All open questions pre-resolved via user interview (see Open
-  Questions). Research at `.ai/research/sso-domain-verification.md`. Supersedes the parent
+  Questions). Supersedes the parent
   spec's `domains TEXT[]` design and its app-side `.overlaps` uniqueness check.
 - 2026-08-27 (implementation): (1) The `domain_not_found` verify reason was collapsed into
   `no_record` — NXDOMAIN on `_carbon-challenge.<domain>` is the ordinary

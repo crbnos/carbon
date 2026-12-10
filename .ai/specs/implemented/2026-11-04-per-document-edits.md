@@ -4,7 +4,6 @@
 - **Date:** 2026-11-04
 - **Slice:** 3 of 3 (1 = editable block content, done; 2 = templates per customer or supplier, later)
 - **Builds on:** `.ai/specs/implemented/2026-11-04-editable-block-content.md` (commit `63673b788c`)
-- **Research:** `.ai/research/2026-11-04-per-document-edits-codebase.md`, `.ai/research/2026-11-04-per-document-edits-market.md`
 
 ## TL;DR
 
@@ -22,8 +21,8 @@ document only. Examples: one supplier needs "GST No.:" instead of "Tax ID:" on o
 terms, or one invoice must hide the "Tax Value" column. Today the user must change the company template,
 download the PDF and change the template back.
 
-The market research found no product that renames printed labels on one document
-(`.ai/research/2026-11-04-per-document-edits-market.md`). Products keep one-document text in fields on the
+The market research found no product that renames printed labels on one document.
+Products keep one-document text in fields on the
 record, such as terms or a message. Carbon goes further on purpose: the template system already stores each
 change as a small `text` map and a list of what it hides or shows, so the same shape works for one document.
 
@@ -192,5 +191,5 @@ The Save writes the Notes edit to the record's column in the same transaction, o
 ## Changelog
 
 - 2026-11-04 — Draft written after the interview.
-- 2026-11-04 — Built. Changes while building: the save writes the record's notes column in its own transaction under the keyed permission, instead of calling each module's update function; `RelatedDocument` takes an `onClick` so the packing slip and stock transfer rows can open the modal; only a quote revision copies edits, a duplicated quote starts clean. Run log: `.ai/runs/2026-11-04-per-document-edits-e2e.md`.
+- 2026-11-04 — Built. Changes while building: the save writes the record's notes column in its own transaction under the keyed permission, instead of calling each module's update function; `RelatedDocument` takes an `onClick` so the packing slip and stock transfer rows can open the modal; only a quote revision copies edits, a duplicated quote starts clean.
 - 2026-11-05 — Values became variables on all 11 page documents: every single-line value prints from an editable text with variable chips, including one set of row variables per table (`{line.*}`, `{operation.*}`, `{task.*}`). Tracking labels are not included.

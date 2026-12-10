@@ -1,8 +1,6 @@
 # Quote line lead time prediction (capable-to-promise)
 
 **Status:** implemented (on main, #1711)
-**Research:** `.ai/research/quote-lead-time-prediction.md`
-**Plan:** `.ai/plans/2026-09-22-quote-lead-time-prediction.md`
 **Related:** `.ai/specs/implemented/2026-08-12-forecast-first-finite-scheduling.md` §7
 (names "capable-to-promise on a quote — inject a shadow job, run the sim, don't
 persist" as the v1.x candidate); `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md`

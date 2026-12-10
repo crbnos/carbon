@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: naveenkash
 > Date: 2026-11-03
-> Research: `.ai/research/2026-11-03-goods-in-inspection-hold.md`
 
 ## TLDR
 
@@ -488,8 +487,7 @@ These came out of the research and are not part of this spec:
 
 ## Open Questions
 
-> All resolved with the user on 2026-11-03 (grill record:
-> `.ai/runs/2026-11-03-grill-goods-in-inspection-hold.md`).
+> All resolved with the user on 2026-11-03.
 
 - [x] Should the inspection states be new `receiptStatus` values or a separate field? — **Answer:** A separate field, `receipt.inspectionStatus`. The receipt stays `Posted`, so the GL, invoicing and void readers do not change.
 - [x] How does Carbon hold untracked stock? — **Answer:** A quantity hold. An open lot holds its quantity at its storage unit. Other stock in the same unit stays free.
@@ -506,8 +504,8 @@ These came out of the research and are not part of this spec:
 ## Changelog
 
 - 2026-11-03: Created after research and a grill with the user.
-- 2026-11-03: Planning found that the ERP has no Partial dialog. The spec now adds a Partial button and a `PartialLotModal`. Plan: `.ai/plans/2026-11-03-goods-in-inspection-hold.md`.
-- 2026-11-03: Implemented (plan `.ai/plans/2026-11-03-goods-in-inspection-hold.md`).
+- 2026-11-03: Planning found that the ERP has no Partial dialog. The spec now adds a Partial button and a `PartialLotModal`.
+- 2026-11-03: Implemented.
   Changes from the design:
   - The Put Away transfer is Released, not Draft. `createStockTransfer` and the
     kanban replenishment create Released transfers, and a Draft needs one more

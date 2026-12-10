@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: Dane Albaugh (drafted with Claude)
 > Date: 2026-11-10
-> Research: `.ai/research/2026-11-10-conditional-corrections.md`
 
 ## TLDR
 

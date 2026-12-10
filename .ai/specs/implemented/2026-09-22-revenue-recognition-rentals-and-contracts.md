@@ -10,22 +10,21 @@
 
 | Part | Scope | Was |
 |---|---|---|
-| I | Revenue recognition and rentals | `.ai/specs/implemented/2026-09-22-revenue-recognition-and-rentals.md` |
-| II | Recurring invoicing (rental invoice automation) | `.ai/specs/2026-10-02-rental-invoice-automation.md` |
-| III | Contracts | `.ai/specs/2026-10-02-contracts.md` |
+| I | Revenue recognition and rentals | — |
+| II | Recurring invoicing (rental invoice automation) | — |
+| III | Contracts | — |
 | IV | Period runs: one Draft per period, per-month journals, Reverse Run, the close checklist's run preview | decisions in plan Parts V and VI |
 | V | Later changes: the rental agreement setup wizard; capitalization cost | no spec |
 
 # Part I — Revenue recognition and rentals
 
-> Was `.ai/specs/implemented/2026-09-22-revenue-recognition-and-rentals.md` ("Revenue Recognition Core + Rental Fleet (Sell vs. Rent Manufactured Units)"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the spec "Revenue Recognition Core + Rental Fleet (Sell vs. Rent Manufactured Units)", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 > Status: implemented (2026-10-04). Phases A–D built and browser-verified (`.ai/runs/2026-09-22-revenue-recognition-and-rentals.md`); plan: `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I. Open questions resolved 2026-09-22 (N1–N6 accepted by Brad, N7–N16 recommended and not vetoed).
 > Author: Claude (with Brad Barbin)
 > Date: 2026-09-22
 > Tracking issues: crbnos/carbon#1048 (revenue recognition — this spec is its Phase 1), crbnos/carbon#1056 (leases — this spec supersedes the lessor slice), crbnos/carbon#1041 (fixed assets — this spec defines the inventory→asset bridge the make/CIP work reuses), crbnos/carbon#1060 (program tracker)
-> Research: `.ai/research/2026-09-21-sell-vs-rent-rental-revenue-recognition.md`
-> Related specs: `.ai/specs/2026-07-04-revenue-recognition.md` (full ASC 606 model; its SSP allocation, arrangements and POC become Phases 2–3 on the substrate built here), `.ai/specs/2026-07-04-lease-accounting.md` (lessee accounting, modifications, IFRS 16 delta stay there), `.ai/specs/archived/2026-07-04-fixed-assets-completeness.md` (components / impairment / reclassification; its CIP scope is carried here), `.ai/specs/2026-07-04-close-automation.md` (propose-only posture this spec follows), `.ai/specs/implemented/2026-08-07-rma-module.md` (tracked-entity reactivation precedent)
+> Related specs: `.ai/specs/2026-07-04-revenue-recognition.md` (full ASC 606 model; its SSP allocation, arrangements and POC become Phases 2–3 on the substrate built here), `.ai/specs/implemented/2026-08-07-rma-module.md` (tracked-entity reactivation precedent)
 
 ### TLDR
 
@@ -64,7 +63,7 @@ Out of this spec (tracked elsewhere): SSP allocation, arrangements, contract mod
 
 #### 1. Revenue recognition core (Phase A)
 
-**Accounts** — resolved by id through `accountDefault` (never by number at posting time — `.ai/lessons.md`):
+**Accounts** — resolved by id through `accountDefault` (never by number at posting time):
 
 | `accountDefault` column | Seeded account | Note |
 |---|---|---|
@@ -112,7 +111,7 @@ Deposits use the existing `prepaymentAccount` → 2110 Customer Prepayments. New
 
 **Return to inventory at NBV** (type `return`; asset `Active | Fully Depreciated`, not on an active rental line): **N** = `acquisitionCost − accumulatedDepreciation`. Journal: **Dr inventory account N / Dr class accumulated depreciation (accumDep) / Cr class asset account (cost)**; `itemLedger` +1 (`'Positive Adjmt.'`, `'Asset Transfer'`), `costLedger` layer at N; the same `trackedEntity` is reactivated to **`Available`** (the return inspection already happened on the agreement — RMA reactivates to On Hold because no inspection has) with the Fixed Asset attribute cleared and a `'Return to Inventory'` activity; asset → `'Disposed'` with new `disposalMethod 'Transfer to Inventory'` and a `fixedAssetDisposal` row (`netBookValueAtDisposal N`, `saleProceeds 0`, `gainLoss 0`, `journalId`). The unit is then sold like any other stock (gross revenue + COGS at N).
 
-**Make to Asset (job → asset).** A job can target an asset instead of inventory: `job.fixedAssetClassId` (create the asset(s) at completion) or `job.fixedAssetId` (an existing `Under Construction` asset — the CIP case below); at most one, and never on a job linked to a sales order line. The branch lives **inside `complete_job_to_inventory`**, the single completion choke point (the interceptor cascade auto-completes jobs without the ERP route — `.ai/lessons.md`). For a job with `fixedAssetClassId`: the production-event absorption catch-up runs as today; then, instead of the inventory receipt, the function posts **Dr class `assetAccountId` / Cr `workInProgressAccount`** for the accumulated WIP cost of the units received (`sourceType 'Asset Transfer'`, both lines `documentType 'Asset Transfer'` with `documentId = jobId` so the per-job WIP balance still nets to zero, `documentLineReference = transferId`), creates one `fixedAsset` per received serialized unit (`fixedAssetId` from `get_next_sequence('fixedAsset', …)`, `itemId`, `trackedEntityId`, `serialNumber`, `acquisitionCost` = cost ÷ units, `acquisitionDate = depreciationStartDate` = completion date, `locationId` = the job's, `status 'Active'`) plus one `fixedAssetTransfer` row each (`type 'Capitalization'`, `sourceType 'Job'`, `jobId`, `journalId`), sets each entity `Consumed` with `attributes["Fixed Asset"]` and a `'Capitalize'` activity, and writes **no** `itemLedger`, `costLedger`, `itemCost` or `pickMethod` change — the unit never touches stock, which is the whole point (the "main correctness benefit" named on #1041). Partial completions create assets for the units received so far at the WIP cost accumulated so far, exactly as the inventory path prices them. v1 requires a **serialized item or a quantity of one** (a batch or untracked job of more than one unit is rejected at release with that message); bulk pools are the later phase that relaxes it. Entry points: the job form's **Complete to** target, and the fleet register's **Build for fleet** action, which opens a new job with the Rental Fleet class pre-filled.
+**Make to Asset (job → asset).** A job can target an asset instead of inventory: `job.fixedAssetClassId` (create the asset(s) at completion) or `job.fixedAssetId` (an existing `Under Construction` asset — the CIP case below); at most one, and never on a job linked to a sales order line. The branch lives **inside `complete_job_to_inventory`**, the single completion choke point (the interceptor cascade auto-completes jobs without the ERP route). For a job with `fixedAssetClassId`: the production-event absorption catch-up runs as today; then, instead of the inventory receipt, the function posts **Dr class `assetAccountId` / Cr `workInProgressAccount`** for the accumulated WIP cost of the units received (`sourceType 'Asset Transfer'`, both lines `documentType 'Asset Transfer'` with `documentId = jobId` so the per-job WIP balance still nets to zero, `documentLineReference = transferId`), creates one `fixedAsset` per received serialized unit (`fixedAssetId` from `get_next_sequence('fixedAsset', …)`, `itemId`, `trackedEntityId`, `serialNumber`, `acquisitionCost` = cost ÷ units, `acquisitionDate = depreciationStartDate` = completion date, `locationId` = the job's, `status 'Active'`) plus one `fixedAssetTransfer` row each (`type 'Capitalization'`, `sourceType 'Job'`, `jobId`, `journalId`), sets each entity `Consumed` with `attributes["Fixed Asset"]` and a `'Capitalize'` activity, and writes **no** `itemLedger`, `costLedger`, `itemCost` or `pickMethod` change — the unit never touches stock, which is the whole point (the "main correctness benefit" named on #1041). Partial completions create assets for the units received so far at the WIP cost accumulated so far, exactly as the inventory path prices them. v1 requires a **serialized item or a quantity of one** (a batch or untracked job of more than one unit is rejected at release with that message); bulk pools are the later phase that relaxes it. Entry points: the job form's **Complete to** target, and the fleet register's **Build for fleet** action, which opens a new job with the Rental Fleet class pre-filled.
 
 **Construction in progress (the #1041 make scope).** For long builds the asset exists before the build finishes and accumulates cost from several sources. `fixedAssetClass.isConstructionInProgress` marks a CIP class (seeded once per company, see *Class*); an asset in a CIP class carries status **`Under Construction`** from its first cost until capitalization and is excluded from depreciation runs (they select `Active` only). Cost arrives three ways, each appending an append-only `fixedAssetCipCost` row (`sourceType 'Purchase Invoice' | 'Receipt' | 'Job' | 'Manual'`, document links, `jobId`, `amount`, `costDate`, `journalId`): (1) **Fixed Asset PO lines** — the existing `post-receipt` / `post-purchase-invoice` acquisition path, unchanged except that a CIP-class asset flips to `Under Construction` instead of `Active`; (2) **an attached job** — `post-asset-transfer` type `attachJob` sets `job.fixedAssetId` and posts a catch-up sweep of the job's current WIP balance (**Dr CIP `assetAccountId` / Cr WIP**, `'Asset Transfer'`, `documentId = jobId`), so cost leaves WIP at attachment (SAP AuC, Brad 2026-07-04); attaching is allowed while the job is Draft / Ready / In Progress / Paused, and the job's ordinary completion then routes through the same `complete_job_to_inventory` branch to sweep the remainder to the CIP asset with no inventory receipt — "complete to CIP" is simply Complete; (3) **manual** cost (a Draft journal the user posts, recorded against the asset). A CIP asset with zero PO lines and only job cost is valid; a job targets inventory *or* one asset, never both. **Capitalization** is `post-asset-transfer` type `capitalizeCip`: target class + `inServiceDate`; posts **Dr target class `assetAccountId` / Cr CIP `assetAccountId`** for Σ `fixedAssetCipCost`, sets `acquisitionCost`, `acquisitionDate`, `depreciationStartDate = inServiceDate`, `fixedAssetClassId` = target, `status 'Active'`, and records the transfer (`sourceType 'Construction in Progress'`, `fromClassId`). Registering an asset directly in a CIP class (an opening balance for a build already under way) posts as today and lands `Under Construction`. CIP aging, class reclassification, components and impairment stay in #1041's follow-ons.
 
@@ -767,7 +766,7 @@ The DDL in *Data Model Changes* is the design-time sketch; the built migrations 
 
 ### Changelog
 
-- 2026-10-07: From an end-to-end accounting check (`.ai/runs/2026-10-07-rentals-accounting-e2e.md`): an early-return credit is a Draft credit memo (`memo.rentalAgreementId`, `rentalBillingPeriod.memoId`), not a negative Rent invoice line, so it can be applied and refunded; billed amounts round to the currency's decimals; a Sale line cannot start before the activation month; a net investment above fair value warns; a deposit funds only its own document's invoices.
+- 2026-10-07: From an end-to-end accounting check: an early-return credit is a Draft credit memo (`memo.rentalAgreementId`, `rentalBillingPeriod.memoId`), not a negative Rent invoice line, so it can be applied and refunded; billed amounts round to the currency's decimals; a Sale line cannot start before the activation month; a net investment above fair value warns; a deposit funds only its own document's invoices.
 - 2026-10-04: Implemented; moved to `implemented/`. The branch's migrations were folded into one file per change: enums `20261006220301_fleet-rental-lease-enums.sql`; tables `20261006220201_revenue-recognition-core.sql`, `20261006220401_fleet-bridge.sql`, `20261006220501_rental-agreements.sql` (now also `customerItemRentalRate`, `rentalLeaseScheduleLine`, the single-rate line and the named SET NULL FKs), `20261006220601_serial-cost-layer.sql`; `complete_job_to_inventory` in `20261006221601_complete-job-to-asset.sql`; RLS in `20261006221501_revenue-recognition-rentals-contracts-rls.sql`. Migration names in the entries below are the pre-fold ones.
 
 - 2026-10-04: Note added: capital projects (`2026-10-03-projects.md`) build on this spec's CIP asset, ledger, job sweep and `capitalizeCip`. Projects owns the widened CIP sources, the late-cost rule and the remaining-life depreciation change.
@@ -788,16 +787,15 @@ The DDL in *Data Model Changes* is the design-time sketch; the built migrations 
   - §4: `presentValue` returns `pvRent` alongside `pvPayments`, which includes a reasonably certain option (the plan's 32,871.02 pin was the rent alone). A 28 Days lease is valued over whole 28-day periods at annual × 28/365; a mid-month Calendar Month start values one fewer period than it bills. Commencement is fleet-only (activation refuses a line without a fleet unit), so the from-inventory leg is not built; a commenced unit's asset is Disposed, so the Fleet register reads Sold while it is on lease. Interest rows are written only with accounting on. A sales-type line never rolls holdover periods. A Purchase Option invoice marks the line Sold only when it is a Sales-Type line On Rent; VOID reverts it. Sales-type return before `endDate`, and cancel of a commenced sales-type line, are refused ("Early termination of a sales-type lease is a manual journal"); the residual goes to the class named "Rental Fleet" (else the class the unit left) or to inventory. The override audit entry is `entityType "rentalAgreement"` with the reason as a diff entry, written with the service role and only when audit logging is on. The net investment report counts principal once the run has posted the schedule line's interest.
   - Open follow-ups: see Known gaps.
 - 2026-09-22 (later): Folded in the tier-1 items from the likelihood-of-use ranking (Brad: "let's include all the 1's"): Make to Asset (the job→asset branch of `complete_job_to_inventory`) plus the #1041 CIP contract and the work-center link; the day / week / month rate ladder with per-period best rate and the 28 Days cycle (early-return adjustments, holdover); the out-of-service flag with the `In Maintenance` fleet status. New pending-veto items N10–N16.
-- 2026-09-22: Created after research (`.ai/research/2026-09-21-sell-vs-rent-rental-revenue-recognition.md`) and Brad's answers to the eight open questions; nine questions surfaced while writing recorded with recommended answers pending veto. Phases #1048 (this is Phase 1), supersedes the lessor slice of #1056, defines the inventory→asset bridge for #1041.
+- 2026-09-22: Created after research and Brad's answers to the eight open questions; nine questions surfaced while writing recorded with recommended answers pending veto. Phases #1048 (this is Phase 1), supersedes the lessor slice of #1056, defines the inventory→asset bridge for #1041.
 
 # Part II — Recurring invoicing (rental invoice automation)
 
-> Was `.ai/specs/2026-10-02-rental-invoice-automation.md` ("Rental Invoice Automation — post and email recurring rental invoices"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the spec "Rental Invoice Automation — post and email recurring rental invoices", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 > Status: in-progress
 > Author: barbinbrad (with Claude)
 > Date: 2026-10-02
-> Research: `.ai/research/rental-invoice-automation.md`
 > Amends: Part I Decision 10 ("propose-only Draft invoices") — reversed for rentals, see D1
 > Shared layer (2026-10-02): this automation is the source-agnostic **recurring-invoicing layer** — one mode list (`invoiceAutomation`), one company default + per-document override, one pipeline in `packages/jobs/src/invoicing/` (`automateSalesInvoice`), one daily `recurring-billing` job and one "Recurring invoicing" digest. Rental agreements are its first source; AR contracts (Part III) plug in as the second and add the `Post and Send via Stripe` mode. Names were generalized before any code existed; behaviour for rentals is unchanged. Decisions: `.ai/runs/2026-10-02-contracts.md` (U1–U4, G4b, G7).
 
@@ -862,7 +860,7 @@ automateSalesInvoice(invoiceId, mode)          (packages/jobs/src/invoicing/auto
 |---|----------|--------|-----------|
 | D1 | Reverse "propose-only" for rentals | Yes, rentals only | The user asked for it (2026-10-02). Rental invoices are fully determined by the agreement's terms; the close-automation posture still governs every other proposal job |
 | D2 | Modes | `Draft Only` / `Post` / `Post and Email`, a new enum `invoiceAutomation` | The three levels every peer system offers (research). `Post` without email serves customers billed through a portal or EDI |
-| D3 | Where it is set | Company default (`companySettings.invoiceAutomation`, NOT NULL DEFAULT `'Post and Email'`) plus a nullable per-agreement override (`rentalAgreement.invoiceAutomation`, NULL = company default) | User decision. Follows the flat-default-plus-override shape `.ai/lessons.md` prescribes (`customer.defaultCc` → `companySettings.defaultCustomerCc`). No customer level (user decision) |
+| D3 | Where it is set | Company default (`companySettings.invoiceAutomation`, NOT NULL DEFAULT `'Post and Email'`) plus a nullable per-agreement override (`rentalAgreement.invoiceAutomation`, NULL = company default) | User decision. Follows the flat-default-plus-override shape (`customer.defaultCc` → `companySettings.defaultCustomerCc`). No customer level (user decision) |
 | D4 | Default | `Post and Email` | User decision. Rentals are not on `main`, so no existing company changes behaviour on deploy |
 | D5 | `Post and Email` needs an email | The agreement override can only be SET to `Post and Email` when the agreement's contact has an email (the service refuses it; the UI disables it). At run time, a missing email degrades to post + `sendError`, never a skipped post | User decision. Checked at both ends because a contact's email can be removed after the setting is chosen, and a company default can't be validated per agreement |
 | D6 | Review window | None. Posted in the same run that drafts | User decision. So there is no "will post on" date, and no "an edit makes it manual" rule |
@@ -1020,7 +1018,7 @@ Follow the `carbon-design` skill for badge and filter conventions. Wrap all stri
 
 > All resolved with the user on 2026-10-02 before this spec was written.
 
-- [x] Can rental invoices be posted and sent automatically? — **Answer:** Yes. Research in `.ai/research/rental-invoice-automation.md`; posting reuses the `ramp-sync-bill` claim-and-invoke pattern, emailing needs the PDF loader extracted.
+- [x] Can rental invoices be posted and sent automatically? — **Answer:** Yes. Posting reuses the `ramp-sync-bill` claim-and-invoke pattern, emailing needs the PDF loader extracted.
 - [x] At what level is it configured? — **Answer:** A company-wide setting on an Invoicing settings page, overridden per agreement. No customer level.
 - [x] Default mode? — **Answer:** `Post and Email`, selectable on an agreement only when its contact has an email.
 - [x] Which invoices are held for review? — **Answer:** Charges (on their own invoice), early-return credits, purchase-option lines (they're charges), sales-rule errors AND warnings, a missing required contact, and locked/closed periods or any posting failure.
@@ -1062,12 +1060,11 @@ Folded in from `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and
 
 # Part III — Contracts
 
-> Was `.ai/specs/2026-10-02-contracts.md` ("Contracts — AR contracts with independent billing and revenue schedules"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the spec "Contracts — AR contracts with independent billing and revenue schedules", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 > Status: Phase A implemented (2026-10-04, plan `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III); Phase B and the setup wizard implemented (2026-10-04, plan `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part IV)
 > Author: Brad (with Claude)
 > Date: 2026-10-02
-> Research: `.ai/research/subscription-recurring-invoicing.md` (SAP, NetSuite, Business Central, D365 F&O, Acumatica, Odoo, Xero, QuickBooks, Stripe, Chargebee, Maxio; Rillet and Stripe API data models; Rillet's Contract screens)
 > Interview record: `.ai/runs/2026-10-02-contracts.md` (Q1–Q11, U1–U4, G1–G9)
 > Builds on: Part II (the shared recurring-invoicing layer — this spec is its second source), Part I (revenue recognition run, Contract Assets accrual, rental revenue posting model)
 > Delivers from the billing side: the "revenue arrangement" of `.ai/specs/2026-07-04-revenue-recognition.md` Phases 2–3 (without SSP allocation)
@@ -1468,7 +1465,7 @@ Worked example (Acme, accounting enabled):
 | Amendments reset hand-edited future invoices | Low | Warn in the amendment preview; edits before the effective date are kept |
 | Unattended posting / sending a wrong invoice | High | Shared-layer holds (negative adjustments, VOID re-bills, rule violations, posting failures); company default can be set to Draft Only; per-contract override |
 | Migration revenue depends on the opening balance being in Deferred Revenue | Med | Confirmation shows the migrated deferred amount per line; a period-close check compares it with the Deferred Revenue balance |
-| Two sources in one cron grow its runtime | Low | Per-company isolated steps (`.ai/lessons.md` tenant isolation); each source in its own step within the company |
+| Two sources in one cron grow its runtime | Low | Per-company isolated steps (tenant isolation); each source in its own step within the company |
 | Scope overlap with the rev-rec spec Phases 2–3 | Med | This spec delivers the arrangement from the billing side without SSP; a scope note on `2026-07-04-revenue-recognition.md` points here |
 
 ### Delivery phases
@@ -1573,7 +1570,7 @@ Usage-based / metered lines; physical goods on contracts; SSP allocation across 
 
 # Part IV — Period runs (revenue recognition and depreciation)
 
-> These decisions had no spec; they were recorded in the plans (now plan Parts V and VI) after the conversation of 2026-10-04. Research: `.ai/research/2026-10-04-netsuite-period-runs.md`.
+> These decisions had no spec; they were recorded in the plans (now plan Parts V and VI) after the conversation of 2026-10-04.
 
 ## Hardening (plan Part V)
 
@@ -1615,7 +1612,7 @@ Terms:
 
 ## Rental agreement setup wizard (2026-10-07)
 
-Creating a rental agreement is five routed steps — details → units → billing → accounting → review — on the same `~/components/Setup` pieces as the contract wizard (Part III), replacing the single `RentalAgreementForm`. "Next" on the first step saves a Draft; later steps save as they are edited. Units are added several at a time at their rate on file and priced in a grid. **Activate refuses a unit with no rate** (`unpricedUnitError`, `post-rental-agreement/validators.ts`): a unit at zero would go on rent and bill nothing. Playbook: `.ai/playbooks/rental-agreement-setup-wizard.md`.
+Creating a rental agreement is five routed steps — details → units → billing → accounting → review — on the same `~/components/Setup` pieces as the contract wizard (Part III), replacing the single `RentalAgreementForm`. "Next" on the first step saves a Draft; later steps save as they are edited. Units are added several at a time at their rate on file and priced in a grid. **Activate refuses a unit with no rate** (`unpricedUnitError`, `post-rental-agreement/validators.ts`): a unit at zero would go on rent and bill nothing.
 
 ## Capitalization cost (2026-10-07)
 

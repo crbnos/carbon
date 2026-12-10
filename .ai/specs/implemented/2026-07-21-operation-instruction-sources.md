@@ -5,7 +5,6 @@
 > Date: 2026-07-21
 > Depends on: [2026-07-20-operation-type-consolidation.md](2026-07-20-operation-type-consolidation.md) (implemented)
 > Extends: [2026-07-14-mes-execution-views.md](2026-07-14-mes-execution-views.md) §5.4 (accepted ADR — inspection plan link)
-> Related: `.ai/plans/2026-07-20-work-instructions-refactor.md` (Workstreams A + B already landed on this branch)
 
 ## TLDR
 

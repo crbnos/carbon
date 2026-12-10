@@ -3,7 +3,6 @@
 **Status:** Implemented (on main)
 **Date:** 2026-07-31
 **Slug:** `workflows-builder-ux-overhaul`
-**Rough notes this came from:** `.ai/plans/automation/pending-changes.md`
 
 ---
 

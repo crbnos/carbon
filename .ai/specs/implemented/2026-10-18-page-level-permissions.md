@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: Sid (with Claude)
 > Date: 2026-10-18
-> Research: `.ai/research/page-level-permissions.md`
 
 ## TLDR
 

@@ -3,8 +3,6 @@
 > Status: implemented (PR #1889; browser-tested 2026-10-13)
 > Author: Carbon team (drafted by Claude in an autonomous `/feature` run)
 > Date: 2026-10-06
-> Research: `.ai/research/kanban-internal-replenishment-level.md`
-> Run record: `.ai/runs/2026-10-06-kanban-internal-replenishment-level.md`
 
 ## TLDR
 
@@ -135,7 +133,7 @@ The handler and the sweep follow the pattern of `20261004183512_scheduled-jobs-f
 **The Inngest function** `kanbanLevelCheckFunction` (`packages/jobs/src/inngest/functions/tasks/kanban-level-check.ts`):
 
 - Trigger: event `carbon/kanban.level-check`, data `{ companyId, kanbanIds }`. Every sender sets both.
-- Flow control: `concurrency: { limit: 1, scope: "env", key: '"kanban-level:" + event.data.companyId' }`. No `debounce` (lesson: the local Inngest dev server cannot run it, `.ai/lessons.md:541`).
+- Flow control: `concurrency: { limit: 1, scope: "env", key: '"kanban-level:" + event.data.companyId' }`. No `debounce` (the local Inngest dev server cannot run it).
 - Body: one `step.run("replenish")` that calls `serverFns.system({ db: getJobDatabaseClient(), companyId, userId: "system" }).invokeOrThrow("kanban-replenish", { mode: "level", kanbanIds })`. A thrown error makes Inngest retry.
 - It logs each created transfer and each invalid kanban. An invalid kanban is an outcome in the result list, not a throw.
 
@@ -276,7 +274,7 @@ The two trigger bodies live in the event-system source tree, not in the migratio
 
 The `kanbans` view selects `k.*`, but Postgres expands `k.*` when it creates the view. The migration recreates the view so `replenishmentLevel` appears. The `stockTransfer` list and detail read the table directly (`inventory.service.ts:576, 631`), so `kanbanId` needs no view change.
 
-The exact SQL is in the plan, `.ai/plans/2026-10-06-kanban-internal-replenishment-level.md`, Tasks 1 and 2. Verify it with a psql script beside `supabase/tests/scheduled-job-sweeps.test.sql`.
+Verify the migration with a psql script beside `supabase/tests/scheduled-job-sweeps.test.sql`.
 
 After the migration: `pnpm run generate:types`.
 
@@ -390,7 +388,7 @@ No change in this version. Each dataset's Transfer kanban stays scan-only, with 
 
 | Risk | Severity | Mitigation |
 |---|---|---|
-| The level signal fires on every `itemLedger` statement for an armed bin | Low | The statement handler joins through a partial index and sends one event per company. The server function writes nothing at level. Lesson `.ai/lessons.md:2733` on write cost applies: an event with no work is cheap but not free. |
+| The level signal fires on every `itemLedger` statement for an armed bin | Low | The statement handler joins through a partial index and sends one event per company. The server function writes nothing at level. An event with no work is cheap but not free. |
 | Two signals in one second create two transfers | Med | `FOR UPDATE` on the kanban row inside the transaction; the second reads the first's outstanding quantity. Inngest concurrency 1 per company reduces contention. Test (c). |
 | `inngest_event_url` is unset in a self-hosted install | Med | `send_inngest_event` no-ops. The hourly sweep also depends on it. Document the secret in `event-system.md` and the kanban docs page; the kanbans list still shows `Below level` so the gap is visible. |
 | A wrong, very high level moves a large quantity in one signal | Low | The level is a deliberate setting; the transfer note states the level and the projected quantity. |
@@ -434,7 +432,7 @@ No change in this version. Each dataset's Transfer kanban stays scan-only, with 
 - 2026-10-13: Self-review fixes. Scan mode needs `create: "inventory"` and runs as the scanner (`serverFns.as`); a `system` call had dropped the check that `stockTransfer` RLS made. `kanbanIds` is required in level mode. The new kanbans list columns are hidden by default. Only one QR code popover opens at a time.
 - 2026-10-09: Implemented (Tasks 1–18). Deviations: the migrations are now `20261012232517` / `20261012232520` (renamed twice to sort after the newest `main` migration); the stock transfer header shows the Kanban badge in its meta line, because the header is now `DocumentPageHeader`; the docs page also gained a "never fires" troubleshooting entry and a screenshot slot.
 - 2026-10-09: Demo dataset seeding removed from scope on the user's request. The datasets' Transfer kanbans stay scan-only.
-- 2026-10-09: Planned (`.ai/plans/2026-10-06-kanban-internal-replenishment-level.md`). Corrections from the code:
+- 2026-10-09: Planned. Corrections from the code:
   - The migration recreates the `kanbans` view.
   - One set-returning `get_kanban_projected_quantities` replaces the scalar function.
   - The sweep sends one event per company.
@@ -444,4 +442,4 @@ No change in this version. Each dataset's Transfer kanban stays scan-only, with 
   - `upsertKanban` writes a blank level as `null`.
   - The server function locks all its kanbans in one transaction.
 - 2026-10-09: Corrected the storage-rules facts: no rule runs at pick time on a stock transfer line, so a kanban transfer meets no storage rule at all. Risk row updated.
-- 2026-10-06: Created. Research in `.ai/research/kanban-internal-replenishment-level.md`. Open Questions 1–13 resolved autonomously (no human in the session); the user reviews them before `/plan`.
+- 2026-10-06: Created. Open Questions 1–13 resolved autonomously (no human in the session); the user reviews them before `/plan`.

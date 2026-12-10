@@ -370,7 +370,7 @@ No change to MES or to `useNotifications`. `AvatarMenu.tsx` is unchanged: sign-o
 
 ## Changelog
 
-- 2026-10-08: Created by the autonomous `/feature` run (`.ai/runs/2026-10-08-web-push-notifications.md`). The user answered 7 questions before the run. The run resolved the other 7 itself and marks them **Autonomous** above.
+- 2026-10-08: Created by the autonomous `/feature` run. The user answered 7 questions before the run. The run resolved the other 7 itself and marks them **Autonomous** above.
 - 2026-10-08: Implemented on `naveenkash/carbon-browser-notifications`. The test POST route sets `tag` to `carbon-test`, so a second test replaces the first.
 - 2026-10-08: Two changes after testing:
   1. `push-worker.js` no longer passes `tag` to `showNotification`. Edge gives the tag to macOS as the notification's identifier, and macOS replaces a notification with the same identifier silently, so no banner appears. The worker closes older notifications with the same `data.tag` itself, then shows the new notification under a fresh identifier.

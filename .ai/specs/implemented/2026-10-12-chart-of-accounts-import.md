@@ -8,7 +8,7 @@
 
 A new company starts on Carbon's default chart of accounts, but the customer keeps books on their own chart. This spec adds **Accounting → Chart of Accounts → Import**. An implementation specialist uploads 2 CSV files. The chart file is the customer's chart, exported from their current system. The default accounts file is a Carbon template: one row per default account, with the customer's account number for each. Both files are required. The default accounts file says which Carbon account becomes which customer account, so every default role, document and journal line follows it. The chart file says which accounts exist: the import creates the accounts that are new and deletes the Carbon accounts that are not in it. The import runs only while no company of the group has an accounting cutover. So no account has Posted history, and the result matches the chart file exactly. A new company now stays Provisional until accounting is activated. Journal lines and document lines refuse an account delete (`ON DELETE RESTRICT`). Carbon has no inactive accounts in the UI.
 
-Research: `.ai/research/chart-of-accounts-remap.md` (Odoo, NetSuite, SAP). Reference tool: `~/Documents/carbon-coa-import` (the same 2-file split, as a script).
+Research covered Odoo, NetSuite and SAP. Reference tool: `~/Documents/carbon-coa-import` (the same 2-file split, as a script).
 
 ## Overview diagram
 
@@ -269,7 +269,7 @@ The UI copies existing screens: the activation wizard's `SetupFrame` and `SetupF
 
 ## Changelog
 
-- 2026-10-12: Created. Research in `.ai/research/chart-of-accounts-remap.md`.
+- 2026-10-12: Created.
 - 2026-10-12: Planning corrections. Dropped the `accountImport` table. A required role is now every default without a fallback, to match activation readiness. The reference test is a live-database vitest test in server-functions, not pgTAP. The CSV travels as a form field.
 - 2026-10-12: Review fixes. An unclaimed account with movable references, a required role or a posted balance needs a target, and the pick makes it a merge source. The review page lists the touched companies.
 - 2026-10-12: Implementation notes. The import page is `x+/accounting+/chart-import.tsx`, not `charts.import.tsx`: under `charts` it would render in the chart page's drawer outlet. The reads live in `@carbon/database/account-import-reads`, so the client-safe planner never imports Kysely. `account` joins `GROUP_SCOPED_TABLES` in the `no-unscoped-kysely-write` check, because it has no `companyId`.

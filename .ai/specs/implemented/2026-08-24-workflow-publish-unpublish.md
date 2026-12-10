@@ -3,7 +3,6 @@
 - **Status:** Implemented (on main, #1468)
 - **Date:** 2026-08-24
 - **Author:** aashu (with Claude)
-- **Research:** [.ai/research/2026-08-24-workflow-version-terminology.md](../../research/2026-08-24-workflow-version-terminology.md)
 
 ## Problem
 
@@ -82,7 +81,7 @@ Three details that are easy to get wrong here:
 - **A column rename does not rename its constraint.** `workflow_activeVersionId_fkey` has to
   be renamed explicitly or the schema keeps the old word in the place people read it from.
 - The FK's `ON DELETE SET NULL ("activeVersionId")` names its column explicitly on purpose
-  (see `.ai/lessons.md` — a bare `SET NULL` would null `companyId` too and make the parent
+  (a bare `SET NULL` would null `companyId` too and make the parent
   row undeletable). `RENAME COLUMN` carries that clause across intact; do **not** drop and
   re-add the constraint.
 
@@ -312,5 +311,4 @@ workflow with trigger rows), so the `.ai/runs/*-baseline.txt` files stay valid.
   Grounded in `20260810100100_workflows-foundation.sql`, `packages/workflows/src/sync.ts`,
   `packages/jobs/src/workflows/{scheduler,matcher}.ts`,
   `packages/jobs/src/workflows/engine/{execute,log}.ts`, the ERP workflows module, and
-  `docs/content/docs/reference/workflows.mdx`. Terminology grounded in the competitor scan at
-  `.ai/research/2026-08-24-workflow-version-terminology.md`.
+  `docs/content/docs/reference/workflows.mdx`. Terminology grounded in a competitor scan.

@@ -2,7 +2,6 @@
 
 Date: 2026-11-05. Status: implemented (on main).
 Verified on a running stack (`crbn up`, see Verification).
-Research: `.ai/research/2026-11-05-inspection-entry-ergonomics.md`.
 
 ## Problem
 

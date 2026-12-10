@@ -3,7 +3,6 @@
 > Status: implemented (on main, #2351)
 > Author: Dane Albaugh (with Claude)
 > Date: 2026-11-23
-> Research: `.ai/research/supplier-prepayments-progress-billing.md`
 
 ## TLDR
 

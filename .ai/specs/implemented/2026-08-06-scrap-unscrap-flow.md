@@ -3,7 +3,6 @@
 > Status: implemented (on main, #1355)
 > Author: Claude (for Brad Barbin)
 > Date: 2026-08-06
-> Research: `.ai/research/scrap-unscrap-flow.md` (SAP / Oracle Fusion / NetSuite / Epicor / Infor / JobBOSS / Plex / Fulcrum survey)
 > Related: `.ai/specs/implemented/2026-07-14-inventory-adjustment-gl-posting.md` (shared posting core), `.ai/specs/implemented/2026-08-04-batch-split-identity-flip.md` (split conventions), `apps/erp/app/modules/inventory/docs/traceability-model.md`, `apps/mes/app/components/JobOperation/AGENTS.md`
 
 ## TLDR
@@ -491,8 +490,8 @@ functions).
   material, replacing the (broken) per-row Scrap button in the Unconsume tab.
   Two judgment calls: state (not methodType) drives accounting; consumed-scrap
   decrements `quantityIssued`.
-- 2026-08-07: Implemented on `mes-scrap-serial-rework-flow` — see
-  `.ai/plans/2026-08-07-scrap-unscrap-flow.md`. Notable deviations from the
+- 2026-08-07: Implemented on `mes-scrap-serial-rework-flow`.
+  Notable deviations from the
   plan: (1) the status-aware RPCs needed no `Scrapped` exclusion — scrap posts
   negative ledger movements and availability RPCs already filter
   `status='Available'`; (2) the serial/batch/untracked scrap consolidated into
@@ -515,7 +514,7 @@ functions).
   `dimensionEntityType`), WorkCenter, and Employee dimensions alongside
   Item / ItemPostingGroup / Location.
 - 2026-08-06: Created (autonomous mode). Grounded in: competitor research
-  (`.ai/research/scrap-unscrap-flow.md`, 4-track survey), code exploration of
+  (4-track survey), code exploration of
   the scrap/completion/adjustment/rework machinery (`issue` cases
   `jobOperationSerialComplete:1173`/`scrapTrackedEntity:1682`,
   `sync_update_job_operation_quantities` auto-Done predicate

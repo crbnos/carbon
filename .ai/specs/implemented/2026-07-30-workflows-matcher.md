@@ -4,8 +4,8 @@
 **Phase brief:** `<local plans>/automations-engine/phases/phase-3-matcher.md`
 **Source documents:** `<local plans>/automations-engine/prd.md`,
 `<local plans>/automations-engine/technical-decisions.md`
-**Predecessors:** `.ai/specs/2026-07-30-workflows-foundation.md` (phase 1),
-`.ai/specs/2026-07-30-workflows-event-catalog.md` (phase 2)
+**Predecessors:** `.ai/specs/implemented/2026-07-30-workflows-foundation.md` (phase 1),
+`.ai/specs/implemented/2026-07-30-workflows-event-catalog.md` (phase 2)
 
 ## TLDR
 

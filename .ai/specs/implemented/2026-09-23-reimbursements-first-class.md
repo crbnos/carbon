@@ -3,10 +3,8 @@
 > Status: implemented (on main)
 > Author: Brad Barbin + Claude
 > Date: 2026-09-23
-> Research: `.ai/research/2026-09-22-sap-grade-ap-ar-document-model.md` (§ employee expense /
-> reimbursement across SAP, NetSuite, Oracle Fusion, Dynamics 365) + the Rillet API survey and
-> sandbox probe of 2026-09-23.
-> Sibling spec: `.ai/specs/implemented/2026-09-23-memo-external-gl-representation.md` (credit documents).
+> Research: a survey of employee expense / reimbursement across SAP, NetSuite, Oracle Fusion,
+> Dynamics 365 + the Rillet API survey and sandbox probe of 2026-09-23.
 > Related rules: `packages/ee/src/ramp/AGENTS.md`, `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 
 > **Open questions in this spec were resolved AUTONOMOUSLY** (codebase precedent → research

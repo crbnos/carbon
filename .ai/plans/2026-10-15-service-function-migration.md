@@ -21,7 +21,7 @@
   - [x] The 10 functions of the MES closure are ported with Phase 6: `batch-operations`, `create`, `issue`, `post-inventory-adjustment`, `post-maintenance-event`, `post-picking`, `post-production-event`, `recalculate`, `reschedule`, `trigger-rework`
   - [x] `route-action-shape` flags `invokePosting` and `invokeCreate` in a route. The `server-fn-authorizes-caller` check and the `serverFns` pattern are deleted with the package
   - [x] The shared `lib` helpers are in `shared.service.ts`
-- [x] Phase 6 — MES calls the ERP's postings over signed HTTP calls (design approved 2026-10-17; `.ai/plans/2026-10-17-mes-calls-erp-postings.md`). Verification against the local stack is still open there
+- [x] Phase 6 — MES calls the ERP's postings over signed HTTP calls (design approved 2026-10-17). Verification against the local stack is still open
 - [ ] Phase 7 — Clean up
   - [x] Module layout: `<module>.server.ts` operations, `<module>.service.ts` building blocks, no barrels; flat names `<module>_<function>`; `account` merged into `users`
   - [x] Legacy pipeline deleted (dispatcher, registry, service-file parser, validator registry, `sql-effects`, blocked/exposure lists, aliases)
@@ -52,7 +52,7 @@ MCP tools and the v1 API are generated from `*.service.ts` exports. The real log
 
 The fix: every operation is one `defineServiceFn` const. Routes, the HTTP API, MCP, workflows, jobs and MES call that same const. One permission gate runs for every caller. The API and MCP manifest comes from the consts and their TSDoc.
 
-Scale, from `.ai/research/2026-10-09-service-function-inventory.md` (the work list for this plan):
+Scale:
 
 | | Count |
 |---|---|
@@ -140,7 +140,7 @@ Each phase is its own PR from main, except where a phase says otherwise. Never p
 10. Add `apps/erp/app/modules/router.server.ts`. It combines each module's `index.server.ts`.
 11. Give `useAction` (`packages/query/src/useAction.ts`) a default `onError` that shows `error.message` as a toast.
 12. Add the conformance check `route-action-shape` (`packages/checks`). An ERP route action fails it if it writes through a client, calls `serverFns`, or calls more than one write function. Baseline every current hit. A PR may only remove baseline entries.
-13. Write the idempotency spec (`.ai/specs/2026-10-15-service-fn-idempotency.md`, unlogged Postgres table). No code.
+13. Write the idempotency spec (unlogged Postgres table). No code.
 14. Copy this plan to `.ai/plans/2026-10-15-service-function-migration.md`.
 
 ### Phase 1 — One gate for every caller (own PR from main, ships first)
@@ -229,7 +229,6 @@ Rules that apply to every wave:
    - each module `AGENTS.md`
    - the root `AGENTS.md` (the module layout and the "one `{module}.service.ts`" rule)
    - `.ai/docs/module-conventions.md`
-4. Add the lessons to `.ai/lessons.md`.
 
 ## The per-module recipe
 

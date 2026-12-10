@@ -17,8 +17,8 @@ become 1") as a change to the **parent assembly's** make-method BOM (remove the
 old component lines, add the new one) that consumes a `New Part` — expressed
 entirely through the existing `diffMethod` engine, with **no supersession**. No
 new tables; the work is one enum migration plus additive service/UI paths.
-Grounded in `.ai/research/2026-07-19-co-part-consolidation.md` (11 PLM/ERP
-systems surveyed).
+Grounded in a survey of 11 PLM/ERP
+systems.
 
 ## Problem Statement
 
@@ -277,5 +277,5 @@ convention — no `changeOrder.*` files).
 
 ## Changelog
 
-- 2026-07-19: Created. Research (`.ai/research/2026-07-19-co-part-consolidation.md`,
-  11 PLM/ERP systems) + 4 open questions resolved with the user before writing.
+- 2026-07-19: Created. Research (11 PLM/ERP systems)
+  + 4 open questions resolved with the user before writing.

@@ -3,7 +3,6 @@
 - **Status:** Implemented (on main; approved 2026-11-04)
 - **Date:** 2026-11-04
 - **Slice:** 1 of 3 (2 = templates per customer or supplier, 3 = edits to one document)
-- **Research:** `.ai/research/2026-11-04-block-text-inventory.md`
 - **Architecture notes:** `local-docs/document-editor/architecture-review.html` (local only)
 
 ## TL;DR
@@ -20,7 +19,7 @@
 Every printed word in the 12 block documents is written into the code, in English. A company cannot rename
 "Deliver To" to "Ship To", or "Tax ID:" to "GST No.:", or hide the "EORI:" row. The only texts a user can change
 today are the summary tax label, the approval heading and caption, the terms, and the tracking label field names.
-The research found about 200 fixed texts (`.ai/research/2026-11-04-block-text-inventory.md`).
+The research found about 200 fixed texts.
 
 This slice is the base for slices 2 and 3. A per-customer template (slice 2) and an edit to one invoice
 (slice 3) both change these same texts and toggles.

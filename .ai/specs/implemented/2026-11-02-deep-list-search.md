@@ -3,7 +3,6 @@
 > Status: implemented
 > Author: Claude, with the requester
 > Date: 2026-11-02
-> Research: `.ai/research/2026-11-02-deep-list-search.md`
 
 ## TLDR
 

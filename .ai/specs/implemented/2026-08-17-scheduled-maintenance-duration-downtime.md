@@ -75,7 +75,7 @@ already snapshots priority, procedure, and spare-part items. Editing a schedule
 affects only **future** generated dispatches; existing open dispatches keep their
 copied-down values and remain individually editable on the dispatch form.
 
-Research (`.ai/research/scheduled-maintenance-duration-downtime.md`) confirms this
+Research confirms this
 shape: best-in-class CMMS/EAM (Fiix, UpKeep, Limble, MaintainX, Maximo Job Plans,
 SAP PM) store the duration estimate on the PM **template** and copy it down to each
 generated work order; where planned maintenance actually reserves production
@@ -251,8 +251,7 @@ No MES changes — schedules are ERP-only; the MES dispatch surface already hand
 - 2026-08-17: Created. Open questions resolved with the user before writing;
   design reflects "duration required iff offline", "oeeImpact independent",
   "future-only propagation", "always set plannedEndTime when duration present",
-  and the single `takesWorkCenterOffline` column. Research at
-  `.ai/research/scheduled-maintenance-duration-downtime.md`.
+  and the single `takesWorkCenterOffline` column.
 - 2026-08-17: Implemented on `naveen/capacity-planning` and verified locally.
   Migration `20260817041453_scheduled-maintenance-offline.sql` applied (column +
   view/RPC recreation; the view recreation also un-froze the schedule's own

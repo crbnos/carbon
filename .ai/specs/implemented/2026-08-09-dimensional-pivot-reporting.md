@@ -3,10 +3,6 @@
 > Status: implemented (on main, #1360)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-08-09
-> Research: `.ai/research/dimensional-pivot-reporting.md`
-> Related: `.ai/specs/2026-07-02-financial-reporting.md` (reporting base),
-> `.ai/specs/2026-07-04-segment-reporting.md` (Segment dimension — complementary;
-> once implemented, Segment becomes one more Group-By option here)
 
 ## TLDR
 
@@ -401,4 +397,4 @@ the service; CSV export parity.
 ## Changelog
 
 - 2026-08-09: Created after abbreviated grill interview (4 questions resolved
-  by Brad) on top of `.ai/research/dimensional-pivot-reporting.md`.
+  by Brad).

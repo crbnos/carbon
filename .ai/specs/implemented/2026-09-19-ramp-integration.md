@@ -5,11 +5,7 @@
 > Date: 2026-09-19
 > Rule (source of truth): `packages/ee/src/ramp/AGENTS.md`,
 > `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
-> Research: `.ai/research/ramp-transaction-sync.md`,
-> `.ai/research/ramp-api-doc-verification.md`,
-> `.ai/research/accounting-projects.md`,
-> `.ai/research/card-transaction-merchant-modeling.md`
-> Live verification: `.ai/runs/2026-09-11-ramp-draft-bill-push-verification.md`
+> Research: `.ai/research/accounting-projects.md`
 >
 > **Changelog note:** This spec consolidates and supersedes four source specs —
 > `2026-08-20-ramp-transaction-sync.md`, `2026-08-28-ramp-oauth-and-production-hardening.md`,

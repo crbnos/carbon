@@ -3,7 +3,6 @@
 > Status: implemented (on main, #1550)
 > Author: Claude (with Sid; original design decisions with Brad, 2026-07-03)
 > Date: 2026-08-21
-> Research: `.ai/research/job-operation-batching.md` (2026-07-03 survey — still current)
 > Requirement: REQ-FUN-PRODUCTION-005 (Must, Daily)
 > Tracking issue: https://github.com/crbnos/carbon/issues/1010
 > Branch: `feat/job-operation-batching-v2` (fresh from `main`; merged as #1550)

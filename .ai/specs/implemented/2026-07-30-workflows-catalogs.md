@@ -741,12 +741,6 @@ render as nothing. Everything else is phases 7 to 9.
 - **Phase 9** reads `workflowStepRun.input`, which starts being written here, and its
   compaction pass must respect the redaction rules in §M rather than re-deriving them.
 
-## Research
-
-- `.ai/research/workflows-phase5-catalogs.md` — the engine seams, the dispatcher and
-  owner-scoped auth, the notification pipeline, and both webhook systems, with file
-  references.
-
 ## Changelog
 
 - **2026-07-30** — Initial spec. Seven open questions raised and answered before writing:

@@ -3,7 +3,6 @@
 > Status: implemented (on main); not browser-verified, see Verification status
 > Author: Aashu
 > Date: 2026-10-13
-> Research: `.ai/research/2026-10-13-infinite-scroll-tables.md`
 
 ## TL;DR
 
@@ -117,7 +116,7 @@ The sticky header, pinned columns and edge shadows stay as they are. The prefetc
 
 - `CompactList` drops its "Load more" button and its Prev/Next fallback. It uses the same `useInfiniteRows` hook and a virtualizer on the phone list's scroll element.
 - The 9 tables with `mobileLayout="table"` behave like desktop.
-- The phone keeps one scroll surface, the existing one (`.ai/lessons.md:1326-1336`).
+- The phone keeps one scroll surface, the existing one.
 
 ### 6. Header row count
 
@@ -131,7 +130,7 @@ The `<Pagination>` bar, page-size dropdown and Prev/Next buttons go away. The Ar
 - The Table sets `getRowId` to the row's `id`. Appending rows then never clears the selection (today it clears when `data.length` changes, `Table.tsx:383-387`).
 - The header checkbox selects the loaded rows.
 - If more rows exist, a bar shows "100 selected · Select all 2,345 matching". The selection then becomes "all rows that match the current URL filters", not a list of rows.
-- Every bulk-action route that receives ids splits them into chunks of 100 for `.in()` (`.ai/lessons.md:2946-2958`).
+- Every bulk-action route that receives ids splits them into chunks of 100 for `.in()`.
 
 The bulk action runs in one of 2 ways:
 
@@ -399,7 +398,7 @@ The user approved the spec, then asked for the whole pipeline (plan, build, test
 - [x] **Inventory reference data on later pages (Task 12e)** — **Autonomous:** On `?after=`, the loaders skip the option lists (quantities, count lines), the locations (inventory counts), the company settings (tracked entities) and the count summary and movements (count lines). Tracked entities read the shelf-life policies of each page, and `TrackedEntitiesTable` merges them through `onPage`. — Plan steps 6 and 8.
 - [x] **Storage rules single load (Task 12e)** — **Autonomous:** `x+/inventory+/storage-rules` passes `cursor: null` in place of `offset: 0`. It still reads up to 1,000 rules in one load. — The batch table does not list it, but it is in the module's folder and failed typecheck on the removed `offset`.
 - [x] **Loaders without `bypassRls` (Task 12f)** — **Autonomous:** All 7 invoicing lists and all 11 accounting lists keep the RLS client, by the Task 12d rule. The accounting lists keep `role: "employee"`.
-- [x] **Realtime by loaded ids (Task 12f)** — **Autonomous:** The sales invoice and purchase invoice tables drop their `useRealtime(table, "id=in.(…)")` call, as in Task 12e. No id list is built, so the `.in()` bound in `.ai/lessons.md` does not apply. — Codebase rung: `handle.realtime` on `invoicing+/sales` and `invoicing+/purchasing` follows every row of the table (`RouteRealtime` adds a string entry with no filter). A change reloads page 1, and the Table then fetches the loaded pages again.
+- [x] **Realtime by loaded ids (Task 12f)** — **Autonomous:** The sales invoice and purchase invoice tables drop their `useRealtime(table, "id=in.(…)")` call, as in Task 12e. No id list is built, so the `.in()` bound does not apply. — Codebase rung: `handle.realtime` on `invoicing+/sales` and `invoicing+/purchasing` follows every row of the table (`RouteRealtime` adds a string entry with no filter). A change reloads page 1, and the Table then fetches the loaded pages again.
 - [x] **Group-scoped accounting lists (Task 12f)** — **Autonomous:** The `accounting-dimensions` and `intercompany-transactions` registry queries read `company.companyGroupId` for the company, then call the service with the group. — Codebase rung: a registry query gets the company only; `invoicing.service.ts` reads the group with the same `company` select.
 - [x] **Period runs (Task 12f)** — **Autonomous:** Revenue recognition runs and lease runs are 2 registry entries on one query factory. `loadPeriodRuns` picks the entry by run type from `periodRunsLists`. `getRevenueRecognitionRuns` and `getDepreciationRuns` add `createdAt` to their selects. — Codebase rung: both default sorts are `createdAt`, so the cursor found no value.
 - [x] **Intercompany company sorts (Task 12f)** — **Autonomous:** The Source and Target columns get `enableSorting: false`. — Codebase rung: `sourceCompany` and `targetCompany` are embedded companies, not columns of `intercompanyTransaction`, so their sort fails today.

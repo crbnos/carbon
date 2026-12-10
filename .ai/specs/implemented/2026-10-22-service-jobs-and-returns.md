@@ -11,7 +11,7 @@ This spec replaces the project-based field service module with one flat record, 
 
 The spec also rebuilds the customer RMA around a per-line decision: Return to Stock, Return for Service or Return for Warranty. When its receipt posts, a Service or Warranty line creates a service job.
 
-The technician uses the job from the MES, with a start/stop clock. Time also shows on My Time. A dispatcher plans the work on the dispatch grid: technicians by days. Postings follow `.ai/research/2026-10-22-service-rma-postings.md`.
+The technician uses the job from the MES, with a start/stop clock. Time also shows on My Time. A dispatcher plans the work on the dispatch grid: technicians by days.
 
 The old module (service orders, visits, hidden projects, coverage per charge) is on this branch only. Phase 0 removes it.
 
@@ -38,7 +38,7 @@ stateDiagram-v2
 
 ## Problem Statement
 
-The current module (`.ai/specs/implemented/2026-10-08-field-service.md`) treats service as a kind of project. Brad's review on 2026-10-22 found 5 problems:
+The current module (`.ai/specs/archived/2026-10-08-field-service.md`) treats service as a kind of project. Brad's review on 2026-10-22 found 5 problems:
 
 1. **Too many clicks and layers.** To log 1 hour of work, a technician opens the order, then a visit, then a work element, then Log Time. Each service order owns a hidden `project` and a `projectElement` tree.
 2. **Screens are scattered.** The order, the visit page, the element page, the Work tab and the Billing tab each hold part of one job.
@@ -104,7 +104,7 @@ The RMA (`salesReturnOrder`) keeps its header, receipt, credit memo, replacement
 
 ### Postings
 
-The postings follow `.ai/research/2026-10-22-service-rma-postings.md`. "Coverage account" means:
+"Coverage account" means:
 
 | Coverage | Coverage account |
 |---|---|
@@ -166,7 +166,7 @@ A new **Service** queue in the MES sidebar has these screens:
 | 3 | Time storage | Own table `serviceJobTime`; My Time reads it next to `timesheetEntry` | The UI is shared, the data is not. Project approval and DCAA rules never touch service time. (Brad, 2026-10-22.) |
 | 4 | Estimate | On the job (`serviceJobEstimateLine`), not a sales quote | One record. A quote converts to a sales order, so a quote would need a new quote-to-job path. (Brad, 2026-10-22.) |
 | 5 | Diagnosis | On the job for Service and Warranty lines; disposition on the RMA line for Return to Stock lines | Diagnosis is technician labor and is often billed. This replaces the earlier "triage on the RMA line" answer. (Q1, Brad, 2026-10-22.) |
-| 6 | Refurbishment of own stock | Out of service. It is a production rework job | A unit we own is inventory and follows `.ai/research/serial-service-cost-treatment.md`. (Brad, 2026-10-22.) |
+| 6 | Refurbishment of own stock | Out of service. It is a production rework job | A unit we own is inventory. (Brad, 2026-10-22.) |
 | 7 | Coverage | One per job, editable until Completed; a change with issued parts posts one reclass journal | SAP's accounting indicator works the same way. Coverage per charge was the old module's complexity. |
 | 8 | Coverage accounts | New `accountDefault.costOfServiceAccount` (nullable, falls back to COGS); `warrantyExpenseAccount` kept | Keeps service margin apart from product margin. (Q2, Brad, 2026-10-22.) |
 | 9 | Labor rates | From the labor item: `itemCost.unitCost` per hour and the sale price per hour | Reuses Service items. A company can have several labor items. No new rate table. (Q3, Brad, 2026-10-22.) |
@@ -478,7 +478,7 @@ Service nav (`useServiceSubmodules`) shows Jobs, Schedule and Customer Assets. M
 - [ ] `grep -rn "projectType\|serviceOrder\|serviceVisit" apps packages --include='*.ts' --include='*.tsx'` finds only generated types and migrations.
 - [ ] Project billing tests (`post-sales-invoice`, `create-project-billing-invoices`, `project-revenue`, `indirect-rates`) pass.
 - [ ] `pnpm db:check:datasets` passes with no service orders seeded.
-- [ ] `.ai/specs/implemented/2026-10-08-field-service.md` is in `.ai/specs/archived/` with "> Superseded by: 2026-10-22-service-jobs-and-returns.md".
+- [ ] `.ai/specs/archived/2026-10-08-field-service.md` is in `.ai/specs/archived/` with "> Superseded by: 2026-10-22-service-jobs-and-returns.md".
 
 **Phase 1**
 
@@ -529,7 +529,6 @@ Decisions made in the 2026-10-22 conversation, before research:
 - [x] Where does service time live? — **Answer:** Its own table. My Time shows both kinds of row. (Brad)
 - [x] Sales quote or estimate on the job? — **Answer:** Estimate on the job. (Brad)
 - [x] Refurbishment? — **Answer:** Out of service. It is a production rework job. (Brad)
-- [x] Postings? — **Answer:** As in `.ai/research/2026-10-22-service-rma-postings.md`. (Brad)
 - [x] Scope order? — **Answer:** Phase 0 decouple, phase 1 RMA and depot job, phase 2 MES, My Time and the grid, phase 3 contracts. (Brad)
 
 Spec questions (Brad answered "accept all" to the recommendations, 2026-10-22):
@@ -548,7 +547,7 @@ Questions found while writing the spec:
 
 ## Changelog
 
-- 2026-10-22: Created. Supersedes `.ai/specs/implemented/2026-10-08-field-service.md` (archived in phase 0).
+- 2026-10-22: Created. Supersedes `.ai/specs/archived/2026-10-08-field-service.md` (archived in phase 0).
 - 2026-10-22: Q6 refined (charge cost in phase 2) and Q8 resolved. All questions closed; ready for `/plan`.
 - 2026-10-22: Planning corrections: `salesReturnOrderLine.quantityShipped` (the RMA line had no shipped count to resolve on); routes move to `x+/service-jobs+/` (`x+/service+/` is the Service item type); real enum names `journalEntrySourceType` and `journalLineDocumentType`; account default registration; `salesInvoiceLine.serviceJobId` so an invoice does not relieve stock twice; drag and drop copies `PeopleWeekBoard`.
 - 2026-10-23: Drag and drop on both matrices through a shared `ScheduleMatrix` component; the production People matrix gets it too (decision 31, Brad).

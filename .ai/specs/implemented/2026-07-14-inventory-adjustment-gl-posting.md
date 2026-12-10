@@ -3,7 +3,6 @@
 > Status: implemented (on main, #1149)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-14
-> Research: `.ai/research/inventory-adjustment-gl-posting.md` (SAP / NetSuite / Fishbowl / Epicor survey)
 > Parent: `.ai/specs/2026-07-04-inventory-valuation-completeness.md` §4 ("Quantity-adjustment GL posting", PR 4) — this spec expands and supersedes that sketch
 > Companion: `.ai/specs/implemented/2026-07-14-inventory-value-report.md` (the tie-out panel whose known-noise caveat this feature removes)
 
@@ -99,7 +98,7 @@ accounting period.
 
 `packages/database/supabase/functions/post-inventory-adjustment/index.ts`,
 registered in `config.toml` (`verify_jwt = true`), authored per
-`.ai/rules/workflow-edge-function.md`:
+`.claude/rules/workflow-edge-function.md`:
 
 - **Payload** (zod): the current `inventoryAdjustmentValidator` contract —
   `adjustmentType` (`Positive Adjmt.` | `Negative Adjmt.` | `Set Quantity`),
@@ -222,7 +221,7 @@ pattern.
 ### 5. Documentation + parent-spec sync
 
 - Update parent spec §4 with a pointer to this spec; changelog entries in both.
-- `.ai/rules/inventory-system.md` gains the new posting path;
+- `.claude/rules/feature-guides/inventory-system.md` gains the new posting path;
   `docs/` inventory + accounting pages updated per the carbon-docs flow.
 
 ### Design Decisions
@@ -373,8 +372,7 @@ churn.
   `journalLineDimension` mechanism as post-shipment.
 - 2026-07-15: Tie-out popover carries no caveat text (Brad) — Reconcile button
   only, shown when variance ≠ 0 and the user has `accounting_create`.
-- 2026-07-14: Created — after competitor research
-  (`.ai/research/inventory-adjustment-gl-posting.md`) and a 3-question grill
+- 2026-07-14: Created — after competitor research and a 3-question grill
   with Brad (resolutions inline). Grounded in code exploration: the three
   adjustment writers (`inventory.service.ts:1442`, MES `inventory.service.ts:439`,
   `post-inventory-count`), `calculateCOGS` + `appliesToCostLedgerId`

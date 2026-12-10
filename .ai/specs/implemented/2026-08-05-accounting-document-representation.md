@@ -395,8 +395,7 @@ items sync as non-inventory and per-SKU valuation lives in Carbon — nice-to-ha
   established that the item-referenced bill approach (QBO, Xero) double-counts cost and never
   clears GR-IR, and that account-costed journal replay (Rillet's model) is the correct,
   provider-quirk-independent representation. Design resolved autonomously under the combined
-  spec delegation; inventory-valuation question answered inline. Implementation plan to follow
-  at `.ai/plans/archived/2026-08-05-accounting-document-representation.md`.
+  spec delegation; inventory-valuation question answered inline.
 - 2026-08-05 (review): Pre-implementation review amendments, grounded against the working
   tree. Corrected the item-label join (`documentLineReference` =
   `purchase-invoice:<purchaseOrderLineId>` — prefixed, PO-line-keyed, absent on direct no-PO

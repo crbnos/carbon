@@ -2,7 +2,7 @@
 
 ## Summary
 
-Research refreshed on 2026-09-07 for the selected fixes: separate tax and customer shipping from product-sales postings, normalize transaction FX, and correct consolidation calculations. This is a focused update to [shipping/tax research](shipping-tax-accounting.md), [FX research](exchange-rate-competitor-practice.md), and [financial reporting research](financial-reporting.md). Their older Carbon inventories are not current implementation evidence. Current code was checked at `0a9aef2444`.
+Research refreshed on 2026-09-07 for the selected fixes: separate tax and customer shipping from product-sales postings, normalize transaction FX, and correct consolidation calculations. This is a focused update to earlier shipping/tax, FX, and financial reporting research. Their older Carbon inventories are not current implementation evidence. Current code was checked at `0a9aef2444`.
 
 ## Competitors Surveyed
 
@@ -86,7 +86,7 @@ Shipping-account assignment is an income-account setting. Its documented transac
 
 ## Carbon Scope Resolution
 
-On 2026-09-07 the user confirmed a separate shipping-revenue default column, a Shipping Revenue account under Revenue, and backfilled company defaults. They subsequently resolved the history question with: “we can assume that no one is use accounting yet and just fix it.” General competitor practices for mature ledgers above remain useful context, but a legacy accounting transition is unnecessary for this scoped implementation. The finalized design is [Accounting Posting Corrections](../specs/implemented/2026-09-07-accounting-posting-corrections.md).
+On 2026-09-07 the user confirmed a separate shipping-revenue default column, a Shipping Revenue account under Revenue, and backfilled company defaults. They subsequently resolved the history question with: “we can assume that no one is use accounting yet and just fix it.” General competitor practices for mature ledgers above remain useful context, but a legacy accounting transition is unnecessary for this scoped implementation.
 
 ## Sources
 

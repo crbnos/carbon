@@ -4,8 +4,6 @@
 > data-driven edge-function/browser retest with a real intercompany scenario
 > Author: Claude (with Brad)
 > Date: 2026-08-17
-> Research: `.ai/research/intercompany-eliminations.md`
-> Plan: `.ai/plans/2026-08-17-intercompany-elimination-engine.md`
 > Supersedes: `2026-08-17-intercompany-elimination-scope.md` (deleted — described the
 > heuristic reconstruction approach this replaces)
 > Sibling (matching maturity / tolerance / FX / netting / NCI-deferral):
@@ -91,7 +89,7 @@ Each fix is a heuristic on the previous heuristic. Because the elimination
 reconstructs the trade from its GL *output*, it cannot be made robust — the space
 of transaction shapes is open-ended (direct vs SO, inventory vs fixed-asset buyer,
 multi-line, multi-account, partial invoicing, drop-ship, services). The research
-(`.ai/research/intercompany-eliminations.md` §3, §5) is explicit: enterprise
+is explicit: enterprise
 systems **capture intercompany economics when the transaction posts** (trading
 partner + role-classified accounts), and reconstructing at close is exactly what
 QuickBooks/Xero-tier tools do and pay add-ons to fix.
@@ -225,7 +223,7 @@ retest hit.
 | 9 | Re-runnability | Reverse-and-regenerate (reversing journals, not deletes) | Immutability rule; lets corrections re-flow; the retest gap |
 | 10 | Matching brittleness (shipping/FX/rounding) | **Out of scope here** — owned by `2026-07-04-intercompany-maturity.md` (tolerance + document-currency matching) | Separable concern; this spec assumes a matched pair exists |
 | 11 | Multi-tenancy | `intercompanyEliminationLine` = `id('icel')` + `companyId` + composite PK + four RLS policies | conventions-database.md |
-| 12 | Control-account resolution | By id / captured `journalLineId` — never account number/name | `.ai/lessons.md` |
+| 12 | Control-account resolution | By id / captured `journalLineId` — never account number/name | — |
 
 ## Data Model Changes
 

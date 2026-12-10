@@ -3,10 +3,6 @@
 > Status: implemented (on main)
 > Author: Claude (with Brad, 2026-09-04; independent Fable review same day)
 > Date: 2026-09-04
-> Research: `.ai/research/2026-09-04-batch-release-and-scheduling.md` (confirmatory —
-> all four core choices have clear precedent; no contradictions: SAP PP-PI phase
-> release, APS campaigning, p-batch/s-batch resource typing, quantity-equivalence split)
-> + `.ai/research/job-operation-batching-competitors.md` (2026-08-31 survey)
 > Builds on: `.ai/specs/implemented/2026-08-21-job-operation-batching.md` (the batching
 > feature this extends — its locked decisions are preserved, not replaced)
 > Requirement: REQ-FUN-PRODUCTION-005 (Must, Daily)
@@ -566,8 +562,7 @@ the completeness findings that review added:
   membership-handoff floor gate, `process.batchType` (Simultaneous/Sequential),
   and batch-as-one-unit scheduling. Design resolved in a live conversation with
   Brad; recommended-and-surfaced items flagged for veto.
-- 2026-09-04: Confirmatory research reconciled
-  (`.ai/research/2026-09-04-batch-release-and-scheduling.md`) — all four core
+- 2026-09-04: Confirmatory research reconciled — all four core
   choices (independent batch release, membership handoff, p-batch/s-batch resource
   typing, quantity-proportional split) have direct precedent (SAP PP-PI phase
   release, APS campaigning, scheduling-literature batch machines, SAP co-product
@@ -625,5 +620,4 @@ the completeness findings that review added:
   `master-data-provider.ts:497`, `date-calculator.ts:34-43`,
   `work-center-selector.ts:378`, `start.$operationId.tsx`,
   `operation.$operationId.tsx:90-112`, `20260720121629_capacity-planning.sql`.
-  Status: in-progress — planned at
-  `.ai/plans/2026-09-04-batch-release-and-scheduling.md`.
+  Status: in-progress — planned.

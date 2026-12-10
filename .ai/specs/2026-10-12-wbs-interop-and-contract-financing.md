@@ -1,7 +1,7 @@
 # WBS Interop, Contract Financing and the Earned Value Demo
 
 > Status: implemented (on main); 5 acceptance criteria lack browser evidence, see Acceptance Criteria
-> Author: Claude (autonomous `/feature` run, `.ai/runs/2026-10-12-defense-manufacturer-pitch.md`)
+> Author: Claude (autonomous `/feature` run)
 > Date: 2026-10-12
 
 Research: `.ai/research/wbs-interop-and-contract-financing.md`. It builds on
@@ -198,7 +198,7 @@ A defense manufacturer evaluates Carbon with 3 questions that Carbon cannot answ
 4. The satellite ORBSEC Block 2 project gets dates on its 4 work packages and a baseline "Contract award" dated 120 days ago. Its Costs page then shows BCWS, BCWP, ACWP, CPI and SPI per control account.
 5. The ORBSEC contract gets progress payment terms, 1 Paid request and 1 Draft request. Tier 09 seeds its deposit and 1 liquidation with the rows that the posting path writes (the dataset convention).
 6. `DATASET_COVERAGE_FLOORS.satellite` gains `projectBaseline`, `customerContractFinancing` and `contractFinancingRequest`.
-7. `/test` runs the browser verification of Phases 5a–5d (plan tasks 5a-35, 5b-22, 5c-23, 5d-16) and of Phases A and B. It writes 1 playbook per phase under `.ai/playbooks/`.
+7. `/test` runs the browser verification of Phases 5a–5d (plan tasks 5a-35, 5b-22, 5c-23, 5d-16) and of Phases A and B. It writes 1 playbook per phase.
 
 ### Design Decisions
 
@@ -434,7 +434,7 @@ The UI copies existing screens (`ui-minimal-existing-patterns`). It adds no new 
 
 - [x] `pnpm db:check:datasets` passes for all 4 datasets. Run before commit 7d79066e63.
 - [ ] After `pnpm db:seed:dev --dataset satellite`, the ORBSEC Block 2 Costs page shows earned value rows for both control accounts, not "Take a baseline first". Not run: `db:seed:dev` wipes the company. The dev database predates the seed change.
-- [ ] `.ai/playbooks/` has 1 playbook for each of 5a, 5b, 5c, 5d, A and B. Each `/test` run reports every step passed. The run fixes a failed step and runs it again before the phase ends. Partly: 6 playbooks exist. The run found 11 defects; 10 are fixed, with unit tests where the code has a seam. Open: a manual journal accepts a posting date in year 100. The browser steps were not run again after the fixes.
+- [ ] There is 1 playbook for each of 5a, 5b, 5c, 5d, A and B. Each `/test` run reports every step passed. The run fixes a failed step and runs it again before the phase ends. Partly: 6 playbooks exist. The run found 11 defects; 10 are fixed, with unit tests where the code has a seam. Open: a manual journal accepts a posting date in year 100. The browser steps were not run again after the fixes.
 
 ## Risks
 
@@ -473,4 +473,4 @@ The UI copies existing screens (`ui-minimal-existing-patterns`). It adds no new 
 ## Changelog
 
 - 2026-10-12: Created in an autonomous `/feature` run. Every Open Question above is an assumed decision.
-- 2026-10-12: Implemented (plan `.ai/plans/2026-10-12-wbs-interop-and-contract-financing.md`, Tasks 1–21). Browser runs of A, B and 5a–5d found 11 defects. Fixed (10): the PBP cap bypass (one Draft request per contract), unchanged CSV rows counted as updates, exports with repeated codes failing silently, the override user and time, SF 1443 line 27, new time on a project On Hold, a silent PO line block, Approve all, the cell history popover and Draft contracts in the ICE schedule. One estimated day for an undated MSPDI task replaces "no duration". The acceptance line for a new child of B now follows rule 3 (2.2). Open: a manual journal accepts a posting date in year 100. Deferred: the invoice PDF liquidation note, the payment form prefill and the financing demo rows. The spec stays in `.ai/specs/` until the skipped criteria have evidence.
+- 2026-10-12: Implemented (plan Tasks 1–21). Browser runs of A, B and 5a–5d found 11 defects. Fixed (10): the PBP cap bypass (one Draft request per contract), unchanged CSV rows counted as updates, exports with repeated codes failing silently, the override user and time, SF 1443 line 27, new time on a project On Hold, a silent PO line block, Approve all, the cell history popover and Draft contracts in the ICE schedule. One estimated day for an undated MSPDI task replaces "no duration". The acceptance line for a new child of B now follows rule 3 (2.2). Open: a manual journal accepts a posting date in year 100. Deferred: the invoice PDF liquidation note, the payment form prefill and the financing demo rows. The spec stays in `.ai/specs/` until the skipped criteria have evidence.

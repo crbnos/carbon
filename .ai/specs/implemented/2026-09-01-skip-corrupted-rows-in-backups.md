@@ -217,5 +217,5 @@ toast "Removed {n} rows" → progress modal opens for the new restore run.
 
 ## Changelog
 
-- 2026-09-01: Plan written (`.ai/plans/2026-09-01-skip-corrupted-rows-in-backups.md`); implementation started.
+- 2026-09-01: Plan written; implementation started.
 - 2026-09-01: Created after interview; supersedes the reverted D3 of the 2026-08-25 backup-durability spec with an explicit, user-driven variant.

@@ -3,7 +3,6 @@
 > Status: implemented (on main; approved 2026-09-30)
 > Author: Aashu (with Claude)
 > Date: 2026-09-30
-> Research: `.ai/research/2026-09-30-satellite-demo-cad-model.md`
 
 ## TLDR
 
@@ -21,8 +20,8 @@ It becomes the demo for the sub-assemblies feature on this branch.
 - The seed format (`AssemblyStepSpec`, `types.ts:1182-1196`) and `seedAssembly`
   (`tiers/02-items.ts:46-141`) cannot express sub-assemblies (`isSubAssembly`, `parentStepId`,
   `usedInStepId`), so no demo company shows the sub-assembly feature.
-- No openly-licensed satellite STEP exists that is clean to ship (`.ai/plans/2026-08-20-demo-cad-models.md`
-  "Why aerospace and automotive were hard"), so the model has to be our own work.
+- No openly-licensed satellite STEP exists that is clean to ship, so the model has to be
+  our own work.
 
 ## Proposed Solution
 
@@ -110,8 +109,7 @@ once; headers carry no node ids.
 ### 4. Clean-up
 
 Delete `radial-engine.glb` / `.graph.json`; replace its `ATTRIBUTION.md` row with an
-"original work, generated" row and the bake recipe; update the satellite section of
-`.ai/plans/2026-08-20-demo-cad-models.md` and the CAD paragraph of
+"original work, generated" row and the bake recipe; update the CAD paragraph of
 `packages/database/src/datasets/docs/onboarding-company-templates.md` ("three of the four models…").
 
 ### Design Decisions

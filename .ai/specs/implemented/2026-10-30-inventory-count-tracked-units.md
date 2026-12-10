@@ -15,8 +15,6 @@ an unknown unit. Units with no serial number count as a quantity, and
 the counter can give each one a serial number. A CSV file of count results
 goes through the same rules as a scan.
 
-Research: `.ai/research/inventory-count-tracked-items.md`.
-
 ## Overview diagram
 
 ```mermaid
@@ -59,8 +57,6 @@ drops `systemQuantity` and `variance` filters and sorts while the count is
 blind. This spec keeps that behavior and extends it to the new rows.
 
 ## What other systems do
-
-From `.ai/research/inventory-count-tracked-items.md`:
 
 | Topic | Practice | This spec |
 |---|---|---|

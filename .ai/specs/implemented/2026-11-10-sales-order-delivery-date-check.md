@@ -3,7 +3,6 @@
 > Status: implemented (on main)
 > Author: naveenkash (with Claude)
 > Date: 2026-11-10
-> Research: `.ai/research/order-promising-time-fence.md`
 > Related: `.ai/specs/implemented/2026-09-22-quote-lead-time-prediction.md` (the capacity engine this spec reuses); `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md` (the planning time fence, a different fence)
 
 ## TLDR

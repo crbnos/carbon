@@ -4,9 +4,7 @@
 > Author: Claude (with Brad Barbin)
 > Date: 2026-10-11
 > Tracking issue: crbnos/carbon#1056 (leases)
-> Research: `.ai/research/2026-10-11-lessee-lease-accounting.md`
-> Run log: `.ai/runs/2026-10-11-lessee-leases.md`
-> Related specs: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` (the lessor side; this spec mirrors its rental agreement, its billing job and its period run), `.ai/specs/2026-07-04-lease-accounting.md` (the older unbuilt lessee design; this spec supersedes its lessee slice), `.ai/specs/implemented/2026-10-08-accounting-cutover.md` (Provisional journals and opening open items)
+> Related specs: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` (the lessor side; this spec mirrors its rental agreement, its billing job and its period run), `.ai/specs/implemented/2026-10-08-accounting-cutover.md` (Provisional journals and opening open items)
 
 ## TLDR
 
@@ -45,7 +43,7 @@ sequenceDiagram
 
 ## Research Basis
 
-`.ai/research/2026-10-11-lessee-lease-accounting.md`. The findings that shape this spec:
+The findings that shape this spec:
 
 | Finding | Source | Effect here |
 |---|---|---|
@@ -491,7 +489,7 @@ RLS: every new table through `packages/database/src/authz/manifest.ts`: `company
 
 ## Changelog
 
-- 2026-10-11: Created. Q1–Q7 resolved with Brad; Q8 resolved (recommendation accepted), then re-opened during planning. Supersedes the lessee slice of `.ai/specs/2026-07-04-lease-accounting.md`.
+- 2026-10-11: Created. Q1–Q7 resolved with Brad; Q8 resolved (recommendation accepted), then re-opened during planning. Supersedes the lessee slice of the older lease accounting spec.
 - 2026-10-11 (planning): lease runs post as a new source type `Lease Run`; the Draft index, Post and Reverse Run take the run type; Cancel voids inline; added `invoiceFromDate`, `rouAssetCost` and payment status `Skipped`; Q8 re-opened (Migration Clearing conflict).
 - 2026-10-11 (overlap with the projects branch): Operating Lease Expense moves from 6120 (taken by Warranty Expense there) to 6140; Lease lines refuse `projectId`; the run synthesizers take the run type in a merge-friendly signature.
 - 2026-10-11: Q8 resolved — the difference goes to retained earnings (research: ASC 250; NetSuite mid-life leases; D365 opening balance import).
@@ -499,7 +497,7 @@ RLS: every new table through `packages/database/src/authz/manifest.ts`: `company
 
 ## Addendum (2026-10-11): several assets per lease
 
-The user asked for several assets on one lease. Research: `.ai/research/2026-10-11-lessee-lease-accounting.md` → Addendum. The design copies the rental agreement (header + lines) and follows ASC 842's unit of account: each asset is a separate lease component.
+The user asked for several assets on one lease. The design copies the rental agreement (header + lines) and follows ASC 842's unit of account: each asset is a separate lease component.
 
 | # | Decision | Per lease (`lease`) | Per asset (`leaseLine`) |
 |---|---|---|---|
@@ -517,7 +515,7 @@ Out of scope: a different commencement date per asset; allocating a lump-sum pay
 
 ### Duration, open-ended leases, a shorter Details step (2026-10-12)
 
-The user asked for open-ended leases and for the contract's Duration field. Plan: `.ai/plans/2026-10-12-lease-duration-open-ended.md`.
+The user asked for open-ended leases and for the contract's Duration field.
 
 | # | Decision |
 |---|---|
