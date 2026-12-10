@@ -4990,6 +4990,10 @@ msgstr "¿Está seguro de que desea eliminar el tipo de instrumento: {0}? Esto n
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "¿Estás seguro de que deseas eliminar el grupo: {0}? Esto no se puede deshacer."
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr ""
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "¿Estás seguro de que deseas eliminar el día festivo: {name}? Esto no se puede deshacer."
 
@@ -7838,6 +7842,9 @@ msgstr "Color"
 
 msgid "Colors"
 msgstr "Colores"
+
+msgid "Colour"
+msgstr ""
 
 msgid "Column"
 msgstr "Columna"
@@ -10832,6 +10839,9 @@ msgstr "Eliminar Fondos"
 msgid "Delete Group"
 msgstr "Eliminar Grupo"
 
+msgid "Delete Help Call Reason"
+msgstr ""
+
 msgid "Delete Holiday"
 msgstr "Eliminar Día Festivo"
 
@@ -12407,6 +12417,9 @@ msgstr "Editar Tipo de instrumento"
 
 msgid "Edit Group"
 msgstr "Editar Grupo"
+
+msgid "Edit Help Call Reason"
+msgstr ""
 
 msgid "Edit Holiday"
 msgstr "Editar Festivo"
@@ -15393,6 +15406,12 @@ msgstr "Saludable"
 msgid "Help"
 msgstr "Ayuda"
 
+msgid "Help Call Reason"
+msgstr ""
+
+msgid "Help Call Reasons"
+msgstr ""
+
 msgid "Hex value"
 msgstr "Valor hexadecimal"
 
@@ -15826,6 +15845,9 @@ msgstr "ICE Export"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICE Export, FY{fiscalYear}"
+
+msgid "Icon"
+msgstr ""
 
 msgid "Icon Emoji"
 msgstr "Emoji de icono"
@@ -19993,6 +20015,9 @@ msgstr "Nueva cuenta contable"
 msgid "New Group"
 msgstr "Nuevo Grupo"
 
+msgid "New Help Call Reason"
+msgstr ""
+
 msgid "New Holiday"
 msgstr "Nuevo Día Festivo"
 
@@ -21560,6 +21585,9 @@ msgstr "Reemplazo sin costo"
 msgid "No-charge Replacement"
 msgstr "Reemplazo Sin Costo"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr ""
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Nadie en esta cuenta puede aprobar una eliminación forzada, por lo que no se puede solicitar. El personal de Carbon no las aprueba: uno de los Administradores de la propia empresa debe solicitarla."
 
@@ -21929,6 +21957,9 @@ msgstr "Notificaciones, {0} sin leer"
 
 msgid "Notify"
 msgstr "Notificar"
+
+msgid "Notify groups"
+msgstr ""
 
 msgid "Notify someone"
 msgstr "Notificar a alguien"
@@ -30201,6 +30232,9 @@ msgstr "Ordenar primero los más antiguos"
 
 msgid "Sort latest first"
 msgstr "Ordenar primero los más recientes"
+
+msgid "Sort order"
+msgstr ""
 
 msgid "Sorted by activity date, newest first"
 msgstr "Ordenado por fecha de actividad, de más reciente a más antiguo"

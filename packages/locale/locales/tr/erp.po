@@ -4990,6 +4990,10 @@ msgstr "{0} ölçüm aleti türünü silmek istediğinizden emin misiniz? Bu iş
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "Grupü silmek istediğinizden emin misiniz: {0}? Bu geri alınamaz."
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr ""
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "Tatili {name}\"i silmek istediğinizden emin misiniz? Bu geri alınamaz."
 
@@ -7838,6 +7842,9 @@ msgstr "Renk"
 
 msgid "Colors"
 msgstr "Renkler"
+
+msgid "Colour"
+msgstr ""
 
 msgid "Column"
 msgstr "Sütun"
@@ -10832,6 +10839,9 @@ msgstr "Finansmanı Sil"
 msgid "Delete Group"
 msgstr "Grubu Sil"
 
+msgid "Delete Help Call Reason"
+msgstr ""
+
 msgid "Delete Holiday"
 msgstr "Tatili Sil"
 
@@ -12407,6 +12417,9 @@ msgstr "Ölçüm Aleti Türü Düzenle"
 
 msgid "Edit Group"
 msgstr "Grubu Düzenle"
+
+msgid "Edit Help Call Reason"
+msgstr ""
 
 msgid "Edit Holiday"
 msgstr "Tatil Düzenle"
@@ -15393,6 +15406,12 @@ msgstr "Sağlıklı"
 msgid "Help"
 msgstr "Yardım"
 
+msgid "Help Call Reason"
+msgstr ""
+
+msgid "Help Call Reasons"
+msgstr ""
+
 msgid "Hex value"
 msgstr "Onaltılık değer"
 
@@ -15826,6 +15845,9 @@ msgstr "ICE Dışa Aktar"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICE Dışa Aktar, FY{fiscalYear}"
+
+msgid "Icon"
+msgstr ""
 
 msgid "Icon Emoji"
 msgstr "Simge Emojisi"
@@ -19993,6 +20015,9 @@ msgstr "Yeni muhasebe hesabı"
 msgid "New Group"
 msgstr "Yeni Grup"
 
+msgid "New Help Call Reason"
+msgstr ""
+
 msgid "New Holiday"
 msgstr "Yeni Tatil"
 
@@ -21560,6 +21585,9 @@ msgstr "Ücretsiz değiştirme"
 msgid "No-charge Replacement"
 msgstr "Ücretsiz Değiştirme"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr ""
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Bu hesapta hiç kimse zorla silmeyi onaylayamaz, bu yüzden talep edilemez. Carbon personeli bunları onaylamaz: şirketin kendi Yöneticilerinden biri talep etmelidir."
 
@@ -21929,6 +21957,9 @@ msgstr "Bildirimler, {0} okunmamış"
 
 msgid "Notify"
 msgstr "Bildir"
+
+msgid "Notify groups"
+msgstr ""
 
 msgid "Notify someone"
 msgstr "Birisine bildir"
@@ -30201,6 +30232,9 @@ msgstr "En Eskisini İlk Sırala"
 
 msgid "Sort latest first"
 msgstr "En Yenisini İlk Sırala"
+
+msgid "Sort order"
+msgstr ""
 
 msgid "Sorted by activity date, newest first"
 msgstr "Etkinlik tarihine göre sıralı, en yeniler önce"

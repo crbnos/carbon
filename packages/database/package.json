@@ -53,6 +53,7 @@
     "./idle-time": "./src/idle-time.ts",
     "./machine-time": "./src/machine-time.ts",
     "./help-call": "./src/help-call.ts",
+    "./help-call-options": "./src/help-call-options.ts",
     "./material-request": "./src/material-request.ts",
     "./inspection-verdict": "./src/inspection-verdict.ts",
     "./quality": "./src/quality.ts",

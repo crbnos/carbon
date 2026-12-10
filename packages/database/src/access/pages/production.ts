@@ -159,6 +159,6 @@ export const PAGES = [
     label: "Help Call Reasons",
     maxLevel: "Full",
     tables: ["helpCallReason"],
-    paths: []
+    paths: ["/x/production/help-call-reasons"]
   }
 ] as const satisfies readonly Page[];

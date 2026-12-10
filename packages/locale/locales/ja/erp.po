@@ -4990,6 +4990,10 @@ msgstr "測定器タイプ: {0} を削除してもよろしいですか?これ�
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "グループ「{0}」を削除してもよろしいですか？この操作は取り消せません。"
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr ""
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "本当に休日「{name}」を削除してもよろしいですか？この操作は取り消せません。"
 
@@ -7838,6 +7842,9 @@ msgstr "色"
 
 msgid "Colors"
 msgstr "色"
+
+msgid "Colour"
+msgstr ""
 
 msgid "Column"
 msgstr "列"
@@ -10832,6 +10839,9 @@ msgstr "ファンディング削除"
 msgid "Delete Group"
 msgstr "グループを削除"
 
+msgid "Delete Help Call Reason"
+msgstr ""
+
 msgid "Delete Holiday"
 msgstr "休日を削除"
 
@@ -12407,6 +12417,9 @@ msgstr "測定器タイプを編集"
 
 msgid "Edit Group"
 msgstr "グループを編集"
+
+msgid "Edit Help Call Reason"
+msgstr ""
 
 msgid "Edit Holiday"
 msgstr "休日を編集"
@@ -15393,6 +15406,12 @@ msgstr "正常"
 msgid "Help"
 msgstr "ヘルプ"
 
+msgid "Help Call Reason"
+msgstr ""
+
+msgid "Help Call Reasons"
+msgstr ""
+
 msgid "Hex value"
 msgstr "16進値"
 
@@ -15826,6 +15845,9 @@ msgstr "ICEエクスポート"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICEエクスポート、FY{fiscalYear}"
+
+msgid "Icon"
+msgstr ""
 
 msgid "Icon Emoji"
 msgstr "アイコン絵文字"
@@ -19993,6 +20015,9 @@ msgstr "新しい勘定科目"
 msgid "New Group"
 msgstr "新しいグループ"
 
+msgid "New Help Call Reason"
+msgstr ""
+
 msgid "New Holiday"
 msgstr "新しい休日"
 
@@ -21560,6 +21585,9 @@ msgstr "無償交換"
 msgid "No-charge Replacement"
 msgstr "無償交換"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr ""
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "このアカウントの誰も強制削除を承認できないため、依頼できません。Carbonのスタッフは承認しません。会社自身の管理者が依頼する必要があります。"
 
@@ -21929,6 +21957,9 @@ msgstr "通知、{0} 件未読"
 
 msgid "Notify"
 msgstr "通知"
+
+msgid "Notify groups"
+msgstr ""
 
 msgid "Notify someone"
 msgstr "誰かに通知"
@@ -30201,6 +30232,9 @@ msgstr "最初に最初に並べ替え"
 
 msgid "Sort latest first"
 msgstr "最初に最新で並べ替え"
+
+msgid "Sort order"
+msgstr ""
 
 msgid "Sorted by activity date, newest first"
 msgstr "アクティビティ日付で並べ替え（新しい順）"
