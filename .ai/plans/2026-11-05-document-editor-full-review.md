@@ -8,7 +8,7 @@
 
 ### B1. Test data and the spec use a product name from outside the seed data
 
-`pdf/blocks/lineVars.test.ts:63,70,73,75`, `template/values.test.ts:11,20`, `template/texts/validate.test.ts:51`, `DocumentTemplateEditor/valueTargets.test.ts:129,134`, `.ai/specs/2026-11-05-document-value-edits.md:35`.
+`pdf/blocks/lineVars.test.ts:63,70,73,75`, `template/values.test.ts:11,20`, `template/texts/validate.test.ts:51`, `DocumentTemplateEditor/valueTargets.test.ts:129,134`, `.ai/specs/implemented/2026-11-05-document-value-edits.md:35`.
 
 The name is a real identifier, which the repo's rules forbid (**ran:** matched against its source). All of these are uncommitted.
 
@@ -240,7 +240,7 @@ The local database and app were stopped for this pass, so nothing below ran agai
 
 - `packages/documents/docs/document-template-customizer.md:28` still says `settings_create/update/delete` gate `documentTemplate`. It now has SELECT only.
 - The same file at line 124 gives `getDocumentTemplate` as the file routes' path. They now go through `getPrintedTemplate`.
-- `.ai/specs/2026-11-04-per-document-edits.md:64,71,126` says invoices need `sales` and that notes are a separate call. Invoices now need `invoicing`, and notes save in one transaction with the edit.
+- `.ai/specs/implemented/2026-11-04-per-document-edits.md:64,71,126` says invoices need `sales` and that notes are a separate call. Invoices now need `invoicing`, and notes save in one transaction with the edit.
 - Move the three specs to `.ai/specs/implemented/` when this ships.
 
 ### Passes with nothing to report

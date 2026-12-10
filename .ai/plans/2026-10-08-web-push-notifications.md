@@ -1,6 +1,6 @@
 # Push notifications in the browser (Web Push) — implementation plan
 
-**Spec:** .ai/specs/2026-10-08-web-push-notifications.md
+**Spec:** .ai/specs/implemented/2026-10-08-web-push-notifications.md
 **Research:** none. The `/feature` run skipped research (`.ai/runs/2026-10-08-web-push-notifications.md`).
 **Branch:** naveenkash/carbon-browser-notifications
 

@@ -3,7 +3,7 @@
 > Status: in-progress: P0–P2 implemented; the Lambda + API Gateway stack is deploy-validated on staging (`apps/assembler/sst.config.ts`). P3 (ECS Spot service) is in the IaC, default-off and never deployed. P4 (GovCloud) is not confirmed.
 > Author: Claude (with Sid Rathi)
 > Date: 2026-07-15
-> Supersedes: `.ai/specs/2026-07-06-geometry-service-deployment.md` (Python-era,
+> Supersedes: `.ai/specs/archived/2026-07-06-geometry-service-deployment.md` (Python-era,
 >   two always-on Fargate services). Facts below fact-checked against AWS/SST docs
 >   (July 2026).
 

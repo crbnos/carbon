@@ -74,8 +74,8 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/2026-08-25-backup-durability.md`
-- `.ai/specs/2026-09-01-skip-corrupted-rows-in-backups.md`
+- `.ai/specs/implemented/2026-08-25-backup-durability.md`
+- `.ai/specs/implemented/2026-09-01-skip-corrupted-rows-in-backups.md`
 - Baseline contract: `packages/jobs/manifests/README.md`
 - Module guides: `packages/jobs/AGENTS.md`, `apps/erp/app/modules/settings/AGENTS.md`
 - A migration's backup steps: `.claude/rules/workflow-database-migration.md`

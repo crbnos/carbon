@@ -1,6 +1,6 @@
 # Batch Split Identity Flip — implementation plan
 
-**Spec:** .ai/specs/2026-08-04-batch-split-identity-flip.md
+**Spec:** .ai/specs/implemented/2026-08-04-batch-split-identity-flip.md
 **Research:** .ai/research/batch-split-identity.md
 **Branch:** feat/batch-split-identity-flip (PR B) — Tasks 1–3 ship first from fix/split-display-fixes (PR A)
 

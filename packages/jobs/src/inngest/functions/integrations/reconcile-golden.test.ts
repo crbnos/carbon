@@ -4,7 +4,7 @@
 
 /**
  * v5 golden decision matrix (spec Step A):
- * .ai/specs/2026-08-12-accounting-sync-reconciler-unification.md
+ * .ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md
  *
  * Pins the translation from the LEGACY decision sites (event-shaped
  * getJournalPostingDecision / getPaymentPushDecision, the sweep's

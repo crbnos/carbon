@@ -1,6 +1,6 @@
 # Enterprise SAML SSO — implementation plan
 
-**Spec:** .ai/specs/2026-08-21-enterprise-saml-sso.md
+**Spec:** .ai/specs/implemented/2026-08-21-enterprise-saml-sso.md
 **Research:** .ai/research/sso.md
 **Branch:** victoria
 
@@ -41,7 +41,7 @@
 
 ## Design refinements forced by the schema sweep (surfaced for user review)
 
-> **SUPERSEDED** — see the spec changelog (`.ai/specs/2026-08-21-enterprise-saml-sso.md`): SSO is now self-hosted-only and existing active accounts are LINKED (never archived), so the multi-company block, archival, and reassignment machinery below were deleted.
+> **SUPERSEDED** — see the spec changelog (`.ai/specs/implemented/2026-08-21-enterprise-saml-sso.md`): SSO is now self-hosted-only and existing active accounts are LINKED (never archived), so the multi-company block, archival, and reassignment machinery below were deleted.
 
 1. **`user.email` UNIQUE index** (`index_user_email_key`, `20230123004116_users-and-companies.sql:16`) + `create_public_user()` conflicting only on `(id)` means a duplicate-email SSO signup crashes the trigger inside GoTrue's own transaction — the SAML login would fail opaquely before Carbon code runs. Fix: the trigger skips the `public."user"` insert when the email belongs to a DIFFERENT id (no mutation of the old row — a rogue IdP must not be able to touch it). The callback migration transaction then owns creating the new row after domain+invite verification.
 2. **Multi-company old accounts are BLOCKED from SSO migration in v1.** If the same-email old user has `userToCompany` rows in companies other than the SSO company, archiving their email/account would break their other-company logins. The callback rejects with a clear flash ("this account belongs to multiple companies — contact support"). Single-company accounts (the normal case) migrate automatically. This is a documented v1 limitation, echoed in the spec changelog.

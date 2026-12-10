@@ -3,7 +3,7 @@
 - Date: 2026-11-14
 - Mode: autonomous (dev queue build agent; decisions recorded, not asked)
 - Request: change the GL account of a posted sales or purchase invoice line through a correcting journal, without an approval request; make a historical, Closed period correctable by reopening it.
-- Spec: `.ai/specs/2026-11-14-invoice-line-gl-reclass.md`. Plan: `.ai/plans/2026-11-14-invoice-line-gl-reclass.md`.
+- Spec: `.ai/specs/implemented/2026-11-14-invoice-line-gl-reclass.md`. Plan: `.ai/plans/2026-11-14-invoice-line-gl-reclass.md`.
 - Branch: `feat/invoice-line-gl-reclass` off `origin/main` `b84fe506db`.
 
 ## Findings that shaped the build

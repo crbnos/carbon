@@ -1,6 +1,6 @@
 # Training PDF Guides and External Certificates — implementation plan
 
-**Spec / source:** `.ai/specs/2026-10-14-training-pdf-guides-and-external-certificates.md`
+**Spec / source:** `.ai/specs/implemented/2026-10-14-training-pdf-guides-and-external-certificates.md`
 **Branch:** `feat/external-training-certificates`
 
 ## Progress

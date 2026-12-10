@@ -2,7 +2,7 @@
 
 **Status:** Implemented (on main). A later change retired the shared `private` bucket, so the fallback helpers in §1 are gone.
 **Date:** 2026-09-17
-**Research:** [.ai/research/company-private-buckets.md](../research/company-private-buckets.md)
+**Research:** [.ai/research/company-private-buckets.md](../../research/company-private-buckets.md)
 **Prior art:** PR crbnos/carbon#682 (reference implementation; NOT merged — this is a clean re-implementation on current main)
 
 ## Problem

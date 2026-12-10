@@ -1,6 +1,6 @@
 # Part numbers on customer and supplier documents — implementation plan
 
-**Spec:** .ai/specs/2026-11-19-part-number-display.md
+**Spec:** .ai/specs/implemented/2026-11-19-part-number-display.md
 **Research:** .ai/research/customer-part-number-display.md
 **Closest sibling:** the purchase order and its supplier part number (`purchaseOrderLine.supplierPartId`, `purchaseOrderLines.supplierPartIdFromSupplier`, `getLineSupplierPartId`)
 **Branches:**
@@ -87,7 +87,7 @@ These tasks add no sales or purchasing behavior. Each document line stores its o
 ```sql
 -- Which part numbers a document line prints: ours, the other party's, or both
 -- in either order. "Theirs" is the customer on a sales document and the
--- supplier on a purchasing document. Spec: .ai/specs/2026-11-19-part-number-display.md.
+-- supplier on a purchasing document. Spec: .ai/specs/implemented/2026-11-19-part-number-display.md.
 DO $$
 BEGIN
   CREATE TYPE "partNumberDisplay" AS ENUM (
@@ -497,7 +497,7 @@ pnpm exec turbo run typecheck --filter=erp --concurrency=1
 ```bash
 git merge-base --is-ancestor eng-140-supplier-part-number-display HEAD && echo stacked
 # Expected: stacked
-ls .ai/specs/2026-11-19-part-number-display.md packages/documents/src/utils/part-number.ts
+ls .ai/specs/implemented/2026-11-19-part-number-display.md packages/documents/src/utils/part-number.ts
 # Expected: both paths print
 ```
 
@@ -519,7 +519,7 @@ The trigger functions read the customer and the company default inline. The migr
 2. Write the columns:
 
 ```sql
--- Part I of .ai/specs/2026-11-19-part-number-display.md: which part numbers
+-- Part I of .ai/specs/implemented/2026-11-19-part-number-display.md: which part numbers
 -- customer documents print. Each line stores its choice. A null choice is a
 -- legacy line: it prints as its surface printed before this migration.
 

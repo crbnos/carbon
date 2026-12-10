@@ -1,6 +1,6 @@
 # Page-Level Permissions — implementation plan
 
-**Spec:** .ai/specs/2026-10-18-page-level-permissions.md
+**Spec:** .ai/specs/implemented/2026-10-18-page-level-permissions.md
 **Research:** .ai/research/page-level-permissions.md
 **Closest sibling:** the permission editors today (`EmployeeTypeForm.ee.tsx`, `EmployeePermissionsForm.ee.tsx`, `BulkEditPermissionsForm.ee.tsx`, `ApiKeysForm.tsx`)
 **Branch:** `claude/service-function-wrapping-13f04f`, every phase. Do not cut another branch.

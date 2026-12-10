@@ -1,6 +1,6 @@
 # Hide sub-modules: implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-06-hide-sub-modules.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-06-hide-sub-modules.md`
 **Branch:** `feat/hide-sub-modules`
 **Mode:** Autonomous. No commits, because the user's standing rule forbids them without a request.
 

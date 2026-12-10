@@ -7,7 +7,7 @@
 > Sibling spec: `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md` — reimbursements adopt
 > this same editing model; that spec owns their data model, this one owns the shared shape.
 > Related: `packages/ee/src/ramp/AGENTS.md` (inbound sync, `post-charge`),
-> `.ai/specs/2026-09-19-ramp-integration.md`.
+> `.ai/specs/implemented/2026-09-19-ramp-integration.md`.
 
 ## TLDR
 

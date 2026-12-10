@@ -3,7 +3,7 @@
 - **Status:** Implemented (on main; approved 2026-11-04)
 - **Date:** 2026-11-04
 - **Slice:** 3 of 3 (1 = editable block content, done; 2 = templates per customer or supplier, later)
-- **Builds on:** `.ai/specs/2026-11-04-editable-block-content.md` (commit `63673b788c`)
+- **Builds on:** `.ai/specs/implemented/2026-11-04-editable-block-content.md` (commit `63673b788c`)
 - **Research:** `.ai/research/2026-11-04-per-document-edits-codebase.md`, `.ai/research/2026-11-04-per-document-edits-market.md`
 
 ## TL;DR

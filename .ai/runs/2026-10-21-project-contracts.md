@@ -1,6 +1,6 @@
 # Project contracts — run log
 
-**Spec:** .ai/specs/2026-10-21-project-contracts.md
+**Spec:** .ai/specs/implemented/2026-10-21-project-contracts.md
 **Plan:** .ai/plans/2026-10-21-project-contracts.md
 **Branch:** projects-wbs-research-spec (behind main by 106 commits; not merged)
 

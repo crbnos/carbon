@@ -78,4 +78,4 @@ pnpm exec turbo run typecheck --filter=erp
 - Backups: `packages/jobs/src/backups/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 - Audit log: `.claude/rules/audit-log-system.md`
-- Base currency: `.ai/specs/2026-11-21-base-currency-change.md`
+- Base currency: `.ai/specs/implemented/2026-11-21-base-currency-change.md`

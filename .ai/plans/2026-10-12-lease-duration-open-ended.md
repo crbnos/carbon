@@ -1,6 +1,6 @@
 # Lease duration, open-ended leases, a shorter Details step
 
-**Spec:** .ai/specs/2026-10-11-lessee-leases.md → Addendum (A9–A11, added by this change)
+**Spec:** .ai/specs/implemented/2026-10-11-lessee-leases.md → Addendum (A9–A11, added by this change)
 **Closest sibling:** the AR contract's Term section (`ContractDetailsForm`: a Duration select — fixed months, Open-ended, Custom — with "Ends …" under it, `contractDurations` / `contractEndDate` / `contractDurationOf`) and the rental agreement's Details step (no name; the site in the first section).
 
 ## Decisions

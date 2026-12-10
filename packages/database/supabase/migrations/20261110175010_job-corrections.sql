@@ -2,7 +2,7 @@
 -- method is created, so later edits to the item's method don't change an open
 -- job. `definition` holds the correction's operations (with steps, tools,
 -- parameters) and materials; the trigger-correction posting instantiates it
--- for a unit. Spec: .ai/specs/2026-11-10-conditional-corrections.md
+-- for a unit. Spec: .ai/specs/implemented/2026-11-10-conditional-corrections.md
 
 CREATE TABLE "jobCorrection" (
     "id" TEXT NOT NULL DEFAULT id('jcor'),

@@ -2233,7 +2233,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Copy from (precedent): `apps/erp/app/modules/sales/ui/SalesReturnOrders/SalesReturnOrderExplorer.tsx` lines 108–115 (`useShortcutKeys`)
 
 **Steps:**
-1. 🛑 The keyboard shortcuts spec (`.ai/specs/2026-09-07-keyboard-shortcuts.md`) rules out new global single-letter shortcuts. Register these keys only while the Elements page or the element page is mounted, and only when focus is not in an input.
+1. 🛑 The keyboard shortcuts spec (`.ai/specs/implemented/2026-09-07-keyboard-shortcuts.md`) rules out new global single-letter shortcuts. Register these keys only while the Elements page or the element page is mounted, and only when focus is not in an input.
 2. Add `PROJECT_SHORTCUTS = { create: "c", state: "s", owner: "a", priority: "p", labels: "l", logTime: "t", issueMaterial: "i" }`.
 3. On the Elements page, `c` opens the quick-add input.
 4. On the element page, or on a selected list row:

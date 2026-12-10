@@ -1,6 +1,6 @@
 # Plan — Intercompany Elimination Engine (structured capture)
 
-> Spec: `.ai/specs/2026-08-17-intercompany-elimination-engine.md`
+> Spec: `.ai/specs/implemented/2026-08-17-intercompany-elimination-engine.md`
 > Branch: `fix-elimination-journal-sequence`
 > Approach: capture role-tagged elimination lines at posting time; rewrite the
 > elimination RPC to read them; keep the balance elimination; retire the heuristic

@@ -21,7 +21,7 @@
 ## Phase log
 
 - research: skipped, file exists
-- spec: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md` written; 5 autonomous resolutions in its Open Questions; STE-80 pass done
+- spec: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md` written; 5 autonomous resolutions in its Open Questions; STE-80 pass done
 - plan: `.ai/plans/2026-11-10-sales-order-delivery-date-check.md` written; STE-80 pass done
 - execute: 18 tasks done, 7 commits; 3 deviations recorded in the plan
 - test: 8 browser checks passed; playbook `.ai/playbooks/sales-order-delivery-date-check.md`

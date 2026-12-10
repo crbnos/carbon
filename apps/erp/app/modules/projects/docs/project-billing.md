@@ -77,7 +77,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 ## Design records
 
 - `.ai/specs/implemented/2026-10-09-project-billing.md`
-- `.ai/specs/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
+- `.ai/specs/implemented/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 
 ## Code outside this folder

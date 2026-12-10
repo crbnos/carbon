@@ -84,4 +84,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 - Service functions and module files: `.claude/rules/module-files.md`, `.claude/rules/conventions-services.md`
 - `packages/api/AGENTS.md`
-- `.ai/specs/2026-11-14-document-download-links-api.md`
+- `.ai/specs/implemented/2026-11-14-document-download-links-api.md`

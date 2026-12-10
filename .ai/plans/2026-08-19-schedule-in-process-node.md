@@ -1,6 +1,6 @@
 # Plan: Run the scheduling engine in-process (Node)
 
-Spec: `.ai/specs/2026-08-19-schedule-in-process-node.md`
+Spec: `.ai/specs/implemented/2026-08-19-schedule-in-process-node.md`
 Date: 2026-08-19
 Status: **DONE** — all gates green (typecheck erp/jobs/database, full erp build,
 155 Deno scheduling tests, jobs+database vitest).

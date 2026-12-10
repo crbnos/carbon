@@ -7,7 +7,7 @@
 > all four core choices have clear precedent; no contradictions: SAP PP-PI phase
 > release, APS campaigning, p-batch/s-batch resource typing, quantity-equivalence split)
 > + `.ai/research/job-operation-batching-competitors.md` (2026-08-31 survey)
-> Builds on: `.ai/specs/2026-08-21-job-operation-batching.md` (the batching
+> Builds on: `.ai/specs/implemented/2026-08-21-job-operation-batching.md` (the batching
 > feature this extends — its locked decisions are preserved, not replaced)
 > Requirement: REQ-FUN-PRODUCTION-005 (Must, Daily)
 > Tracking issue: https://github.com/crbnos/carbon/issues/1010

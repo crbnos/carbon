@@ -1,6 +1,6 @@
 # Installed-component visibility in the assembly viewer — implementation plan
 
-**Spec:** .ai/specs/2026-09-17-viewer-installed-component-visibility.md
+**Spec:** .ai/specs/implemented/2026-09-17-viewer-installed-component-visibility.md
 **Research:** N/A — internal rendering change, no ERP-domain logic (see spec §Research)
 **Branch:** worktree-feat-hide-installed-parts
 

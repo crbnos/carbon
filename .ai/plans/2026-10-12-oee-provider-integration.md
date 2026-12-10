@@ -1,6 +1,6 @@
 # OEE Provider integration (Sense) — implementation plan
 
-**Spec:** .ai/specs/2026-10-12-oee-provider-integration.md
+**Spec:** .ai/specs/implemented/2026-10-12-oee-provider-integration.md
 **Research:** .ai/research/oee-provider-integration.md
 **Closest sibling:** accounting providers (provider class), Rillet (API-key descriptor), Ramp (role-targeted polling), Account Mapping (Devices tab), Production → Batches (list page), job events (assign drawer)
 **Branch:** find-oee-job-operation-transcript
@@ -59,7 +59,7 @@
 3. Replace the view placeholder with lines 74–127 of `20260905132037_job-operation-batching.sql`, copied verbatim.
 
 ```sql
--- OEE provider integration (spec: .ai/specs/2026-10-12-oee-provider-integration.md)
+-- OEE provider integration (spec: .ai/specs/implemented/2026-10-12-oee-provider-integration.md)
 
 -- 1. Provider role 'oee'
 ALTER TABLE "integration" DROP CONSTRAINT IF EXISTS "integration_providerRole_check";

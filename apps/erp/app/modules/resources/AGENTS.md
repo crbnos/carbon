@@ -75,6 +75,6 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Scheduling inputs: `packages/planning/docs/scheduling-data-structures.md`
-- Ability enforcement: `.ai/specs/2026-10-22-mes-ability-enforcement.md`
-- Maintenance downtime: `.ai/specs/2026-08-17-scheduled-maintenance-duration-downtime.md`
-- Training guides and certificates: `.ai/specs/2026-10-14-training-pdf-guides-and-external-certificates.md`
+- Ability enforcement: `.ai/specs/implemented/2026-10-22-mes-ability-enforcement.md`
+- Maintenance downtime: `.ai/specs/implemented/2026-08-17-scheduled-maintenance-duration-downtime.md`
+- Training guides and certificates: `.ai/specs/implemented/2026-10-14-training-pdf-guides-and-external-certificates.md`

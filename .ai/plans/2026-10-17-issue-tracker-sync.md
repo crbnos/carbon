@@ -1,6 +1,6 @@
 # Issue tracker sync — implementation plan
 
-**Spec:** .ai/specs/2026-10-17-issue-tracker-sync.md
+**Spec:** .ai/specs/implemented/2026-10-17-issue-tracker-sync.md
 **Research:** .ai/research/issue-tracker-sync.md
 **Closest sibling:** the change notice action task link (`ChangeNoticeActions.tsx`, `components/ActionTasks/*`, `api+/integrations.{linear,jira}.issue.{link,create}.ts`)
 **Branch:** `projects-wbs-research-spec` (the current branch). The working tree holds other uncommitted work. Stage only the files that a task names.
@@ -775,7 +775,7 @@ pnpm exec turbo run typecheck --filter=erp
 **Files:**
 - Modify: `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/jira/AGENTS.md` — the engine, the snapshot, the locks, remote delete, the removed services and routes
 - Modify: `.claude/rules/event-system.md` — add the `ISSUE_SYNC` row to the handler table and to the `app.sync_in_progress` note
-- Modify: `.ai/specs/2026-10-17-issue-tracker-sync.md` — status `in-progress`; changelog line
+- Modify: `.ai/specs/implemented/2026-10-17-issue-tracker-sync.md` — status `in-progress`; changelog line
 
 **Steps:**
 1. Update the three rules. Name the files and functions of Tasks 10–17.
@@ -965,7 +965,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Modify: `docs/content/docs/integrations/project-management.mdx` — the three record types and the fields
 - Modify: `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `apps/erp/app/modules/projects/docs/projects-system.md` — the element sync
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` — the element link
-- Modify: `.ai/specs/2026-10-17-issue-tracker-sync.md` — status `implemented` only after Task 25 passes
+- Modify: `.ai/specs/implemented/2026-10-17-issue-tracker-sync.md` — status `implemented` only after Task 25 passes
 
 **Steps:**
 1. Update the docs page with the `carbon-docs` skill. Ground every claim in the code of Tasks 10–23.

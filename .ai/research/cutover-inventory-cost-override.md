@@ -1,6 +1,6 @@
 # Opening inventory cost at go-live: editable per item, whatever the costing method
 
-Research for `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md`.
+Research for `.ai/specs/implemented/2026-12-01-cutover-inventory-cost-edit.md`.
 
 ## Question
 

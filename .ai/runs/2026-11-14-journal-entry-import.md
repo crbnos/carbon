@@ -3,7 +3,7 @@
 - Date: 2026-11-14
 - Mode: autonomous (dev queue). The build agent took each decision by the closest existing pattern and recorded it here.
 - Request: a CSV import type for journal entries, one row per journal line, grouped by a journal reference. Each journal must balance and must post through the manual journal entry's path.
-- Spec: `.ai/specs/2026-11-14-journal-entry-import.md`
+- Spec: `.ai/specs/implemented/2026-11-14-journal-entry-import.md`
 - Plan: `.ai/plans/2026-11-14-journal-entry-import.md`
 - Branch: `feat/journal-entry-import`, off `origin/main` at `b84fe506db`.
 

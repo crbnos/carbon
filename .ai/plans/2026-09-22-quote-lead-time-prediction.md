@@ -1,6 +1,6 @@
 # Quote line lead time prediction — implementation plan
 
-**Spec:** .ai/specs/2026-09-22-quote-lead-time-prediction.md
+**Spec:** .ai/specs/implemented/2026-09-22-quote-lead-time-prediction.md
 **Research:** .ai/research/quote-lead-time-prediction.md
 **Branch:** nukualofa
 

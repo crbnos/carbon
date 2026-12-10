@@ -1,6 +1,6 @@
 # Email provider choice (Gmail, Resend, SMTP, server mail) — implementation plan
 
-**Spec / source:** `.ai/specs/2026-10-29-email-provider-choice.md`
+**Spec / source:** `.ai/specs/implemented/2026-10-29-email-provider-choice.md`
 **Research:** `.ai/research/2026-10-29-email-provider-choice.md`
 **Branch:** `feat/email-provider-choice`
 **Worktree:** `<repo>`
@@ -477,7 +477,7 @@ pnpm --filter @carbon/checks test
 - Modify: `.claude/rules/email-design.md` — the "Sending" row
 - Modify: `.claude/rules/environment-configuration.md` — the **Email** paragraph
 - Modify: `packages/lib/AGENTS.md` — the `send-email` dispatch line, if it names the From rule
-- Modify: `.ai/specs/2026-10-29-email-provider-choice.md` — status `in-progress`, changelog line
+- Modify: `.ai/specs/implemented/2026-10-29-email-provider-choice.md` — status `in-progress`, changelog line
 
 **Steps:**
 1. In `events.ts`, change the `document` comment to: "A quote, order, invoice, purchase order or RFQ. Every event follows the company's Email settings; on server mail this flag also puts the company's name on the From."

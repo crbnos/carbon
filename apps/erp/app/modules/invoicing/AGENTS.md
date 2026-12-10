@@ -38,7 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Memo tax legs: `planMemoTax` (`invoicing.service.ts`).
 - A posted line's account: `changeInvoiceLineAccount` (`invoicing.service.ts`).
 - The emergency delete: `decideDocumentForceDelete` (`invoicing.server.ts`).
-- Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/2026-11-23-supplier-payment-requests.md`.
+- Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/implemented/2026-11-23-supplier-payment-requests.md`.
 
 ## Domain terms
 
@@ -81,7 +81,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Posted line account change: `.ai/specs/2026-11-14-invoice-line-gl-reclass.md`
+- Posted line account change: `.ai/specs/implemented/2026-11-14-invoice-line-gl-reclass.md`
 - Amounts and currencies: `.claude/rules/numeric-precision.md`
 - Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Charges and reimbursements: `packages/ee/src/ramp/AGENTS.md`

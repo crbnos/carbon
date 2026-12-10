@@ -1,6 +1,6 @@
 # Optional contact email — implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-03-optional-contact-email.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-03-optional-contact-email.md`
 **Research:** `.ai/research/optional-contact-email.md`
 **Branch:** `feat/optional-contact-email` (create it from `main`)
 

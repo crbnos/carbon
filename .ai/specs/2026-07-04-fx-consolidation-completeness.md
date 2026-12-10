@@ -21,7 +21,7 @@ Facts (verified in code, 2026-07-04):
 5. **Translated income statements are life-to-date.** `translateTrialBalance` returns only `balanceAtDate` even though `accountTreeBalancesByCompany` already computes `netChange` — flagged in the drill-down and financial-reporting specs.
 6. **Historical-rate memory is one number per currency.** `currency.historicalExchangeRate` cannot represent equity issued in tranches at different rates, or fixed-asset acquisition history, for `account.consolidatedRate = 'Historical'`.
 
-Builds on (treated as implemented): `.ai/specs/2026-07-02-exchange-rate-convention-normalization.md` (rate = foreign units per base unit; **divide** to base), `.ai/specs/2026-07-02-bank-reconciliation.md` FX section (universal `sourceAmount`/`sourceCurrencyCode`), `.ai/specs/2026-07-02-period-closing.md` (persisted close checklist; later features register `periodCloseTaskDefinition` rows).
+Builds on (treated as implemented): `.ai/specs/archived/2026-07-02-exchange-rate-convention-normalization.md` (rate = foreign units per base unit; **divide** to base), `.ai/specs/2026-07-02-bank-reconciliation.md` FX section (universal `sourceAmount`/`sourceCurrencyCode`), `.ai/specs/2026-07-02-period-closing.md` (persisted close checklist; later features register `periodCloseTaskDefinition` rows).
 
 ## Proposed Solution
 

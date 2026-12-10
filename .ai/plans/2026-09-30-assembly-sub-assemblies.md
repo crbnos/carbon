@@ -1,6 +1,6 @@
 # Assembly sub-assemblies — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-30-assembly-sub-assemblies.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-30-assembly-sub-assemblies.md`
 **Research:** `.ai/research/2026-09-30-assembly-sub-assemblies-code.md` (line refs used below)
 **Branch:** `feat/sub-assemblies` (worktree `<repo>`)
 **Prototype (look + flow):** `<local plans>/sub-assemblies/prototype.html`
@@ -423,7 +423,7 @@ pnpm exec turbo run typecheck --filter=mes
 107 with a "Sub-assemblies" section), `docs/content/docs/reference/mes.mdx:76`,
 `docs/content/src/glossary/terms.ts` (replace `assembly-step-build-aside` with
 `assembly-sub-assembly`), `apps/erp/app/modules/production/AGENTS.md` (15-16),
-`.ai/specs/2026-09-28-assembly-subassembly-staging.md` (status → "Superseded by
+`.ai/specs/archived/2026-09-28-assembly-subassembly-staging.md` (status → "Superseded by
 2026-09-30-assembly-sub-assemblies"). Then `pnpm run generate:mcp`.
 **Verify:**
 ```bash

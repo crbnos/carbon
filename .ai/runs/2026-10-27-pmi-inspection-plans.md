@@ -15,7 +15,7 @@
 - Browser test skipped: needs a STEP AP242 file with PMI and the assembler running. — 2026-10-27
 
 ## Phase log
-- spec: `.ai/specs/2026-10-27-pmi-inspection-plans.md`. STE-80 pass done.
+- spec: `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`. STE-80 pass done.
 - plan: `.ai/plans/2026-10-27-pmi-inspection-plans.md`. STE-80 pass done.
 - execute: all tasks done, uncommitted. Gates: viewer pmi tests 36/36; DB check of the building block, duplicate guard, handler and delete cleanup (rolled back); typecheck erp, mes, jobs, viewer, database, lib; Biome; `@carbon/checks` 406/406; `db:check:datasets` 5/5; `db:check:backups` restorable; authz migration + event-system tests 13/13.
 

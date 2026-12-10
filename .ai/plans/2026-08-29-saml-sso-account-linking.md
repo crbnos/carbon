@@ -1,6 +1,6 @@
 # SAML SSO account linking — implementation plan
 
-**Spec:** .ai/specs/2026-08-29-saml-sso-account-linking.md (see §0 Design revision v2 — authoritative)
+**Spec:** .ai/specs/implemented/2026-08-29-saml-sso-account-linking.md (see §0 Design revision v2 — authoritative)
 **Branch:** little-rock
 **Posture:** staff-operated v1; app-layer (no DB triggers T1–T4); reuse `ssoConnection`/`ssoDomain`;
 provider-agnostic linking keyed on the `auth.identities.email` column. Full code + unit tests +
@@ -241,7 +241,7 @@ pnpm --filter @carbon/ee test
   the SSO bullet.
 - Modify: `.claude/rules/authentication-system.md` — if it documents the SSO linking flow, add the
   pre-seed/DISABLE_SIGNUP=true model (read first; only if it covers this).
-- Modify: `.ai/specs/2026-08-29-saml-sso-account-linking.md` — leave in place; move to
+- Modify: `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md` — leave in place; move to
   `specs/implemented/` only after e2e verification (it is not verified here).
 - Commit via `/check-and-commit`; open a **draft** PR onto `main` with the deployment prerequisites and
   the e2e-unverified flag spelled out.

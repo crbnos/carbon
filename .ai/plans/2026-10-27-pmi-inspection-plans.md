@@ -1,6 +1,6 @@
 # Plan: Inspection plans from STEP PMI
 
-Spec: `.ai/specs/2026-10-27-pmi-inspection-plans.md`
+Spec: `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`
 Run record: `.ai/runs/2026-10-27-pmi-inspection-plans.md`
 
 ## Tasks

@@ -1,6 +1,6 @@
 # Accounting Posting Corrections — implementation plan
 
-**Spec:** [.ai/specs/2026-09-07-accounting-posting-corrections.md](../specs/2026-09-07-accounting-posting-corrections.md)
+**Spec:** [.ai/specs/implemented/2026-09-07-accounting-posting-corrections.md](../specs/implemented/2026-09-07-accounting-posting-corrections.md)
 **Research:** [.ai/research/accounting-posting-corrections.md](../research/accounting-posting-corrections.md)
 **Branch:** `assess-issue-against-code`; base `origin/main`
 **Source baseline:** `0a9aef2444b04f0a0f0ade6f99dcd8e60aa3ec30`

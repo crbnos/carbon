@@ -1,6 +1,6 @@
 # Plan: Raw Materials / Finished Goods Inventory Account Split
 
-Spec: `.ai/specs/2026-07-13-raw-materials-finished-goods-accounts.md`
+Spec: `.ai/specs/implemented/2026-07-13-raw-materials-finished-goods-accounts.md`
 
 ## Progress
 

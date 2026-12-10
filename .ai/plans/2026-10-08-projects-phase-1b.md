@@ -18,7 +18,7 @@
 4. **Saved views and per-user preferences** for the Elements page.
 5. **Project templates** (copy a project).
 6. **Create Job** and **Create PO line** from a plan-line material.
-7. **Charge numbers on reimbursement lines.** Charge lines get a read-only display; they are not editable in the ERP today (`.ai/specs/2026-09-23-editable-imported-spend-documents.md` owns that).
+7. **Charge numbers on reimbursement lines.** Charge lines get a read-only display; they are not editable in the ERP today (`.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md` owns that).
 8. **The milestone burn chart.**
 9. **Part links:** any element except a Parameter links an item and, optionally, one serial. **Build from part** creates elements from a serial's build history, an item's make method or a template. The element history by part shows past hours on the same item.
 
@@ -1139,7 +1139,7 @@ pnpm exec turbo run typecheck --filter=erp
 3. 🛑 Posting already turns `projectId` into a Project dimension and unions it with the line's `dimensions` (`post-reimbursement-post.ts`). If the user also picked a Project value in `DimensionSelector`, the line would carry two Project tags.
    - In `DocumentLineRow`, hide the Project entity from `DimensionSelector` when `showChargeNumber` is on.
    - If posting already deduplicates the Project dimension, keep it; otherwise dedupe there by `dimensionId`.
-4. On the charge page, show the line's project identifier and element readable id, read-only. Editing charge lines is out of scope (`.ai/specs/2026-09-23-editable-imported-spend-documents.md`).
+4. On the charge page, show the line's project identifier and element readable id, read-only. Editing charge lines is out of scope (`.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`).
 
 **Verify:**
 ```bash

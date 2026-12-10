@@ -3,7 +3,7 @@
 **Status:** Implemented (on main, #1440)
 **Date:** 2026-08-19
 **Branch:** `feat/workflow-improvements`
-**Research:** [`.ai/research/2026-08-19-workflow-improvements-round-2.md`](../research/2026-08-19-workflow-improvements-round-2.md)
+**Research:** [`.ai/research/2026-08-19-workflow-improvements-round-2.md`](../../research/2026-08-19-workflow-improvements-round-2.md)
 **Prior art:** `.ai/specs/2026-07-30-workflows-{engine,matcher,event-catalog}.md`,
 `.ai/specs/implemented/2026-07-31-workflows-builder-canvas.md`,
 `.ai/plans/automation/pending-changes.md` (items 1–7, shipped)

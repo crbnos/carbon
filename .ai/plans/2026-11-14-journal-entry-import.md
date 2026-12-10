@@ -1,6 +1,6 @@
 # Journal entry CSV import — implementation plan
 
-**Spec:** .ai/specs/2026-11-14-journal-entry-import.md
+**Spec:** .ai/specs/implemented/2026-11-14-journal-entry-import.md
 **Closest sibling:** the payroll totals import (file shape, pure reader), the manual journal entry (write path), the trial balance CSV (amounts, accounts).
 **Branch:** `feat/journal-entry-import`
 

@@ -1,7 +1,7 @@
 # Reimbursements as a First-Class Carbon Document — implementation plan
 
 **Spec (data model):** `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`
-**Spec (shared shape):** `.ai/specs/2026-09-23-editable-imported-spend-documents.md`
+**Spec (shared shape):** `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`
 **Research:** `.ai/research/2026-09-22-sap-grade-ap-ar-document-model.md`
 **Branch:** `rillet-ramp-accounting-provider`
 
@@ -77,7 +77,7 @@
 > **Scope boundary with the sibling spec.** Tasks 12 and 13 build the SOURCE
 > badge and the line editor as **reusable, document-agnostic** components in
 > `apps/erp/app/components/`, because
-> `.ai/specs/2026-09-23-editable-imported-spend-documents.md` requires charges
+> `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md` requires charges
 > to use the same ones. **Converting the charge UI to use them, and stopping
 > `ramp-sync-card.ts` from auto-posting charges, are that spec's work and are
 > OUT OF SCOPE here** — see "Coordination with the sibling spec" at the end.
@@ -1755,7 +1755,7 @@ be reusable here, STOP and report — it is live on journal entries.
    // The list lives under invoicing (it is an AP nav entry); the document is a
    // full page of its own, because the coding-line editor does not fit the
    // Drawer detail convention (see
-   // .ai/specs/2026-09-23-editable-imported-spend-documents.md).
+   // .ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md).
    reimbursement: (id: string) => generatePath(`${x}/reimbursements/${id}`),
    reimbursementEdit: (id: string) =>
      generatePath(`${x}/reimbursements/${id}/edit`),
@@ -3131,7 +3131,7 @@ maps to at least one task.
 *Removed with the spec:* the "Activity entry — Reimbursement imported from Ramp"
 criterion. No task covers it because the surface no longer exists.
 
-### `.ai/specs/2026-09-23-editable-imported-spend-documents.md` — the shared shape, as it applies to reimbursements
+### `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md` — the shared shape, as it applies to reimbursements
 
 | Criterion | Tasks |
 |---|---|
@@ -3153,7 +3153,7 @@ below.
 
 ## Coordination with the sibling spec
 
-`.ai/specs/2026-09-23-editable-imported-spend-documents.md` has no plan of its
+`.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md` has no plan of its
 own yet. This plan builds the two shared components it needs
 (`DocumentSourceBadge`, Task 12; `DocumentLineEditor`, Task 13) as
 document-agnostic components in `apps/erp/app/components/`, so the charge work

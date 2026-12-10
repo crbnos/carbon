@@ -1,6 +1,6 @@
 # Project contracts — implementation plan
 
-**Spec:** .ai/specs/2026-10-21-project-contracts.md
+**Spec:** .ai/specs/implemented/2026-10-21-project-contracts.md
 **Research:** .ai/research/project-billing-onboarding-ux.md, .ai/research/jamis-prototype-clins.md (section 10)
 **Closest sibling:** the service contract (same record, `x+/contract+/`, `apps/erp/app/modules/sales/ui/Contracts/`)
 **Branch:** projects-wbs-research-spec

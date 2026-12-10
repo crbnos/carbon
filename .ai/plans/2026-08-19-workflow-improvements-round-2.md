@@ -1,6 +1,6 @@
 # Workflow improvements, round 2 — implementation plan
 
-**Spec / source:** `.ai/specs/2026-08-19-workflow-improvements-round-2.md`
+**Spec / source:** `.ai/specs/implemented/2026-08-19-workflow-improvements-round-2.md`
 **Research:** `.ai/research/2026-08-19-workflow-improvements-round-2.md`
 **Branch:** `feat/workflow-improvements`
 
@@ -2288,7 +2288,7 @@ surfaces it; deleting it is deliberately not in scope.
 - Modify: `packages/jobs/src/workflows/docs/workflow-engine.md`
 - Modify: `packages/jobs/src/workflows/docs/workflow-matcher.md`
 - Modify: `packages/jobs/src/workflows/docs/workflow-actions.md`
-- Modify: `.ai/specs/2026-08-19-workflow-improvements-round-2.md` — changelog + status
+- Modify: `.ai/specs/implemented/2026-08-19-workflow-improvements-round-2.md` — changelog + status
 - Modify: `.ai/plans/automation/pending-changes.md` — mark round 2 done
 
 **Steps:**

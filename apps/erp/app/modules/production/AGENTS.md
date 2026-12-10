@@ -84,8 +84,8 @@ pnpm exec turbo run typecheck --filter=erp
 - Scheduling: `packages/planning/docs/scheduling-data-structures.md`
 - MRP and planned orders: `packages/planning/docs/mrp-system.md`, `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md`
 - Material sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
-- Batches: `.ai/specs/2026-08-21-job-operation-batching.md`
-- Strict backflush: `.ai/specs/2026-10-14-strict-backflush.md`
+- Batches: `.ai/specs/implemented/2026-08-21-job-operation-batching.md`
+- Strict backflush: `.ai/specs/implemented/2026-10-14-strict-backflush.md`
 - Machine time: `packages/ee/src/oee/AGENTS.md`
 - Make to Asset: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
 - Shop floor: `apps/mes/app/components/JobOperation/AGENTS.md`

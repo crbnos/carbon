@@ -69,6 +69,6 @@ pnpm exec turbo run typecheck --filter=@carbon/viewer
 ## Design records
 
 - Contracts: `.ai/specs/2026-07-04-animated-work-instructions-contracts.md`
-- Sub-assemblies: `.ai/specs/2026-09-30-assembly-sub-assemblies.md`
-- Visibility: `.ai/specs/2026-09-17-viewer-installed-component-visibility.md`
-- PMI: `.ai/specs/2026-10-26-step-pmi-viewer.md`, `.ai/specs/2026-10-27-pmi-inspection-plans.md`
+- Sub-assemblies: `.ai/specs/implemented/2026-09-30-assembly-sub-assemblies.md`
+- Visibility: `.ai/specs/implemented/2026-09-17-viewer-installed-component-visibility.md`
+- PMI: `.ai/specs/implemented/2026-10-26-step-pmi-viewer.md`, `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`

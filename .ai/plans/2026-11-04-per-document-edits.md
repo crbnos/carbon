@@ -1,6 +1,6 @@
 # Edits to one document — implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-04-per-document-edits.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-04-per-document-edits.md`
 **Branch:** `feat/document-editor-edits` (worktree `carbon-feat-document-editor-edits`)
 **Research:** `.ai/research/2026-11-04-per-document-edits-codebase.md` (render call sites, locks, menus)
 

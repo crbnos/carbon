@@ -1,6 +1,6 @@
 # Implementation Plan: SSO Domain Verification (DNS TXT)
 
-Spec: `.ai/specs/2026-08-27-sso-domain-verification.md`
+Spec: `.ai/specs/implemented/2026-08-27-sso-domain-verification.md`
 Branch: `sso-implementation-research` (feature branch, unmerged — migration edited in place)
 
 Key design point discovered during grounding: the connection lookups

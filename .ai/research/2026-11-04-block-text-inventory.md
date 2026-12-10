@@ -1,6 +1,6 @@
 # Block text inventory — document templates
 
-Research for `.ai/specs/2026-11-04-editable-block-content.md`. Read-only survey of
+Research for `.ai/specs/implemented/2026-11-04-editable-block-content.md`. Read-only survey of
 every user-visible string hard-coded inside the block-driven PDFs, what the
 editor lets a user change today, and how templates are validated and filled.
 

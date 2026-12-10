@@ -1,6 +1,6 @@
 # Rental agreement Next Invoice preview — implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-20-rental-next-invoice-preview.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-20-rental-next-invoice-preview.md`
 **Branch:** `feat/rental-invoice-preview`
 
 ## Progress

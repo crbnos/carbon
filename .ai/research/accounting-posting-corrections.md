@@ -86,7 +86,7 @@ Shipping-account assignment is an income-account setting. Its documented transac
 
 ## Carbon Scope Resolution
 
-On 2026-09-07 the user confirmed a separate shipping-revenue default column, a Shipping Revenue account under Revenue, and backfilled company defaults. They subsequently resolved the history question with: “we can assume that no one is use accounting yet and just fix it.” General competitor practices for mature ledgers above remain useful context, but a legacy accounting transition is unnecessary for this scoped implementation. The finalized design is [Accounting Posting Corrections](../specs/2026-09-07-accounting-posting-corrections.md).
+On 2026-09-07 the user confirmed a separate shipping-revenue default column, a Shipping Revenue account under Revenue, and backfilled company defaults. They subsequently resolved the history question with: “we can assume that no one is use accounting yet and just fix it.” General competitor practices for mature ledgers above remain useful context, but a legacy accounting transition is unnecessary for this scoped implementation. The finalized design is [Accounting Posting Corrections](../specs/implemented/2026-09-07-accounting-posting-corrections.md).
 
 ## Sources
 

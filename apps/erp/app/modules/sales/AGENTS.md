@@ -78,12 +78,12 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Pricing: `apps/erp/app/modules/sales/docs/quote-discount-system.md`
-- RMAs: `.ai/specs/2026-08-07-rma-module.md`
+- RMAs: `.ai/specs/implemented/2026-08-07-rma-module.md`
 - Rentals and service contracts: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
 - Rental delivery and return: `.ai/specs/2026-10-07-rental-shipments-and-receipts.md`
-- Project contracts: `.ai/specs/2026-10-21-project-contracts.md`
+- Project contracts: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Contract financing: `packages/ee/src/contract-financing/AGENTS.md`
-- Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+- Delivery date check: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md`
 
 ## Feature guides
 

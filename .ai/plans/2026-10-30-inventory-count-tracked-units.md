@@ -1,6 +1,6 @@
 # Inventory count for tracked units — implementation plan
 
-**Spec:** .ai/specs/2026-10-30-inventory-count-tracked-units.md
+**Spec:** .ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md
 **Research:** .ai/research/inventory-count-tracked-items.md
 **Closest sibling:** the inventory count itself; the grouped table copies Inventory → Receiving (`ui/Receiving/ReceivingTable.tsx`)
 **Branch:** `feat/inventory-count-tracked-units`, cut from `main`

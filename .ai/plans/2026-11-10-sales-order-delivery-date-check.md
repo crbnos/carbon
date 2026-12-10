@@ -1,6 +1,6 @@
 # Sales order delivery date check — implementation plan
 
-**Spec:** .ai/specs/2026-11-10-sales-order-delivery-date-check.md
+**Spec:** .ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md
 **Research:** .ai/research/order-promising-time-fence.md
 **Closest sibling:** the quote lead-time check (`routes/x+/quote+/$quoteId.$lineId.lead-time.tsx`, `QuoteLeadTimeModal.tsx`)
 **Branch:** naveenkash/time-fence-exception-messages

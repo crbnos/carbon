@@ -1,6 +1,6 @@
 # Lessee leases and the lease run — implementation plan
 
-**Spec:** .ai/specs/2026-10-11-lessee-leases.md
+**Spec:** .ai/specs/implemented/2026-10-11-lessee-leases.md
 **Research:** .ai/research/2026-10-11-lessee-lease-accounting.md
 **Run log:** .ai/runs/2026-10-11-lessee-leases.md
 **Branch:** tirana
@@ -107,7 +107,7 @@
 ```sql
 -- Enums for lessee leases and the lease run.
 -- Enum additions live alone: ADD VALUE cannot be used in the same transaction as the value.
--- Spec: .ai/specs/2026-10-11-lessee-leases.md
+-- Spec: .ai/specs/implemented/2026-10-11-lessee-leases.md
 
 ALTER TYPE "payableLineType" ADD VALUE IF NOT EXISTS 'Lease';
 ALTER TYPE "journalLineDocumentType" ADD VALUE IF NOT EXISTS 'Lease';

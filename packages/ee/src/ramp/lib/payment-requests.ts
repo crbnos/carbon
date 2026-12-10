@@ -5,7 +5,7 @@
 /**
  * Ready payment requests → Ramp draft bills, one bill per request.
  *
- * Spec: .ai/specs/2026-11-23-supplier-payment-requests.md ("Ramp: outbound").
+ * Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md ("Ramp: outbound").
  * Selection is by status, not by a posting-date window, so a request on an old
  * (even pre-cutover) invoice still goes out. The bill has ONE line coded to a
  * balance-sheet account: the AP control account for an invoice request (it pays

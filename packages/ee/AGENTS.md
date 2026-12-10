@@ -76,7 +76,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - Gates and licensing: `.claude/rules/commercial-licensing.md`, `packages/stripe/docs/billing-system.md`
 - Accounting sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Ramp: `packages/ee/src/ramp/AGENTS.md`
-- SSO: `.claude/rules/authentication-system.md`, `.ai/specs/2026-08-29-saml-sso-account-linking.md`
+- SSO: `.claude/rules/authentication-system.md`, `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md`
 - Machine monitoring: `packages/ee/src/oee/AGENTS.md`
 - Jira and Linear: `packages/ee/src/issue-sync/AGENTS.md`
 - Onshape panel: `packages/ee/src/onshape/AGENTS.md`

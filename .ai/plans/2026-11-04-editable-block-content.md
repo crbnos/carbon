@@ -1,6 +1,6 @@
 # Editable block content — implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-04-editable-block-content.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-04-editable-block-content.md`
 **Research:** `.ai/research/2026-11-04-block-text-inventory.md` (the list of every fixed string, with file:line)
 **Branch:** `feat/document-editor-edits` (worktree `<repo>`)
 

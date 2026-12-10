@@ -1,6 +1,6 @@
 # Sub-assembly staging — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-28-assembly-subassembly-staging.md`
+**Spec / source:** `.ai/specs/archived/2026-09-28-assembly-subassembly-staging.md`
 **Research:** `.ai/research/2026-09-28-assembly-subassembly-staging.md`
 **Branch:** `feat/asembly-view-isolation` (worktree `<repo>`)
 

@@ -83,9 +83,9 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
-- Scrap and unscrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
+- Scrap and unscrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
 - Projects: `.ai/specs/2026-10-03-projects.md` (Project stock)
-- Inspection hold: `.ai/specs/2026-11-03-goods-in-inspection-hold.md`, `apps/erp/app/modules/quality/docs/inspection-system.md`
+- Inspection hold: `.ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md`, `apps/erp/app/modules/quality/docs/inspection-system.md`
 
 ## Code outside this folder
 

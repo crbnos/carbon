@@ -1,6 +1,6 @@
 # Skip corrupted rows in backups; purge before restore — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-01-skip-corrupted-rows-in-backups.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-01-skip-corrupted-rows-in-backups.md`
 **Branch:** `feat/skip-corrupted-data-in-backups` (worktree `carbon-feat-skip-corrupted-data-in-backups`)
 **Local DB with the corruption:** `postgresql://postgres:postgres@localhost:59795/postgres` — companies `dab44qldq0gg27p2p9e0` (Carbon Development) and `JqvzHghaGpe7vTMU1Y27jP` (test comp) each carry 1 cross-company `pickMethod` row + 3 cross-company `jobOperationDependency` rows. **Do not delete them** (Task 11 uses a rolled-back transaction); the user tests the purge in the UI.
 **Never `git commit`.**
@@ -396,7 +396,7 @@ cd <repo> && pnpm lingui:extract
 **Depends on:** none
 **Files:**
 - Modify: `packages/jobs/src/backups/AGENTS.md` — the "Out-of-scope rows are FATAL" bullet
-- Modify: `.ai/specs/2026-09-01-skip-corrupted-rows-in-backups.md` — status → `in-progress`, changelog line
+- Modify: `.ai/specs/implemented/2026-09-01-skip-corrupted-rows-in-backups.md` — status → `in-progress`, changelog line
 
 **Steps:**
 1. In the rule, keep the first two paragraphs of the bullet. Replace the sentence starting "Do not rebuild it." through "…lowering the guard." with:

@@ -1,6 +1,6 @@
 # Demo Data Completeness — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-22-demo-data-completeness.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-22-demo-data-completeness.md`
 **Branch:** `feat/demo-data-completeness`
 **Research:** `.ai/research/2026-09-22-demo-data-current-coverage.md` (what exists), `.ai/research/2026-09-22-app-feature-surface.md` (what must be covered), `.ai/research/2026-09-22-demo-data-validation-gate.md` (validation holes)
 
@@ -295,5 +295,5 @@ pnpm --filter @carbon/database typecheck && pnpm --silent db:check:datasets
 **Files:**
 - Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md` — new slices, the pure validator, floors, new baseline paths, updated "Adding an industry" (12 slices incl. ops), corrected drift-check description (now blocks on internal inconsistency even with DB down).
 - Modify: `packages/database/src/datasets/AGENTS.md` — same, local detail.
-- Modify: `.ai/specs/2026-09-22-demo-data-completeness.md` — final Autonomous Decisions additions (anything re-decided via escape hatches), acceptance checklist ticked with evidence pointers.
+- Modify: `.ai/specs/implemented/2026-09-22-demo-data-completeness.md` — final Autonomous Decisions additions (anything re-decided via escape hatches), acceptance checklist ticked with evidence pointers.
 **Verify:** `pnpm --silent db:check:datasets` one last time; `git status` shows only the intended files.

@@ -1,6 +1,6 @@
 # Currency & Exchange Rate Architecture Refactor — implementation plan
 
-**Spec:** .ai/specs/2026-09-02-currency-exchange-rate-refactor.md
+**Spec:** .ai/specs/implemented/2026-09-02-currency-exchange-rate-refactor.md
 **Research:** .ai/research/exchange-rate-competitor-practice.md · .ai/research/2026-09-02-currency-architecture.md (the blast-radius map — consult it for every call-site list) · .ai/research/2026-09-02-exchange-rate-update-path.md
 **Branch:** hat-yai
 

@@ -3,7 +3,7 @@
 - **Status:** Implemented (on main, #1468)
 - **Date:** 2026-08-24
 - **Author:** aashu (with Claude)
-- **Research:** [.ai/research/2026-08-24-workflow-version-terminology.md](../research/2026-08-24-workflow-version-terminology.md)
+- **Research:** [.ai/research/2026-08-24-workflow-version-terminology.md](../../research/2026-08-24-workflow-version-terminology.md)
 
 ## Problem
 

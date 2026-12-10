@@ -2,8 +2,8 @@
 
 Status: **Implemented** (on main; approved in autonomous mode)
 Date: 2026-12-04
-Parent spec: `.ai/specs/2026-11-26-production-record.md`
-Research: `.context/research-document-edit.md` (local, codebase survey), plus `.ai/specs/2026-11-04-per-document-edits.md` (the engine this builds on).
+Parent spec: `.ai/specs/implemented/2026-11-26-production-record.md`
+Research: `.context/research-document-edit.md` (local, codebase survey), plus `.ai/specs/implemented/2026-11-04-per-document-edits.md` (the engine this builds on).
 
 ## TL;DR
 

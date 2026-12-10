@@ -498,7 +498,7 @@ material a month out becomes its own suggestion).
 
 The "capacity planning collision" risk (per-op reservations N×-over-booking a
 batch work center; nightly replan splitting a batch across work centers) is
-RESOLVED by `.ai/specs/2026-09-04-batch-release-and-scheduling.md`: a Released
+RESOLVED by `.ai/specs/implemented/2026-09-04-batch-release-and-scheduling.md`: a Released
 batch now schedules as ONE coalesced `capacityReservation` (tagged
 `jobOperationBatchId`), members pin to the batch window, and the batch stays on
 its work center. That spec also added the `Planned` pre-floor state ("Released"

@@ -6,7 +6,7 @@
 // settlement path. Server-only. Every function takes `db` (a Kysely handle or
 // transaction) and filters by companyId; the caller (the ERP operations, the
 // Ramp sync) decides the transaction boundary.
-// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 import { type Kysely, sql } from "kysely";
 import type { KyselyDatabase, KyselyTx } from "./client.ts";

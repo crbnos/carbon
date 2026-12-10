@@ -1,6 +1,6 @@
 # Job Operation Batching — implementation plan
 
-**Spec:** `.ai/specs/2026-08-21-job-operation-batching.md` (all questions resolved; status in-progress)
+**Spec:** `.ai/specs/implemented/2026-08-21-job-operation-batching.md` (all questions resolved; status in-progress)
 **Research:** `.ai/research/job-operation-batching.md`
 **Branch:** `feat/job-operation-batching-v2` (cut from `main` 2026-08-21)
 **Replanned:** 2026-08-21 (v2 of this plan — deterministic salvage mechanics)
@@ -463,7 +463,7 @@ git status --short packages/locale | head
   must resubmit the recorded quantities (mismatches are rejected).
 - Modify: `apps/erp/app/modules/resources/AGENTS.md` — port the salvage
   `batchable` flag mention.
-- Modify: `.ai/specs/2026-08-21-job-operation-batching.md` — changelog entry:
+- Modify: `.ai/specs/implemented/2026-08-21-job-operation-batching.md` — changelog entry:
   "Implemented on `feat/job-operation-batching-v2` (Tasks 1–11), migration
   `{timestamp}_job-operation-batching.sql`."
 

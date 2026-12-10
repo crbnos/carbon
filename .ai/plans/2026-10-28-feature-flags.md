@@ -1,6 +1,6 @@
 # Feature flags — implementation plan
 
-**Spec:** .ai/specs/2026-10-28-feature-flags.md
+**Spec:** .ai/specs/implemented/2026-10-28-feature-flags.md
 **Research:** .ai/research/2026-10-28-feature-flags.md
 **Closest sibling:** the OTEL exporter config (`packages/logger/src/tracing.server.ts`); for the hook, `apps/erp/app/hooks/useFlags.tsx`
 **Branch:** `feat/feature-flags` (worktree `../carbon-feature-flags`)

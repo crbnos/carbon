@@ -1,6 +1,6 @@
 # Ramp Integration — consolidated implementation record
 
-**Spec:** `.ai/specs/2026-09-19-ramp-integration.md`
+**Spec:** `.ai/specs/implemented/2026-09-19-ramp-integration.md`
 **Branch:** `feat/feat-ramp`
 **Status:** implemented (Ramp + Rillet legs live-verified; QBO VERIFY-flagged, Xero SPEND
 unverified; browser/live-sandbox verification of some criteria env-gated)

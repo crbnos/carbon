@@ -3,7 +3,7 @@
 > Status: implemented (on main)
 > Author: naveen + Claude
 > Date: 2026-08-27
-> Research: [.ai/research/sso-domain-verification.md](../research/sso-domain-verification.md)
+> Research: [.ai/research/sso-domain-verification.md](../../research/sso-domain-verification.md)
 > Parent spec: [2026-08-21-enterprise-saml-sso.md](2026-08-21-enterprise-saml-sso.md)
 
 ## TLDR

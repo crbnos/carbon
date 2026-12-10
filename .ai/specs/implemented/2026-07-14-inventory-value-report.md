@@ -5,7 +5,7 @@
 > Date: 2026-07-14
 > Research: `.ai/research/inventory-value-report.md` (SAP / NetSuite / BC / Fishbowl / Odoo survey + per-location-costing addendum)
 > Run record: `.ai/runs/2026-07-14-inventory-value-report.md`
-> Companions: `.ai/specs/2026-07-04-inventory-valuation-completeness.md` (costing engine — revaluation, LCNRV, adjustment GL; this report reads the layer math that spec defines) · `.ai/specs/2026-07-13-raw-materials-finished-goods-accounts.md` (the RM/FG account split the tie-out panel reads)
+> Companions: `.ai/specs/2026-07-04-inventory-valuation-completeness.md` (costing engine — revaluation, LCNRV, adjustment GL; this report reads the layer math that spec defines) · `.ai/specs/implemented/2026-07-13-raw-materials-finished-goods-accounts.md` (the RM/FG account split the tie-out panel reads)
 
 ## TLDR
 

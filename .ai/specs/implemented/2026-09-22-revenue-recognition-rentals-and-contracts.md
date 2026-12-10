@@ -25,7 +25,7 @@
 > Date: 2026-09-22
 > Tracking issues: crbnos/carbon#1048 (revenue recognition — this spec is its Phase 1), crbnos/carbon#1056 (leases — this spec supersedes the lessor slice), crbnos/carbon#1041 (fixed assets — this spec defines the inventory→asset bridge the make/CIP work reuses), crbnos/carbon#1060 (program tracker)
 > Research: `.ai/research/2026-09-21-sell-vs-rent-rental-revenue-recognition.md`
-> Related specs: `.ai/specs/2026-07-04-revenue-recognition.md` (full ASC 606 model; its SSP allocation, arrangements and POC become Phases 2–3 on the substrate built here), `.ai/specs/2026-07-04-lease-accounting.md` (lessee accounting, modifications, IFRS 16 delta stay there), `.ai/specs/archived/2026-07-04-fixed-assets-completeness.md` (components / impairment / reclassification; its CIP scope is carried here), `.ai/specs/2026-07-04-close-automation.md` (propose-only posture this spec follows), `.ai/specs/2026-08-07-rma-module.md` (tracked-entity reactivation precedent)
+> Related specs: `.ai/specs/2026-07-04-revenue-recognition.md` (full ASC 606 model; its SSP allocation, arrangements and POC become Phases 2–3 on the substrate built here), `.ai/specs/2026-07-04-lease-accounting.md` (lessee accounting, modifications, IFRS 16 delta stay there), `.ai/specs/archived/2026-07-04-fixed-assets-completeness.md` (components / impairment / reclassification; its CIP scope is carried here), `.ai/specs/2026-07-04-close-automation.md` (propose-only posture this spec follows), `.ai/specs/implemented/2026-08-07-rma-module.md` (tracked-entity reactivation precedent)
 
 ### TLDR
 

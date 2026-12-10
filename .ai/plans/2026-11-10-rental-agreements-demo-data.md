@@ -1,6 +1,6 @@
 # Rental agreements in the demo datasets — implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-10-rental-agreements-demo-data.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-10-rental-agreements-demo-data.md`
 **Branch:** `fix/rental-contacts-demo-data`
 
 ## Progress

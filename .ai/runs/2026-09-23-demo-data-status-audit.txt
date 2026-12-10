@@ -1,5 +1,5 @@
 DEMO DATA STATUS-MATRIX AUDIT — final (satellite)
-Spec: .ai/specs/2026-09-22-demo-data-completeness.md §B; plan Task 14 step 2. Enum labels read from pg_enum for each column's type
+Spec: .ai/specs/implemented/2026-09-22-demo-data-completeness.md §B; plan Task 14 step 2. Enum labels read from pg_enum for each column's type
 (generated types.ts Enums mirror pg_enum); workflowRun/workflowStepRun statuses from their CHECK constraints.
 
 GAPS FOUND ON THE FIRST AUDIT AND FIXED (all four datasets, validator-pinned):

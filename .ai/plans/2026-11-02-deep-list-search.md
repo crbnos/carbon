@@ -1,6 +1,6 @@
 # Deep search on order and quote lists — implementation plan
 
-**Spec / source:** .ai/specs/2026-11-02-deep-list-search.md
+**Spec / source:** .ai/specs/implemented/2026-11-02-deep-list-search.md
 **Research:** .ai/research/2026-11-02-deep-list-search.md
 **Closest sibling:** Inventory → Receiving (`purchaseOrderLinesToReceive`, `inventory.utils.ts`, `ui/Receiving/ReceivingTable.tsx`). This plan copies its search rule and its expanded-line look, then removes it.
 **Branch:** feat/deep-list-search
@@ -105,7 +105,7 @@ The question: does PostgREST filter on a computed field of a VIEW, and does `sel
 5. Run the Verify block. Copy its full output into `.ai/runs/2026-11-02-deep-list-search.md` under a heading `## Task 1 spike`.
 
 ```sql
--- Deep search on the order and quote lists (.ai/specs/2026-11-02-deep-list-search.md).
+-- Deep search on the order and quote lists (.ai/specs/implemented/2026-11-02-deep-list-search.md).
 -- "searchText" is a PostgREST computed field: a function of the list view's
 -- row. PostgREST runs it only when a query filters on it or selects it, so
 -- select=* and the detail pages never pay for it. Each value is lower-cased
@@ -226,7 +226,7 @@ Value sources (newest definitions, research §Q5; columns confirmed in `packages
 6. Append the Verify output to `.ai/runs/2026-11-02-deep-list-search.md` under `## Task 2`.
 
 ```sql
--- Deep search on the order and quote lists (.ai/specs/2026-11-02-deep-list-search.md).
+-- Deep search on the order and quote lists (.ai/specs/implemented/2026-11-02-deep-list-search.md).
 -- The purchase order "searchText" is in the previous migration
 -- (deep-list-search-spike). This file adds "searchText" for the other 7 list
 -- views, "searchLines" for all 8, and drops the view Inventory → Receiving read.

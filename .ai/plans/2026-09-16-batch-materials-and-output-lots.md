@@ -1,6 +1,6 @@
 # Batch Materials & Output Lots — implementation plan
 
-**Spec:** .ai/specs/2026-09-16-batch-materials-and-output-lots.md
+**Spec:** .ai/specs/implemented/2026-09-16-batch-materials-and-output-lots.md
 **Research:** .ai/research/batch-aggregated-material-consumption.md (+ .ai/research/batch-output-lot-identity.md)
 **Branch:** feat/batch-materials-and-output-lots (cut from `main`)
 

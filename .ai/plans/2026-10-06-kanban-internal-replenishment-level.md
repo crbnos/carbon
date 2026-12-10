@@ -1,6 +1,6 @@
 # Kanban Internal Replenishment Level — implementation plan
 
-**Spec:** .ai/specs/2026-10-06-kanban-internal-replenishment-level.md
+**Spec:** .ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md
 **Research:** .ai/research/kanban-internal-replenishment-level.md
 **Run record:** .ai/runs/2026-10-06-kanban-internal-replenishment-level.md
 **Branch:** naveenkash/kanban-circuit-replenishment-spec
@@ -89,7 +89,7 @@ The spec is updated with each of these. The plan follows the updated spec.
 ```sql
 -- Kanban replenishment level: a Transfer kanban fires when the projected
 -- quantity at its To storage unit is below this level.
--- Spec: .ai/specs/2026-10-06-kanban-internal-replenishment-level.md
+-- Spec: .ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md
 
 -- 1. The level on the kanban
 ALTER TABLE "kanban" ADD COLUMN IF NOT EXISTS "replenishmentLevel" NUMERIC;

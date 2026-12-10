@@ -1,6 +1,6 @@
 # Inventory Valuation Report — implementation plan
 
-**Spec:** .ai/specs/2026-07-14-inventory-value-report.md
+**Spec:** .ai/specs/implemented/2026-07-14-inventory-value-report.md
 **Research:** .ai/research/inventory-value-report.md
 **Run record:** .ai/runs/2026-07-14-inventory-value-report.md
 **Branch:** feat/inventory-report
@@ -49,7 +49,7 @@
 ```sql
 -- ============================================================
 -- get_inventory_valuation: method-faithful inventory value by (item, location).
--- Spec: .ai/specs/2026-07-14-inventory-value-report.md
+-- Spec: .ai/specs/implemented/2026-07-14-inventory-value-report.md
 --
 --   * quantityOnHand = ALL physical stock (On Hold + Rejected included; they are
 --     assets until written off). quantityOnHold / quantityRejected are additive

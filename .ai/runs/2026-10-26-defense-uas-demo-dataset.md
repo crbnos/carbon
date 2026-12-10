@@ -1,6 +1,6 @@
 # Run log — Defense UAS demo dataset
 
-> Spec: `.ai/specs/2026-10-26-defense-uas-demo-dataset.md`
+> Spec: `.ai/specs/implemented/2026-10-26-defense-uas-demo-dataset.md`
 > Plan: `.ai/plans/2026-10-26-defense-uas-demo-dataset.md`
 > Branch: `feat/defense-uas-dataset` (not committed — the user commits)
 

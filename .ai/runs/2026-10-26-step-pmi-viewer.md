@@ -14,7 +14,7 @@
 
 ## Phase log
 - research: `.ai/research/step-pmi-viewer.md`. The first product-survey agent stalled; the user asked to retry; two smaller agents finished it. STE-80 pass done.
-- spec: `.ai/specs/2026-10-26-step-pmi-viewer.md`. All open questions resolved autonomously and marked so. STE-80 pass done.
+- spec: `.ai/specs/implemented/2026-10-26-step-pmi-viewer.md`. All open questions resolved autonomously and marked so. STE-80 pass done.
 - plan: `.ai/plans/2026-10-26-step-pmi-viewer.md`, 10 tasks. STE-80 pass done.
 - execute: Tasks 1–10 done. Rust (occt-bridge, converter, assembler) built and tested in the `carbon-rust-dev` container: 63 assembler tests and every converter test pass, 8 of them for PMI (NIST fixtures through `PMI_FIXTURES`). Viewer: 231 tests pass; typecheck of `@carbon/viewer`, `@carbon/jobs`, `erp` and `mes` passes; Biome clean on changed files. Types generated from a throwaway database (see the plan's Deviations). The viewer subagent built Tasks 7–8; its prose went into no artifact.
 - test: browser check on a throwaway Vite page mounting the real `ModelPreview` with NIST CTC 01 and CTC 05 ingest outputs. PMI lines up with the model; a picked tolerance turns blue, highlights its faces and turns the camera; a saved view filters and turns the camera. The full `/test` skill was skipped: `crbn` could not start this worktree's stack (shared Redis pool full, 16 of 16), and freeing a slot would stop another session's stack.

@@ -1,6 +1,6 @@
 # Assembly step hidden components — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-25-assembly-step-hidden-components.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-25-assembly-step-hidden-components.md`
 **Branch:** `feat/asembly-view-isolation`
 **Worktree root:** `<repo>`
 (run every command from here)

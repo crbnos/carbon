@@ -1,6 +1,6 @@
 # Purchasing and supplier improvements — implementation plan
 
-**Spec / source:** `.ai/specs/2026-11-05-purchasing-supplier-improvements.md`
+**Spec / source:** `.ai/specs/implemented/2026-11-05-purchasing-supplier-improvements.md`
 **Branch:** `feat/purchasing-supplier-improvements`
 
 🛑 Do not commit until the user gives permission. The user chose one stop, after task 12.

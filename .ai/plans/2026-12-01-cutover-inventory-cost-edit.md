@@ -1,6 +1,6 @@
 # Edit the opening cost of FIFO and LIFO items — implementation plan
 
-**Spec / source:** `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md`
+**Spec / source:** `.ai/specs/implemented/2026-12-01-cutover-inventory-cost-edit.md`
 **Branch:** `feat/cutover-inventory-cost-edit`
 
 ## Progress
@@ -372,7 +372,7 @@ export async function action(args: ActionFunctionArgs) {
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — the `activation.inventory.tsx` sentence and enable step 2.
 - Modify: `docs/content/docs/reference/accounting.mdx` — lines 136 and 154.
 - Modify: `.ai/specs/implemented/2026-10-08-accounting-cutover.md` — the section 3 step 2 table, and a changelog line that points to the new spec.
-- Modify: `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md` — status and changelog.
+- Modify: `.ai/specs/implemented/2026-12-01-cutover-inventory-cost-edit.md` — status and changelog.
 
 **Steps:**
 1. Say the FIFO / LIFO cost is editable, kept in `accountingCutoverItemCost`, and needs Edit on accounting setup.

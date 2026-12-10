@@ -1,6 +1,6 @@
 # App-wide keyboard shortcuts — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-07-keyboard-shortcuts.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-07-keyboard-shortcuts.md`
 **Research:** `.ai/research/2026-09-07-keyboard-shortcuts.md`
 **Branch:** `feat/keyboard-shortcuts`
 **Prior art:** `.ai/plans/2026-09-04-keyboard-shortcuts.md` (the executed Button-infra plan this builds on)
@@ -590,5 +590,5 @@ pnpm run lint
 ```
 3. Manual/browser verification (requires the local dev stack; if not running, list this as pending for the user rather than starting Docker): walk spec acceptance criteria 1–9 with agent-browser via the `/auth` + `/test` skills — closed-loop per the lesson at `.ai/lessons.md:1292` (fresh reload per check).
 4. Update docs-sync dependents per `.claude/rules/keep-sources-in-sync.md`: grep `.claude/rules` and `packages/react/AGENTS.md` for `useKeyboardShortcuts` AND `usePrettifyShortcut`; update `conventions-ui.md`'s Button props list (currently omits `shortcut`/`hideShortcutKey`; add `shortcutGuard`) and `packages/react/AGENTS.md` Key Patterns; record any new lesson (candidates: topmost-dialog tie-break dependency, focus-aware submit guard) in `.ai/lessons.md`.
-5. Move `.ai/specs/2026-09-07-keyboard-shortcuts.md` to `.ai/specs/implemented/` after the user accepts the work (update it first if implementation diverged).
+5. Move `.ai/specs/implemented/2026-09-07-keyboard-shortcuts.md` to `.ai/specs/implemented/` after the user accepts the work (update it first if implementation diverged).
 6. Present the diff summary to the user for commit approval (never auto-commit).

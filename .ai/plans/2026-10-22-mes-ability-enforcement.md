@@ -1,6 +1,6 @@
 # MES ability enforcement — implementation plan
 
-**Spec:** `.ai/specs/2026-10-22-mes-ability-enforcement.md`
+**Spec:** `.ai/specs/implemented/2026-10-22-mes-ability-enforcement.md`
 **Branch:** `feat/mes-ability-enforcement`
 **Worktree:** `<repo>`
 

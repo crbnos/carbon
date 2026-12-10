@@ -1,6 +1,6 @@
 # Approval signatures — implementation plan
 
-Spec: `.ai/specs/2026-10-28-approval-signatures.md`. Branch `feat/user-signatures`.
+Spec: `.ai/specs/implemented/2026-10-28-approval-signatures.md`. Branch `feat/user-signatures`.
 
 Sibling: the profile photo (`ProfilePhotoForm`, `updateOwnAvatar`, the `photo`
 intent of `api+/account.profile.ts`).

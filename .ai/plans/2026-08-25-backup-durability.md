@@ -1,6 +1,6 @@
 # Backup durability and transparency — implementation plan
 
-**Spec:** `.ai/specs/2026-08-25-backup-durability.md`
+**Spec:** `.ai/specs/implemented/2026-08-25-backup-durability.md`
 **Reader doc:** `.ai/docs/backups.html`
 **Branch:** `feat/backup-durability`
 
@@ -159,7 +159,7 @@ Investigation task. Produces findings, changes no code.
      // The caller's permission was verified against `companyId`, but nothing
      // proved `jobId` belongs to it. Without this, a request pairing one
      // company's id with another company's job writes rows attributed to the
-     // wrong tenant — see .ai/specs/2026-08-25-backup-durability.md Part 3.
+     // wrong tenant — see .ai/specs/implemented/2026-08-25-backup-durability.md Part 3.
      return errorResponse(req, "Job not found in this company", 404);
    }
    ```
@@ -1793,7 +1793,7 @@ grep -n '\-\-stage' .husky/pre-commit
 - Modify: `.ai/docs/backup-durability-simple.md`
 - Modify: `.ai/docs/backup-durability-eli5.html`
 - Modify: `.ai/plans/2026-08-25-backup-durability.md`
-- Modify: `.ai/specs/2026-08-25-backup-durability.md`
+- Modify: `.ai/specs/implemented/2026-08-25-backup-durability.md`
 - Modify: `packages/jobs/AGENTS.md`
 - Modify: `AGENTS.md`
 
@@ -1830,10 +1830,10 @@ grep -n '\-\-stage' .husky/pre-commit
    sentence "The dated notes record names only" becomes "The saved schema records
    names only". Do not touch the template's `<style>` block or the theme script.
 4. `.ai/plans/2026-08-25-backup-durability.md`: mark Task 19 as reverted, with a
-   one-line pointer to `.ai/specs/2026-08-25-backup-durability.md`. Mark
+   one-line pointer to `.ai/specs/implemented/2026-08-25-backup-durability.md`. Mark
    Task 18 the same way.
-5. `.ai/specs/2026-08-25-backup-durability.md`: in the "Decisions at a glance"
-   table, append " — **superseded**, see `.ai/specs/2026-08-25-backup-durability.md`"
+5. `.ai/specs/implemented/2026-08-25-backup-durability.md`: in the "Decisions at a glance"
+   table, append " — **superseded**, see `.ai/specs/implemented/2026-08-25-backup-durability.md`"
    to the D6 and D7 rows.
 6. `packages/jobs/AGENTS.md`: in the Validation Commands block, replace the
    `db:check:backups` paragraph — it currently says the check compares "the

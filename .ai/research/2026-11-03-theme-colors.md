@@ -1,7 +1,7 @@
 # Theme colors — how other apps color the app frame
 
 > Date: 2026-11-03
-> Feeds: `.ai/specs/2026-11-03-theme-colors.md`
+> Feeds: `.ai/specs/implemented/2026-11-03-theme-colors.md`
 
 ## Question
 

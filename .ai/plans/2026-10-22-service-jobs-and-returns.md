@@ -1,6 +1,6 @@
 # Service jobs and customer returns — implementation plan
 
-**Spec:** .ai/specs/2026-10-22-service-jobs-and-returns.md
+**Spec:** .ai/specs/implemented/2026-10-22-service-jobs-and-returns.md
 **Research:** .ai/research/2026-10-22-service-rma-postings.md, .ai/research/serial-service-cost-treatment.md
 **Closest sibling:** the maintenance dispatch (`x+/maintenance+/`, `apps/erp/app/modules/resources/ui/Maintenance/`, MES `dispatch.*`). The dispatch grid copies the People board (`x+/priority+/people.tsx`).
 **Branch:** projects-port-main, worktree `<repo>` (PR #2003). Brad moved all sessions here on 2026-10-23. Other sessions share this worktree: stage files by name only, and announce any stash, merge, rebase or reset first.
@@ -421,7 +421,7 @@ pnpm db:check:datasets && pnpm db:check:backups
 
 **Depends on:** Task 6
 **Files:**
-- Move: `.ai/specs/implemented/2026-10-08-field-service.md` → `.ai/specs/archived/2026-10-08-field-service.md`, with `> Superseded by: .ai/specs/2026-10-22-service-jobs-and-returns.md` under its title
+- Move: `.ai/specs/implemented/2026-10-08-field-service.md` → `.ai/specs/archived/2026-10-08-field-service.md`, with `> Superseded by: .ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` under its title
 - Delete: `.claude/rules/field-service.md`, `apps/erp/app/modules/service/AGENTS.md` and `CLAUDE.md`, `docs/content/docs/reference/service-orders.mdx`
 - Modify: root `AGENTS.md` (line 107), `docs/content/docs/reference/meta.json` (line 19)
 - Modify: `apps/erp/app/modules/projects/docs/projects-system.md` (the "Service projects" section, lines 285–317, and the mentions at 186, 227, 588, 689, 696, 775, 822–827, 958), `project-control.md` (line 81), `authz-manifest.md` (lines 65–69), `traceability-model.md` (lines 75–83, 126–127), `ramp-integration.md` (lines 276–277), `inventory-system.md` (lines 61, 285–286), `onboarding-company-templates.md` (`SERVICE_ORDER_TABLES`)
@@ -431,7 +431,7 @@ pnpm db:check:datasets && pnpm db:check:backups
 **Steps:**
 1. Move the old spec and add the superseded line.
 2. Delete the 4 files.
-3. Point the root `AGENTS.md` "Field service" row at `.ai/specs/2026-10-22-service-jobs-and-returns.md` until Task 36 writes the new rule.
+3. Point the root `AGENTS.md` "Field service" row at `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` until Task 36 writes the new rule.
 4. Remove `service-orders` from `meta.json`.
 5. In each rule, AGENTS file and docs page, delete the sentences about service orders, visits, service projects, coverage per charge and depot repair. Delete; do not rewrite. Task 36 writes the new text.
 6. In `terms.ts`, delete the service order and visit terms. Keep "customer asset".

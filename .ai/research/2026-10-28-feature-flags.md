@@ -1,6 +1,6 @@
 # Research — feature flags for Carbon instances
 
-Date: 2026-10-28. Spec: `.ai/specs/2026-10-28-feature-flags.md`.
+Date: 2026-10-28. Spec: `.ai/specs/implemented/2026-10-28-feature-flags.md`.
 
 ## Question
 

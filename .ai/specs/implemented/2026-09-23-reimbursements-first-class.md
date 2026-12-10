@@ -81,7 +81,7 @@ lines both, including adding and removing lines. The full model — import as Dr
 auto-posting, the two-mode detail/edit surface, the line editor, the running total, and
 first-class provider attribution (the Ramp **logo**, the external id, and an "imported from
 RAMP" Activity entry) — is specified once in
-**`.ai/specs/2026-09-23-editable-imported-spend-documents.md`** and applies here identically.
+**`.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`** and applies here identically.
 This spec owns the reimbursement data model; that one owns the shared shape.
 
 `reimbursementLine` must therefore mirror `chargeLine` exactly (`accountId`, `costCenterId`,
@@ -375,7 +375,7 @@ retained only for the provider-side vendor mapping on QBO/Xero.
 - 2026-09-23: Reversed the "read and sync only" narrowing after reviewing Rillet's UI.
   Reimbursements are still never hand-created, but an imported one IS editable while Draft —
   header and lines. The shared editing model, line editor and provider attribution moved to
-  `.ai/specs/2026-09-23-editable-imported-spend-documents.md`; `reimbursementLine` must mirror
+  `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`; `reimbursementLine` must mirror
   `chargeLine` so one editor serves both.
 - 2026-09-23: Created. Open questions resolved autonomously as part of a batch spec request;
   awaiting veto. Grounded in the 2026-09-22 ERP research plus the 2026-09-23 Rillet API survey

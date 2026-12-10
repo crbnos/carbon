@@ -1,7 +1,7 @@
 # Editable block content — end-to-end check
 
 - **Date:** 2026-11-04
-- **Spec:** `.ai/specs/2026-11-04-editable-block-content.md`
+- **Spec:** `.ai/specs/implemented/2026-11-04-editable-block-content.md`
 - **Stack:** worktree `carbon-feat-document-editor-edits`, `crbn up --no-portless` (http://localhost:3000), satellite demo data, user `test@carbon.ms`.
 - **How:** the editor was driven with `agent-browser`. Each PDF was fetched inside the logged-in page and read with `pdftotext`. Stored rows were read with `psql`.
 

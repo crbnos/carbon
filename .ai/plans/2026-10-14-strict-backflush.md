@@ -1,6 +1,6 @@
 # Strict backflush — implementation plan
 
-**Spec:** .ai/specs/2026-10-14-strict-backflush.md
+**Spec:** .ai/specs/implemented/2026-10-14-strict-backflush.md
 **Research:** none (every decision came from the user in the design chat)
 **Branch:** naveenkash/mxnb2
 

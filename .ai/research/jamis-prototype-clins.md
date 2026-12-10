@@ -6,7 +6,7 @@ This survey asks how government contracting ERPs handle a CLIN for a hardware
 or prototype deliverable. It covers how the CLIN links to the project, how a
 production order collects cost, how the part ships, and how it bills. It also
 asks how much training each design costs. It feeds section 10 of
-`.ai/specs/2026-10-21-project-contracts.md` (Build, Deliver, invoice on the
+`.ai/specs/implemented/2026-10-21-project-contracts.md` (Build, Deliver, invoice on the
 CLIN).
 
 All four products link the CLIN to a project billing node, and a production

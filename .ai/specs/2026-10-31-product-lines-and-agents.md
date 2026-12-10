@@ -4,7 +4,7 @@
 > Author: barbinbrad
 > Date: 2026-10-31
 > Plan: `.ai/plans/2026-10-31-product-lines-and-agents.md`
-> Related: `.ai/specs/2026-10-17-issue-tracker-sync.md`, `.ai/specs/in-app-agent.md`, `apps/erp/app/modules/projects/AGENTS.md`
+> Related: `.ai/specs/implemented/2026-10-17-issue-tracker-sync.md`, `.ai/specs/implemented/in-app-agent.md`, `apps/erp/app/modules/projects/AGENTS.md`
 
 ## TLDR
 

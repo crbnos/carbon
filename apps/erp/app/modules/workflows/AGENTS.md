@@ -70,7 +70,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Engine, matcher and catalog: `packages/jobs/src/workflows/docs/workflow-engine.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md`, `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 - Run history: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
-- Publish and unpublish: `.ai/specs/2026-08-24-workflow-publish-unpublish.md`
+- Publish and unpublish: `.ai/specs/implemented/2026-08-24-workflow-publish-unpublish.md`
 - Builder canvas: `.ai/specs/implemented/2026-07-31-workflows-builder-canvas.md`
 
 ## Feature guides

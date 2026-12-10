@@ -1,6 +1,6 @@
 # Service Make-to-Order Jobs — implementation plan
 
-**Spec:** .ai/specs/2026-07-14-service-make-to-order-jobs.md
+**Spec:** .ai/specs/implemented/2026-07-14-service-make-to-order-jobs.md
 **Research:** .ai/research/service-make-to-order-jobs.md
 **Branch:** feat/service
 

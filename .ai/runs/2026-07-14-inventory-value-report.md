@@ -17,7 +17,7 @@
 
 ## Phase log
 - Plan: written — `.ai/plans/2026-07-14-inventory-value-report.md` (7 tasks; awaiting approval gate). Revised 2026-07-14 per Brad: types ARE regenerated + committed normally (`pnpm db:migrate`); the "cloud-generated types, use casts" memory was wrong and has been deleted/corrected; services use fully typed rpc calls + Awaited<ReturnType> row types.
-- Spec: done — `.ai/specs/2026-07-14-inventory-value-report.md`. All 6 grill questions + costLedger.locationId decision resolved by Brad before writing; spec written with resolutions baked in. Gate satisfied: zero unresolved open questions.
+- Spec: done — `.ai/specs/implemented/2026-07-14-inventory-value-report.md`. All 6 grill questions + costLedger.locationId decision resolved by Brad before writing; spec written with resolutions baked in. Gate satisfied: zero unresolved open questions.
 - Research: done — `.ai/research/inventory-value-report.md`. Surveyed SAP (S/4HANA + B1), NetSuite, Dynamics BC, Fishbowl, Odoo + explored Carbon internals. Key internal finding: `get_inventory_value_by_location` RPC exists (migration 20260325031223) but has zero app callers — dead code this feature will supersede.
 
 - Execute: done — 7/7 tasks, 6 commits on feat/inventory-report. RPC math proven by rolled-back psql validation (7/7 asserts, incl. one real bug caught: account is companyGroup-scoped). 156 translations filled. Browser verification was deselected by Brad at phase selection — verify manually: open /x/inventory/valuation as an accounting-view user on the running stack; check group toggle, as-of label, tie-out popover, CSV download, and that a non-accounting user sees no nav entry + 403.

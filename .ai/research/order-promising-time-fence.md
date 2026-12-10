@@ -180,7 +180,7 @@ This file does not repeat the CTP engine survey. For that, see `.ai/research/quo
 
 | Item | Current behavior | Source |
 |---|---|---|
-| Sales order line date | One date: `salesOrderLine.promisedDate`. The user types it, or quote conversion sets it to today + `quoteLinePrice.leadTime`. | `packages/database/src/types.ts`; `.ai/specs/2026-09-22-quote-lead-time-prediction.md` |
+| Sales order line date | One date: `salesOrderLine.promisedDate`. The user types it, or quote conversion sets it to today + `quoteLinePrice.leadTime`. | `packages/database/src/types.ts`; `.ai/specs/implemented/2026-09-22-quote-lead-time-prediction.md` |
 | Requested date | Only on the shipment header: `salesOrderShipment.receiptRequestedDate` and `receiptPromisedDate`. | `packages/database/src/types.ts` |
 | MRP demand date | MRP reads `promisedDate`, else today, in weekly periods. A wrong promise becomes wrong demand. | `packages/planning/src/mrp/plan-company.ts:568` |
 | Check at order entry | None. | `apps/erp/app/modules/sales/ui/SalesOrder/SalesOrderLineForm.tsx` |

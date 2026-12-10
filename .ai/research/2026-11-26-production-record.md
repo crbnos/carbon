@@ -1,6 +1,6 @@
 # Production Record: where the data lives and what to copy
 
-Research for `.ai/specs/2026-11-26-production-record.md`. Part A maps each record field to its source. Part B lists the code to copy.
+Research for `.ai/specs/implemented/2026-11-26-production-record.md`. Part A maps each record field to its source. Part B lists the code to copy.
 
 ## Part A: data sources
 

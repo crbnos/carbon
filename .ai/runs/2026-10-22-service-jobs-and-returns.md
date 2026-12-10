@@ -1,7 +1,7 @@
 # Service jobs and customer returns — run log
 
 **Plan:** .ai/plans/2026-10-22-service-jobs-and-returns.md
-**Spec:** .ai/specs/2026-10-22-service-jobs-and-returns.md
+**Spec:** .ai/specs/implemented/2026-10-22-service-jobs-and-returns.md
 **Branch:** projects-port-main (worktree `kelowna-port`)
 **Mode:** autonomous, overnight (Brad, 2026-10-23: "when the branch is updated, let's execute on the service plan autonomously")
 

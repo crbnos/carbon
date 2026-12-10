@@ -1,6 +1,6 @@
 # Demo Data Screen Coverage — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-23-demo-data-screen-coverage.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-23-demo-data-screen-coverage.md`
 **Branch:** `feat/demo-data-completeness` (checkout `<repo>`)
 **Research (per-screen sources, filters, exact tables to seed):**
 - `.ai/research/2026-09-23-screen-audit-erp-commercial.md` (sales, purchasing, invoicing, accounting)

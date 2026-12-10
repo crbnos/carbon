@@ -86,7 +86,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Spec: `.ai/specs/2026-09-19-ramp-integration.md`
+- Spec: `.ai/specs/implemented/2026-09-19-ramp-integration.md`
 - Reimbursements: `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`
 - Sync engine: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`, `apps/erp/app/modules/invoicing/AGENTS.md`

@@ -1,6 +1,6 @@
 # Goods-In Inspection Hold — implementation plan
 
-**Spec:** .ai/specs/2026-11-03-goods-in-inspection-hold.md
+**Spec:** .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md
 **Research:** .ai/research/2026-11-03-goods-in-inspection-hold.md
 **Closest sibling:** no new record type. Siblings per part: `location.responsibleEmployee` + `ResponsibleEmployeeCard` (settings), `stockTransfer.kanbanId` (putaway link), `app.storage_unit_nettable_refresh` (release GUC), `RejectLotModal` (Partial modal).
 **Branch:** naveenkash/goods-in-inspection-hold
@@ -891,7 +891,7 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:63240/postgres pnpm --f
 - Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — the hold guard and `app.inspection_release`
 - Modify: `apps/erp/app/modules/inventory/AGENTS.md`, `apps/erp/app/modules/quality/AGENTS.md`, `apps/erp/app/modules/settings/AGENTS.md`
 - Modify: `docs/content/docs/reference/receipts.mdx` (and the inspections reference page if one exists)
-- Modify: `.ai/specs/2026-11-03-goods-in-inspection-hold.md` — changelog and any divergence
+- Modify: `.ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md` — changelog and any divergence
 
 **Steps:**
 1. Describe only committed behavior.

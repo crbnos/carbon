@@ -73,8 +73,8 @@ pnpm exec turbo run typecheck --filter=mes
 ## Design records
 
 - Module guide: `apps/erp/app/modules/service/AGENTS.md`
-- `.ai/specs/2026-10-22-service-jobs-and-returns.md`
-- `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md`
+- `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md`
+- `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md`
 
 ## Code outside this folder
 

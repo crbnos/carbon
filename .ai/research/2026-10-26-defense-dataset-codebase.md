@@ -145,9 +145,9 @@ Paths under `datasets/` mean `packages/database/src/datasets/`.
   - Precision and motor (Tasks 10-11, `:489-511`) were "data-only … satellite-parity volume, no empty
     slice". They "may run as parallel subagents" (`:28`).
 - Later passes changed all four datasets together:
-  - `.ai/specs/2026-09-22-demo-data-completeness.md` (Goal 4: "All four industries stay in rough
+  - `.ai/specs/implemented/2026-09-22-demo-data-completeness.md` (Goal 4: "All four industries stay in rough
     volume parity … enforced structurally by required (non-optional) slice fields")
-  - `.ai/specs/2026-09-23-demo-data-screen-coverage.md`
+  - `.ai/specs/implemented/2026-09-23-demo-data-screen-coverage.md`
   - The plan for the latter says "Author `data/satellite/` first, then robotics / precision / motor
     with … the same shape and volume" (`.ai/plans/2026-09-23-demo-data-screen-coverage.md:17`).
 
@@ -390,12 +390,12 @@ It runs on every pre-commit that touches `packages/database/` (rule `:603-607`).
 
 ### Model pipeline (outside the repo, read for context)
 
-- Spec `.ai/specs/2026-09-30-demo-models-robotics-precision-motor.md:29-33`:
+- Spec `.ai/specs/implemented/2026-09-30-demo-models-robotics-precision-motor.md:29-33`:
   - The pipeline is CadQuery STEP → assembler convert at 0.5 / 0.3 (fall back to 2.0 / 1.0 if the GLB
     is over 3.5 MB) → `.glb` + `.graph.json` → a generated `assembly.ts`.
   - Acceptance criteria: GLB ≤ 3.5 MB, about 150–450 leaves, ≥ 8 colours, every leaf in one step
     (`:115`).
-- Satellite spec: every product name must be unique so node ids never collide (`.ai/specs/2026-09-30-satellite-demo-cad-model.md:38-39`).
+- Satellite spec: every product name must be unique so node ids never collide (`.ai/specs/implemented/2026-09-30-satellite-demo-cad-model.md:38-39`).
 - Local tooling: `<local plans>/satellite-model/`. It holds `cadlib.py`, `bake.py`,
   `gen_assembly.py`, `steps_<model>.py` and `motions/`.
   - `gen_assembly.py` emits the `assembly.ts` and asserts that every node id lands in a step.
@@ -430,7 +430,7 @@ It runs on every pre-commit that touches `packages/database/` (rule `:603-607`).
 
 | Capability | What exists (evidence) | Seedable by a dataset? |
 |---|---|---|
-| **`CONTROLLED_ENVIRONMENT`** | Deployment env flag, "true for an ITAR / controlled deployment" (`packages/env/src/schema.ts:116-118`; `env/src/index.ts:116-118`). See the list below the table. | **No.** Deployment-wide, not per company. The spec lists "subsidiaries/ITAR (env- or credential-gated)" as a non-goal (`.ai/specs/2026-09-23-demo-data-screen-coverage.md:25`). |
+| **`CONTROLLED_ENVIRONMENT`** | Deployment env flag, "true for an ITAR / controlled deployment" (`packages/env/src/schema.ts:116-118`; `env/src/index.ts:116-118`). See the list below the table. | **No.** Deployment-wide, not per company. The spec lists "subsidiaries/ITAR (env- or credential-gated)" as a non-goal (`.ai/specs/implemented/2026-09-23-demo-data-screen-coverage.md:25`). |
 | **ITAR attestation** | `itarCertification` table: entity Rider and user US-Person attestations with version, hash, signer, IP, 365-day expiry; server-only writes (`migrations/20260812151247_itar-certification.sql:1-60`). Settings → ITAR Certifications, shown only in a controlled environment (`useSettingsSubmodules.tsx:217-223`). | **No.** No slice field (grep of `types.ts`). Excluded in `2026-09-22-demo-data-completeness.md:21`. |
 | **Export-control fields (ECCN / USML / country of origin / HTS)** | **Not found** as columns. The `item` columns are `active, assignee, changeOrderId, …, itemTrackingType, mpn, …, thumbnailPath, trackingMethod, type, unitOfMeasureCode` (generated `types.ts` `item` Row). | **Partly, as a custom field.** Satellite seeds `{ table: "part", name: "Export classification (ECCN)", dataType: "Text" }` (`data/satellite/ops.ts:506-510`). `CustomFieldSpec` defines a field but carries **no per-part value** (`types.ts:2069-2075`). |
 | **Export rule on sales docs** | Sales enforcement rules can test `customer.location.countryCode` and customer type. Satellite seeds "ITAR spacecraft — US ship-to only", severity error, on SO and invoice lines for `SAT-1000` and `ADCS-001` (`data/satellite/items.ts:948-961`). | **Yes** (`items.enforcementRules`, `types.ts:535`; spec `:455-491`). It cannot be shown firing, because every party shares one country (§2D). |

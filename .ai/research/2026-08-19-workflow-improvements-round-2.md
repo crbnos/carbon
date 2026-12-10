@@ -1,6 +1,6 @@
 # Research — Workflow improvements (round 2)
 
-Codebase research backing `.ai/specs/2026-08-19-workflow-improvements-round-2.md`.
+Codebase research backing `.ai/specs/implemented/2026-08-19-workflow-improvements-round-2.md`.
 Grounded against the branch `feat/workflow-improvements` as of 2026-08-19. No external
 research: every item is internal/mechanical to Carbon's own workflow subsystem, with one
 in-repo precedent (storage rules) noted below.

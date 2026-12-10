@@ -1,6 +1,6 @@
 # Plan: Picked-material return timing (job vs operation)
 
-Spec: `.ai/specs/2026-08-04-picked-material-return-timing.md`
+Spec: `.ai/specs/implemented/2026-08-04-picked-material-return-timing.md`
 Research: `.ai/research/material-staging-return-timing.md`
 
 Owed formula (final): `owed = (jobMaterial.estimatedQuantity ÷ job.quantity) × op.quantityComplete`

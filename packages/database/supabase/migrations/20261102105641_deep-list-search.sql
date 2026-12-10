@@ -1,4 +1,4 @@
--- Deep search on the order and quote lists (.ai/specs/2026-11-02-deep-list-search.md).
+-- Deep search on the order and quote lists (.ai/specs/implemented/2026-11-02-deep-list-search.md).
 --
 --   "searchLines"(<view>) — a PostgREST computed field (a function of the
 --       view's row): the document's lines as JSON. PostgREST runs it only when

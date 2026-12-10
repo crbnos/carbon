@@ -138,7 +138,7 @@ claiming requires DNS proof — a squatter can no longer hold a domain they don'
 - **No DNS/verification code in the repo** (only an SSRF `dns.lookup` guard in
   `packages/jobs/src/workflows/actions/url-guard.ts`). Available building blocks:
   Inngest scheduled jobs (retention pattern), `@carbon/kv` Ratelimit, security-email
-  pattern (`mfa-email.server.ts`), `.ai/specs/2026-08-21-enterprise-saml-sso.md`
+  pattern (`mfa-email.server.ts`), `.ai/specs/implemented/2026-08-21-enterprise-saml-sso.md`
   (which never mentions ownership verification — this is a new requirement, and its
   risk table's "rogue IdP asserting another company's domain" item is exactly what
   verification mitigates at claim time).

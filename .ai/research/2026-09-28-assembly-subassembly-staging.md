@@ -151,8 +151,8 @@ Paths below are relative to that root. Anything I inferred rather than read is m
 - `.ai/plans/2026-07-06-order-preserving-motion-replan.md`: the design behind re-motion with fixed order and forward collision.
 - `.ai/plans/2026-07-06-assembly-visual-motion-camera-editor.md`: drag-waypoint motion editor plus per-step camera.
 - `.ai/plans/2026-07-05-assembly-planner-v3.md`, `2026-07-06-planner-secured-last-and-gaskets.md`, `2026-07-06-planner-regression-fix.md`, `2026-07-09-assembly-sequence-connectivity.md`: planner ordering. Connectivity covers floating islands and base selection.
-- `.ai/specs/2026-09-17-viewer-installed-component-visibility.md` plus its plan: `installedMode` and named views.
-- `.ai/specs/2026-09-25-assembly-step-hidden-components.md` plus its plan: the per-step `hiddenComponentNodeIds` on this branch.
+- `.ai/specs/implemented/2026-09-17-viewer-installed-component-visibility.md` plus its plan: `installedMode` and named views.
+- `.ai/specs/implemented/2026-09-25-assembly-step-hidden-components.md` plus its plan: the per-step `hiddenComponentNodeIds` on this branch.
 - `.ai/specs/2026-07-15-assembler-deployment.md`, `2026-07-15-assembler-model-pipeline.md`, `.ai/plans/2026-07-10-geometry-service-rust-rewrite.md`: assembler service infrastructure.
 - `.ai/research/animated-work-instructions.md` §5: suggests exploding along the planner's removal directions with offset = bbox clearance × a constant, and flags auto-explode patents US 9,053,258 and US 7,295,201 (`:85-93`).
 - `.ai/lessons.md`:

@@ -1,6 +1,6 @@
 # Defense UAS demo dataset — implementation plan
 
-**Spec / source:** `.ai/specs/2026-10-26-defense-uas-demo-dataset.md`
+**Spec / source:** `.ai/specs/implemented/2026-10-26-defense-uas-demo-dataset.md`
 **Branch:** `feat/defense-uas-dataset` (in the user's checkout `<repo>`, never a worktree)
 **Mode:** autonomous. Never run `git commit`: the user's standing rule forbids it without permission.
 

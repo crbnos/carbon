@@ -21,7 +21,7 @@
 
 ## Phase log
 
-- spec: `.ai/specs/2026-10-14-strict-backflush.md` — STE-80 pass done
+- spec: `.ai/specs/implemented/2026-10-14-strict-backflush.md` — STE-80 pass done
 - plan: `.ai/plans/2026-10-14-strict-backflush.md` — STE-80 pass done, all 12 tasks checked
 - execute: typecheck green (`@carbon/database`, `@carbon/server-functions`, `erp`, `mes`); tests green (ERP 2054, MES 69, server functions 365, database 476, checks 305); Biome clean; clobbers clean
 - self-review: lock added (above); no other must-fix

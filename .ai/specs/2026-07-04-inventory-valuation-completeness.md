@@ -105,7 +105,7 @@ Lines are proposed only where `NRV < carrying unit cost` (item level — the ASC
 ### 4. Quantity-adjustment GL posting
 
 > **Superseded/expanded 2026-07-14** by
-> `.ai/specs/2026-07-14-inventory-adjustment-gl-posting.md`: posting is unified
+> `.ai/specs/implemented/2026-07-14-inventory-adjustment-gl-posting.md`: posting is unified
 > into a `post-inventory-adjustment` edge function (Kysely transaction) used by
 > ERP + MES + `post-inventory-count` — not a service-level leg as sketched
 > below. Accounts and valuation rules below still hold.
@@ -373,7 +373,7 @@ No new blocking questions surfaced while writing; judgment calls (direct write-d
 ## Changelog
 
 - 2026-07-14: §4 (quantity-adjustment GL) superseded/expanded by
-  `.ai/specs/2026-07-14-inventory-adjustment-gl-posting.md` — unified
+  `.ai/specs/implemented/2026-07-14-inventory-adjustment-gl-posting.md` — unified
   `post-inventory-adjustment` edge function (Brad's decision), count/Rectify
   posting, and a tie-out Reconcile action (draft adjusting journal); accounts
   (5310) and valuation rules unchanged.

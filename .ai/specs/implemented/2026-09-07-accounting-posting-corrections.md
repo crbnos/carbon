@@ -4,7 +4,7 @@
 > Author: Codex, with Brad
 > Date: 2026-09-07
 > Implementation and browser verification are complete. Connected-provider limits remain explicit below.
-> Implementation plan: [Accounting Posting Corrections](../plans/2026-09-07-accounting-posting-corrections.md).
+> Implementation plan: [Accounting Posting Corrections](../../plans/2026-09-07-accounting-posting-corrections.md).
 
 ## TLDR
 
@@ -12,7 +12,7 @@ Correct three verified accounting defects: separate collected sales tax and cust
 
 ## Problem Statement
 
-The [code-based readiness audit](../plans/improve/2026-09-07-accounting-readiness-audit.md) checked the implementation behind [#1060](https://github.com/crbnos/carbon/issues/1060), rather than relying on issue statuses. This spec selects the posting/FX/consolidation corrections from that audit. Source baseline: `0a9aef2444b04f0a0f0ade6f99dcd8e60aa3ec30`.
+The [code-based readiness audit](../../plans/improve/2026-09-07-accounting-readiness-audit.md) checked the implementation behind [#1060](https://github.com/crbnos/carbon/issues/1060), rather than relying on issue statuses. This spec selects the posting/FX/consolidation corrections from that audit. Source baseline: `0a9aef2444b04f0a0f0ade6f99dcd8e60aa3ec30`.
 
 > The edge-function links below point at that baseline. #1767 removed those edge functions. Sales and purchase posting now live in `postSalesInvoice` and `postPurchaseInvoice` (`apps/erp/app/modules/invoicing/invoicing.service.ts`). The payment builder is `packages/database/src/build-payment-journal.ts`. `translateCompanyBalances` is in `apps/erp/app/modules/accounting/accounting.service.ts`.
 
@@ -20,9 +20,9 @@ The [code-based readiness audit](../plans/improve/2026-09-07-accounting-readines
 | --- | --- |
 | Sales posting credits the gross charge to `salesAccount` | [post-sales-invoice](../../packages/database/supabase/functions/post-sales-invoice/index.ts), line calculation near 318 and revenue postings near 419/516: merchandise, add-ons, shipping, and tax are combined. Tax inflates revenue; shipping cannot be reported separately. |
 | Already-base invoice amounts receive another FX multiplication | Sales posting near 344 and [purchase posting](../../packages/database/supabase/functions/post-purchase-invoice/index.ts) near 832. An economic base amount of 100 at foreign/base rate 1.10 becomes GL 110. This is an extra conversion of a base field, not a universal rate-squared error. Receipt matching can consequently manufacture PPV. |
-| Payments, credits, and provider adapters disagree about denomination | [payment builder](../../packages/database/supabase/functions/post-payment/build-payment-journal.ts), [invoicing service](../../apps/erp/app/modules/invoicing/invoicing.service.ts), and [document-costing conversion](../../packages/ee/src/accounting/core/document-costing.ts). Payment cash is multiplied to base; invoice-base applications are compared with payment-currency totals; base costing lines are divided to foreign currency. |
+| Payments, credits, and provider adapters disagree about denomination | [payment builder](../../packages/database/supabase/functions/post-payment/build-payment-journal.ts), [invoicing service](../../../apps/erp/app/modules/invoicing/invoicing.service.ts), and [document-costing conversion](../../../packages/ee/src/accounting/core/document-costing.ts). Payment cash is multiplied to base; invoice-base applications are compared with payment-currency totals; base costing lines are divided to foreign currency. |
 | Consolidation treats Expense as a credit-side balance | `translateCompanyBalances` in [accounting.ee.service.ts](../../apps/erp/app/modules/accounting/accounting.ee.service.ts), near 4464: balanced Cash 80 / Revenue 100 / Expense 20 at identity rates produces CTA −40 instead of 0. |
-| CTA is assigned by account number after report aggregation | [balance-sheet route](../../apps/erp/app/routes/x+/reports+/balance-sheet.tsx), `applyCtaByBucket`: hardcoded `3200` ignores the configured default; changing the leaf after service rollups leaves parent totals stale. |
+| CTA is assigned by account number after report aggregation | [balance-sheet route](../../../apps/erp/app/routes/x+/reports+/balance-sheet.tsx), `applyCtaByBucket`: hardcoded `3200` ignores the configured default; changing the leaf after service rollups leaves parent totals stale. |
 | IC control capture includes only one journal row | Sales posting near 1286 and purchase posting near 2100 capture only the first IC receivable/payable row. A multiline invoice's other control postings cannot be eliminated from those captures. |
 
 Already-correct behavior is the starting point: purchase line generated amounts divide supplier amounts to base; receipt header shipping already divides to base; the September consolidation RPC already returns an explicit target/source pair. Do not reintroduce earlier versions of those implementations.
@@ -33,9 +33,9 @@ Already-correct behavior is the starting point: purchase line generated amounts 
 
 This is a correction to the current accounting implementation, not a declaration of full accounting compliance. France and e-invoicing are explicitly excluded. Also excluded: new tax determination/recoverability rules, tax returns, tax-coded memo lines, actual carrier-cost accruals, cross-currency payment allocation, new refund workflows, unrealized-FX revaluation, posted CTA journals, historical equity layers, fiscal-year retained-earnings redesign, NCI, and other workstreams in #1060.
 
-This spec supersedes the corrective design in [July FX normalization](2026-07-02-exchange-rate-convention-normalization.md), including its unresolved amount contract and proposed historical migration policy. It implements only the sales-posting separation overlapping [multi-jurisdiction tax](archived/2026-07-03-multi-jurisdiction-tax.md), and the demonstrated reporting defects overlapping [FX/consolidation completeness](2026-07-04-fx-consolidation-completeness.md). It preserves the delivered [currency store refactor](2026-09-02-currency-exchange-rate-refactor.md).
+This spec supersedes the corrective design in [July FX normalization](../archived/2026-07-02-exchange-rate-convention-normalization.md), including its unresolved amount contract and proposed historical migration policy. It implements only the sales-posting separation overlapping [multi-jurisdiction tax](../archived/2026-07-03-multi-jurisdiction-tax.md), and the demonstrated reporting defects overlapping [FX/consolidation completeness](../2026-07-04-fx-consolidation-completeness.md). It preserves the delivered [currency store refactor](2026-09-02-currency-exchange-rate-refactor.md).
 
-Research: [Accounting Posting Corrections](../research/accounting-posting-corrections.md), including primary SAP, NetSuite, Xero, QuickBooks, and Rillet references. The source inventory above takes precedence over older research's descriptions of Carbon.
+Research: [Accounting Posting Corrections](../../research/accounting-posting-corrections.md), including primary SAP, NetSuite, Xero, QuickBooks, and Rillet references. The source inventory above takes precedence over older research's descriptions of Carbon.
 
 ### Design Decisions
 
@@ -209,7 +209,7 @@ Backfill one resolution per `companyGroupId`, then update company defaults throu
 
 Use 4040 when free. If occupied by an unrelated account, use the first unused stock revenue number in the sequence 4050, 4060, …, 4990; preserve the occupied account. An incompatible existing Shipping Revenue name, exhausted range, or ambiguous/missing Revenue parent is an explicit backfill error identifying the group. Resolve all candidates before committing the backfill, and make every step safe to rerun. Existing custom charts must not be silently reclassified.
 
-Update [seed.data.ts](../../packages/database/supabase/functions/lib/seed.data.ts) and [seed-company](../../packages/database/supabase/functions/seed-company/index.ts). Subsidiaries joining an existing group inherit the validated parent shipping default, then fall back to a uniquely resolved compatible group shipping leaf. Number-only lookup is insufficient after a collision or custom renumbering. The dataset [bootstrap](../../packages/database/src/datasets/bootstrap.ts) consumes the canonical seed data and must be verified too.
+Update [seed.data.ts](../../packages/database/supabase/functions/lib/seed.data.ts) and [seed-company](../../packages/database/supabase/functions/seed-company/index.ts). Subsidiaries joining an existing group inherit the validated parent shipping default, then fall back to a uniquely resolved compatible group shipping leaf. Number-only lookup is insufficient after a collision or custom renumbering. The dataset [bootstrap](../../../packages/database/src/datasets/bootstrap.ts) consumes the canonical seed data and must be verified too.
 
 ### Settlement funding and FX snapshot
 
@@ -227,10 +227,10 @@ Document denominations with SQL comments and application types. Recreate affecte
 
 | Area | Existing integration points and required changes |
 | --- | --- |
-| Account defaults | [accounting.models.ts](../../apps/erp/app/modules/accounting/accounting.models.ts): add shipping field to `defaultIncomeAcountValidator`, which feeds the merged validator. [defaults route](../../apps/erp/app/routes/x+/accounting+/defaults.tsx) and `updateDefaultIncomeAccounts` must retain/persist it and validate group/class/active/leaf eligibility. Missing field on an older settings payload preserves the stored default. |
+| Account defaults | [accounting.models.ts](../../../apps/erp/app/modules/accounting/accounting.models.ts): add shipping field to `defaultIncomeAcountValidator`, which feeds the merged validator. [defaults route](../../../apps/erp/app/routes/x+/accounting+/defaults.tsx) and `updateDefaultIncomeAccounts` must retain/persist it and validate group/class/active/leaf eligibility. Missing field on an older settings payload preserves the stored default. |
 | Invoice posting | `post-sales-invoice/index.ts`, `post-purchase-invoice/index.ts`: central component breakdown, corrected base postings, fixed-asset amounts, IC captures, references/dimensions. Verify `post-receipt/index.ts` stays correct. |
 | Payments/memos | `post-payment/index.ts`, `build-payment-journal.ts`, `post-memo/index.ts`, `build-memo-journal.ts`, and `invoicing.service.ts`: funding allocation, locks, rate validation, stored FX, memo availability, balance caps, void/retry behavior. Share pure conversion/funding calculations between preview and posting. |
-| Composer | [new payment route](../../apps/erp/app/routes/x+/payments+/new.tsx), [payment detail route](../../apps/erp/app/routes/x+/payments+/$paymentId.tsx), application/credit actions: seed document cash from invoice-base balance × invoice snapshot; use source attribution and explicit currencies throughout. |
+| Composer | [new payment route](../../../apps/erp/app/routes/x+/payments+/new.tsx), [payment detail route](../../../apps/erp/app/routes/x+/payments+/$paymentId.tsx), application/credit actions: seed document cash from invoice-base balance × invoice snapshot; use source attribution and explicit currencies throughout. |
 | Reports | `accounting.ee.service.ts`, `balance-sheet.tsx`, latest AR/AP tie-out and aging RPCs. Correct base amounts, CTA signs, mapping, errors, and rollups through actual callers. |
 | Integrations | `packages/ee/src/accounting/core/document-costing.ts`, `payment-application.ts`, and Xero/QBO/Rillet `entities/{bill,invoice,payment}.ts`, serializers/models, and their existing tests. |
 
@@ -238,7 +238,7 @@ Keep changes inside existing module/service organization. Edge-compatible pure h
 
 ## UI Changes
 
-- Add **Shipping Revenue** to the Sales & Revenue section of [AccountDefaultsForm](../../apps/erp/app/modules/accounting/ui/AccountDefaults/AccountDefaultsForm.tsx). Use the existing selector with eligible Revenue leaves; keep it distinct from `salesAccount`. Explain that it receives shipping charged to customers. Carrier expense configuration remains separate.
+- Add **Shipping Revenue** to the Sales & Revenue section of [AccountDefaultsForm](../../../apps/erp/app/modules/accounting/ui/AccountDefaults/AccountDefaultsForm.tsx). Use the existing selector with eligible Revenue leaves; keep it distinct from `salesAccount`. Explain that it receives shipping charged to customers. Carrier expense configuration remains separate.
 - Label payment totals and source credit in payment currency. Label invoice balance/application/discount/write-off inputs in their actual base currency, with invoice-currency equivalents where useful. The composer must not display a base value under a foreign currency symbol. Auto-apply budgets in document currency and converts each selected invoice using its own snapshot.
 - Show only currency-eligible invoice/credit choices and surface the existing actionable errors for invalid mappings, rates, or caps. Repeat validation on save and post.
 - Update payment application/history displays to aggregate split funding rows and show base-currency realized FX consistently. Consolidated reports and CSV use corrected service results. Translate new/changed user-facing strings through the existing Lingui workflow.

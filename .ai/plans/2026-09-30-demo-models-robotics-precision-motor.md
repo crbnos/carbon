@@ -1,6 +1,6 @@
 # Generated demo models (robotics, precision, motor) — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-30-demo-models-robotics-precision-motor.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-30-demo-models-robotics-precision-motor.md`
 **Precedent:** `.ai/plans/2026-09-30-satellite-demo-cad-model.md` (done)
 **Branch:** `feat/sub-assemblies` (worktree `<repo>`)
 **Local tooling (uncommitted):** `<local plans>/satellite-model/` (`$SM`)

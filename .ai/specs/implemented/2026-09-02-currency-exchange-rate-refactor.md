@@ -4,10 +4,10 @@
 > Author: Claude (feature pipeline, autonomous mode), for info@carbon.ms
 > Date: 2026-09-02
 
-Research: [.ai/research/exchange-rate-competitor-practice.md](../research/exchange-rate-competitor-practice.md) ·
-[PR audit](../research/2026-09-02-exchange-rate-pr-audit.md) ·
-[Currency architecture / blast radius](../research/2026-09-02-currency-architecture.md) ·
-[Rate update path](../research/2026-09-02-exchange-rate-update-path.md)
+Research: [.ai/research/exchange-rate-competitor-practice.md](../../research/exchange-rate-competitor-practice.md) ·
+[PR audit](../../research/2026-09-02-exchange-rate-pr-audit.md) ·
+[Currency architecture / blast radius](../../research/2026-09-02-currency-architecture.md) ·
+[Rate update path](../../research/2026-09-02-exchange-rate-update-path.md)
 
 ## TLDR
 

@@ -1,6 +1,6 @@
 # Dimensional Pivot Reporting — implementation plan
 
-**Spec:** .ai/specs/2026-08-09-dimensional-pivot-reporting.md
+**Spec:** .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 **Research:** .ai/research/dimensional-pivot-reporting.md
 **Branch:** financial-reports-module
 
@@ -27,7 +27,7 @@
 
 ## Context every executor must read first
 
-- Spec: `.ai/specs/2026-08-09-dimensional-pivot-reporting.md` (design + acceptance criteria)
+- Spec: `.ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md` (design + acceptance criteria)
 - `.claude/rules/workflow-database-migration.md`, `.claude/rules/conventions-database.md` (Task 1)
 - `.claude/rules/conventions-services.md` (Task 5), `.claude/rules/conventions-forms.md` (Task 7)
 - `apps/erp/app/modules/accounting/AGENTS.md`

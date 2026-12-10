@@ -1,6 +1,6 @@
 # Thermo-nuclear review — app-wide keyboard shortcuts PLAN
 
-Target: `.ai/plans/2026-09-07-keyboard-shortcuts-app-wide.md` + `.ai/specs/2026-09-07-keyboard-shortcuts.md` (docs only; no code yet). Findings reference plan tasks and real code lines.
+Target: `.ai/plans/2026-09-07-keyboard-shortcuts-app-wide.md` + `.ai/specs/implemented/2026-09-07-keyboard-shortcuts.md` (docs only; no code yet). Findings reference plan tasks and real code lines.
 
 ## Must fix
 
@@ -28,7 +28,7 @@ Target: `.ai/plans/2026-09-07-keyboard-shortcuts-app-wide.md` + `.ai/specs/2026-
 ## Docs freshness
 
 15. `packages/react/AGENTS.md` — "Ask First: changing the public API of Button" is satisfied by this plan-approval flow; after execution the Key Patterns section should mention `shortcut`/`shortcutGuard`, and the hooks list loses `useKeyboardShortcuts`/`usePrettifyShortcut`. Task 14 step 4 greps rules for the deleted hook — extend the grep to `usePrettifyShortcut` and to `conventions-ui.md`'s Button props list (currently omits `shortcut`).
-16. `.ai/specs/2026-09-07-keyboard-shortcuts.md` → move to `.ai/specs/implemented/` when done (per `.ai/specs` convention); plan already tracks divergences.
+16. `.ai/specs/implemented/2026-09-07-keyboard-shortcuts.md` → move to `.ai/specs/implemented/` when done (per `.ai/specs` convention); plan already tracks divergences.
 17. New lesson candidate after execution: "topmost-dialog tie-break + focus-aware submit guard" belongs in `.ai/lessons.md` if either bites during verification.
 
 ## Verdict

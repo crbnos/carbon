@@ -1,7 +1,7 @@
 # Conditional corrections — research
 
 Date: 2026-11-10
-Spec: `.ai/specs/2026-11-10-conditional-corrections.md`
+Spec: `.ai/specs/implemented/2026-11-10-conditional-corrections.md`
 
 ## Question
 

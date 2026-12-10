@@ -128,7 +128,7 @@ The 22:45 sweep cron self-healed the original incident with zero manual interven
 
 ## v5 — reconciler unification ✅ (2026-08-12, spec Steps A–D)
 
-Spec: `.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md` (implemented).
+Spec: `.ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md` (implemented).
 
 - **Step A** — `reconcile-golden.test.ts`: 26-scenario golden matrix pinning the
   legacy→state-shaped translation; FIX-1..4 document every deliberate difference

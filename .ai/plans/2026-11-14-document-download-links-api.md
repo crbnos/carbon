@@ -1,6 +1,6 @@
 # Document and record file download links — implementation plan
 
-**Spec:** .ai/specs/2026-11-14-document-download-links-api.md
+**Spec:** .ai/specs/implemented/2026-11-14-document-download-links-api.md
 **Research:** none. The feature reuses Carbon's own download token and the record upload operations; there is no domain logic to research.
 **Closest sibling:** the documents list loader (`routes/x+/documents+/search.tsx`) for the token; the record upload URL operations (`create*DocumentUploadUrl`) for the inputs, folders and key builder; `signItemFile` (`purchasing.service.ts`) for the signed link.
 **Branch:** `feat/document-download-link-api` (stub commit `8023a042d3`)

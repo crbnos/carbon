@@ -23,7 +23,7 @@
 - Review gate: the run fixed the 1 must-fix item. If a `notify` run is in flight across the deploy, it replays the old step output with no `pushRecipientIds`, and `.length` throws. The run now defaults the value to `[]`. It left the risks and suggestions to the user. — 2026-10-08
 
 ## Phase log
-- spec: `.ai/specs/2026-10-08-web-push-notifications.md` written. STE-80 pass done.
+- spec: `.ai/specs/implemented/2026-10-08-web-push-notifications.md` written. STE-80 pass done.
 - plan: `.ai/plans/2026-10-08-web-push-notifications.md` written, 15 tasks. STE-80 pass done.
 - execute: 15 tasks done. Nothing committed: the user asks for each commit.
   - Deviation 1: `packages/notifications/src/index.test.ts` pinned the old channel list `["email", "slack"]`. The run updated that assertion to include `"push"`.

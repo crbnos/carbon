@@ -1,6 +1,6 @@
 # Workflows: one switch — Publish / Unpublish — implementation plan
 
-**Spec / source:** `.ai/specs/2026-08-24-workflow-publish-unpublish.md`
+**Spec / source:** `.ai/specs/implemented/2026-08-24-workflow-publish-unpublish.md`
 **Research:** `.ai/research/2026-08-24-workflow-version-terminology.md`
 **Branch:** `fix/workflow-version-copy-changes`
 

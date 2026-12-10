@@ -1,6 +1,6 @@
 # PMI in the STEP viewer — implementation plan
 
-**Spec:** .ai/specs/2026-10-26-step-pmi-viewer.md
+**Spec:** .ai/specs/implemented/2026-10-26-step-pmi-viewer.md
 **Research:** .ai/research/step-pmi-viewer.md
 **Closest sibling:** the optimize thumbnail (a second ingest output of `model-optimize`)
 **Branch:** tokyo

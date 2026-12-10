@@ -1,6 +1,6 @@
 # Photo capture on Inspection steps — implementation plan
 
-**Spec:** .ai/specs/2026-12-01-inspection-photo-capture.md
+**Spec:** .ai/specs/implemented/2026-12-01-inspection-photo-capture.md
 **Research:** .ai/research/inspection-photo-capture.md
 **Closest sibling:** the List step's `listValues` (step setup) and the step slide tables `*OperationStepSlide` (files on a step)
 **Branches:** PR 1 `feat/inspection-photo-capture`. PR 2 `feat/inspection-photo-capture-batch`, made from PR 1's branch.

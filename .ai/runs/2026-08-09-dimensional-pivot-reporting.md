@@ -13,7 +13,7 @@
 
 ## Phase log
 - research: DONE → .ai/research/dimensional-pivot-reporting.md (5 subagents: codebase map + Intacct + NetSuite + SAP/QBO/Xero + pivot-UX/perf). Key: Carbon already has journalLineDimension tag layer (12 entity types populated); all current reports aggregate by account only; ScrapReason/Department enum values have no posting writers (scrap-tagging gap).
-- spec: DONE → .ai/specs/2026-08-09-dimensional-pivot-reporting.md. Abbreviated interview (4 Qs): Q1=(a) seeded account-class scopes + replace narrow reports with preset redirects; Q2=(b) full shelf model (≤2 row dims + free column axis); Q3=(c) shareable saved views day one; Q4=(b) amount+quantity+count (+% of total toggle). Correction found during design: ScrapReason IS tagged since #1355 (codebase map was stale on this) — no posting changes needed.
+- spec: DONE → .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md. Abbreviated interview (4 Qs): Q1=(a) seeded account-class scopes + replace narrow reports with preset redirects; Q2=(b) full shelf model (≤2 row dims + free column axis); Q3=(c) shareable saved views day one; Q4=(b) amount+quantity+count (+% of total toggle). Correction found during design: ScrapReason IS tagged since #1355 (codebase map was stale on this) — no posting changes needed.
 - plan: DONE → .ai/plans/2026-08-09-dimensional-pivot-reporting.md (12 tasks: migration w/ full RPC SQL → rolled-back psql validation w/ fixtures → apply+generate:types → models registry/validators → service fns → pivotTree pure lib+tests → PivotControlBar/SaveViewModal → PivotTree/PivotLinesDrawer → routes+path → redirects+hub+dead-code → i18n/lint → /test browser verification). Spec approved by Brad before planning.
 
 

@@ -5,7 +5,7 @@
 > Date: 2026-07-14
 > Research: `.ai/research/inventory-adjustment-gl-posting.md` (SAP / NetSuite / Fishbowl / Epicor survey)
 > Parent: `.ai/specs/2026-07-04-inventory-valuation-completeness.md` §4 ("Quantity-adjustment GL posting", PR 4) — this spec expands and supersedes that sketch
-> Companion: `.ai/specs/2026-07-14-inventory-value-report.md` (the tie-out panel whose known-noise caveat this feature removes)
+> Companion: `.ai/specs/implemented/2026-07-14-inventory-value-report.md` (the tie-out panel whose known-noise caveat this feature removes)
 
 ## TLDR
 

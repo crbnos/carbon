@@ -1,6 +1,6 @@
 # Scrap & Unscrap Flow — implementation plan
 
-**Spec:** .ai/specs/2026-08-06-scrap-unscrap-flow.md
+**Spec:** .ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md
 **Research:** .ai/research/scrap-unscrap-flow.md
 **Branch:** mes-scrap-serial-rework-flow
 

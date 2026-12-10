@@ -1,7 +1,7 @@
 # Edits to one document — end-to-end check
 
 - **Date:** 2026-11-04
-- **Spec:** `.ai/specs/2026-11-04-per-document-edits.md`
+- **Spec:** `.ai/specs/implemented/2026-11-04-per-document-edits.md`
 - **Stack:** worktree `carbon-feat-document-editor-edits`, `https://erp.document-editor-edits.dev`, satellite demo data, user `test@carbon.ms`.
 - **How:** `agent-browser` drove the modal and called the routes inside the logged-in page. `pdftotext` read each PDF. `psql` read the stored rows.
 

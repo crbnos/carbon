@@ -1,6 +1,6 @@
 # Chart of Accounts Import — implementation plan
 
-**Spec:** .ai/specs/2026-10-12-chart-of-accounts-import.md
+**Spec:** .ai/specs/implemented/2026-10-12-chart-of-accounts-import.md
 **Research:** .ai/research/chart-of-accounts-remap.md
 **Branch:** chart-of-accounts-mapping-import
 
@@ -788,7 +788,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — the wizard has 6 steps; add the import and the RESTRICT rule
 - Modify: `packages/server-functions/AGENTS.md` — list `apply-account-import`
 - Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md` — the cutover section says seed-company stamps a cutover; change it
-- Modify: `.ai/specs/implemented/2026-10-08-accounting-cutover.md` — add a changelog line: §7 is reversed by `.ai/specs/2026-10-12-chart-of-accounts-import.md`
+- Modify: `.ai/specs/implemented/2026-10-08-accounting-cutover.md` — add a changelog line: §7 is reversed by `.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md`
 - Modify: `docs/content/docs/reference/account.mdx` — add an "Import a chart of accounts" section
 - Modify: `.ai/lessons.md` — add one lesson: "Account deletes are RESTRICT; deactivate an account in use"
 

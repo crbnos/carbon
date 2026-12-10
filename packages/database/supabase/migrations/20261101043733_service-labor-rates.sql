@@ -1,5 +1,5 @@
 -- Service labor as plain rates, time posted as it happens, and ASC 606 revenue.
--- Spec: .ai/specs/2026-10-31-service-labor-rates-and-time-posting.md
+-- Spec: .ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md
 -- No data is migrated: the labor item columns are dropped with their values.
 
 -- 1) Company rates: the cost rate posts time, the bill rate defaults each job.

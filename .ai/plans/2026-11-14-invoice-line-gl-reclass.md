@@ -1,6 +1,6 @@
 # Plan: change a posted invoice line's GL account; reopen a closed period
 
-Spec: `.ai/specs/2026-11-14-invoice-line-gl-reclass.md`. Run log: `.ai/runs/2026-11-14-invoice-line-gl-reclass.md`.
+Spec: `.ai/specs/implemented/2026-11-14-invoice-line-gl-reclass.md`. Run log: `.ai/runs/2026-11-14-invoice-line-gl-reclass.md`.
 
 Closest siblings: the invoice VOID (`postSalesInvoice` / `postPurchaseInvoice` `void`: same source type, copied document keys, `copyJournalLineDimensions`), the stock movement correction (`postStockMovementCorrection`: dated on the original, refused in a Locked or Closed period, refused before the cutover) and `unlockPeriod` (the reopen operation).
 

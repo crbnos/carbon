@@ -13,7 +13,7 @@
 
 ## Phase log
 - research: done — `.ai/research/kanban-internal-replenishment-level.md` (SAP, Dynamics 365, Epicor, Odoo, NetSuite WMS, Fishbowl; 6 consensus patterns, 7 questions answered, 8 recommendations). STE-80 pass done.
-- spec: done — `.ai/specs/2026-10-06-kanban-internal-replenishment-level.md`, status draft. Open Questions 1–13 resolved autonomously and marked for review. STE-80 pass done.
+- spec: done — `.ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md`, status draft. Open Questions 1–13 resolved autonomously and marked for review. STE-80 pass done.
 - plan: done (2026-10-09) — `.ai/plans/2026-10-06-kanban-internal-replenishment-level.md`, 19 tasks. The planning pass found 10 spec facts that the code contradicts; the spec is corrected and its Changelog lists them. The user removed the demo dataset seeding from scope. STE-80 pass done on the plan and the spec.
 - execute: Tasks 1–18 done and verified (2026-10-09), not committed. Task 19 gates green: typecheck of 8 packages, Biome on 25 changed files, tests (database 419, server-functions 462 incl. 8 live-database, jobs 933, documents 57, content 17, checks 278, erp 1992), the SQL test script, `db:check:datasets`, `db:check:backups`, docs typecheck, and a rolled-back probe that proves both triggers queue `carbon/kanban.level-check`.
 - test / self-review: not run — the browser test waits for the user's approval.

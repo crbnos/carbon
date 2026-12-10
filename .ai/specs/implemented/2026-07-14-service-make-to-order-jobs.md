@@ -5,7 +5,7 @@
 > Date: 2026-07-14
 > Branch: feat/service (merged)
 > Research: `.ai/research/service-make-to-order-jobs.md`
-> Related: `.ai/specs/2026-07-04-revenue-recognition.md` (issue #1048 — the incoming rev-rec workstream this spec leaves seams for), `.ai/specs/2026-07-13-raw-materials-finished-goods-accounts.md` (the account split whose latest `complete_job_to_inventory` this spec forks)
+> Related: `.ai/specs/2026-07-04-revenue-recognition.md` (issue #1048 — the incoming rev-rec workstream this spec leaves seams for), `.ai/specs/implemented/2026-07-13-raw-materials-finished-goods-accounts.md` (the account split whose latest `complete_job_to_inventory` this spec forks)
 
 ## TLDR
 

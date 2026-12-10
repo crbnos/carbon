@@ -4,7 +4,7 @@
 > Author: naveenkash (with Claude)
 > Date: 2026-11-10
 > Research: `.ai/research/order-promising-time-fence.md`
-> Related: `.ai/specs/2026-09-22-quote-lead-time-prediction.md` (the capacity engine this spec reuses); `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md` (the planning time fence, a different fence)
+> Related: `.ai/specs/implemented/2026-09-22-quote-lead-time-prediction.md` (the capacity engine this spec reuses); `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md` (the planning time fence, a different fence)
 
 ## TLDR
 
@@ -231,7 +231,7 @@ ALTER TYPE "deliveryDateStatus" ADD VALUE IF NOT EXISTS 'Pending';
 
 ## Closest Sibling
 
-The quote lead-time check (`.ai/specs/2026-09-22-quote-lead-time-prediction.md`): a read-only what-if on a sales document line, with the same engine and the same permission.
+The quote lead-time check (`.ai/specs/implemented/2026-09-22-quote-lead-time-prediction.md`): a read-only what-if on a sales document line, with the same engine and the same permission.
 
 | This feature | Copies |
 |---|---|

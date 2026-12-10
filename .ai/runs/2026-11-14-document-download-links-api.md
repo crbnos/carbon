@@ -3,7 +3,7 @@
 - Date: 2026-11-14
 - Mode: autonomous (dev queue build agent). The decisions below were taken without a human gate and are listed for review.
 - Request: an API or MCP caller can upload a document and a record's file, but cannot download either. Add `documents_getDocumentDownloadUrl` and a companion for record files. Return a link, never the bytes.
-- Spec: .ai/specs/2026-11-14-document-download-links-api.md
+- Spec: .ai/specs/implemented/2026-11-14-document-download-links-api.md
 - Plan: .ai/plans/2026-11-14-document-download-links-api.md
 - Branch: `feat/document-download-link-api`, on the stub commit `8023a042d3` (base `c317d0fae9`). No merge of `origin/main`: nothing conflicts and nothing needs newer code.
 - Phase plan: research [skip — no domain logic] · spec [run] · plan [run] · execute [run] · test [run, no local stack] · self-review [not run]

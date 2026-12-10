@@ -2,7 +2,7 @@
 
 Status: **Implemented** (on main)
 Date: 2026-12-04
-Builds on: `.ai/specs/2026-11-04-per-document-edits.md`, `.ai/specs/2026-12-04-production-record-document-edit.md`
+Builds on: `.ai/specs/implemented/2026-11-04-per-document-edits.md`, `.ai/specs/implemented/2026-12-04-production-record-document-edit.md`
 Research: `.context/research-edit-add-reorder.md` (local codebase survey)
 
 ## TL;DR
@@ -24,7 +24,7 @@ Edit document can only reword and hide what the company template already has. A 
 2. Reorder the sections of one document.
 3. Show or hide the header's logo, company details and title for one document.
 4. Left-align the company details in the PDF header of every document.
-5. Every locked document keeps printing exactly as it did. Changed 2026-12-04: a Production Record edit belongs to the job and is never locked (`.ai/specs/2026-12-04-production-record-document-edit.md`).
+5. Every locked document keeps printing exactly as it did. Changed 2026-12-04: a Production Record edit belongs to the job and is never locked (`.ai/specs/implemented/2026-12-04-production-record-document-edit.md`).
 
 ## Non-goals
 

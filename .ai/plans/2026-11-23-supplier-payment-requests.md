@@ -1,6 +1,6 @@
 # Supplier Payment Requests — implementation plan
 
-**Spec:** .ai/specs/2026-11-23-supplier-payment-requests.md
+**Spec:** .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 **Research:** .ai/research/supplier-prepayments-progress-billing.md
 **Closest sibling:** `contractFinancingRequest` (customer contract financing). It is a numbered request on a document, with a status lifecycle, that ends in a payment.
 **Branch:** spec/supplier-payment-requests

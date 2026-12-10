@@ -1,6 +1,6 @@
 # Inventory count for tracked units — run log
 
-Spec: `.ai/specs/2026-10-30-inventory-count-tracked-units.md`
+Spec: `.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md`
 Plan: `.ai/plans/2026-10-30-inventory-count-tracked-units.md`
 Branch: `feat/inventory-count-tracked-units`
 

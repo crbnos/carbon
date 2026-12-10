@@ -1,6 +1,6 @@
 # Batch Release & Batch-Aware Scheduling — implementation plan
 
-**Spec:** .ai/specs/2026-09-04-batch-release-and-scheduling.md
+**Spec:** .ai/specs/implemented/2026-09-04-batch-release-and-scheduling.md
 **Research:** .ai/research/2026-09-04-batch-release-and-scheduling.md (+ .ai/research/job-operation-batching-competitors.md)
 **Branch:** feat/job-operation-batching-v2
 
@@ -732,7 +732,7 @@ pnpm run lingui:check
 - Modify: `apps/erp/app/modules/production/AGENTS.md` — Operation Batch section: lifecycle `Planned → Active("Released") → Completing → Completed`, release/unrelease semantics + guards, membership-handoff floor rule, batch-as-one-unit scheduling (tagged reservation, pinned members, batchType durations)
 - Modify: `apps/mes/app/components/JobOperation/AGENTS.md` — the loader now enforces the handoff rule; Planned batches unreachable from the floor
 - Modify: `packages/planning/docs/scheduling-data-structures.md` — batch pre-pass, `capacityReservation.jobOperationBatchId`, the two predicate rules (regen delete + snapshot), job-loading widening
-- Modify: `.ai/specs/2026-09-04-batch-release-and-scheduling.md` — changelog entry recording implementation; also add a line to `.ai/specs/2026-08-21-job-operation-batching.md` changelog noting its HIGH scheduling risk is resolved by this feature
+- Modify: `.ai/specs/implemented/2026-09-04-batch-release-and-scheduling.md` — changelog entry recording implementation; also add a line to `.ai/specs/implemented/2026-08-21-job-operation-batching.md` changelog noting its HIGH scheduling risk is resolved by this feature
 - Modify: `.ai/lessons.md` — only if a task surfaced a new pitfall (Context → Problem → Rule → Applies to)
 
 **Steps:**

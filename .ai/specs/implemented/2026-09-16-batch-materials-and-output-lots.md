@@ -6,8 +6,8 @@
 > Research: `.ai/research/batch-aggregated-material-consumption.md` (2026-09-15, input side) +
 > `.ai/research/batch-output-lot-identity.md` (2026-08-27, output side) +
 > `.ai/research/job-operation-batching.md` (composition/costing)
-> Builds on: `.ai/specs/2026-08-21-job-operation-batching.md` (shipped, #1550) and
-> `.ai/specs/2026-08-04-batch-split-identity-flip.md` (shipped — the `"Merge"` activity
+> Builds on: `.ai/specs/implemented/2026-08-21-job-operation-batching.md` (shipped, #1550) and
+> `.ai/specs/implemented/2026-08-04-batch-split-identity-flip.md` (shipped — the `"Merge"` activity
 > and `Batch Split` ledger patterns this spec reuses)
 > Customer driver: Work Order Stitching use cases (treatment prep / sowing / harvest) —
 > "one physical action = one pick and one output batch", Case B of the customer's

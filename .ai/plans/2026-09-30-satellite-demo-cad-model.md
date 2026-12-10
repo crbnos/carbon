@@ -1,6 +1,6 @@
 # Satellite demo CAD model — implementation plan
 
-**Spec / source:** `.ai/specs/2026-09-30-satellite-demo-cad-model.md`
+**Spec / source:** `.ai/specs/implemented/2026-09-30-satellite-demo-cad-model.md`
 **Research:** `.ai/research/2026-09-30-satellite-demo-cad-model.md`
 **Branch:** `feat/sub-assemblies` (worktree `<repo>`)
 **Local (uncommitted) tooling dir:** `<local plans>/satellite-model/` (`$SM` below)

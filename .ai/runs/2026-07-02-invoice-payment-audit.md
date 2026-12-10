@@ -57,7 +57,7 @@ unitPrice (ok); FX round-trip — consistent given S1/S2 fixed.
 
 Tier 1 was implemented on this branch immediately after the audit (see the
 follow-up commit). Tier 2 is captured in
-`.ai/specs/2026-07-02-exchange-rate-convention-normalization.md` (FX) and
+`.ai/specs/archived/2026-07-02-exchange-rate-convention-normalization.md` (FX) and
 remains open for S4/S6/S8/Pay5/Pay6/Pay8/P6.
 
 **Tier 1 — same family as the fixed bugs, safe and minimal (IMPLEMENTED):**

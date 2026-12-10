@@ -75,7 +75,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Rentals and contracts: `apps/erp/app/modules/sales/AGENTS.md`
-- Contract deliveries: `.ai/specs/2026-10-21-project-contracts.md`
+- Contract deliveries: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Tracked units: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 
 ## Code outside this folder

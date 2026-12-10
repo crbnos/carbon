@@ -14,7 +14,7 @@
 ## Phase log
 - research: lessor-side code map, purchasing / AP / accounting seam map, competitor + ASC 842 research → `.ai/research/2026-10-11-lessee-lease-accounting.md`
 - research: STE-80 pass done (by the research agent; re-read by the main session)
-- spec: `.ai/specs/2026-10-11-lessee-leases.md` drafted with Q1–Q7 resolved; Q8 open. STE-80 pass done
+- spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md` drafted with Q1–Q7 resolved; Q8 open. STE-80 pass done
 
 - plan: `.ai/plans/2026-10-11-lessee-leases.md` (34 tasks). Spec corrected during planning (Lease Run source type, type-aware Draft/Post/Reverse, inline void, invoiceFromDate, rouAssetCost, Skipped status). STE-80 pass done on plan and spec
 

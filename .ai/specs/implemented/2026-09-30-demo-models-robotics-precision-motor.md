@@ -3,7 +3,7 @@
 > Status: implemented (approved 2026-09-30)
 > Author: Aashu (with Claude)
 > Date: 2026-09-30
-> Precedent: `.ai/specs/2026-09-30-satellite-demo-cad-model.md` (same pipeline, done)
+> Precedent: `.ai/specs/implemented/2026-09-30-satellite-demo-cad-model.md` (same pipeline, done)
 > Research: `.ai/research/2026-09-30-demo-models-boms.txt` (BOM trees of the three products)
 
 ## TLDR

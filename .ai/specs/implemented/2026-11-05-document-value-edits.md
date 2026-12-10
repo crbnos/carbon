@@ -2,7 +2,7 @@
 
 > Status: implemented (on main)
 > Date: 2026-11-05
-> Builds on: `.ai/specs/2026-11-04-per-document-edits.md`, and the values-as-variables work on `feat/document-editor-edits` (review: `.ai/plans/2026-11-05-document-variables-review.md`)
+> Builds on: `.ai/specs/implemented/2026-11-04-per-document-edits.md`, and the values-as-variables work on `feat/document-editor-edits` (review: `.ai/plans/2026-11-05-document-variables-review.md`)
 > Research: N/A. This extends an internal editor; `.ai/research/2026-11-04-per-document-edits-market.md` covers how other products treat one-document text.
 
 ## TLDR
