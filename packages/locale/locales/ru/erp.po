@@ -949,6 +949,9 @@ msgstr "{complete} из {quantity}"
 msgid "{completed} of {0} done"
 msgstr "{completed} из {0} готово"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# компонент} other {# компонентов}}"
 
@@ -8078,6 +8081,9 @@ msgstr "Завершить {0}"
 msgid "Complete {0}/{1}"
 msgstr "Завершить {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "Завершить все"
 
@@ -10732,6 +10738,9 @@ msgstr "Удалить {name}"
 
 msgid "Delete {periodLabel}"
 msgstr "Удалить {periodLabel}"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "Удалить {storageUnitName}"
@@ -15476,6 +15485,9 @@ msgstr "Скрыть блок"
 msgid "Hide calculation"
 msgstr "Скрыть расчет"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "Скрыть подробности для {lineName}"
 
@@ -19721,11 +19733,20 @@ msgstr "Несколько производственных заказов мо�
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "Должно быть не менее {minValue} {unitLabel}"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "Должно быть не более {maxValue} {unitLabel}"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "Должно быть между {minValue} и {maxValue} {unitLabel}"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "Должно быть в одном месте"
@@ -26045,6 +26066,9 @@ msgstr "Записать"
 msgid "Record {0}"
 msgstr "Запись {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "Запишите кредит от поставщика — это уменьшает сумму, которую вы им должны. Применение к конкретным счет-фактурам добавляется после создания."
 
@@ -29934,6 +29958,9 @@ msgstr "Показать расчет"
 msgid "Show Customer IDs"
 msgstr "Показывать ID Покупателей"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "Показать детали"
 
@@ -30660,6 +30687,9 @@ msgstr "Шаг {0} был размещен на {1}"
 
 msgid "Step {number}"
 msgstr "Шаг {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Подробная информация шага хранится 30 дней. Шаги этого запуска удалены."
@@ -35595,6 +35625,9 @@ msgstr "Предстоящее"
 
 msgid "Update"
 msgstr "Обновить"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "Обновить покупателя"

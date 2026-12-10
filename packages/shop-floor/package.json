@@ -1,0 +1,33 @@
+{
+  "name": "@carbon/shop-floor",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/ui/index.ts"
+  },
+  "dependencies": {
+    "@carbon/files": "workspace:*",
+    "@carbon/react": "workspace:*",
+    "@carbon/utils": "workspace:*",
+    "@lingui/react": "catalog:",
+    "react": "catalog:",
+    "react-icons": "catalog:"
+  },
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@carbon/database": "workspace:*",
+    "@lingui/core": "catalog:",
+    "@types/react": "catalog:",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "scripts": {
+    "clean": "rimraf .turbo node_modules dist",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

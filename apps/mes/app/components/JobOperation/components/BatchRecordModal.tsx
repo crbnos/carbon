@@ -21,6 +21,8 @@ import {
   Switch,
   toastError
 } from "@carbon/react";
+import { measurementInRange } from "@carbon/shop-floor";
+import { useMeasurementLimits } from "@carbon/shop-floor/ui";
 import { datetime } from "@carbon/utils/datetime";
 import { parsePhotoCaptures } from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
@@ -33,7 +35,6 @@ import type { BatchStep } from "#/services/operations.service";
 import { usePeople } from "#/stores";
 import { path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
-import { useMeasurementLimits } from "./Step";
 
 // How a step type is captured in the grid: a typed cell per job (values differ
 // part to part), or a tick per job with one shared payload (a task done, a
@@ -164,11 +165,7 @@ function BatchRecordBody({
 
   const outOfRange = (value: string) => {
     if (kind !== "number" || !value.trim()) return false;
-    const n = Number(value);
-    return (
-      (step.minValue !== null && n < step.minValue) ||
-      (step.maxValue !== null && n > step.maxValue)
-    );
+    return !measurementInRange(Number(value), step);
   };
 
   const setAll = (value: string) =>

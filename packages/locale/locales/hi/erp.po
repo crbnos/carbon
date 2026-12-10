@@ -949,6 +949,9 @@ msgstr "{quantity} में से {complete}"
 msgid "{completed} of {0} done"
 msgstr "{completed} में से {0} हो गया"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# घटक} other {# घटक}}"
 
@@ -8078,6 +8081,9 @@ msgstr "{0} को पूर्ण करें"
 msgid "Complete {0}/{1}"
 msgstr "पूर्ण करें {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "सभी को पूर्ण करें"
 
@@ -10732,6 +10738,9 @@ msgstr "{name} को हटाएं"
 
 msgid "Delete {periodLabel}"
 msgstr "{periodLabel} हटाएँ"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "Delete {storageUnitName} को हटाएं"
@@ -15476,6 +15485,9 @@ msgstr "ब्लॉक छिपाएँ"
 msgid "Hide calculation"
 msgstr "गणना छिपाएं"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "{lineName} का विवरण छिपाएँ"
 
@@ -19721,11 +19733,20 @@ msgstr "एक ही समय में इस प्रक्रिया प
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "कम से कम {minValue} {unitLabel} होना चाहिए"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "अधिकतम {maxValue} {unitLabel} होना चाहिए"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "{minValue} और {maxValue} {unitLabel} के बीच होना चाहिए"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "एक ही स्थान में होना चाहिए"
@@ -26045,6 +26066,9 @@ msgstr "रिकॉर्ड करें"
 msgid "Record {0}"
 msgstr "रिकॉर्ड {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "आपूर्तिकर्ता से एक क्रेडिट रिकॉर्ड करें — यह आपके बकाये को कम करता है। विशिष्ट चालानों के लिए आवेदन इसे बनाने के बाद जोड़े जाते हैं।"
 
@@ -29934,6 +29958,9 @@ msgstr "गणना दिखाएं"
 msgid "Show Customer IDs"
 msgstr "ग्राहक आईडी दिखाएं"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "विवरण दिखाएं"
 
@@ -30660,6 +30687,9 @@ msgstr "चरण {0} को {1} पर ड्रॉप किया गया �
 
 msgid "Step {number}"
 msgstr "चरण {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "चरण विवरण 30 दिनों के लिए रखा जाता है। इस रन के चरण हटाए गए हैं।"
@@ -35595,6 +35625,9 @@ msgstr "आने वाला"
 
 msgid "Update"
 msgstr "अपडेट करें"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "एक ग्राहक को अपडेट करें"

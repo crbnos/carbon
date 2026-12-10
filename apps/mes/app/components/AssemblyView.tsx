@@ -50,6 +50,7 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
+import { measurementInRange } from "@carbon/shop-floor";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { distinctItemText } from "@carbon/utils/items";
 import { documentHasImages } from "@carbon/utils/tiptap";
@@ -998,10 +999,7 @@ export function AssemblyView({
     if (step.type === "Measurement") {
       const value = record.numericValue;
       if (value == null) return false;
-      return (
-        (step.minValue != null && value < step.minValue) ||
-        (step.maxValue != null && value > step.maxValue)
-      );
+      return !measurementInRange(value, step);
     }
     if (step.type === "Inspection") return record.booleanValue === false;
     return false;

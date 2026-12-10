@@ -4,7 +4,6 @@
 
 import { useCarbon } from "@carbon/auth";
 import { storage } from "@carbon/files";
-import { TiptapText } from "@carbon/files/markdown";
 import {
   Combobox,
   DateTimePicker,
@@ -22,9 +21,6 @@ import {
   Checkbox,
   cn,
   generateHTML,
-  HStack,
-  IconButton,
-  ImageZoomViewer,
   Modal,
   ModalBody,
   ModalContent,
@@ -41,36 +37,24 @@ import {
   Tr,
   toast,
   toastError,
-  useDisclosure,
   VStack
 } from "@carbon/react";
+import { hasStepDescription, measurementInRange } from "@carbon/shop-floor";
+import { useMeasurementLimits } from "@carbon/shop-floor/ui";
 import {
   isCurrentStepFile,
   parsePhotoCaptures
 } from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
-import {
-  documentHasImages,
-  parseMentionsFromDocument
-} from "@carbon/utils/tiptap";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
-import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import {
-  LuCamera,
-  LuChevronDown,
-  LuChevronRight,
-  LuCircleCheck,
-  LuFile,
-  LuPaperclip,
-  LuTrash
-} from "react-icons/lu";
-import { useFetcher } from "react-router";
+import { LuCamera, LuCircleCheck, LuFile, LuPaperclip } from "react-icons/lu";
+import { useFetchers, useSubmit } from "react-router";
 import { DateTime } from "#/components";
-import { ProcedureStepTypeIcon } from "#/components/Icons";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useUser } from "#/hooks";
@@ -93,407 +77,71 @@ import {
   usePhotoCountLabel
 } from "./PhotoSequence";
 
-// Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
-// slide row stores these as JSON, so we cast when passing them to the viewer.
-type SlideAnnotation = {
-  id: string;
-  x: number;
-  y: number;
-  label?: string | null;
-  color?: string | null;
-  toolId?: string | null;
-};
+const COMPLETE_TASK_FETCHER = "complete-task-step:";
 
 /**
- * An empty step description is persisted by the ERP editors as
- * JSON.stringify({}) === "{}" (and some legacy rows carry it as a tiptap doc
- * whose only text is literally "{}"). Treat an empty object, empty doc, or
- * "{}"-only text as "no description" so we render nothing instead of a bare "{}".
+ * The Task step's "Complete": records it done for the shown record set. One
+ * fetcher per step, so two steps can be completed at once; `pendingStepIds`
+ * names the ones still saving.
  */
-export function hasStepDescription(
-  description: JobOperationStep["description"]
-): boolean {
-  if (!description) return false;
-  const doc = description as JSONContent;
-  const text = TiptapText(doc).toString().trim();
-  if (text.length > 0 && text !== "{}") return true;
-  if (parseMentionsFromDocument(doc).length > 0) return true;
-  // A step's reference imagery is frequently an image-only description (no text,
-  // no @-mention). Without this the description block — and its <img> — is hidden.
-  return documentHasImages(doc);
-}
-
-/**
- * The limits a Measurement must fall within, in its unit, as the step lists
- * and the record windows state them. Both limits are inclusive: a value equal
- * to either one passes.
- */
-export function useMeasurementLimits(step: {
-  minValue: number | null;
-  maxValue: number | null;
-  unitOfMeasureCode: string | null;
-}) {
-  const { t } = useLingui();
-  const { minValue, maxValue } = step;
-  const unitOfMeasureCode = step.unitOfMeasureCode ?? "";
-  if (minValue !== null && maxValue !== null) {
-    return t`Must be between ${minValue} and ${maxValue} ${unitOfMeasureCode}`;
-  }
-  if (minValue !== null)
-    return t`Must be at least ${minValue} ${unitOfMeasureCode}`;
-  if (maxValue !== null)
-    return t`Must be at most ${maxValue} ${unitOfMeasureCode}`;
-  return null;
-}
-
-/**
- * The moment the operator records this step, brings the next unrecorded step
- * into view and focuses its action, so they never hunt for it. Only on a
- * change of this step's own record set (not a unit switch, nor another
- * operator's record arriving over realtime).
- */
-function useAdvanceOnRecord(
-  rowRef: RefObject<HTMLDivElement | null>,
-  recordedByMe: boolean,
-  activeStep: number
-) {
-  const prev = useRef({ recordedByMe, activeStep });
-  useEffect(() => {
-    const was = prev.current;
-    prev.current = { recordedByMe, activeStep };
-    if (was.activeStep !== activeStep || was.recordedByMe || !recordedByMe)
-      return;
-    let next = rowRef.current?.nextElementSibling;
-    while (next && next.getAttribute("data-recorded") === "true") {
-      next = next.nextElementSibling;
-    }
-    if (!(next instanceof HTMLElement)) return;
-    next.scrollIntoView({ behavior: "smooth", block: "center" });
-    next
-      .querySelector<HTMLElement>("[data-step-action]")
-      ?.focus({ preventScroll: true });
-  }, [recordedByMe, activeStep, rowRef]);
-}
-
-export function StepsListItem({
-  activeStep,
-  unitId,
-  step,
-  compact = false,
-  operationId,
-  className,
-  onRecord,
-  onDelete,
-  stepNumber,
-  disabled = false
+export function useCompleteTaskStep({
+  index,
+  unitId
 }: {
-  activeStep: number;
+  index: number;
   /** The serial unit the record is for; the server keys the record by it. */
   unitId?: string;
-  step: JobOperationStep;
-  compact?: boolean;
-  // The step's 1-based position in the list, so its action buttons name it.
-  stepNumber?: number;
-  operationId?: string;
-  className: string;
-  onRecord: (step: JobOperationStep) => void;
-  onDelete: (step: JobOperationStep) => void;
-  // The operator may not record on this operation (ability policy 'block')
-  disabled?: boolean;
 }) {
-  const { t } = useLingui();
-  const fetcher = useFetcher<{ success: boolean }>();
-  const user = useUser();
-  const { name, description, type } = step;
-  const limits = useMeasurementLimits(step);
-  // "step 2: Torque bolts" — names which step each action acts on.
-  const stepLabel =
-    stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
-
-  const hasDescription = hasStepDescription(description);
-  const disclosure = useDisclosure({
-    defaultIsOpen: hasDescription
-  });
-
-  const record = step.jobOperationStepRecord.find(
-    (r) => r.index === activeStep
+  const submit = useSubmit();
+  const fetchers = useFetchers();
+  const pendingStepIds = new Set(
+    fetchers.flatMap((fetcher) =>
+      fetcher.key.startsWith(COMPLETE_TASK_FETCHER) && fetcher.state !== "idle"
+        ? [fetcher.key.slice(COMPLETE_TASK_FETCHER.length)]
+        : []
+    )
   );
-  const rowRef = useRef<HTMLDivElement>(null);
-  useAdvanceOnRecord(
-    rowRef,
-    !!record && record.createdBy === user?.id,
-    activeStep
-  );
-
-  if (!operationId) return null;
-
-  return (
-    <div
-      ref={rowRef}
-      data-recorded={!!record}
-      className={cn("border-b hover:bg-muted/30 p-6", className)}
-    >
-      <div className="flex flex-1 justify-between items-center w-full gap-2">
-        <HStack spacing={4} className="w-2/3">
-          <HStack spacing={4} className="flex-1">
-            <div className="bg-muted border rounded-full flex items-center justify-center p-2">
-              <ProcedureStepTypeIcon type={type} />
-            </div>
-            <VStack spacing={0}>
-              <HStack>
-                <span className="text-foreground text-sm font-medium">
-                  {name}
-                </span>
-              </HStack>
-              {type === "Measurement" && (
-                <span className="text-xs text-muted-foreground">{limits}</span>
-              )}
-            </VStack>
-            {!compact && (
-              <PreviewStepRecord step={step} activeStep={activeStep} />
-            )}
-          </HStack>
-        </HStack>
-        <div className="flex items-center justify-end gap-2">
-          {record ? (
-            <div className="flex items-center gap-2">
-              {type !== "Task" &&
-                (compact ? (
-                  <IconButton
-                    aria-label={t`Update ${stepLabel}`}
-                    variant="secondary"
-                    size="lg"
-                    icon={<LuCircleCheck />}
-                    isDisabled={disabled || record?.createdBy !== user?.id}
-                    onClick={() => onRecord(step)}
-                    className={cn(
-                      "text-emerald-500",
-                      step.minValue !== null &&
-                        record?.numericValue != null &&
-                        record?.numericValue < step.minValue &&
-                        "text-red-500",
-                      step.maxValue !== null &&
-                        record?.numericValue != null &&
-                        record?.numericValue > step.maxValue &&
-                        "text-red-500"
-                    )}
-                  />
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    rightIcon={<LuCircleCheck />}
-                    isDisabled={disabled}
-                    onClick={() => onRecord(step)}
-                    aria-label={t`Update ${stepLabel}`}
-                  >
-                    <Trans>Update</Trans>
-                  </Button>
-                ))}
-              <IconButton
-                aria-label={t`Delete ${stepLabel}`}
-                variant="secondary"
-                size="lg"
-                icon={<LuTrash />}
-                isDisabled={disabled || record?.createdBy !== user?.id}
-                onClick={() => onDelete(step)}
-              />
-            </div>
-          ) : type === "Task" ? (
-            <fetcher.Form method="post" action={path.to.record}>
-              <input type="hidden" name="index" value={activeStep} />
-              {unitId && (
-                <input type="hidden" name="trackedEntityId" value={unitId} />
-              )}
-              <input type="hidden" name="jobOperationStepId" value={step.id} />
-
-              <input type="hidden" name="booleanValue" value="true" />
-              {compact ? (
-                <IconButton
-                  data-step-action
-                  aria-label={t`Record ${stepLabel}`}
-                  variant="secondary"
-                  size="lg"
-                  icon={<LuCircleCheck />}
-                  type="submit"
-                  isLoading={fetcher.state !== "idle"}
-                  isDisabled={disabled || fetcher.state !== "idle"}
-                />
-              ) : (
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  size="lg"
-                  rightIcon={<LuCircleCheck />}
-                  isLoading={fetcher.state !== "idle"}
-                  isDisabled={disabled || fetcher.state !== "idle"}
-                  data-step-action
-                  aria-label={t`Complete ${stepLabel}`}
-                >
-                  <Trans>Complete</Trans>
-                </Button>
-              )}
-            </fetcher.Form>
-          ) : compact ? (
-            <IconButton
-              data-step-action
-              aria-label={t`Record ${stepLabel}`}
-              variant="secondary"
-              size="lg"
-              icon={<LuCircleCheck />}
-              isDisabled={disabled}
-              onClick={() => onRecord(step)}
-            />
-          ) : (
-            <Button
-              variant="secondary"
-              size="lg"
-              rightIcon={<LuCircleCheck />}
-              isDisabled={disabled}
-              onClick={() => onRecord(step)}
-              data-step-action
-              aria-label={t`Record ${stepLabel}`}
-            >
-              <Trans>Record</Trans>
-            </Button>
-          )}
-          {hasDescription && (
-            <IconButton
-              aria-expanded={disclosure.isOpen}
-              aria-label={
-                disclosure.isOpen ? "Hide description" : "Show description"
-              }
-              variant="ghost"
-              size="lg"
-              isDisabled={!hasDescription}
-              icon={disclosure.isOpen ? <LuChevronDown /> : <LuChevronRight />}
-              onClick={disclosure.onToggle}
-            />
-          )}
-        </div>
-      </div>
-      <StepMedia
-        description={description}
-        slides={step.jobOperationStepSlide ?? []}
-        showDescription={disclosure.isOpen && hasDescription}
-      />
-    </div>
-  );
+  const onComplete = (step: { id: string }) => {
+    const formData = new FormData();
+    formData.set("index", String(index));
+    if (unitId) formData.set("trackedEntityId", unitId);
+    formData.set("jobOperationStepId", step.id);
+    formData.set("booleanValue", "true");
+    submit(formData, {
+      method: "post",
+      action: path.to.record,
+      navigate: false,
+      fetcherKey: `${COMPLETE_TASK_FETCHER}${step.id}`
+    });
+  };
+  return { onComplete, pendingStepIds };
 }
 
-type StepSlide = {
-  id: string;
-  imagePath: string | null;
-  caption: string | null;
-  sortOrder: number | null;
-  annotations: unknown;
-};
+/** The steps' records in one record set, by step id. */
+export function recordsAtIndex(steps: JobOperationStep[], index: number) {
+  const records = new Map<
+    string,
+    JobOperationStep["jobOperationStepRecord"][number]
+  >();
+  for (const step of steps) {
+    const record = step.jobOperationStepRecord.find((r) => r.index === index);
+    if (record) records.set(step.id, record);
+  }
+  return records;
+}
 
-/**
- * A step's reference material: its image slides from the Bill of Process (a
- * slide is image XOR model; model slides need a modelUpload join these loaders
- * don't fetch, so only image slides render), the rich-text description, and
- * the parts it @-mentions. Shared by the job's step list and the batch view.
- */
-export function StepMedia({
-  description,
-  slides,
-  showDescription
-}: {
-  description: JobOperationStep["description"];
-  slides: StepSlide[];
-  showDescription: boolean;
-}) {
-  const { t } = useLingui();
-  const imageSlides = slides
-    .filter((slide) => !!slide.imagePath)
-    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-    .map((slide) => ({
-      id: slide.id,
-      url: getPrivateUrl(slide.imagePath as string),
-      caption: slide.caption,
-      // Slides copied from the method (get-method) can persist annotations as a
-      // non-array JSON value ({}), so normalize before the viewer calls .map().
-      annotations: Array.isArray(slide.annotations)
-        ? (slide.annotations as SlideAnnotation[])
-        : []
-    }));
-  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const activeSlide =
-    viewerIndex !== null ? (imageSlides[viewerIndex] ?? null) : null;
-  const mentionIds = hasStepDescription(description)
-    ? parseMentionsFromDocument(description as JSONContent)
-    : [];
-
-  return (
-    <>
-      {imageSlides.length > 0 && (
-        <div
-          className={cn(
-            "mt-4 grid min-w-0 gap-2",
-            imageSlides.length > 1 && "md:grid-cols-2"
-          )}
-        >
-          {imageSlides.map((slide, i) => (
-            <div
-              key={slide.id}
-              className={cn(
-                "min-w-0",
-                imageSlides.length > 1 &&
-                  imageSlides.length % 2 === 1 &&
-                  i === imageSlides.length - 1 &&
-                  "md:col-span-2"
-              )}
-            >
-              <button
-                type="button"
-                aria-label={slide.caption || `${t`Reference image`} ${i + 1}`}
-                onClick={() => setViewerIndex(i)}
-                className="w-full min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-left transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <img
-                  src={slide.url}
-                  alt={slide.caption || ""}
-                  className="block max-h-[65vh] w-full object-contain"
-                />
-              </button>
-              {slide.caption && (
-                <p
-                  aria-hidden="true"
-                  className="mt-1 text-sm text-muted-foreground"
-                >
-                  {slide.caption}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {showDescription && (
-        <div
-          className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-          dangerouslySetInnerHTML={{
-            __html: generateHTML(description as JSONContent)
-          }}
-        />
-      )}
-      {mentionIds.length > 0 && <ItemsSummaryTable itemsIds={mentionIds} />}
-      <ImageZoomViewer
-        open={viewerIndex !== null}
-        src={activeSlide?.url ?? null}
-        caption={activeSlide?.caption}
-        annotations={activeSlide?.annotations ?? []}
-        onClose={() => setViewerIndex(null)}
-      />
-    </>
-  );
+/** The parts a step's description @-mentions, for `StepMedia`'s `renderMentions`. */
+export function renderStepMentions(itemIds: string[]) {
+  return <ItemsSummaryTable itemsIds={itemIds} />;
 }
 
 function ItemsSummaryTable({ itemsIds }: { itemsIds: string[] }) {
   const [allItems] = useItems();
-  const items = useMemo(() => {
-    return itemsIds.map((id) => allItems.find((item) => item.id === id));
-  }, [itemsIds, allItems]);
+  const itemsById = useMemo(
+    () => new Map(allItems.map((item) => [item.id, item])),
+    [allItems]
+  );
+  const items = itemsIds.map((id) => itemsById.get(id));
   return (
     <Table className="border rounded-md">
       <Thead className="sr-only">
@@ -581,12 +229,7 @@ export function PreviewStepRecord({
           <p
             className={cn(
               "text-sm",
-              step.minValue !== null &&
-                record?.numericValue < step.minValue &&
-                "text-red-500",
-              step.maxValue !== null &&
-                record?.numericValue > step.maxValue &&
-                "text-red-500"
+              !measurementInRange(record.numericValue, step) && "text-red-500"
             )}
           >
             {numberFormatter.format(record?.numericValue)}{" "}

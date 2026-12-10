@@ -23,7 +23,7 @@ This package has no tests. Whether every string is extracted and compiles is che
 
 - Supported language — one listed in `supportedLanguages`, in `languageNativeLabels` and in `lingui.config.js`. All three change together.
 - Catalog — `packages/locale/locales/{locale}/erp.po` and `mes.po`. The `.po` files are committed. The compiled `.mjs` files are ignored by git and made by the build.
-- Shared sources — both catalogs include `packages/react`, `packages/form`, `packages/account` and the printing UI, so a string there is translated twice.
+- Shared sources — both catalogs include `packages/react`, `packages/form`, `packages/account`, `packages/shop-floor` and the printing UI, so a string there is translated twice.
 - Dutch — `packages/locale/locales/nl/` exists but `nl` is in neither list. It is not a supported language.
 - Glossary — `packages/locale/locales/glossary.json` holds the approved terms the translation step uses.
 - Message descriptor — `msg` makes a string to translate later (a breadcrumb, a constant). It does not translate.

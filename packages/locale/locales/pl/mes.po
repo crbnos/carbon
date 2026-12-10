@@ -118,11 +118,6 @@ msgstr "{0} z {1}"
 msgid "{0} of {1} complete"
 msgstr "{0} z {1} ukończono"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
-#. placeholder {1}: attributes.length
-msgid "{0} of {1} completed"
-msgstr "{0} z {1} ukończonych"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} w kolejce"
@@ -173,6 +168,9 @@ msgstr "{complete} zakończone · cel {target}"
 
 msgid "{completed} of {quantity}"
 msgstr "{completed} z {quantity}"
+
+msgid "{completed} of {total} completed"
+msgstr ""
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} zaliczonych sztuk będzie zakończone."

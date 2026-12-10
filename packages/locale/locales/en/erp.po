@@ -949,6 +949,9 @@ msgstr "{complete} of {quantity}"
 msgid "{completed} of {0} done"
 msgstr "{completed} of {0} done"
 
+msgid "{completed} of {total} completed"
+msgstr "{completed} of {total} completed"
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# component} other {# components}}"
 
@@ -8078,6 +8081,9 @@ msgstr "Complete {0}"
 msgid "Complete {0}/{1}"
 msgstr "Complete {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr "Complete {stepLabel}"
+
 msgid "Complete All"
 msgstr "Complete All"
 
@@ -10732,6 +10738,9 @@ msgstr "Delete {name}"
 
 msgid "Delete {periodLabel}"
 msgstr "Delete {periodLabel}"
+
+msgid "Delete {stepLabel}"
+msgstr "Delete {stepLabel}"
 
 msgid "Delete {storageUnitName}"
 msgstr "Delete {storageUnitName}"
@@ -15476,6 +15485,9 @@ msgstr "Hide block"
 msgid "Hide calculation"
 msgstr "Hide calculation"
 
+msgid "Hide description"
+msgstr "Hide description"
+
 msgid "Hide details for {lineName}"
 msgstr "Hide details for {lineName}"
 
@@ -19721,11 +19733,20 @@ msgstr "Multiple jobs can run on this process at the same time — e.g. a laser 
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "Must be at least {minValue} {unitLabel}"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr "Must be at least {minValue} {unitOfMeasureCode}"
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "Must be at most {maxValue} {unitLabel}"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr "Must be at most {maxValue} {unitOfMeasureCode}"
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "Must be between {minValue} and {maxValue} {unitLabel}"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
 
 msgid "Must be in the same location"
 msgstr "Must be in the same location"
@@ -26045,6 +26066,9 @@ msgstr "Record"
 msgid "Record {0}"
 msgstr "Record {0}"
 
+msgid "Record {stepLabel}"
+msgstr "Record {stepLabel}"
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 
@@ -29934,6 +29958,9 @@ msgstr "Show calculation"
 msgid "Show Customer IDs"
 msgstr "Show Customer IDs"
 
+msgid "Show description"
+msgstr "Show description"
+
 msgid "Show Details"
 msgstr "Show Details"
 
@@ -30660,6 +30687,9 @@ msgstr "Step {0} was dropped at {1}"
 
 msgid "Step {number}"
 msgstr "Step {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr "step {stepNumber}: {name}"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Step detail is kept for 30 days. This run's steps have been removed."
@@ -35595,6 +35625,9 @@ msgstr "Upcoming"
 
 msgid "Update"
 msgstr "Update"
+
+msgid "Update {stepLabel}"
+msgstr "Update {stepLabel}"
 
 msgid "Update a customer"
 msgstr "Update a customer"

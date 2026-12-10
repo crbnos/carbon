@@ -949,6 +949,9 @@ msgstr "{complete}/{quantity}"
 msgid "{completed} of {0} done"
 msgstr "{completed} / {0} bitti"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# bileşen} other {# bileşen}}"
 
@@ -8078,6 +8081,9 @@ msgstr "{0} öğesini Tamamla"
 msgid "Complete {0}/{1}"
 msgstr "Tamamla {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "Tümünü Tamamla"
 
@@ -10732,6 +10738,9 @@ msgstr "{name} sil"
 
 msgid "Delete {periodLabel}"
 msgstr "{periodLabel} öğesini sil"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "{storageUnitName} sil"
@@ -15476,6 +15485,9 @@ msgstr "Bloğu gizle"
 msgid "Hide calculation"
 msgstr "Hesaplamayı Gizle"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "{lineName} ayrıntılarını gizle"
 
@@ -19721,11 +19733,20 @@ msgstr "Bu Proses üzerinde aynı anda birden fazla İş emri çalışabilir —
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "En az {minValue} {unitLabel} olmalıdır"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "En fazla {maxValue} {unitLabel} olmalıdır"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "{minValue} ile {maxValue} {unitLabel} arasında olmalıdır"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "Aynı konumda olmalıdır"
@@ -26045,6 +26066,9 @@ msgstr "Kayıt"
 msgid "Record {0}"
 msgstr "Kayıt {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "Tedarikçiden alınan bir alacağı kaydedin — borçlu olduğunuz tutarı azaltır. Belirli faturalara karşı uygulamalar oluşturulduktan sonra eklenir."
 
@@ -29934,6 +29958,9 @@ msgstr "Hesaplamayı göster"
 msgid "Show Customer IDs"
 msgstr "Müşteri Kimliklerini Göster"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "Ayrıntıları göster"
 
@@ -30660,6 +30687,9 @@ msgstr "Adım {0} şurada bırakıldı: {1}"
 
 msgid "Step {number}"
 msgstr "Adım {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Adım ayrıntıları 30 gün boyunca saklanır. Bu çalıştırmanın adımları kaldırılmıştır."
@@ -35595,6 +35625,9 @@ msgstr "Yaklaşan"
 
 msgid "Update"
 msgstr "Güncelle"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "Müşteriyi güncelle"

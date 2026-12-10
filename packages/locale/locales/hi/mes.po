@@ -118,11 +118,6 @@ msgstr "{0} में से {1}"
 msgid "{0} of {1} complete"
 msgstr "{0} में से {1} पूर्ण"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
-#. placeholder {1}: attributes.length
-msgid "{0} of {1} completed"
-msgstr "{0} में से {1} पूर्ण"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} कतार में"
@@ -173,6 +168,9 @@ msgstr "{complete} पूर्ण · लक्ष्य {target}"
 
 msgid "{completed} of {quantity}"
 msgstr "{quantity} में से {completed}"
+
+msgid "{completed} of {total} completed"
+msgstr ""
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} उत्तीर्ण इकाई(यों) को पूर्ण किया जाएगा।"

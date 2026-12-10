@@ -118,11 +118,6 @@ msgstr "{0} / {1}"
 msgid "{0} of {1} complete"
 msgstr "{0} / {1} 已完成"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
-#. placeholder {1}: attributes.length
-msgid "{0} of {1} completed"
-msgstr "{0} / {1} 已完成"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} 排队中"
@@ -173,6 +168,9 @@ msgstr "{complete} 已完成 · 目标 {target}"
 
 msgid "{completed} of {quantity}"
 msgstr "{completed} 的 {quantity}"
+
+msgid "{completed} of {total} completed"
+msgstr ""
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} 个已通过的件将被完成。"

@@ -949,6 +949,9 @@ msgstr "{complete} de {quantity}"
 msgid "{completed} of {0} done"
 msgstr "{completed} de {0} feito"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# componente} other {# componentes}}"
 
@@ -8078,6 +8081,9 @@ msgstr "Concluir {0}"
 msgid "Complete {0}/{1}"
 msgstr "Concluir {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "Completar Tudo"
 
@@ -10732,6 +10738,9 @@ msgstr "Excluir {name}"
 
 msgid "Delete {periodLabel}"
 msgstr "Excluir {periodLabel}"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "Excluir {storageUnitName}"
@@ -15476,6 +15485,9 @@ msgstr "Ocultar bloco"
 msgid "Hide calculation"
 msgstr "Ocultar cálculo"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "Ocultar detalhes de {lineName}"
 
@@ -19721,11 +19733,20 @@ msgstr "Múltiplas ordens de produção podem ser executadas neste processo ao m
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "Deve ser pelo menos {minValue} {unitLabel}"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "Deve ser no máximo {maxValue} {unitLabel}"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "Deve estar entre {minValue} e {maxValue} {unitLabel}"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "Deve estar no mesmo local"
@@ -26045,6 +26066,9 @@ msgstr "Gravar"
 msgid "Record {0}"
 msgstr "Registro {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "Registre um crédito do fornecedor — reduz o que você lhe deve. Aplicações para faturas específicas são adicionadas após a criação."
 
@@ -29934,6 +29958,9 @@ msgstr "Mostrar cálculo"
 msgid "Show Customer IDs"
 msgstr "Mostrar IDs de Cliente"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "Mostrar Detalhes"
 
@@ -30660,6 +30687,9 @@ msgstr "A Etapa {0} foi solta em {1}"
 
 msgid "Step {number}"
 msgstr "Etapa {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "O detalhe da etapa é mantido por 30 dias. As etapas desta execução foram removidas."
@@ -35595,6 +35625,9 @@ msgstr "Próximo"
 
 msgid "Update"
 msgstr "Atualizar"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "Atualizar um cliente"

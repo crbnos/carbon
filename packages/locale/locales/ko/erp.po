@@ -949,6 +949,9 @@ msgstr "{complete}개/{quantity}개"
 msgid "{completed} of {0} done"
 msgstr "{completed}개 중 {0}개 완료"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# 구성품} other {# 구성품}}"
 
@@ -8078,6 +8081,9 @@ msgstr "{0} 완료 처리"
 msgid "Complete {0}/{1}"
 msgstr "완료 처리 {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "모두 완료"
 
@@ -10732,6 +10738,9 @@ msgstr "{name} 삭제"
 
 msgid "Delete {periodLabel}"
 msgstr "{periodLabel} 삭제"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "{storageUnitName} 삭제"
@@ -15476,6 +15485,9 @@ msgstr "블록 숨기기"
 msgid "Hide calculation"
 msgstr "계산 숨기기"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "{lineName} 세부 정보 숨기기"
 
@@ -19721,11 +19733,20 @@ msgstr "여러 작업 지시가 이 공법에서 동시에 실행될 수 있습�
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "{minValue} {unitLabel} 이상이어야 합니다"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "{maxValue} {unitLabel} 이하여야 합니다"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "{minValue}에서 {maxValue} {unitLabel} 사이여야 합니다"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "동일한 위치에 있어야 합니다"
@@ -26045,6 +26066,9 @@ msgstr "기록"
 msgid "Record {0}"
 msgstr "기록 {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "공급업체로부터 받은 신용을 기록하세요 — 공급업체에 지불해야 할 금액이 줄어듭니다. 생성된 후 특정 송장에 적용이 추가됩니다."
 
@@ -29934,6 +29958,9 @@ msgstr "계산 표시"
 msgid "Show Customer IDs"
 msgstr "고객 ID 표시"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "세부 정보 표시"
 
@@ -30660,6 +30687,9 @@ msgstr "단계 {0}이(가) {1}에서 드롭되었습니다"
 
 msgid "Step {number}"
 msgstr "단계 {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "단계 세부정보는 30일 동안 유지됩니다. 이 실행의 단계가 제거되었습니다."
@@ -35595,6 +35625,9 @@ msgstr "예정된"
 
 msgid "Update"
 msgstr "업데이트"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "고객 업데이트"

@@ -45,7 +45,6 @@ import {
   HStack,
   IconButton,
   MENU_ITEM_SHORTCUTS,
-  ScrollArea,
   Separator,
   SidebarTrigger,
   Table,
@@ -69,6 +68,12 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import {
+  InstructionSteps,
+  InstructionsProvider,
+  StepRow,
+  WorkInstruction
+} from "@carbon/shop-floor/ui";
 import { getTestId } from "@carbon/testing";
 import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
 import { convertDateStringToIsoString, formatDate } from "@carbon/utils/date";
@@ -166,7 +171,7 @@ import {
 } from "#/utils/kanban";
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
-import { path } from "#/utils/path";
+import { getPrivateUrl, path } from "#/utils/path";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
 import {
   operationUnits,
@@ -197,8 +202,11 @@ import { useScrapParts } from "./components/ScrapPartsModal";
 import { SerialSelectorModal } from "./components/SerialSelectorModal";
 import {
   DeleteStepRecordModal,
+  PreviewStepRecord,
   RecordModal,
-  StepsListItem
+  recordsAtIndex,
+  renderStepMentions,
+  useCompleteTaskStep
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
 import { useFiles } from "./hooks/useFiles";
@@ -415,10 +423,15 @@ export const JobOperation = ({
     )
   );
   const serialIndex = recordIndex ?? 0;
+  // The steps as the step list takes them, with no records until a unit is
+  // picked.
   const shownSteps = (steps: JobOperationStep[]) =>
-    recordIndex === null
-      ? steps.map((step) => ({ ...step, jobOperationStepRecord: [] }))
-      : steps;
+    steps.map((step) => ({
+      ...step,
+      slides: step.jobOperationStepSlide,
+      jobOperationStepRecord:
+        recordIndex === null ? [] : step.jobOperationStepRecord
+    }));
   // `serialIndex` keys the step records, so it counts every unit of the job.
   // The "N of M" heading counts only the units this operation works: a
   // correction or rework operation works the units sent into it.
@@ -776,6 +789,23 @@ export const JobOperation = ({
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
   const abilityBlocked = abilityWarning?.policy === "Block";
+  const completeTask = useCompleteTaskStep({
+    index: activeStep,
+    unitId: stepUnitId
+  });
+  // What the shared step list (`@carbon/shop-floor`) records through.
+  const stepListConfig = (steps: JobOperationStep[]) => ({
+    records: recordsAtIndex(steps, activeStep),
+    recordIndex: activeStep,
+    userId,
+    disabled: abilityBlocked || writesBlocked,
+    pendingStepIds: completeTask.pendingStepIds,
+    onRecord: onRecordStepRecord,
+    onComplete: completeTask.onComplete,
+    onDelete: onDeleteStepRecord,
+    resolveImageUrl: getPrivateUrl,
+    renderMentions: renderStepMentions
+  });
 
   const askForUnit = () => {
     toast.info(t`Select a unit first`);
@@ -2039,34 +2069,35 @@ export const JobOperation = ({
                                         })()}
                                     </div>
                                   </HStack>
-                                  <div className="border rounded-lg">
-                                    {attributes
-                                      .sort(
-                                        (a, b) =>
-                                          (a.sortOrder ?? 0) -
-                                          (b.sortOrder ?? 0)
-                                      )
-                                      .map((step, index) => (
-                                        <StepsListItem
-                                          key={`step-${step.id}`}
-                                          stepNumber={index + 1}
-                                          activeStep={activeStep}
-                                          unitId={stepUnitId}
-                                          step={step}
-                                          onRecord={onRecordStepRecord}
-                                          onDelete={onDeleteStepRecord}
-                                          operationId={operationId}
-                                          disabled={
-                                            abilityBlocked || writesBlocked
-                                          }
-                                          className={
-                                            index === attributes.length - 1
-                                              ? "border-none"
-                                              : ""
-                                          }
-                                        />
-                                      ))}
-                                  </div>
+                                  <InstructionsProvider
+                                    {...stepListConfig(attributes)}
+                                  >
+                                    <div className="border rounded-lg">
+                                      {attributes
+                                        .toSorted(
+                                          (a, b) =>
+                                            (a.sortOrder ?? 0) -
+                                            (b.sortOrder ?? 0)
+                                        )
+                                        .map((step, index) => (
+                                          <StepRow
+                                            key={step.id}
+                                            step={step}
+                                            stepNumber={index + 1}
+                                            className={
+                                              index === attributes.length - 1
+                                                ? "border-none"
+                                                : ""
+                                            }
+                                          >
+                                            <PreviewStepRecord
+                                              step={step}
+                                              activeStep={activeStep}
+                                            />
+                                          </StepRow>
+                                        ))}
+                                    </div>
+                                  </InstructionsProvider>
                                 </div>
                               </div>
                             </>
@@ -2589,259 +2620,103 @@ export const JobOperation = ({
                   {(resolvedProcedure) => {
                     const { parameters } = resolvedProcedure;
                     const attributes = shownSteps(resolvedProcedure.attributes);
-                    if (attributes.length === 0 && parameters.length === 0)
-                      return null;
+                    const maxRecords = parentIsSerial
+                      ? trackedEntities.length
+                      : operation.operationQuantity +
+                        operation.quantityScrapped;
+                    const isRecordSetStarted = recordSetIsStarted(
+                      attributes,
+                      activeStep
+                    );
+                    const canCreateNewRecord =
+                      !parentIsSerial && isRecordSetStarted;
+                    const canNavigateNext =
+                      isRecordSetStarted &&
+                      activeStep <
+                        operation.operationQuantity +
+                          operation.quantityScrapped -
+                          1;
+                    const showNavigation =
+                      hasMultipleRecords ||
+                      attributes.some(
+                        (att) => att.jobOperationStepRecord.length > 1
+                      );
 
                     return (
-                      <ScrollArea className="hidden lg:block w-1/3 border-r shrink-0 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                        <Tabs
-                          defaultValue="attributes"
-                          className="w-full flex-1 h-full flex flex-col"
-                        >
-                          <div className="w-full py-2 px-4 sticky top-0 z-10">
-                            <TabsList className="w-full grid grid-cols-2">
-                              <TabsTrigger value="attributes">
-                                <Trans>Steps</Trans>
-                              </TabsTrigger>
-                              <TabsTrigger value="parameters">
-                                <Trans>Parameters</Trans>
-                              </TabsTrigger>
-                            </TabsList>
-                          </div>
-                          <TabsContent
-                            value="attributes"
-                            className="w-full flex-1 flex flex-col overflow-y-auto data-[state=inactive]:hidden"
-                          >
-                            <VStack
-                              className="w-full flex-1 overflow-y-auto scroll-fade scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
-                              spacing={0}
-                            >
-                              {attributes.length > 0 &&
-                                (() => {
-                                  const maxRecords = parentIsSerial
-                                    ? trackedEntities.length
-                                    : operation.operationQuantity +
-                                      operation.quantityScrapped;
-
-                                  const isRecordSetStarted = recordSetIsStarted(
-                                    attributes,
-                                    activeStep
-                                  );
-
-                                  const canCreateNewRecord =
-                                    !parentIsSerial && isRecordSetStarted;
-
-                                  const canNavigateNext =
-                                    isRecordSetStarted &&
-                                    activeStep <
-                                      operation.operationQuantity +
-                                        operation.quantityScrapped -
-                                        1;
-
-                                  const showNavigation =
-                                    hasMultipleRecords ||
-                                    attributes.some(
-                                      (att) =>
-                                        att.jobOperationStepRecord.length > 1
-                                    );
-
-                                  return (
-                                    <div className="flex flex-wrap items-end justify-between gap-1 w-full px-4 pb-2 border-b">
-                                      <div className="flex items-center gap-1">
-                                        {showNavigation && !parentIsSerial && (
-                                          <>
-                                            <IconButton
-                                              aria-label="Previous record set"
-                                              variant="secondary"
-                                              icon={<LuChevronLeft />}
-                                              onClick={() => {
-                                                setActiveStep(activeStep - 1);
-                                              }}
-                                              isDisabled={activeStep === 0}
-                                            />
-                                            <span className="text-sm font-medium px-2 min-w-[60px] text-center">
-                                              <Trans>
-                                                Record {activeStep + 1}
-                                              </Trans>
-                                            </span>
-                                            <IconButton
-                                              aria-label="Next record set"
-                                              variant="secondary"
-                                              icon={<LuChevronRight />}
-                                              onClick={() => {
-                                                setActiveStep(activeStep + 1);
-                                              }}
-                                              isDisabled={!canNavigateNext}
-                                            />
-                                          </>
-                                        )}
-                                        {canCreateNewRecord &&
-                                          !showNavigation && (
-                                            <Button
-                                              aria-label="Add new record set"
-                                              variant="secondary"
-                                              leftIcon={<LuCirclePlus />}
-                                              onClick={() => {
-                                                const nextIndex =
-                                                  activeStep + 1;
-                                                if (nextIndex >= maxRecords) {
-                                                  toast.warning(
-                                                    t`Maximum number of records reached`
-                                                  );
-                                                  return;
-                                                }
-                                                setHasMultipleRecords(true);
-                                                setActiveStep(nextIndex);
-                                              }}
-                                              isDisabled={
-                                                activeStep + 1 >= maxRecords
-                                              }
-                                            >
-                                              <Trans>New Record</Trans>
-                                            </Button>
-                                          )}
-                                        {parentIsSerial && (
-                                          <Heading
-                                            size="h2"
-                                            className="font-sans"
-                                          >
-                                            {recordIndex === null ? (
-                                              <Trans>No unit selected</Trans>
-                                            ) : (
-                                              <Trans>
-                                                {serialIndex + 1} of{" "}
-                                                {operation.operationQuantity}
-                                              </Trans>
-                                            )}
-                                          </Heading>
-                                        )}
-                                      </div>
-
-                                      <div className="ml-auto flex min-w-0 max-w-full flex-col justify-center items-end gap-1">
-                                        <BarProgress
-                                          className="w-40 max-w-full"
-                                          label={t`Steps`}
-                                          progress={
-                                            (attributes.filter((a) =>
-                                              a.jobOperationStepRecord.some(
-                                                (r) => r.index === activeStep
-                                              )
-                                            ).length /
-                                              attributes.length) *
-                                            100
-                                          }
-                                        />
-                                        <span className="text-xs text-muted-foreground">
-                                          <Trans>
-                                            {
-                                              attributes.filter((a) =>
-                                                a.jobOperationStepRecord.some(
-                                                  (r) => r.index === activeStep
-                                                )
-                                              ).length
-                                            }{" "}
-                                            of {attributes.length} completed
-                                          </Trans>
-                                        </span>
-                                      </div>
-                                    </div>
-                                  );
-                                })()}
-                              {attributes.length > 0 && (
+                      <InstructionsProvider {...stepListConfig(attributes)}>
+                        <InstructionSteps
+                          steps={attributes}
+                          parameters={parameters}
+                          controls={
+                            <>
+                              {showNavigation && !parentIsSerial && (
                                 <>
-                                  <div className="flex flex-col items-start justify-between w-full">
-                                    <div className="flex flex-col w-full">
-                                      <div>
-                                        {attributes
-                                          .sort(
-                                            (a, b) =>
-                                              (a.sortOrder ?? 0) -
-                                              (b.sortOrder ?? 0)
-                                          )
-                                          .map((step, index) => (
-                                            <StepsListItem
-                                              key={`step-${step.id}`}
-                                              stepNumber={index + 1}
-                                              activeStep={activeStep}
-                                              unitId={stepUnitId}
-                                              step={step}
-                                              compact={true}
-                                              onRecord={onRecordStepRecord}
-                                              onDelete={onDeleteStepRecord}
-                                              operationId={operationId}
-                                              disabled={
-                                                abilityBlocked || writesBlocked
-                                              }
-                                              className={
-                                                index === attributes.length - 1
-                                                  ? "border-none"
-                                                  : ""
-                                              }
-                                            />
-                                          ))}
-                                      </div>
-                                    </div>
-                                  </div>
+                                  <IconButton
+                                    aria-label="Previous record set"
+                                    variant="secondary"
+                                    icon={<LuChevronLeft />}
+                                    onClick={() => {
+                                      setActiveStep(activeStep - 1);
+                                    }}
+                                    isDisabled={activeStep === 0}
+                                  />
+                                  <span className="text-sm font-medium px-2 min-w-[60px] text-center">
+                                    <Trans>Record {activeStep + 1}</Trans>
+                                  </span>
+                                  <IconButton
+                                    aria-label="Next record set"
+                                    variant="secondary"
+                                    icon={<LuChevronRight />}
+                                    onClick={() => {
+                                      setActiveStep(activeStep + 1);
+                                    }}
+                                    isDisabled={!canNavigateNext}
+                                  />
                                 </>
                               )}
-                            </VStack>
-                          </TabsContent>
-                          <TabsContent
-                            value="parameters"
-                            className="w-full flex-1 flex flex-col overflow-y-auto data-[state=inactive]:hidden"
-                          >
-                            <VStack
-                              className="w-full flex-1 overflow-y-auto scroll-fade scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
-                              spacing={0}
-                            >
-                              {parameters.length > 0 && (
-                                <>
-                                  <Separator />
-                                  <div className="flex flex-col items-start justify-between w-full">
-                                    <div className="flex flex-col gap-4 w-full">
-                                      <div>
-                                        {parameters
-                                          .sort((a, b) =>
-                                            (a.key ?? "").localeCompare(
-                                              b.key ?? ""
-                                            )
-                                          )
-                                          .map((p, index) => (
-                                            <ParametersListItem
-                                              key={`parameter-${p.id}`}
-                                              parameter={p}
-                                              operationId={operationId}
-                                              className={
-                                                index === parameters.length - 1
-                                                  ? "border-none"
-                                                  : ""
-                                              }
-                                            />
-                                          ))}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </>
+                              {canCreateNewRecord && !showNavigation && (
+                                <Button
+                                  aria-label="Add new record set"
+                                  variant="secondary"
+                                  leftIcon={<LuCirclePlus />}
+                                  onClick={() => {
+                                    const nextIndex = activeStep + 1;
+                                    if (nextIndex >= maxRecords) {
+                                      toast.warning(
+                                        t`Maximum number of records reached`
+                                      );
+                                      return;
+                                    }
+                                    setHasMultipleRecords(true);
+                                    setActiveStep(nextIndex);
+                                  }}
+                                  isDisabled={activeStep + 1 >= maxRecords}
+                                >
+                                  <Trans>New Record</Trans>
+                                </Button>
                               )}
-                            </VStack>
-                          </TabsContent>
-                        </Tabs>
-                      </ScrollArea>
+                              {parentIsSerial && (
+                                <Heading size="h2" className="font-sans">
+                                  {recordIndex === null ? (
+                                    <Trans>No unit selected</Trans>
+                                  ) : (
+                                    <Trans>
+                                      {serialIndex + 1} of{" "}
+                                      {operation.operationQuantity}
+                                    </Trans>
+                                  )}
+                                </Heading>
+                              )}
+                            </>
+                          }
+                        />
+                      </InstructionsProvider>
                     );
                   }}
                 </Await>
               </Suspense>
 
-              <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <div
-                  className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  dangerouslySetInnerHTML={{
-                    __html: generateHTML(
-                      (operation.workInstruction ?? {}) as JSONContent
-                    )
-                  }}
-                />
-              </ScrollArea>
+              <WorkInstruction content={operation.workInstruction} />
             </div>
           )}
         </TabsContent>

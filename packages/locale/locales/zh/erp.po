@@ -949,6 +949,9 @@ msgstr "{complete} / {quantity} 已完成"
 msgid "{completed} of {0} done"
 msgstr "{completed} 的 {0} 完成"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# 个组件} other {# 个组件}}"
 
@@ -8078,6 +8081,9 @@ msgstr "完成 {0}"
 msgid "Complete {0}/{1}"
 msgstr "完成{0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "全部完成"
 
@@ -10732,6 +10738,9 @@ msgstr "删除 {name}"
 
 msgid "Delete {periodLabel}"
 msgstr "删除{periodLabel}"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "删除 {storageUnitName}"
@@ -15476,6 +15485,9 @@ msgstr "隐藏块"
 msgid "Hide calculation"
 msgstr "隐藏计算"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "隐藏 {lineName} 的详情"
 
@@ -19721,11 +19733,20 @@ msgstr "多个作业可以同时在此工序上运行 — 例如激光切割机�
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "必须不小于 {minValue} {unitLabel}"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "必须不大于 {maxValue} {unitLabel}"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "必须在 {minValue} 到 {maxValue} {unitLabel} 之间"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "必须在同一位置"
@@ -26045,6 +26066,9 @@ msgstr "录音"
 msgid "Record {0}"
 msgstr "记录 {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "记录来自供应商的贷项凭证——它减少了您欠该供应商的金额。与特定发票的关联在创建完成后添加。"
 
@@ -29934,6 +29958,9 @@ msgstr "显示计算"
 msgid "Show Customer IDs"
 msgstr "显示客户ID"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "显示详情"
 
@@ -30660,6 +30687,9 @@ msgstr "步骤{0}已在{1}处放置"
 
 msgid "Step {number}"
 msgstr "步骤 {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "步骤详情保留30天。此运行的步骤已被删除。"
@@ -35595,6 +35625,9 @@ msgstr "即将到来"
 
 msgid "Update"
 msgstr "更新"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "更新客户"

@@ -26,6 +26,8 @@ import {
   Tr,
   useDisclosure
 } from "@carbon/react";
+import { hasStepDescription } from "@carbon/shop-floor";
+import { ProcedureStepTypeIcon, StepMedia } from "@carbon/shop-floor/ui";
 import { formatDate } from "@carbon/utils/date";
 import { distinctItemText } from "@carbon/utils/items";
 import { groupBy } from "@carbon/utils/object";
@@ -45,7 +47,7 @@ import {
 } from "react-icons/lu";
 import { Await, Link } from "react-router";
 import { FileIcon, FilePreview } from "#/components";
-import { ProcedureStepTypeIcon, TrackingTypeIcon } from "#/components/Icons";
+import { TrackingTypeIcon } from "#/components/Icons";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   BatchFile,
@@ -60,9 +62,9 @@ import type {
   StorageItem
 } from "#/services/types";
 import { getFileType } from "#/utils/fileType";
-import { path } from "#/utils/path";
+import { getPrivateUrl, path } from "#/utils/path";
 import { BatchRecordModal } from "./BatchRecordModal";
-import { hasStepDescription, StepMedia } from "./Step";
+import { renderStepMentions } from "./Step";
 import { TableSkeleton } from "./TableSkeleton";
 
 type ItemType = Parameters<typeof ItemThumbnail>[0]["type"];
@@ -323,6 +325,8 @@ export function BatchOverview({
                                       }
                                       slides={step.slides}
                                       showDescription={descriptionOpen}
+                                      resolveImageUrl={getPrivateUrl}
+                                      renderMentions={renderStepMentions}
                                     />
                                   </div>
                                 )}

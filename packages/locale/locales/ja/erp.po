@@ -949,6 +949,9 @@ msgstr "{complete}/{quantity}個"
 msgid "{completed} of {0} done"
 msgstr "{completed}個が{0}個中完了"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# コンポーネント} other {# コンポーネント}}"
 
@@ -8078,6 +8081,9 @@ msgstr "完了する {0}"
 msgid "Complete {0}/{1}"
 msgstr "{0}/{1}完了"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "すべて完了"
 
@@ -10732,6 +10738,9 @@ msgstr "{name}を削除"
 
 msgid "Delete {periodLabel}"
 msgstr "{periodLabel}を削除"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "{storageUnitName}を削除"
@@ -15476,6 +15485,9 @@ msgstr "ブロックを非表示"
 msgid "Hide calculation"
 msgstr "計算を隠す"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "{lineName} の詳細を非表示"
 
@@ -19721,11 +19733,20 @@ msgstr "複数の製造指図がこの工法上で同時に実行できます—
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "{minValue} {unitLabel} 以上である必要があります"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "{maxValue} {unitLabel} 以下である必要があります"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "{minValue} から {maxValue} {unitLabel} の間である必要があります"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "同じ場所にある必要があります"
@@ -26045,6 +26066,9 @@ msgstr "記録"
 msgid "Record {0}"
 msgstr "記録 {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "仕入先からのクレジットを記録します — これはあなたが仕入先に負っているものを減らします。特定の請求書への適用は作成後に追加されます。"
 
@@ -29934,6 +29958,9 @@ msgstr "計算を表示"
 msgid "Show Customer IDs"
 msgstr "得意先IDを表示"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "詳細を表示"
 
@@ -30660,6 +30687,9 @@ msgstr "ステップ {0} が {1} にドロップされました"
 
 msgid "Step {number}"
 msgstr "ステップ {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "ステップの詳細は30日間保持されます。このランのステップは削除されました。"
@@ -35595,6 +35625,9 @@ msgstr "今後予定"
 
 msgid "Update"
 msgstr "更新"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "得意先を更新する"

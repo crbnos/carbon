@@ -949,6 +949,9 @@ msgstr "{complete} von {quantity}"
 msgid "{completed} of {0} done"
 msgstr "{completed} von {0} erledigt"
 
+msgid "{completed} of {total} completed"
+msgstr ""
+
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# Komponente} other {# Komponenten}}"
 
@@ -8078,6 +8081,9 @@ msgstr "Abschließen {0}"
 msgid "Complete {0}/{1}"
 msgstr "Abschließen {0}/{1}"
 
+msgid "Complete {stepLabel}"
+msgstr ""
+
 msgid "Complete All"
 msgstr "Alle abschließen"
 
@@ -10732,6 +10738,9 @@ msgstr "Löschen {name}"
 
 msgid "Delete {periodLabel}"
 msgstr "{periodLabel} löschen"
+
+msgid "Delete {stepLabel}"
+msgstr ""
 
 msgid "Delete {storageUnitName}"
 msgstr "Löschen {storageUnitName}"
@@ -15476,6 +15485,9 @@ msgstr "Block ausblenden"
 msgid "Hide calculation"
 msgstr "Berechnung ausblenden"
 
+msgid "Hide description"
+msgstr ""
+
 msgid "Hide details for {lineName}"
 msgstr "Details für {lineName} ausblenden"
 
@@ -19721,11 +19733,20 @@ msgstr "Mehrere Fertigungsaufträge können auf diesem Verfahren gleichzeitig la
 msgid "Must be at least {minValue} {unitLabel}"
 msgstr "Muss mindestens {minValue} {unitLabel} sein"
 
+msgid "Must be at least {minValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be at most {maxValue} {unitLabel}"
 msgstr "Darf höchstens {maxValue} {unitLabel} sein"
 
+msgid "Must be at most {maxValue} {unitOfMeasureCode}"
+msgstr ""
+
 msgid "Must be between {minValue} and {maxValue} {unitLabel}"
 msgstr "Muss zwischen {minValue} und {maxValue} {unitLabel} liegen"
+
+msgid "Must be between {minValue} and {maxValue} {unitOfMeasureCode}"
+msgstr ""
 
 msgid "Must be in the same location"
 msgstr "Muss sich am selben Ort befinden"
@@ -26045,6 +26066,9 @@ msgstr "Aufnahme"
 msgid "Record {0}"
 msgstr "Datensatz {0}"
 
+msgid "Record {stepLabel}"
+msgstr ""
+
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "Erfassen Sie eine Lieferantengutschrift – sie reduziert das, was Sie dem Lieferanten schulden. Zuordnungen zu bestimmten Rechnungen werden nach der Erstellung hinzugefügt."
 
@@ -29934,6 +29958,9 @@ msgstr "Berechnung anzeigen"
 msgid "Show Customer IDs"
 msgstr "Kundenkennung anzeigen"
 
+msgid "Show description"
+msgstr ""
+
 msgid "Show Details"
 msgstr "Details anzeigen"
 
@@ -30660,6 +30687,9 @@ msgstr "Schritt {0} wurde bei {1} abgeworfen"
 
 msgid "Step {number}"
 msgstr "Schritt {number}"
+
+msgid "step {stepNumber}: {name}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Schrittdetails werden 30 Tage lang gespeichert. Die Schritte dieses Laufs wurden entfernt."
@@ -35595,6 +35625,9 @@ msgstr "Bevorstehend"
 
 msgid "Update"
 msgstr "Aktualisieren"
+
+msgid "Update {stepLabel}"
+msgstr ""
 
 msgid "Update a customer"
 msgstr "Einen Kunden aktualisieren"

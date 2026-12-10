@@ -26,6 +26,7 @@
     "@carbon/printing": "workspace:*",
     "@carbon/query": "workspace:*",
     "@carbon/react": "workspace:*",
+    "@carbon/shop-floor": "workspace:*",
     "@carbon/stripe": "workspace:*",
     "@carbon/utils": "workspace:*",
     "@carbon/viewer": "workspace:*",
