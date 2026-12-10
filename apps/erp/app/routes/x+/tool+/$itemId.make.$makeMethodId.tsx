@@ -14,26 +14,19 @@ import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
-import { useRouteData } from "~/hooks";
 import { usePermissions } from "~/hooks/usePermissions";
 import {
   getMethodCorrectionsData,
   getRevisionLock
 } from "~/modules/items/items.service";
-import type { ToolSummary } from "~/modules/items/types";
 import {
-  BillOfMaterial,
-  BillOfProcess,
   ItemDocuments,
   MakeMethodTools,
   MethodCorrections
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
-import type {
-  ItemType,
-  MethodItemType,
-  MethodType
-} from "~/modules/shared/types";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -45,14 +38,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
-  const [makeMethod, methodMaterials, methodOperations, tags, revisionLock] =
-    await Promise.all([
-      api.items.getMakeMethodById({ makeMethodId }),
-      api.items.getMethodMaterialsByMakeMethod({ makeMethodId }),
-      api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
-      api.shared.getTagsList({ table: "operation" }),
-      getRevisionLock(client, { itemId, companyId })
-    ]);
+  const [
+    makeMethod,
+    methodOperations,
+    tags,
+    methodDocument,
+    methodDraft,
+    revisionLock
+  ] = await Promise.all([
+    api.items.getMakeMethodById({ makeMethodId }),
+    api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
+    api.shared.getTagsList({ table: "operation" }),
+    api.items.getMethodDocument({ root: { type: "make", id: makeMethodId } }),
+    api.items.getMethodDraft({ root: { type: "make", id: makeMethodId } }),
+    getRevisionLock(client, { itemId, companyId })
+  ]);
 
   if (makeMethod.error) {
     throw redirect(
@@ -73,12 +73,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     );
   }
-  if (methodMaterials.error) {
+  if (methodDocument.error || methodDraft.error) {
     throw redirect(
       path.to.toolDetails(itemId),
       await flash(
         request,
-        error(methodMaterials.error, "Failed to load method materials")
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
       )
     );
   }
@@ -94,14 +97,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
-    methodMaterials:
-      methodMaterials.data?.map((m) => ({
-        ...m,
-        description: m.item?.name ?? "",
-        methodOperationId: m.methodOperationId ?? undefined,
-        methodType: m.methodType as MethodType,
-        itemType: m.itemType as MethodItemType
-      })) ?? [],
+    methodDocument: methodDocument.data,
+    methodDraft: methodDraft.data.draft,
     methodOperations:
       methodOperations.data?.map((operation) => ({
         ...operation,
@@ -138,7 +135,6 @@ export default function ToolMakeMethodPage() {
   const {
     makeMethod,
     makeMethods,
-    methodMaterials,
     methodOperations,
     tags,
     revisionStatus,
@@ -148,10 +144,6 @@ export default function ToolMakeMethodPage() {
   const { itemId, makeMethodId } = useParams();
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
-
-  const toolData = useRouteData<{
-    toolSummary: ToolSummary;
-  }>(path.to.tool(itemId));
 
   return (
     <VStack spacing={4} className="p-4">
@@ -168,25 +160,15 @@ export default function ToolMakeMethodPage() {
         </Await>
       </Suspense>
 
-      <BillOfProcess
-        key={`bop:${makeMethodId}`}
-        makeMethod={makeMethod}
-        materials={methodMaterials}
-        // @ts-expect-error
-        operations={methodOperations}
-        tags={tags}
-        revisionStatus={revisionStatus}
-        releaseControl={releaseControl}
-      />
-      <BillOfMaterial
-        key={`bom:${makeMethodId}`}
-        makeMethod={makeMethod}
-        // @ts-expect-error TS2322 - TODO: fix type
-        materials={methodMaterials}
-        operations={methodOperations}
-        replenishmentSystem={toolData?.toolSummary?.replenishmentSystem}
-        revisionStatus={revisionStatus}
-        releaseControl={releaseControl}
+      <MethodEditor
+        root={{ type: "make", id: makeMethodId }}
+        document={loaderData.methodDocument}
+        draft={loaderData.methodDraft}
+        isDisabled={
+          !permissions.has({ "parts.tools": "Edit" }) ||
+          makeMethod.status !== "Draft"
+        }
+        title={t`Method`}
       />
       <MethodCorrections
         key={`corrections:${makeMethod.id}`}

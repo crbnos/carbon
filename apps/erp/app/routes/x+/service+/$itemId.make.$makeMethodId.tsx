@@ -9,26 +9,21 @@ import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
 import { Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
+import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { DeferredFiles } from "~/components";
-import { usePermissions, useRouteData } from "~/hooks";
+import { usePermissions } from "~/hooks";
 import { getMethodCorrectionsData } from "~/modules/items/items.service";
-import type { ServiceSummary } from "~/modules/items/types";
 import {
-  BillOfMaterial,
-  BillOfProcess,
   ItemDocuments,
   MakeMethodTools,
   MethodCorrections
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
-import type {
-  ItemType,
-  MethodItemType,
-  MethodType
-} from "~/modules/shared/types";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -40,12 +35,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
-  const [makeMethod, methodMaterials, methodOperations, tags] =
+  const [makeMethod, methodOperations, tags, methodDocument, methodDraft] =
     await Promise.all([
       api.items.getMakeMethodById({ makeMethodId }),
-      api.items.getMethodMaterialsByMakeMethod({ makeMethodId }),
       api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
-      api.shared.getTagsList({ table: "operation" })
+      api.shared.getTagsList({ table: "operation" }),
+      api.items.getMethodDocument({ root: { type: "make", id: makeMethodId } }),
+      api.items.getMethodDraft({ root: { type: "make", id: makeMethodId } })
     ]);
 
   if (makeMethod.error) {
@@ -67,12 +63,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     );
   }
-  if (methodMaterials.error) {
+  if (methodDocument.error || methodDraft.error) {
     throw redirect(
       path.to.serviceDetails(itemId),
       await flash(
         request,
-        error(methodMaterials.error, "Failed to load method materials")
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
       )
     );
   }
@@ -88,14 +87,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
-    methodMaterials:
-      methodMaterials.data?.map((m) => ({
-        ...m,
-        description: m.item?.name ?? "",
-        methodOperationId: m.methodOperationId ?? undefined,
-        methodType: m.methodType as MethodType,
-        itemType: m.itemType as MethodItemType
-      })) ?? [],
+    methodDocument: methodDocument.data,
+    methodDraft: methodDraft.data.draft,
     methodOperations:
       methodOperations.data?.map((operation) => ({
         ...operation,
@@ -121,18 +114,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export default function ServiceMakeMethodPage() {
+  const { t } = useLingui();
   const loaderData = useLoaderData<typeof loader>();
   const permissions = usePermissions();
-  const { makeMethod, makeMethods, methodMaterials, methodOperations, tags } =
-    loaderData;
+  const { makeMethod, makeMethods, methodOperations, tags } = loaderData;
 
   const { itemId, makeMethodId } = useParams();
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
-
-  const serviceData = useRouteData<{
-    serviceSummary: ServiceSummary;
-  }>(path.to.service(itemId));
 
   return (
     <VStack spacing={4} className="p-4">
@@ -149,21 +138,15 @@ export default function ServiceMakeMethodPage() {
         </Await>
       </Suspense>
 
-      <BillOfProcess
-        key={`bop:${makeMethodId}`}
-        makeMethod={makeMethod}
-        materials={methodMaterials}
-        // @ts-expect-error
-        operations={methodOperations}
-        tags={tags}
-      />
-      <BillOfMaterial
-        key={`bom:${makeMethodId}`}
-        makeMethod={makeMethod}
-        // @ts-expect-error TS2322 - TODO: fix type
-        materials={methodMaterials}
-        operations={methodOperations}
-        replenishmentSystem={serviceData?.serviceSummary?.replenishmentSystem}
+      <MethodEditor
+        root={{ type: "make", id: makeMethodId }}
+        document={loaderData.methodDocument}
+        draft={loaderData.methodDraft}
+        isDisabled={
+          !permissions.has({ "parts.services": "Edit" }) ||
+          makeMethod.status !== "Draft"
+        }
+        title={t`Method`}
       />
       <MethodCorrections
         key={`corrections:${makeMethod.id}`}
