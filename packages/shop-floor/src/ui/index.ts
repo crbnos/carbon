@@ -5,7 +5,10 @@
 export type { InstructionsConfig } from "./context";
 export { InstructionsProvider, useInstructions } from "./context";
 export type { InstructionStepsProps } from "./InstructionSteps";
-export { InstructionSteps } from "./InstructionSteps";
+export {
+  InstructionSteps,
+  OPERATOR_SCREEN_CONTAINER
+} from "./InstructionSteps";
 export type { OperationInstructionsProps } from "./OperationInstructions";
 export { OperationInstructions } from "./OperationInstructions";
 export { ParameterRow } from "./ParameterRow";

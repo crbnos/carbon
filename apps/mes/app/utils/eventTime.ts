@@ -69,11 +69,3 @@ export function clockedInEvent<E extends TimedEvent>(
     events.find((e) => !e.endTime && e.employeeId === employeeId)
   );
 }
-
-export function formatClock(ms: number) {
-  const total = Math.max(0, ms);
-  const s = (total - (total % 1000)) / 1000;
-  return [(s - (s % 3600)) / 3600, ((s % 3600) - (s % 60)) / 60, s % 60]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(":");
-}

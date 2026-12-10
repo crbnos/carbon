@@ -24,6 +24,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import { formatClock } from "@carbon/utils/duration";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -73,7 +74,7 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,

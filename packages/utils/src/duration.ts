@@ -132,3 +132,12 @@ export function formatDurationInDays(milliseconds: number): string {
 
   return duration;
 }
+
+/** Elapsed milliseconds as `hh:mm:ss`, for a running clock. */
+export function formatClock(ms: number) {
+  const total = Math.max(0, ms);
+  const s = (total - (total % 1000)) / 1000;
+  return [(s - (s % 3600)) / 3600, ((s % 3600) - (s % 60)) / 60, s % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+}

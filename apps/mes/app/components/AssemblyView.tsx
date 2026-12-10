@@ -52,6 +52,7 @@ import {
 } from "@carbon/react";
 import { measurementInRange } from "@carbon/shop-floor";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { formatClock } from "@carbon/utils/duration";
 import { distinctItemText } from "@carbon/utils/items";
 import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
@@ -140,7 +141,7 @@ import type {
   OperationWithDetails,
   ProductionEvent as ProductionEventType
 } from "#/services/types";
-import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,

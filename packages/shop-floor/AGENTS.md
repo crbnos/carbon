@@ -13,7 +13,7 @@ pnpm --filter @carbon/shop-floor exec vitest list
 - A step row's Update and Delete are enabled only for the user who recorded it (`StepRow`, `userId`).
 - When the operator records a step, the next unrecorded row scrolls into view and its action takes focus; a change of record set moves nothing (`useAdvanceOnRecord`).
 - An empty description (`{}`, an empty doc, or the text "{}") renders nothing (`hasStepDescription`).
-- The side column shows from `lg` (viewport) only, as on the MES; below it the work instruction is the whole tab.
+- The side column shows from `lg` only, as on the MES; below it the work instruction is the whole tab. `lg` is the viewport's, or with `respondTo="container"` the width of the nearest `OPERATOR_SCREEN_CONTAINER` (the ERP preview's device frame).
 
 ## Where to start reading
 
