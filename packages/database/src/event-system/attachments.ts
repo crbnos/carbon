@@ -116,6 +116,7 @@ export const attachments = {
   gauge: { after: ["sync_advance_document_sequence"], events: true },
   gaugeCalibrationRecord: { events: true },
   group: { before: ["check_group_system_flags"] },
+  helpCall: { statement: ["broadcast_table_changes"] },
   implementationCheckState: { statement: ["broadcast_table_changes"] },
   implementationFieldValue: { statement: ["broadcast_table_changes"] },
   implementationHub: { statement: ["broadcast_table_changes"] },

@@ -686,6 +686,15 @@ export const manifest = {
   gaugeCalibrationRecord: company(),
   gaugeType: company({ read: "employee" }),
   group: company({ read: "employee" }),
+  // Calls are written only by the server (createHelpCall / moveHelpCall over
+  // Kysely): the caller, the status stamps and the responder rule are its own.
+  helpCall: company({
+    read: "employee",
+    create: false,
+    update: false,
+    delete: false
+  }),
+  helpCallReason: company({ read: "employee" }),
   holiday: company({ read: "employee" }),
   implementationCheckState: company({
     read: "employee",
