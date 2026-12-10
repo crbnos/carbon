@@ -7,25 +7,41 @@
 
 ## Progress
 
-- [ ] Task 1: Correct the spec from planning findings
-- [ ] Task 2: Write the migration for both tables and the seed backfill
-- [ ] Task 3: Add the `helpCall` lifecycle machine
-- [ ] Task 4: Add the authz rules, pages, realtime entry and backup id map
-- [ ] Task 5: Apply the migrations and generate the types
-- [ ] Task 6: Seed reasons for new companies and add both tables to the wipe
-- [ ] Task 7: Add help calls to the demo datasets
-- [ ] Task 8: Write the building blocks and their SQL tests
-- [ ] Task 9: Write the integration tests
-- [ ] Task 10: Add the notification event, its content and its MES link
-- [ ] Task 11: Add the ERP operations and validators
-- [ ] Task 12: Build the ERP Help Call Reasons list
-- [ ] Task 13: Add the MES routes
-- [ ] Task 14: Build the MES Help button and sheet
-- [ ] Task 15: Build the MES Help calls board
-- [ ] Task 16: Extract and translate the new strings
-- [ ] Task 17: Update the guides and the product docs
-- [ ] Task 18: Run the scoped checks
-- [ ] Task 19: Verify in the browser
+- [x] Task 1: Correct the spec from planning findings
+- [x] Task 2: Write the migration for both tables and the seed backfill
+- [x] Task 3: Add the `helpCall` lifecycle machine
+- [x] Task 4: Add the authz rules, pages, realtime entry and backup id map
+- [ ] Task 5: Apply the migrations and generate the types — not run: this container has no database
+- [x] Task 6: Seed reasons for new companies and add both tables to the wipe
+- [x] Task 7: Add help calls to the demo datasets
+- [x] Task 8: Write the building blocks and their SQL tests
+- [ ] Task 9: Write the integration tests — written and typechecked; not run: this container has no database
+- [x] Task 10: Add the notification event, its content and its MES link
+- [x] Task 11: Add the ERP operations and validators
+- [x] Task 12: Build the ERP Help Call Reasons list
+- [x] Task 13: Add the MES routes
+- [x] Task 14: Build the MES Help button and sheet
+- [x] Task 15: Build the MES Help calls board
+- [x] Task 16: Extract and translate the new strings
+- [x] Task 17: Update the guides and the product docs
+- [ ] Task 18: Run the scoped checks — typechecks, unit tests, lint, `generate:mcp` and the gate pass; `db:check:*` and the integration tests are not run
+- [ ] Task 19: Verify in the browser — not run: this container has no stack
+
+## Deviations
+
+| Deviation | Reason |
+| --- | --- |
+| `settings.service` seeds the reasons for a new company, beside the other seed lists. | The company setup path already seeds its lists there. |
+| The migration has the history index `helpCall_history_idx`. | The board's Resolved and Cancelled tabs read one closed status at one location, newest first. |
+| The history tabs show the 50 newest closed calls, not today's. | "Today" needs the location's time zone. A limit of 50 needs no zone and keeps the read on the index. |
+| `notifyHelpCallCreated` lives in `@carbon/lib/help-call`. | The ERP operation and the MES route both send the event. One copy keeps the event id the same. |
+| `@carbon/database/help-call-options` holds the icon and colour keys. | Both apps read the keys, and the module has no server import. |
+| `production.server.ts` has 10 operations, not 9. | The Task 11 file list says 9, but its steps name 10. The steps are right. |
+| Slack is the default destination of `HelpCallCreated`. | A responder away from a screen must see the call. |
+| The ERP reason routes call `api.production.*`. | The `route-action-shape` check refuses a building block in a route. |
+| The board and the help sheet share `formatWait` (`components/HelpCall/WaitTime.tsx`). | The `no-raw-rounding` check refuses `Math.floor`. One whole-number formatter serves both screens. |
+| The board loader asks for no page grant. | A notify group member responds without one. The move routes hold the responder rule. |
+| The ERP typecheck runs as `CI=1 pnpm typecheck`, and turbo does not run. | This container has no `tsrs`, and turbo cannot start its processes here. |
 
 ## Dependencies
 
