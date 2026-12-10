@@ -71,6 +71,19 @@ export function otherOccupants(
   );
 }
 
+/**
+ * The occupant that refuses this starter's machine time: the first other
+ * occupant, on a work center set to one job at a time. The rule the press
+ * guard and the ERP's manual write both decide under the press lock.
+ */
+export function blockingOccupant(
+  occupancy: { oneJobAtATime: boolean; occupants: MachineOccupant[] } | null,
+  starter: Parameters<typeof otherOccupants>[1]
+): MachineOccupant | null {
+  if (!occupancy?.oneJobAtATime) return null;
+  return otherOccupants(occupancy.occupants, starter)[0] ?? null;
+}
+
 /** The refusal: `Machine busy with J000010 (Conformal coat), started by Test Person`. */
 export function machineBusyMessage(occupant: MachineOccupant): string {
   const job = occupant.jobReadableId ?? "another job";

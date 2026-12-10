@@ -20,6 +20,7 @@ const PAINT_BOOTH = "wc_paint";
 function queued(overrides: Partial<QueueOperation> = {}): QueueOperation {
   return {
     id: "op_14",
+    jobId: "job_14",
     workCenterId: PCB_LAB,
     priority: 1,
     operationStatus: "Ready",

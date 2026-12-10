@@ -245,7 +245,7 @@ msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ほか {moreParts} 件"
 
 msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
-msgstr ""
+msgstr "{workCenterName}の次は{nextJob}です。先にその製造指図を開始するか、管理者に順番の変更を依頼してください。"
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} / {denominator}"
@@ -498,10 +498,10 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
 msgid "another job"
-msgstr ""
+msgstr "別の製造指図"
 
 msgid "another operator"
-msgstr ""
+msgstr "別の作業者"
 
 msgid "Any part"
 msgstr "任意の部品"
@@ -712,7 +712,7 @@ msgid "Build kit"
 msgstr "キットを組み立てる"
 
 msgid "Busy"
-msgstr ""
+msgstr "使用中"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "ご心配なく。パスワード忘却フローを使用して新しいマジックリンクをリクエストできます。"
@@ -1067,7 +1067,7 @@ msgid "Date range"
 msgstr "期間"
 
 msgid "Dates"
-msgstr ""
+msgstr "日付"
 
 msgid "Deadline"
 msgstr "期限"
@@ -1251,7 +1251,7 @@ msgid "Earlier photos"
 msgstr "以前の写真"
 
 msgid "Earlier steps are not finished"
-msgstr ""
+msgstr "前のステップが完了していません"
 
 msgid "Edit"
 msgstr "編集"
@@ -1474,7 +1474,7 @@ msgid "Finish setting up your account"
 msgstr "アカウントのセットアップを完了する"
 
 msgid "Finish these first: {steps}"
-msgstr ""
+msgstr "先に完了させてください: {steps}"
 
 msgid "Finish with material unpicked?"
 msgstr "材料がピッキングされていない状態で終了しますか?"
@@ -1505,7 +1505,7 @@ msgid "Forgot to Clock Out?"
 msgstr "作業終了を忘れていませんか？"
 
 msgid "Free"
-msgstr ""
+msgstr "空き"
 
 msgid "Gauge"
 msgstr "測定器"
@@ -1630,7 +1630,7 @@ msgid "In-app notifications are always delivered. Choose which topics also reach
 msgstr "アプリ内通知は常に配信されます。メールでも受け取るトピックを選択してください。"
 
 msgid "Inactive"
-msgstr ""
+msgstr "無効"
 
 msgid "Incomplete"
 msgstr "未完了"
@@ -1933,16 +1933,16 @@ msgid "Machine"
 msgstr "機械"
 
 msgid "Machine busy with {job}, running from the machine sensor"
-msgstr ""
+msgstr "機械は{job}を使用中です（機械センサーから稼働を検知）"
 
 msgid "Machine busy with {job}, started by {name}"
-msgstr ""
+msgstr "機械は{job}を使用中です（開始者: {name}）"
 
 msgid "Machine down for maintenance now?"
 msgstr "機械が今保全中ですか？"
 
 msgid "Machine sensor"
-msgstr ""
+msgstr "機械センサー"
 
 msgid "Machine, timer running"
 msgstr "機械、タイマー実行中"
@@ -2120,7 +2120,7 @@ msgid "Next step"
 msgstr "次のステップ"
 
 msgid "Next up"
-msgstr ""
+msgstr "次の作業"
 
 msgid "Next up at your station"
 msgstr "この工程で次に行うこと"
@@ -2406,7 +2406,7 @@ msgid "Not a material on this job."
 msgstr "この製造指図の材料ではありません。"
 
 msgid "Not finished: {steps}. You can still start, after you confirm."
-msgstr ""
+msgstr "未完了: {steps}。確認のうえ、このまま開始することもできます。"
 
 msgid "Not in this operation"
 msgstr "この工程にはありません"
@@ -2421,7 +2421,7 @@ msgid "Not set"
 msgstr "未設定"
 
 msgid "Not the next job. Start is blocked."
-msgstr ""
+msgstr "次の製造指図ではありません。開始はできません。"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "使用可能な在庫ではありません。MRPと計画には含まれず、ピッキングでも引き当てられません。"
@@ -2625,7 +2625,7 @@ msgid "Overall result"
 msgstr "全体的な結果"
 
 msgid "Overdue"
-msgstr ""
+msgstr "期限超過"
 
 msgid "Overdue PMs?"
 msgstr "期限超過のPM?"
@@ -2687,7 +2687,7 @@ msgid "Pause maintenance"
 msgstr "保全を一時停止"
 
 msgid "Pause reason"
-msgstr ""
+msgstr "一時停止の理由"
 
 msgid "Pending"
 msgstr "待機中"
@@ -3659,10 +3659,10 @@ msgid "Start a correction?"
 msgstr "修正を開始しますか？"
 
 msgid "Start anyway"
-msgstr ""
+msgstr "それでも開始"
 
 msgid "Start before earlier steps are finished?"
-msgstr ""
+msgstr "前のステップが完了する前に開始しますか？"
 
 msgid "Start clock"
 msgstr "クロック開始"
@@ -3960,7 +3960,7 @@ msgid "These items still have material to pick. Finishing now marks the list Par
 msgstr "これらの品目にはまだピッキングする材料があります。今、完了するとリストが一部としてマークされます。"
 
 msgid "These steps are not finished yet:"
-msgstr ""
+msgstr "次のステップはまだ完了していません:"
 
 msgid "This batch has no work instructions."
 msgstr "このバッチには作業手順書がありません。"
@@ -3981,7 +3981,7 @@ msgid "This is a pass / fail check. Press P or F."
 msgstr "これは合否判定の項目です。P または F を押してください。"
 
 msgid "This isn't the next job"
-msgstr ""
+msgstr "次の製造指図ではありません"
 
 msgid "This job"
 msgstr "この製造指図"
@@ -4378,7 +4378,7 @@ msgid "Why"
 msgstr "理由"
 
 msgid "Why are you pausing?"
-msgstr ""
+msgstr "一時停止する理由は何ですか？"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "なぜ不要ですか？もう必要ない、重複している…"

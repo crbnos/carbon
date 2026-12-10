@@ -77,8 +77,9 @@ export type StartGatesInput = {
 
 /**
  * Every gate, failing open on a failed read, and whether the Start's work
- * center runs one job at a time. `stepOrderError` is a failed step-order read
- * (settings, time or predecessors read here), which the server Starts refuse on.
+ * center runs one job at a time. Unread settings turn the gates off;
+ * `stepOrderError` is a failed time or predecessors read under step order,
+ * which the server Starts refuse on.
  */
 export async function loadStartGates(
   client: Client,
@@ -95,7 +96,7 @@ export async function loadStartGates(
 
   const settingsRead =
     input.settings !== undefined
-      ? Promise.resolve({ data: input.settings, error: null })
+      ? Promise.resolve({ data: input.settings })
       : readStartGateSettings(client, companyId);
   const timeRead =
     input.hasTime !== undefined
@@ -128,15 +129,13 @@ export async function loadStartGates(
           ? maintenanceBlock(client, { companyId, workCenterId: startId })
           : null,
       Promise.all([settingsRead, timeRead]).then(([settings, time]) =>
-        settings.error
-          ? { shortfall: null, error: settings.error }
-          : stepOrderShortfallFor(client, {
-              companyId,
-              operationId: operation.id,
-              policy: asStepOrderPolicy(settings.data?.stepOrderPolicy),
-              clocked: time.hasTime,
-              clockedError: time.error
-            })
+        stepOrderShortfallFor(client, {
+          companyId,
+          operationId: operation.id,
+          policy: asStepOrderPolicy(settings.data?.stepOrderPolicy),
+          clocked: time.hasTime,
+          clockedError: time.error
+        })
       ),
       Promise.all([settingsRead, timeRead, plannedRead]).then(
         ([settings, time, workCenter]) =>
@@ -188,13 +187,16 @@ async function readStartGateSettings(client: Client, companyId: string) {
     .select("stepOrderPolicy, requireNextJob, requirePauseReason")
     .eq("id", companyId)
     .maybeSingle();
+  // Unread settings turn the gates off, as on the screens: a Start never
+  // waits on a setting.
   if (settings.error) {
     log.warning("Could not read the start gate settings", {
       companyId,
       error: settings.error
     });
+    return { data: null };
   }
-  return { data: settings.data, error: settings.error };
+  return { data: settings.data };
 }
 
 /** Whether the operation has any production event. */

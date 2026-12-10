@@ -143,14 +143,9 @@ import { trigger } from "@carbon/jobs";
 import { inngest } from "@carbon/lib/inngest";
 import { readMachineOccupancy } from "@carbon/lib/production/event-writes";
 import {
-  machineBusyMessage,
-  otherOccupants
+  blockingOccupant,
+  machineBusyMessage
 } from "@carbon/lib/production/occupancy";
-import {
-  firstOpenOperationIds,
-  requiredScanMessage,
-  unissuedTrackedMaterials
-} from "@carbon/lib/production/required-scans";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -4798,98 +4793,6 @@ export async function returnPickedRemaindersForOperation(
 }
 
 /**
- * With requireTrackedMaterialsIssued on, the refusal for completing
- * `quantity` more units of an untracked-parent operation whose serial or
- * batch materials are not issued (the MES `getRequiredScanShortfall` rule,
- * operation basis). `message` null: complete. A failed read refuses.
- */
-export async function getTrackedMaterialsRefusal(
-  client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    operationId: string;
-    jobMakeMethodId: string | null;
-    quantityComplete: number;
-    quantity: number;
-  }
-): Promise<{ message: string | null; error: unknown | null }> {
-  const { companyId, operationId, jobMakeMethodId } = args;
-  const refuse = (error: unknown) => ({
-    message: "Could not check the scanned parts",
-    error
-  });
-
-  const settings = await client
-    .from("companySettings")
-    .select("requireTrackedMaterialsIssued")
-    .eq("id", companyId)
-    .maybeSingle();
-  if (settings.error) return refuse(settings.error);
-  if (!settings.data?.requireTrackedMaterialsIssued) {
-    return { message: null, error: null };
-  }
-  if (!jobMakeMethodId) return { message: null, error: null };
-
-  const [materials, openOperations] = await Promise.all([
-    fetchAllByIds([jobMakeMethodId], (batch) =>
-      client
-        .from("jobMaterial")
-        .select(
-          "id, itemId, jobMakeMethodId, jobOperationId, requiresSerialTracking, requiresBatchTracking, quantity, quantityIssued"
-        )
-        .in("jobMakeMethodId", batch)
-        .eq("companyId", companyId)
-        .or("requiresSerialTracking.eq.true,requiresBatchTracking.eq.true")
-        .order("id")
-    ),
-    client
-      .from("jobOperation")
-      .select("id, jobMakeMethodId, order")
-      .eq("jobMakeMethodId", jobMakeMethodId)
-      .eq("companyId", companyId)
-      .not("status", "in", "(Done,Canceled)")
-  ]);
-  if (materials.error) return refuse(materials.error);
-  if (openOperations.error) return refuse(openOperations.error);
-
-  const unitsAfterCompletion = args.quantityComplete + args.quantity;
-  const short = unissuedTrackedMaterials({
-    materials: materials.data ?? [],
-    operationId,
-    jobMakeMethodId,
-    isFirstOpenOperation: firstOpenOperationIds(openOperations.data ?? []).has(
-      operationId
-    ),
-    unitsAfterCompletion
-  });
-  if (short.length === 0) return { message: null, error: null };
-
-  const items = await client
-    .from("item")
-    .select("id, readableId, readableIdWithRevision")
-    .in("id", [...new Set(short.map((material) => material.itemId))])
-    .eq("companyId", companyId);
-  if (items.error) return refuse(items.error);
-  const readableIdById = new Map(
-    (items.data ?? []).map((item) => [
-      item.id,
-      item.readableIdWithRevision ?? item.readableId
-    ])
-  );
-
-  return {
-    message: requiredScanMessage(
-      short.map((material) => ({
-        itemReadableId: readableIdById.get(material.itemId) ?? material.itemId,
-        issued: round(material.quantityIssued ?? 0),
-        required: round((material.quantity ?? 0) * unitsAfterCompletion)
-      }))
-    ),
-    error: null
-  };
-}
-
-/**
  * Ends a cancelled job's running timers, as End shift ends an operator's: a
  * cancelled job must not keep a machine busy. A batch timer is left running:
  * it is shared with the batch's other jobs. Returns the ended ids.
@@ -5017,13 +4920,13 @@ export async function writeOpenMachineEvent(
       if (!existing) return { notFound: "Production event not found" };
     }
 
-    const others = otherOccupants(occupancy.occupants, {
+    // No batch: a batch's run already records its members' machine time, so
+    // an office entry beside it would be costed twice. It is its own occupant.
+    const blocker = blockingOccupant(occupancy, {
       jobOperationId: event.jobOperationId,
       productionEventId: args.id
     });
-    if (occupancy.oneJobAtATime && others[0]) {
-      return { busy: machineBusyMessage(others[0]) };
-    }
+    if (blocker) return { busy: machineBusyMessage(blocker) };
 
     // As `sanitize` does for the client write: a field sent empty is cleared,
     // a field left out keeps its value.

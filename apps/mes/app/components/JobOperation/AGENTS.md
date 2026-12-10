@@ -21,7 +21,6 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 ## Rules no test proves yet
 
 - Under an ability Block every production write refuses, and pausing a running timer still works (`abilityBlockRefusal`, called by each write route).
-- The server refuses a completion while a tracked material is not scanned in (`getRequiredScanShortfall`, `getBatchRequiredScanShortfall`); only the pure rule is tested.
 - A batch timer's End posts no cost; the batch completion posts it (`postEndedProductionEvents`).
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).

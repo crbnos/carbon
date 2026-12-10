@@ -17,6 +17,7 @@ const OFF = {
 function queued(overrides: Partial<QueueOperation>): QueueOperation {
   return {
     id: "op_14",
+    jobId: "job_14",
     workCenterId: PCB_LAB,
     priority: 1,
     operationStatus: "Ready",
@@ -48,7 +49,12 @@ function setup(
     {
       get_active_job_operations_by_location: [
         queued({ id: "op_14", priority: 1 }),
-        queued({ id: "op_15", priority: 2, jobReadableId: "J000015" })
+        queued({
+          id: "op_15",
+          jobId: "job_15",
+          priority: 2,
+          jobReadableId: "J000015"
+        })
       ]
     }
   );
@@ -124,7 +130,45 @@ describe("loadStartGates", () => {
     );
     expect(result.gates.nextJob).toEqual({
       nextJob: "J000014",
-      workCenterName: "PCB Lab"
+      workCenterName: "PCB Lab",
+      jobIds: ["job_14"],
+      batchIds: []
+    });
+  });
+
+  it("names every job and the batch when the next card is a batch", async () => {
+    const member = (id: string, jobId: string) =>
+      queued({
+        id,
+        jobId,
+        priority: 1,
+        jobOperationBatchId: "bat_7",
+        batchReadableId: "B000007"
+      });
+    const { client } = fakeClient(
+      {
+        companySettings: [{ id: "co", ...OFF }],
+        workCenter: [
+          { id: PCB_LAB, companyId: "co", name: "PCB Lab", locationId: "loc" }
+        ]
+      },
+      {
+        get_active_job_operations_by_location: [
+          member("op_12", "job_12"),
+          member("op_13", "job_13"),
+          queued({ id: "op_15", jobId: "job_15", priority: 2 })
+        ]
+      }
+    );
+    const result = await loadStartGates(
+      client,
+      input({ settings: { ...OFF, requireNextJob: true } })
+    );
+    expect(result.gates.nextJob).toEqual({
+      nextJob: "B000007",
+      workCenterName: "PCB Lab",
+      jobIds: ["job_12", "job_13"],
+      batchIds: ["bat_7"]
     });
   });
 

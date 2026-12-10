@@ -22,6 +22,7 @@ import { trackWorkEvent } from "../telemetry/capture";
 import {
   type EndedMachineTime,
   type MachineOccupant,
+  blockingOccupant,
   machineBusyMessage,
   occupantFromRow,
   otherOccupants
@@ -596,13 +597,14 @@ export async function startMachineProductionEvent(
         };
         await lockMachinePress(trx, workCenter);
         const occupancy = await readMachineOccupancy(trx, workCenter);
-        const others = otherOccupants(occupancy?.occupants ?? [], {
+        const starter = {
           jobOperationId: data.jobOperationId,
           jobOperationBatchId: data.jobOperationBatchId ?? null
-        });
+        };
+        const blocker = blockingOccupant(occupancy, starter);
         // Nothing has been ended yet, so the rollback ends nothing.
-        if (occupancy?.oneJobAtATime && others[0]) {
-          throw new MachineBusy(machineBusyMessage(others[0]));
+        if (blocker) {
+          throw new MachineBusy(machineBusyMessage(blocker));
         }
         const press = await recordManualMachinePress(trx, {
           workCenterId: data.workCenterId,
@@ -626,7 +628,7 @@ export async function startMachineProductionEvent(
         return {
           id: inserted.id,
           endedEventIds: press.endedEventIds,
-          endedMachineTime: others
+          endedMachineTime: otherOccupants(occupancy?.occupants ?? [], starter)
             .filter((o) => press.endedEventIds.includes(o.productionEventId))
             .map(({ jobReadableId, employeeName, isSensor }) => ({
               jobReadableId,

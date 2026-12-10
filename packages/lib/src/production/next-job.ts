@@ -22,6 +22,7 @@ type Client = SupabaseClient<Database>;
 /** One row of get_active_job_operations_by_location, the fields the rule reads. */
 export type QueueOperation = {
   id: string;
+  jobId: string;
   workCenterId: string | null;
   priority: number;
   operationStatus: string | null;
@@ -136,7 +137,13 @@ export async function startedOperationIds(
 }
 
 /** What blocks a Start: the work center's next job, by readable id, and the work center. */
-export type NextJobBlock = { nextJob: string; workCenterName: string };
+export type NextJobBlock = {
+  nextJob: string;
+  workCenterName: string;
+  /** The next card's jobs and batch: a screen reloads when one is paused, cancelled or un-released. */
+  jobIds: string[];
+  batchIds: string[];
+};
 
 /** The refusal text for a block: `J000014 is next on PCB Lab`. */
 export function nextJobMessage(block: NextJobBlock): string {
@@ -297,6 +304,14 @@ async function queueBlock(
     rows.filter((row) => row.operationStatus === "Ready").map((row) => row.id)
   );
   const next = nextUpByWorkCenter(rows, started).get(workCenterId);
-  if (!next || nextJobAllows(next, jobOperationId, false)) return null;
-  return { nextJob: next.label, workCenterName: workCenter.name };
+  if (!next || next.operationIds.includes(jobOperationId)) return null;
+  const members = rows.filter((row) => next.operationIds.includes(row.id));
+  return {
+    nextJob: next.label,
+    workCenterName: workCenter.name,
+    jobIds: [...new Set(members.map((row) => row.jobId))],
+    batchIds: [
+      ...new Set(members.flatMap((row) => row.jobOperationBatchId ?? []))
+    ]
+  };
 }

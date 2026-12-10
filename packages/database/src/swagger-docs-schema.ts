@@ -126777,6 +126777,24 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126878,6 +126896,24 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126931,6 +126967,24 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
           },
           {
             $ref: "#/parameters/body.materialRequest"
@@ -206559,7 +206613,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Resolved"],
+          enum: ["Open", "Resolved", "Dismissed", "Cancelled"],
           format: 'public."materialRequestStatus"',
           type: "string"
         },
@@ -206592,6 +206646,36 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        jobMaterialId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobMaterial.id`.<fk table='jobMaterial' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        storageUnitId: {
+          description:
+            "Note:\nThis is a Foreign Key to `storageUnit.id`.<fk table='storageUnit' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        deliveredQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        dismissedReason: {
+          format: "text",
+          type: "string"
+        },
+        parentTrackedEntityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `trackedEntity.id`.<fk table='trackedEntity' column='id'/>",
+          format: "text",
           type: "string"
         }
       },
@@ -273594,6 +273678,42 @@ export default {
     },
     "rowFilter.materialRequest.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.jobMaterialId": {
+      name: "jobMaterialId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.storageUnitId": {
+      name: "storageUnitId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.deliveredQuantity": {
+      name: "deliveredQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.dismissedReason": {
+      name: "dismissedReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.parentTrackedEntityId": {
+      name: "parentTrackedEntityId",
       required: false,
       in: "query",
       type: "string"

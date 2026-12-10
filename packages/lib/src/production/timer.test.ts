@@ -39,7 +39,8 @@ function floor({
   extra = {},
   predecessors = [],
   policy,
-  rpcs = {}
+  rpcs = {},
+  failing = []
 }: {
   jobStatus?: string;
   operation?: Record<string, unknown>;
@@ -47,6 +48,7 @@ function floor({
   predecessors?: Predecessor[];
   policy?: "Off" | "Warn" | "Block";
   rpcs?: Record<string, unknown>;
+  failing?: string[];
 } = {}) {
   return fakeClient(
     {
@@ -71,7 +73,8 @@ function floor({
       job: [{ id: "job", companyId: "co", status: jobStatus }],
       ...extra
     },
-    rpcs
+    rpcs,
+    failing
   );
 }
 
@@ -455,6 +458,15 @@ describe("startOperationTimer", () => {
     expect(fake.writes()).toEqual([]);
   });
 
+  it("starts when the company's settings cannot be read, as the screens do", async () => {
+    const fake = floor({
+      policy: "Block",
+      predecessors: [prepare("Ready")],
+      failing: ["companySettings"]
+    });
+    expect((await start(fake)).ok).toBe(true);
+  });
+
   it("starts when the earlier step is Canceled under Block", async () => {
     const fake = floor({
       policy: "Block",
@@ -603,9 +615,11 @@ describe("endOperationTimer", () => {
   /** A running Labor timer, with the company's settings and pause reasons. */
   const pausable = (
     requirePauseReason: boolean,
-    pauseReason: Record<string, unknown>[] = []
+    pauseReason: Record<string, unknown>[] = [],
+    failing: string[] = []
   ) =>
     floor({
+      failing,
       extra: {
         productionEvent: [
           {
@@ -641,6 +655,42 @@ describe("endOperationTimer", () => {
       message: "Choose why you are pausing"
     });
     expect(eventWrites(fake)).toEqual([]);
+  });
+
+  it("ends a Pause with no reason when the company's settings cannot be read", async () => {
+    const fake = pausable(
+      true,
+      [{ id: "psr_break", companyId: "co" }],
+      ["companySettings"]
+    );
+    expect(await pause(fake)).toMatchObject({
+      ok: true,
+      endedEventIds: ["ev_1"]
+    });
+  });
+
+  it("ends a Pause with no reason when the pause reasons cannot be read", async () => {
+    const fake = pausable(
+      true,
+      [{ id: "psr_break", companyId: "co" }],
+      ["pauseReason"]
+    );
+    expect(await pause(fake)).toMatchObject({
+      ok: true,
+      endedEventIds: ["ev_1"]
+    });
+  });
+
+  it("ends a Pause whose named reason cannot be read", async () => {
+    const fake = pausable(
+      true,
+      [{ id: "psr_break", companyId: "co" }],
+      ["pauseReason"]
+    );
+    expect(await pause(fake, { pauseReasonId: "psr_break" })).toMatchObject({
+      ok: true,
+      endedEventIds: ["ev_1"]
+    });
   });
 
   it("ends without a reason when the company requires one but has no reasons to pick", async () => {

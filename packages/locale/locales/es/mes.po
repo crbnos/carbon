@@ -245,7 +245,7 @@ msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} y {moreParts} más"
 
 msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
-msgstr ""
+msgstr "{nextJob} es la siguiente en {workCenterName}. Inicie primero esa orden de trabajo o pida a un supervisor que cambie el orden."
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} de {denominator}"
@@ -498,10 +498,10 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "Otra aplicación está usando la cámara. Ciérrela e inténtelo de nuevo, o elija un archivo en su lugar."
 
 msgid "another job"
-msgstr ""
+msgstr "otra orden de trabajo"
 
 msgid "another operator"
-msgstr ""
+msgstr "otro operario"
 
 msgid "Any part"
 msgstr "Cualquier pieza"
@@ -712,7 +712,7 @@ msgid "Build kit"
 msgstr "Montar kit"
 
 msgid "Busy"
-msgstr ""
+msgstr "Ocupado"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Pero no te preocupes. Puedes usar el flujo de contraseña olvidada para solicitar un nuevo enlace mágico."
@@ -1067,7 +1067,7 @@ msgid "Date range"
 msgstr "Intervalo de fechas"
 
 msgid "Dates"
-msgstr ""
+msgstr "Fechas"
 
 msgid "Deadline"
 msgstr "Fecha límite"
@@ -1251,7 +1251,7 @@ msgid "Earlier photos"
 msgstr "Fotos anteriores"
 
 msgid "Earlier steps are not finished"
-msgstr ""
+msgstr "Los pasos anteriores no están terminados"
 
 msgid "Edit"
 msgstr "Editar"
@@ -1474,7 +1474,7 @@ msgid "Finish setting up your account"
 msgstr "Finalizar la configuración de su cuenta"
 
 msgid "Finish these first: {steps}"
-msgstr ""
+msgstr "Termine primero estos: {steps}"
 
 msgid "Finish with material unpicked?"
 msgstr "¿Finalizar con material sin recoger?"
@@ -1505,7 +1505,7 @@ msgid "Forgot to Clock Out?"
 msgstr "¿Olvidó fichar salida?"
 
 msgid "Free"
-msgstr ""
+msgstr "Libre"
 
 msgid "Gauge"
 msgstr "Instrumento de medición"
@@ -1630,7 +1630,7 @@ msgid "In-app notifications are always delivered. Choose which topics also reach
 msgstr "Las notificaciones en la aplicación siempre se entregan. Elija qué temas también le llegan por correo electrónico."
 
 msgid "Inactive"
-msgstr ""
+msgstr "Inactivo"
 
 msgid "Incomplete"
 msgstr "Incompleto"
@@ -1933,16 +1933,16 @@ msgid "Machine"
 msgstr "Máquina"
 
 msgid "Machine busy with {job}, running from the machine sensor"
-msgstr ""
+msgstr "Máquina ocupada con {job}, en marcha según el sensor de la máquina"
 
 msgid "Machine busy with {job}, started by {name}"
-msgstr ""
+msgstr "Máquina ocupada con {job}, iniciada por {name}"
 
 msgid "Machine down for maintenance now?"
 msgstr "¿Máquina fuera de servicio por mantenimiento ahora?"
 
 msgid "Machine sensor"
-msgstr ""
+msgstr "Sensor de la máquina"
 
 msgid "Machine, timer running"
 msgstr "Máquina, temporizador en marcha"
@@ -2120,7 +2120,7 @@ msgid "Next step"
 msgstr "Siguiente paso"
 
 msgid "Next up"
-msgstr ""
+msgstr "Siguiente"
 
 msgid "Next up at your station"
 msgstr "Siguiente en su estación"
@@ -2406,7 +2406,7 @@ msgid "Not a material on this job."
 msgstr "No es un material de esta orden de trabajo."
 
 msgid "Not finished: {steps}. You can still start, after you confirm."
-msgstr ""
+msgstr "Sin terminar: {steps}. Aún puede iniciar, después de confirmar."
 
 msgid "Not in this operation"
 msgstr "No está en esta operación"
@@ -2421,7 +2421,7 @@ msgid "Not set"
 msgstr "No establecido"
 
 msgid "Not the next job. Start is blocked."
-msgstr ""
+msgstr "No es la siguiente orden de trabajo. El inicio está bloqueado."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Stock no utilizable. El MRP y la planificación no lo cuentan, y el picking no lo toma."
@@ -2625,7 +2625,7 @@ msgid "Overall result"
 msgstr "Resultado general"
 
 msgid "Overdue"
-msgstr ""
+msgstr "Atrasado"
 
 msgid "Overdue PMs?"
 msgstr "¿Mantenimiento preventivo atrasado?"
@@ -2687,7 +2687,7 @@ msgid "Pause maintenance"
 msgstr "Pausar mantenimiento"
 
 msgid "Pause reason"
-msgstr ""
+msgstr "Motivo de la pausa"
 
 msgid "Pending"
 msgstr "Pendiente"
@@ -3659,10 +3659,10 @@ msgid "Start a correction?"
 msgstr "¿Iniciar una corrección?"
 
 msgid "Start anyway"
-msgstr ""
+msgstr "Iniciar de todos modos"
 
 msgid "Start before earlier steps are finished?"
-msgstr ""
+msgstr "¿Iniciar antes de terminar los pasos anteriores?"
 
 msgid "Start clock"
 msgstr "Iniciar reloj"
@@ -3960,7 +3960,7 @@ msgid "These items still have material to pick. Finishing now marks the list Par
 msgstr "Estos elementos aún tienen material para recoger. Finalizar ahora marca la lista como Parcial."
 
 msgid "These steps are not finished yet:"
-msgstr ""
+msgstr "Estos pasos aún no están terminados:"
 
 msgid "This batch has no work instructions."
 msgstr "Este lote de producción no tiene instrucciones de trabajo."
@@ -3981,7 +3981,7 @@ msgid "This is a pass / fail check. Press P or F."
 msgstr "Esta es una comprobación de pasa / falla. Pulse P o F."
 
 msgid "This isn't the next job"
-msgstr ""
+msgstr "Esta no es la siguiente orden de trabajo"
 
 msgid "This job"
 msgstr "Esta orden de trabajo"
@@ -4378,7 +4378,7 @@ msgid "Why"
 msgstr "Motivo"
 
 msgid "Why are you pausing?"
-msgstr ""
+msgstr "¿Por qué va a pausar?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "¿Por qué no se necesita? Ya no se necesita, es un duplicado…"

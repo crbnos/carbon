@@ -263,7 +263,7 @@ A time card was left open for twelve hours or more. Choose **"I'm Still Working"
 Both are company-setting gated. **"Console Mode"** only appears when `consoleEnabled` is on and the plan includes it, and then only to an account with `settings_update` (or on a station already in console mode, so it can leave); the **"Clock In"/"Clock Out"** time card (and the 12-hour prompt) only appear when `timeCardEnabled` is on. If a floor needs either, an admin enables it in company settings.
 
 ### "Finish "…" first"
-Step order is set to **Block** and an operation this one depends on is not done or canceled (`getStepOrderShortfall`, `packages/lib/src/production/step-order.ts`, setting `companySettings.stepOrderPolicy`). Finish the earlier steps, or a planner cancels them. A step that already has time on it is never refused. Under **Warn** the same check asks for confirmation instead, and a kanban scan starts with the warning **"Started before … was finished"**.
+Step order is set to **Block** and an operation this one depends on is not done or canceled (`stepOrderShortfallFor`, `packages/lib/src/production/step-order.ts`, setting `companySettings.stepOrderPolicy`). Finish the earlier steps, or a planner cancels them. A step that already has time on it is never refused. Under **Warn** the same check asks for confirmation instead, and a kanban scan starts with the warning **"Started before … was finished"**.
 
 ### "Choose why you are pausing"
 The company requires a pause reason (`companySettings.requirePauseReason`) and the pause was sent without one, for example through the API. Pause from the MES and pick a reason. The setting takes effect only once the company has at least one reason under **Production → Pause Reasons**; with none, a Pause needs no reason.

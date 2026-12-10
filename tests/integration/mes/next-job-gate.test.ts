@@ -46,6 +46,7 @@ async function queue(company: Company) {
   });
   return {
     workCenterId,
+    firstJobId: jobs[0]!.jobId,
     first: jobs[0]!.operationId,
     second: jobs[1]!.operationId
   };
@@ -177,12 +178,14 @@ async function open(company: Company, operationId: string) {
 test("an operation that is not next opens, and its Start shows the job that is", async ({
   company
 }) => {
-  const { second } = await queue(company);
+  const { second, firstJobId } = await queue(company);
   expect(await open(company, second)).toEqual({
     path: `/x/operation/${second}`,
     nextJobBlock: {
       nextJob: "J-1",
-      workCenterName: `${company.prefix} bench`
+      workCenterName: `${company.prefix} bench`,
+      jobIds: [firstJobId],
+      batchIds: []
     }
   });
 });

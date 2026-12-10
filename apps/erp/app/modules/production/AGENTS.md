@@ -53,7 +53,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.
 - Loaded operation — the operation a work center runs now: its open `workCenterLoad` row. Machine time from a device goes to it.
 - Pause reason — a `pauseReason` row. `requirePauseReason` applies only while one exists (`pauseReasonRequiredFor`).
-- `completeOperation` refuses like the MES while a tracked material is not issued (`getTrackedMaterialsRefusal`).
+- `completeOperation` refuses like the MES while a tracked material is not issued (`getRequiredScanShortfall`, lib `required-scans-read`).
 - Production Record — a job's frozen, numbered history (`productionRecord`): Reviewed → Confirmed → Superseded. A Confirmed or Superseded version never changes (`check_production_record_lock`); "the Job changed" compares `factsHash`, which holds only what the job owns, by id.
 
 ## Never

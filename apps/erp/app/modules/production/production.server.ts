@@ -13,6 +13,7 @@ import {
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -3475,7 +3476,7 @@ export const completeOperation = defineServiceFn({
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
       .select(
-        "jobId, jobMakeMethodId, status, quantityComplete, quantityReworked, targetQuantity, operationQuantity, jobMakeMethod(requiresSerialTracking, requiresBatchTracking)"
+        "jobId, status, quantityComplete, quantityReworked, targetQuantity, operationQuantity, jobMakeMethod(requiresSerialTracking, requiresBatchTracking)"
       )
       .eq("id", operationId)
       .eq("companyId", companyId)
@@ -3496,16 +3497,12 @@ export const completeOperation = defineServiceFn({
       );
     }
 
-    const scans = await service.getTrackedMaterialsRefusal(
-      ctx.asSystem.supabase,
-      {
-        companyId,
-        operationId,
-        jobMakeMethodId: operation.data.jobMakeMethodId,
-        quantityComplete: operation.data.quantityComplete ?? 0,
-        quantity
-      }
-    );
+    const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
+      companyId,
+      jobOperationId: operationId,
+      parentIsSerial: false,
+      quantity
+    });
     if (scans.message) {
       return scans.error
         ? ctx.error("internal", scans.message, scans.error)

@@ -209,6 +209,64 @@ test("a manual open Machine entry on a one-job work center another job holds is 
   ]);
 });
 
+// The batch's run already records its members' machine time: an office entry
+// beside it would be costed twice.
+test("a manual open Machine entry for a batch member is refused while its batch runs on the work center", async ({
+  company,
+  client,
+  as
+}) => {
+  const s = await station(company);
+  const batchId = `${company.prefix}-batch`;
+  await company.db
+    .insertInto("jobOperationBatch")
+    .values({
+      id: batchId,
+      readableId: "BAT-1",
+      processId: `${company.prefix}-process-1`,
+      workCenterId: s.workCenterId,
+      locationId: company.locationId,
+      status: "Active",
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+  await company.db
+    .updateTable("jobOperation")
+    .set({ jobOperationBatchId: batchId })
+    .where("id", "in", [s.first, s.second])
+    .where("companyId", "=", company.companyId)
+    .execute();
+  // The batch's run: one Machine event that names the batch.
+  const held = await startMachineProductionEvent(
+    { client, serviceRole: client, db: () => company.db },
+    {
+      jobOperationId: s.first,
+      jobOperationBatchId: batchId,
+      type: "Machine",
+      workCenterId: s.workCenterId,
+      startTime: datetime.timestamp(),
+      employeeId: s.operator,
+      companyId: company.companyId,
+      createdBy: s.operator
+    },
+    undefined
+  );
+  expect(held.error).toBeNull();
+
+  const refused = await createProductionEvent(as.system(), {
+    jobOperationId: s.second,
+    type: "Machine",
+    workCenterId: s.workCenterId,
+    startTime: datetime.timestamp()
+  });
+
+  expect(refused.error).toMatchObject({ category: "conflict" });
+  expect(await s.openMachineEvents()).toEqual([
+    { id: held.data?.id, jobOperationId: s.first }
+  ]);
+});
+
 test("a closed historical Machine entry on a held one-job work center is allowed", async ({
   company,
   client,

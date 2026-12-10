@@ -13,6 +13,7 @@
 
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { abilityBlockMessage } from "./ability";
@@ -50,6 +51,8 @@ const refuse = (
   extra: Pick<TimerRefusal, "reason" | "cause"> = {}
 ): TimerRefusal => ({ ok: false, category, message, ...extra });
 
+const log = getLogger("lib", "timer");
+
 export const PAUSE_REASON_REQUIRED = "Choose why you are pausing";
 
 /** A Pause names a reason of the company's own; when the company requires one, a Pause without it is refused. */
@@ -65,15 +68,23 @@ async function pauseReasonRefusal(
       .eq("id", pauseReasonId)
       .eq("companyId", companyId)
       .maybeSingle();
+    // An unread reason still ends the time: the composite foreign key keeps
+    // another company's reason off the event.
     if (reason.error) {
-      return refuse("internal", "Failed to end event", { cause: reason.error });
+      log.warning("Could not read the pause reason", {
+        companyId,
+        error: reason.error
+      });
+      return null;
     }
     return reason.data ? null : refuse("notFound", "Pause reason not found");
   }
   const required = await pauseReasonRequired(client, companyId);
+  // Running time must always stop: an unread setting asks for no reason.
   if (required.error) {
-    return refuse("internal", "Failed to end event", {
-      cause: required.error
+    log.warning("Could not read whether a pause reason is required", {
+      companyId,
+      error: required.error
     });
   }
   return required.data ? refuse("rule", PAUSE_REASON_REQUIRED) : null;
@@ -151,10 +162,11 @@ export type StartTimerInput = {
  * operation not on the floor, a work center that does not run the
  * operation's process, a work center blocked for maintenance, a missing
  * required ability (Block policy), an operator who must take the work
- * center's next job, an operation whose earlier steps are not
- * finished (step order Block; under Warn unless `allowOutOfOrder`), a work
- * center set to one job at a time that another job's machine time holds, or
- * a unit the operation cannot run.
+ * center's next job, an operation whose earlier steps are not finished
+ * (step order Block) or could not be read, a work center set to one job at
+ * a time that another job's machine time holds, a unit the operation cannot
+ * run, and last, under step order Warn, unfinished earlier steps unless
+ * `allowOutOfOrder`.
  */
 export async function startOperationTimer(
   deps: TimerDeps,

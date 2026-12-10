@@ -42,11 +42,7 @@ import {
 import type { InspectionSample, OperationWithDetails } from "#/services/types";
 import { readUnitHolds } from "#/services/unit-hold.server";
 import { makeDurations } from "#/utils/durations";
-import {
-  type Handle,
-  machineOccupancyRealtime,
-  operationMaintenanceRealtime
-} from "#/utils/handle";
+import { type Handle, startGateRealtime } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
 import { resolveOperationView } from "#/utils/operationView";
 import { path } from "#/utils/path";
@@ -68,8 +64,7 @@ export const handle: Handle = {
           : undefined
     },
     { table: "jobOperation", column: "id", param: "operationId" },
-    operationMaintenanceRealtime,
-    machineOccupancyRealtime
+    ...startGateRealtime
   ]
 };
 

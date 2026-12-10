@@ -245,7 +245,7 @@ msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} und {moreParts} weitere"
 
 msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
-msgstr ""
+msgstr "{nextJob} ist als Nächstes an {workCenterName} dran. Starten Sie zuerst diesen Fertigungsauftrag oder bitten Sie eine Aufsicht, die Reihenfolge zu ändern."
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} von {denominator}"
@@ -498,10 +498,10 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "Eine andere App verwendet die Kamera. Schließen Sie sie und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
 
 msgid "another job"
-msgstr ""
+msgstr "ein anderer Fertigungsauftrag"
 
 msgid "another operator"
-msgstr ""
+msgstr "ein anderer Werker"
 
 msgid "Any part"
 msgstr "Beliebiges Teil"
@@ -712,7 +712,7 @@ msgid "Build kit"
 msgstr "Set bauen"
 
 msgid "Busy"
-msgstr ""
+msgstr "Belegt"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Aber machen Sie sich keine Sorgen. Sie können den Passwort-Zurücksetzen-Ablauf verwenden, um einen neuen Magic Link anzufordern."
@@ -1067,7 +1067,7 @@ msgid "Date range"
 msgstr "Datumsbereich"
 
 msgid "Dates"
-msgstr ""
+msgstr "Termine"
 
 msgid "Deadline"
 msgstr "Frist"
@@ -1251,7 +1251,7 @@ msgid "Earlier photos"
 msgstr "Frühere Fotos"
 
 msgid "Earlier steps are not finished"
-msgstr ""
+msgstr "Vorherige Schritte sind nicht abgeschlossen"
 
 msgid "Edit"
 msgstr "Bearbeiten"
@@ -1474,7 +1474,7 @@ msgid "Finish setting up your account"
 msgstr "Beenden Sie die Einrichtung Ihres Kontos"
 
 msgid "Finish these first: {steps}"
-msgstr ""
+msgstr "Bitte zuerst abschließen: {steps}"
 
 msgid "Finish with material unpicked?"
 msgstr "Mit nicht gepicktem Material abschließen?"
@@ -1505,7 +1505,7 @@ msgid "Forgot to Clock Out?"
 msgstr "Ausstempeln vergessen?"
 
 msgid "Free"
-msgstr ""
+msgstr "Frei"
 
 msgid "Gauge"
 msgstr "Prüfmittel"
@@ -1630,7 +1630,7 @@ msgid "In-app notifications are always delivered. Choose which topics also reach
 msgstr "In-App-Benachrichtigungen werden immer zugestellt. Wählen Sie, welche Themen Sie auch per E-Mail erreichen."
 
 msgid "Inactive"
-msgstr ""
+msgstr "Inaktiv"
 
 msgid "Incomplete"
 msgstr "Unvollständig"
@@ -1933,16 +1933,16 @@ msgid "Machine"
 msgstr "Maschine"
 
 msgid "Machine busy with {job}, running from the machine sensor"
-msgstr ""
+msgstr "Maschine belegt mit {job}, erkannt über den Maschinensensor"
 
 msgid "Machine busy with {job}, started by {name}"
-msgstr ""
+msgstr "Maschine belegt mit {job}, gestartet von {name}"
 
 msgid "Machine down for maintenance now?"
 msgstr "Maschine jetzt zur Instandhaltung außer Betrieb?"
 
 msgid "Machine sensor"
-msgstr ""
+msgstr "Maschinensensor"
 
 msgid "Machine, timer running"
 msgstr "Maschine, Timer läuft"
@@ -2120,7 +2120,7 @@ msgid "Next step"
 msgstr "Nächster Schritt"
 
 msgid "Next up"
-msgstr ""
+msgstr "Als Nächstes"
 
 msgid "Next up at your station"
 msgstr "Als Nächstes an Ihrem Arbeitsplatz"
@@ -2406,7 +2406,7 @@ msgid "Not a material on this job."
 msgstr "Kein Material in diesem Fertigungsauftrag."
 
 msgid "Not finished: {steps}. You can still start, after you confirm."
-msgstr ""
+msgstr "Nicht abgeschlossen: {steps}. Sie können nach Bestätigung trotzdem starten."
 
 msgid "Not in this operation"
 msgstr "Nicht in diesem Arbeitsgang"
@@ -2421,7 +2421,7 @@ msgid "Not set"
 msgstr "Nicht gesetzt"
 
 msgid "Not the next job. Start is blocked."
-msgstr ""
+msgstr "Nicht der nächste Fertigungsauftrag. Start ist gesperrt."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Kein verwendbarer Bestand. MRP und Planung zählen ihn nicht, und die Kommissionierung entnimmt nichts daraus."
@@ -2625,7 +2625,7 @@ msgid "Overall result"
 msgstr "Gesamtergebnis"
 
 msgid "Overdue"
-msgstr ""
+msgstr "Überfällig"
 
 msgid "Overdue PMs?"
 msgstr "Überfällige Wartungen?"
@@ -2687,7 +2687,7 @@ msgid "Pause maintenance"
 msgstr "Instandhaltung unterbrechen"
 
 msgid "Pause reason"
-msgstr ""
+msgstr "Grund für die Unterbrechung"
 
 msgid "Pending"
 msgstr "Ausstehend"
@@ -3659,10 +3659,10 @@ msgid "Start a correction?"
 msgstr "Korrektur starten?"
 
 msgid "Start anyway"
-msgstr ""
+msgstr "Trotzdem starten"
 
 msgid "Start before earlier steps are finished?"
-msgstr ""
+msgstr "Starten, bevor vorherige Schritte abgeschlossen sind?"
 
 msgid "Start clock"
 msgstr "Zeit starten"
@@ -3960,7 +3960,7 @@ msgid "These items still have material to pick. Finishing now marks the list Par
 msgstr "Diese Artikel haben noch Material zum Picken. Ein Abschluss jetzt markiert die Liste als Teilweise."
 
 msgid "These steps are not finished yet:"
-msgstr ""
+msgstr "Diese Schritte sind noch nicht abgeschlossen:"
 
 msgid "This batch has no work instructions."
 msgstr "Dieses Los hat keine Arbeitsanweisung."
@@ -3981,7 +3981,7 @@ msgid "This is a pass / fail check. Press P or F."
 msgstr "Dies ist eine Gut/Schlecht-Prüfung. Drücken Sie P oder F."
 
 msgid "This isn't the next job"
-msgstr ""
+msgstr "Dies ist nicht der nächste Fertigungsauftrag"
 
 msgid "This job"
 msgstr "Dieser Fertigungsauftrag"
@@ -4378,7 +4378,7 @@ msgid "Why"
 msgstr "Grund"
 
 msgid "Why are you pausing?"
-msgstr ""
+msgstr "Warum unterbrechen Sie?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "Warum wird das nicht benötigt? Nicht mehr benötigt, ein Duplikat…"

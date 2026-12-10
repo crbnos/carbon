@@ -46,6 +46,7 @@
     "./production/occupancy": "./src/production/occupancy.ts",
     "./production/queue-order": "./src/production/queue-order.ts",
     "./production/required-scans": "./src/production/required-scans.ts",
+    "./production/required-scans-read": "./src/production/required-scans-read.ts",
     "./production/serial-numbering": "./src/production/serial-numbering.ts",
     "./production/shop-floor": "./src/production/shop-floor.ts",
     "./production/start-gates": "./src/production/start-gates.ts",

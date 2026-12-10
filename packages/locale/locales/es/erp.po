@@ -2623,7 +2623,7 @@ msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Un paso puede tener hasta {MAX_PHOTO_CAPTURES} fotos."
 
 msgid "A step can start only when the steps it depends on are done or canceled."
-msgstr ""
+msgstr "Un paso solo puede iniciarse cuando los pasos de los que depende estén hechos o cancelados."
 
 msgid "A step needs a name."
 msgstr "Un paso necesita un nombre."
@@ -3210,7 +3210,7 @@ msgid "Add & Issue"
 msgstr "Agregar y Emitir"
 
 msgid "Add <0>pause reasons</0> for this to take effect"
-msgstr ""
+msgstr "Agregue <0>motivos de pausa</0> para que esto surta efecto"
 
 msgid "Add a charge number to start logging time."
 msgstr "Agregar un número de cargo para comenzar a registrar tiempo."
@@ -4496,7 +4496,7 @@ msgid "Any of these Admins can approve it: {names}."
 msgstr "Cualquiera de estos Administradores puede aprobarlo: {names}."
 
 msgid "Any order"
-msgstr ""
+msgstr "Cualquier orden"
 
 msgid "Any promised date saves without a warning."
 msgstr "Cualquier fecha prometida se guarda sin advertencia."
@@ -5058,7 +5058,7 @@ msgstr "¿Estás seguro de que deseas eliminar el socio: {name}? Esto no se pued
 
 #. placeholder {0}: pauseReason.name
 msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "¿Está seguro de que desea eliminar el motivo de pausa: {0}? Esta acción no se puede deshacer."
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6609,7 +6609,7 @@ msgid "Business moments"
 msgstr "Momentos empresariales"
 
 msgid "Busy"
-msgstr ""
+msgstr "Ocupado"
 
 msgid "Buy"
 msgstr "Comprar"
@@ -9679,7 +9679,7 @@ msgid "Created part"
 msgstr "Parte creada"
 
 msgid "Created pause reason"
-msgstr ""
+msgstr "Motivo de pausa creado"
 
 msgid "Created payment term"
 msgstr "Se crearon las condiciones de pago"
@@ -14717,7 +14717,7 @@ msgid "Four-eyes enforcement enabled"
 msgstr "Verificación de cuatro ojos habilitada"
 
 msgid "Free"
-msgstr ""
+msgstr "Libre"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "El stock libre a {promised} es solo {free}."
@@ -18465,7 +18465,7 @@ msgid "Machine Rate (Hourly)"
 msgstr "Tarifa de Máquina (Por Hora)"
 
 msgid "Machine sensor"
-msgstr ""
+msgstr "Sensor de máquina"
 
 msgid "machine state changes"
 msgstr "cambios de estado de máquina"
@@ -22207,7 +22207,7 @@ msgid "One item of a project's tree, typed System, Requirement, Function, Task, 
 msgstr "Un elemento del árbol del proyecto, escrito Sistema, Requisito, Función, Tarea, Caso de prueba o Parámetro, con un ID legible como ST-12: el identificador del proyecto y un número de secuencia."
 
 msgid "One job at a time"
-msgstr ""
+msgstr "Una orden de trabajo a la vez"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Una línea por CLIN. Las líneas Tiempo y materiales y Costo más facturan desde el costo del proyecto; una línea de precio fijo factura su precio. Haz clic en una celda para cambiarla."
@@ -22791,19 +22791,19 @@ msgid "Operators"
 msgstr "Operadores"
 
 msgid "Operators can open and start any job on the schedule."
-msgstr ""
+msgstr "Los operarios pueden abrir e iniciar cualquier orden de trabajo del programa."
 
 msgid "Operators can start any step."
-msgstr ""
+msgstr "Los operarios pueden iniciar cualquier paso."
 
 msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
-msgstr ""
+msgstr "Los operarios solo pueden iniciar la siguiente orden de trabajo de su centro de trabajo en el programa, o una que ya hayan iniciado. Las demás órdenes siguen disponibles para consulta. Las personas que pueden editar Prioridades pueden elegir cualquier orden de trabajo."
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Los operadores pueden usar estaciones de trabajo compartidas con autenticación PIN."
 
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
-msgstr ""
+msgstr "Los operarios eligen un motivo en Producción → Motivos de pausa al pausar un temporizador."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Los operarios deben tomar cada foto obligatoria antes de poder registrar el paso."
@@ -23434,19 +23434,19 @@ msgid "Pause"
 msgstr "Pausar"
 
 msgid "Pause Reason"
-msgstr ""
+msgstr "Motivo de pausa"
 
 msgid "Pause Reasons"
-msgstr ""
+msgstr "Motivos de pausa"
 
 msgid "Paused"
 msgstr "Pausado"
 
 msgid "Pausing asks for a reason"
-msgstr ""
+msgstr "Pausar pide un motivo"
 
 msgid "Pausing needs no reason"
-msgstr ""
+msgstr "Pausar no requiere motivo"
 
 msgid "Pay"
 msgstr "Pagar"
@@ -26154,7 +26154,7 @@ msgid "Refund to Customer"
 msgstr "Reembolso al Cliente"
 
 msgid "Refuse a Machine start while another job's machine time runs here."
-msgstr ""
+msgstr "Rechazar un inicio de Máquina mientras el tiempo de máquina de otra orden de trabajo esté en curso aquí."
 
 msgid "Regenerate"
 msgstr "Regenerar"
@@ -26927,7 +26927,7 @@ msgid "Require a Customer Contact and Location"
 msgstr "Requerir un contacto de cliente y una ubicación"
 
 msgid "Require a pause reason"
-msgstr ""
+msgstr "Requerir un motivo de pausa"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "Exigir una fecha prometida para finalizar órdenes de compra"
@@ -30493,10 +30493,10 @@ msgid "Starting a picking list prints one traveler per unit. The first operation
 msgstr "Iniciar una lista de picking imprime una hoja viajera por unidad. La primera operación no imprime etiqueta."
 
 msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
-msgstr ""
+msgstr "Iniciar un paso antes de que terminen los pasos de los que depende pide al operario que confirme."
 
 msgid "Starting out of order asks for a confirmation"
-msgstr ""
+msgstr "Iniciar fuera de orden pide una confirmación"
 
 msgid "Starting…"
 msgstr "Iniciando…"
@@ -30594,7 +30594,7 @@ msgid "Step Name"
 msgstr "Nombre del Paso"
 
 msgid "Step order"
-msgstr ""
+msgstr "Orden de los pasos"
 
 msgid "Step Records"
 msgstr "Registros de Pasos"
@@ -30624,10 +30624,10 @@ msgid "Steps built on their own, then fitted as one piece: in the step that uses
 msgstr "Los pasos se construyen por su cuenta, luego se ajustan como una sola pieza: en el paso que lo usa, o, cuando nada lo usa, justo después de sus propios pasos."
 
 msgid "Steps can start in any order"
-msgstr ""
+msgstr "Los pasos pueden iniciarse en cualquier orden"
 
 msgid "Steps must start in order"
-msgstr ""
+msgstr "Los pasos deben iniciarse en orden"
 
 msgid "Still dark out on the floor."
 msgstr "Todavía está oscuro en el taller."
@@ -36591,7 +36591,7 @@ msgid "What happens when a journal is dated in a locked period."
 msgstr "Qué sucede cuando un asiento se registra en un período bloqueado."
 
 msgid "What happens when an operator starts a step before the steps it depends on are done."
-msgstr ""
+msgstr "Qué ocurre cuando un operario inicia un paso antes de que terminen los pasos de los que depende."
 
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "Qué ha sido preparado realmente en pie de línea para este artículo, por pieza. Un picking puede traer una pieza diferente a la que el artículo nombra (una división Consumir primero, una alternativa Preferir nuevo) — aquí es donde ves qué piezas están en la máquina."
@@ -37266,10 +37266,10 @@ msgid "Work Site"
 msgstr "Sitio de trabajo"
 
 msgid "Workers may pick any job"
-msgstr ""
+msgstr "Los trabajadores pueden elegir cualquier orden de trabajo"
 
 msgid "Workers must take the next job"
-msgstr ""
+msgstr "Los trabajadores deben tomar la siguiente orden de trabajo"
 
 msgid "Workflow"
 msgstr "Flujo de trabajo"

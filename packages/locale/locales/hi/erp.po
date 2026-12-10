@@ -2623,7 +2623,7 @@ msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "एक चरण में अधिकतम {MAX_PHOTO_CAPTURES} फ़ोटो हो सकती हैं।"
 
 msgid "A step can start only when the steps it depends on are done or canceled."
-msgstr ""
+msgstr "कोई चरण तभी शुरू हो सकता है जब उस पर निर्भर चरण हो गए हों या रद्द हो गए हों।"
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
@@ -3210,7 +3210,7 @@ msgid "Add & Issue"
 msgstr "जोड़ें और जारी करें"
 
 msgid "Add <0>pause reasons</0> for this to take effect"
-msgstr ""
+msgstr "इसे लागू करने के लिए <0>रोकने के कारण</0> जोड़ें"
 
 msgid "Add a charge number to start logging time."
 msgstr "समय लॉग करना शुरू करने के लिए एक चार्ज नंबर जोड़ें।"
@@ -4496,7 +4496,7 @@ msgid "Any of these Admins can approve it: {names}."
 msgstr "इनमें से कोई भी एडमिन इसे अनुमोदित कर सकता है: {names}।"
 
 msgid "Any order"
-msgstr ""
+msgstr "किसी भी क्रम में"
 
 msgid "Any promised date saves without a warning."
 msgstr "कोई भी वादा की गई तारीख बिना चेतावनी के सहेजी जाती है।"
@@ -5058,7 +5058,7 @@ msgstr "क्या आप भागीदार {name} को हटाना 
 
 #. placeholder {0}: pauseReason.name
 msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "क्या आप सच में रोकने का कारण {0} हटाना चाहते हैं? इसे वापस नहीं लिया जा सकता।"
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6609,7 +6609,7 @@ msgid "Business moments"
 msgstr "व्यावसायिक क्षण"
 
 msgid "Busy"
-msgstr ""
+msgstr "व्यस्त"
 
 msgid "Buy"
 msgstr "खरीदें"
@@ -9679,7 +9679,7 @@ msgid "Created part"
 msgstr "भाग बनाया गया"
 
 msgid "Created pause reason"
-msgstr ""
+msgstr "रोकने का कारण बनाया गया"
 
 msgid "Created payment term"
 msgstr "भुगतान शर्तें बनाई गई।"
@@ -14717,7 +14717,7 @@ msgid "Four-eyes enforcement enabled"
 msgstr "चार-आंखें प्रवर्तन सक्षम किया गया"
 
 msgid "Free"
-msgstr ""
+msgstr "खाली"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} तक मुक्त स्टॉक केवल {free} है।"
@@ -18465,7 +18465,7 @@ msgid "Machine Rate (Hourly)"
 msgstr "मशीन दर (प्रति घंटा)"
 
 msgid "Machine sensor"
-msgstr ""
+msgstr "मशीन सेंसर"
 
 msgid "machine state changes"
 msgstr "मशीन स्थिति परिवर्तन"
@@ -22207,7 +22207,7 @@ msgid "One item of a project's tree, typed System, Requirement, Function, Task, 
 msgstr "एक प्रोजेक्ट के पेड़ का एक आइटम, सिस्टम, आवश्यकता, फ़ंक्शन, कार्य, टेस्ट केस या पैरामीटर में टाइप किया गया, जिसमें ST-12 जैसी पठनीय ID हो: प्रोजेक्ट पहचानकर्ता और एक अनुक्रम संख्या।"
 
 msgid "One job at a time"
-msgstr ""
+msgstr "एक बार में एक जॉब"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "प्रति CLIN एक पंक्ति। समय और सामग्री और लागत प्लस पंक्तियां प्रोजेक्ट लागत से बिल करती हैं; एक निश्चित मूल्य पंक्ति इसके मूल्य को बिल करती है। इसे बदलने के लिए एक सेल क्लिक करें।"
@@ -22791,19 +22791,19 @@ msgid "Operators"
 msgstr "ऑपरेटर"
 
 msgid "Operators can open and start any job on the schedule."
-msgstr ""
+msgstr "ऑपरेटर शेड्यूल में दिया कोई भी जॉब खोल और शुरू कर सकते हैं।"
 
 msgid "Operators can start any step."
-msgstr ""
+msgstr "ऑपरेटर कोई भी चरण शुरू कर सकते हैं।"
 
 msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
-msgstr ""
+msgstr "ऑपरेटर केवल अपने वर्क सेंटर का अगला शेड्यूल्ड जॉब, या वह जॉब शुरू कर सकते हैं जो वे पहले ही शुरू कर चुके हैं। अन्य जॉब पढ़ने के लिए खुले रहते हैं। जो लोग प्राथमिकताएँ संपादित कर सकते हैं, वे कोई भी जॉब चुन सकते हैं।"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "ऑपरेटर PIN प्रमाणीकरण के साथ साझा वर्कस्टेशन का उपयोग कर सकते हैं।"
 
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
-msgstr ""
+msgstr "ऑपरेटर टाइमर रोकते समय उत्पादन → रोकने के कारण से कोई कारण चुनते हैं।"
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "चरण दर्ज करने से पहले ऑपरेटर को हर आवश्यक फ़ोटो लेनी होगी।"
@@ -23434,19 +23434,19 @@ msgid "Pause"
 msgstr "रोकें"
 
 msgid "Pause Reason"
-msgstr ""
+msgstr "रोकने का कारण"
 
 msgid "Pause Reasons"
-msgstr ""
+msgstr "रोकने के कारण"
 
 msgid "Paused"
 msgstr "रुका हुआ"
 
 msgid "Pausing asks for a reason"
-msgstr ""
+msgstr "रोकने पर कारण पूछा जाता है"
 
 msgid "Pausing needs no reason"
-msgstr ""
+msgstr "रोकने के लिए कोई कारण आवश्यक नहीं है"
 
 msgid "Pay"
 msgstr "भुगतान करें"
@@ -26154,7 +26154,7 @@ msgid "Refund to Customer"
 msgstr "ग्राहक को धनवापसी"
 
 msgid "Refuse a Machine start while another job's machine time runs here."
-msgstr ""
+msgstr "जब यहाँ किसी और जॉब का मशीन समय चल रहा हो, तो मशीन शुरू करने से मना करें।"
 
 msgid "Regenerate"
 msgstr "पुनर्जीवित करें"
@@ -26927,7 +26927,7 @@ msgid "Require a Customer Contact and Location"
 msgstr "ग्राहक संपर्क और स्थान की आवश्यकता है"
 
 msgid "Require a pause reason"
-msgstr ""
+msgstr "रोकने का कारण अनिवार्य करें"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "क्रय आदेशों को अंतिम रूप देने के लिए वादा की गई तिथि आवश्यक करें"
@@ -30493,10 +30493,10 @@ msgid "Starting a picking list prints one traveler per unit. The first operation
 msgstr "पिकिंग सूची शुरू करने पर हर इकाई के लिए एक ट्रैवलर प्रिंट होता है। पहले ऑपरेशन पर कोई लेबल प्रिंट नहीं होता।"
 
 msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
-msgstr ""
+msgstr "जिन चरणों पर यह चरण निर्भर है, उनके हो जाने से पहले कोई चरण शुरू करने पर ऑपरेटर से पुष्टि माँगी जाती है।"
 
 msgid "Starting out of order asks for a confirmation"
-msgstr ""
+msgstr "क्रम से बाहर शुरू करने पर पुष्टि माँगी जाती है"
 
 msgid "Starting…"
 msgstr "शुरू हो रहा है…"
@@ -30594,7 +30594,7 @@ msgid "Step Name"
 msgstr "चरण का नाम"
 
 msgid "Step order"
-msgstr ""
+msgstr "चरण का क्रम"
 
 msgid "Step Records"
 msgstr "चरण रिकॉर्ड"
@@ -30624,10 +30624,10 @@ msgid "Steps built on their own, then fitted as one piece: in the step that uses
 msgstr "चरणों को अलग से बनाया जाता है, फिर एक टुकड़े के रूप में फिट किया जाता है: उस चरण में जो इसका उपयोग करता है, या जब कोई इसका उपयोग नहीं करता है, तो इसके अपने चरणों के तुरंत बाद।"
 
 msgid "Steps can start in any order"
-msgstr ""
+msgstr "चरण किसी भी क्रम में शुरू हो सकते हैं"
 
 msgid "Steps must start in order"
-msgstr ""
+msgstr "चरण क्रम से शुरू करने होंगे"
 
 msgid "Still dark out on the floor."
 msgstr "अभी भी फर्श पर अंधकार है।"
@@ -36591,7 +36591,7 @@ msgid "What happens when a journal is dated in a locked period."
 msgstr "जब कोई जर्नल लॉक की गई अवधि में तारीख दी जाती है तो क्या होता है।"
 
 msgid "What happens when an operator starts a step before the steps it depends on are done."
-msgstr ""
+msgstr "जब ऑपरेटर उन चरणों के हो जाने से पहले कोई चरण शुरू करता है, जिन पर वह निर्भर है, तब क्या होता है।"
 
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "इस सामग्री के लिए प्रति पार्ट लाइनसाइड पर जो वास्तव में पिका गया है। एक पिक सामग्री में नामित पार्ट से अलग पार्ट ला सकता है (एक पहले उपयोग करें विभाजन, एक नए को प्राथमिकता दें फॉलबैक) — यह वह जगह है जहां आप देखते हैं कि कौन से पार्ट्स मशीन पर हैं।"
@@ -37266,10 +37266,10 @@ msgid "Work Site"
 msgstr "कार्य स्थल"
 
 msgid "Workers may pick any job"
-msgstr ""
+msgstr "कर्मचारी कोई भी जॉब चुन सकते हैं"
 
 msgid "Workers must take the next job"
-msgstr ""
+msgstr "कर्मचारियों को अगला जॉब लेना होगा"
 
 msgid "Workflow"
 msgstr "वर्कफ़्लो"

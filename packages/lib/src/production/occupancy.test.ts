@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  blockingOccupant,
   endedMachineTimeNotice,
   type MachineOccupant,
   machineBusyMessage,
@@ -166,6 +167,37 @@ describe("occupantFromRow", () => {
         employeeName: "Test Person",
         isSensor: false
       })
+    ).toBeNull();
+  });
+});
+
+describe("blockingOccupant", () => {
+  const holder = {
+    productionEventId: "ev_1",
+    jobOperationId: "op_1",
+    jobOperationBatchId: "bat_1",
+    jobReadableId: "J-1",
+    operationDescription: null,
+    employeeName: null,
+    isSensor: false
+  };
+
+  it("refuses another job only on a work center set to one job at a time", () => {
+    const starter = { jobOperationId: "op_2", jobOperationBatchId: null };
+    expect(
+      blockingOccupant({ oneJobAtATime: true, occupants: [holder] }, starter)
+    ).toEqual(holder);
+    expect(
+      blockingOccupant({ oneJobAtATime: false, occupants: [holder] }, starter)
+    ).toBeNull();
+  });
+
+  it("lets a member of the holder's batch in", () => {
+    expect(
+      blockingOccupant(
+        { oneJobAtATime: true, occupants: [holder] },
+        { jobOperationId: "op_2", jobOperationBatchId: "bat_1" }
+      )
     ).toBeNull();
   });
 });

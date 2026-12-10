@@ -1,4 +1,4 @@
--- Shop-floor gates (spec 2026-12-09-shop-floor-sequencing §2, §3).
+-- Shop-floor gates.
 --
 -- stepOrderPolicy: whether a Start on an operation whose direct predecessors
 -- are not Done or Canceled is allowed (Off), confirmed (Warn) or refused

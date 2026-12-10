@@ -1,5 +1,4 @@
 -- Shop-floor sequencing, part "schedule filters, Next up, batch number".
--- Spec: .ai/specs/2026-12-09-shop-floor-sequencing.md (§4, §5).
 
 -- 1. Workers must take their work center's next job (off by default).
 ALTER TABLE "companySettings"
@@ -71,7 +70,8 @@ BEGIN
     SELECT *
     FROM "job"
     WHERE "locationId" = location_id
-    AND "companyId" IN (SELECT l."companyId" FROM "location" l WHERE l."id" = location_id)
+    -- "=", not IN: location.id is unique, and IN scans every company's jobs.
+    AND "companyId" = (SELECT l."companyId" FROM "location" l WHERE l."id" = location_id)
     AND (
       ("status" = 'Ready' OR "status" = 'In Progress' OR "status" = 'Paused')
       -- A Released batch pulls its members' jobs onto the floor even when the
@@ -84,8 +84,8 @@ BEGIN
           ON b2."id" = jo2."jobOperationBatchId"
          AND b2."companyId" = jo2."companyId"
         WHERE b2."status" IN ('Active', 'Completing')
-          -- Not correlated to the outer job: that stops the IN running once, hashed.
-          AND jo2."companyId" IN (SELECT l."companyId" FROM "location" l WHERE l."id" = location_id)
+          -- Not correlated to the outer job, so the IN runs once, hashed.
+          AND jo2."companyId" = (SELECT l."companyId" FROM "location" l WHERE l."id" = location_id)
       )
     )
   )

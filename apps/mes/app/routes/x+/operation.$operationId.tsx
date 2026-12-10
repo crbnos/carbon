@@ -52,11 +52,7 @@ type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 
 import { redirect } from "@carbon/utils/redirect";
 import { makeDurations } from "#/utils/durations";
-import {
-  type Handle,
-  machineOccupancyRealtime,
-  operationMaintenanceRealtime
-} from "#/utils/handle";
+import { type Handle, startGateRealtime } from "#/utils/handle";
 import {
   OUTSIDE_PROCESSING_REFUSAL,
   resolveOperationView
@@ -126,8 +122,7 @@ export const handle: Handle = {
           ? undefined
           : `jobOperationId=eq.${params.operationId}`
     },
-    operationMaintenanceRealtime,
-    machineOccupancyRealtime
+    ...startGateRealtime
   ]
 };
 

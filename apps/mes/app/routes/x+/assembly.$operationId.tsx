@@ -42,11 +42,7 @@ import type { OperationWithDetails } from "#/services/types";
 import { readScreenUnitHolds } from "#/services/unit-hold.server";
 import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
 import { makeDurations } from "#/utils/durations";
-import {
-  type Handle,
-  machineOccupancyRealtime,
-  operationMaintenanceRealtime
-} from "#/utils/handle";
+import { type Handle, startGateRealtime } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
 import { resolveOperationView } from "#/utils/operationView";
 import { path } from "#/utils/path";
@@ -75,8 +71,7 @@ export const handle: Handle = {
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
     },
-    operationMaintenanceRealtime,
-    machineOccupancyRealtime
+    ...startGateRealtime
   ]
 };
 

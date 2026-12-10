@@ -36,7 +36,12 @@ describe("startBlocked", () => {
   it("blocks a job that is not next, and its auto-start", () => {
     const gates = {
       ...open,
-      nextJob: { nextJob: "J-1", workCenterName: "Lathe" }
+      nextJob: {
+        nextJob: "J-1",
+        workCenterName: "Lathe",
+        jobIds: ["job_1"],
+        batchIds: []
+      }
     };
     expect(startBlocked(gates, "Setup")).toBe(true);
     expect(autoStartAllowed(gates)).toBe(false);

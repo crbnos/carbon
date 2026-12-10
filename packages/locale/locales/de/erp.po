@@ -2623,7 +2623,7 @@ msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Ein Schritt kann bis zu {MAX_PHOTO_CAPTURES} Fotos enthalten."
 
 msgid "A step can start only when the steps it depends on are done or canceled."
-msgstr ""
+msgstr "Ein Schritt kann erst starten, wenn die Schritte, von denen er abhängt, erledigt oder storniert sind."
 
 msgid "A step needs a name."
 msgstr "Ein Schritt benötigt einen Namen."
@@ -3210,7 +3210,7 @@ msgid "Add & Issue"
 msgstr "Hinzufügen & Ausgeben"
 
 msgid "Add <0>pause reasons</0> for this to take effect"
-msgstr ""
+msgstr "Fügen Sie <0>Unterbrechungsgründe</0> hinzu, damit dies wirksam wird"
 
 msgid "Add a charge number to start logging time."
 msgstr "Fügen Sie eine Kostenträgernummer hinzu, um mit der Zeiterfassung zu beginnen."
@@ -4496,7 +4496,7 @@ msgid "Any of these Admins can approve it: {names}."
 msgstr "Einer dieser Admins kann es genehmigen: {names}."
 
 msgid "Any order"
-msgstr ""
+msgstr "Beliebige Reihenfolge"
 
 msgid "Any promised date saves without a warning."
 msgstr "Jedes zugesagte Datum wird ohne Warnung gespeichert."
@@ -5058,7 +5058,7 @@ msgstr "Sind Sie sicher, dass Sie den Partner löschen möchten: {name}? Dies ka
 
 #. placeholder {0}: pauseReason.name
 msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "Möchten Sie den Unterbrechungsgrund {0} wirklich löschen? Dies kann nicht rückgängig gemacht werden."
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6609,7 +6609,7 @@ msgid "Business moments"
 msgstr "Geschäftsereignisse"
 
 msgid "Busy"
-msgstr ""
+msgstr "Belegt"
 
 msgid "Buy"
 msgstr "Kaufen"
@@ -9679,7 +9679,7 @@ msgid "Created part"
 msgstr "Teil erstellt"
 
 msgid "Created pause reason"
-msgstr ""
+msgstr "Unterbrechungsgrund erstellt"
 
 msgid "Created payment term"
 msgstr "Zahlungsbedingung erstellt"
@@ -14717,7 +14717,7 @@ msgid "Four-eyes enforcement enabled"
 msgstr "Vier-Augen-Prinzip aktiviert"
 
 msgid "Free"
-msgstr ""
+msgstr "Frei"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Freier Bestand bis {promised}: nur {free}."
@@ -18465,7 +18465,7 @@ msgid "Machine Rate (Hourly)"
 msgstr "Maschinenrate (stündlich)"
 
 msgid "Machine sensor"
-msgstr ""
+msgstr "Maschinensensor"
 
 msgid "machine state changes"
 msgstr "Maschinenzustandsänderungen"
@@ -22207,7 +22207,7 @@ msgid "One item of a project's tree, typed System, Requirement, Function, Task, 
 msgstr "Ein Element einer Projektstruktur, typisiert als System, Anforderung, Funktion, Aufgabe, Testfall oder Parameter, mit einer lesbaren ID wie ST-12: der Projektidentifikator und eine Sequenznummer."
 
 msgid "One job at a time"
-msgstr ""
+msgstr "Ein Fertigungsauftrag nach dem anderen"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Eine Position pro CLIN. Zeit & Material und Cost Plus Positionen werden von den Projektkosten abgerechnet; eine Festpreis-Position wird zu ihrem Preis abgerechnet. Klicken Sie auf eine Zelle, um sie zu ändern."
@@ -22791,19 +22791,19 @@ msgid "Operators"
 msgstr "Werker"
 
 msgid "Operators can open and start any job on the schedule."
-msgstr ""
+msgstr "Werker können jeden Fertigungsauftrag im Terminplan öffnen und starten."
 
 msgid "Operators can start any step."
-msgstr ""
+msgstr "Werker können jeden Schritt starten."
 
 msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
-msgstr ""
+msgstr "Werker können nur den nächsten Fertigungsauftrag ihres Arbeitsplatzes im Terminplan starten oder einen, den sie bereits gestartet haben. Andere Fertigungsaufträge bleiben zum Lesen geöffnet. Personen, die Prioritäten bearbeiten dürfen, können jeden Fertigungsauftrag auswählen."
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Werker können gemeinsame Arbeitsplätze mit PIN-Authentifizierung verwenden."
 
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
-msgstr ""
+msgstr "Werker wählen einen Grund unter Produktion → Unterbrechungsgründe, wenn sie eine Zeiterfassung unterbrechen."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Werker müssen jedes Pflichtfoto aufnehmen, bevor sie den Schritt erfassen können."
@@ -23434,19 +23434,19 @@ msgid "Pause"
 msgstr "Unterbrechen"
 
 msgid "Pause Reason"
-msgstr ""
+msgstr "Unterbrechungsgrund"
 
 msgid "Pause Reasons"
-msgstr ""
+msgstr "Unterbrechungsgründe"
 
 msgid "Paused"
 msgstr "Pausiert"
 
 msgid "Pausing asks for a reason"
-msgstr ""
+msgstr "Unterbrechen fragt nach einem Grund"
 
 msgid "Pausing needs no reason"
-msgstr ""
+msgstr "Unterbrechen erfordert keinen Grund"
 
 msgid "Pay"
 msgstr "Zahlen"
@@ -26154,7 +26154,7 @@ msgid "Refund to Customer"
 msgstr "Gutschrift an den Kunden"
 
 msgid "Refuse a Machine start while another job's machine time runs here."
-msgstr ""
+msgstr "Maschinenstart verweigern, solange an diesem Arbeitsplatz die Maschinenzeit eines anderen Fertigungsauftrags läuft."
 
 msgid "Regenerate"
 msgstr "Neu generieren"
@@ -26927,7 +26927,7 @@ msgid "Require a Customer Contact and Location"
 msgstr "Kundenkontakt und Standort erforderlich"
 
 msgid "Require a pause reason"
-msgstr ""
+msgstr "Unterbrechungsgrund verlangen"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "Zugesagten Termin zum Abschließen von Bestellungen verlangen"
@@ -30493,10 +30493,10 @@ msgid "Starting a picking list prints one traveler per unit. The first operation
 msgstr "Beim Starten einer Kommissionierliste wird eine Laufkarte pro Einheit gedruckt. Der erste Arbeitsgang druckt kein Etikett."
 
 msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
-msgstr ""
+msgstr "Wenn ein Werker einen Schritt startet, bevor die Schritte, von denen er abhängt, erledigt sind, bittet das System ihn um Bestätigung."
 
 msgid "Starting out of order asks for a confirmation"
-msgstr ""
+msgstr "Start außer der Reihe fragt nach einer Bestätigung"
 
 msgid "Starting…"
 msgstr "Wird gestartet…"
@@ -30594,7 +30594,7 @@ msgid "Step Name"
 msgstr "Schrittname"
 
 msgid "Step order"
-msgstr ""
+msgstr "Schrittreihenfolge"
 
 msgid "Step Records"
 msgstr "Schrittdatensätze"
@@ -30624,10 +30624,10 @@ msgid "Steps built on their own, then fitted as one piece: in the step that uses
 msgstr "Schritte werden eigenständig erstellt und dann als ein Stück zusammengesetzt: im Schritt, der sie verwendet, oder – wenn nichts sie verwendet – direkt nach ihren eigenen Schritten."
 
 msgid "Steps can start in any order"
-msgstr ""
+msgstr "Schritte können in beliebiger Reihenfolge starten"
 
 msgid "Steps must start in order"
-msgstr ""
+msgstr "Schritte müssen in der Reihenfolge starten"
 
 msgid "Still dark out on the floor."
 msgstr "Es ist noch dunkel auf der Werkstatt."
@@ -36591,7 +36591,7 @@ msgid "What happens when a journal is dated in a locked period."
 msgstr "Was passiert, wenn ein Buchungssatz in einem gesperrten Zeitraum datiert ist."
 
 msgid "What happens when an operator starts a step before the steps it depends on are done."
-msgstr ""
+msgstr "Was passiert, wenn ein Werker einen Schritt startet, bevor die Schritte, von denen er abhängt, erledigt sind."
 
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "Was tatsächlich je Teil für diesen Werkstoff zum Linienlager kommissioniert wurde. Eine Kommissionierung kann ein anderes Teil bringen, als der Materialname angibt (eine Aufteilung durch „Zuerst verbrauchen“, ein Ausweichplan durch „Neue bevorzugen“) — hier sehen Sie, welche Teile sich an der Maschine befinden."
@@ -37266,10 +37266,10 @@ msgid "Work Site"
 msgstr "Arbeitsstätte"
 
 msgid "Workers may pick any job"
-msgstr ""
+msgstr "Werker dürfen jeden Fertigungsauftrag auswählen"
 
 msgid "Workers must take the next job"
-msgstr ""
+msgstr "Werker müssen den nächsten Fertigungsauftrag übernehmen"
 
 msgid "Workflow"
 msgstr "Workflow"

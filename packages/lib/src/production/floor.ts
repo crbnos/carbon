@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Whether an operation may start here and now: the floor rule (its job or
-// batch is released), the work center it runs on, and a maintenance block on
-// that work center. The timer Start, the kanban Start and the MES screens
+// batch is released), the work center it runs on, a maintenance block on
+// that work center, and who holds a one-job work center. The timer Start, the kanban Start and the MES screens
 // share them, so a screen offers Start only where the server allows it.
 
 import type { Database } from "@carbon/database";

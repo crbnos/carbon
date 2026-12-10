@@ -22,10 +22,10 @@ cd packages/lib && pnpm exec vitest list
 
 - Dispatching a job: `trigger` in `src/trigger.ts`; the payload of every event: `Events` in `src/events.ts`.
 - Timer Start and End: `startOperationTimer`, `endOperationTimer` in `src/production/timer.ts`; what the floor allows: `floorRule` in `src/production/floor.ts`.
-- The Start gates (ability, maintenance, step order, next job, machine time, pause reason): `loadStartGates` in `src/production/start-gates.ts`, read once for the operation screens, `startOperationTimer` and the kanban Start. Each rule is one `*For` decider: `nextJobBlockFor` (`next-job.ts`), `stepOrderShortfallFor` (`step-order.ts`), `machineOccupantFor` (`floor.ts`).
+- The Start gates (ability, maintenance, step order, next job, machine time, pause reason): `loadStartGates` in `src/production/start-gates.ts`, read once for the operation screens, `startOperationTimer` and the kanban Start. Each rule is one `*For` decider: `nextJobBlockFor` (`next-job.ts`), `stepOrderShortfallFor` (`step-order.ts`), `machineOccupantFor` (`floor.ts`), `pauseReasonRequiredFor` (`start-gates.ts`). Unread settings turn the gates off. Under the press lock, `blockingOccupant` (`occupancy.ts`) decides one job at a time.
 - Which job an operator may take next: `nextUpByWorkCenter` in `src/production/next-job.ts`.
 - Who holds a work center's machine time: `src/production/occupancy.ts`; the one-job guard is `startMachineProductionEvent` (`src/production/event-writes.ts`).
-- Tracked materials before output, for the MES and the ERP's `completeOperation`: `unissuedTrackedMaterials` in `src/production/required-scans.ts`. Its tests are `apps/mes/app/utils/trackedMaterials.test.ts`.
+- Tracked materials before output, for the MES and the ERP's `completeOperation`: the read is `getRequiredScanShortfall` in `src/production/required-scans-read.ts`, the rule `unissuedTrackedMaterials` in `src/production/required-scans.ts`.
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).

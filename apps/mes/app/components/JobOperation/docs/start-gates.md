@@ -19,6 +19,8 @@ cd tests && pnpm exec vitest list integration/mes/shop-floor-gates integration/m
 
 - What disables a Start: the loaders' `gates`, `startBlocked`, `autoStartAllowed` (`utils/startGates.ts`). The step order confirm and pause reason dialog: `useTimerGate`.
 
+- How a screen's gates refresh: they are loader state, reloaded by `startGateRealtime` (`apps/mes/app/utils/handle.ts`), which every operation route lists. A gate that something else can lift needs an entry there.
+
 ## Domain terms
 
 - Step order — `companySettings.stepOrderPolicy` (Off, Warn, Block). Block disables and refuses Start (`stepOrderShortfallFor`); Warn asks in `StepOrderConfirm` and resubmits with `allowOutOfOrder`. An operation with time is never gated; a Canceled step counts as finished.
