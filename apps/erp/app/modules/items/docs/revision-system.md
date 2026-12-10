@@ -24,7 +24,7 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 
 - A new revision: `createRevision` (`items.service.ts`), called by `revisions.new.tsx`, `updateMaterial` (sizes) and `createChangeNoticeDraftMethod` (an inactive Revision draft).
 - What a revision inherits: `copyItemPlanningAndPurchasing`.
-- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` (`shared.service.ts`).
+- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` (`shared.service.ts`). In the same transaction `snapshotMakeMethod` writes the version's `methodVersionSnapshot` (`docs/method-commits.md`).
 - The display id: `getReadableIdWithRevision` (`packages/utils/src/items.ts`).
 - May a row of a released revision change: `checkRevisionLock`.
 
@@ -35,7 +35,7 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 - Type row — `part`, `material`, `tool`, `consumable`, `service`. Its `id` is the item's `readableId`, so one type row serves every revision. Join on `readableId` and `companyId`.
 - Shown revision — no flag marks it. A list view row is one type row; it shows the latest item by: active first, a named revision over the initial one, newest `createdAt`, then `id`. A detail page routes by item id.
 - Make method version — `makeMethod.version` with status Draft, Active or Archived. Each revision has its own make method. `activeMakeMethods` picks Active first, then the highest version, never Archived. No index enforces one Active version; the activation lock does.
-- Version on a job or quote — `jobMakeMethod.version` and `quoteMakeMethod.version` copy the method version at creation.
+- Version on a job or quote — `jobMakeMethod.version` and `quoteMakeMethod.version` copy the method version at creation, and `sourceSnapshotId` names its snapshot. An upgrade moves both (`docs/method-commits.md`).
 
 ## Never
 

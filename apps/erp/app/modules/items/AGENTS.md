@@ -33,7 +33,8 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - A new method version: `createMakeMethodVersion` (`items.service.ts`).
 - May this bill of materials or process row change: `checkRevisionLock` (`items.service.ts`).
 - Change notice stages and release: `setChangeNoticeStatus` (`items.server.ts`), then `applyChangeNotice` (`items.service.ts`).
-- What a change notice changes: `diffMethod` (`items.service.ts`).
+- What a change notice changes: `diffMethod` (`items.utils.ts`).
+- A change to any method row: `commitMethodChange` (`items.service.ts`); see `docs/method-commits.md`.
 
 ## Domain terms
 
@@ -56,6 +57,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Write `changeOrder.status` or activate a notice's Draft yourself. Use `setChangeNoticeStatus`.
 - Insert a `changeOrderAffectedItem` row yourself. Use `addChangeNoticeAffectedItem`: it makes the Draft the release needs.
 - Write `itemTrackingType` past the database's check (`sync_item_tracking_type_change`).
+- Write a method table outside the commit engine (`method-writes-through-commit`).
 - Read `methodOperation` or `methodMaterial` by `makeMethodId` without `methodCorrectionId IS NULL`: correction rows share those tables and their Op Nos.
 
 ## How it connects
@@ -78,6 +80,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Materials: `apps/erp/app/modules/items/docs/material-tables.md`
 - Method line sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
 - Revisions and method versions: `apps/erp/app/modules/items/docs/revision-system.md`
+- Method commits, history and job upgrades: `apps/erp/app/modules/items/docs/method-commits.md`
 - Supersession: `apps/erp/app/modules/items/docs/supersession-system.md`
 - Onshape sync: `packages/ee/src/onshape/AGENTS.md`
 - Change notices: `.ai/specs/2026-07-19-change-order-new-part-and-consolidation.md`, `.ai/specs/2026-10-08-change-notice-history-download-and-approvals.md`
@@ -85,6 +88,7 @@ pnpm exec turbo run typecheck --filter=erp
 ## Feature guides
 
 - `apps/erp/app/modules/items/docs/material-tables.md`: Material Tables
+- `apps/erp/app/modules/items/docs/method-commits.md`: Method Commits
 - `apps/erp/app/modules/items/docs/method-material-sourcing.md`: Method Material Sourcing
 - `apps/erp/app/modules/items/docs/revision-system.md`: Revision System
 - `apps/erp/app/modules/items/docs/supersession-system.md`: Item Supersession

@@ -65,7 +65,7 @@ sequenceDiagram
 
 ### 2. The commit engine (one write path)
 
-Every write to a method row goes through the commit engine: `commitMethodChange`, a mediator in `items.service.ts`, and its pure helpers. This applies to the editor, every MCP and API operation, Onshape sync, change notice drafts, the assembly instruction sync, get-method copies and job upgrades. A single-row API call becomes a one-change commit with a generated message, such as "API: updated step 'Inspect bore'".
+Every write to a method row goes through the commit engine: `commitMethodChange`, a mediator in `items.service.ts`, and its pure helpers. This applies to the editor, every MCP and API operation, Onshape sync, change notice drafts, the assembly instruction sync, get-method copies and job upgrades. A single-row API call becomes a one-change commit with a generated message, such as "API: updated step 'Inspect bore'". A bulk writer (a copy, a sync, an import, a change notice draft) keeps its own SQL. It calls `stampMethodRevision` in the same transaction, so the revision still moves.
 
 The commit engine runs one transaction at READ COMMITTED:
 
@@ -237,11 +237,11 @@ The page reads one document per root: `GET …/document` returns the tree, the r
 
 | Table | Column | Notes |
 |---|---|---|
-| `methodOperation`, `methodOperationStep`, `methodOperationStepSlide`, `methodOperationParameter`, `methodOperationTool`, `methodMaterial`, and the 6 `quote*` and 6 `job*` copies | `lineageId TEXT NOT NULL` | A new row gets `lineageId = id`. A copy keeps the source's `lineageId`. Unique `("makeMethodId", "lineageId")` on operation and material tables. The commit enforces uniqueness for child rows. |
+| `methodOperation`, `methodOperationStep`, `methodOperationStepSlide`, `methodOperationParameter`, `methodOperationTool`, `methodMaterial`, and the 6 `quote*` and 6 `job*` copies | `lineageId TEXT NOT NULL` | A new row gets an opaque id, `id('lin')`. A copy keeps the source's `lineageId`. Unique `("makeMethodId", "lineageId")` on operation and material tables. The commit enforces uniqueness for child rows. |
 | `makeMethod`, `quoteMakeMethod`, `jobMakeMethod` | `revision INTEGER NOT NULL DEFAULT 0` | Only the root row of a quote or job uses it. |
 | `quoteMakeMethod`, `jobMakeMethod` | `sourceSnapshotId TEXT NULL` | Root only. FK to `methodVersionSnapshot`. |
 
-Backfill: add each `lineageId` column as nullable. Release the code that writes it. Backfill `lineageId = id` in batches of 10,000. Then add `CHECK ("lineageId" IS NOT NULL) NOT VALID`, and `VALIDATE` it. Jobs and quotes that exist before this change get no `sourceSnapshotId`, so they cannot upgrade.
+Backfill: add each `lineageId` column as nullable. Release the code that writes it. Backfill each row with a new `id('lin')`. Then add `CHECK ("lineageId" IS NOT NULL) NOT VALID`, and `VALIDATE` it. Jobs and quotes that exist before this change get no `sourceSnapshotId`, so they cannot upgrade.
 
 ### New tables
 
@@ -452,3 +452,9 @@ Both are rows in Design Decisions.
 ## Changelog
 
 - 2026-12-09: Created
+- 2026-12-10: Updated to match the implementation.
+  - A lineage id is an opaque `id('lin')`, not the row id. A backup restore then needs no id map.
+  - Bulk writers keep their SQL and call `stampMethodRevision`.
+  - A part that requires configuration keeps the old editor until the new editor has configuration rules.
+  - The rollout is a dialog on the Active version. `upgradeJobMethods` queues up to 100 jobs in one request.
+  - The feature guide is `apps/erp/app/modules/items/docs/method-commits.md`.

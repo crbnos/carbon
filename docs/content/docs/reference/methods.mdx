@@ -52,6 +52,36 @@ is frozen so jobs already running against it don't shift mid-build.
 
 With [strict backflush](/docs/reference/strict-backflush) on, a version cannot be made Active until each material pulled from stock has a **Pull From** storage unit.
 
+## Editing a method
+
+The method editor shows the whole method as one outline: each operation with its steps, tools, parameters and parts. Click a row to open its fields. Edits are not saved to the method as you type. They collect as unsaved changes, marked **Added**, **Changed**, **Moved** or **Deleted** on each row, until you press **"Review & Save"**.
+
+<Screenshot label="Method editor outline on a Draft part version, with one changed step and the Review & Save button" ratio="wide" />
+
+- **Your changes are private until you save.** Carbon keeps them in a draft that only you can see, so closing the browser loses nothing. The header shows **"Draft saved"** once it is stored. **"Discard Changes"** in the **⋯** menu drops the draft.
+- **One save is one entry in History.** **"Review & Save"** shows every change against the saved method and asks what changed and why. **"History"** in the **⋯** menu lists each save, newest first, with who saved it and the fields it changed.
+- **A step moves with what it uses.** Drag a step to another operation, or use **"Move to Operation"**. Its tools and the parts linked to it go with it. A part linked to steps on two operations cannot be split this way, and the review says so.
+- **"Where Used"** shows each part and tool against the operations that use it.
+
+<Callout type="warn" title="Someone else saved while you edited">
+Each save is checked against the method you started from. If another person saved first, the review lists their saves. Any field you both changed asks you to **"Keep Mine"** or **"Take Theirs"** before you can save. Nothing is overwritten without you choosing.
+</Callout>
+
+A job's method is edited the same way. Work already recorded on the floor is protected: an operation with production, a step with records, or a part with issued quantity cannot be deleted.
+
+A part that requires configuration still uses the separate bill of process and bill of material cards, where its configuration rules live.
+
+## Rolling a version out to jobs
+
+Making a new version Active does not change jobs already made from an older one. To bring them up to date, open the version menu, point at the Active version, and choose **"Roll Out to Jobs"**. Carbon lists the item's open jobs made from an older version, with what an upgrade would change on each:
+
+- **"Ready"**: nothing has been recorded on the job's method yet.
+- **"Ready, work recorded"**: the upgrade does not touch the recorded work.
+- **"Needs review"**: the job and the version changed the same thing, or the version removes work already recorded. Open the conflicts on the row to see which.
+- **"No upgrade base"**: the job was not made from a released version, so there is nothing to compare it with.
+
+Choose the jobs and press **"Upgrade Selected"**. An upgrade keeps the changes made on the job itself and every row the job shares with the version. With **"Keep the job's side of a conflict"** on, a job that needs review is upgraded except where it conflicts. Upgrades run in the background: press **"Refresh"** to see each job's new state.
+
 ## Related
 
 <Cards>
