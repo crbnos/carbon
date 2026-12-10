@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { formatWait } from "./WaitTime";
+import { formatWait } from "./formatWait";
 
 const since = "2026-12-10T08:00:00.000Z";
 const at = (iso: string) => Date.parse(iso);

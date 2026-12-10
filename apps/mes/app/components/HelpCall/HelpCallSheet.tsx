@@ -25,7 +25,7 @@ import type { loader as reasonsLoader } from "#/routes/api+/help-call.reasons";
 import type { action as cancelAction } from "#/routes/x+/help-call.$helpCallId.cancel";
 import type { action as newAction } from "#/routes/x+/help-call.new";
 import { path } from "#/utils/path";
-import { formatWait } from "./WaitTime";
+import { formatWait } from "./formatWait";
 
 type HelpCallReasonAction = Database["public"]["Enums"]["helpCallReasonAction"];
 
