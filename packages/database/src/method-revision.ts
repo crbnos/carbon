@@ -66,6 +66,8 @@ export async function insertMethodRevision(
       toSnapshotId: string;
       exceptions: string[];
     };
+    /** A revision an approver merged from a change request. */
+    approval?: { changeRequestId: string; approvedBy: string };
   }
 ) {
   await tx
@@ -82,7 +84,9 @@ export async function insertMethodRevision(
       createdBy: row.userId,
       fromSnapshotId: row.upgrade?.fromSnapshotId ?? null,
       toSnapshotId: row.upgrade?.toSnapshotId ?? null,
-      exceptions: row.upgrade ? JSON.stringify(row.upgrade.exceptions) : null
+      exceptions: row.upgrade ? JSON.stringify(row.upgrade.exceptions) : null,
+      changeRequestId: row.approval?.changeRequestId ?? null,
+      approvedBy: row.approval?.approvedBy ?? null
     })
     .execute();
 }
