@@ -49,6 +49,11 @@ function rowsClient(tables: Record<string, Row[]>) {
         rows = rows.filter((row) => row[column] !== value);
         return query;
       };
+      // Paged reads (`fetchAllByIds`) ask for one page at a time.
+      query.range = (from: number, to: number) => {
+        rows = rows.slice(from, to + 1);
+        return query;
+      };
       for (const op of ["insert", "update"]) {
         query[op] = (values: Row) => {
           writes.push({ table, op, values });

@@ -21,11 +21,12 @@ import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { type Company, seed, USER, unwrap } from "./company";
 import { handlesOf } from "./handles";
 
-/** Puts `quantity` parts on hand at `locationId` with a positive adjustment. */
+/** Puts `quantity` parts on hand at `locationId`, in `storageUnitId` when given, with a positive adjustment. */
 export async function stockPart(
   f: Company,
   quantity: number,
-  locationId: string = f.locationId
+  locationId: string = f.locationId,
+  storageUnitId?: string
 ) {
   unwrap(
     await invokePosting(
@@ -35,6 +36,7 @@ export async function stockPart(
         adjustmentType: "Positive Adjmt.",
         itemId: f.partId,
         locationId,
+        storageUnitId,
         quantity
       },
       postInventoryAdjustment

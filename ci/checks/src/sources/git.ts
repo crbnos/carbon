@@ -63,3 +63,17 @@ export function diffBase(
     }
   }
 }
+
+/**
+ * The commits the staged commit will have as parents: HEAD, and during a
+ * merge the merged tip too. A file is new to the commit only when it is new
+ * against each of them; what the merged branch brought in is its own change.
+ */
+export function stagedParents(root: string): string[] {
+  try {
+    git(root, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]);
+    return ["HEAD", "MERGE_HEAD"];
+  } catch {
+    return ["HEAD"];
+  }
+}

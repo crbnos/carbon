@@ -1056,13 +1056,13 @@ msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind tar
 msgstr "{daysBehindTarget, plural, one {Atraso objetivo de # día} other {Atraso objetivo de # días}}"
 
 msgid "{daysElsewhere}d in other departments"
-msgstr ""
+msgstr "{daysElsewhere} d en otros departamentos"
 
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# día} other {# días}} hasta {due}"
 
 msgid "{daysOff}d off"
-msgstr ""
+msgstr "{daysOff} d libres"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} publica esto en tu libro mayor, por lo que Carbon no lo envía. Tu opción guardada se mantiene en caso de que eso cambie."
@@ -1114,7 +1114,7 @@ msgid "{foundHere} found here"
 msgstr "{foundHere} encontrado aquí"
 
 msgid "{freeHours}h free"
-msgstr ""
+msgstr "{freeHours} h libres"
 
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {# requisición ya fue gestionada} other {# requisiciones ya fueron gestionadas}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr ""
+msgstr "{headcount, plural, one {# persona} other {# personas}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Y # registro más.} other {Y # registros más.}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} trayectoria"
 
 msgid "{name} removed for the week"
-msgstr ""
+msgstr "{name} quitado de la semana"
 
 msgid "{name} replaced"
 msgstr "{name} reemplazado"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} ¡regresa!"
 
 msgid "{name} unassigned"
-msgstr ""
+msgstr "{name} desasignado"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,10 +1365,10 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {período} other {períodos}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr ""
+msgstr "{personDays, plural, one {# persona-día} other {# personas-día}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr ""
+msgstr "{placedMatches, plural, one {# persona coincidente colocada, resaltada} other {# personas coincidentes colocadas, resaltadas}}"
 
 msgid "{position} of {total}"
 msgstr "{position} de {total}"
@@ -1447,10 +1447,10 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# fila omitida} other {# filas omitidas}}"
 
 msgid "{staffed}h staffed"
-msgstr ""
+msgstr "{staffed} h con personal"
 
 msgid "{staffedHours}h staffed"
-msgstr ""
+msgstr "{staffedHours} h con personal"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} cambió desde que se cargó la página"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "Una ejecución comienza cuando se bloquea un período, o con ejecutar período. Cada ejecución calcula las tasas reales, carga los proyectos y factura la carga en líneas de costo más."
 
 msgid "A running timer runs until the operator stops it."
-msgstr ""
+msgstr "Un temporizador en marcha sigue activo hasta que el operario lo detenga."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Un documento de ventas que factura a un cliente por artículos de Servicio bajo un acuerdo: tarifas únicas y cargos recurrentes, facturados en un programa planificado desde su confirmación hasta que termine o se cancele."
@@ -3836,19 +3836,19 @@ msgid "After (calculation method)"
 msgstr "Después (método de cálculo)"
 
 msgid "After 1 hour"
-msgstr ""
+msgstr "Después de 1 hora"
 
 msgid "After 10 minutes"
-msgstr ""
+msgstr "Tras 10 minutos"
 
 msgid "After 15 minutes"
-msgstr ""
+msgstr "Tras 15 minutos"
 
 msgid "After 30 minutes"
-msgstr ""
+msgstr "Tras 30 minutos"
 
 msgid "After 5 minutes"
-msgstr ""
+msgstr "Tras 5 minutos"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Cuando Calidad libere una unidad, vuelva a abrir la orden de producción para recibirla."
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Pida a un administrador con permiso {0} que agregue el primer {1}."
 
 msgid "Ask whether the operator is still working after"
-msgstr ""
+msgstr "Preguntar si el operario sigue trabajando tras"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Pregunta a depreciación qué nueva ejecución para este período depreciaría ahora, y verifica ejecuciones en Borrador que terminan en el período. Crea la ejecución y contabilízala para que el período tenga su gasto de depreciación y depreciación acumulada. Omite con una razón si la depreciación no aplica este período."
@@ -5473,13 +5473,13 @@ msgid "Assets, liabilities and equity as of a date"
 msgstr "Activos, pasivos y patrimonio a una fecha"
 
 msgid "Assign"
-msgstr ""
+msgstr "Asignar"
 
 msgid "Assign {employee} to…"
-msgstr ""
+msgstr "Asignar a {employee} a…"
 
 msgid "Assign {name}'s week to…"
-msgstr ""
+msgstr "Asignar la semana de {name} a…"
 
 msgid "Assign a Batch"
 msgstr "Asignar un lote de producción"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "Asignar lote de producción"
 
 msgid "Assign for the week"
-msgstr ""
+msgstr "Asignar para la semana"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Asigne el Tiempo de máquina que ninguna Operación cargada reclamó a la Orden de trabajo correcta, o descarte."
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "A {billRate} por hora (la tarifa de facturación de la orden de trabajo)"
 
 msgid "at {elsewhereStationNames}"
-msgstr ""
+msgstr "en {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "En {locationName}"
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "Disponible después de {0}"
 
 msgid "Available all week"
-msgstr ""
+msgstr "Disponible toda la semana"
 
 msgid "Available hours"
 msgstr "Horas disponibles"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "Depreciación de Libro"
 
 msgid "Booked in other departments"
-msgstr ""
+msgstr "Reservado en otros departamentos"
 
 msgid "Books lock date (manual)"
 msgstr "Fecha de bloqueo de libros (manual)"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "Días después de la entrada"
 
 msgid "Days at this station this week"
-msgstr ""
+msgstr "Días en esta estación esta semana"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Días antes de la fecha de notificación o finalización del arrendamiento en que se recuerda al propietario."
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "Días libres"
 
 msgid "Days off this week"
-msgstr ""
+msgstr "Días libres esta semana"
 
 msgid "Days Past Due"
 msgstr "Días de retraso"
@@ -12412,10 +12412,10 @@ msgid "Edit Holiday"
 msgstr "Editar Festivo"
 
 msgid "Edit hours or split the day…"
-msgstr ""
+msgstr "Editar horas o dividir el día…"
 
 msgid "Edit hours…"
-msgstr ""
+msgstr "Editar horas…"
 
 msgid "Edit Inspection Plan"
 msgstr "Editar plan de inspección"
@@ -13445,7 +13445,7 @@ msgid "Every user that matches the list's filters. Users this action does not ap
 msgstr "Todos los usuarios que coinciden con los filtros de la lista. A los usuarios a los que esta acción no aplica se les marcará como omitidos."
 
 msgid "Everyone is assigned"
-msgstr ""
+msgstr "Todos están asignados"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Todos deben configurar una aplicación autenticadora antes de abrir esta empresa."
@@ -15861,16 +15861,16 @@ msgid "Idle"
 msgstr "Parado"
 
 msgid "Idle check disabled"
-msgstr ""
+msgstr "Control de inactividad desactivado"
 
 msgid "Idle check enabled"
-msgstr ""
+msgstr "Control de inactividad activado"
 
 msgid "Idle timers are stopped"
-msgstr ""
+msgstr "Los cronómetros de inactividad están detenidos"
 
 msgid "Idle timers keep running"
-msgstr ""
+msgstr "Los temporizadores de inactividad siguen en marcha"
 
 msgid "IdP Metadata URL"
 msgstr "URL de metadatos de IdP"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "Mover {accountName}"
 
 msgid "Move {employee} to…"
-msgstr ""
+msgstr "Mover a {employee} a…"
 
 msgid "Move {itemName} down"
 msgstr "Mover {itemName} hacia abajo"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "Mover {itemName} hacia arriba en {listLabel}"
 
 msgid "Move {name}'s week to…"
-msgstr ""
+msgstr "Mover la semana de {name} a…"
 
 msgid "Move back to Planned"
 msgstr "Volver a planificada"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "Mover arriba"
 
 msgid "Move week to…"
-msgstr ""
+msgstr "Mover semana a…"
 
 msgid "Moved"
 msgstr "Movido"
@@ -19574,10 +19574,10 @@ msgid "Moved {0} to {1} bucket"
 msgstr "Movido {0} al bucket {1}"
 
 msgid "Moved {employee} to {station}"
-msgstr ""
+msgstr "Se movió a {employee} a {station}"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr ""
+msgstr "Semana de {employee} movida a {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} movido a la posición {newPosition}"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "Necesario cuando la fecha es anterior a la ventana de entrada"
 
 msgid "Needs {abilities}"
-msgstr ""
+msgstr "Requiere {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Requiere un plan Business o Partner."
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "No se proporcionaron notas."
 
 msgid "No one to assign matches"
-msgstr ""
+msgstr "Ninguna persona coincide para asignar"
 
 msgid "No open change requests"
 msgstr "Sin solicitudes de cambio abiertas"
@@ -21574,13 +21574,13 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nadie está calificado. Agrega a alguien a la habilidad del proceso."
 
 msgid "Nobody staffed"
-msgstr ""
+msgstr "Sin personal asignado"
 
 msgid "Nobody this week"
-msgstr ""
+msgstr "Nadie esta semana"
 
 msgid "Nobody yet"
-msgstr ""
+msgstr "Nadie todavía"
 
 msgid "Nobody yet."
 msgstr "Nadie todavía."
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "No contabilizado"
 
 msgid "Not qualified"
-msgstr ""
+msgstr "No cualificado"
 
 msgid "Not Qualified"
 msgstr "No Calificado"
@@ -23306,10 +23306,10 @@ msgid "Partially Returned"
 msgstr "Parcialmente Devuelto"
 
 msgid "Partly assigned"
-msgstr ""
+msgstr "Parcialmente asignado"
 
 msgid "Partly booked in other departments"
-msgstr ""
+msgstr "Parcialmente reservado en otros departamentos"
 
 msgid "Partly Recognized"
 msgstr "Parcialmente reconocido"
@@ -24328,6 +24328,9 @@ msgstr "Presiona ? en cualquier página para abrir esta lista. Los atajos se ign
 
 msgid "Press '/' for commands"
 msgstr "Presione «/» para comandos"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Pulse '/' para comandos o {mentionChar} para mencionar una pieza"
 
 msgid "Prev"
 msgstr "Anterior"
@@ -26423,7 +26426,7 @@ msgid "Remove Filters"
 msgstr "Quitar filtros"
 
 msgid "Remove for the week"
-msgstr ""
+msgstr "Quitar de la semana"
 
 msgid "Remove from batch"
 msgstr "Eliminar del lote"
@@ -28508,7 +28511,7 @@ msgid "Search parts..."
 msgstr "Buscar piezas..."
 
 msgid "Search people or skills"
-msgstr ""
+msgstr "Buscar personal o habilidades"
 
 msgid "Search processes..."
 msgstr "Buscar procesos..."
@@ -29727,7 +29730,7 @@ msgid "short {0}"
 msgstr "faltan {0}"
 
 msgid "Short {shortBy}h"
-msgstr ""
+msgstr "Faltan {shortBy} h"
 
 msgid "Short Description"
 msgstr "Descripción Corta"
@@ -29766,7 +29769,7 @@ msgid "Show {count} results"
 msgstr "Mostrar {count} resultados"
 
 msgid "Show {hidden} more"
-msgstr ""
+msgstr "Mostrar {hidden} más"
 
 msgid "Show {label}"
 msgstr "Mostrar {label}"
@@ -29821,7 +29824,7 @@ msgid "Show Durations"
 msgstr "Mostrar duraciones"
 
 msgid "Show fewer"
-msgstr ""
+msgstr "Mostrar menos"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Mostrar IDs de artículos en las líneas del explorador de BOM"
@@ -30131,7 +30134,7 @@ msgid "Some balances have no Carbon account"
 msgstr "Algunos saldos no tienen ninguna cuenta de Carbon"
 
 msgid "Some days off"
-msgstr ""
+msgstr "Algunos días libres"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Algunas entradas tienen otra unidad y se dejan fuera"
@@ -30459,7 +30462,7 @@ msgid "Station"
 msgstr "Estación"
 
 msgid "Stations"
-msgstr ""
+msgstr "Estaciones"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34328,7 +34331,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "A {sentTo} en {sentDate}"
 
 msgid "To assign"
-msgstr ""
+msgstr "Por asignar"
 
 msgid "To date"
 msgstr "Hasta la fecha"
@@ -34999,7 +35002,7 @@ msgid "Unapproved Supplier"
 msgstr "Proveedor No Aprobado"
 
 msgid "Unassign"
-msgstr ""
+msgstr "Desasignar"
 
 msgid "Unassign rule"
 msgstr "Desasignar regla"
@@ -35068,7 +35071,7 @@ msgid "Undo"
 msgstr "Deshacer"
 
 msgid "Undone"
-msgstr ""
+msgstr "Sin hacer"
 
 msgid "Unfirm"
 msgstr "Quitar firmeza"
@@ -35190,8 +35193,8 @@ msgstr "Unidades reportadas como irrecuperables en una operación, con una razó
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Las unidades que fallaron una muestra siguen rechazadas. Todas las demás, incluidas las nunca muestreadas, están listas para ubicar."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Las unidades que este cliente posee se muestran aquí una vez registradas."
+msgid "Units this customer bought or rents show here."
+msgstr "Aquí se muestran las unidades que este cliente compró o alquila."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Las unidades con un problema abierto ahora quedan suspendidas"
@@ -36133,6 +36136,9 @@ msgstr "Ver Recepción"
 msgid "View Receivables"
 msgstr "Ver Cuentas por Cobrar"
 
+msgid "View Rental Agreement"
+msgstr "Ver contrato de alquiler"
+
 msgid "View replacement purchase order"
 msgstr "Ver orden de compra de reemplazo"
 
@@ -36755,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Cuándo comienza la renta, y si tiene fin."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr ""
+msgstr "Cuando la app de planta no se usa mientras corre el temporizador del operario, pregunta si sigue trabajando. Si no hay respuesta en un minuto, su preparación y tiempo de mano de obra se detienen en su última entrada. Si la app se cerró, el tiempo se detiene unos minutos después."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Cuándo el proveedor se comprometió a entregar; la planificación utiliza esta fecha para la proyección del stock de entrada."

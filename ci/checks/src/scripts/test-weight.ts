@@ -34,7 +34,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { diffBase, git, show } from "../sources/git";
+import { diffBase, git, show, stagedParents } from "../sources/git";
 import { repoRoot } from "../sources/migrations";
 import { parseTypescript } from "../sources/syntax";
 import {
@@ -197,14 +197,15 @@ function main() {
 
   // The test files the change adds to or edits, as they were and as they are.
   let changed: string[];
-  let before: (file: string) => string;
+  let before: (file: string) => string[];
   let after: (file: string) => string;
   if (args.staged) {
     const named = new Set(args.files.map((f) => relative(root, resolve(f))));
     changed = git(root, ["diff", "--cached", "--name-only", "--diff-filter=AM"])
       .split("\n")
       .filter((f) => UNIT_TEST.test(f) && (named.size === 0 || named.has(f)));
-    before = (f) => show(root, "HEAD", f) ?? "";
+    const parents = stagedParents(root);
+    before = (f) => parents.map((ref) => show(root, ref, f) ?? "");
     after = (f) => show(root, "", f) ?? "";
   } else {
     const from = diffBase(root, args.base, (message) =>
@@ -225,7 +226,7 @@ function main() {
     ])
       .split("\n")
       .filter((f) => UNIT_TEST.test(f));
-    before = (f) => show(root, from, f) ?? "";
+    before = (f) => [show(root, from, f) ?? ""];
     after = (f) => show(root, "HEAD", f) ?? "";
   }
 
@@ -256,7 +257,9 @@ function main() {
     const source = after(testFile);
     const added = new Set(
       newTestNames(
-        testsOf(testFile, before(testFile)).map((t) => t.name),
+        before(testFile).flatMap((text) =>
+          testsOf(testFile, text).map((t) => t.name)
+        ),
         testsOf(testFile, source).map((t) => t.name)
       )
     );

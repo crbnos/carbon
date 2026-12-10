@@ -13,6 +13,7 @@
 - Coverage — who bears the cost: Billable, Warranty or Contract, one per job. Warranty cost posts to the warranty expense account; the others post to Cost of Service (`coverageAccountRole`).
 - Labor rates — two company rates per hour. The cost rate is stored on a time entry when it first posts and never moves. The bill rate is copied onto the job when it is created.
 - Labor line — an estimate or invoice line with no item. Its quantity is hours. No Service item stands for labor.
+- Customer assets list — the `customerAssets` view: every customer asset (`assetType` Sale) plus each rental unit On Rent (Rental). A rented unit stays a company fixed asset; its row opens the rental agreement and takes no service job.
 - Service time — never enters timesheet submit, approval or DCAA.
 
 ## Never

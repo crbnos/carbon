@@ -6,7 +6,7 @@ import { Kysely, PostgresDialect } from "kysely";
 import type { PoolClient } from "pg";
 import type { KyselyDatabase } from "../client.ts";
 import { sequences } from "../seed-data.ts";
-import type { Ctx } from "./types.ts";
+import type { Ctx, ItemRef, WorkInstructionSpec } from "./types.ts";
 
 export type Row = Record<string, unknown>;
 
@@ -206,6 +206,45 @@ export function RICH(text: string): string {
   return JSON.stringify({
     type: "doc",
     content: [{ type: "paragraph", content: [{ type: "text", text }] }]
+  });
+}
+
+// A copy of `partLinkLabel` (`@carbon/utils/items`), which this package cannot
+// import: the number with its revision, then the name when it adds something.
+function partLinkLabel(ref: ItemRef): string {
+  const number =
+    ref.revision && ref.revision !== "0"
+      ? `${ref.readableId}.${ref.revision}`
+      : ref.readableId;
+  const name = ref.name?.trim();
+  return name && name !== number ? `${number} · ${ref.name}` : number;
+}
+
+/**
+ * A TipTap document whose `{ item }` pieces are part mentions, the node the
+ * editor's `@` writes.
+ */
+export function richWithMentions(
+  paragraphs: WorkInstructionSpec,
+  item: (readableId: string) => ItemRef
+): string {
+  return JSON.stringify({
+    type: "doc",
+    content: paragraphs.map((pieces) => ({
+      type: "paragraph",
+      content: pieces.map((piece) => {
+        if (typeof piece === "string") return { type: "text", text: piece };
+        const ref = item(piece.item);
+        return {
+          type: "mention",
+          attrs: {
+            id: ref.id,
+            label: partLinkLabel(ref),
+            mentionSuggestionChar: "@"
+          }
+        };
+      })
+    }))
   });
 }
 

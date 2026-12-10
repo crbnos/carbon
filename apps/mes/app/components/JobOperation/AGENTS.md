@@ -8,7 +8,7 @@
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
-- Only the requester or an inventory editor resolves a material request (`resolveMaterialRequest`).
+- Only an inventory editor delivers, closes or dismisses a material request (a dismissal needs a reason); its requester may only cancel their own open one, from Need material (`apps/mes/app/routes/x+/line-feed.$materialRequestId.resolve.tsx`, `line-feed.$materialRequestId.dismiss.tsx`, `material-request.$materialRequestId.cancel.tsx`). These routes are the only check: they close a request as the service role, because no API caller may update one (RLS refuses it, `tests/integration/sql/authz-fixes.test.sql`). The board keeps closed requests under its Resolved, Dismissed and Cancelled tabs (`material-requests.tsx`).
 
 ## Domain terms
 

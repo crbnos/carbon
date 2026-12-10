@@ -15,6 +15,7 @@ import {
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { AssemblyViewer } from "./AssemblyViewer";
+import { disposeObject } from "./dispose";
 import {
   type PmiBounds,
   type PmiDisplayUnit,
@@ -225,10 +226,13 @@ function useLoadedObject(
       return;
     }
     let cancelled = false;
+    let loaded: Object3D | null = null;
     setState({ scene: null, isLoading: true, error: null });
     loadObject().then(
       (scene) => {
-        if (!cancelled) setState({ scene, isLoading: false, error: null });
+        if (cancelled) return disposeObject(scene);
+        loaded = scene;
+        setState({ scene, isLoading: false, error: null });
       },
       (e: unknown) => {
         if (!cancelled) {
@@ -242,6 +246,7 @@ function useLoadedObject(
     );
     return () => {
       cancelled = true;
+      if (loaded) disposeObject(loaded);
     };
   }, [loadObject, reloadKey]);
 

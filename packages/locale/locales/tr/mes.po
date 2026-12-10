@@ -46,14 +46,14 @@ msgstr "\"{column}\" gereklidir."
 msgid "(Inactive)"
 msgstr "(Pasif)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {# göz daha göster} other {# göz daha göster}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
 msgstr "{0} · Set {1}"
-
-#. placeholder {0}: employeeIds.length
-msgid "{0} Active"
-msgstr "{0} Aktif"
 
 #. placeholder {0}: precise?.text
 msgid "{0} ago"
@@ -80,11 +80,6 @@ msgstr "{0} s"
 #. placeholder {0}: unplanned .map( (m) => (m.job as { jobId?: string | null } | null)?.jobId ) .filter(Boolean) .join(", ")
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0} Lot numarasına sahip değil. Bunu Carbon'da Partide veya İş emrinde ayarla, sonra Tamamla."
-
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "Set {1} içinde {0}"
 
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
@@ -158,6 +153,9 @@ msgstr "{0} hurda edildi"
 msgid "{0} Scrapped"
 msgstr "{0} Hurdaya Çıkarılmış"
 
+msgid "{activeCount} Active"
+msgstr "{activeCount} Aktif"
+
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, örnek {sample}"
 
@@ -212,20 +210,29 @@ msgstr "{hours} s"
 msgid "{issued} of {required}"
 msgstr "{issued} / {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job} listesinde {what} yok. Teslim edildiğinde iş emrine planlanmamış malzeme olarak eklenir."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "Bu parçayı {job} üretiyor. Üretildiği yerden getirin, ardından talebi çözün."
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} hazır"
 
-msgid "{label} to scrap"
-msgstr "{label} fire olarak"
-
 msgid "{label}, overdue"
 msgstr "{label}, gecikmiş"
+
+msgid "{label}: {value}. Type a count"
+msgstr "{label}: {value}. Adet yazın"
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} taranmış adet çıkış yapılmadı. Yeniden tarayın."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB sınırı"
+
+msgid "{name} is already taken"
+msgstr "{name} zaten kullanılıyor"
 
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
@@ -249,11 +256,11 @@ msgstr "{onHand} elde · {demand} ihtiyacından {covers} karşılıyor"
 msgid "{open} open"
 msgstr "{open} açık"
 
-msgid "{quantity} in this operation"
-msgstr "Bu operasyonda {quantity}"
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} parça · {total} fire"
 
-msgid "{quantity} used in this operation"
-msgstr "Bu operasyonda {quantity} kullanıldı"
+msgid "{quantity} on this operation"
+msgstr "Bu operasyonda {quantity}"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -265,6 +272,9 @@ msgstr "{scrapped} hurda"
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} askıda"
 
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} bunu istedi. Hiçbir şey teslim edilmez ve talep panodan kaldırılır."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} stokta, hiçbir gözde değil"
 
@@ -274,6 +284,9 @@ msgstr "{workTypeLabel} zamanlayıcısı başlatıldı"
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} s"
+
+msgid "+{hidden} more"
+msgstr "+{hidden} daha"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} daha fazla"
@@ -302,6 +315,9 @@ msgstr "Gerekli bir alan eksik."
 
 msgid "A value is not valid."
 msgstr "Bir değer geçerli değil."
+
+msgid "A-Z"
+msgstr "A-Z"
 
 msgid "About"
 msgstr "Hakkında"
@@ -407,6 +423,15 @@ msgstr "Örnek Ekle"
 msgid "Add Spare Part"
 msgstr "Yedek Parça Ekle"
 
+msgid "Add stock to a bin"
+msgstr "Stoku göze ekle"
+
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "Elinizdeki stoku bir göze ekleyin, ardından oradan teslim edin."
+
+msgid "Add to bin"
+msgstr "Göze ekle"
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "Bu hafta üzerinde çalıştığınız işleri ekleyin, ardından saat kaydı yapmak için bir gün seçin."
 
@@ -424,6 +449,16 @@ msgstr "Düzeltme türü"
 
 msgid "All"
 msgstr "Tümü"
+
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr "Tümü {0}"
+
+msgid "All {max}"
+msgstr "Tümü {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "Tüm {reasonCount} neden"
 
 msgid "All clear"
 msgstr "Tamamen temiz"
@@ -462,6 +497,9 @@ msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar d
 msgid "Any part"
 msgstr "Herhangi bir parça"
 
+msgid "Anything the feeder should know"
+msgstr "Besleyicinin bilmesi gereken her şey"
+
 msgid "Appearance"
 msgstr "Görünüm"
 
@@ -478,7 +516,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Seviye {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Hâlâ çalışıyor musunuz?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Bu geçiş anahtarını silmek istediğinizden emin misiniz? Artık bununla oturum açamayacaksınız."
@@ -500,9 +538,6 @@ msgstr "Bu işlemi tamamlandı olarak işaretlemek istediğinizden emin misiniz?
 
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Yöneticinizden profilinize {processName} yetkinliğini eklemesini isteyin."
-
-msgid "Ask the water spider"
-msgstr "Malzeme taşıyıcıya sorun"
 
 msgid "Asked"
 msgstr "Talep edildi"
@@ -574,11 +609,9 @@ msgstr "Parti"
 msgid "Batch {0}"
 msgstr "Parti {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "Parti {readableId} · {used} kullanıldı"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "Parti {readableId} · {used} kullanıldı · {kitReadableId} setinde"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr "Parti {0} · {used} kullanıldı"
 
 msgid "Batch Details"
 msgstr "Parti Detayları"
@@ -619,6 +652,18 @@ msgstr "Daha büyük veya küçük metin. Yerleşim yerinde kalır."
 msgid "Billable"
 msgstr "Faturalanabilir"
 
+msgid "Bin"
+msgstr "Göz"
+
+msgid "Bin to deliver from"
+msgstr "Teslim edilecek göz"
+
+msgid "Bins"
+msgstr "Gözler"
+
+msgid "Bins holding it"
+msgstr "Bunu tutan gözler"
+
 msgid "Blend the background into the selected items color."
 msgstr "Arka planı seçili öğelerin rengine karıştırır."
 
@@ -645,8 +690,14 @@ msgstr "{0} getir"
 msgid "Bring {quantity}"
 msgstr "{quantity} getir"
 
+msgid "Bring {what}"
+msgstr "{what} getirin"
+
 msgid "Bring kit"
 msgstr "Seti getir"
+
+msgid "Bring only"
+msgstr "Yalnızca getir"
 
 msgid "Build kit"
 msgstr "Seti oluştur"
@@ -674,8 +725,17 @@ msgstr "Tarafından?"
 msgid "Cancel"
 msgstr "İptal"
 
+msgid "Cancel request"
+msgstr "Talebi iptal et"
+
+msgid "Cancel the request for {what}"
+msgstr "{what} talebini iptal et"
+
 msgid "Cancelled"
 msgstr "İptal edildi"
+
+msgid "Cancelled by the requester"
+msgstr "Talep eden tarafından iptal edildi"
 
 msgid "Carbon Logo"
 msgstr "Carbon Logosu"
@@ -774,6 +834,9 @@ msgstr "İstasyon varsayılanını temizle"
 msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
 
+msgid "Click to issue or scrap"
+msgstr "Malzeme çıkışı yapmak veya fire vermek için tıklayın"
+
 msgid "Clock In"
 msgstr "İş başlangıcı"
 
@@ -794,6 +857,12 @@ msgstr "Zaman kartınızda kaydedildi"
 
 msgid "Close"
 msgstr "Kapat"
+
+msgid "Close without delivering"
+msgstr "Teslim etmeden kapat"
+
+msgid "Closed without delivering"
+msgstr "Teslim edilmeden kapatıldı"
 
 msgid "Code"
 msgstr "Kod"
@@ -924,6 +993,9 @@ msgstr "Bu birim için malzeme çıkışı yapılamadı"
 msgid "Could not load the line feed"
 msgstr "Hat beslemesi yüklenemedi"
 
+msgid "Could not load the part's details."
+msgstr "Parçanın ayrıntıları yüklenemedi."
+
 msgid "Could not look up this label. Try again."
 msgstr "Bu etiket aranamadı. Tekrar deneyin."
 
@@ -933,8 +1005,8 @@ msgstr "Fotoğraf çekilemedi"
 msgid "Couldn't load the details"
 msgstr "Ayrıntılar yüklenemedi"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Bozulanları sayın. Yedekler raftan alınır."
+msgid "Counted {countedCount}"
+msgstr "Sayılan {countedCount}"
 
 msgid "Country code"
 msgstr "Ülke kodu"
@@ -997,6 +1069,9 @@ msgstr "Sil"
 msgid "Delete {stepLabel}"
 msgstr "{stepLabel} sil"
 
+msgid "Delete a digit"
+msgstr "Bir rakamı sil"
+
 msgid "Delete passkey"
 msgstr "Geçiş anahtarını sil"
 
@@ -1011,6 +1086,18 @@ msgstr "Zaman Kartını Sil (<0/>)"
 
 msgid "Deliver"
 msgstr "Teslim et"
+
+msgid "Deliver {what}"
+msgstr "{what} teslim edin"
+
+msgid "Delivered"
+msgstr "Teslim edildi"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "{delivered} {unit} teslim edildi"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "{delivered} {unit} {bin} gözünden teslim edildi"
 
 msgid "Density"
 msgstr "Yoğunluk"
@@ -1039,6 +1126,12 @@ msgstr "Atıkla"
 msgid "Dismiss"
 msgstr "Kapat"
 
+msgid "Dismiss the request for {what}"
+msgstr "{what} için talebi kaldırın"
+
+msgid "Dismissed"
+msgstr "Yoksayıldı"
+
 msgid "Dispatch not found"
 msgstr "Bakım emri bulunamadı"
 
@@ -1050,6 +1143,9 @@ msgstr "Ekranlar"
 
 msgid "Displays (opens in new tab)"
 msgstr "Ekranlar (yeni sekmede açılır)"
+
+msgid "Don't add"
+msgstr "Ekleme"
 
 msgid "Done"
 msgstr "Bitti"
@@ -1219,6 +1315,9 @@ msgstr "Süresi doluyor <0/>"
 msgid "Expiring first"
 msgstr "İlk süresi dolacak"
 
+msgid "Extra part"
+msgstr "Ekstra parça"
+
 msgid "Face"
 msgstr "Yüz"
 
@@ -1238,11 +1337,26 @@ msgstr "Başarısız"
 msgid "Failed characteristics"
 msgstr "Başarısız özellikler"
 
+msgid "Failed to add the stock"
+msgstr "Stok eklenemedi"
+
+msgid "Failed to cancel the request"
+msgstr "Talep iptal edilemedi"
+
+msgid "Failed to close the request"
+msgstr "Talep kapatılamadı"
+
 msgid "Failed to complete inventory adjustment"
 msgstr "Stok düzeltme tamamlanamadı"
 
 msgid "Failed to convert image"
 msgstr "Resim dönüştürülemedi"
+
+msgid "Failed to deliver"
+msgstr "Teslim edilemedi"
+
+msgid "Failed to dismiss the request"
+msgstr "Talep yoksayılamadı"
 
 msgid "Failed to end operations"
 msgstr "Operasyonlar sonlandırılamadı"
@@ -1259,6 +1373,9 @@ msgstr "Seçenekler alınamadı"
 msgid "Failed to load material requests"
 msgstr "Malzeme talepleri yüklenemedi"
 
+msgid "Failed to load the bins. Close this and try again."
+msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
+
 msgid "Failed to process image"
 msgstr "Görüntüyü işlemede başarısız oldu"
 
@@ -1267,9 +1384,6 @@ msgstr "Ölçüm aleti kaydedilemedi"
 
 msgid "Failed to register passkey"
 msgstr "Geçiş anahtarı kaydedilemedi"
-
-msgid "Failed to resolve request"
-msgstr "İstek çözümlenemedi"
 
 msgid "Failed to save measurement"
 msgstr "Ölçüm kaydedilemedi"
@@ -1439,9 +1553,6 @@ msgstr "Bu tarayıcıda Carbon'un görünüşü."
 msgid "How many were actually picked?"
 msgstr "Gerçekte kaç tane alındı?"
 
-msgid "How many, where, anything the feeder should know"
-msgstr "Kaç tane, nerede, besleyicinin bilmesi gereken her şey"
-
 msgid "How many?"
 msgstr "Kaç tane?"
 
@@ -1450,9 +1561,6 @@ msgstr "Bu beyanı onaylarım"
 
 msgid "I understand and want to complete without issuing"
 msgstr "Anladığımı ve çıkarmadan tamamlamak istediğimi anlıyorum"
-
-msgid "I'll grab it from the shelf"
-msgstr "Raftan ben alırım"
 
 msgid "I'm Still Working"
 msgstr "Hala Çalışıyorum"
@@ -1625,6 +1733,9 @@ msgstr "Klavye kısayolları"
 
 msgid "Kit"
 msgstr "Set"
+
+msgid "Kit {kit}"
+msgstr "Set {kit}"
 
 msgid "Kit rack"
 msgstr "Set rafı"
@@ -1855,6 +1966,9 @@ msgstr "Eşleşme bulundu: {matchedId}"
 msgid "matches"
 msgstr "eşleşir"
 
+msgid "Matching"
+msgstr "Eşleşenler"
+
 msgid "Material requested"
 msgstr "Malzeme talep edildi"
 
@@ -1874,7 +1988,7 @@ msgid "Message"
 msgstr "Mesaj"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Yöntem sürümü:"
 
 msgid "Metric"
 msgstr "Metrik"
@@ -1947,6 +2061,10 @@ msgstr "Gereken {quantity}"
 msgid "Need material"
 msgstr "Malzeme gerekli"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr "{0} gerekli"
+
 msgid "New"
 msgstr "Yeni"
 
@@ -2001,8 +2119,17 @@ msgstr "Kullanılabilir seri numarası bulunamadı"
 msgid "No available tracked entities found"
 msgstr "Kullanılabilir izlenen varlık bulunamadı"
 
+msgid "No bin"
+msgstr "Göz yok"
+
+msgid "No bin at this location holds this part."
+msgstr "Bu lokasyondaki hiçbir göz bu parçayı tutmuyor."
+
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
+
+msgid "No cancelled material requests"
+msgstr "İptal edilmiş malzeme talebi yok"
 
 msgid "No cell could take the pasted values"
 msgstr "Yapıştırılan değerleri hiçbir hücre alamadı"
@@ -2025,6 +2152,9 @@ msgstr "Hiçbir müşteri varlığı {0} seri numarasına sahip değil. Müşter
 
 msgid "No default bin"
 msgstr "Varsayılan göz yok"
+
+msgid "No dismissed material requests"
+msgstr "Yoksayılmış malzeme talebi yok"
 
 msgid "No dispatches assigned to you"
 msgstr "Size atanmış bakım emri yok"
@@ -2119,6 +2249,9 @@ msgstr "Toplama listesi yok"
 msgid "No printer configured"
 msgstr "Yazıcı yapılandırılmadı"
 
+msgid "No reasons match."
+msgstr "Eşleşen neden yok."
+
 msgid "No recent operations"
 msgstr "Son operasyon yok"
 
@@ -2130,6 +2263,9 @@ msgstr "İncelenecek kalan varlık yok."
 
 msgid "No resolution"
 msgstr "Çözüm yok"
+
+msgid "No resolved material requests"
+msgstr "Çözülmüş malzeme talebi yok"
 
 msgid "No results"
 msgstr "Sonuç bulunamadı"
@@ -2155,6 +2291,9 @@ msgstr "Seri numarası yok"
 msgid "No serial numbers found"
 msgstr "Seri numarası bulunamadı"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "Bu parçanın bu depo gözünde hiçbir seri numarası ya da partisi yok."
+
 msgid "No service jobs assigned to you today"
 msgstr "Bugün size atanmış hizmet işi yok"
 
@@ -2175,6 +2314,9 @@ msgstr "Eşleşen istasyon yok"
 
 msgid "No stock"
 msgstr "Stok yok"
+
+msgid "No stock at this location"
+msgstr "Bu lokasyonda stok yok"
 
 msgid "No time entries for this week"
 msgstr "Bu hafta için zaman girişi yok"
@@ -2201,7 +2343,7 @@ msgid "No work centers exist"
 msgstr "Çalışma merkezi bulunmamaktadır"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Hayır, sayacımı durdur"
 
 msgid "Non-nettable"
 msgstr "MRP dışı"
@@ -2215,11 +2357,17 @@ msgstr "Stokta yok · Sipariş edilmedi"
 msgid "None in stock · On order"
 msgstr "Stokta yok · Siparişte"
 
+msgid "None on hand"
+msgstr "Elde hiç yok"
+
 msgid "None on the shelf"
 msgstr "Rafta hiç yok"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not a material on this job."
+msgstr "Bu iş emrinin malzemesi değil."
 
 msgid "Not in this operation"
 msgstr "Bu operasyonda yok"
@@ -2246,8 +2394,14 @@ msgstr "Notlar"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "Henüz hiçbir numune kalmadı, bu yüzden birimlerin neden reddedildiğini belirtin. Tüm {0} adet Reddedildi durumuna geçecek."
 
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "Hiçbir şey teslim edilmez ve talep panodan kaldırılır."
+
 msgid "Nothing matches your search."
 msgstr "Aramanızla eşleşen hiçbir şey yok."
+
+msgid "Nothing matches."
+msgstr "Eşleşen bir şey yok."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "Bu operasyondaki hiçbir şey henüz fireye ayrılamaz. Seri numaraları ve partiler, çıkış yapıldıktan sonra görünür."
@@ -2337,6 +2491,9 @@ msgstr "Takvimi aç"
 
 msgid "Open ERP"
 msgstr "ERP'yi aç"
+
+msgid "Open item"
+msgstr "Açık stok kartı"
 
 msgid "Open item image"
 msgstr "Stok kartı görselini aç"
@@ -2622,6 +2779,9 @@ msgstr "Herhangi bir sayfada bu listeyi açmak için ? tuşuna basın. Bir alan 
 msgid "Press '/' for commands"
 msgstr "Komutlar için '/' tuşuna basın"
 
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Komutlar için '/' tuşuna, bir parçayı anmak için {mentionChar} tuşuna basın"
+
 msgid "Prev"
 msgstr "Önceki"
 
@@ -2773,6 +2933,9 @@ msgstr "Mal kabul hükümsüz kılındı"
 msgid "Recent"
 msgstr "Son"
 
+msgid "Recent here"
+msgstr "Son kullanılanlar"
+
 msgid "Recently used"
 msgstr "Son kullanılanlar"
 
@@ -2846,6 +3009,9 @@ msgstr "{0} kaldır"
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} kaldır"
 
+msgid "Remove {name}"
+msgstr "{name} kaldır"
+
 msgid "Remove authenticator app"
 msgstr "Kimlik doğrulayıcı uygulamayı kaldır"
 
@@ -2876,8 +3042,17 @@ msgstr "Alt montajı yeniden aç ve bir yedek birim oluştur"
 msgid "Repairable"
 msgstr "Onarılabilir"
 
-msgid "Replacement"
-msgstr "Yedek"
+msgid "Replacement requested: {requested}"
+msgstr "Yedek istendi: {requested}"
+
+msgid "Request cancelled"
+msgstr "Talep iptal edildi"
+
+msgid "Request closed"
+msgstr "Talep kapatıldı"
+
+msgid "Request dismissed"
+msgstr "Talep yoksayıldı"
 
 msgid "Request material"
 msgstr "Malzeme talep et"
@@ -2902,6 +3077,9 @@ msgstr "Çözüm"
 
 msgid "Resolve"
 msgstr "Çöz"
+
+msgid "Resolved"
+msgstr "Çözüldü"
 
 msgid "Result"
 msgstr "Sonuç"
@@ -2966,6 +3144,9 @@ msgstr "İmza kaydedildi"
 msgid "Saving {0}/{1}"
 msgstr "Kaydediliyor {0}/{1}"
 
+msgid "Say why"
+msgstr "Nedenini yazın"
+
 msgid "Scan"
 msgstr "Tarama"
 
@@ -2975,8 +3156,17 @@ msgstr "{itemName} tara"
 msgid "Scan {partName}"
 msgstr "{partName} tara"
 
+msgid "Scan a bin label to choose it"
+msgstr "Seçmek için bir göz etiketini tara"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
+
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "Aldığınız her birini tarayın. {job} iş emrine gider: istasyonda taranacak bir şey yok."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "Aldığınız her birini tarayın. {job} iş emrindeki {unit} birimine gider: istasyonda taranacak bir şey yok."
 
 msgid "Scan in these parts first"
 msgstr "Önce bu parçaları tara"
@@ -3002,8 +3192,20 @@ msgstr "Bu lottan izlenen bir varlığı tarayın veya seçin, onu bir örnek s�
 msgid "Scan received"
 msgstr "Tarama alındı"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "Aldığınız her lotun parti etiketini tarayın"
+
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "Aldığınız gözü tarayın veya aşağıdan seçin."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "Aldığınız gözü tarayın veya aşağıdan seçin. {job} iş emrine verilir."
+
 msgid "Scan the replacement serials and batches in."
 msgstr "Yedek seri numaralarını ve partileri tarayarak girin."
+
+msgid "Scan the serial label of each one you take"
+msgstr "Aldığınız her birinin seri etiketini tarayın"
 
 msgid "Scan this label to start a unit for it"
 msgstr "Bu etiketi tarayarak bunun bir adedi için işlemi başlatın"
@@ -3053,11 +3255,11 @@ msgstr "Adedi fireye ayır"
 msgid "Scrapped"
 msgstr "Hurdaya Ayrılan"
 
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "Fireye ayrıldı. Yedekleri raftan alın."
-
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Fireye ayrıldı. Malzeme taşıyıcı yedekleri getiriyor."
+
+msgid "Scrapping"
+msgstr "Fireye ayırma"
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Seri hurdası {trackedEntityReadableId}"
@@ -3103,6 +3305,9 @@ msgstr "Operatörlerde Ara"
 
 msgid "Search operators..."
 msgstr "Operatörleri ara..."
+
+msgid "Search or scan a part, serial or batch"
+msgstr "Parça, seri veya parti arayın ya da tarayın"
 
 msgid "Search parts, consumables and tools"
 msgstr "Parça, sarf malzemesi ve takım ara"
@@ -3205,6 +3410,10 @@ msgstr "Ayrı Lotlar"
 msgid "Serial"
 msgstr "Seri"
 
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr "Seri {0}"
+
 msgid "Serial number"
 msgstr "Seri numarası"
 
@@ -3231,6 +3440,9 @@ msgstr "Seri Numaraları"
 msgid "Serialized"
 msgstr "Serileştirildi"
 
+msgid "Serials and batches in {binName}"
+msgstr "{binName} içindeki seri numaraları ve partiler"
+
 msgid "Service"
 msgstr "Hizmet"
 
@@ -3242,6 +3454,9 @@ msgstr "Hizmet İş Emri Ayrıntıları"
 
 msgid "Session locked"
 msgstr "Oturum kilitlendi"
+
+msgid "Set {typed}"
+msgstr "Set {typed}"
 
 msgid "Set Clock Out"
 msgstr "İş bitişini ayarla"
@@ -3266,6 +3481,9 @@ msgstr "Kurulum"
 
 msgid "Setup, timer running"
 msgstr "Hazırlık, zamanlayıcı çalışıyor"
+
+msgid "Shelf short"
+msgstr "Rafta eksik"
 
 msgid "short"
 msgstr "kısa"
@@ -3293,6 +3511,10 @@ msgstr "Klavye kısayollarını göster"
 
 msgid "Show legend"
 msgstr "Açıklamayı göster"
+
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
+msgstr "Daha fazlasını göster ({0} gizli)"
 
 msgid "Shuffle"
 msgstr "Karıştır"
@@ -3426,6 +3648,9 @@ msgstr "İstasyon Kullanıcısı"
 msgid "Station: {stationName}"
 msgstr "İstasyon: {stationName}"
 
+msgid "Stations on the line"
+msgstr "Hattaki istasyonlar"
+
 msgid "stations short"
 msgstr "eksik istasyonlar"
 
@@ -3451,8 +3676,17 @@ msgstr "Adımlar"
 msgid "Steps are missing"
 msgstr "Adımlar eksik"
 
+msgid "Stock added"
+msgstr "Stok eklendi"
+
+msgid "Stock at this location"
+msgstr "Bu lokasyondaki stok"
+
 msgid "Stock at:"
 msgstr "Stok konumu:"
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr "Transferle gelen ya da sayımda eksik çıkan stok. Göze eklenir, ardından oradan teslim edilir."
 
 msgid "Storage Unit"
 msgstr "Depolama Birimi"
@@ -3517,6 +3751,9 @@ msgstr "Sistem"
 msgid "Tag"
 msgstr "Etiket"
 
+msgid "Take {label} off"
+msgstr "{label} öğesini kaldır"
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Şunun için fotoğraf çekin: {missingPhotoLabels}"
 
@@ -3532,8 +3769,23 @@ msgstr "Çekildi"
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"
 
+msgid "Taking {total} {unit}"
+msgstr "{total} {unit} alınıyor"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "{requested} {unit} içinden {total} alınıyor"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Bir gün seçerek {selectedLabel} için süre ekleyin. Bir çubuğun alt kenarını sürükleyerek saatlerini değiştirin."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr "Eklemek için bir parçaya dokunun. Bir tane daha eklemek için tekrar dokunun."
+
+msgid "Tap the ruined parts"
+msgstr "Hurda olan parçalara dokunun"
+
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
+msgstr "Hurda olanlara dokunun ve nedenini yazın. Yedeği water spider getirir."
 
 msgid "Text color"
 msgstr "Metin rengi"
@@ -3541,11 +3793,26 @@ msgstr "Metin rengi"
 msgid "Text size"
 msgstr "Metin boyutu"
 
+msgid "That bin does not hold this part"
+msgstr "Bu göz bu parçayı tutmuyor"
+
+msgid "That is all that was asked for"
+msgstr "Talep edilenin tamamı bu kadar"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "Bu etiket, bu depo gözünde bu parçaya ait bir seri numarası ya da parti değil"
+
+msgid "That lot"
+msgstr "Bu lot"
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
 
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verip tekrar deneyin veya bunun yerine bir dosya seçin."
+
+msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
+msgstr "Kamera görüntü göndermiyor. Çıkarıp yeniden takın ve tekrar deneyin ya da bunun yerine bir dosya seçin."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
@@ -3560,6 +3827,12 @@ msgstr "Tarih giriş penceresinden önce. Neden giriş ile tutulur."
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "{0} partinin tamamı uyumsuz olarak reddedilecek — şu ana kadar {passes} örnek uygun(lar) ve {fails} hata(lar). Aşağıdaki adetleri fire veya yeniden işleme yönünde yönlendirin veya sadece kararı kaydedin."
 
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "Besleyici onu getirir ve hiçbir gözden çıkış yapılmaz."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "Besleyici onu getirir ve hiçbir gözden çıkış yapılmaz. Geldiğinde tarayarak sisteme alın."
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "Muayene başarısız: {passes} numune geçti, {fails} numune kaldı. Tüm {0} adet Reddedildi durumuna geçecek."
@@ -3569,6 +3842,9 @@ msgstr "Muayene Geçti olarak işaretlenecek ve birimleri Kullanılabilir durumu
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Muayene Geçti olarak işaretlenecek. Birimleri Kullanılabilir durumuna geçecek; ancak numune testinde kalan {fails} adet Reddedildi durumunda kalacak."
+
+msgid "the job"
+msgstr "iş emri"
 
 msgid "The job is closed"
 msgstr "İş emri kapatıldı"
@@ -3604,6 +3880,9 @@ msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
 
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr "Water spider, fireyi karşılamak için {requested} getiriyor."
+
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Bu fotoğrafların görünümleri bu adımdan kaldırıldı. Kayıtta kalmaya devam ederler."
 
@@ -3638,7 +3917,7 @@ msgid "This batch has no work instructions."
 msgstr "Bu partinin iş talimatı yok."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Yanıtlamazsanız bu ekran kapanır ve sayacınız {seconds} saniye içinde durur."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Bu bilgiler tüm kullanıcılara görünür olacak, bu nedenle paylaştığınız şeylere dikkat edin."
@@ -3654,6 +3933,9 @@ msgstr "Bu bir geçti / kaldı kontrolüdür. P veya F tuşuna basın."
 
 msgid "This job"
 msgstr "Bu iş emri"
+
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "Bu iş emri bunu listelemiyor. Teslim edildiğinde iş emrine ekstra parça olarak eklenir."
 
 msgid "This job does not use that part"
 msgstr "Bu iş emri o parçayı kullanmıyor"
@@ -3676,6 +3958,9 @@ msgstr "Bu bakım emrini Tamamlandı olarak işaretler."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Bu sayfa kamerayı kullanamaz. HTTPS üzerinden sunulmalıdır. Bunun yerine bir dosya seçin."
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "Bu parça stokta tutulmaz. Getirin, ardından talebi çözün."
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Bu parça siparişe göre yapılmıştır. Hurdalaması, bir yedek yapmak için rotasını yeniden açabilir."
 
@@ -3684,6 +3969,15 @@ msgstr "Bu parça stoktan hurdaya ayrılacak. Gerekliliği açık kalacak, böyl
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Bu, iş emrinin süresini muhasebeleştirir. İş emri artık değiştirilemez."
+
+msgid "This request is no longer on the board."
+msgstr "Bu talep artık panoda değil."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "Bu talepte birim belirtilmemiş, bu yüzden istasyonda taranarak alınır. Bunları gözlerden birinden getirin, ardından talebi sonuçlandırın."
+
+msgid "This request was closed while you had it open."
+msgstr "Siz onu açıkken bu talep kapatıldı."
 
 msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"
@@ -3763,6 +4057,12 @@ msgstr "Kenar çubuğunu aç/kapat"
 
 msgid "Tools"
 msgstr "Araçlar"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "Takımlar ve bağlama aparatları ödünç verilir, tüketilmez. Bunu bu gözlerden birinden getirin, ardından talebi çözün. İş emrine hiçbir şey verilmez."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "Takımlar ve bağlama aparatları ödünç verilir: besleme hattı getirir ve iş emrine hiçbir şey verilmez."
 
 msgid "Top to Bottom"
 msgstr "Yukarıdan Aşağıya"
@@ -3869,6 +4169,9 @@ msgstr "Bilinmeyen ölçüm aleti"
 msgid "Unknown part"
 msgstr "Bilinmeyen parça"
 
+msgid "Unknown requester"
+msgstr "Bilinmeyen talep eden"
+
 msgid "Unlock"
 msgstr "Kilit aç"
 
@@ -3906,6 +4209,9 @@ msgstr "Başlıksız"
 
 msgid "Up next"
 msgstr "Sırada"
+
+msgid "Up to {max}"
+msgstr "En fazla {max}"
 
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "En fazla {maxAllocatable} adet tahsis edilebilir; geri kalanı muhasebeleştirme olmadan kaydedilir."
@@ -3992,6 +4298,9 @@ msgstr "Fotoğrafın yüklenmesini bekleyin"
 msgid "Waiting"
 msgstr "Bekliyor"
 
+msgid "Waiting on"
+msgstr "Beklenen"
+
 msgid "Warranty"
 msgstr "Garanti"
 
@@ -4012,6 +4321,12 @@ msgstr "Ne zaman"
 
 msgid "Whole batch"
 msgstr "Tüm Parti"
+
+msgid "Why"
+msgstr "Neden"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr "Bu neden gerekli değil? Artık gerekmiyor, yinelenen…"
 
 msgid "Winding"
 msgstr "Kıvrımlı"
@@ -4044,7 +4359,7 @@ msgid "Yes"
 msgstr "Evet"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Evet, hâlâ çalışıyorum"
 
 msgid "You can still start this operation."
 msgstr "Bu operasyonu yine de başlatabilirsiniz."
@@ -4090,4 +4405,4 @@ msgid "Your station: {0}"
 msgstr "İstasyonunuz: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Sayacınız çalışıyor, ancak bu ekran {timeoutMinutes} dakikadır kullanılmadı."
