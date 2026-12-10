@@ -128,6 +128,7 @@ const columns = {
     lifecycle.forceDeleteRequestStatus,
     "purchaseOrderForceDeleteStatus"
   ],
+  "helpCall.status": [lifecycle.helpCallStatus, "helpCallStatus"],
   "implementationHub.status": [
     lifecycle.implementationHubStatus,
     "implementationStatus"

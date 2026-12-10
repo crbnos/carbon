@@ -28,6 +28,7 @@ export { customerContractInvoiceStatus } from "./customerContractInvoice";
 export { customerContractRevenueStatus } from "./customerContractRevenue";
 export { fixedAssetStatus } from "./fixedAsset";
 export { forceDeleteRequestStatus } from "./forceDeleteRequest";
+export { helpCallStatus } from "./helpCall";
 export { implementationHubStatus } from "./implementationHub";
 export { inspectionStatus } from "./inspection";
 export { inspectionDocumentStatus } from "./inspectionDocument";
