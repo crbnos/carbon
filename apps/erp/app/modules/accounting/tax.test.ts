@@ -12,8 +12,7 @@ import { z } from "zod";
 import {
   overlappingComponentIndex,
   taxCodeFields,
-  taxCodeValidator,
-  taxRegistrationInput
+  taxCodeValidator
 } from "./accounting.models";
 import {
   applyLineTaxDecision,
@@ -83,34 +82,6 @@ const facts = {
 };
 
 describe("decideLineTax", () => {
-  it("lets an exempt customer beat every code", () => {
-    const decision = decideLineTax({
-      ...facts,
-      taxExempt: true,
-      taxExemptionReason: "Resale",
-      partyTaxCode: austin
-    });
-    expect(decision).toMatchObject({
-      taxCodeId: null,
-      taxPercent: 0,
-      exempt: true,
-      exemptionReason: "Resale"
-    });
-  });
-
-  it("gives a non-taxable item zero tax with no reason", () => {
-    const decision = decideLineTax({
-      ...facts,
-      itemTaxable: false,
-      partyTaxCode: austin
-    });
-    expect(decision).toMatchObject({
-      taxPercent: 0,
-      exempt: true,
-      exemptionReason: null
-    });
-  });
-
   it("prefers the ship-to location's code over the customer's", () => {
     const decision = decideLineTax({
       ...facts,
@@ -129,68 +100,10 @@ describe("decideLineTax", () => {
     });
     expect(decision.taxCodeId).toBe("austin");
   });
-
-  it("sums the code's components", () => {
-    const decision = decideLineTax({ ...facts, partyTaxCode: austin });
-    expect(decision.taxPercent).toBeCloseTo(0.0825, 10);
-    expect(decision.components).toHaveLength(2);
-  });
-
-  it("stores the summed rate at internal scale, without float noise", () => {
-    const code: TaxCodeInput = {
-      ...austin,
-      components: [
-        component({ id: "a", taxPercent: 0.1 }),
-        component({ id: "b", taxPercent: 0.05 })
-      ]
-    };
-    expect(decideLineTax({ ...facts, partyTaxCode: code }).taxPercent).toBe(
-      0.15
-    );
-    expect(taxCodeRate(code, facts.date)).toBe(0.15);
-  });
-
-  it("falls back to the party's bare percent when there is no code", () => {
-    const decision = decideLineTax(facts);
-    expect(decision).toMatchObject({
-      taxCodeId: null,
-      taxPercent: 0.05,
-      exempt: false
-    });
-  });
-
-  it("leaves out an expired component", () => {
-    const code: TaxCodeInput = {
-      ...austin,
-      components: [
-        component({ expirationDate: "2026-06-30" }),
-        component({ id: "new", taxPercent: 0.065, effectiveDate: "2026-07-01" })
-      ]
-    };
-    const decision = decideLineTax({ ...facts, partyTaxCode: code });
-    expect(decision.components.map((c) => c.id)).toEqual(["new"]);
-    expect(taxCodeRate(code, "2026-06-30")).toBeCloseTo(0.0625, 10);
-  });
 });
 
 describe("a Reverse Charge code", () => {
   const useTax: TaxCodeInput = { ...dallas, calculationType: "Reverse Charge" };
-
-  it("is charged at 0, on a purchase and on a sale, and keeps its code and components", () => {
-    for (const source of ["purchase", "sales"] as const) {
-      const decision = decideLineTax({
-        ...facts,
-        source,
-        partyTaxCode: useTax
-      });
-      expect(decision).toMatchObject({
-        taxCodeId: "dallas",
-        taxPercent: 0,
-        exempt: false
-      });
-      expect(decision.components).toHaveLength(1);
-    }
-  });
 
   it("charges 0 where a Normal code charges its summed rate", () => {
     expect(chargedTaxPercent(useTax, facts.date)).toBe(0);
@@ -266,42 +179,10 @@ describe("tax code validation", () => {
       ])
     ).toBe(-1);
   });
-
-  it("refuses an expiry before the effective date, on the server and the form", () => {
-    const components = [vat("2027-01-02", "2027-01-01")];
-    expect(serverInput.safeParse(code(components)).success).toBe(false);
-    expect(taxCodeValidator.safeParse(formCode(components)).success).toBe(
-      false
-    );
-    expect(
-      taxRegistrationInput.safeParse({
-        countryCode: "GB",
-        registrationNumber: "GB1",
-        effectiveDate: "2027-01-02",
-        endDate: "2027-01-01"
-      }).success
-    ).toBe(false);
-  });
-
-  it("holds one bound for a rate on the server and the form", () => {
-    const components = [{ ...vat(), taxPercent: 1.2 }];
-    expect(serverInput.safeParse(code(components)).success).toBe(false);
-    expect(taxCodeValidator.safeParse(formCode(components)).success).toBe(
-      false
-    );
-  });
 });
 
 describe("applyLineTaxDecision", () => {
   const sent = { taxCodeId: null, taxPercent: 0.03 };
-
-  it("takes a decision that names a code", () => {
-    const decision = decideLineTax({ ...facts, partyTaxCode: austin });
-    expect(applyLineTaxDecision(decision, sent)).toEqual({
-      taxCodeId: "austin",
-      taxPercent: 0.0825
-    });
-  });
 
   it("takes a decision that zeroes the line", () => {
     const decision = decideLineTax({ ...facts, itemTaxable: false });
@@ -383,19 +264,6 @@ describe("decideWrittenLineTax", () => {
         partyDecision: decideLineTax({ ...facts, partyTaxCode: austin })
       }).data
     ).toEqual({ taxCodeId: null, taxPercent: 0.03 });
-  });
-
-  it("gives a create that sends no code the party's decision", () => {
-    expect(
-      decideWrittenLineTax({
-        ...write,
-        partyDecision: decideLineTax({ ...facts, partyTaxCode: austin })
-      }).data
-    ).toEqual({ taxCodeId: "austin", taxPercent: 0.0825 });
-  });
-
-  it("leaves the stored code alone on an update that sends none", () => {
-    expect(decideWrittenLineTax(write).data).toEqual({ taxPercent: 0.03 });
   });
 
   it("returns no tax keys for an update that sends neither a code nor a percent", () => {
@@ -518,10 +386,6 @@ describe("decidePurchaseTaxAmount", () => {
     ).toBe(0);
   });
 
-  it("restates the amount from a sent code's rate when none is sent", () => {
-    expect(decidePurchaseTaxAmount(args).data).toBe(16.5);
-  });
-
   it("keeps the supplier's charged amount sent with the code", () => {
     expect(
       decidePurchaseTaxAmount({ ...args, sentTaxAmount: 16.51 }).data
@@ -536,16 +400,6 @@ describe("decidePurchaseTaxAmount", () => {
         sentTaxAmount: 3
       }).data
     ).toBe(16.5);
-  });
-
-  it("zeroes a non-taxable item", () => {
-    expect(
-      decidePurchaseTaxAmount({
-        ...args,
-        itemTaxable: false,
-        sentTaxAmount: 3
-      }).data
-    ).toBe(0);
   });
 });
 

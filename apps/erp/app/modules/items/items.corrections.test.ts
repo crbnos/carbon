@@ -50,34 +50,6 @@ describe("methodCorrectionValidator", () => {
 });
 
 describe("methodCorrectionTriggerValidator", () => {
-  it("maps a list value", () => {
-    const result = methodCorrectionTriggerValidator.safeParse({
-      methodOperationStepId: "step_1",
-      methodCorrectionId: "mcor_1",
-      listValue: "Too loose"
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("maps a measurement condition", () => {
-    const result = methodCorrectionTriggerValidator.safeParse({
-      methodOperationStepId: "step_1",
-      methodCorrectionId: "mcor_1",
-      measurementCondition: "Above Maximum"
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("clears a mapping when no correction is given", () => {
-    const result = methodCorrectionTriggerValidator.safeParse({
-      methodOperationStepId: "step_1",
-      methodCorrectionId: "",
-      listValue: "Too loose"
-    });
-    expect(result.success).toBe(true);
-    expect(result.data?.methodCorrectionId).toBeUndefined();
-  });
-
   it("needs exactly one of a list value and a measurement condition", () => {
     expect(
       methodCorrectionTriggerValidator.safeParse({

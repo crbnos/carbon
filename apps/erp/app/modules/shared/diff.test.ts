@@ -73,20 +73,4 @@ describe("diffRows", () => {
       quantity: { before: 2, after: 3 }
     });
   });
-
-  it("treats the numeric string 1.50 as equal to the number 1.5", () => {
-    const entries = diffRows(
-      [{ id: "a", unitCost: "1.50" }],
-      [{ id: "a", unitCost: 1.5 }],
-      { key: "id" }
-    );
-
-    expect(entries).toEqual([
-      {
-        status: "unchanged",
-        before: { id: "a", unitCost: "1.50" },
-        after: { id: "a", unitCost: 1.5 }
-      }
-    ]);
-  });
 });

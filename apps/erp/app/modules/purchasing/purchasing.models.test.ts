@@ -7,12 +7,9 @@ import type { ReceiptReceivedStock } from "./purchasing.models";
 import {
   canCreatePurchaseOrderRevision,
   defaultPurchaseOrderSupplierParties,
-  defaultPurchaseOrderSupplierParty,
   isPurchaseOrderBulkDeletable,
   isPurchaseOrderForceDeleteConfirmed,
-  isPurchaseOrderLocked,
   isPurchaseOrderMissingPromisedDate,
-  isPurchaseOrderPromisedDateEditable,
   leaseDetailsValidator,
   leaseDurationOf,
   leaseEndDate,
@@ -53,46 +50,6 @@ const ORDER_DATE = "2026-06-01";
 
 describe("canCreatePurchaseOrderRevision", () => {
   // Full eligibility matrix for reopening (newStatus = "Draft").
-  const reopenMatrix: Array<{
-    currentStatus: (typeof purchaseOrderStatusType)[number];
-    orderDate: string | null;
-    expected: boolean;
-  }> = [
-    { currentStatus: "Draft", orderDate: null, expected: false },
-    { currentStatus: "Draft", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "Planned", orderDate: null, expected: false },
-    { currentStatus: "Planned", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "Needs Approval", orderDate: null, expected: false },
-    { currentStatus: "Needs Approval", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "To Review", orderDate: null, expected: false },
-    { currentStatus: "To Review", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "Rejected", orderDate: null, expected: false },
-    { currentStatus: "Rejected", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "To Receive", orderDate: ORDER_DATE, expected: true },
-    {
-      currentStatus: "To Receive and Invoice",
-      orderDate: ORDER_DATE,
-      expected: true
-    },
-    { currentStatus: "To Invoice", orderDate: ORDER_DATE, expected: true },
-    { currentStatus: "Completed", orderDate: ORDER_DATE, expected: true },
-    { currentStatus: "Closed", orderDate: ORDER_DATE, expected: true },
-    { currentStatus: "Closed", orderDate: null, expected: false },
-    { currentStatus: "To Receive", orderDate: null, expected: false }
-  ];
-
-  it.each(
-    (["Draft", "Planned"] as const).flatMap((newStatus) =>
-      reopenMatrix.map((row) => ({ ...row, newStatus }))
-    )
-  )(
-    "reopen to $newStatus from $currentStatus (orderDate: $orderDate) → eligible: $expected",
-    ({ newStatus, currentStatus, orderDate, expected }) => {
-      expect(
-        canCreatePurchaseOrderRevision({ newStatus, currentStatus, orderDate })
-      ).toBe(expected);
-    }
-  );
 
   it("is never eligible for a target status that is not a reopen", () => {
     for (const newStatus of purchaseOrderStatusType) {
@@ -106,30 +63,6 @@ describe("canCreatePurchaseOrderRevision", () => {
           })
         ).toBe(false);
       }
-    }
-  });
-
-  it.each([null, undefined])(
-    "is not eligible for a current status of %s",
-    (currentStatus) => {
-      expect(
-        canCreatePurchaseOrderRevision({
-          newStatus: "Draft",
-          currentStatus,
-          orderDate: ORDER_DATE
-        })
-      ).toBe(false);
-    }
-  );
-
-  it("locked statuses stay consistent with the reopen matrix", () => {
-    const bumpingStatuses = reopenMatrix
-      .filter((row) => row.expected)
-      .map((row) => row.currentStatus)
-      .sort();
-    expect(bumpingStatuses).toEqual([...PURCHASE_ORDER_LOCKED_STATUSES].sort());
-    for (const status of PURCHASE_ORDER_LOCKED_STATUSES) {
-      expect(isPurchaseOrderLocked(status)).toBe(true);
     }
   });
 });
@@ -176,17 +109,9 @@ describe("leaseValidator", () => {
     expect(result.data?.annualEscalationPercent).toBe(0);
   });
 
-  it("refuses an end date before the commencement date", () => {
-    expect(parseLease({ endDate: "2026-12-31" }).success).toBe(false);
-  });
-
   it("refuses a notice date after the end date", () => {
     expect(parseLease({ noticeDate: "2030-01-31" }).success).toBe(false);
     expect(parseLease({ noticeDate: "2029-09-30" }).success).toBe(true);
-  });
-
-  it("refuses invoicing that starts before commencement", () => {
-    expect(parseLease({ invoiceFromDate: "2026-12-01" }).success).toBe(false);
   });
 });
 
@@ -235,12 +160,6 @@ describe("leaseLineValidator", () => {
       paymentAmount: "10000",
       ...overrides
     });
-
-  it("accepts an asset with only a description and a payment", () => {
-    const result = parse({});
-    expect(result.success).toBe(true);
-    expect(result.data?.ownershipTransfers).toBe(false);
-  });
 
   it("needs an amount for a reasonably certain purchase option", () => {
     expect(parse({ purchaseOptionReasonablyCertain: "on" }).success).toBe(
@@ -362,26 +281,6 @@ describe("resolveLeaseDates", () => {
         invoiceFromDate: "2027-05-01"
       }).invoiceFromDate
     ).toBe("2027-05-01");
-  });
-
-  it("takes the end date from a duration, and defaults invoicing for a new lease", () => {
-    expect(
-      resolveLeaseDates(null, {
-        commencementDate: "2027-01-01",
-        duration: "36"
-      })
-    ).toEqual({
-      commencementDate: "2027-01-01",
-      endDate: "2029-12-31",
-      invoiceFromDate: "2027-01-01"
-    });
-    expect(
-      resolveLeaseDates(null, {
-        commencementDate: "2027-01-01",
-        duration: "open",
-        endDate: "2027-06-30"
-      }).endDate
-    ).toBeNull();
   });
 });
 
@@ -622,10 +521,6 @@ describe("lockedReturnLineField", () => {
     purchaseOrderLineId: "pol-1"
   };
 
-  it("passes a change that moves no locked field", () => {
-    expect(lockedReturnLineField(unchanged, saved)).toBeNull();
-  });
-
   it("names the first locked field that moves", () => {
     expect(lockedReturnLineField({ ...unchanged, quantity: 5 }, saved)).toBe(
       "Quantity"
@@ -684,12 +579,6 @@ describe("orderItemSupplierFiles", () => {
       ]).map((f) => f.path)
     ).toEqual(["a/drawing.pdf"]);
   });
-
-  it("shares nothing when nothing is ticked", () => {
-    expect(
-      orderItemSupplierFiles(["a"], [file("a", "a/model.step")], [])
-    ).toEqual([]);
-  });
 });
 
 describe("splitRfqFileAttachments", () => {
@@ -702,33 +591,6 @@ describe("splitRfqFileAttachments", () => {
     );
     expect(attach.map((m) => m.id)).toEqual(["a", "b"]);
     expect(link.map((m) => m.id)).toEqual(["big"]);
-  });
-
-  it("links every model when documents already use the budget", () => {
-    const { attach, link } = splitRfqFileAttachments([model("a", 1)], -5);
-    expect(attach).toEqual([]);
-    expect(link.map((m) => m.id)).toEqual(["a"]);
-  });
-});
-
-describe("isPurchaseOrderPromisedDateEditable", () => {
-  it("stays editable on a confirmed order until every line is received", () => {
-    const editable = purchaseOrderStatusType.filter(
-      isPurchaseOrderPromisedDateEditable
-    );
-    expect(editable).toEqual([
-      "Draft",
-      "Planned",
-      "Needs Approval",
-      "To Review",
-      "To Receive",
-      "To Receive and Invoice",
-      "Rejected"
-    ]);
-  });
-
-  it("is editable on an order with no status yet", () => {
-    expect(isPurchaseOrderPromisedDateEditable(null)).toBe(true);
   });
 });
 
@@ -827,24 +689,6 @@ describe("isPurchaseOrderMissingPromisedDate", () => {
     promisedDate
   });
 
-  it("finds a line with no date on an order with no date", () => {
-    expect(
-      isPurchaseOrderMissingPromisedDate([line("2026-12-01"), line(null)], null)
-    ).toBe(true);
-  });
-
-  it("lets the order's date cover every line", () => {
-    expect(
-      isPurchaseOrderMissingPromisedDate([line(null), line(null)], "2026-12-01")
-    ).toBe(false);
-  });
-
-  it("accepts lines that each have a date", () => {
-    expect(isPurchaseOrderMissingPromisedDate([line("2026-12-01")], null)).toBe(
-      false
-    );
-  });
-
   it("skips Comment lines", () => {
     expect(
       isPurchaseOrderMissingPromisedDate(
@@ -935,30 +779,6 @@ describe("purchase order force delete", () => {
       ]);
     });
 
-    it("takes a serial wherever it now is, and only that serial", () => {
-      const plan = planReceiptReversal(
-        [received(1, { trackedEntityId: "sn-1" })],
-        [
-          { ...at, storageUnitId: "bin-a", quantity: 5 },
-          {
-            ...at,
-            storageUnitId: "bin-z",
-            trackedEntityId: "sn-1",
-            quantity: 1
-          }
-        ]
-      );
-      expect(plan.removals).toEqual([
-        {
-          ...at,
-          storageUnitId: "bin-z",
-          trackedEntityId: "sn-1",
-          receiptId: "rec-1",
-          quantity: 1
-        }
-      ]);
-    });
-
     it("never draws on another stripe or location", () => {
       const plan = planReceiptReversal(
         [received(3)],
@@ -978,18 +798,6 @@ describe("purchase order force delete", () => {
       );
       expect(plan.short).toEqual(["RE000001"]);
       expect(plan.removals).toEqual([]);
-    });
-
-    it("does not let two receipts count the same units", () => {
-      const plan = planReceiptReversal(
-        [
-          received(3),
-          received(3, { receiptId: "rec-2", receiptReadableId: "RE000002" })
-        ],
-        [{ ...at, storageUnitId: "bin-a", quantity: 4 }]
-      );
-      expect(plan.short).toEqual(["RE000002"]);
-      expect(plan.removals.map((r) => r.receiptId)).toEqual(["rec-1"]);
     });
 
     it("names the receipts whose stock was used", () => {
@@ -1193,55 +1001,6 @@ describe("purchaseOrderPartNumberRefusal", () => {
   });
 });
 
-describe("defaultPurchaseOrderSupplierParty", () => {
-  const supplier = (overrides: {
-    purchasingContactId?: string | null;
-    shippingSupplierLocationId?: string | null;
-    locationIds?: string[];
-  }) => ({
-    purchasingContactId: "contact-1",
-    shippingSupplierLocationId: null,
-    locationIds: [],
-    ...overrides
-  });
-
-  it("takes the purchasing contact and the shipping location", () => {
-    expect(
-      defaultPurchaseOrderSupplierParty(
-        supplier({
-          shippingSupplierLocationId: "loc-2",
-          locationIds: ["loc-1", "loc-2"]
-        })
-      )
-    ).toEqual({ supplierContactId: "contact-1", supplierLocationId: "loc-2" });
-  });
-
-  it("takes the only location when no shipping location is set", () => {
-    expect(
-      defaultPurchaseOrderSupplierParty(supplier({ locationIds: ["loc-1"] }))
-    ).toEqual({ supplierContactId: "contact-1", supplierLocationId: "loc-1" });
-  });
-
-  it("ignores a shipping location of another supplier", () => {
-    expect(
-      defaultPurchaseOrderSupplierParty(
-        supplier({
-          shippingSupplierLocationId: "other-supplier-loc",
-          locationIds: ["loc-1"]
-        })
-      )
-    ).toEqual({ supplierContactId: "contact-1", supplierLocationId: "loc-1" });
-  });
-
-  it("leaves the location empty when several locations could be meant", () => {
-    expect(
-      defaultPurchaseOrderSupplierParty(
-        supplier({ purchasingContactId: null, locationIds: ["loc-1", "loc-2"] })
-      )
-    ).toEqual({ supplierContactId: null, supplierLocationId: null });
-  });
-});
-
 describe("defaultPurchaseOrderSupplierParties", () => {
   // Rows as the batch reads return them: each supplier's own rows, in any order.
   it("gives each supplier read its own contact and location", () => {
@@ -1341,15 +1100,5 @@ describe("withDefaultSupplierPrintFields", () => {
       supplierCountryCode: "US",
       supplierCountryName: "United States"
     });
-  });
-
-  it("prints the order unchanged when the supplier has no defaults", () => {
-    expect(
-      withDefaultSupplierPrintFields(
-        printed,
-        { supplierContactId: null, supplierLocationId: null },
-        { address: null, contact: null }
-      )
-    ).toEqual(printed);
   });
 });

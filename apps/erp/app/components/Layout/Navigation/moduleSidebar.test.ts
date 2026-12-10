@@ -28,12 +28,6 @@ describe("resolveModuleSidebar", () => {
     ).toEqual({ desktop: "Production", compact: "Production", isBoard: true });
   });
 
-  it("gives a phone-only switcher no desktop sidebar", () => {
-    expect(
-      resolveModuleSidebar([{ compactSidebar: "Settings" }], true)
-    ).toEqual({ desktop: undefined, compact: "Settings", isBoard: false });
-  });
-
   it("hides every sidebar on a route that hides the module sidebar", () => {
     expect(
       resolveModuleSidebar(

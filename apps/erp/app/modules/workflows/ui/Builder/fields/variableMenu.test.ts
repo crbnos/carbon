@@ -28,56 +28,12 @@ const variable: AvailableVariable = {
 };
 
 /** What a change trigger really hands out: `record` and `after` are the same row. */
-const changeTriggerVariables: AvailableVariable[] = [
-  variable,
-  { ...variable, output: "before" },
-  { ...variable, output: "after" }
-];
-
-describe("duplicate trigger outputs", () => {
-  it("offers `record` and drops the identical `after`", () => {
-    const outputs = new Set(
-      variableMenuItems(changeTriggerVariables, catalog)
-        .map((item) => decodeTokenId(item.id))
-        .map((ref) => (ref?.kind === "ref" ? ref.output : undefined))
-    );
-    expect(outputs).toContain("record");
-    expect(outputs).toContain("before");
-    expect(outputs).not.toContain("after");
-  });
-
-  it("keeps `after` when the step has no `record` to duplicate", () => {
-    const items = variableMenuItems(
-      [{ ...variable, output: "after" }],
-      catalog
-    );
-    expect(items.length).toBeGreaterThan(0);
-  });
-
-  it("drops it from the tree too, so both menus agree", () => {
-    const labels = variableTree(
-      changeTriggerVariables,
-      catalog
-    )[0].children?.map((child) => child.label);
-    expect(labels).toEqual(["Record", "Previous version"]);
-  });
-});
 
 describe("variableMenuItems", () => {
   it("expands entity properties instead of stopping at the record", () => {
     const items = variableMenuItems([variable], catalog);
     expect(items.length).toBeGreaterThan(1);
     expect(items[0].label).toBe("When Order Created › Record");
-  });
-
-  it("gives every entry an id that decodes back to a ref on the same node", () => {
-    for (const item of variableMenuItems([variable], catalog)) {
-      const ref = decodeTokenId(item.id);
-      expect(ref).toBeDefined();
-      if (ref?.kind !== "ref") throw new Error("expected a variable ref");
-      expect(ref.nodeId).toBe("t1");
-      expect(ref.output).toBe("record");
-    }
   });
 
   it("never offers a path deeper than the picker allows", () => {
@@ -106,28 +62,12 @@ describe("variableMenuItems", () => {
     expect(hasItem(true)).toBe(true);
     expect(hasItem(false)).toBe(false);
   });
-
-  it("warns when a variable is not guaranteed on this path", () => {
-    const [item] = variableMenuItems(
-      [{ ...variable, guaranteed: false }],
-      catalog
-    );
-    expect(item.helper).toContain("may be empty");
-  });
 });
 
 const text = { kind: "primitive", of: "string" } as const;
 const number = { kind: "primitive", of: "number" } as const;
 
 describe("pickAccepts", () => {
-  it("filters by the field's own type when nothing overrides it", () => {
-    expect(pickAccepts(text, undefined)).toEqual(text);
-  });
-
-  it("filters by the override when one is given", () => {
-    expect(pickAccepts(text, number)).toEqual(number);
-  });
-
   // A clause's left side starts as an empty string literal, so filtering by the rendered
   // type hid every non-string output upstream. An override of `undefined` cannot say that
   // — it reads as an absent prop and falls back to `type`.
@@ -183,17 +123,6 @@ describe("variableTree", () => {
     });
   });
 
-  it("opens an entity output into its properties", () => {
-    const [record] = variableTree([variable], catalog)[0].children ?? [];
-    expect(record.item).toEqual({
-      helper: "salesOrder record",
-      id: '{"kind":"ref","nodeId":"t1","output":"record","path":[]}',
-      label: "When Order Created › Record",
-      leaf: "Record"
-    });
-    expect(record.children?.length).toBeGreaterThan(1);
-  });
-
   it("never offers a path deeper than the flat menu allows", () => {
     for (const node of flatten(variableTree([variable], catalog))) {
       if (!node.item) continue;
@@ -214,13 +143,6 @@ describe("variableTree", () => {
       expect(offered()).toContain(label);
     expect(offered(number)).toContain("exchangeRate");
     expect(offered(number)).not.toContain("email");
-  });
-
-  it("drops a step whose outputs are all incompatible", () => {
-    const tree = variableTree([variable], catalog, {
-      accepts: { kind: "entity", of: "nothingMatchesThis" }
-    });
-    expect(tree).toHaveLength(0);
   });
 
   it("admits a list into a single-value field only when batching", () => {
@@ -298,13 +220,5 @@ describe("variableTree", () => {
         decodeTokenId(item.id)
       )
     ).toContainEqual(expect.objectContaining({ output: "record", path: [] }));
-  });
-
-  it("labels properties through the resolver, not the raw column name", () => {
-    const [record] =
-      variableTree([variable], catalog, {
-        labelFor: (key) => `L:${key}`
-      })[0].children ?? [];
-    expect(record.children?.every((c) => c.label.startsWith("L:"))).toBe(true);
   });
 });

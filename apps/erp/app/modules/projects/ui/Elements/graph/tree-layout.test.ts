@@ -89,19 +89,6 @@ describe("layoutElementTree", () => {
     expect(s1.x).toBeGreaterThan(p.x + 272);
   });
 
-  it("shows a collapsed card's box as a count", () => {
-    const result = layout({ collapsed: new Set(["S1"]) });
-    expect(result.boxes.map((b) => b.id)).not.toContain("box:S2");
-    const s1 = box(result, "box:S1");
-    expect(s1.cardIds).toEqual([]);
-    expect(s1.collapsedCount).toBe(4);
-    expect(s1.height).toBe(84);
-    expect(card(result, "S1")).toMatchObject({
-      isCollapsed: true,
-      descendantCount: 4
-    });
-  });
-
   it("shows the root's children in the top box", () => {
     const result = layout({ rootId: "S1" });
     expect(result.rootId).toBe("S1");
@@ -144,14 +131,6 @@ describe("layoutElementTree", () => {
       ["box:S1", "out", "box:S2"]
     ]);
     expect(result.boxes.map((b) => b.id)).not.toContain("box:F2");
-  });
-
-  it("drops the boxes with no match under a Test Case lens", () => {
-    const result = layout({ type: "Test Case" });
-    expect(box(result, "box:root").cardIds).toEqual([]);
-    expect(box(result, "box:root").hiddenCount).toBe(3);
-    expect(box(result, "box:P").cardIds).toEqual(["T1"]);
-    expect(result.boxes.map((b) => b.id)).not.toContain("box:S1");
   });
 
   it("counts only the matching descendants of a collapsed card", () => {

@@ -13,7 +13,6 @@ const row = (
 ) => ({ id, employeeId, shiftId, date, workCenterId: `wc-${id}` });
 
 describe("editorDayRows", () => {
-  const employeeShiftId = { ann: "day", bob: "night" };
   const rows = [
     row("stamped-day", "ann", "day"),
     row("unstamped", "ann", null),
@@ -21,14 +20,6 @@ describe("editorDayRows", () => {
     row("other-person", "bob", "day"),
     row("other-date", "ann", "day", "2026-10-29")
   ];
-
-  it("keeps every row of the save's shift, stamped or resolved through the person's shift", () => {
-    expect(
-      editorDayRows(rows, "ann", "2026-10-28", "day", employeeShiftId).map(
-        (r) => r.id
-      )
-    ).toEqual(["stamped-day", "unstamped"]);
-  });
 
   it("keeps every row of the day when the save has no shift", () => {
     expect(

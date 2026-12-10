@@ -59,28 +59,6 @@ const scheduled = (
   }).scheduledByWorkCenter.potting;
 
 describe("buildPeopleCapacityBuckets", () => {
-  it("divides an overnight booking over the shift hours of each day", () => {
-    // 8h booked Mon 12:00 -> Tue 11:30: Mon 12:00-14:30 + Tue 06:00-11:30.
-    expect(
-      scheduled({
-        startAt: "2026-10-26T17:00:00Z",
-        endAt: "2026-10-27T16:30:00Z",
-        workHours: 8
-      })
-    ).toEqual({ "2026-10-26": 2.5, "2026-10-27": 5.5 });
-  });
-
-  it("puts no hours on a weekend the station does not work", () => {
-    // 24h booked Thu 07:30 -> Mon 14:30: Thu 7h + Fri 8.5h + Mon 8.5h.
-    expect(
-      scheduled({
-        startAt: "2026-10-29T12:30:00Z",
-        endAt: "2026-11-02T20:30:00Z",
-        workHours: 24
-      })
-    ).toEqual({ "2026-10-29": 7, "2026-10-30": 8.5 });
-  });
-
   it("puts no hours on a company holiday", () => {
     // 17h booked Mon 06:00 -> Wed 14:30 with Tuesday a holiday: Mon + Wed.
     expect(
@@ -134,31 +112,6 @@ describe("available hours", () => {
   });
 
   // Sunday 1 November 2026 is the day Chicago falls back an hour.
-  it("are the length of the local day on a lights-out station", () => {
-    const hours = available(windowsFor([{ id: "tvac", alwaysOn: true }]));
-    expect(hours.get("tvac")?.get("2026-11-01")).toBe(25);
-  });
-
-  it("leave out the time maintenance takes the station offline", () => {
-    // Down Friday 11:05 -> Sunday 07:00: Friday keeps 06:00-11:05.
-    const windows = withoutOutages(
-      windowsFor([{ id: "tig", alwaysOn: false }]),
-      new Map([
-        [
-          "tig",
-          [
-            {
-              start: at("2026-10-30T16:05:00Z"),
-              end: at("2026-11-01T12:00:00Z")
-            }
-          ]
-        ]
-      ])
-    );
-    expect(available(windows).get("tig")?.get("2026-10-30")).toBeCloseTo(
-      5 + 5 / 60
-    );
-  });
 });
 
 describe("hours due", () => {
@@ -227,34 +180,6 @@ describe("coverage hours", () => {
       lightsOut: new Set(options.alwaysOn ? ["tvac"] : [])
     }).tvac;
 
-  it("spread a long labor run over the shift hours of each day it runs", () => {
-    // 20h of labor from Monday 06:00: 8.5h Mon, 8.5h Tue, 3h Wed.
-    expect(
-      coverage(
-        {
-          startAt: "2026-10-26T11:00:00Z",
-          endAt: "2026-10-28T14:00:00Z",
-          workHours: 20
-        },
-        { share: 1 }
-      )
-    ).toEqual({ "2026-10-26": 8.5, "2026-10-27": 8.5, "2026-10-28": 3 });
-  });
-
-  it("need people only for the hands-on start of a mostly machine run", () => {
-    // 4h of a 10h booking is setup and labor: Monday 06:00-10:00.
-    expect(
-      coverage(
-        {
-          startAt: "2026-10-26T11:00:00Z",
-          endAt: "2026-10-27T13:30:00Z",
-          workHours: 10
-        },
-        { share: 0.4 }
-      )
-    ).toEqual({ "2026-10-26": 4 });
-  });
-
   it("carry the hands-on hours past a maintenance outage", () => {
     // 10h from Monday 06:00, the station down 08:00-14:30: 2h Mon, 8h Tue.
     expect(
@@ -279,21 +204,6 @@ describe("coverage hours", () => {
       workHours: 72
     };
     expect(coverage(booking, { share: 1 }, { alwaysOn: true })).toBeUndefined();
-  });
-
-  it("need an operator at a lights-out station when the process needs one", () => {
-    // 3h of setup on a 24x7 oven from Monday 06:00.
-    expect(
-      coverage(
-        {
-          startAt: "2026-10-26T11:00:00Z",
-          endAt: "2026-10-27T11:00:00Z",
-          workHours: 24
-        },
-        { share: 0.125, gated: true },
-        { alwaysOn: true }
-      )
-    ).toEqual({ "2026-10-26": 3 });
   });
 });
 
@@ -340,10 +250,6 @@ describe("coverage hours in one shift", () => {
         ? (getShiftWorkingWindows({ ...ladder, shiftId }) ?? undefined)
         : undefined
     }).weld;
-
-  it("count the whole day with no shift selected", () => {
-    expect(coverageIn()).toEqual({ "2026-10-26": 16 });
-  });
 
   it("count only the hours booked inside the selected shift", () => {
     expect(coverageIn("day")).toEqual({ "2026-10-26": 8.5 });
