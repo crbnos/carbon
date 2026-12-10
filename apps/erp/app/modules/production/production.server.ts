@@ -100,6 +100,7 @@ import {
   peopleOvertimeBulkValidator,
   peopleWeekAssignValidator,
   peopleWeekMoveValidator,
+  peopleRestoreValidator,
   peopleWeekUnassignValidator,
   plannedOrderIdValidator,
   procedureStatus,
@@ -3184,7 +3185,10 @@ export const updateJobOperation = defineServiceFn({
  *
  * @param id - The job operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
+ *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
+ *   revision. An unknown number, or a bare number with several revisions, is
+ *   refused. Empty text clears it.
  *
  * @mcp
  */
@@ -4183,7 +4187,55 @@ export const unassignPerson = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People assignment removed", [
       removed.data.workCenterId
     ]);
-    return { id };
+    // what was removed, so the caller can offer to put it back
+    return { id, removed: [removed.data] };
+  }
+});
+
+/**
+ * Put back assignments an unassign removed (its `removed` rows), as an undo.
+ *
+ * @remarks
+ * All or nothing. The rows keep their ids, so repeating it changes nothing.
+ * Refused when a day has been booked since. The work centers are rescheduled.
+ *
+ * @mcp
+ */
+export const restorePersonAssignments = defineServiceFn({
+  input: peopleRestoreValidator,
+  permission: { "production.resourcePlanning": "Edit" },
+
+  async run(ctx, { rows }) {
+    const refused = await service.requireBoardReferences(ctx, {
+      employee: rows.map((row) => row.employeeId),
+      location: rows.map((row) => row.locationId),
+      shift: rows.map((row) => row.shiftId),
+      workCenter: rows.map((row) => row.workCenterId)
+    });
+    if (refused) return refused;
+
+    const written = await service.catchInternal(
+      ctx,
+      "Failed to restore people assignments",
+      () =>
+        service.restorePeopleAssignments(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          ctx.auditUserId,
+          rows
+        )
+    );
+    if (written instanceof CarbonError) return written;
+    if ("conflict" in written) {
+      return ctx.error(
+        "conflict",
+        "Can't undo: that day has been booked since. Assign them again instead."
+      );
+    }
+    await service.notifyPeopleChange(ctx, "People assignment restored", [
+      ...new Set(rows.map((row) => row.workCenterId))
+    ]);
+    return { restored: written.restored };
   }
 });
 
@@ -4593,7 +4645,7 @@ export const unassignPersonWeek = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People week unassignment", [
       week.workCenterId
     ]);
-    return { employeeId: week.employeeId };
+    return { employeeId: week.employeeId, removed: written };
   }
 });
 

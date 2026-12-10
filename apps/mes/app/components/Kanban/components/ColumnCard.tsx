@@ -18,21 +18,28 @@ import { useDndContext } from "@dnd-kit/core";
 import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { cva } from "class-variance-authority";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { LuGripVertical } from "react-icons/lu";
 import { Link } from "react-router";
 import { useUrlParams } from "#/hooks";
 import { path } from "#/utils/path";
-import type { Column, ColumnDragData, DisplaySettings, Item } from "../types";
+import type {
+  Column,
+  ColumnDragData,
+  DisplaySettings,
+  Item,
+  Progress
+} from "../types";
 import { ItemCard } from "./ItemCard";
 
-interface Progress {
-  totalDuration: number;
-  progress: number;
-  active: boolean;
-  employees?: Set<string>;
-}
+// First guesses with the gap below; the virtualizer measures each card it
+// renders. A guess far off makes the scrollbar jump as the column scrolls.
+const ESTIMATED_CARD_HEIGHT = 400;
+const ESTIMATED_THUMBNAIL_CARD_HEIGHT = 700;
+// Phones show a small thumbnail beside the title, not the large image.
+const ESTIMATED_PHONE_CARD_HEIGHT = 270;
 
 type ColumnCardProps = {
   column: Column;
@@ -54,6 +61,23 @@ export function ColumnCard({
   const itemsIds = useMemo(() => {
     return items.map((item) => item.id);
   }, [items]);
+
+  // A schedule holds hundreds of cards and shows a few: building every card
+  // at once blocks the page for seconds.
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { isPhone } = useViewport();
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => viewportRef.current,
+    getItemKey: (index) => items[index]!.id,
+    estimateSize: (index) =>
+      isPhone
+        ? ESTIMATED_PHONE_CARD_HEIGHT
+        : displaySettings.showThumbnail && items[index]!.thumbnailPath
+          ? ESTIMATED_THUMBNAIL_CARD_HEIGHT
+          : ESTIMATED_CARD_HEIGHT,
+    overscan: 2
+  });
 
   const totalDuration = items.reduce((acc, item) => {
     return acc + Math.max((item.duration ?? 0) - (item.progress ?? 0), 0);
@@ -179,17 +203,37 @@ export function ColumnCard({
           className="cursor-grab relative max-md:hidden"
         />
       </div>
-      <ScrollArea className="flex-grow">
-        <div className="flex flex-col gap-2 p-2 max-md:group-only/column:px-4 max-md:group-only/column:gap-3">
+      <ScrollArea className="flex-grow" viewportRef={viewportRef}>
+        <div className="px-2 pt-2 max-md:group-only/column:px-4">
           <SortableContext items={itemsIds}>
-            {items.map((item) => (
-              <ItemCard
-                key={item.id!}
-                item={item}
-                progressByItemId={progressByItemId}
-                {...displaySettings}
-              />
-            ))}
+            <div
+              className="relative w-full"
+              style={{ height: virtualizer.getTotalSize() }}
+            >
+              {virtualizer.getVirtualItems().map((row) => {
+                const item = items[row.index]!;
+                const live = progressByItemId?.[item.id];
+                return (
+                  <div
+                    key={row.key}
+                    data-index={row.index}
+                    ref={virtualizer.measureElement}
+                    // The bottom padding is the gap between cards: it is
+                    // part of the measured height.
+                    className="absolute left-0 top-0 w-full pb-2 max-md:group-only/column:pb-3"
+                    style={{ transform: `translateY(${row.start}px)` }}
+                  >
+                    <ItemCard
+                      item={item}
+                      progress={live?.progress}
+                      active={live?.active}
+                      activeCount={live?.employees?.size}
+                      {...displaySettings}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </SortableContext>
         </div>
         <ScrollBar orientation="horizontal" />

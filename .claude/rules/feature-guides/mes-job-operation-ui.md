@@ -13,6 +13,7 @@ paths:
   - "packages/react/src/hooks/useKeyboardWedge.ts"
   - "apps/mes/app/routes/x+/traveler.*"
   - "apps/mes/app/routes/x+/line-feed*"
+  - "apps/mes/app/utils/jobMaterial.ts"
   - "apps/mes/app/utils/traveler.ts"
   - "apps/mes/app/utils/trackedMaterials.ts"
   - "apps/mes/app/utils/workUnit.ts"

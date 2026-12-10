@@ -130,3 +130,58 @@ export function getMaterialId(material: {
     "-"
   );
 }
+
+/**
+ * The text a part link in a work instruction shows: the part number, then the
+ * name, or the number alone when the name adds nothing. The `@` menu and the
+ * `@[part number]` text both label a link with it.
+ */
+export function partLinkLabel(item: {
+  name: string | null;
+  readableIdWithRevision: string;
+}): string {
+  const name = distinctItemText(item.readableIdWithRevision, item.name);
+  return name
+    ? `${item.readableIdWithRevision} · ${name}`
+    : item.readableIdWithRevision;
+}
+
+type RefItem = {
+  id: string;
+  name: string | null;
+  readableId: string;
+  readableIdWithRevision: string;
+};
+
+/**
+ * Matches part numbers to items: a number with its revision (`ST-050.B`)
+ * names that revision, a bare number the one revision it has. A bare number
+ * with several revisions is ambiguous rather than guessed, and so is a number
+ * several items share (a part and a tool of one number): its options are the
+ * distinct numbers, one when they all read alike. Each match is labelled as
+ * the editor's `@` labels a part.
+ */
+export function resolveItemRefs(refs: string[], items: RefItem[]) {
+  const found = new Map<string, { id: string; label: string }>();
+  const unknown: string[] = [];
+  const ambiguous: { ref: string; options: string[] }[] = [];
+  const byRevision = Map.groupBy(items, (item) => item.readableIdWithRevision);
+  const byNumber = Map.groupBy(items, (item) => item.readableId);
+  for (const ref of refs) {
+    const matches = byRevision.get(ref) ?? byNumber.get(ref) ?? [];
+    if (matches.length === 1) {
+      const item = matches[0]!;
+      found.set(ref, { id: item.id, label: partLinkLabel(item) });
+    } else if (matches.length === 0) {
+      unknown.push(ref);
+    } else {
+      ambiguous.push({
+        ref,
+        options: [
+          ...new Set(matches.map((item) => item.readableIdWithRevision))
+        ].sort()
+      });
+    }
+  }
+  return { found, unknown, ambiguous };
+}

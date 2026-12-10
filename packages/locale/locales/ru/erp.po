@@ -185,6 +185,10 @@ msgstr "{0, plural, one {# связь} few {# связи} other {# связей}
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# требует внимания} few {# требуют внимания} many {# требуют внимания} other {# требуют внимания}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# открытая заявка на закупку} few {# открытые заявки на закупку} many {# открытых заявок на закупку} other {# открытых заявок на закупку}}"
+
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
 msgstr "{0, plural, one {# операция не имеет временных нормативов} few {# операции не имеют временных нормативов} many {# операций не имеют временных нормативов} other {# операций не имеют временных нормативов}}"
@@ -272,6 +276,10 @@ msgstr "{0, plural, one {Скопировано # назначение} other {�
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {Создает # элемент} other {Создает # элементов}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {Отклонить # заявку на закупку} few {Отклонить # заявки на закупку} many {Отклонить # заявок на закупку} other {Отклонить # заявок на закупку}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -830,34 +838,17 @@ msgstr "{0}/{1} просмотрено"
 msgid "{0}/h"
 msgstr "{0}/ч"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}д"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}д рано"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}д в других местах"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}д поздно"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}д выходной"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}ч свободно"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}ч требуется"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -1064,8 +1055,14 @@ msgstr "{days}д"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {Отставание от плана на # день} other {Отставание от плана на # дней}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr "{daysElsewhere} д. в других отделах"
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# день} other {# дней}} до {due}"
+
+msgid "{daysOff}d off"
+msgstr "{daysOff} д. выходных"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "${delegatedTo} отправляет это в вашу бухгалтерскую книгу, поэтому Carbon не отправляет это. Ваш сохраненный выбор сохраняется на случай, если это изменится."
@@ -1116,6 +1113,9 @@ msgstr "Шестнадцатеричное значение: {fieldLabel}"
 msgid "{foundHere} found here"
 msgstr "{foundHere} найдено здесь"
 
+msgid "{freeHours}h free"
+msgstr "{freeHours} ч свободно"
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1131,6 +1131,12 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# группа} few {# группы} many {# групп} other {# группы}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# заявка на закупку уже обработана} few {# заявки на закупку уже обработаны} many {# заявок на закупку уже обработаны} other {# заявок на закупку уже обработаны}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr "{headcount, plural, one {# сотрудник} few {# сотрудника} many {# сотрудников} other {# сотрудника}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Еще # запись.} other {Еще # записей.}}"
@@ -1260,11 +1266,17 @@ msgstr "{name} на {day}"
 msgid "{name} path"
 msgstr "{name} траектория"
 
+msgid "{name} removed for the week"
+msgstr "{name} снят на неделю"
+
 msgid "{name} replaced"
 msgstr "{name} заменено"
 
 msgid "{name} returns!"
 msgstr "{name} вернулся!"
+
+msgid "{name} unassigned"
+msgstr "{name} снят с назначения"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1352,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {период} few {периода} many {периодов} other {периода}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr "{personDays, plural, one {# человеко-день} few {# человеко-дня} other {# человеко-дней}}"
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, one {# подходящий сотрудник размещён и выделен} few {# подходящих сотрудника размещены и выделены} many {# подходящих сотрудников размещены и выделены} other {# подходящих сотрудников размещены и выделены}}"
+
 msgid "{position} of {total}"
 msgstr "{position} из {total}"
 
@@ -1427,6 +1445,12 @@ msgstr "{serialLabel} не содержит компонентов, записа
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# строка пропущена} other {# строк пропущено}}"
+
+msgid "{staffed}h staffed"
+msgstr "{staffed} ч назначено"
+
+msgid "{staffedHours}h staffed"
+msgstr "{staffedHours} ч укомплектовано"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} изменилось с момента загрузки страницы"
@@ -1557,6 +1581,9 @@ msgstr "+{0}ч"
 
 msgid "+{more} more"
 msgstr "+{more} еще"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} заказано"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Добавить поставщика деталей</0> для этой номенклатуры, чтобы установить основного поставщика."
@@ -2442,6 +2469,9 @@ msgstr "Шаг маршрута для запущенного производс
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Прогон начинается, когда период блокируется или с помощью прогона периода. Каждый прогон вычисляет фактические ставки, бремени проектов и выставляет счета бремени на строках Cost Plus."
 
+msgid "A running timer runs until the operator stops it."
+msgstr "Запущенный таймер работает, пока оператор его не остановит."
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Документ продажи, который выставляет счет-фактуру покупателю за позиции услуг по договору: единовременные и повторяющиеся платежи, выставляемые по запланированному графику с момента подтверждения до завершения или отмены."
 
@@ -3242,6 +3272,9 @@ msgstr "Добавить шаг"
 msgid "Add a step or question"
 msgstr "Добавить шаг или вопрос"
 
+msgid "Add a supplier part"
+msgstr "Добавить деталь поставщика"
+
 msgid "Add Ability"
 msgstr "Добавить навык"
 
@@ -3667,6 +3700,9 @@ msgstr "Добавить в"
 msgid "Add to batch"
 msgstr "Добавить в серию"
 
+msgid "Add to PO"
+msgstr "Добавить в заказ на закупку"
+
 msgid "Add to stock for future use"
 msgstr "Добавить в запас для будущего использования"
 
@@ -3748,6 +3784,9 @@ msgstr "Адрес строка2"
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Добавляет себестоимость, которая не была отнесена на актив, такую как затраты труда и материалов производственного заказа, который не был зафиксирован. Стоимость проводится на актив со счета, с которого она была потрачена: Нераспределенная прибыль за предыдущий год или расходы труда и материалов текущего года."
 
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "Будет добавлено в {draftPurchaseOrderReadableId}"
+
 msgid "Adds to an existing batch"
 msgstr "Добавляется в существующую серию"
 
@@ -3801,6 +3840,21 @@ msgstr "После"
 
 msgid "After (calculation method)"
 msgstr "После (способ расчета)"
+
+msgid "After 1 hour"
+msgstr "Через 1 час"
+
+msgid "After 10 minutes"
+msgstr "Через 10 минут"
+
+msgid "After 15 minutes"
+msgstr "Через 15 минут"
+
+msgid "After 30 minutes"
+msgstr "Через 30 минут"
+
+msgid "After 5 minutes"
+msgstr "Через 5 минут"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Когда отдел качества разрешит использовать изделие, снова откройте производственный заказ, чтобы принять изделие на склад."
@@ -3907,6 +3961,9 @@ msgstr "Все товары"
 
 msgid "All Items"
 msgstr "Все элементы"
+
+msgid "All locations"
+msgstr "Все площадки"
 
 msgid "All Locations"
 msgstr "Все местоположения"
@@ -5326,6 +5383,9 @@ msgstr "По возрастанию"
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Попросите администратора с правом доступа {0} добавить первую {1}."
 
+msgid "Ask whether the operator is still working after"
+msgstr "Спрашивать, продолжает ли оператор работу, после"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Запрашивает амортизацию, что новый расчет для этого периода должен амортизировать сейчас, и проверяет наличие черновых расчетов, завершающихся в периоде. Создайте расчет и проведите его, чтобы период имел расход амортизации и накопленную амортизацию. Пропустите с причиной, если амортизация не применяется в этом периоде."
 
@@ -5425,11 +5485,23 @@ msgstr "Активы"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Активы, обязательства и собственный капитал на определенную дату"
 
+msgid "Assign"
+msgstr "Назначить"
+
+msgid "Assign {employee} to…"
+msgstr "Назначить {employee} на…"
+
+msgid "Assign {name}'s week to…"
+msgstr "Назначить неделю {name} на…"
+
 msgid "Assign a Batch"
 msgstr "Назначить серию"
 
 msgid "Assign Batch"
 msgstr "Назначить серию"
+
+msgid "Assign for the week"
+msgstr "Назначить на неделю"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Назначьте машинное время обработки, которое ни одна загруженная операция не требовала, правильному производственному заказу, или отклоните его."
@@ -5496,6 +5568,9 @@ msgstr "Предположения"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "По {billRate} в час (почасовая ставка производственного заказа)"
+
+msgid "at {elsewhereStationNames}"
+msgstr "на {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "В {locationName}"
@@ -5704,6 +5779,9 @@ msgstr "Доступные действия (нажмите, чтобы доба
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "Доступно после {0}"
+
+msgid "Available all week"
+msgstr "Доступен всю неделю"
 
 msgid "Available hours"
 msgstr "Доступные часы"
@@ -6327,6 +6405,9 @@ msgstr "Забронировать звонок с Carbon"
 
 msgid "Book Depreciation"
 msgstr "Амортизация по книге"
+
+msgid "Booked in other departments"
+msgstr "Занят в других отделах"
 
 msgid "Books lock date (manual)"
 msgstr "Дата блокировки книг (вручную)"
@@ -7147,6 +7228,9 @@ msgstr "Изменить статус"
 
 msgid "Change status of {taskName}"
 msgstr "Изменить статус: {taskName}"
+
+msgid "Change supplier"
+msgstr "Сменить поставщика"
 
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Измените тип номенклатуры (например, Деталь, Материал, Инструмент и т. д.)"
@@ -8577,8 +8661,8 @@ msgstr "Управляйте тем, могут ли коды элементов
 msgid "Controller, Accountant"
 msgstr "Контроллер, Бухгалтер"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Управляет тем, как планирование обрабатывает снятую с производства номенклатуру: режим «Сначала израсходовать» исчерпывает имеющийся запас перед переходом на преемника, режим «Предпочесть новое» сразу перенаправляет новую потребность на преемника, режим «Только запас» сохраняет только минимальный резервный запас, а режим «Нет запаса» полностью исключает номенклатуру из планирования."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Определяет, как планирование обрабатывает снятую с производства номенклатуру: «Сначала израсходовать» расходует имеющийся запас до перехода на преемника, «Предпочитать новое» перенаправляет новую потребность на преемника, как только тот вступит в силу, «Только запас» перенаправляет новую потребность и сохраняет минимальный сервисный резерв старой номенклатуры, а «Без запаса» полностью исключает номенклатуру из планирования."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Управляет, можно ли редактировать спецификацию материалов и перечень операций выпущенной (Производство) ревизии вне приказа об изменении."
@@ -9420,11 +9504,17 @@ msgstr "Создать оператора"
 msgid "Create picking lists on release"
 msgstr "Создавать листы отбора при запуске в работу"
 
+msgid "Create PO"
+msgstr "Создать заказ на закупку"
+
 msgid "Create PO Line"
 msgstr "Создать строку заказа поставщику"
 
 msgid "Create PO Revision"
 msgstr "Создать ревизию PO"
+
+msgid "Create POs"
+msgstr "Создать заказы на закупку"
 
 msgid "Create Production Event"
 msgstr "Создать производственное событие"
@@ -10280,6 +10370,9 @@ msgstr "Дни"
 msgid "Days After Entry"
 msgstr "Дни после входа"
 
+msgid "Days at this station this week"
+msgstr "Дни на этом рабочем месте за неделю"
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Количество дней до даты уведомления или окончания аренды, за которые ответственный получит напоминание."
 
@@ -10294,6 +10387,9 @@ msgstr "Дни от заказа детали до ее доступности; 
 
 msgid "Days Off"
 msgstr "Выходные дни"
+
+msgid "Days off this week"
+msgstr "Выходные на этой неделе"
 
 msgid "Days Past Due"
 msgstr "Дни просрочки"
@@ -11748,9 +11844,6 @@ msgstr "Перетащите шаги сюда, чтобы построить и
 msgid "Drag the red waypoints in the viewer"
 msgstr "Перетащите красные точки маршрута в средство просмотра"
 
-msgid "Drag to assign"
-msgstr "Перетащите для назначения"
-
 msgid "Drag to place on drawing"
 msgstr "Перетащите, чтобы разместить на чертеже"
 
@@ -12336,6 +12429,12 @@ msgstr "Изменить группу"
 
 msgid "Edit Holiday"
 msgstr "Изменить праздник"
+
+msgid "Edit hours or split the day…"
+msgstr "Изменить часы или разбить день…"
+
+msgid "Edit hours…"
+msgstr "Изменить часы…"
 
 msgid "Edit Inspection Plan"
 msgstr "Изменить план контроля"
@@ -13363,6 +13462,9 @@ msgstr "Каждая единица имеет ставку."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Каждый пользователь, подходящий под фильтры списка. Пользователи, к которым это действие не применяется, пропускаются."
+
+msgid "Everyone is assigned"
+msgstr "Все назначены"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Все должны установить приложение-аутентификатор перед открытием этой организации."
@@ -14534,6 +14636,9 @@ msgstr "Например, Площадка или Заказал"
 
 msgid "For Form 6765 Section E"
 msgstr "Для формы 6765 раздел E"
+
+msgid "For job {jobReadableId}"
+msgstr "Для производственного заказа {jobReadableId}"
 
 msgid "Force delete"
 msgstr "Принудительное удаление"
@@ -15776,6 +15881,18 @@ msgstr "Поставщик удостоверений (IdP)"
 
 msgid "Idle"
 msgstr "Ожидание"
+
+msgid "Idle check disabled"
+msgstr "Проверка простоя отключена"
+
+msgid "Idle check enabled"
+msgstr "Проверка простоя включена"
+
+msgid "Idle timers are stopped"
+msgstr "Таймеры простоя остановлены"
+
+msgid "Idle timers keep running"
+msgstr "Таймеры простоя продолжают работать"
 
 msgid "IdP Metadata URL"
 msgstr "URL метаданных IdP"
@@ -19131,6 +19248,9 @@ msgstr "мин {minimumBatchQuantity} — недостаточно"
 msgid "Min Qty"
 msgstr "Мин. кол-во"
 
+msgid "Min. order {minimum}"
+msgstr "Мин. заказ {minimum}"
+
 msgid "Minimum"
 msgstr "Минимум"
 
@@ -19350,6 +19470,9 @@ msgstr "Ещё опции"
 msgid "More options for {0}"
 msgstr "Больше параметров для {0}"
 
+msgid "More options for {part}"
+msgstr "Другие действия для {part}"
+
 msgid "More options for {readableId}"
 msgstr "Больше параметров для {readableId}"
 
@@ -19388,6 +19511,9 @@ msgstr "Переместить {0}"
 msgid "Move {accountName}"
 msgstr "Переместить {accountName}"
 
+msgid "Move {employee} to…"
+msgstr "Переместить {employee} на…"
+
 msgid "Move {itemName} down"
 msgstr "Переместить {itemName} вниз"
 
@@ -19399,6 +19525,9 @@ msgstr "Переместить {itemName} вверх"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Переместить {itemName} вверх в {listLabel}"
+
+msgid "Move {name}'s week to…"
+msgstr "Переместить неделю {name} на…"
 
 msgid "Move back to Planned"
 msgstr "Вернуть в статус «Запланировано»"
@@ -19458,6 +19587,9 @@ msgstr "Переместить в…"
 msgid "Move up"
 msgstr "Переместить вверх"
 
+msgid "Move week to…"
+msgstr "Переместить неделю на…"
+
 msgid "Moved"
 msgstr "Перемещено"
 
@@ -19466,11 +19598,11 @@ msgstr "Перемещено"
 msgid "Moved {0} to {1} bucket"
 msgstr "Перемещено {0} в хранилище {1}"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "Перемещен {employeeName} на {targetName}"
+msgid "Moved {employee} to {station}"
+msgstr "{employee} перемещён на {station}"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "Неделя {employeeName} перемещена на {targetName}"
+msgid "Moved {employee}'s week to {station}"
+msgstr "Неделя {employee} перемещена на {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} перемещен на позицию {newPosition}"
@@ -19496,6 +19628,9 @@ msgstr "Движения"
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "Перемещение {0} было отменено"
+
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Скользящее среднее по запасу в наличии. Обновляется при поступлении, проведении счет-фактуры полученной и завершении производственного заказа."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -19551,6 +19686,9 @@ msgstr "Взаимно согласованные недопустимые ра�
 
 msgid "My Documents"
 msgstr "Мои документы"
+
+msgid "My Requisitions"
+msgstr "Мои заявки на закупку"
 
 msgid "My Saved View"
 msgstr "Мой сохраненный вид"
@@ -19622,11 +19760,17 @@ msgstr "Целевая дата потребности"
 msgid "Needed {0}"
 msgstr "Требуется {0}"
 
+msgid "Needed By"
+msgstr "Нужно к"
+
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Требуемое количество — это часы наладки и ручного труда, запланированные на эту станцию в этот день, разделённые на {personDayHours}ч и округлённые в большую сторону — смена, по которой вы фильтруете, или наиболее частая длина смены на этой площадке. При выборе смены учитываются только часы внутри этой смены. Машинное время никого не требует, как и станция без присмотра, если её процесс не требует квалифицированного оператора."
 
 msgid "Needed when the date is before the entry window"
 msgstr "Требуется, когда дата находится перед окном ввода"
+
+msgid "Needs {abilities}"
+msgstr "Требуется: {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Требуется план Business или Partner."
@@ -19979,6 +20123,9 @@ msgstr "Новый лист отбора"
 msgid "New Planning Group"
 msgstr "Новая группа планирования"
 
+msgid "New PO"
+msgstr "Новый заказ на закупку"
+
 msgid "New Pool"
 msgstr "Новый пул"
 
@@ -20035,6 +20182,9 @@ msgstr "Новое соглашение аренды"
 
 msgid "New Request"
 msgstr "Новый запрос"
+
+msgid "New Requisition"
+msgstr "Новая заявка на закупку"
 
 msgid "New Revision"
 msgstr "Новая ревизия"
@@ -20897,11 +21047,8 @@ msgstr "Нет примечаний"
 msgid "No notes were given."
 msgstr "Примечания не указаны."
 
-msgid "No one assigned"
-msgstr "Никто не назначен"
-
-msgid "No one to assign"
-msgstr "Некого назначать"
+msgid "No one to assign matches"
+msgstr "Нет подходящих для назначения"
 
 msgid "No open change requests"
 msgstr "Нет открытых запросов на изменение"
@@ -20932,6 +21079,9 @@ msgstr "Нет открытых операций"
 
 msgid "No open orders for this item are available to link."
 msgstr "Нет открытых заказов для этого товара, доступных для связи."
+
+msgid "No open purchase requisitions"
+msgstr "Нет открытых заявок на закупку"
 
 msgid "No open reimbursements"
 msgstr "Нет открытых возмещений"
@@ -21294,6 +21444,9 @@ msgstr "Единицы хранения или номера отслеживан
 msgid "No Supplier"
 msgstr "Нет поставщика"
 
+msgid "No supplier found."
+msgstr "Поставщик не найден."
+
 msgid "No supplier parts have been added yet."
 msgstr "Детали поставщика еще не добавлены."
 
@@ -21445,6 +21598,15 @@ msgstr "Никто не имеет навыка {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Никто не имеет требуемого навыка. Добавьте сотрудника к этому навыку процесса."
 
+msgid "Nobody staffed"
+msgstr "Никто не назначен"
+
+msgid "Nobody this week"
+msgstr "Никого на этой неделе"
+
+msgid "Nobody yet"
+msgstr "Пока никто не назначен"
+
 msgid "Nobody yet."
 msgstr "Пока никого нет."
 
@@ -21580,6 +21742,9 @@ msgstr "Нет на странице"
 msgid "Not posted"
 msgstr "Не проведено"
 
+msgid "Not qualified"
+msgstr "Нет квалификации"
+
 msgid "Not Qualified"
 msgstr "Не квалифицировано"
 
@@ -21642,6 +21807,9 @@ msgstr "Еще нет"
 
 msgid "Note"
 msgstr "Примечание"
+
+msgid "Note: {note}"
+msgstr "Примечание: {note}"
 
 msgid "Notes"
 msgstr "Примечания"
@@ -22265,6 +22433,9 @@ msgstr "Открыть подробности {0}"
 msgid "Open {appName} accounts"
 msgstr "Открыть аккаунты {appName}"
 
+msgid "Open {poNumber}"
+msgstr "Открыть {poNumber}"
+
 msgid "Open a change notice"
 msgstr "Открыть Извещение об изменении"
 
@@ -22388,6 +22559,9 @@ msgstr "Открыть NCR"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "Откройте один, чтобы изменить план в черновике, который рецензенты утверждают перед применением."
+
+msgid "Open orders"
+msgstr "Открытые заказы"
 
 msgid "Open Orders"
 msgstr "Открытые заказы"
@@ -22744,6 +22918,9 @@ msgstr "Итого по заказу"
 
 msgid "Ordered"
 msgstr "Заказано"
+
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "Заказано {count, plural, one {# заявка на закупку} few {# заявки на закупку} many {# заявок на закупку} other {# заявок на закупку}} по {names}"
 
 msgid "Ordered Quantity"
 msgstr "Заказанное количество"
@@ -23167,6 +23344,12 @@ msgstr "Частично пройдено"
 
 msgid "Partially Returned"
 msgstr "Частично возвращено"
+
+msgid "Partly assigned"
+msgstr "Частично назначено"
+
+msgid "Partly booked in other departments"
+msgstr "Частично занято в других отделах"
 
 msgid "Partly Recognized"
 msgstr "Частично признано"
@@ -24144,6 +24327,9 @@ msgstr "Предсказать срок поставки по графику ц�
 msgid "Predicting lead time…"
 msgstr "Прогнозирование сроков поставки…"
 
+msgid "Preferred"
+msgstr "Предпочтительный"
+
 msgid "Preferred Supplier"
 msgstr "Основной поставщик"
 
@@ -24194,6 +24380,9 @@ msgstr "Нажмите ? на любой странице, чтобы откры
 
 msgid "Press '/' for commands"
 msgstr "Нажмите '/' для команд"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Нажмите «/» для команд или {mentionChar}, чтобы упомянуть деталь"
 
 msgid "Prev"
 msgstr "Пред"
@@ -26291,6 +26480,9 @@ msgstr "Убрать фильтр {filterName}: {valueLabel}"
 msgid "Remove Filters"
 msgstr "Убрать фильтры"
 
+msgid "Remove for the week"
+msgstr "Убрать на неделю"
+
 msgid "Remove from batch"
 msgstr "Удалить из партии"
 
@@ -26698,6 +26890,12 @@ msgstr "Принудительное удаление запроса"
 msgid "Request marked paid"
 msgstr "Запрос отмечен как оплаченный"
 
+msgid "Request purchase"
+msgstr "Запросить закупку"
+
+msgid "Request Purchase"
+msgstr "Запросить закупку"
+
 msgid "Request Quote"
 msgstr "Запросить коммерческое предложение"
 
@@ -26851,6 +27049,9 @@ msgstr "Требует ремонта"
 
 msgid "Requires staffing"
 msgstr "Требует персонала"
+
+msgid "Requisitions"
+msgstr "Заявки на закупку"
 
 msgid "Reschedule from today"
 msgstr "Перепланировать с сегодняшнего дня"
@@ -28367,6 +28568,9 @@ msgstr "Поиск или создание..."
 msgid "Search parts..."
 msgstr "Поиск деталей..."
 
+msgid "Search people or skills"
+msgstr "Поиск сотрудников или навыков"
+
 msgid "Search processes..."
 msgstr "Поиск процессов..."
 
@@ -28861,6 +29065,9 @@ msgstr "Отправлять подтверждение заказа"
 
 msgid "Send Reminder"
 msgstr "Отправить напоминание"
+
+msgid "Send Requisition"
+msgstr "Отправить заявку на закупку"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Отправить РФП поставщикам"
@@ -29580,6 +29787,9 @@ msgstr "Недостача"
 msgid "short {0}"
 msgstr "нехватка {0}"
 
+msgid "Short {shortBy}h"
+msgstr "Недостаток {shortBy} ч"
+
 msgid "Short Description"
 msgstr "Краткое описание"
 
@@ -29615,6 +29825,9 @@ msgstr "Показать еще {0}"
 
 msgid "Show {count} results"
 msgstr "Показать {count} результатов"
+
+msgid "Show {hidden} more"
+msgstr "Показать ещё {hidden}"
 
 msgid "Show {label}"
 msgstr "Показать {label}"
@@ -29667,6 +29880,9 @@ msgstr "Показать чертёж"
 
 msgid "Show Durations"
 msgstr "Показать длительность"
+
+msgid "Show fewer"
+msgstr "Показать меньше"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Показывать ID номенклатуры в строках обозревателя спецификаций"
@@ -29736,6 +29952,9 @@ msgstr "Показано {shown} из {total}, до {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "Отображение в {parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "Показаны {limit} заявок с ближайшим сроком потребности. Закажите или отклоните часть заявок, чтобы увидеть остальные."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Показаны первые {limit} строк. Используйте поиск или фильтр, чтобы увидеть остальные."
@@ -29971,6 +30190,9 @@ msgstr "Инженер решений"
 
 msgid "Some balances have no Carbon account"
 msgstr "Некоторые остатки не имеют счета Carbon"
+
+msgid "Some days off"
+msgstr "Несколько выходных дней"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Некоторые входные данные имеют другую единицу и исключены"
@@ -30302,6 +30524,9 @@ msgstr "Состояния"
 
 msgid "Station"
 msgstr "Станция"
+
+msgid "Stations"
+msgstr "Рабочие места"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34178,6 +34403,9 @@ msgstr "в {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "Для {sentTo} на {sentDate}"
 
+msgid "To assign"
+msgstr "Требует назначения"
+
 msgid "To date"
 msgstr "Конечная дата"
 
@@ -34846,6 +35074,9 @@ msgstr "Нераспределенные денежные средства уч�
 msgid "Unapproved Supplier"
 msgstr "Неодобренный поставщик"
 
+msgid "Unassign"
+msgstr "Снять назначение"
+
 msgid "Unassign rule"
 msgstr "Отменить назначение правила"
 
@@ -34911,6 +35142,9 @@ msgstr "Недисконтированные платежи, которые ещ
 
 msgid "Undo"
 msgstr "Отменить"
+
+msgid "Undone"
+msgstr "Не выполнено"
 
 msgid "Unfirm"
 msgstr "Снять фиксацию"
@@ -35032,8 +35266,8 @@ msgstr "Единицы, объявленные неремонтируемыми 
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Единицы, не прошедшие выборку, остаются отклонёнными. Все остальные, включая не попавшие в выборку, готовы к размещению."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Единицы, которыми владеет этот покупатель, отображаются здесь после регистрации."
+msgid "Units this customer bought or rents show here."
+msgstr "Здесь показаны единицы, которые этот покупатель купил или арендует."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Единицы с открытой проблемой теперь приостанавливаются"
@@ -35975,6 +36209,9 @@ msgstr "Просмотр квитанции"
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
 
+msgid "View Rental Agreement"
+msgstr "Просмотр договора аренды"
+
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
 
@@ -36293,8 +36530,8 @@ msgstr "Недели начинаются в воскресенье. Недел�
 msgid "Weighted Average"
 msgstr "Средневзвешенное значение"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Средневзвешенная себестоимость за последний год, рассчитанная при проведении счета-фактуры"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Средневзвешенная себестоимость закупки за последний год. Когда она обновляется, задаётся в настройках раздела «Закупки»."
 
 msgid "Weighted-average discount rate"
 msgstr "Средневзвешенная ставка дисконтирования"
@@ -36599,6 +36836,9 @@ msgstr "Когда Площадка приемки ожидает прибыти
 msgid "When the rental starts, and whether it has an end."
 msgstr "Когда начинается аренда и есть ли у нее конец."
 
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr "Если приложение цеха не используется, пока работает таймер оператора, оно спрашивает, продолжает ли он работать. Если ответа нет в течение минуты, время наладки и трудозатрат останавливается на последнем введённом значении. Если приложение было закрыто, время останавливается через несколько минут."
+
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Когда поставщик обязался доставить; планирование использует эту дату для прогноза прибытия входящего запаса."
 
@@ -36890,6 +37130,9 @@ msgstr "Почему эта строка отклоняется; отображ�
 msgid "Why this restore failed"
 msgstr "Почему это восстановление не удалось"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "Почему это не будет заказано? Это увидит заявитель."
+
 msgid "Will remain as a comment line"
 msgstr "Останется в виде строки комментария"
 
@@ -37040,9 +37283,6 @@ msgstr "Запуск рабочего процесса"
 msgid "Workflows"
 msgstr "Рабочие процессы"
 
-msgid "working at {elsewhereStationNames}"
-msgstr "работающих в {elsewhereStationNames}"
-
 msgid "Working sessions on configuration and data"
 msgstr "Рабочие сессии по конфигурации и данным"
 
@@ -37192,6 +37432,9 @@ msgstr "У вас есть {0} строк, извлеченных из PDF, ко
 
 msgid "You haven't created any contacts yet."
 msgstr "Вы еще не создали контактных лиц."
+
+msgid "You haven't requested anything yet"
+msgstr "Вы пока не создали ни одной заявки"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Вы ведете единицу в своих книгах и амортизируете ее. Аренда - это выручка по мере её получения."

@@ -23,7 +23,7 @@ A cancelled job's picks: `tests/integration/production/cancel-job.test.ts`. Writ
 - A Make to Order line on a stocked Consume First predecessor becomes a Pull from Inventory line; with no stock it swaps to the successor's method (`swapMadeSubAssembly`).
 - A picking list never stages a Make to Order line (`generatePickingList`, `get_picking_schedule`).
 - Inside one picking list the predecessor's stock test is the running balance of the list, never a fresh stock read (`generatePickingList`, `getWarehouseOnHand`).
-- `discontinuationDate` only stops new purchase suggestions for the predecessor; it never stops picking or production.
+- `discontinuationDate` only stops new order suggestions for a Consume First or Prefer New predecessor, bought or made (`get_purchasing_planning`, `get_production_planning`); Stock Only keeps its reserve regardless. It never stops picking or production.
 
 ## Where to start reading
 

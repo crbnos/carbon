@@ -1283,7 +1283,7 @@ export const path = {
     exchangeRates: `${x}/accounting/exchange-rates`,
     executivePnl: `${x}/reports/executive-pnl`,
     external: {
-      mes: `${MES_URL}/x`,
+      mes: MES_URL,
       mesBatch: (id: string) => `${MES_URL}/x/batch/${id}`,
       mesJob: (id: string) => `${MES_URL}/x/job/${id}`,
       mesJobOperation: (id: string) => `${MES_URL}/x/operation/${id}`,
@@ -2445,6 +2445,9 @@ export const path = {
     purchaseOrderStatus: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/status`),
     purchaseOrders: `${x}/purchasing/orders`,
+    purchaseRequisitions: `${x}/purchasing/requisitions`,
+    myPurchaseRequisitions: `${x}/purchase-requisitions`,
+    newPurchaseRequisition: `${x}/purchase-requisitions/new`,
     purchaseReturnOrder: (id: string) =>
       generatePath(`${x}/purchase-return-order/${id}`),
     purchaseReturnOrderConfirm: (id: string) =>

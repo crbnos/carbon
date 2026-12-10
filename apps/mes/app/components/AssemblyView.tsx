@@ -975,6 +975,9 @@ export function AssemblyView({
   // The unit on screen, open or looked back at: a quality issue and an
   // unconsume name it (the server accepts a unit done here for those).
   const reviewEntity = navigatesByEntity ? workUnit.unit : currentEntity;
+  // The unit a scan, or a part asked for, goes into.
+  const issueUnitId =
+    workEntity?.id ?? (navigatesByEntity ? undefined : trackedEntities[0]?.id);
   // The Issue dialog opens on a finished unit too, for Unconsume only.
   const issueDialogBlocked = writesBlocked && !reviewEntity;
   const canPickUnit = workUnit.canPick;
@@ -1948,9 +1951,7 @@ export function AssemblyView({
   // already sits in, or goes to its traveler.
   useTravelerScan({
     operationId,
-    parentTrackedEntityId:
-      workEntity?.id ??
-      (navigatesByEntity ? undefined : trackedEntities[0]?.id),
+    parentTrackedEntityId: issueUnitId,
     jobOperationStepId: step?.id,
     unitNumber: activeIndex + 1,
     active: !issueModal.isOpen && !abilityBlocked,
@@ -2939,6 +2940,7 @@ export function AssemblyView({
       {scrapParts.modal}
       <NeedMaterialModal
         operationId={operationId}
+        unitId={issueUnitId}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />

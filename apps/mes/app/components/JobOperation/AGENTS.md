@@ -9,7 +9,7 @@ The operator's screens for one job operation (operation, assembly and inspection
 cd tests && pnpm exec vitest list integration/mes
 # Unit tests beside the MES code
 cd apps/mes && pnpm exec vitest list
-# The timer, the floor rule, step order, machine occupancy and the next-job gate, shared with the ERP's API
+# The timer and the floor rule, shared with the ERP's API
 cd packages/lib && pnpm exec vitest list src/production
 # The scan reader
 cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.ts
@@ -26,20 +26,17 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
-- Only the requester or an inventory editor resolves a material request (`resolveMaterialRequest`).
-- A one-job work center held by another occupant shows `MachineBusyWarning` (`machineOccupantFor`); the guard under the press lock (`startMachineProductionEvent`) decides. A job not next shows `NextJobWarning`. Both render in `StartGateBanners`.
-- Another person's press that stops this screen's machine time shows a toast (`machineTimeStoppedBy` in `useOperation`).
-- With a pause reason required, the assembly view does not end the Labor timer when every step is recorded.
+- Only an inventory editor delivers, closes or dismisses a material request (a dismissal needs a reason); its requester may only cancel their own open one, from Need material (`apps/mes/app/routes/x+/line-feed.$materialRequestId.resolve.tsx`, `line-feed.$materialRequestId.dismiss.tsx`, `material-request.$materialRequestId.cancel.tsx`). These routes are the only check: they close a request as the service role, because no API caller may update one (RLS refuses it, `tests/integration/sql/authz-fixes.test.sql`). The board keeps closed requests under its Resolved, Dismissed and Cancelled tabs (`material-requests.tsx`).
 
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
-- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`).
-- What disables a Start: the loaders' `gates`, `startBlocked`, `autoStartAllowed` (`utils/startGates.ts`). The step order confirm and pause reason dialog: `useTimerGate`.
-- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`apps/mes/app/components/JobOperation/hooks/useWorkUnit.ts`) on the screen.
+- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`). Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
+- What delivering a material request does (issue to its line, add an extra part, only bring it, or close it): `materialRequestDelivery` (`packages/database/src/material-request.ts`), decided on the server: the ERP posting follows it, and the MES loaders send its answer as `delivery`, so a screen only shows it. Its tests list the rules. A serial or batch request names the unit the operator has open (`parentTrackedEntityId`, set by `apps/mes/app/routes/x+/material-request.new.tsx` through `resolveWorkUnit`; none on a batched run): the feeder scans its lots (`LotDelivery.tsx`) and delivering consumes them into that unit, so the station scans nothing. A request with no unit stays bring. The dialogs live at page level (`apps/mes/app/components/MaterialRequest/MaterialRequestActions.tsx`), so one stays open and says what happened when realtime closes its request.
+- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
-- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard` (`apps/mes/app/services/line-feed.ts`), `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
+- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard`, `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
 
 ## Domain terms
 
@@ -52,9 +49,6 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Traveler — a unit label's QR holds `/x/traveler/<id>`. Scans compare the path only, because a label keeps the origin it was printed from.
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
 - Ability gate — the process's `abilityPolicy`. Warn shows a banner; Block disables production work.
-- Step order — `companySettings.stepOrderPolicy` (Off, Warn, Block). Block disables and refuses Start (`stepOrderShortfallFor`); Warn asks in `StepOrderConfirm` and resubmits with `allowOutOfOrder`. An operation with time is never gated; a Canceled step counts as finished.
-- Pause reason — `pauseReasonRequiredFor` (the setting, once a reason exists): Pause opens `PauseReasonModal`, and `endOperationTimer` refuses an End without one. Written on the paused event only.
-- Next job — with `requireNextJob` on, any job opens; only the Next up card, one with time, or a user with Priorities Edit starts (`nextJobBlockFor`). End is never gated.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
 
 ## Never

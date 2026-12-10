@@ -6,7 +6,6 @@ import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import {
   codeSelections,
-  confirmSyncs,
   normalizeRampTransactionAmount,
   type RampCashback,
   type RampClient,
@@ -31,6 +30,7 @@ import {
   rampEntityQuery
 } from "./ramp-sync-policy";
 import {
+  confirmRampSyncs,
   chargesDeepLinkUrl,
   documentTypeForFile,
   type FailItem,
@@ -528,7 +528,7 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
   cardLiabilityAccountId: string | undefined,
   config: CardFamilyConfig<TItem>
 ): Promise<FamilyResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled(config.family, metadata)) {
     return result;
@@ -595,23 +595,11 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
   successful.push(...reconfirmed.successful);
   failed.push(...reconfirmed.failed);
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: config.syncType,
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp sync confirm failed", {
-      companyId,
-      syncType: config.syncType,
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: config.syncType,
+    successful,
+    failed
+  });
 
   result.reconfirmed += reconfirmed.successful.length;
   result.created = successful.length - result.reconfirmed;

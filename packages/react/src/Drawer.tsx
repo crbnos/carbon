@@ -72,14 +72,25 @@ const portalVariants = cva(
 interface DrawerPortalProps
   extends
     DialogPrimitive.DialogPortalProps,
-    VariantProps<typeof portalVariants> {}
+    VariantProps<typeof portalVariants> {
+  backdrop: boolean;
+}
 
-const DrawerPortal = ({ position, children, ...props }: DrawerPortalProps) => {
+const DrawerPortal = ({
+  position,
+  backdrop,
+  children,
+  ...props
+}: DrawerPortalProps) => {
   const open = useDialogOpen();
   const instant = useDialogInstant();
   return (
     <DialogPrimitive.Portal {...props}>
       <div
+        // This wrapper, not the backdrop inside it, is the <body> child, so
+        // the stacked-backdrop rule in theme.css compares it with its
+        // siblings (`[data-backdrop-layer]`).
+        data-backdrop-layer={backdrop ? "" : undefined}
         data-state={open ? "open" : "closed"}
         data-instant={instant ? "" : undefined}
         className={portalVariants({ position })}
@@ -276,7 +287,11 @@ const DrawerContent = forwardRef<
     return (
       <ClientOnly fallback={null}>
         {() => (
-          <DrawerPortal position={position} container={container}>
+          <DrawerPortal
+            position={position}
+            backdrop={overlay}
+            container={container}
+          >
             {overlay && <DrawerOverlay />}
             <DialogPrimitive.Content
               ref={ref}

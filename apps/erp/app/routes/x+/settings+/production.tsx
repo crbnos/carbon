@@ -88,6 +88,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   };
 }
 
+const idleTimeoutChoices = ["off", "5", "10", "15", "30", "60"] as const;
+type IdleTimeoutChoice = (typeof idleTimeoutChoices)[number];
+
 // One form per card, told apart by its intent: each becomes the fields of
 // `settings.production.update` it saves.
 const productionSettingsForm = z.discriminatedUnion("intent", [
@@ -100,6 +103,14 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
         form.salesJobCompletedNotificationGroup ?? []
     })),
   settingsToggle("operationTimer", "autoStartOperationTimer"),
+  z
+    .object({
+      intent: z.literal("operationIdleTimeout"),
+      minutes: z.enum(idleTimeoutChoices)
+    })
+    .transform(({ minutes }) => ({
+      operationIdleTimeoutMinutes: minutes === "off" ? null : Number(minutes)
+    })),
   settingsToggle("jobTravelerMaterials", "includeMaterialsOnTraveler"),
   settingsToggle("jobTravelerOperations", "includeOperationsOnTraveler"),
   settingsToggle(
@@ -162,6 +173,11 @@ export default function ProductionSettingsRoute() {
       return data.autoStartOperationTimer
         ? t`Operation timer auto-start enabled`
         : t`Operation timer auto-start disabled`;
+    }
+    if (data.operationIdleTimeoutMinutes !== undefined) {
+      return data.operationIdleTimeoutMinutes
+        ? t`Idle check enabled`
+        : t`Idle check disabled`;
     }
     if (data.includeMaterialsOnTraveler !== undefined) {
       return data.includeMaterialsOnTraveler
@@ -240,6 +256,10 @@ export default function ProductionSettingsRoute() {
       .includeOperationsOnTraveler ?? true;
   const autoStartOperationTimer =
     companySettings.autoStartOperationTimer ?? false;
+  const idleTimeout: IdleTimeoutChoice =
+    idleTimeoutChoices.find(
+      (c) => c === String(companySettings.operationIdleTimeoutMinutes)
+    ) ?? "off";
   const autoSelectMaterialWithoutPickingList =
     companySettings.autoSelectMaterialWithoutPickingList ?? false;
   const travelerLabels = companySettings.travelerLabels ?? false;
@@ -277,6 +297,16 @@ export default function ProductionSettingsRoute() {
     (checked: boolean) => {
       fetcher.submit(
         { intent: "operationTimer", enabled: String(checked) },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handleIdleTimeoutChange = useCallback(
+    (minutes: IdleTimeoutChoice) => {
+      fetcher.submit(
+        { intent: "operationIdleTimeout", minutes },
         { method: "POST" }
       );
     },
@@ -479,6 +509,40 @@ export default function ProductionSettingsRoute() {
                   checked={autoStartOperationTimer}
                   aria-label={t`Start the timer automatically`}
                   onCheckedChange={handleOperationTimerToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {idleTimeout === "off" ? (
+                      <Trans>Idle timers keep running</Trans>
+                    ) : (
+                      <Trans>Idle timers are stopped</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {idleTimeout === "off" ? (
+                      <Trans>
+                        A running timer runs until the operator stops it.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        When the shop floor app goes unused while the operator's
+                        timer runs, it asks whether they are still working. With
+                        no answer in a minute, their setup and labor time stop
+                        at their last input. If the app was closed, the time
+                        stops a few minutes later.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <IdleTimeoutSelect
+                  value={idleTimeout}
+                  onChange={handleIdleTimeoutChange}
                   disabled={isToggling}
                 />
               </HStack>
@@ -835,6 +899,34 @@ export default function ProductionSettingsRoute() {
         </Card>
       </SettingsPage>
     </ScrollArea>
+  );
+}
+
+function IdleTimeoutSelect({
+  value,
+  onChange,
+  disabled
+}: {
+  value: IdleTimeoutChoice;
+  onChange: (value: IdleTimeoutChoice) => void;
+  disabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <ChoiceSelect<IdleTimeoutChoice>
+      aria-label={t`Ask whether the operator is still working after`}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      options={[
+        { value: "off", title: t`Off` },
+        { value: "5", title: t`After 5 minutes` },
+        { value: "10", title: t`After 10 minutes` },
+        { value: "15", title: t`After 15 minutes` },
+        { value: "30", title: t`After 30 minutes` },
+        { value: "60", title: t`After 1 hour` }
+      ]}
+    />
   );
 }
 
