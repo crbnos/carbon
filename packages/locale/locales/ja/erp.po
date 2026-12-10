@@ -11532,6 +11532,9 @@ msgstr "出金"
 msgid "Discard"
 msgstr "破棄"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "インポートを破棄"
 
@@ -19485,6 +19488,9 @@ msgstr "詳細情報"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "{0}のその他の品目: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "その他のオプション"

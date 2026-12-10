@@ -11532,6 +11532,9 @@ msgstr "支付"
 msgid "Discard"
 msgstr "丢弃"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "丢弃导入"
 
@@ -19485,6 +19488,9 @@ msgstr "更多信息"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "{0}的更多项目: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "更多选项"

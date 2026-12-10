@@ -10,16 +10,32 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  HStack,
+  IconButton,
   Modal,
   ModalContent,
   ModalDescription,
   ModalFooter,
   ModalHeader,
-  ModalTitle
+  ModalTitle,
+  SHORTCUTS
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
-import { LuHistory, LuPlus, LuUndo2 } from "react-icons/lu";
+import {
+  LuEllipsisVertical,
+  LuHistory,
+  LuPackage,
+  LuPlus,
+  LuTrash,
+  LuUndo2
+} from "react-icons/lu";
 import { useBlocker } from "react-router";
 import type { MethodRoot } from "../../items.models";
 import {
@@ -102,80 +118,90 @@ function MethodEditorCard({
   return (
     <>
       <Card>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>
-            {count > 0 ? (
-              <>
-                <Plural
-                  value={count}
-                  one="# unsaved change"
-                  other="# unsaved changes"
-                />
-                <DraftStatus state={draftState} />
-              </>
-            ) : (
-              <Trans>All changes saved</Trans>
-            )}
-          </CardDescription>
-          <CardAction className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              leftIcon={<LuUndo2 />}
-              isDisabled={isDisabled || !canUndo}
-              shortcut="mod+z"
-              shortcutGuard={outsideTextFields}
-              onClick={() => store.getState().undo()}
-            >
-              <Trans>Undo</Trans>
-            </Button>
-            <Button
-              variant="secondary"
-              isDisabled={isDisabled || count === 0}
-              onClick={() => store.getState().discard()}
-            >
-              <Trans>Discard</Trans>
-            </Button>
-            <Button
-              variant="secondary"
-              leftIcon={<LuPlus />}
-              isDisabled={isDisabled}
-              onClick={() => setAdding({ entity: "operation" })}
-            >
-              <Trans>Add Operation</Trans>
-            </Button>
-            <Button
-              variant="secondary"
-              leftIcon={<LuHistory />}
-              onClick={() => setShowHistory(true)}
-            >
-              <Trans>History</Trans>
-            </Button>
-            <Button
-              isDisabled={isDisabled || count === 0}
-              shortcut="mod+enter"
-              onClick={() => setReviewing(true)}
-            >
-              <Trans>Review & Save</Trans>
-            </Button>
+        <HStack className="justify-between">
+          <CardHeader className="max-md:min-w-0">
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>
+              {count > 0 ? (
+                <>
+                  <Plural
+                    value={count}
+                    one="# unsaved change"
+                    other="# unsaved changes"
+                  />
+                  <DraftStatus state={draftState} />
+                </>
+              ) : (
+                <Trans>All changes saved</Trans>
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardAction>
+            <div className="flex items-center gap-2">
+              <IconButton
+                aria-label={t`Undo`}
+                variant="secondary"
+                icon={<LuUndo2 />}
+                isDisabled={isDisabled || !canUndo}
+                shortcut={SHORTCUTS.undo}
+                shortcutGuard={outsideTextFields}
+                onClick={() => store.getState().undo()}
+              />
+              <Button
+                variant="secondary"
+                leftIcon={<LuPlus />}
+                isDisabled={isDisabled}
+                onClick={() => setAdding({ entity: "operation" })}
+              >
+                <Trans>Add Operation</Trans>
+              </Button>
+              <Button
+                isDisabled={isDisabled || count === 0}
+                shortcut={SHORTCUTS.save}
+                onClick={() => setReviewing(true)}
+              >
+                <Trans>Review & Save</Trans>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton
+                    aria-label={t`More method actions`}
+                    variant="secondary"
+                    icon={<LuEllipsisVertical />}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[200px]">
+                  <DropdownMenuItem onClick={() => setShowHistory(true)}>
+                    <DropdownMenuIcon icon={<LuHistory />} />
+                    <Trans>History</Trans>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={isDisabled}
+                    onClick={() => setAdding({ entity: "material" })}
+                  >
+                    <DropdownMenuIcon icon={<LuPackage />} />
+                    <Trans>Add Part to the Whole Method</Trans>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    destructive
+                    disabled={isDisabled || count === 0}
+                    onClick={() => store.getState().discard()}
+                  >
+                    <DropdownMenuIcon icon={<LuTrash />} />
+                    <Trans>Discard Changes</Trans>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </CardAction>
-        </CardHeader>
+        </HStack>
         <CardContent>
           <Outline
             isDisabled={isDisabled}
             onAdd={setAdding}
             onMoveToOperation={setMoving}
           />
-          {!isDisabled && (
-            <Button
-              variant="ghost"
-              leftIcon={<LuPlus />}
-              className="mt-2"
-              onClick={() => setAdding({ entity: "material" })}
-            >
-              <Trans>Add Part to the Whole Method</Trans>
-            </Button>
-          )}
         </CardContent>
       </Card>
       <AddRowDialog target={adding} onClose={() => setAdding(null)} />

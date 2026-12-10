@@ -11532,6 +11532,9 @@ msgstr "지급"
 msgid "Discard"
 msgstr "폐기"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "가져오기 폐기"
 
@@ -19485,6 +19488,9 @@ msgstr "자세한 정보"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "{0}의 추가 품목: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "추가 옵션"

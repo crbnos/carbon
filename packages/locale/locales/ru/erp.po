@@ -11532,6 +11532,9 @@ msgstr "Выплата"
 msgid "Discard"
 msgstr "Отклонить"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "Отклонить импорт"
 
@@ -19485,6 +19488,9 @@ msgstr "Дополнительная информация"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "Другие позиции для {0}: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "Ещё опции"

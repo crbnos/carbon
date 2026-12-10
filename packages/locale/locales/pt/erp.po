@@ -11532,6 +11532,9 @@ msgstr "Desembolso"
 msgid "Discard"
 msgstr "Descartar"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "Descartar importação"
 
@@ -19485,6 +19488,9 @@ msgstr "Mais informações"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "Mais itens para {0}: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "Mais opções"

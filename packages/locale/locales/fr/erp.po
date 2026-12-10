@@ -11532,6 +11532,9 @@ msgstr "Décaissement"
 msgid "Discard"
 msgstr "Rejeter"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "Rejeter l'import"
 
@@ -19485,6 +19488,9 @@ msgstr "Plus d'informations"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "Plus d'articles pour {0} : {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "Plus d'options"

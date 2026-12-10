@@ -11532,6 +11532,9 @@ msgstr "Wypłata"
 msgid "Discard"
 msgstr "Odrzuć"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "Odrzuć import"
 
@@ -19485,6 +19488,9 @@ msgstr "Więcej informacji"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "Więcej artykułów dla {0}: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "Więcej opcji"

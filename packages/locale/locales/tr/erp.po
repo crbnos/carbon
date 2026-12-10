@@ -11532,6 +11532,9 @@ msgstr "Tediye"
 msgid "Discard"
 msgstr "Atıkla"
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Discard import"
 msgstr "İçe aktarmadan vazgeç"
 
@@ -19485,6 +19488,9 @@ msgstr "Daha fazla bilgi"
 #. placeholder {1}: remainingItems.length
 msgid "More items for {0}: {1}"
 msgstr "{0} için daha fazla öğe: {1}"
+
+msgid "More method actions"
+msgstr ""
 
 msgid "More options"
 msgstr "Daha fazla seçenek"

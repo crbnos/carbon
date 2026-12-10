@@ -30,6 +30,7 @@ import {
   MethodCorrections
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
 import type {
   ItemType,
   MethodItemType,
@@ -52,14 +53,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     methodOperations,
     tags,
     partManufacturing,
-    revisionLock
+    revisionLock,
+    methodDocument,
+    methodDraft
   ] = await Promise.all([
     api.items.getMakeMethodById({ makeMethodId }),
     api.items.getMethodMaterialsByMakeMethod({ makeMethodId }),
     api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
     api.shared.getTagsList({ table: "operation" }),
     api.items.getItemManufacturing({ id: itemId }),
-    getRevisionLock(client, { itemId, companyId })
+    getRevisionLock(client, { itemId, companyId }),
+    api.items.getMethodDocument({ root: { type: "make", id: makeMethodId } }),
+    api.items.getMethodDraft({ root: { type: "make", id: makeMethodId } })
   ]);
 
   if (makeMethod.error) {
@@ -68,6 +73,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       await flash(
         request,
         error(makeMethod.error, "Failed to load make method")
+      )
+    );
+  }
+
+  if (methodDocument.error || methodDraft.error) {
+    throw redirect(
+      path.to.partDetails(itemId),
+      await flash(
+        request,
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
       )
     );
   }
@@ -115,6 +133,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
+    methodDocument: methodDocument.data,
+    methodDraft: methodDraft.data.draft,
     methodMaterials:
       methodMaterials.data?.map((m) => ({
         ...m,
@@ -194,32 +214,47 @@ export default function PartMakeMethodPage() {
         </Await>
       </Suspense>
 
-      <BillOfProcess
-        key={`bop:${makeMethodId}`}
-        makeMethod={makeMethod}
-        materials={methodMaterials}
-        // @ts-expect-error
-        operations={methodOperations}
-        configurable={partManufacturing?.requiresConfiguration}
-        configurationRules={configurationRules}
-        parameters={configurationParametersAndGroups.parameters}
-        tags={tags}
-        revisionStatus={revisionStatus}
-        releaseControl={releaseControl}
-      />
-      <BillOfMaterial
-        key={`bom:${makeMethodId}`}
-        makeMethod={makeMethod}
-        // @ts-expect-error TS2322 - TODO: fix type
-        materials={methodMaterials}
-        operations={methodOperations}
-        configurable={partManufacturing?.requiresConfiguration}
-        configurationRules={configurationRules}
-        parameters={configurationParametersAndGroups.parameters}
-        replenishmentSystem={partData?.partSummary?.replenishmentSystem}
-        revisionStatus={revisionStatus}
-        releaseControl={releaseControl}
-      />
+      {partManufacturing?.requiresConfiguration ? (
+        <>
+          <BillOfProcess
+            key={`bop:${makeMethodId}`}
+            makeMethod={makeMethod}
+            materials={methodMaterials}
+            // @ts-expect-error
+            operations={methodOperations}
+            configurable={partManufacturing?.requiresConfiguration}
+            configurationRules={configurationRules}
+            parameters={configurationParametersAndGroups.parameters}
+            tags={tags}
+            revisionStatus={revisionStatus}
+            releaseControl={releaseControl}
+          />
+          <BillOfMaterial
+            key={`bom:${makeMethodId}`}
+            makeMethod={makeMethod}
+            // @ts-expect-error TS2322 - TODO: fix type
+            materials={methodMaterials}
+            operations={methodOperations}
+            configurable={partManufacturing?.requiresConfiguration}
+            configurationRules={configurationRules}
+            parameters={configurationParametersAndGroups.parameters}
+            replenishmentSystem={partData?.partSummary?.replenishmentSystem}
+            revisionStatus={revisionStatus}
+            releaseControl={releaseControl}
+          />
+        </>
+      ) : (
+        <MethodEditor
+          root={{ type: "make", id: makeMethodId }}
+          document={loaderData.methodDocument}
+          draft={loaderData.methodDraft}
+          isDisabled={
+            !permissions.has({ "parts.parts": "Edit" }) ||
+            makeMethod.status !== "Draft"
+          }
+          title={t`Method`}
+        />
+      )}
       <MethodCorrections
         key={`corrections:${makeMethod.id}`}
         makeMethod={makeMethod}
