@@ -184,6 +184,7 @@ import {
   type MethodRefusal,
   type MethodRevisionSource,
   type MethodRolloutJob,
+  methodReferences,
   methodRolloutState,
   type MethodRootType,
   type MethodCommitEntry,
@@ -12857,6 +12858,7 @@ export type MethodCommitResult =
     }
   | { ok: false; error: "change_refused"; refusals: MethodRefusal[] }
   | { ok: false; error: "method_not_editable"; message: string }
+  | { ok: false; error: "idempotency_key_reused" }
   | { ok: false; error: "not_found" };
 
 /** Carries a refused commit out of its savepoint, so the revision bump rolls back. */
@@ -12887,8 +12889,29 @@ async function inSavepoint<T>(
 }
 
 /**
- * Why the method may not take commits, or null; locks the parent document
- * `FOR SHARE` so its status cannot move while the commit runs. An item method
+ * Lock the method's parent `FOR SHARE` (the job, the quote, or the item of a
+ * make method) so its status cannot move while the commit runs. It is taken
+ * before the revision root, the order a method import takes the item and its
+ * make methods in, so the two never wait on each other.
+ */
+async function lockMethodParent(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+) {
+  const parent =
+    root.type === "job" ? "job" : root.type === "quote" ? "quote" : "item";
+  const fk = `${parent}Id`;
+  await sql`
+    SELECT 1 FROM ${sql.table(METHOD_ROOT_TABLES[root.type].root)} m
+    JOIN ${sql.table(parent)} p ON p.id = m.${sql.ref(fk)} AND p."companyId" = m."companyId"
+    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}
+    FOR SHARE OF p`.execute(tx);
+}
+
+/**
+ * Why the method may not take commits, or null, read under the parent and
+ * root locks the commit already holds. An item method
  * takes commits while Draft, outside a locked change notice, and past the
  * release control; a quote's while the quote is Draft; a job's until it is
  * Completed, Cancelled or Closed.
@@ -12904,8 +12927,7 @@ async function methodNotEditable(
       SELECT p.status::text AS status
       FROM ${sql.table(METHOD_ROOT_TABLES[root.type].root)} m
       JOIN ${sql.table(parent)} p ON p.id = m.${sql.ref(`${parent}Id`)} AND p."companyId" = m."companyId"
-      WHERE m.id = ${root.id} AND m."companyId" = ${companyId}
-      FOR SHARE OF p`.execute(tx);
+      WHERE m.id = ${root.id} AND m."companyId" = ${companyId}`.execute(tx);
     const status = rows[0]?.status;
     if (root.type === "quote") {
       return {
@@ -12923,7 +12945,6 @@ async function methodNotEditable(
     };
   }
 
-  // The make method row is the root: the revision UPDATE already holds its lock.
   const { rows } = await sql<{
     status: string;
     changeOrderId: string | null;
@@ -12937,8 +12958,7 @@ async function methodNotEditable(
     JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
     LEFT JOIN "changeOrder" co ON co.id = m."changeOrderId" AND co."companyId" = m."companyId"
     LEFT JOIN "companySettings" cs ON cs.id = m."companyId"
-    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}
-    FOR SHARE OF i`.execute(tx);
+    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}`.execute(tx);
   const method = rows[0];
   if (!method) return { refusal: "The method is not found" };
   if (method.status !== "Draft") {
@@ -13232,24 +13252,69 @@ async function commitsSince(
   return rows;
 }
 
+/** The commit an idempotency key made, with the method and user it was for. */
 async function revisionByKey(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   key: string
 ) {
-  const { rows } = await sql<{ revision: number; changes: RevisionChange[] }>`
-    SELECT revision, changes FROM "methodRevision"
+  const { rows } = await sql<{
+    revision: number;
+    changes: RevisionChange[];
+    createdBy: string;
+    makeMethodId: string | null;
+    quoteMakeMethodId: string | null;
+    jobMakeMethodId: string | null;
+  }>`
+    SELECT revision, changes, "createdBy", "makeMethodId", "quoteMakeMethodId", "jobMakeMethodId"
+    FROM "methodRevision"
     WHERE "companyId" = ${companyId} AND "idempotencyKey" = ${key}`.execute(db);
   return rows[0];
 }
 
 /**
+ * Refusals for ids a changeset names that are not rows of the company, read
+ * in one statement. The engine writes without row-level security.
+ */
+async function foreignReferences(
+  db: Kysely<KyselyDatabase>,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<MethodRefusal[]> {
+  const wanted = methodReferences(changes);
+  if (wanted.size === 0) return [];
+  const { rows } = await sql<{ t: string; id: string }>`${sql.join(
+    [...wanted].map(
+      ([
+        table,
+        ids
+      ]) => sql`SELECT ${table}::text AS t, id FROM ${sql.table(table)}
+        WHERE id = ANY(${[...ids.keys()]}::text[]) AND "companyId" = ${companyId}`
+    ),
+    sql` UNION ALL `
+  )}`.execute(db);
+  const found = new Set(rows.map((r) => `${r.t}:${r.id}`));
+  const refusals: MethodRefusal[] = [];
+  for (const [table, ids] of wanted)
+    for (const [id, at] of ids)
+      if (!found.has(`${table}:${id}`))
+        refusals.push({
+          code: "foreign_reference",
+          entity: at.entity,
+          key: at.key,
+          message: `The ${at.field} ${id} is not found`
+        });
+  return refusals;
+}
+
+/**
  * The one way a method's rows change (spec section 2). Locks the revision
- * root and checks the base in one UPDATE, locks the parent `FOR SHARE` and
- * the touched rows `FOR UPDATE` in id order, plans against rows read under
- * those locks, and writes the rows and one `methodRevision` row. A refusal or
- * conflict writes nothing. The same idempotency key returns the first commit.
- * Lock order, for every writer of method rows: root, parent, rows by id.
+ * parent `FOR SHARE`, then locks the revision root and checks the base in one
+ * UPDATE, then the touched rows `FOR UPDATE` in id order, plans against rows
+ * read under those locks, and writes the rows and one `methodRevision` row. A
+ * refusal or conflict writes nothing. The same idempotency key returns the
+ * first commit when it was for the same method and user, and is refused when
+ * it was not. Lock order: parent, root, rows by id.
  */
 export async function commitMethodChange(
   db: Kysely<KyselyDatabase>,
@@ -13270,17 +13335,24 @@ export async function commitMethodChange(
   }
 ): Promise<MethodCommitResult> {
   const { root, companyId } = input;
-  const replay = async () => {
+  const replay = async (): Promise<MethodCommitResult | null> => {
     const done = await revisionByKey(db, companyId, input.idempotencyKey);
-    return done
-      ? ({
+    if (!done) return null;
+    const revisionRootId = await getRevisionRootId(db, root, companyId);
+    const level = root.id === revisionRootId ? undefined : root.id;
+    const same =
+      done[ROOT_COLUMN[root.type]] === revisionRootId &&
+      done.createdBy === input.userId &&
+      done.changes[0]?.methodId === level;
+    return same
+      ? {
           ok: true,
           revision: done.revision,
           changes: done.changes,
           created: {},
           replayed: true
-        } as const)
-      : null;
+        }
+      : { ok: false, error: "idempotency_key_reused" };
   };
   const first = await replay();
   if (first) return first;
@@ -13291,6 +13363,16 @@ export async function commitMethodChange(
       if (!revisionRootId)
         throw new MethodCommitRefused({ ok: false, error: "not_found" });
       const t = METHOD_ROOT_TABLES[root.type];
+
+      const foreign = await foreignReferences(tx, input.changes, companyId);
+      if (foreign.length > 0) {
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "change_refused",
+          refusals: foreign
+        });
+      }
+      await lockMethodParent(tx, root, companyId);
 
       const { rows: bumped } = await sql<{ revision: number }>`
         UPDATE ${sql.table(t.root)} SET revision = revision + 1
@@ -13704,6 +13786,12 @@ export function methodCommitOutcome(
       );
     case "method_not_editable":
       return ctx.error("rule", result.message, result);
+    case "idempotency_key_reused":
+      return ctx.error(
+        "validation",
+        "This idempotency key was used for another method or user: send a new key",
+        result
+      );
     case "not_found":
       return ctx.error("notFound", "The method is not found", result);
   }

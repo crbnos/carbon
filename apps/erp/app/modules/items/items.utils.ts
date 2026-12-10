@@ -626,7 +626,64 @@ type MethodRefusalCode =
   | "use_over_quantity"
   | "use_upstream"
   | "use_not_in_kit"
-  | "required_field";
+  | "required_field"
+  | "foreign_reference";
+
+/** The table each id-valued method field points at. */
+const REFERENCE_TABLES: Readonly<Record<string, string>> = {
+  processId: "process",
+  workCenterId: "workCenter",
+  operationSupplierProcessId: "supplierProcess",
+  procedureId: "procedure",
+  assemblyInstructionId: "assemblyInstruction",
+  inspectionDocumentId: "inspectionDocument",
+  modelUploadId: "modelUpload",
+  toolId: "item",
+  itemId: "item",
+  materialMakeMethodId: "makeMethod",
+  storageUnitId: "storageUnit"
+};
+
+/** Where a referenced id was named, to word its refusal. */
+export type MethodReference = {
+  entity: MethodEntity;
+  key: string;
+  field: string;
+};
+
+/**
+ * Every row id a changeset names in a field, by table. The commit checks they
+ * are the company's: it writes without row-level security, and the foreign
+ * keys do not carry `companyId`.
+ */
+export function methodReferences(
+  changes: readonly MethodChange[]
+): Map<string, Map<string, MethodReference>> {
+  const byTable = new Map<string, Map<string, MethodReference>>();
+  const add = (table: string, id: unknown, at: MethodReference) => {
+    if (typeof id !== "string" || id === "") return;
+    let ids = byTable.get(table);
+    if (!ids) byTable.set(table, (ids = new Map()));
+    if (!ids.has(id)) ids.set(id, at);
+  };
+  for (const change of changes) {
+    if (change.op !== "create" && change.op !== "update") continue;
+    const key = change.op === "create" ? change.ref : change.lineageId;
+    for (const [field, value] of Object.entries(change.fields)) {
+      const at = { entity: change.entity, key, field };
+      if (field === "storageUnitIds" && value && typeof value === "object") {
+        for (const [locationId, storageUnitId] of Object.entries(value)) {
+          add("location", locationId, at);
+          add("storageUnit", storageUnitId, at);
+        }
+        continue;
+      }
+      const table = REFERENCE_TABLES[field];
+      if (table) add(table, value, at);
+    }
+  }
+  return byTable;
+}
 
 export type MethodRefusal = {
   code: MethodRefusalCode;

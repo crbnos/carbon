@@ -17,8 +17,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 
 ## Rules no test proves yet
 
-- The method editor keeps each user's unsaved changes in a private server draft (`methodDraft`), saved about two seconds after the last edit. A commit from the editor deletes the caller's draft.
-- A part line `description` is a quote and job column only. An item method commit that names one is refused with `unknown_field` (`canWriteField`).
+- The method editor saves each user's unsaved changes to their private draft (`methodDraft`) about two seconds after the last edit.
 
 ## Where to start reading
 
@@ -41,9 +40,10 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 
 ## Locks and isolation
 
-- READ COMMITTED. The order for every writer of method rows: the root (the conditional `UPDATE … SET revision = revision + 1 WHERE revision = base`), then the parent `FOR SHARE` (item version, quote or job status), then the touched rows `FOR UPDATE` by id.
+- READ COMMITTED. A commit locks the parent `FOR SHARE` (the item, quote or job), then the root (the conditional `UPDATE … SET revision = revision + 1 WHERE revision = base`), then the touched rows `FOR UPDATE` by id. A method import takes the item, then its make methods, so the two queue instead of deadlocking.
 - No row from the conditional update is a conflict: the response names the later commits and the fields that overlap. The editor rebases on them.
-- An idempotency key read again after a conflict returns the first commit, so a retry never commits twice.
+- An idempotency key returns its first commit to a retry for the same method and user, so a retry never commits twice. The key on another method or user is refused (`idempotency_key_reused`).
+- Every row id a change names (item, process, work center, tool, storage unit…) must be the company's (`foreign_reference`): the engine writes without row-level security, and those foreign keys do not carry `companyId`.
 
 ## Never
 

@@ -142,27 +142,117 @@ test("a commit waiting on another's revision is refused with the commit that cam
   ]);
 });
 
-test("a retry with the same idempotency key returns the first commit", async ({
+test("a retry with the same idempotency key waits for the first commit and returns it", async ({
   db,
   connect
 }) => {
   const s = await draftMethod(db);
   const key = `test:${crypto.randomUUID()}`;
-  const [a, b] = await Promise.all([connect(), connect()]);
-
-  const results = await Promise.all([
-    commit(a, s.m.companyId, s.root, s.rename("Once"), { idempotencyKey: key }),
-    commit(b, s.m.companyId, s.root, s.rename("Once"), { idempotencyKey: key })
+  const holder = await connect();
+  const waiter = await connect();
+  const [holderPid, waiterPid] = await Promise.all([
+    backendPid(holder),
+    backendPid(waiter)
   ]);
-  const late = await commit(db, s.m.companyId, s.root, s.rename("Once"), {
+
+  let retry: ReturnType<typeof commit> | undefined;
+  await holder.transaction().execute(async (trx) => {
+    const first = await commit(trx, s.m.companyId, s.root, s.rename("Once"), {
+      idempotencyKey: key
+    });
+    expect(first).toMatchObject({ ok: true, revision: 1, replayed: false });
+    retry = commit(waiter, s.m.companyId, s.root, s.rename("Once"), {
+      idempotencyKey: key
+    });
+    await waitUntilBlocked(db, holderPid, waiterPid);
+  });
+
+  expect(await retry).toMatchObject({ ok: true, revision: 1, replayed: true });
+  expect(await revisions(db, s.m.companyId, s.root.id)).toHaveLength(1);
+});
+
+test("an idempotency key already used on another method is refused, and that method does not change", async ({
+  db
+}) => {
+  const s = await draftMethod(db);
+  const key = `test:${crypto.randomUUID()}`;
+  const twin: MethodRoot = { type: "make", id: await s.m.methodOf("TWIN") };
+  await commit(db, s.m.companyId, s.root, s.rename("Once"), {
     idempotencyKey: key
   });
 
-  expect([...results, late].map((r) => (r.ok ? r.revision : r.error))).toEqual([
-    1, 1, 1
+  const reused = await commit(
+    db,
+    s.m.companyId,
+    twin,
+    [
+      {
+        op: "create",
+        entity: "operation",
+        ref: "op",
+        fields: { description: "Weld", processId: s.m.processId("machining") }
+      }
+    ],
+    { idempotencyKey: key }
+  );
+
+  expect(reused).toEqual({ ok: false, error: "idempotency_key_reused" });
+  expect(await revisions(db, s.m.companyId, twin.id)).toEqual([]);
+});
+
+test("a change naming another company's row is refused", async ({ db }) => {
+  const s = await draftMethod(db);
+  const other = await createMethodImport(db);
+
+  const result = await commit(db, s.m.companyId, s.root, [
+    {
+      op: "create",
+      entity: "operation",
+      ref: "op",
+      fields: { description: "Weld", processId: other.processId("machining") }
+    }
   ]);
-  expect(late).toMatchObject({ replayed: true });
-  expect(await revisions(db, s.m.companyId, s.root.id)).toHaveLength(1);
+
+  expect(result).toMatchObject({
+    ok: false,
+    error: "change_refused",
+    refusals: [{ code: "foreign_reference", entity: "operation", key: "op" }]
+  });
+  expect(await revisions(db, s.m.companyId, s.root.id)).toEqual([]);
+});
+
+test("a commit waits behind a method import of its item instead of deadlocking with it", async ({
+  db,
+  connect
+}) => {
+  const s = await draftMethod(db);
+  const holder = await connect();
+  const waiter = await connect();
+  const [holderPid, waiterPid] = await Promise.all([
+    backendPid(holder),
+    backendPid(waiter)
+  ]);
+
+  let pending: ReturnType<typeof commit> | undefined;
+  await holder.transaction().execute(async (trx) => {
+    // The import's order: the item, then its make methods.
+    await trx
+      .selectFrom("item")
+      .select("id")
+      .where("id", "=", s.m.itemId("ASSY"))
+      .forNoKeyUpdate()
+      .execute();
+    pending = commit(waiter, s.m.companyId, s.root, s.rename("After import"));
+    await waitUntilBlocked(db, holderPid, waiterPid);
+    await trx
+      .selectFrom("makeMethod")
+      .select("id")
+      .where("id", "=", s.root.id)
+      .forNoKeyUpdate()
+      .execute();
+  });
+
+  expect(await pending).toMatchObject({ ok: true, revision: 1 });
 });
 
 test("a commit to an Active version is refused and moves no revision", async ({
