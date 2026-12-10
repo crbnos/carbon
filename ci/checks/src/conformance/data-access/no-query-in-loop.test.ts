@@ -65,6 +65,42 @@ for (const table of tables) {
     ).toEqual([]);
   });
 
+  it("flags a loop over ids gathered from data, or over a list named batch", () => {
+    expect(
+      lines(`const ids = [...new Set(lines.map((l) => l.itemId))];
+for (const id of ids) {
+  await client.from("item").select("*").eq("id", id);
+}
+for (const op of batchOperations) {
+  await client.from("jobOperation").update({ status }).eq("id", op.id);
+}
+for (const id of [...pending]) {
+  await client.rpc("close_line", { id });
+}`)
+    ).toEqual([3, 6, 9]);
+  });
+
+  it("passes a .from that is not a table query", () => {
+    expect(
+      lines(`for (const line of lines) {
+  line.status = orderStatus.from("Posted");
+}`)
+    ).toEqual([]);
+  });
+
+  it("passes a list the code chunked before the loop", () => {
+    expect(
+      lines(`const groups = chunk(ids, 50);
+for (const group of groups) {
+  await client.from("item").select("*").in("id", group);
+}
+const parts = await chunkFilterValues(values, options);
+for (const part of parts) {
+  await client.from("item").select("*").eq("code", part[0]);
+}`)
+    ).toEqual([]);
+  });
+
   it("passes Array.from, storage writes and a function only declared in a loop", () => {
     expect(
       lines(`for (const file of files) {

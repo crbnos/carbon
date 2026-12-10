@@ -2,8 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { noSiblingSubtreeHas } from "./no-sibling-subtree-has";
+import { noSiblingSubtreeHas, stylesheets } from "./no-sibling-subtree-has";
 
 const css = (contents: string) =>
   noSiblingSubtreeHas.scan("theme.css", contents).map((v) => v.line);
@@ -60,5 +64,19 @@ body > [data-backdrop]:has(~ :is([data-backdrop], [data-backdrop-layer])[data-st
         `"max-md:[&:has(~[data-number-stepper])]:pr-[92px] [&:has(+[data-clear-backdrop])]:bg-transparent [&:has(>[data-p1]_[data-thumbnail])]:items-center"`
       )
     ).toEqual([]);
+  });
+
+  it("skips a tracked stylesheet deleted from the working tree", () => {
+    const root = mkdtempSync(join(tmpdir(), "no-sibling-subtree-has-"));
+    try {
+      writeFileSync(join(root, "kept.css"), "a {}");
+      writeFileSync(join(root, "gone.css"), "a:has(~ * b) {}");
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      execFileSync("git", ["add", "-A"], { cwd: root });
+      unlinkSync(join(root, "gone.css"));
+      expect(stylesheets(root).map(({ file }) => file)).toEqual(["kept.css"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

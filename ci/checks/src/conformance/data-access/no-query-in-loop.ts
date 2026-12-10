@@ -24,10 +24,12 @@ import { lineOf } from "../../sources/text";
 // a `for`, `for…of`, `for…in`, `while` or `do` loop, or inside a callback
 // handed to `map`, `flatMap`, `forEach`, `filter`, `some`, `every` or
 // `reduce`. A function declared inside the loop is not followed: it may run
-// once. A loop over id batches (`chunk(ids, 50)`, `idChunks`) is the fix for
-// a URL-length cap, not N+1, and passes, as does a loop that steps through
-// ids in batches (`i += 500`). So does a loop over a fixed list
-// written in the file (`for (const table of ["customer", "supplier"])`), and
+// once. A loop over id batches, the result of a call named for chunks
+// (`chunk(ids, 50)`, directly or through the name it was stored in), is the
+// fix for a URL-length cap, not N+1, and passes, as does a loop that steps
+// through ids in batches (`i += 500`). So does a loop over a fixed list
+// written with literals in the file (`for (const table of ["customer",
+// "supplier"])`; a list built with a spread holds data), and
 // a query that filters with `.in()` or Kysely's `"in"`: a graph walk or a
 // group of ids reads one set per query.
 //
@@ -53,6 +55,13 @@ export const noQueryInLoop = defineCheck({
     const startsQuery =
       /\.(?:from|rpc|selectFrom|insertInto|updateTable|deleteFrom)\s*[(<]/;
     const supabaseStarts = new Set(["from", "rpc"]);
+    const tableVerbs = new Set([
+      "select",
+      "insert",
+      "update",
+      "upsert",
+      "delete"
+    ]);
     const kyselyStarts = new Set([
       "selectFrom",
       "insertInto",
@@ -108,39 +117,78 @@ export const noQueryInLoop = defineCheck({
       return true;
     }
 
-    /** A list of id batches (`chunk(ids, 50)`): one query per batch is the fix. */
-    const isBatches = (node: Node): boolean => {
-      const head =
-        node.type === "CallExpression" && node.callee.type === "Identifier"
-          ? node.callee.name
-          : node.type === "Identifier"
-            ? node.name
+    /** `chunk(ids, 50)`, `idChunks(…)`, `await chunkFilterValues(…)`: a call that splits ids into batches. */
+    const isChunkCall = (node: Node | null | undefined): boolean => {
+      if (!node) return false;
+      if (node.type === "AwaitExpression") return isChunkCall(node.argument);
+      if (node.type === "TSAsExpression") return isChunkCall(node.expression);
+      if (node.type !== "CallExpression") return false;
+      const callee = node.callee;
+      const name =
+        callee.type === "Identifier"
+          ? callee.name
+          : isNamedMember(callee)
+            ? callee.property.name
             : "";
-      return /^(?:chunk|batch)/i.test(head) || /(?:Chunks|Batches)$/.test(head);
+      return /chunk/i.test(name);
     };
 
-    /** Names of `const X = [ … ]` array literals: a fixed list, not data. */
-    function constArrays(program: Node): Set<string> {
-      const names = new Set<string>();
+    /** Written with literals only: a fixed list in the code, not data. */
+    const isLiteral = (node: Node | null): boolean =>
+      !!node &&
+      (node.type === "Literal" ||
+        (node.type === "TemplateLiteral" && node.expressions.length === 0) ||
+        (node.type === "TSAsExpression" && isLiteral(node.expression)) ||
+        (node.type === "ArrayExpression" &&
+          node.elements.every((e: Node | null) => isLiteral(e))) ||
+        (node.type === "ObjectExpression" &&
+          node.properties.every(
+            (p: Node) =>
+              p.type === "Property" && !p.computed && isLiteral(p.value)
+          )));
+
+    /**
+     * The names that hold id batches (`const groups = chunk(ids, 50)`) and the
+     * names that hold a fixed list (`const tables = ["customer", "supplier"]`).
+     * A name declared twice counts only when every declaration does.
+     */
+    function listNames(program: Node): {
+      batches: Set<string>;
+      fixed: Set<string>;
+    } {
+      const seen = new Map<string, { batch: boolean; fixed: boolean }>();
       walk(program, (node) => {
-        if (
-          node.type === "VariableDeclarator" &&
-          node.id.type === "Identifier" &&
-          node.init &&
-          (node.init.type === "ArrayExpression" ||
-            (node.init.type === "TSAsExpression" &&
-              node.init.expression.type === "ArrayExpression"))
-        ) {
-          names.add(node.id.name);
-        }
+        if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier")
+          return;
+        const before = seen.get(node.id.name) ?? { batch: true, fixed: true };
+        seen.set(node.id.name, {
+          batch: before.batch && isChunkCall(node.init),
+          fixed:
+            before.fixed &&
+            !!node.init &&
+            (node.init.type === "ArrayExpression" ||
+              (node.init.type === "TSAsExpression" &&
+                node.init.expression.type === "ArrayExpression")) &&
+            isLiteral(node.init)
+        });
       });
-      return names;
+      const names = (key: "batch" | "fixed") =>
+        new Set([...seen].filter(([, v]) => v[key]).map(([name]) => name));
+      return { batches: names("batch"), fixed: names("fixed") };
     }
-    let fixedLists = new Set<string>();
+    let lists = { batches: new Set<string>(), fixed: new Set<string>() };
+
+    /** A list of id batches: one query per batch is the fix, not N+1. */
+    const isBatches = (node: Node): boolean =>
+      isChunkCall(node) ||
+      (node.type === "Identifier" && lists.batches.has(node.name));
+
+    /** A list written in the code; an inline one with a spread holds data. */
     const isFixedList = (node: Node): boolean =>
-      node.type === "ArrayExpression" ||
+      (node.type === "ArrayExpression" &&
+        node.elements.every((e: Node | null) => e?.type !== "SpreadElement")) ||
       (node.type === "TSAsExpression" && isFixedList(node.expression)) ||
-      (node.type === "Identifier" && fixedLists.has(node.name));
+      (node.type === "Identifier" && lists.fixed.has(node.name));
     const overItems = (node: Node) => !isBatches(node) && !isFixedList(node);
 
     /**
@@ -193,11 +241,22 @@ export const noQueryInLoop = defineCheck({
     return (file, contents) => {
       if (!startsQuery.test(contents)) return [];
       const { program } = parseTypescript(file, contents);
-      fixedLists = constArrays(program);
+      lists = listNames(program);
       const out: Violation[] = [];
       walk(program, (node, ancestors) => {
         if (!isQueryStart(node)) return;
-        if (laterNames(ancestors, node).includes("in")) return;
+        const later = laterNames(ancestors, node);
+        if (later.includes("in")) return;
+        // supabase-js `.from(table)` reads or writes only with a verb after
+        // it; a `.from` without one (`orderStatus.from("Posted")`) is another
+        // API that shares the name.
+        if (
+          node.type === "CallExpression" &&
+          isNamedMember(node.callee) &&
+          node.callee.property.name === "from" &&
+          !later.some((name) => tableVerbs.has(name))
+        )
+          return;
         for (let i = ancestors.length - 1; i >= 0; i--) {
           const at = ancestors[i] as Node;
           const child = (ancestors[i + 1] ?? node) as Node;

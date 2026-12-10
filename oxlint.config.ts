@@ -33,14 +33,30 @@ const ownedDependencyPatterns = [
       "Use @carbon/files/pdf: it registers the worker once (registerReactPdfWorker)."
   }
 ];
-const restrictedImports = [
-  "error",
-  {
-    paths: ownedDependencies,
-    patterns: [...packageAliases, ...ownedDependencyPatterns]
-  }
-] as const;
-const aliasesOnly = ["error", { patterns: packageAliases }] as const;
+// The editor: an app uses it through @carbon/react and @carbon/tiptap, which
+// pin one tiptap version; it imports tiptap itself only for types.
+const tiptapInApps = {
+  group: ["@tiptap/*"],
+  allowTypeImports: true,
+  message:
+    "Import the editor from @carbon/react or @carbon/tiptap; import tiptap itself only for types."
+};
+
+/** The import rule with every owned dependency restricted but `owns`. */
+const restrictImports = (owns?: string, extra: object[] = []) =>
+  [
+    "error",
+    {
+      paths: ownedDependencies.filter((d) => d.name !== owns),
+      patterns: [
+        ...packageAliases,
+        ...ownedDependencyPatterns.filter(
+          (p) => !p.group.some((g) => g === owns || g === `${owns}/*`)
+        ),
+        ...extra
+      ]
+    }
+  ] as const;
 
 export default defineConfig({
   // Every rule is listed below; nothing is on by default.
@@ -178,7 +194,7 @@ export default defineConfig({
     // Suspicious
     "no-ex-assign": "warn",
     "react/jsx-no-comment-textnodes": "warn",
-    "no-restricted-imports": restrictedImports,
+    "no-restricted-imports": restrictImports(),
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line
     // as its own entry with no level. The logger writes one JSON record per
@@ -205,38 +221,31 @@ export default defineConfig({
     "array-callback-return": ["warn", { "checkForEach": true }]
   },
   overrides: [
+    // Each owner of a dependency in `ownedDependencies` may import that one.
     {
-      // The owners of the dependencies in `ownedDependencies`.
-      files: [
-        "packages/kv/**",
-        "packages/env/**",
-        "packages/files/**",
-        "apps/erp/app/modules/agent/agent.service.ts"
-      ],
-      rules: { "no-restricted-imports": aliasesOnly }
+      files: ["packages/kv/**"],
+      rules: { "no-restricted-imports": restrictImports("ioredis") }
     },
     {
-      // An app uses the editor through @carbon/react and @carbon/tiptap,
-      // which pin one tiptap version; it imports tiptap only for types.
+      files: ["packages/env/**"],
+      rules: { "no-restricted-imports": restrictImports("@openfeature/*") }
+    },
+    {
+      files: ["packages/files/**"],
+      rules: { "no-restricted-imports": restrictImports("pdfjs-dist") }
+    },
+    {
       files: ["apps/**"],
-      excludeFiles: ["apps/erp/app/modules/agent/agent.service.ts"],
       rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            paths: ownedDependencies,
-            patterns: [
-              ...packageAliases,
-              ...ownedDependencyPatterns,
-              {
-                group: ["@tiptap/*"],
-                allowTypeImports: true,
-                message:
-                  "Import the editor from @carbon/react or @carbon/tiptap; import tiptap itself only for types."
-              }
-            ]
-          }
-        ]
+        "no-restricted-imports": restrictImports(undefined, [tiptapInApps])
+      }
+    },
+    {
+      files: ["apps/erp/app/modules/agent/agent.service.ts"],
+      rules: {
+        "no-restricted-imports": restrictImports("@ai-sdk/anthropic", [
+          tiptapInApps
+        ])
       }
     },
     {

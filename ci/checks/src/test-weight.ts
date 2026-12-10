@@ -228,6 +228,8 @@ export type TestDecl = {
   name: string;
   /** The describe titles and the test's own, outermost first. */
   parts: string[];
+  /** An `it.each` template, whose `%s` and `$name` stand for each case. */
+  each: boolean;
   start: number;
   end: number;
 };
@@ -295,6 +297,7 @@ export function testsOf(file: string, source: string): TestDecl[] {
         names.push({
           name: [...prefix, title].join(" "),
           parts: [...prefix, title],
+          each,
           start: call.start,
           end: call.end
         });
@@ -305,26 +308,35 @@ export function testsOf(file: string, source: string): TestDecl[] {
   return names;
 }
 
-/** Whether vitest's name for a case comes from the test name `template`. */
-export function matchesTemplate(template: string, name: string): boolean {
-  const pattern = template
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*");
-  return new RegExp(`^${pattern}$`).test(name);
+/** `title` as a regex source; an `it.each` template's `%s` and `$name` match any case. */
+const titlePattern = (title: string, each: boolean): string => {
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return each
+    ? escaped.replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*")
+    : escaped;
+};
+
+/**
+ * Whether vitest's name for a test comes from `template`: the same name, or,
+ * for an `it.each` template (`each`), one of its cases.
+ */
+export function matchesTemplate(
+  template: string,
+  name: string,
+  each = true
+): boolean {
+  return new RegExp(`^${titlePattern(template, each)}$`).test(name);
 }
 
 /**
  * A vitest `-t` pattern that selects exactly one test, or every case of an
  * `it.each` template. Vitest matches `-t` against the titles joined by " > ",
- * while its JSON report joins them by spaces.
+ * while its JSON report joins them by spaces. Only the test's own title is a
+ * template; its describe titles are read as written.
  */
-export function namePattern(parts: string[]): string {
-  const escaped = parts.map((part) =>
-    part
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      .replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*")
-  );
-  return `^${escaped.join(" > ")}$`;
+export function namePattern(parts: string[], each = true): string {
+  const last = parts.length - 1;
+  return `^${parts.map((part, i) => titlePattern(part, each && i === last)).join(" > ")}$`;
 }
 
 /** The identifiers `source` uses between `start` and `end`. */
@@ -402,15 +414,15 @@ export function newTestNames(base: string[], head: string[]): string[] {
  */
 export function judgedAgainst(
   passing: string[],
-  added: Map<string, string[]>,
+  added: Map<string, { name: string; each: boolean }[]>,
   earned: Set<string>
 ): string[] {
   return passing.filter((id) => {
     const [file, ...rest] = id.split(" :: ");
     const name = rest.join(" :: ");
-    const template = (added.get(file as string) ?? []).find((t) =>
-      matchesTemplate(t, name)
+    const test = (added.get(file as string) ?? []).find((t) =>
+      matchesTemplate(t.name, name, t.each)
     );
-    return template === undefined || earned.has(`${file} :: ${template}`);
+    return test === undefined || earned.has(`${file} :: ${test.name}`);
   });
 }

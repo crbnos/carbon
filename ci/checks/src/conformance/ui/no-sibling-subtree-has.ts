@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineCheck, type SourceFile, type Violation } from "../../check";
 import { lineOf } from "../../sources/text";
@@ -23,6 +23,23 @@ import { loadTypescriptFiles } from "../../sources/typescript";
 //
 // It reads tracked `.css` files, and in TypeScript the Tailwind class tokens
 // that hold `:has(` (`[&:has(…)]`, `has-[…]`), where `_` stands for a space.
+/** Every tracked `.css` file; one deleted from the working tree is skipped. */
+export function stylesheets(root: string): SourceFile[] {
+  return execFileSync("git", ["ls-files", "*.css"], {
+    cwd: root,
+    encoding: "utf8"
+  })
+    .split("\n")
+    .filter(
+      (file) =>
+        file && !file.includes("node_modules") && existsSync(join(root, file))
+    )
+    .map((file) => ({
+      file,
+      contents: readFileSync(join(root, file), "utf8")
+    }));
+}
+
 export const noSiblingSubtreeHas = defineCheck({
   id: "no-sibling-subtree-has",
   description:
@@ -38,24 +55,12 @@ export const noSiblingSubtreeHas = defineCheck({
         "inserting the MES Schedule board's 17,000 elements kept Safari's main thread busy for over 10 seconds"
     }
   },
-  files: (root: string): SourceFile[] => {
-    const css = execFileSync("git", ["ls-files", "*.css"], {
-      cwd: root,
-      encoding: "utf8"
-    })
-      .split("\n")
-      .filter((file) => file && !file.includes("node_modules"))
-      .map((file) => ({
-        file,
-        contents: readFileSync(join(root, file), "utf8")
-      }));
-    return [
-      ...css,
-      ...loadTypescriptFiles(root).filter(({ contents }) =>
-        /:has\(|has-\[/.test(contents)
-      )
-    ];
-  },
+  files: (root: string): SourceFile[] => [
+    ...stylesheets(root),
+    ...loadTypescriptFiles(root).filter(({ contents }) =>
+      /:has\(|has-\[/.test(contents)
+    )
+  ],
   rule() {
     /**
      * `text` with what quotes, brackets and parens hold replaced by `x`, so

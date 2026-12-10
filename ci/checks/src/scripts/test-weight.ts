@@ -30,7 +30,15 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,7 +68,10 @@ type Args = {
   root: string;
   staged: boolean;
   budget: number;
+  /** The test files among the paths given (lint-staged passes every staged file). */
   files: string[];
+  /** Whether any path was given: lint-staged gives each chunk its own files. */
+  named: boolean;
 };
 
 function parseArgs(argv: string[]): Args {
@@ -68,7 +79,7 @@ function parseArgs(argv: string[]): Args {
   let root = repoRoot();
   let staged = false;
   let budget: number | null = null;
-  const files: string[] = [];
+  const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string;
     if (arg === "--root") root = resolve(argv[++i] ?? ".");
@@ -76,10 +87,33 @@ function parseArgs(argv: string[]): Args {
     else if (arg === "--staged") staged = true;
     else if (arg === "--budget") budget = Number(argv[++i]);
     else if (arg.startsWith("--budget=")) budget = Number(arg.slice(9));
-    else if (arg.endsWith(".test.ts")) files.push(arg);
-    else if (arg !== "--") base = arg;
+    else if (arg !== "--") positional.push(arg);
   }
-  return { base, root, staged, budget: budget ?? (staged ? 45 : 240), files };
+  // A path is a file, not the base: a base is a git ref.
+  const isPath = (arg: string) =>
+    existsSync(resolve(arg)) ||
+    existsSync(join(root, arg)) ||
+    /\.[cm]?[jt]sx?$/.test(arg);
+  const paths = positional.filter(isPath);
+  const refs = positional.filter((arg) => !isPath(arg));
+  if (!staged && paths.length > 0) {
+    console.error(
+      `test-weight: ${paths[0]} is a file. The base is a git ref (default origin/main); --staged judges the staged tests.`
+    );
+    process.exit(2);
+  }
+  if (refs.length > 1) {
+    console.error(`test-weight: one base ref, not ${refs.join(", ")}.`);
+    process.exit(2);
+  }
+  return {
+    base: refs[0] ?? base,
+    root,
+    staged,
+    budget: budget ?? (staged ? 45 : 240),
+    files: paths.filter((arg) => arg.endsWith(".test.ts")),
+    named: paths.length > 0
+  };
 }
 
 /**
@@ -136,16 +170,21 @@ function packageOf(root: string, file: string): string {
   return dir;
 }
 
+/** A vitest run that a signal stopped: the whole check stops with it. */
+class Stopped extends Error {}
+
 /**
  * Runs vitest in `pkg` with `args` (a file list, or `related <module>`); the
  * full id of each test it ran, and whether it passed. Nothing passes when the
- * files fail to load.
+ * files fail to load. `timedOut` when it ran past `timeoutMs`.
  */
 function vitest(
   root: string,
   pkg: string,
-  args: string[]
-): Map<string, boolean> {
+  args: string[],
+  timeoutMs: number
+): { tests: Map<string, boolean>; timedOut: boolean } {
+  let timedOut = false;
   const out = join(tmpdir(), `test-weight-${process.pid}.json`);
   writeFileSync(out, "");
   try {
@@ -160,10 +199,20 @@ function vitest(
         `--outputFile=${out}`,
         "--testTimeout=5000"
       ],
-      { cwd: join(root, pkg), stdio: "ignore", timeout: 120_000 }
+      { cwd: join(root, pkg), stdio: "ignore", timeout: timeoutMs }
     );
-  } catch {
-    // A failing test exits non-zero; the report still says which.
+  } catch (error) {
+    // A failing test exits non-zero; the report still says which. A run past
+    // its timeout is killed with ETIMEDOUT; any other signal is a Ctrl-C or a
+    // kill aimed at this check, which stops too.
+    const { code, signal, status } = error as NodeJS.ErrnoException & {
+      signal?: string | null;
+      status?: number | null;
+    };
+    if (code === "ETIMEDOUT") timedOut = true;
+    // pnpm passes a Ctrl-C on as exit status 130 (SIGTERM: 143).
+    else if (signal || status === 130 || status === 143)
+      throw new Stopped(signal ?? String(status));
   }
   const result = new Map<string, boolean>();
   try {
@@ -184,7 +233,84 @@ function vitest(
   } catch {
     // No report: nothing ran.
   }
-  return result;
+  return { tests: result, timedOut };
+}
+
+/** The worktree's own git directory (each worktree mutates its own files). */
+const gitDir = (root: string) =>
+  git(root, ["rev-parse", "--absolute-git-dir"]).trim();
+
+const sleep = (ms: number) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
+/**
+ * One run at a time per worktree: two runs mutating one file would each
+ * restore what the other wrote (lint-staged runs a long file list's chunks at
+ * once). A lock whose run died is taken over. Returns its release.
+ */
+function lock(file: string): () => void {
+  let told = false;
+  for (;;) {
+    try {
+      const fd = openSync(file, "wx");
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+      return () => {
+        if (
+          existsSync(file) &&
+          readFileSync(file, "utf8") === String(process.pid)
+        )
+          unlinkSync(file);
+      };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    const holder = Number(existsSync(file) ? readFileSync(file, "utf8") : 0);
+    if (holder && !alive(holder)) {
+      if (existsSync(file)) unlinkSync(file);
+      continue;
+    }
+    if (!told) {
+      console.error(`test-weight: waiting for run ${holder} in this worktree.`);
+      told = true;
+    }
+    sleep(500);
+  }
+}
+
+/**
+ * The original of the file a run has mutated, kept in a journal beside the
+ * lock until it is written back: a run killed mid-mutant (SIGKILL, a crash)
+ * is undone by the exit handler or, failing that, by the next run.
+ */
+function mutations(root: string, journal: string) {
+  const restore = () => {
+    if (!existsSync(journal)) return 0;
+    const saved = JSON.parse(readFileSync(journal, "utf8")) as Record<
+      string,
+      string
+    >;
+    for (const [file, text] of Object.entries(saved))
+      writeFileSync(join(root, file), text);
+    unlinkSync(journal);
+    return Object.keys(saved).length;
+  };
+  return {
+    restore,
+    apply(module: string, original: string, text: string) {
+      writeFileSync(journal, JSON.stringify({ [module]: original }));
+      writeFileSync(join(root, module), text);
+    }
+  };
 }
 
 type Outcome = "earns" | "redundant" | "kills-nothing" | "undecided";
@@ -196,17 +322,51 @@ function main() {
     ? (JSON.parse(readFileSync(ALLOW, "utf8")) as Record<string, string>)
     : {};
 
-  // The test files the change adds to or edits, as they were and as they are.
+  // lint-staged splits a long file list and runs each part at once; the part
+  // that names a test file judges it, and a part with none has nothing to do.
+  if (args.staged && args.named && args.files.length === 0) return;
+
+  // A run killed mid-mutant left its file mutated: write it back first.
+  const release = lock(join(gitDir(root), "test-weight.lock"));
+  const mutated = mutations(root, join(gitDir(root), "test-weight.journal"));
+  process.on("exit", () => {
+    mutated.restore();
+    release();
+  });
+  const recovered = mutated.restore();
+  if (recovered > 0)
+    console.error(
+      `test-weight: wrote back ${recovered} file(s) a stopped run left mutated.`
+    );
+
+  /** Changed test files from `git diff --name-status`; a renamed one keeps its old path. */
+  const renamedFrom = new Map<string, string>();
+  const testFiles = (status: string) =>
+    status
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [kind, from, to] = line.split("\t") as [string, string, string?];
+        if (kind.startsWith("R") && to) {
+          renamedFrom.set(to, from);
+          return to;
+        }
+        return from;
+      })
+      .filter((f) => UNIT_TEST.test(f));
+  const oldPath = (f: string) => renamedFrom.get(f) ?? f;
+
+  // The test files the change adds to, edits or moves, as they were and are.
   let changed: string[];
   let before: (file: string) => string[];
   let after: (file: string) => string;
   if (args.staged) {
     const named = new Set(args.files.map((f) => relative(root, resolve(f))));
-    changed = git(root, ["diff", "--cached", "--name-only", "--diff-filter=AM"])
-      .split("\n")
-      .filter((f) => UNIT_TEST.test(f) && (named.size === 0 || named.has(f)));
+    changed = testFiles(
+      git(root, ["diff", "--cached", "--name-status", "--diff-filter=AMR"])
+    ).filter((f) => !args.named || named.has(f));
     const parents = stagedParents(root);
-    before = (f) => parents.map((ref) => show(root, ref, f) ?? "");
+    before = (f) => parents.map((ref) => show(root, ref, oldPath(f)) ?? "");
     after = (f) => show(root, "", f) ?? "";
   } else {
     const from = diffBase(root, args.base, (message) =>
@@ -218,16 +378,10 @@ function main() {
       );
       return;
     }
-    changed = git(root, [
-      "diff",
-      "--name-only",
-      "--diff-filter=AM",
-      from,
-      "HEAD"
-    ])
-      .split("\n")
-      .filter((f) => UNIT_TEST.test(f));
-    before = (f) => [show(root, from, f) ?? ""];
+    changed = testFiles(
+      git(root, ["diff", "--name-status", "--diff-filter=AMR", from, "HEAD"])
+    );
+    before = (f) => [show(root, from, oldPath(f)) ?? ""];
     after = (f) => show(root, "HEAD", f) ?? "";
   }
 
@@ -235,6 +389,9 @@ function main() {
   let failed = 0;
   const started = Date.now();
   const spent = () => (Date.now() - started) / 1000;
+  // A vitest run gets what is left of the budget, at most 120 s, at least 1 s.
+  const timeLeft = () =>
+    Math.max(1000, Math.min(120_000, (args.budget - spent()) * 1000));
   const report = (file: string, name: string, outcome: Outcome) => {
     if (outcome === "earns") return;
     if (allow[`${file} :: ${name}`]) return;
@@ -257,25 +414,31 @@ function main() {
   // Every test the change adds, by file; a new test is judged against the
   // tests already there and the new ones that earned their place before it.
   const addedByFile = new Map(
-    changed.map((testFile) => [
-      testFile,
-      newTestNames(
-        before(testFile).flatMap((text) =>
-          testsOf(testFile, text).map((t) => t.name)
-        ),
-        testsOf(testFile, after(testFile)).map((t) => t.name)
-      )
-    ])
+    changed.map((testFile) => {
+      const now = testsOf(testFile, after(testFile));
+      const names = new Set(
+        newTestNames(
+          before(testFile).flatMap((text) =>
+            testsOf(testFile, text).map((t) => t.name)
+          ),
+          now.map((t) => t.name)
+        )
+      );
+      return [testFile, now.filter((t) => names.has(t.name))] as const;
+    })
   );
   const earned = new Set<string>();
 
   for (const testFile of changed) {
     const source = after(testFile);
-    const added = new Set(addedByFile.get(testFile));
+    const added = new Set(addedByFile.get(testFile)?.map((t) => t.name));
     if (added.size === 0) continue;
     const pkg = packageOf(root, testFile);
     const imports = bindings(root, testFile, source);
-    const related = new Map<string, Map<string, boolean>>();
+    const related = new Map<
+      string,
+      { tests: Map<string, boolean>; timedOut: boolean }
+    >();
 
     for (const test of testsOf(testFile, source)) {
       if (!added.has(test.name)) continue;
@@ -292,17 +455,23 @@ function main() {
       const mine = (id: string) => {
         const [file, ...rest] = id.split(" :: ");
         return (
-          file === testFile && matchesTemplate(test.name, rest.join(" :: "))
+          file === testFile &&
+          matchesTemplate(test.name, rest.join(" :: "), test.each)
         );
       };
       if (seeds.size === 0) continue; // it uses nothing this check can mutate
       // The test must run, and pass, on its own, or a failure says nothing.
+      if (spent() >= args.budget) {
+        report(testFile, test.name, "undecided");
+        continue;
+      }
       const own = [
-        ...vitest(root, pkg, [
-          relative(pkg, testFile),
-          "-t",
-          namePattern(test.parts)
-        ])
+        ...vitest(
+          root,
+          pkg,
+          [relative(pkg, testFile), "-t", namePattern(test.parts, test.each)],
+          timeLeft()
+        ).tests
       ].filter(([id]) => mine(id));
       runs++;
       if (own.length === 0 || own.some(([, ok]) => !ok)) {
@@ -320,11 +489,19 @@ function main() {
         if (!related.has(module)) {
           related.set(
             module,
-            vitest(root, pkg, ["related", relative(pkg, module)])
+            vitest(root, pkg, ["related", relative(pkg, module)], timeLeft())
           );
           runs++;
         }
-        const baseline = related.get(module) as Map<string, boolean>;
+        const { tests: baseline, timedOut } = related.get(module) as {
+          tests: Map<string, boolean>;
+          timedOut: boolean;
+        };
+        // Without every related test, "no other test catches it" is unknown.
+        if (timedOut) {
+          outcome = "undecided";
+          break;
+        }
         const files = [
           ...new Set(
             [...baseline.keys()].map((id) => id.split(" :: ")[0] as string)
@@ -343,32 +520,41 @@ function main() {
                 break search;
               }
               tried = true;
-              writeFileSync(join(root, module), applyMutant(original, mutant));
-              const alone = vitest(root, pkg, [
-                relative(pkg, testFile),
-                "-t",
-                namePattern(test.parts)
-              ]);
+              mutated.apply(module, original, applyMutant(original, mutant));
+              const alone = vitest(
+                root,
+                pkg,
+                [
+                  relative(pkg, testFile),
+                  "-t",
+                  namePattern(test.parts, test.each)
+                ],
+                timeLeft()
+              );
               runs++;
+              // A mutant that hangs (or the budget ending) decides nothing.
+              if (alone.timedOut) continue;
               const caught =
-                alone.size === 0 ||
-                [...alone].some(([id, ok]) => mine(id) && !ok);
+                alone.tests.size === 0 ||
+                [...alone.tests].some(([id, ok]) => mine(id) && !ok);
               if (!caught) continue;
               if (outcome === "kills-nothing") outcome = "redundant";
               const all = vitest(
                 root,
                 pkg,
-                files.map((f) => relative(pkg, f))
+                files.map((f) => relative(pkg, f)),
+                timeLeft()
               );
               runs++;
-              if (others.every((id) => all.get(id) === true)) {
+              if (all.timedOut) continue;
+              if (others.every((id) => all.tests.get(id) === true)) {
                 outcome = "earns";
                 break search;
               }
             }
           }
         } finally {
-          writeFileSync(join(root, module), original);
+          mutated.restore();
         }
       }
       if (outcome === "earns") earned.add(`${testFile} :: ${test.name}`);
@@ -385,4 +571,20 @@ function main() {
   }
 }
 
-main();
+// A Ctrl-C reaches vitest too, which stops and throws Stopped; this handler
+// only keeps Node from dying before the mutated file is written back.
+let signalled = false;
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
+  process.on(signal, () => {
+    signalled = true;
+  });
+try {
+  main();
+} catch (error) {
+  if (!(error instanceof Stopped)) throw error;
+  signalled = true;
+}
+if (signalled) {
+  console.error("test-weight: stopped; every mutated file is written back.");
+  process.exit(130);
+}

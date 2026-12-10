@@ -100,12 +100,30 @@ describe("newTestNames and matchesTemplate", () => {
     expect(matchesTemplate("rejects $age", "rejects 17")).toBe(true);
     expect(matchesTemplate("rejects %s", "accepts 18")).toBe(false);
   });
+
+  it("reads `$` and `%` literally in a title that is not an it.each template", () => {
+    expect(matchesTemplate("charges $5 fee", "charges $10 fee", false)).toBe(
+      false
+    );
+    expect(matchesTemplate("charges $5 fee", "charges $5 fee", false)).toBe(
+      true
+    );
+    const re = new RegExp(namePattern(["charges $5 fee"], false));
+    expect(re.test("charges $5 fee")).toBe(true);
+    expect(re.test("charges $10 fee")).toBe(false);
+  });
 });
 
 describe("judgedAgainst", () => {
   const added = new Map([
-    ["a.test.ts", ["sum adds", "sum rejects %s"]],
-    ["b.test.ts", ["sum carries"]]
+    [
+      "a.test.ts",
+      [
+        { name: "sum adds", each: false },
+        { name: "sum rejects %s", each: true }
+      ]
+    ],
+    ["b.test.ts", [{ name: "sum carries", each: false }]]
   ]);
   const passing = [
     "a.test.ts :: sum is zero for none",
@@ -129,6 +147,15 @@ describe("judgedAgainst", () => {
       "a.test.ts :: sum rejects 1",
       "a.test.ts :: sum rejects 2"
     ]);
+  });
+
+  it("keeps an old test whose title only looks like a new plain test's", () => {
+    const plain = new Map([
+      ["c.test.ts", [{ name: "charges $5 fee", each: false }]]
+    ]);
+    expect(
+      judgedAgainst(["c.test.ts :: charges $10 fee"], plain, new Set())
+    ).toEqual(["c.test.ts :: charges $10 fee"]);
   });
 });
 
@@ -155,6 +182,15 @@ describe.skip("later", () => { it.only("runs", () => {}); });`;
     expect(testsOf("a.test.ts", source).map((t) => t.name)).toEqual([
       "notes print as typed",
       "later runs"
+    ]);
+  });
+
+  it("marks which tests are it.each templates", () => {
+    const source = `it("costs $5", () => {});
+it.each([[1]])("rejects %s", () => {});`;
+    expect(testsOf("a.test.ts", source).map((t) => t.each)).toEqual([
+      false,
+      true
     ]);
   });
 });
