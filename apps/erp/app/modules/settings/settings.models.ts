@@ -860,6 +860,15 @@ export const syncEnabledValidator = z.object({
 });
 
 /**
+ * Chooses (or, with an empty field, clears) the Rillet Field that carries
+ * each invoice line's sales rep (Sales rep tab).
+ */
+export const salesRepFieldUpdateValidator = z.object({
+  intent: z.literal("update-sales-rep-field"),
+  fieldId: zfd.text(z.string().optional())
+});
+
+/**
  * Saves the dimension-slot configuration (Dimensions tab): which Carbon
  * dimensions ride along on pushed journals and which provider analytics
  * target each one maps to. `slots` is a repeated JSON-encoded hidden field

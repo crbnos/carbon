@@ -36,6 +36,8 @@ import {
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
   POSTING_POLICY,
+  type RilletSalesRepFieldSelection,
+  SALES_REP_FIELD_SETTINGS_KEY,
   suggestAccountMatchesWithAI,
   upsertAccountMappings,
   upsertDimensionValueMapping,
@@ -3142,6 +3144,120 @@ export const updateDimensionSync = defineServiceFn({
       "Failed to update dimension sync settings"
     );
     return saved ?? { integrationId };
+  }
+});
+
+/**
+ * Read Rillet's Fields and the company's sales rep Field choice.
+ *
+ * @remarks
+ * Read-only here and in Rillet. Each Field says whether it can carry the
+ * rep (a single-value pick list on revenue); `issues` says why invoices are
+ * held for the current choice, if they are.
+ */
+export const getSalesRepFieldSettings = defineServiceFn({
+  input: z.object({}),
+  permission: { "settings.integrations": "View" },
+  async run(ctx) {
+    try {
+      return await service.getRilletSalesRepFieldSettings(
+        ctx.asCaller.supabase,
+        ctx.company.id
+      );
+    } catch (error) {
+      return ctx.error(
+        "unavailable",
+        "Couldn't load the Rillet sales rep field",
+        error
+      );
+    }
+  }
+});
+
+/**
+ * Choose the Rillet Field that carries each invoice line's sales rep, or clear it.
+ *
+ * @remarks
+ * The choice applies to this company's current Rillet connection (its
+ * environment and subsidiary); a later change of connection holds invoices
+ * until finance chooses again. The Field must apply to revenue as a
+ * single-value pick list. Values are never created: each rep is matched by
+ * name to one active value when an invoice is sent. Clearing it sends
+ * invoices without a rep, as before. Dimension sync is not changed.
+ */
+export const updateSalesRepField = defineServiceFn({
+  input: z.object({
+    integrationId: z.literal("rillet"),
+    fieldId: z.string().min(1).nullable()
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId, fieldId }) {
+    const existing = await service.integrationSettings(ctx, integrationId);
+    if (!existing) {
+      return ctx.error("notFound", "Failed to load integration settings");
+    }
+    const { [SALES_REP_FIELD_SETTINGS_KEY]: _previous, ...otherSettings } =
+      existing.settings;
+
+    let selection: RilletSalesRepFieldSelection | null = null;
+    if (fieldId) {
+      let current: Awaited<
+        ReturnType<typeof service.getRilletSalesRepFieldSettings>
+      >;
+      try {
+        current = await service.getRilletSalesRepFieldSettings(
+          ctx.asCaller.supabase,
+          ctx.company.id
+        );
+      } catch (error) {
+        return ctx.error(
+          "unavailable",
+          "Couldn't load the Rillet connection — try again",
+          error
+        );
+      }
+      if (current.fieldsError) {
+        return ctx.error(
+          "unavailable",
+          "Couldn't load Rillet's fields — try again"
+        );
+      }
+      const field = current.fields.find(
+        (candidate) => candidate.id === fieldId
+      );
+      if (!field) {
+        return ctx.error("rule", "That field is not in Rillet");
+      }
+      if (field.issues.length > 0) {
+        return ctx.error(
+          "rule",
+          field.issues.includes("FIELD_NOT_REVENUE")
+            ? "That field does not apply to revenue in Rillet"
+            : "That field is not a single-value pick list on revenue in Rillet"
+        );
+      }
+      selection = {
+        fieldId: field.id,
+        fieldName: field.name,
+        connection: current.connection,
+        selectedBy: ctx.auditUserId,
+        selectedAt: datetime.timestamp()
+      };
+    }
+
+    const saved = await service.saveIntegrationMetadata(
+      ctx,
+      integrationId,
+      existing.active ?? true,
+      {
+        ...existing.metadata,
+        settings: selection
+          ? { ...otherSettings, [SALES_REP_FIELD_SETTINGS_KEY]: selection }
+          : otherSettings
+      },
+      "Failed to update the sales rep field"
+    );
+    return saved ?? { integrationId, fieldId: selection?.fieldId ?? null };
   }
 });
 

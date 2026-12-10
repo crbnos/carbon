@@ -129,6 +129,13 @@ import {
 import {
   buildRilletFieldTarget,
   buildXeroTrackingTarget,
+  checkSalesRepField,
+  readSalesRepFieldSelection,
+  resolveSalesRepField,
+  type RilletConnectionScope,
+  type RilletSalesRepFieldSelection,
+  rilletConnectionScope,
+  type SalesRepFieldIssueCode,
   getAccountingIntegration,
   getProviderIntegration,
   isAccountingSyncEnabled,
@@ -4055,6 +4062,89 @@ export type DimensionTargetWithValues = {
   capacity: number;
   values: { id: string; name: string }[];
 };
+
+/** What the Rillet "Sales rep" settings show. */
+export type RilletSalesRepFieldSettings = {
+  connection: RilletConnectionScope;
+  selection: RilletSalesRepFieldSelection | null;
+  /** Something is stored but is not a valid selection. */
+  selectionInvalid: boolean;
+  /** Rillet's Field list could not be read. */
+  fieldsError: boolean;
+  fields: Array<{
+    id: string;
+    name: string;
+    /** Empty: the Field can carry the rep on an invoice item. */
+    issues: SalesRepFieldIssueCode[];
+    activeValueCount: number;
+  }>;
+  /** Why invoices are held right now; empty when none is held for the Field. */
+  issues: SalesRepFieldIssueCode[];
+};
+
+/**
+ * Rillet's Fields and the company's sales rep Field choice, for the settings
+ * drawer and the save. Reads Rillet (GET /fields) and never writes to it. A
+ * Rillet failure degrades to `fieldsError` so the drawer still opens.
+ *
+ * @throws when the company has no Rillet integration.
+ */
+export async function getRilletSalesRepFieldSettings(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<RilletSalesRepFieldSettings> {
+  const raw = await getIntegration(client, ProviderID.RILLET, companyId);
+  if (raw.error) throw raw.error;
+  const rawMetadata = (raw.data?.metadata ?? {}) as Record<string, unknown>;
+  const stored = readSalesRepFieldSelection(
+    rawMetadata.settings as Record<string, unknown> | undefined
+  );
+
+  const accountingIntegration = await getAccountingIntegration(
+    client,
+    companyId,
+    ProviderID.RILLET
+  );
+  const provider = getProviderIntegration(
+    client,
+    companyId,
+    ProviderID.RILLET,
+    accountingIntegration.metadata
+  ) as RilletProvider;
+  const connection = rilletConnectionScope(provider.config.credentials);
+
+  let fields: Awaited<ReturnType<RilletProvider["listFields"]>> | null = null;
+  try {
+    fields = await provider.listFields();
+  } catch (error) {
+    integrationInstallLogger.error("Failed to list Rillet fields", {
+      companyId,
+      error
+    });
+  }
+
+  const status = resolveSalesRepField({
+    selection: stored,
+    connection,
+    fields,
+    lines: []
+  });
+  return {
+    connection,
+    selection: stored === "invalid" ? null : stored,
+    selectionInvalid: stored === "invalid",
+    fieldsError: fields === null,
+    fields: (fields ?? []).map((field) => ({
+      id: field.id,
+      name: field.name,
+      issues: checkSalesRepField(field),
+      activeValueCount: (field.values ?? []).filter(
+        (value) => !value.deactivated
+      ).length
+    })),
+    issues: status.status === "blocked" ? status.issues : []
+  };
+}
 
 /**
  * Provider journal-dimension targets with their selectable values, for

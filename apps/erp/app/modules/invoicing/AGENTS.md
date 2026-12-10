@@ -38,6 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Memo tax legs: `planMemoTax` (`invoicing.service.ts`).
 - A posted line's account: `changeInvoiceLineAccount` (`invoicing.service.ts`).
 - The emergency delete: `decideDocumentForceDelete` (`invoicing.server.ts`).
+- Captured rep: `captureSalesOrderSalesPerson` (`shared.service`).
 - Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/2026-11-23-supplier-payment-requests.md`.
 
 ## Domain terms

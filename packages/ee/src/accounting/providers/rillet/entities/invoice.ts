@@ -31,6 +31,12 @@ import {
   buildRilletIdempotencyKey,
   isRilletUnknownExternalReferenceTypeError
 } from "../provider";
+import {
+  describeSalesRepFieldBlock,
+  loadSalesRepFieldResolution,
+  rilletConnectionScope,
+  type SalesRepFieldResolution
+} from "../sales-rep-field";
 import type { RilletItemSyncer } from "./item";
 import {
   carbonCompanyExternalReference,
@@ -123,6 +129,10 @@ export function mapSalesInvoiceToRilletInvoice(args: {
   /** Link back to the Carbon invoice — REQUIRED by Rillet on
    * CUSTOMER_CUSTOM references. */
   documentUrl: string;
+  /** The rep Field ref per invoice line id, from a `ready`
+   *  `resolveSalesRepField`. Absent: the company has not opted in and no
+   *  item carries fields. */
+  salesRepRefsByLineId?: ReadonlyMap<string, Rillet.ItemFieldRef | null>;
 }): RilletInvoiceCreate {
   const { invoice } = args;
   const document = args.document;
@@ -146,6 +156,12 @@ export function mapSalesInvoiceToRilletInvoice(args: {
         message: `Invoice component ${component.id} has no resolved Rillet product/account mapping`,
         metadata: { invoiceId: document.invoiceId, componentId: component.id }
       });
+    // The rep rides on the line's merchandise item only; add-ons and
+    // shipping stay untagged so the rep's total is what was sold.
+    const salesRepRef =
+      component.kind === "Merchandise" && component.sourceLineId
+        ? (args.salesRepRefsByLineId?.get(component.sourceLineId) ?? null)
+        : null;
     return {
       product_id: productId,
       description: component.description,
@@ -160,6 +176,7 @@ export function mapSalesInvoiceToRilletInvoice(args: {
         pattern: "DAILY",
         ...(shipping ? { account_code: args.shippingAccountCode! } : {})
       },
+      ...(salesRepRef ? { fields: [salesRepRef] } : {}),
       external_references: [
         customerCustomExternalReference(component.id, args.documentUrl)
       ]
@@ -282,6 +299,39 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
     return this.shippingAccountCodesPromise;
   }
 
+  private salesRepFieldsPromise?: Promise<Rillet.Field[]>;
+
+  /**
+   * The rep Field resolution of one invoice: `not-configured` unless the
+   * company chose a Field. Read-only here and in Rillet (a GET of the Field
+   * list, once per drain), so a preview or a retry can call it too.
+   */
+  async resolveSalesRepField(
+    local: Accounting.SalesInvoice
+  ): Promise<SalesRepFieldResolution> {
+    return loadSalesRepFieldResolution({
+      database: this.database,
+      companyId: this.companyId,
+      integrationId: this.provider.id,
+      connection: rilletConnectionScope(this.rilletProvider.config.credentials),
+      listFields: () => {
+        this.salesRepFieldsPromise ??= this.rilletProvider
+          .listFields()
+          .catch((error) => {
+            this.salesRepFieldsPromise = undefined;
+            throw error;
+          });
+        return this.salesRepFieldsPromise;
+      },
+      lines: local.lines.map((line) => ({
+        lineId: line.id,
+        salesPersonId: line.salesPersonId ?? null,
+        salesPersonName: line.salesPersonName ?? null,
+        salesPersonCapturedAt: line.salesPersonCapturedAt ?? null
+      }))
+    });
+  }
+
   private getShippingItemSyncer(): Promise<RilletItemSyncer> {
     if (!this.shippingItemSyncerPromise)
       this.shippingItemSyncerPromise = (async () => {
@@ -388,6 +438,21 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
         ? await this.getShippingAccountCodes()
         : undefined
     });
+    // Before any dependency write: a held invoice must leave nothing behind
+    // in Rillet, and the retry after finance's fix sends it once.
+    const salesRep = await this.resolveSalesRepField(local);
+    if (salesRep.status === "blocked")
+      throw new JournalEntrySyncError({
+        errorCode: "SALES_REP_FIELD_UNRESOLVED",
+        warning: true,
+        message: `Cannot sync invoice: ${describeSalesRepFieldBlock(salesRep)}`,
+        metadata: {
+          invoiceId: local.id,
+          fieldId: salesRep.selection?.fieldId ?? null,
+          issues: salesRep.issues,
+          lines: salesRep.lines.filter((line) => line.state === "unresolved")
+        }
+      });
 
     const customerRemoteId = await this.ensureDependencySynced(
       "customer",
@@ -445,7 +510,9 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
       customerRemoteId,
       subsidiaryId: this.rilletProvider.subsidiaryId,
       companyId: this.companyId,
-      documentUrl: `${getAppUrl()}/x/sales-invoice/${local.id}`
+      documentUrl: `${getAppUrl()}/x/sales-invoice/${local.id}`,
+      salesRepRefsByLineId:
+        salesRep.status === "ready" ? salesRep.refsByLineId : undefined
     });
   }
 

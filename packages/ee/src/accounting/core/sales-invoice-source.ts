@@ -117,6 +117,9 @@ export async function loadSalesInvoices(
       // The line's snapshot of its code's "taxes shipping", never the live code.
       "salesInvoiceLine.taxesShipping",
       "salesInvoiceLine.serviceJobId",
+      "salesInvoiceLine.salesPersonId",
+      "salesInvoiceLine.salesPersonName",
+      "salesInvoiceLine.salesPersonCapturedAt",
       "item.readableIdWithRevision as itemReadableIdWithRevision"
     ])
     .where("salesInvoiceLine.companyId", "=", companyId)
@@ -318,7 +321,13 @@ export async function loadSalesInvoices(
           taxCodeId: line.taxCodeId,
           taxesShipping: line.taxesShipping ?? false,
           lineAmount: quantity * unitPrice * (1 - discountPercent),
-          serviceJobId: line.serviceJobId ?? null
+          serviceJobId: line.serviceJobId ?? null,
+          salesPersonId: line.salesPersonId ?? null,
+          salesPersonName: line.salesPersonName ?? null,
+          salesPersonCapturedAt:
+            line.salesPersonCapturedAt == null
+              ? null
+              : String(line.salesPersonCapturedAt)
         };
       }),
       updatedAt: row.updatedAt ?? datetime.timestamp(),

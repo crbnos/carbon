@@ -7553,6 +7553,9 @@ msgstr "选择新的父项"
 msgid "Choose the posted payment that paid this request."
 msgstr "选择已过账且用于支付此请求的付款。"
 
+msgid "Choose the Rillet field that records who sold each invoice line. Each merchandise item gets the value named after the line's rep. Carbon never creates values: an invoice whose rep has no active value, or more than one, waits in Sync Activity until you fix it in Rillet and retry. Leave it empty to send invoices without a rep."
+msgstr ""
+
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "选择此合同开票的服务。每个作为循环行添加，您可以在网格中定价"
 
@@ -9263,6 +9266,9 @@ msgstr "无法加载更多行"
 
 msgid "Couldn't load related documents. Refresh before creating a new one to avoid duplicates."
 msgstr "无法加载相关文档。创建新文档前请刷新以避免重复。"
+
+msgid "Couldn't load Rillet's fields. Check the connection and reload."
+msgstr ""
 
 msgid "Couldn't load the choices for this field."
 msgstr "无法加载此字段的选项。"
@@ -21311,6 +21317,9 @@ msgstr "没有可退货的行与您的搜索匹配"
 msgid "No revenue to recognize for this period."
 msgstr "此期间无收入要确认。"
 
+msgid "No Rillet field applies to revenue as a single-value pick list. Create one in Rillet first."
+msgstr ""
+
 msgid "No risks"
 msgstr "无风险"
 
@@ -27978,6 +27987,12 @@ msgstr "销售订单、工单物料以及父级物料的需求会减少库存，
 msgid "Sales Person"
 msgstr "销售人员"
 
+msgid "Sales rep"
+msgstr ""
+
+msgid "Sales rep field"
+msgstr ""
+
 msgid "Sales Return"
 msgstr "销售退货"
 
@@ -28056,6 +28071,9 @@ msgstr "抽样正常检验"
 
 msgid "Sampling standard updated"
 msgstr "抽样正常检验已更新"
+
+msgid "Sandbox"
+msgstr ""
 
 msgid "Satisfied by"
 msgstr "由...满足"
@@ -32159,6 +32177,15 @@ msgstr "更改及其原因保存在时间表的历史记录中。"
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "会计科目表由集团中的每个公司共享。这些公司的文档或凭证会转移到另一个账户。"
 
+msgid "The chosen field does not apply to revenue."
+msgstr ""
+
+msgid "The chosen field is no longer in Rillet."
+msgstr ""
+
+msgid "The chosen field is not a single-value pick list."
+msgstr ""
+
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "所选的服务行转移到新的草稿合同，该合同将按排程为其开票。订单将其记为已开票。"
 
@@ -32420,6 +32447,9 @@ msgstr "此间接支出行过账至的费用科目；因为间接行没有物料
 
 msgid "The export could not start. Try again."
 msgstr "无法开始导出。请重试。"
+
+msgid "The field was chosen for another Rillet environment or subsidiary. Choose it again for this connection."
+msgstr ""
 
 msgid "The file could not be read"
 msgstr "无法读取该文件"
@@ -33179,6 +33209,9 @@ msgstr "同一个人可以检查"
 
 msgid "The SAML metadata URL published by your identity provider"
 msgstr "您的身份提供商发布的 SAML 元数据 URL"
+
+msgid "The saved choice cannot be read. Choose the field again."
+msgstr ""
 
 msgid "The schedule could not be updated after the release"
 msgstr "下达后无法更新排程。"
@@ -35497,6 +35530,9 @@ msgstr "更新成功"
 
 msgid "Updated task status"
 msgstr "任务状态已更新"
+
+msgid "Updated the sales rep field"
+msgstr ""
 
 msgid "Updating…"
 msgstr "更新中…"
