@@ -53,6 +53,7 @@ import {
   toast,
   toastError,
   useDisclosure,
+  useFeatureFlags,
   VStack
 } from "@carbon/react";
 import { getItemReadableId } from "@carbon/utils/items";
@@ -74,6 +75,7 @@ import {
   LuCircleAlert,
   LuClipboardCheck,
   LuEllipsisVertical,
+  LuFileUp,
   LuGroup,
   LuSplit,
   LuTrash,
@@ -135,6 +137,7 @@ import { stripSpecialCharacters } from "~/utils/string";
 import BatchPropertiesConfig from "../Batches/BatchPropertiesConfig";
 import { BatchPropertiesFields } from "../Batches/BatchPropertiesFields";
 import { RentalUnitRow } from "../Shipments/RentalUnitRow";
+import { ReceiptSerialImportModal } from "./ReceiptSerialImportModal";
 import { ReturnEntityForm } from "./ReturnEntityForm";
 import {
   ReceiptSavesContext,
@@ -220,14 +223,36 @@ const ReceiptLines = () => {
     routeData?.receipt.status === "Voided";
   const isRental = routeData?.receipt?.sourceDocument === "Rental Agreement";
 
+  const permissions = usePermissions();
+  const { feature } = useFeatureFlags();
+  const importDisclosure = useDisclosure();
+  const hasSerialLine = receiptLines.some(
+    (line) => line.requiresSerialTracking
+  );
+  const canImportSerials =
+    feature("receipt-serial-import") &&
+    routeData?.receipt.status === "Draft" &&
+    routeData.receipt.sourceDocument === "Purchase Order" &&
+    hasSerialLine &&
+    permissions.has({ "inventory.receipts": "Create" });
+
   return (
     <ReceiptSavesContext.Provider value={saves}>
       {!isRental && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
             <CardTitle>
               <Trans>Receipt Lines</Trans>
             </CardTitle>
+            {canImportSerials && (
+              <Button
+                variant="secondary"
+                leftIcon={<LuFileUp />}
+                onClick={importDisclosure.onOpen}
+              >
+                <Trans>Import serial numbers</Trans>
+              </Button>
+            )}
           </CardHeader>
 
           <CardContent>
@@ -360,6 +385,12 @@ const ReceiptLines = () => {
           </CardContent>
         </Card>
       )}
+      <ReceiptSerialImportModal
+        receiptId={receiptId}
+        canEditQuantities={permissions.has({ "inventory.receipts": "Edit" })}
+        open={canImportSerials && importDisclosure.isOpen}
+        onClose={importDisclosure.onClose}
+      />
       <Outlet />
     </ReceiptSavesContext.Provider>
   );

@@ -79,6 +79,10 @@ msgstr "（この部門外）"
 msgid "{0, plural, =0 {Its process needs a qualified operator, so its operations can't be scheduled until someone is added.} one {Its process needs a qualified operator: # operation can't be scheduled until someone is added.} other {Its process needs a qualified operator: # operations can't be scheduled until someone is added.}}"
 msgstr "{0, plural, =0 {このプロセスには適格な作業者が必要であるため、誰かが追加されるまで工程をスケジュールすることはできません。} one {このプロセスには適格な作業者が必要です：# 工程は誰かが追加されるまでスケジュールできません。} other {このプロセスには適格な作業者が必要です：# 工程は誰かが追加されるまでスケジュールできません。}}"
 
+#. placeholder {0}: firstRows?.length ?? 0
+msgid "{0, plural, one {(# row)} other {(# rows)}}"
+msgstr ""
+
 #. placeholder {0}: pending.approvalRules
 msgid "{0, plural, one {# approval rule} other {# approval rules}}"
 msgstr "{0, plural, one {# 件の承認ルール} other {# 件の承認ルール}}"
@@ -864,6 +868,9 @@ msgstr "{lotSize} 中 {acceptedQuantity} を承諾。残りは NCR がクロー�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} は転記済の履歴があるため、削除できません。"
 
+msgid "{already} already entered + {added} new = {toReceive} to receive"
+msgstr ""
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}個の部品はスキップ済 — 既に進行中の製造指図があります"
 
@@ -1088,6 +1095,9 @@ msgstr "{done} / {total} フェーズ完了"
 msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
+msgid "{empty, plural, one {# box still to fill before posting} other {# boxes still to fill before posting}}"
+msgstr ""
+
 msgid "{errors, plural, one {# row needs fixing} other {# rows need fixing}}"
 msgstr "{errors, plural, one {修正が必要な行 # 件} other {修正が必要な行 # 件}}"
 
@@ -1161,6 +1171,9 @@ msgstr "{inserted, plural, one {# 部品を作成} other {# 部品を作成}}"
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} 件が挿入されました、{updated} 件が更新されました、{0} 件の修正が必要です、{1} 件がスキップされました。"
 
+msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
+msgstr ""
+
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
 
@@ -1220,6 +1233,9 @@ msgstr "{manual} 目標がコミット済 — 注文でレビュー"
 
 msgid "{mappedCount} of {totalCount} mapped"
 msgstr "{totalCount} 件中 {mappedCount} 件をマッピング済み"
+
+msgid "{matched, plural, one {# serial in the file is already on this receipt} other {# serials in the file are already on this receipt}}"
+msgstr ""
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB制限"
@@ -1467,6 +1483,9 @@ msgstr "{state} · {syncedAgo} に同期"
 msgid "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgstr "{statusTotal, plural, other {合計 # 件の不適合}}"
 
+msgid "{stayOpen} will stay open"
+msgstr ""
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 仕入先は税率を持っていますが、税コードがありません。それを選択してから「税コードを割り当て」を選択してください。} other {# 仕入先は税率を持っていますが、税コードがありません。それらを選択してから「税コードを割り当て」を選択してください。}}"
 
@@ -1475,6 +1494,9 @@ msgstr "{taxRate}税"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# ヶ月} other {# ヶ月}}"
+
+msgid "{toReceive} to receive"
+msgstr ""
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, other {# 件の値を結合しました。}}"
@@ -1610,6 +1632,9 @@ msgstr "≥ 以上"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 お知らせ：{0}にアカウントが erp.try.carbon.ms に移行されます"
+
+msgid "0 applied"
+msgstr ""
 
 msgid "0 operations"
 msgstr "0 件の工程"
@@ -4107,6 +4132,9 @@ msgstr "{otherStationNames}でも実施中"
 msgid "Also notify"
 msgstr "また通知する"
 
+msgid "Also on this receipt, posting with it"
+msgstr ""
+
 msgid "Always"
 msgstr "常に"
 
@@ -4664,6 +4692,9 @@ msgstr "適用対象"
 #. placeholder {0}: row.original.invoiceId
 msgid "Apply to {0}"
 msgstr "{0}に適用"
+
+msgid "Apply to draft"
+msgstr ""
 
 msgid "Apply to invoice"
 msgstr "請求書に適用"
@@ -7296,6 +7327,12 @@ msgstr "変更ログニュースレター"
 msgid "Changes"
 msgstr "変更"
 
+msgid "Changes to the receipt are still saving."
+msgstr ""
+
+msgid "Changing received quantities needs Edit on receipts"
+msgstr ""
+
 msgid "Changing the base currency converts no amounts"
 msgstr "基準通貨を変更しても、金額は換算されません"
 
@@ -7498,6 +7535,9 @@ msgstr "バッチ番号を選択"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "バッチ可能な工法を選択して、一緒に実行できる工程を確認してください。"
+
+msgid "Choose a column"
+msgstr ""
 
 msgid "Choose a CSV file"
 msgstr "CSV ファイルを選択"
@@ -13167,6 +13207,9 @@ msgstr "品目ではなく、シリアルまたはバッチ番号を入力"
 msgid "Enter what it cost to make. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "製造にかかった原価を入力してください。その価値は、支出元の勘定から資産に計上されます。前年度の利益剰余金、あるいは当年度の労務費または材料費から計上されます。"
 
+msgid "Entered"
+msgstr ""
+
 msgid "Entered At Receipt"
 msgstr "受領時に入力"
 
@@ -13727,6 +13770,9 @@ msgstr "有効期限"
 
 msgid "Expiration Date"
 msgstr "有効期限"
+
+msgid "Expiration Date (optional)"
+msgstr ""
 
 msgid "Expiration date for new serials"
 msgstr ""
@@ -14335,6 +14381,9 @@ msgstr "フィールド"
 msgid "FIFO"
 msgstr "先入先出"
 
+msgid "File"
+msgstr ""
+
 msgid "File deleted successfully"
 msgstr "ファイルが正常に削除されました"
 
@@ -14463,6 +14512,9 @@ msgstr "仕上げ"
 msgid "Finish onboarding"
 msgstr "オンボーディングを完了"
 
+msgid "Finish the receipt's changes first"
+msgstr ""
+
 msgid "Finish To"
 msgstr "完成先"
 
@@ -14579,6 +14631,10 @@ msgstr "固定資産"
 
 msgid "Fixed Asset (at cost)"
 msgstr "固定資産 (原価)"
+
+#. placeholder {0}: other.serialNumber
+msgid "Fixed asset {0}"
+msgstr ""
 
 msgid "Fixed asset class"
 msgstr "資産クラス"
@@ -16044,6 +16100,9 @@ msgstr "CSV インポート"
 msgid "Import results"
 msgstr "インポート結果"
 
+msgid "Import serial numbers"
+msgstr ""
+
 msgid "Import WBS"
 msgstr "WBSをインポート"
 
@@ -16090,6 +16149,9 @@ msgstr "DCAA タイムキーピングでは、期間内に日付のあるタイ�
 
 msgid "In DCAA timekeeping, only the project's members can charge time to it"
 msgstr "DCAA タイムキーピングでは、プロジェクトのメンバーのみが時間をチャージできます"
+
+msgid "In file, already entered"
+msgstr ""
 
 msgid "In Maintenance"
 msgstr "保全中"
@@ -19539,6 +19601,9 @@ msgstr "残業を増やす"
 msgid "More records are waiting. Push again to continue."
 msgstr "さらに多くのレコードが待機中です。続行するにはもう一度プッシュしてください。"
 
+msgid "More than one column fits. Choose one."
+msgstr ""
+
 msgid "Morning, {name}."
 msgstr "朝、{name}さん。"
 
@@ -21974,6 +22039,9 @@ msgstr "まだ認識するものがありません。売上高は請求書が請
 
 msgid "Nothing to review"
 msgstr "レビューするものがありません"
+
+msgid "Nothing was applied. Review the updated proposal and apply again."
+msgstr ""
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "何もインポートされませんでした。これらの行を修正してください："
@@ -25959,6 +26027,9 @@ msgstr "入荷日"
 msgid "Received lines from this supplier with quantity remaining to return"
 msgstr "この仕入先から入荷した明細で返却数量が残っているもの"
 
+msgid "Received on the draft: {current} now, {toReceive} after applying"
+msgstr ""
+
 msgid "Received parts that need inspection go to the inspection storage unit. Rejected stock moves to the rejected storage unit. To keep their stock out of planning, make them non-nettable in their own settings."
 msgstr "検査が必要な受入部品は検査用の保管ユニットに入ります。却下された在庫は却下品用の保管ユニットに移動します。在庫を計画に含めない場合は、各保管ユニットの設定でMRP対象外にしてください。"
 
@@ -26854,6 +26925,9 @@ msgstr "図面を置き換えますか？"
 
 msgid "Replace existing pricing with source values"
 msgstr "既存の価格設定をソース値で置き換える"
+
+msgid "Replace file"
+msgstr ""
 
 msgid "Replace PDF"
 msgstr "PDFを置き換える"
@@ -29253,6 +29327,9 @@ msgstr "シリアル番号:"
 msgid "Serial Numbers"
 msgstr "シリアル番号"
 
+msgid "Serial numbers applied to the receipt."
+msgstr ""
+
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "シリアル番号は個が生産されるときに割り当てられます"
 
@@ -29297,6 +29374,10 @@ msgstr "部品をシリアル化して販売する"
 
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "この仕入先から受け取った在庫のシリアルとバッチ"
+
+#. placeholder {0}: line.partNumber
+msgid "Serials for {0}"
+msgstr ""
 
 msgid "Series"
 msgstr "シリーズ"
@@ -32379,6 +32460,9 @@ msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効�
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "固定資産として表示される原価処理方法で、固定資産を建設するプロジェクトに適用されます。その原価は、供用開始まで、プロジェクト用に1つと最終資産要素ごとに1つの建設中の資産に転記されます。"
 
+msgid "The CSV file has no rows."
+msgstr ""
+
 msgid "The CSV file is empty."
 msgstr "CSV ファイルが空です。"
 
@@ -33264,6 +33348,9 @@ msgstr "部品がスクラップされたときに記録する理由"
 msgid "The reasons you record when you decline an RFQ"
 msgstr "RFQを辞退した理由を記録する"
 
+msgid "The receipt changed"
+msgstr ""
+
 msgid "The receipt was not voided"
 msgstr "入荷が取消されませんでした"
 
@@ -33354,6 +33441,12 @@ msgstr "販売ではなくレンタルアウトするために構築または資
 
 msgid "the selected class"
 msgstr "選択されたクラス"
+
+msgid "The serial numbers were already on the receipt."
+msgstr ""
+
+msgid "The serial numbers were applied. Reload the receipt to see them."
+msgstr ""
 
 msgid "The service job opens when the receipt is posted."
 msgstr "サービス製造指図は領収書の転記時に作成されます。"

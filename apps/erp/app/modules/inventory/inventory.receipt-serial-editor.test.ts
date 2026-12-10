@@ -7,6 +7,7 @@ import {
   createReceiptSaveTracker,
   indexReceiptTracking,
   isCalendarDate,
+  matchReceiptSerialImportHeaders,
   nextBoxEdit,
   planSerialExpiryWrite,
   serialBoxesOf,
@@ -158,6 +159,34 @@ describe("createReceiptSaveTracker", () => {
     await expect(saves.settle(5)).resolves.toEqual({
       problems: [],
       timedOut: true
+    });
+  });
+});
+
+describe("matchReceiptSerialImportHeaders", () => {
+  it("matches a supplier's headers without asking anyone, the date optional", () => {
+    expect(matchReceiptSerialImportHeaders(["P/N", " S/N ", "Qty"])).toEqual({
+      mapping: { partNumber: "P/N", serialNumber: "S/N" },
+      ambiguous: []
+    });
+  });
+
+  it("leaves a field two headers fit, and never uses a repeated header", () => {
+    expect(
+      matchReceiptSerialImportHeaders(["Part", "Item", "Serial", "Serial"])
+    ).toEqual({ mapping: {}, ambiguous: ["partNumber"] });
+  });
+
+  // Replacing the file keeps the person's choices the new file still allows.
+  it("keeps a chosen column while the new file has that header once", () => {
+    expect(
+      matchReceiptSerialImportHeaders(["Vendor PN", "Unit ID", "Expiry"], {
+        partNumber: "Vendor PN",
+        serialNumber: "Lot Serial"
+      })
+    ).toEqual({
+      mapping: { partNumber: "Vendor PN", expirationDate: "Expiry" },
+      ambiguous: []
     });
   });
 });
