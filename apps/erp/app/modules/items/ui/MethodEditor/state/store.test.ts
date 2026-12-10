@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MethodDocument } from "../../../items.utils";
+import { createMethodEditorStore } from "./store";
+
+const head = (revision = 6): MethodDocument => ({
+  root: {
+    type: "make",
+    id: "mm",
+    revisionRootId: "mm",
+    revision,
+    status: "Draft",
+    itemId: "ASSY",
+    scope: {}
+  },
+  rows: {
+    operation: [
+      { id: "op10", lineageId: "o10", order: 1, description: "Cut" },
+      { id: "op20", lineageId: "o20", order: 2, description: "Weld" }
+    ],
+    step: [],
+    slide: [],
+    parameter: [],
+    tool: [],
+    material: []
+  },
+  toolSteps: [],
+  materialSteps: [],
+  materialUses: [],
+  kitContents: new Map(),
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  }
+});
+
+const store = (
+  draft: Parameters<typeof createMethodEditorStore>[0]["draft"] = null
+) => {
+  let n = 0;
+  return createMethodEditorStore({
+    root: { type: "make", id: "mm" },
+    head: head(),
+    draft,
+    newLineageId: () => `new${++n}`
+  });
+};
+
+const fetchMock = vi.fn(
+  async (_url: RequestInfo | URL, _init?: RequestInit) =>
+    new Response(null, { status: 200 })
+);
+const requests = () =>
+  fetchMock.mock.calls.map(([, init]) => ({
+    method: init?.method,
+    body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined
+  }));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  fetchMock.mockClear();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("createMethodEditorStore", () => {
+  it("one undo takes back one field commit, and a new command clears redo", () => {
+    const s = store();
+    const { setFields, undo, redo } = s.getState();
+    setFields("operation:o10", { description: "Laser" });
+    setFields("operation:o10", { setupTime: 2 });
+    undo();
+    expect(s.getState().changeset().changes).toEqual([
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "o10",
+        fields: { description: "Laser" }
+      }
+    ]);
+    expect(s.getState().canRedo).toBe(true);
+    redo();
+    undo();
+    setFields("operation:o20", { description: "Braze" });
+    expect(s.getState().canRedo).toBe(false);
+  });
+
+  it("a field edit leaves another row's selected state as it was", () => {
+    const s = store();
+    const other = vi.fn();
+    s.subscribe((state, prev) => {
+      if (
+        state.model.edits.get("operation:o20") !==
+        prev.model.edits.get("operation:o20")
+      )
+        other();
+    });
+    s.getState().setFields("operation:o10", { description: "Laser" });
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it("saves the draft two seconds after the last change, once", async () => {
+    const s = store();
+    s.getState().setFields("operation:o10", { description: "Laser" });
+    await vi.advanceTimersByTimeAsync(1500);
+    s.getState().setFields("operation:o10", { description: "Plasma" });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests()).toEqual([
+      {
+        method: "PUT",
+        body: {
+          baseRevision: 6,
+          changes: [
+            {
+              op: "update",
+              entity: "operation",
+              lineageId: "o10",
+              fields: { description: "Plasma" }
+            }
+          ],
+          baseValues: { "operation:o10:description": "Cut" }
+        }
+      }
+    ]);
+    expect(s.getState().draftState).toBe("saved");
+  });
+
+  it("flush saves a waiting draft now; an emptied draft is deleted and starts on the head", async () => {
+    const s = store({
+      baseRevision: 5,
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          lineageId: "o10",
+          fields: { description: "Laser" }
+        }
+      ],
+      baseValues: { "operation:o10:description": "Saw" }
+    });
+    expect(s.getState().baseRevision).toBe(5);
+    s.getState().setFields("operation:o10", { description: "Cut" });
+    await s.getState().flush();
+    expect(requests()).toEqual([{ method: "DELETE", body: undefined }]);
+    expect(s.getState().baseRevision).toBe(6);
+  });
+
+  it("files the preview's refusals and conflicts under their rows", () => {
+    const s = store();
+    const refusal = {
+      code: "required_field",
+      entity: "workInstruction",
+      key: "o10",
+      message: "x"
+    } as const;
+    const conflict = {
+      entity: "operation",
+      lineageId: "o20",
+      field: "description",
+      revision: 7
+    } as const;
+    s.getState().setPreview({
+      diff: null,
+      refusals: [refusal],
+      conflicts: [conflict]
+    });
+    expect(s.getState().issues.get("operation:o10")).toEqual({
+      refusals: [refusal],
+      conflicts: []
+    });
+    expect(s.getState().issues.get("operation:o20")).toEqual({
+      refusals: [],
+      conflicts: [conflict]
+    });
+  });
+
+  it("rebase keeps the changes on the newer head and clears history", () => {
+    const s = store();
+    s.getState().setFields("operation:o10", { description: "Laser" });
+    s.getState().rebase(head(7));
+    expect(s.getState().baseRevision).toBe(7);
+    expect(s.getState().canUndo).toBe(false);
+    expect(s.getState().changeset().changes).toEqual([
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "o10",
+        fields: { description: "Laser" }
+      }
+    ]);
+  });
+});

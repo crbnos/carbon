@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import type { PropsWithChildren } from "react";
+import { createContext, useContext, useMemo, useRef } from "react";
+import type { StoreApi } from "zustand";
+import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
+import type { MethodRowEntity } from "../../../items.utils";
+import {
+  type ChangeCounts,
+  countChanges,
+  EMPTY_KEYS,
+  groupKey,
+  type Row,
+  type RowChange,
+  type RowKey,
+  rowChange,
+  rowValues
+} from "./model";
+import {
+  createMethodEditorStore,
+  type MethodEditorState,
+  type RowIssues
+} from "./store";
+
+const StoreContext = createContext<StoreApi<MethodEditorState> | null>(null);
+
+/** One store per editor, made on first render and kept in a ref. */
+export function MethodEditorStoreProvider({
+  children,
+  ...props
+}: PropsWithChildren<Parameters<typeof createMethodEditorStore>[0]>) {
+  const ref = useRef<StoreApi<MethodEditorState> | null>(null);
+  if (!ref.current) ref.current = createMethodEditorStore(props);
+  return (
+    <StoreContext.Provider value={ref.current}>
+      {children}
+    </StoreContext.Provider>
+  );
+}
+
+/** The store itself, for a handler that reads state when it runs. */
+export function useMethodEditorStore(): StoreApi<MethodEditorState> {
+  const store = useContext(StoreContext);
+  if (!store)
+    throw new Error("Method editor hooks need a MethodEditorStoreProvider");
+  return store;
+}
+
+export function useMethodEditor<T>(selector: (s: MethodEditorState) => T): T {
+  return useStore(useMethodEditorStore(), selector);
+}
+
+export type RowView = Row & { values: Readonly<Record<string, unknown>> };
+
+/** One row with its edits laid over it. Its identity changes only when that row or its edits do. */
+export function useRow(key: RowKey): RowView | undefined {
+  const row = useMethodEditor((s) => s.model.rows.get(key));
+  const edits = useMethodEditor((s) => s.model.edits.get(key));
+  return useMemo(
+    () => row && { ...row, values: rowValues(row, edits) },
+    [row, edits]
+  );
+}
+
+/** The keys of one entity under a parent (`null`: the method), in order, without deleted rows. */
+export function useChildren(
+  parent: RowKey | null,
+  entity: MethodRowEntity
+): readonly RowKey[] {
+  return useMethodEditor(
+    (s) => s.model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS
+  );
+}
+
+export function useParent(key: RowKey): RowKey | null {
+  return useMethodEditor((s) => s.model.parent.get(key) ?? null);
+}
+
+export function useRowChange(key: RowKey): RowChange {
+  return useMethodEditor((s) => rowChange(s.model, key));
+}
+
+const NO_ISSUES: RowIssues = { refusals: [], conflicts: [] };
+
+/** The last preview's refusals and conflicts for one row. */
+export function useRowIssues(key: RowKey): RowIssues {
+  return useMethodEditor((s) => s.issues.get(key) ?? NO_ISSUES);
+}
+
+export function useChangeCounts(): ChangeCounts {
+  return useMethodEditor(useShallow((s) => countChanges(s.model)));
+}
