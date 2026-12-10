@@ -38,6 +38,7 @@ import {
 import { loadPlannedOrderInputs } from "./planned-order-inputs.ts";
 import {
   type PlannedOrderSnapshot,
+  type PlannedOrderWriteCounts,
   PlannedOrdersChangedError,
   readPlannedOrderSnapshot,
   retryOnPlannedOrderChange,
@@ -45,6 +46,18 @@ import {
 } from "./planned-order-write.ts";
 import { withPlannedOrderIds } from "./planned-orders.ts";
 import { generatePlanningActions } from "./planning-actions.ts";
+import {
+  addPlannedOrderWrites,
+  countPlanItems,
+  failedPlanningRunOutcome,
+  NO_PLANNED_ORDER_WRITES,
+  PLANNING_RUN_TRIGGERS,
+  type PlanningRunAttempt,
+  type PlanningRunOutcome,
+  planningRunOutcome,
+  type PlanningRunRow,
+  writePlanningRun
+} from "./planning-run-log.ts";
 
 const logger = getLogger("planning", "mrp");
 
@@ -63,41 +76,54 @@ type DemandPeriod = {
   createdAt: string;
 };
 
+// What started the run, for the run log (`planningRun`). `triggerReason` is
+// the replan's reason, or the document that moved ("job <id> released").
+const runTrigger = {
+  trigger: z.enum(PLANNING_RUN_TRIGGERS),
+  triggerReason: z.string().optional()
+};
+
 const payloadValidator = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("company"),
     companyId: z.string(),
-    userId: z.string()
+    userId: z.string(),
+    ...runTrigger
   }),
   z.object({
     type: z.literal("location"),
     id: z.string(),
     companyId: z.string(),
-    userId: z.string()
+    userId: z.string(),
+    ...runTrigger
   }),
   z.object({
     type: z.literal("item"),
     id: z.string(),
     companyId: z.string(),
-    userId: z.string()
+    userId: z.string(),
+    ...runTrigger
   }),
   z.object({
     type: z.literal("job"),
     id: z.string(),
     companyId: z.string(),
-    userId: z.string()
+    userId: z.string(),
+    ...runTrigger
   }),
   z.object({
     type: z.literal("purchaseOrder"),
     id: z.string(),
     companyId: z.string(),
-    userId: z.string()
+    userId: z.string(),
+    ...runTrigger
   }),
   z.object({
     type: z.literal("salesOrder"),
     id: z.string(),
     companyId: z.string(),
-    userId: z.string()
+    userId: z.string(),
+    ...runTrigger
   })
 ]);
 
@@ -139,9 +165,70 @@ export async function runMrp(
   payload: unknown,
   deps?: MrpDeps
 ): Promise<MrpResult> {
-  const { type, companyId, userId } = payloadValidator.parse(payload);
+  // A payload that does not parse has no trusted companyId: no log row.
+  const { type, companyId, userId, trigger, triggerReason } =
+    payloadValidator.parse(payload);
 
-  logger.info("run started", { type, companyId, userId });
+  logger.info("run started", { type, companyId, userId, trigger });
+
+  // First, before any other work: the log row's startedAt on the database
+  // clock, so a failure in the setup is logged with it too. It is not the
+  // newest-run-wins stamp: each attempt reads its own `runStartedAt` after
+  // the setup, and that one is what `companySettings` keeps.
+  const startedAt = await databaseNow(db);
+  const logRow = {
+    companyId,
+    createdBy: userId,
+    trigger,
+    triggerReason: triggerReason ?? null,
+    startedAt
+  };
+
+  let result: MrpResult;
+  let outcome: PlanningRunOutcome;
+  try {
+    ({ result, outcome } = await planAndWriteCompany(client, db, {
+      companyId,
+      userId,
+      deps
+    }));
+  } catch (err) {
+    logger.error("run failed", { companyId, error: err });
+    await logPlanningRun(db, { ...logRow, ...failedPlanningRunOutcome(err) });
+    throw err;
+  }
+  await logPlanningRun(db, { ...logRow, ...outcome });
+  return result;
+}
+
+/**
+ * Writes the run's log row. A failure here is logged and swallowed: the
+ * plan's own result or error is what the caller must see.
+ */
+async function logPlanningRun(
+  db: Kysely<DB>,
+  row: PlanningRunRow
+): Promise<void> {
+  try {
+    await writePlanningRun(db, row);
+  } catch (err) {
+    logger.error("could not write the planning run row", {
+      companyId: row.companyId,
+      error: err
+    });
+  }
+}
+
+/**
+ * The run itself: the setup (today, periods, locations) and the retried
+ * attempts. Throws as the run always did; `runMrp` logs the row either way.
+ */
+async function planAndWriteCompany(
+  client: SupabaseClient<Database>,
+  db: Kysely<DB>,
+  args: { companyId: string; userId: string; deps: MrpDeps | undefined }
+): Promise<{ result: MrpResult; outcome: PlanningRunOutcome }> {
+  const { companyId, userId, deps } = args;
 
   const today = datetime.today(await getCompanyTimeZone(db, companyId));
   const ranges = getStartAndEndDates(today, "Week");
@@ -153,17 +240,22 @@ export async function runMrp(
     .eq("companyId", companyId);
   if (locations.error) throw locations.error;
 
-  try {
-    // No lock spans the whole run: a run holds no connection it does not
-    // use, so it works on any pool size (a lock held on one connection while
-    // the run works on another hung a run on a one-connection pool).
-    //
-    // A convert, firm, edit or cancel that commits between the run's reads
-    // and its writes would be overwritten: a converted week planned again is
-    // a second Make. Each write checks, under the planning lock, that the
-    // planned orders are still as the run read (Phase 7) or wrote them (the
-    // worklist); if not, it rolls back and the run reads and plans again.
-    const result = await retryOnPlannedOrderChange(async (attempt) => {
+  // No lock spans the whole run: a run holds no connection it does not
+  // use, so it works on any pool size (a lock held on one connection while
+  // the run works on another hung a run on a one-connection pool).
+  //
+  // A convert, firm, edit or cancel that commits between the run's reads
+  // and its writes would be overwritten: a converted week planned again is
+  // a second Make. Each write checks, under the planning lock, that the
+  // planned orders are still as the run read (Phase 7) or wrote them (the
+  // worklist); if not, it rolls back and the run reads and plans again.
+  //
+  // An attempt's plan can commit and its worklist write still lose to a
+  // change; the next attempt then diffs against what the first wrote. The
+  // log sums the attempts: that is what the run changed in the database.
+  let plannedOrderWrites = NO_PLANNED_ORDER_WRITES;
+  const attempt = await retryOnPlannedOrderChange<PlanningRunAttempt>(
+    async (attempt) => {
       const written = await loadPlanAndWrite(client, db, {
         companyId,
         userId,
@@ -178,6 +270,8 @@ export async function runMrp(
         runStartedAt,
         plannedOrderIdByKey,
         plannedOrderSnapshot,
+        plannedOrderCounts,
+        itemCount,
         commonSurplusDraws,
         groupPegInputs,
         heldPlannedOrderIds,
@@ -190,6 +284,10 @@ export async function runMrp(
         planningGroupRows,
         groupMemberRows
       } = written;
+      plannedOrderWrites = addPlannedOrderWrites(
+        plannedOrderWrites,
+        plannedOrderCounts
+      );
       // Each new Order / Make names its planned order's id once it has one.
       const newSupplyByRow = withPlannedOrderIds(
         plannedSupplyByRow,
@@ -206,7 +304,7 @@ export async function runMrp(
         // With PLANNING_GROUPS the planning-action transaction also
         // diff-writes the pegs. It runs even with no active group, so the Soft
         // pegs of a group that turned inactive are superseded.
-        await generatePlanningActions(client, db, {
+        const actions = await generatePlanningActions(client, db, {
           companyId,
           userId,
           runStartedAt,
@@ -242,8 +340,14 @@ export async function runMrp(
                 }
               : undefined
         });
+        return {
+          skipped: false,
+          itemCount,
+          plannedOrders: plannedOrderWrites,
+          actions
+        };
       } catch (err) {
-        // Any other error is logged once, by the run's catch below.
+        // Any other error is logged once, by `runMrp`'s catch.
         if (err instanceof PlannedOrdersChangedError) {
           logger.info(
             "planned orders changed before the worklist write; planning again",
@@ -252,14 +356,13 @@ export async function runMrp(
         }
         throw err;
       }
-      return { skipped: false };
-    });
+    }
+  );
 
-    return { success: true, skipped: result.skipped };
-  } catch (err) {
-    logger.error("run failed", { companyId, error: err });
-    throw err;
-  }
+  return {
+    result: { success: true, skipped: attempt.skipped },
+    outcome: planningRunOutcome(attempt)
+  };
 }
 
 /**
@@ -346,6 +449,8 @@ async function loadPlanAndWrite(
       runStartedAt,
       plannedOrderIdByKey: written.idByKey,
       plannedOrderSnapshot: written.committedSnapshot,
+      plannedOrderCounts: written.counts,
+      itemCount: countPlanItems(plan),
       commonSurplusDraws: plan.commonSurplusDraws,
       groupPegInputs: plan.groupPegInputs,
       heldPlannedOrderIds: plan.heldPlannedOrderIds,
@@ -800,6 +905,7 @@ async function writeMrpPlan(
 ): Promise<{
   idByKey: Map<string, string>;
   committedSnapshot: PlannedOrderSnapshot;
+  counts: PlannedOrderWriteCounts;
 } | null> {
   const { companyId, userId, runStartedAt, locationIds, plan } = args;
   const {
@@ -840,7 +946,7 @@ async function writeMrpPlan(
   // changed them, which rolls this transaction back before any write.
   // `generatePlanningActions` takes the same lock in its own
   // transaction, after this one commits and releases it.
-  const idByKey = await writePlannedOrderDiff(trx, {
+  const { idByKey, counts } = await writePlannedOrderDiff(trx, {
     companyId,
     userId,
     locationIds,
@@ -985,7 +1091,7 @@ async function writeMrpPlan(
   // worklist write to check against after the commit.
   const committedSnapshot = await readPlannedOrderSnapshot(trx, companyId);
 
-  return { idByKey, committedSnapshot };
+  return { idByKey, committedSnapshot, counts };
 }
 
 // ──────────────────────────────────────────────────────────────

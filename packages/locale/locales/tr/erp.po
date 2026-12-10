@@ -3054,6 +3054,12 @@ msgstr "Aksiyon Türleri"
 msgid "Actions"
 msgstr "Eylemler"
 
+msgid "Actions created"
+msgstr "Oluşturulan eylemler"
+
+msgid "Actions deleted"
+msgstr "Silinen eylemler"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "{0} için işlemler"
@@ -3078,6 +3084,9 @@ msgstr "{recordName} için işlemler"
 
 msgid "Actions for {rowLabel}"
 msgstr "{rowLabel} için işlemler"
+
+msgid "Actions updated"
+msgstr "Güncellenen eylemler"
 
 msgid "Activate"
 msgstr "Aktif Et"
@@ -19623,6 +19632,9 @@ msgstr "MRP ve toplama bu birimdeki ve içindeki birimlerdeki stoku yok sayar. K
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP, bir sonraki çalışmasında planlama grubunun siparişlerini üyelere sabitledi."
 
+msgid "MRP Runs"
+msgstr "MRP Çalıştırmaları"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP otomatik olarak her 3 saatte bir çalışır, ancak buradan manuel olarak çalıştırabilirsiniz."
 
@@ -22414,6 +22426,9 @@ msgstr "Bir değişiklik bildirisi aç"
 msgid "Open Account Mapping"
 msgstr "Hesap Eşleştirmesini Aç"
 
+msgid "Open actions"
+msgstr "Açık eylemler"
+
 msgid "Open Actions"
 msgstr "Açık Aksiyonlar"
 
@@ -22891,8 +22906,17 @@ msgstr "Sipariş Verme"
 msgid "Orders"
 msgstr "Siparişler"
 
+msgid "Orders created"
+msgstr "Oluşturulan siparişler"
+
+msgid "Orders deleted"
+msgstr "Silinen siparişler"
+
 msgid "Orders submitted"
 msgstr "Siparişler gönderildi"
+
+msgid "Orders updated"
+msgstr "Güncellenen siparişler"
 
 msgid "Orientation"
 msgstr "Yönlendirme"
@@ -30427,6 +30451,9 @@ msgstr "Başla"
 
 msgid "Started"
 msgstr "Başlangıç"
+
+msgid "Started by"
+msgstr "Başlatan"
 
 msgid "Starting"
 msgstr "Başlıyor"

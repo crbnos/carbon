@@ -3322,7 +3322,9 @@ export const reopenPurchaseOrder = defineServiceFn({
         type: "purchaseOrder",
         id: purchaseOrderId,
         companyId,
-        userId
+        userId,
+        trigger: "Document",
+        triggerReason: `purchase order ${purchaseOrderId} planned`
       });
     }
     return { purchaseOrderId, status, revision: false };

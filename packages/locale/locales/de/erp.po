@@ -3054,6 +3054,12 @@ msgstr "Aktionstypen"
 msgid "Actions"
 msgstr "Aktionen"
 
+msgid "Actions created"
+msgstr "Aktionen erstellt"
+
+msgid "Actions deleted"
+msgstr "Aktionen gelöscht"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "Aktionen für {0}"
@@ -3078,6 +3084,9 @@ msgstr "Aktionen für {recordName}"
 
 msgid "Actions for {rowLabel}"
 msgstr "Aktionen für {rowLabel}"
+
+msgid "Actions updated"
+msgstr "Aktionen aktualisiert"
 
 msgid "Activate"
 msgstr "Aktivieren"
@@ -19623,6 +19632,9 @@ msgstr "MRP und Kommissionierung ignorieren den Bestand in dieser Einheit und de
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP ordnet die Bestellungen der Planungsgruppe ihren Mitgliedern bei der nächsten Ausführung zu."
 
+msgid "MRP Runs"
+msgstr "MRP-Läufe"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP wird automatisch alle 3 Stunden ausgeführt, aber Sie können es hier manuell ausführen."
 
@@ -22414,6 +22426,9 @@ msgstr "Öffnen Sie eine Änderungsmitteilung"
 msgid "Open Account Mapping"
 msgstr "Kontenzuordnung öffnen"
 
+msgid "Open actions"
+msgstr "Offene Aktionen"
+
 msgid "Open Actions"
 msgstr "Offene Maßnahmen"
 
@@ -22891,8 +22906,17 @@ msgstr "Bestellung"
 msgid "Orders"
 msgstr "Bestellungen"
 
+msgid "Orders created"
+msgstr "Aufträge erstellt"
+
+msgid "Orders deleted"
+msgstr "Aufträge gelöscht"
+
 msgid "Orders submitted"
 msgstr "Bestellungen eingereicht"
+
+msgid "Orders updated"
+msgstr "Aufträge aktualisiert"
 
 msgid "Orientation"
 msgstr "Ausrichtung"
@@ -30427,6 +30451,9 @@ msgstr "Beginnen Sie mit"
 
 msgid "Started"
 msgstr "Gestartet"
+
+msgid "Started by"
+msgstr "Gestartet von"
 
 msgid "Starting"
 msgstr "Wird gestartet"

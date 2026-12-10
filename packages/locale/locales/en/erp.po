@@ -3054,6 +3054,12 @@ msgstr "Action Types"
 msgid "Actions"
 msgstr "Actions"
 
+msgid "Actions created"
+msgstr "Actions created"
+
+msgid "Actions deleted"
+msgstr "Actions deleted"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
@@ -3078,6 +3084,9 @@ msgstr "Actions for {recordName}"
 
 msgid "Actions for {rowLabel}"
 msgstr "Actions for {rowLabel}"
+
+msgid "Actions updated"
+msgstr "Actions updated"
 
 msgid "Activate"
 msgstr "Activate"
@@ -19623,6 +19632,9 @@ msgstr "MRP and picking ignore the stock in this unit and the units inside it. U
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP pegs the planning group's orders to its members on its next run."
 
+msgid "MRP Runs"
+msgstr "MRP Runs"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP runs automatically every 3 hours, but you can run it manually here."
 
@@ -22414,6 +22426,9 @@ msgstr "Open a change notice"
 msgid "Open Account Mapping"
 msgstr "Open Account Mapping"
 
+msgid "Open actions"
+msgstr "Open actions"
+
 msgid "Open Actions"
 msgstr "Open Actions"
 
@@ -22891,8 +22906,17 @@ msgstr "Ordering"
 msgid "Orders"
 msgstr "Orders"
 
+msgid "Orders created"
+msgstr "Orders created"
+
+msgid "Orders deleted"
+msgstr "Orders deleted"
+
 msgid "Orders submitted"
 msgstr "Orders submitted"
+
+msgid "Orders updated"
+msgstr "Orders updated"
 
 msgid "Orientation"
 msgstr "Orientation"
@@ -30427,6 +30451,9 @@ msgstr "Start with"
 
 msgid "Started"
 msgstr "Started"
+
+msgid "Started by"
+msgstr "Started by"
 
 msgid "Starting"
 msgstr "Starting"

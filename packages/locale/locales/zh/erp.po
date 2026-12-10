@@ -3054,6 +3054,12 @@ msgstr "操作类型"
 msgid "Actions"
 msgstr "操作"
 
+msgid "Actions created"
+msgstr "已创建操作"
+
+msgid "Actions deleted"
+msgstr "已删除操作"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "{0} 的操作"
@@ -3078,6 +3084,9 @@ msgstr "{recordName}的操作"
 
 msgid "Actions for {rowLabel}"
 msgstr "{rowLabel}的操作"
+
+msgid "Actions updated"
+msgstr "已更新操作"
 
 msgid "Activate"
 msgstr "激活"
@@ -19623,6 +19632,9 @@ msgstr "MRP 和拣货会忽略此单元及其内部单元中的库存。用于�
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP 将计划组的订单挂钩到其成员，在下次运行时执行。"
 
+msgid "MRP Runs"
+msgstr "MRP 运行"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP 每 3 小时自动运行一次，但您也可以在此手动运行。"
 
@@ -22414,6 +22426,9 @@ msgstr "打开变更通知"
 msgid "Open Account Mapping"
 msgstr "打开账户映射"
 
+msgid "Open actions"
+msgstr "未结操作"
+
 msgid "Open Actions"
 msgstr "未结操作"
 
@@ -22891,8 +22906,17 @@ msgstr "订购"
 msgid "Orders"
 msgstr "订单"
 
+msgid "Orders created"
+msgstr "已创建订单"
+
+msgid "Orders deleted"
+msgstr "已删除订单"
+
 msgid "Orders submitted"
 msgstr "订单已提交"
+
+msgid "Orders updated"
+msgstr "已更新订单"
 
 msgid "Orientation"
 msgstr "方向"
@@ -30427,6 +30451,9 @@ msgstr "从以下开始"
 
 msgid "Started"
 msgstr "开始于"
+
+msgid "Started by"
+msgstr "发起人"
 
 msgid "Starting"
 msgstr "开始中"

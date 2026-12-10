@@ -3054,6 +3054,12 @@ msgstr "アクションタイプ"
 msgid "Actions"
 msgstr "アクション"
 
+msgid "Actions created"
+msgstr "作成されたアクション"
+
+msgid "Actions deleted"
+msgstr "削除されたアクション"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "{0} のアクション"
@@ -3078,6 +3084,9 @@ msgstr "{recordName}のアクション"
 
 msgid "Actions for {rowLabel}"
 msgstr "{name} の操作"
+
+msgid "Actions updated"
+msgstr "更新されたアクション"
 
 msgid "Activate"
 msgstr "有効化"
@@ -19623,6 +19632,9 @@ msgstr "MRPとピッキングは、このユニットとその中のユニット
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP は計画グループのオーダーを次の実行でそのメンバーに固定します。"
 
+msgid "MRP Runs"
+msgstr "MRP実行"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRPは3時間ごとに自動的に実行されますが、ここで手動で実行することもできます。"
 
@@ -22414,6 +22426,9 @@ msgstr "変更通知を開く"
 msgid "Open Account Mapping"
 msgstr "アカウントマッピングを開く"
 
+msgid "Open actions"
+msgstr "オープンのアクション"
+
 msgid "Open Actions"
 msgstr "オープンアクション"
 
@@ -22891,8 +22906,17 @@ msgstr "注文"
 msgid "Orders"
 msgstr "注文"
 
+msgid "Orders created"
+msgstr "作成されたオーダー"
+
+msgid "Orders deleted"
+msgstr "削除されたオーダー"
+
 msgid "Orders submitted"
 msgstr "注文が送信されました"
+
+msgid "Orders updated"
+msgstr "更新されたオーダー"
 
 msgid "Orientation"
 msgstr "向き"
@@ -30427,6 +30451,9 @@ msgstr "まず"
 
 msgid "Started"
 msgstr "開始"
+
+msgid "Started by"
+msgstr "開始者"
 
 msgid "Starting"
 msgstr "開始中"

@@ -89,7 +89,10 @@ test("a run updates, deletes and inserts Planned orders, and leaves a Firm one",
   db
 }) =>
   plannedRun(db, async (f, { write }) => {
-    await f.db.transaction().execute(write);
+    const { counts } = await f.db.transaction().execute(write);
+    // the fixture: one kept order updated, one unmatched deleted, one split
+    // inserted
+    expect(counts).toEqual({ created: 1, updated: 1, deleted: 1 });
 
     const stored = await f.db
       .selectFrom("plannedOrder")

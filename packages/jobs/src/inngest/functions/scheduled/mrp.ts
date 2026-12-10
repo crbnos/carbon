@@ -5,7 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { fetchAllFromTable } from "@carbon/database";
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
-import { runMrp } from "@carbon/planning";
+import { type PlanningRunTrigger, runMrp } from "@carbon/planning";
 import { Edition } from "@carbon/utils/types";
 import { fromAbsolute, now } from "@internationalized/date";
 import { getJobDatabaseClient } from "../../../db";
@@ -28,12 +28,13 @@ type LogFn = (message: string, properties?: Record<string, unknown>) => void;
 async function runCompanyMrp(
   companyId: string,
   userId: string,
+  run: { trigger: PlanningRunTrigger; triggerReason?: string },
   logger: Logger
 ) {
   const result = await runMrp(
     getCarbonServiceRole(),
     getJobDatabaseClient(),
-    { type: "company", id: companyId, companyId, userId },
+    { type: "company", id: companyId, companyId, userId, ...run },
     planningGroupMrpDeps
   );
   // Once the plan is saved, so the jobs of items set to create their own
@@ -68,8 +69,15 @@ export const mrpRequestedFunction = inngest.createFunction(
   },
   { event: "carbon/mrp.requested" },
   async ({ event, step, logger }) => {
-    const { companyId, userId } = event.data;
-    return step.run("mrp", () => runCompanyMrp(companyId, userId, logger));
+    const { companyId, userId, reason } = event.data;
+    return step.run("mrp", () =>
+      runCompanyMrp(
+        companyId,
+        userId,
+        { trigger: "Replan", triggerReason: reason },
+        logger
+      )
+    );
   }
 );
 
@@ -230,7 +238,7 @@ export const mrpFunction = inngest.createFunction(
     for (const company of scheduled) {
       try {
         await step.run(`mrp-${company.id}`, () =>
-          runCompanyMrp(company.id, "system", logger)
+          runCompanyMrp(company.id, "system", { trigger: "Cron" }, logger)
         );
       } catch (error) {
         logger.error("Failed to run MRP for company {companyName}", {

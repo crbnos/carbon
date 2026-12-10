@@ -779,6 +779,8 @@ export const Constants = {
       ],
       planningGroupExcessRule: ["Common Stock", "Exception Project"],
       planningGroupPriorityRule: ["Earliest Need", "Project Priority"],
+      planningRunStatus: ["Succeeded", "Skipped", "Failed"],
+      planningRunTrigger: ["Cron", "Manual", "Replan", "Document"],
       pricingRuleAmountType: ["Percentage", "Fixed"],
       pricingRuleType: ["Discount", "Markup", "Configuration"],
       procedureStatus: ["Draft", "Active", "Archived"],
