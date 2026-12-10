@@ -51,12 +51,12 @@ Four more gaps:
 
 ## Proposed Solution
 
-1. Add a Help button to the MES app bar. It shows on every screen.
+1. Add a Help button to the MES shell. It shows on every screen of a console (console mode) and nowhere else.
 2. The button opens a sheet of large reason tiles. The sheet shows only the reasons that the current screen can serve.
 3. One tap on a Call reason creates the help call. One tap on a forwarding reason opens its existing flow.
 4. After the tap, the sheet shows "Help called" and the wait time. When a responder acknowledges, the sheet shows "{name} is coming". The operator can cancel the call.
 5. The notify job sends a bell and a push notification to the reason's notify group.
-6. A "Help calls" board in the MES lists the active calls of the location. A responder acknowledges and resolves from the board.
+6. A "Help calls" board in the MES lists the active calls of the location. A console never shows the board, and it cannot acknowledge or resolve a call. A responder acknowledges and resolves from the board.
 7. An ERP settings list, "Help Call Reasons", lets a company configure its reasons.
 
 ### What each reason action does
@@ -90,7 +90,8 @@ When Resolve moves a call straight from Open, it also sets the acknowledgement. 
 | --- | --- | --- |
 | Reasons | A `helpCallReason` table that each company configures | User answer. Every plant names its own problems. The research found that every product uses a configured list. |
 | Tools | A reason may forward to Need material, Maintenance or Quality issue | User answer. Need material already lists the operation's tools. A second request type for tools would split the line feed board. |
-| Where a call starts | Any MES screen. `locationId` is required. `workCenterId` and `jobOperationId` are optional. | User answer. An operator between jobs must be able to call. |
+| Who sees what | The Help button shows on a console only. The board and its link show outside console mode only; its loader redirects a console. A console cannot acknowledge or resolve. | User answer. The operator's station calls; the supervisor's screen answers. |
+| Where a call starts | Any screen of a console. `locationId` is required. `workCenterId` and `jobOperationId` are optional. | User answer. An operator between jobs must be able to call. |
 | Responders | The MES board and the notification. Responder = `production.helpCalls` Edit or a notify group member. | User answer. The people the system notifies can also answer. |
 | Escalation | Not in v1. The board shows the wait time. | User answer. A later spec adds tiers. |
 | Live updates | Attach `helpCall` to `broadcast_table_changes` in `attachments.ts` | User answer. It reuses the platform's generic trigger, adds no trigger function, and keeps catch-up through `table_changes_since`. |
