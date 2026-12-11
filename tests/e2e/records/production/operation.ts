@@ -13,6 +13,7 @@ import {
 } from "@carbon/testing/helpers";
 import type {
   issueValidator,
+  materialRequestValidator,
   nonScrapQuantityValidator
 } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
@@ -25,6 +26,8 @@ const newStep =
 const issued = form<TestFormInput<typeof issueValidator>>("operation.issue");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
+const requested =
+  form<TestFormInput<typeof materialRequestValidator>>("materialRequest");
 
 /** A file as a person picks it from their computer. */
 type File = { name: string; mimeType: string; buffer: Buffer };
@@ -105,6 +108,17 @@ export class Operation extends TestRecord<Made<typeof create>> {
     // What it says of the lot shows for a moment only: the test reads it
     // as soon as the press lands.
     await this.ui.in("dialog").press("Issue");
+  }
+
+  /** Asks the line feeder for `quantity` of a part, as the operator does
+   *  from the operation's More actions. */
+  async requestMaterial(part: { readableId: string }, quantity: number) {
+    await this.openInMes();
+    await this.ui.press("More actions");
+    await this.ui.press("Need material");
+    await this.ui.in("dialog").press(part.readableId);
+    await this.ui.save(requested, { quantity });
+    await this.ui.sees("Material requested");
   }
 
   /** Logs `quantity` good parts. */
