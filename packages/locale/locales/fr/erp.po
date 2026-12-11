@@ -16103,6 +16103,9 @@ msgstr "En cours"
 msgid "In Progress"
 msgstr "En cours"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "Dans Ramp, ouvrez la facture et copiez le lien depuis la barre d'adresse de votre navigateur."
+
 msgid "In Review"
 msgstr "En Revue"
 
@@ -18152,6 +18155,9 @@ msgstr "lien en dehors de la Société"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Liez ce client Carbon à l'un d'entre eux, ou créez un client Stripe distinct."
 
+msgid "Link to Ramp bill"
+msgstr "Lier à la facture Ramp"
+
 msgid "Link to sales order line"
 msgstr "Lier à la ligne de commande client"
 
@@ -18183,6 +18189,9 @@ msgstr "Enregistrement lié"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Lié à une section partagée. Modifiez-la dans la bibliothèque pour la mettre à jour partout."
+
+msgid "Linked to Ramp bill"
+msgstr "Liée à la facture Ramp"
 
 msgid "Links"
 msgstr "Liens"
@@ -25622,6 +25631,9 @@ msgstr "Ramp n'en autorise qu'un seul. Déconnectez l'autre système dans Ramp, 
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp a autorisé la connexion, mais son enregistrement a échoué. Essayez de vous reconnecter."
+
+msgid "Ramp bill link or ID"
+msgstr "Lien ou ID de la facture Ramp"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp est connecté, mais la configuration n’a pas abouti"
@@ -33222,6 +33234,9 @@ msgstr "Le devis sera copié avec un suffixe de révision"
 msgid "The Ramp connection expired"
 msgstr "La connexion Ramp a expiré"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "La synchronisation Ramp n'a pas encore accepté ce lien. Dissociez-le s'il désigne la mauvaise facture, puis liez la bonne."
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "Le taux s'applique de cette période à la fin de l'année"
 
@@ -33916,6 +33931,9 @@ msgstr "Cette invitation pour rejoindre {0} a expiré. Vous pouvez demander une 
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Cette facture n'a pas de date d'échéance utilisable — choisissez-en une pour Stripe."
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "Cette facture est comptabilisée aujourd'hui, et non à sa date de facture :"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Cette facture utilise un taux de change de 1 pour {currencyCode}, mais le taux du jour est {currentRate}"
@@ -35380,6 +35398,9 @@ msgstr "Enregistrements illimités"
 msgid "Unlink"
 msgstr "Dissocier"
 
+msgid "Unlink from Ramp bill"
+msgstr "Dissocier de la facture Ramp"
+
 msgid "Unlink job from sales order?"
 msgstr "Dissocier la commande de la commande client ?"
 
@@ -35388,6 +35409,9 @@ msgstr "Dissocier le retour du bon de commande ?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "Dissocier la RMA de la commande client ?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Dissociée de la facture Ramp"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35817,6 +35841,9 @@ msgstr "Utiliser la valeur de l'enregistrement"
 
 msgid "Use this component’s serial number for the finished unit"
 msgstr "Utiliser le numéro de série de ce composant pour l’unité finie"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "Utilisez ceci lorsque la facture a été saisie dans Carbon et que la même facture figure dans Ramp. Lors de la prochaine synchronisation, Carbon vérifie la facture Ramp par rapport à cette facture et la marque comme synchronisée dans Ramp sans rien comptabiliser. Le paiement effectué dans Ramp règle alors cette facture."
 
 msgid "Used by"
 msgstr "Utilisé par"

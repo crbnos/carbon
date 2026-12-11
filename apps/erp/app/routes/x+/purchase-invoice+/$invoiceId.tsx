@@ -99,6 +99,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     orgHasCredits,
     currency,
     rampMapping,
+    rampBillLink,
     resolvedTax,
     forceDelete,
     ledgerPosting
@@ -127,6 +128,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .eq("entityType", "bill")
       .eq("entityId", invoiceId)
       .maybeSingle(),
+    // Whether the menu offers linking to a Ramp bill, or removing that link.
+    api.invoicing
+      .getPurchaseInvoiceRampBillLinkOptions({ invoiceId })
+      .then(dataOrThrow),
     api.accounting.resolveLineTaxes({
       source: "purchase",
       supplierId: purchaseInvoice.data?.supplierId,
@@ -177,6 +182,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     supplier: supplier?.data ?? null,
     orgHasCredits,
     rampMapping: rampMapping?.data ?? null,
+    rampBillLink,
     resolvedTax: resolvedTax.data,
     taxDate,
     ledgerPosting,

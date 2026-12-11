@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createHash } from "node:crypto";
 import {
   InvalidInputError,
   NotFoundError,
@@ -405,15 +406,6 @@ export async function deleteReceipt(
 ) {
   return requireAffected(
     client.from("receipt").delete().eq("id", receiptId).select("id")
-  );
-}
-
-export async function deleteReceiptLine(
-  client: SupabaseClient<Database>,
-  receiptLineId: string
-) {
-  return requireAffected(
-    client.from("receiptLine").delete().eq("id", receiptLineId).select("id")
   );
 }
 
@@ -1227,24 +1219,53 @@ function selectReceiptSerialBox(
     .execute();
 }
 
-/** One serial save of a line at a time: two saves into an empty box would each insert a record. */
-async function lockReceiptLine(
+/**
+ * Holds a receipt line for a draft write, in the order every receipt writer
+ * takes: the line's receipt `FOR SHARE`, then the line `FOR UPDATE`. The
+ * share lock keeps the receipt's status until commit, so a post
+ * (`claimReceiptForPosting`, which takes the receipt `FOR UPDATE`) waits for
+ * the write or the write sees the receipt no longer Draft. The line lock
+ * runs one serial save of a line at a time: two saves into an empty box
+ * would each insert a record. Returns the receipt's status, or null when the
+ * line is not one of `receiptId`'s (any receipt's, without it).
+ */
+async function holdReceiptLine(
   trx: Kysely<KyselyDatabase>,
-  companyId: string,
-  receiptLineId: string
-) {
-  await trx
+  args: { companyId: string; receiptLineId: string; receiptId?: string }
+): Promise<string | null> {
+  const receipt = await trx
+    .selectFrom("receipt")
+    .select("status")
+    .where("companyId", "=", args.companyId)
+    .where("id", "=", (eb) => {
+      const line = eb
+        .selectFrom("receiptLine")
+        .select("receiptId")
+        .where("id", "=", args.receiptLineId)
+        .where("companyId", "=", args.companyId);
+      return args.receiptId
+        ? line.where("receiptId", "=", args.receiptId)
+        : line;
+    })
+    .forShare()
+    .executeTakeFirst();
+  if (!receipt) return null;
+  // A line deleted by a write this one waited for reads as no row here.
+  const line = await trx
     .selectFrom("receiptLine")
     .select("id")
-    .where("id", "=", receiptLineId)
-    .where("companyId", "=", companyId)
+    .where("id", "=", args.receiptLineId)
+    .where("companyId", "=", args.companyId)
     .forUpdate()
-    .execute();
+    .executeTakeFirst();
+  return line ? receipt.status : null;
 }
 
 export type ReceiptSerialBoxResult =
   | { ok: true }
-  | { ok: false; reason: "notFound" | "locked" | "box" | "unit" };
+  | { ok: false; reason: "notFound" | "locked" | "box" | "unit" }
+  /** The write failed (`error`); the box was emptied in the same transaction. */
+  | { ok: false; reason: "failed"; error: unknown };
 
 /**
  * The item's batch properties out of `values` — the keys that are one of its
@@ -1272,7 +1293,11 @@ async function itemBatchProperties(
 
 /**
  * Saves one serial box of a receipt line (`planSerialBoxWrite`) in one
- * transaction: an empty serial clears it, a refused one empties it.
+ * transaction: an empty serial clears it, a refused one empties it. A write
+ * that fails (a duplicate another line saved meanwhile) is rolled back to a
+ * savepoint and the box emptied under the same lock, so the serial it held
+ * cannot post in place of the value that did not save, and no later save to
+ * the box is undone (`failed`).
  */
 export async function saveReceiptSerialBox(
   db: Kysely<KyselyDatabase>,
@@ -1291,15 +1316,13 @@ export async function saveReceiptSerialBox(
   const { companyId, receiptId, receiptLineId, itemId, index, serialNumber } =
     args;
   return db.transaction().execute(async (trx) => {
-    await lockReceiptLine(trx, companyId, receiptLineId);
-    const receipt = await trx
-      .selectFrom("receipt")
-      .select("status")
-      .where("id", "=", receiptId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst();
-    if (!receipt) return { ok: false, reason: "notFound" };
-    if (receipt.status !== "Draft") return { ok: false, reason: "locked" };
+    const status = await holdReceiptLine(trx, {
+      companyId,
+      receiptLineId,
+      receiptId
+    });
+    if (!status) return { ok: false, reason: "notFound" };
+    if (status !== "Draft") return { ok: false, reason: "locked" };
 
     const box = await selectReceiptSerialBox(trx, {
       companyId,
@@ -1357,59 +1380,71 @@ export async function saveReceiptSerialBox(
     });
 
     if (plan.kind === "write") {
-      // The function rewrites the unit's attributes, so the properties it
-      // carried (or the line's, when given) are put back after it.
-      const properties = await itemBatchProperties(
-        trx,
-        companyId,
-        itemId,
-        args.properties ??
-          (await lineSerialProperties(trx, {
-            companyId,
-            receiptLineId,
-            index
-          }))
-      );
+      await sql`SAVEPOINT receipt_serial_box_write`.execute(trx);
+      try {
+        // The function rewrites the unit's attributes, so the properties it
+        // carried (or the line's, when given) are put back after it.
+        const properties = await itemBatchProperties(
+          trx,
+          companyId,
+          itemId,
+          args.properties ??
+            (await lineSerialProperties(trx, {
+              companyId,
+              receiptLineId,
+              index
+            }))
+        );
 
-      await sql`SELECT update_receipt_line_serial_tracking(
-        p_receipt_line_id => ${receiptLineId},
-        p_receipt_id => ${receiptId},
-        p_serial_number => ${serialNumber},
-        p_index => ${index}::int,
-        p_tracked_entity_id => ${plan.targetId ?? null}::text,
-        p_expiry_date => ${args.expiryDate || null}::text
-      )`.execute(trx);
+        await sql`SELECT update_receipt_line_serial_tracking(
+          p_receipt_line_id => ${receiptLineId},
+          p_receipt_id => ${receiptId},
+          p_serial_number => ${serialNumber},
+          p_index => ${index}::int,
+          p_tracked_entity_id => ${plan.targetId ?? null}::text,
+          p_expiry_date => ${args.expiryDate || null}::text
+        )`.execute(trx);
 
-      // The void drained the record to 0 / Consumed, and the function's
-      // update keeps both: start it again as a new draft serial starts.
-      const reusedFromVoid = candidates.some(
-        (entity) => entity.id === plan.targetId && entity.onVoidedReceipt
-      );
-      if (reusedFromVoid && plan.targetId) {
-        await trx
-          .updateTable("trackedEntity")
-          .set({ quantity: 1, status: "On Hold" })
-          .where("id", "=", plan.targetId)
-          .where("companyId", "=", companyId)
-          .where("status", "in", trackedEntityStatus.from("On Hold"))
-          .execute();
+        // The void drained the record to 0 / Consumed, and the function's
+        // update keeps both: start it again as a new draft serial starts.
+        const reusedFromVoid = candidates.some(
+          (entity) => entity.id === plan.targetId && entity.onVoidedReceipt
+        );
+        if (reusedFromVoid && plan.targetId) {
+          await trx
+            .updateTable("trackedEntity")
+            .set({ quantity: 1, status: "On Hold" })
+            .where("id", "=", plan.targetId)
+            .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("On Hold"))
+            .execute();
+        }
+
+        if (Object.keys(properties.values).length > 0) {
+          await trx
+            .updateTable("trackedEntity")
+            .set({
+              attributes: sql`COALESCE(attributes, '{}'::jsonb) || ${JSON.stringify(properties.values)}::jsonb`
+            })
+            .where("companyId", "=", companyId)
+            .where(sql<string>`attributes->>'Receipt Line'`, "=", receiptLineId)
+            .where(
+              sql<string>`attributes->>'Receipt Line Index'`,
+              "=",
+              String(index)
+            )
+            .execute();
+        }
+      } catch (error) {
+        await sql`ROLLBACK TO SAVEPOINT receipt_serial_box_write`.execute(trx);
+        await releaseReceiptSerialEntities(
+          trx,
+          companyId,
+          box.map((entity) => entity.id)
+        );
+        return { ok: false, reason: "failed", error };
       }
-
-      if (Object.keys(properties.values).length > 0) {
-        await trx
-          .updateTable("trackedEntity")
-          .set({
-            attributes: sql`COALESCE(attributes, '{}'::jsonb) || ${JSON.stringify(properties.values)}::jsonb`
-          })
-          .where("companyId", "=", companyId)
-          .where(sql<string>`attributes->>'Receipt Line'`, "=", receiptLineId)
-          .where(
-            sql<string>`attributes->>'Receipt Line Index'`,
-            "=",
-            String(index)
-          )
-          .execute();
-      }
+      await sql`RELEASE SAVEPOINT receipt_serial_box_write`.execute(trx);
     }
 
     await releaseReceiptSerialEntities(trx, companyId, plan.releaseIds);
@@ -1467,21 +1502,19 @@ export async function saveReceiptSerialProperties(
 > {
   const { companyId, receiptId, receiptLineId, itemId } = args;
   return db.transaction().execute(async (trx) => {
-    await lockReceiptLine(trx, companyId, receiptLineId);
-    const receipt = await trx
-      .selectFrom("receipt")
-      .select("status")
-      .where("id", "=", receiptId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst();
+    const status = await holdReceiptLine(trx, {
+      companyId,
+      receiptLineId,
+      receiptId
+    });
     const line = await trx
       .selectFrom("receiptLine")
       .select("requiresSerialTracking")
       .where("id", "=", receiptLineId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!receipt || !line) return { ok: false, reason: "notFound" };
-    if (receipt.status !== "Draft") return { ok: false, reason: "locked" };
+    if (!status || !line) return { ok: false, reason: "notFound" };
+    if (status !== "Draft") return { ok: false, reason: "locked" };
     if (!line.requiresSerialTracking) return { ok: false, reason: "notSerial" };
 
     const unit = await trx
@@ -1513,29 +1546,22 @@ export async function saveReceiptSerialProperties(
   });
 }
 
-/** Empties one serial box of a receipt line. */
-export async function clearReceiptSerialBox(
+/** Deletes a line of a Draft receipt, holding the receipt Draft while it does. */
+export async function deleteDraftReceiptLine(
   db: Kysely<KyselyDatabase>,
-  args: { companyId: string; receiptLineId: string; index: number }
-): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    await lockReceiptLine(trx, args.companyId, args.receiptLineId);
-    const box = await selectReceiptSerialBox(trx, args);
-    await releaseReceiptSerialEntities(
-      trx,
-      args.companyId,
-      box.map((entity) => entity.id)
-    );
+  args: { companyId: string; receiptLineId: string }
+): Promise<"deleted" | "notFound" | "locked"> {
+  return db.transaction().execute(async (trx) => {
+    const status = await holdReceiptLine(trx, args);
+    if (!status) return "notFound";
+    if (status !== "Draft") return "locked";
+    const deleted = await trx
+      .deleteFrom("receiptLine")
+      .where("id", "=", args.receiptLineId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst();
+    return deleted.numDeletedRows ? "deleted" : "notFound";
   });
-}
-
-export async function reconcileReceiptSerialEntities(
-  db: Kysely<KyselyDatabase>,
-  args: ReconcileReceiptSerialsArgs
-): Promise<{ linesMissingSerials: string[] }> {
-  return db
-    .transaction()
-    .execute((trx) => reconcileReceiptSerialsInTransaction(trx, args));
 }
 
 type ReconcileReceiptSerialsArgs = {
@@ -1549,12 +1575,32 @@ type ReconcileReceiptSerialsArgs = {
   }[];
 };
 
+/**
+ * Takes off the receipt's serial lines the units their quantities do not
+ * cover (a deliberate quantity edit trims them), and says which lines still
+ * miss a serial.
+ */
 export async function reconcileReceiptSerialsInTransaction(
   trx: Kysely<KyselyDatabase>,
   args: ReconcileReceiptSerialsArgs
 ): Promise<{ linesMissingSerials: string[] }> {
+  const { linesMissingSerials, surplusIds } = await planReceiptSerials(
+    trx,
+    args
+  );
+  await releaseReceiptSerialEntities(trx, args.companyId, surplusIds);
+  return { linesMissingSerials };
+}
+
+/** Which serial lines miss a unit, and which units no quantity covers. */
+async function planReceiptSerials(
+  trx: Kysely<KyselyDatabase>,
+  args: ReconcileReceiptSerialsArgs
+): Promise<{ linesMissingSerials: string[]; surplusIds: string[] }> {
   const serialLines = args.lines.filter((line) => line.requiresSerialTracking);
-  if (serialLines.length === 0) return { linesMissingSerials: [] };
+  if (serialLines.length === 0) {
+    return { linesMissingSerials: [], surplusIds: [] };
+  }
 
   const entities = await trx
     .selectFrom("trackedEntity")
@@ -1585,9 +1631,329 @@ export async function reconcileReceiptSerialsInTransaction(
     if (missingIndexes.length > 0) linesMissingSerials.push(line.id);
     return surplusEntityIds;
   });
+  return { linesMissingSerials, surplusIds };
+}
 
-  await releaseReceiptSerialEntities(trx, args.companyId, surplusIds);
-  return { linesMissingSerials };
+/** A receipt line as the post's checks read it. */
+export type ReceiptPostingLine = {
+  id: string;
+  receiptId: string;
+  itemId: string | null;
+  storageUnitId: string | null;
+  receivedQuantity: number | null;
+  locationId: string | null;
+  requiresSerialTracking: boolean | null;
+  requiresInspection: boolean | null;
+  lineId: string | null;
+  conversionFactor: number | null;
+};
+
+/** What a post's checks decided on: the receipt, all its lines and, for a
+ *  purchase order receipt, the order lines' live quantities. */
+export type ReceiptPostingState = {
+  receipt: {
+    status: Database["public"]["Enums"]["receiptStatus"];
+    sourceDocument: string | null;
+    sourceDocumentId: string | null;
+    locationId: string | null;
+  };
+  lines: ReceiptPostingLine[];
+  /** The receipt's fixed asset lines: a received one moves its order line. */
+  fixedAssetLines: {
+    id: string;
+    purchaseOrderLineId: string | null;
+    received: boolean;
+  }[];
+  purchaseOrderLines: {
+    id: string;
+    purchaseQuantity: number | null;
+    quantityReceived: number | null;
+    itemReadableId: string | null;
+  }[];
+};
+
+/**
+ * Reads what a post checks, every row of it (no API row cap): the post's
+ * checks and its claim read through this one function, so a draft that has
+ * not changed always compares equal. Null when the receipt is not the
+ * company's. With `lock`, the receipt is read `FOR UPDATE`.
+ */
+export async function readReceiptPostingState(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; receiptId: string; lock?: boolean }
+): Promise<ReceiptPostingState | null> {
+  const { companyId, receiptId } = args;
+  const query = db
+    .selectFrom("receipt")
+    .select(["status", "sourceDocument", "sourceDocumentId", "locationId"])
+    .where("id", "=", receiptId)
+    .where("companyId", "=", companyId);
+  const receipt = await (
+    args.lock ? query.forUpdate() : query
+  ).executeTakeFirst();
+  if (!receipt) return null;
+
+  const lines = await db
+    .selectFrom("receiptLine")
+    .select([
+      "id",
+      "receiptId",
+      "itemId",
+      "storageUnitId",
+      "receivedQuantity",
+      "locationId",
+      "requiresSerialTracking",
+      "requiresInspection",
+      "lineId",
+      "conversionFactor"
+    ])
+    .where("receiptId", "=", receiptId)
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .execute();
+  const fixedAssetLines = await db
+    .selectFrom("receiptFixedAssetLine")
+    .select(["id", "purchaseOrderLineId", "received"])
+    .where("receiptId", "=", receiptId)
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .execute();
+  const purchaseOrderLineIds = [
+    ...new Set(
+      [
+        ...lines.map((line) => line.lineId),
+        ...fixedAssetLines.map((line) => line.purchaseOrderLineId)
+      ].flatMap((id) => (id ? [id] : []))
+    )
+  ];
+  const purchaseOrderLines =
+    receipt.sourceDocument === "Purchase Order" &&
+    purchaseOrderLineIds.length > 0
+      ? await db
+          .selectFrom("purchaseOrderLine as pol")
+          .leftJoin("item", (join) =>
+            join
+              .onRef("item.id", "=", "pol.itemId")
+              .onRef("item.companyId", "=", "pol.companyId")
+          )
+          .select([
+            "pol.id",
+            "pol.purchaseQuantity",
+            "pol.quantityReceived",
+            "item.readableIdWithRevision as itemReadableId"
+          ])
+          .where("pol.id", "in", purchaseOrderLineIds)
+          .where("pol.companyId", "=", companyId)
+          .orderBy("pol.id")
+          .execute()
+      : [];
+  return { receipt, lines, fixedAssetLines, purchaseOrderLines };
+}
+
+function postingStateKey(state: ReceiptPostingState) {
+  return JSON.stringify([
+    state.receipt.sourceDocument ?? null,
+    state.receipt.sourceDocumentId ?? null,
+    state.receipt.locationId ?? null,
+    state.lines.map((line) => [
+      line.id,
+      line.itemId ?? null,
+      line.storageUnitId ?? null,
+      Number(line.receivedQuantity ?? 0),
+      line.locationId ?? null,
+      !!line.requiresSerialTracking,
+      !!line.requiresInspection,
+      line.lineId ?? null,
+      Number(line.conversionFactor ?? 1)
+    ]),
+    state.fixedAssetLines.map((line) => [
+      line.id,
+      line.purchaseOrderLineId ?? null,
+      !!line.received
+    ]),
+    state.purchaseOrderLines.map((line) => [
+      line.id,
+      Number(line.purchaseQuantity ?? 0),
+      Number(line.quantityReceived ?? 0)
+    ])
+  ]);
+}
+
+/**
+ * What a person acknowledges when they accept a post's warnings: the draft
+ * state the checks read and the warnings they produced. A confirmation
+ * carrying a different value was given for something else.
+ */
+export function receiptPostingAcknowledgement(
+  state: ReceiptPostingState,
+  violations: { ruleId: string; message: string; severity: string }[]
+): string {
+  const warnings = violations
+    .map((violation) =>
+      JSON.stringify([violation.ruleId, violation.severity, violation.message])
+    )
+    .sort();
+  return createHash("sha256")
+    .update(JSON.stringify([postingStateKey(state), warnings]))
+    .digest("base64url");
+}
+
+export type ReceiptPostingClaim =
+  /** `surplusIds`: serial units past their line's quantity. The posting
+   *  leaves them out and releases them when it commits. `claim`: this
+   *  claim's mark on the receipt, which the posting and a failed post's
+   *  return to Draft act on only while it is still the receipt's. */
+  | { claimed: true; surplusIds: string[]; claim: string }
+  | {
+      claimed: false;
+      reason: "notFound" | "changed" | "missingSerials";
+    }
+  | {
+      claimed: false;
+      reason: "status";
+      status: Database["public"]["Enums"]["receiptStatus"];
+    };
+
+/**
+ * Moves a receipt from Draft (or a Pending a failed post left) to Pending,
+ * for the state the post's checks decided on and nothing else. Under the
+ * receipt's `FOR UPDATE` lock, which waits for the draft writes in flight
+ * that hold the receipt (`holdReceiptLine`, `updateReceiptLines`, the split)
+ * and holds off the next, it reads the state again
+ * (`readReceiptPostingState`): any change since `checked` refuses
+ * (`changed`) and writes nothing, so a quantity or serial saved meanwhile is
+ * neither posted unchecked nor released as surplus. A line still missing a
+ * serial refuses too (`missingSerials`) and returns a Pending receipt to
+ * Draft. It releases nothing: the units the claimed quantities do not cover
+ * go back as `surplusIds`, for the posting to release in the transaction
+ * that commits it, so a post that fails later keeps them on the draft.
+ *
+ * Each claim marks the receipt with a new `updatedAt`, later than any it
+ * held, and returns it as `claim`. A later claim (a second post, or one
+ * taking over a receipt a stopped post left Pending) replaces the mark, so
+ * the earlier post's posting refuses (`refuseLostReceiptClaim`) and its
+ * failure leaves the receipt as the later post has it
+ * (`releaseReceiptClaim`).
+ */
+export async function claimReceiptForPosting(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    receiptId: string;
+    userId: string;
+    checked: ReceiptPostingState;
+  }
+): Promise<ReceiptPostingClaim> {
+  const { companyId, receiptId } = args;
+  return db.transaction().execute(async (trx) => {
+    const current = await readReceiptPostingState(trx, {
+      companyId,
+      receiptId,
+      lock: true
+    });
+    if (!current) return { claimed: false, reason: "notFound" };
+    const { receipt, lines } = current;
+    if (
+      !receiptStatus
+        .from("Pending", ["Draft", "Pending"])
+        .includes(receipt.status)
+    ) {
+      return { claimed: false, reason: "status", status: receipt.status };
+    }
+    if (postingStateKey(current) !== postingStateKey(args.checked)) {
+      return { claimed: false, reason: "changed" };
+    }
+
+    const { linesMissingSerials, surplusIds } = await planReceiptSerials(trx, {
+      receiptId,
+      companyId,
+      isSalesReturn: receipt.sourceDocument === "Sales Return Order",
+      lines
+    });
+    if (linesMissingSerials.length > 0) {
+      if (receipt.status !== "Draft") {
+        await trx
+          .updateTable("receipt")
+          .set({
+            status: "Draft",
+            updatedBy: args.userId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", receiptId)
+          .where("status", "in", receiptStatus.from("Draft", ["Pending"]))
+          .where("companyId", "=", companyId)
+          .execute();
+      }
+      return { claimed: false, reason: "missingSerials" };
+    }
+    const claimed = await trx
+      .updateTable("receipt")
+      .set({
+        status: "Pending",
+        updatedBy: args.userId,
+        updatedAt: sql<string>`greatest(clock_timestamp(), "updatedAt" + interval '1 microsecond')`
+      })
+      .where("id", "=", receiptId)
+      .where("status", "in", receiptStatus.from("Pending"))
+      .where("companyId", "=", companyId)
+      .returning(sql<string>`"updatedAt"::text`.as("claim"))
+      .executeTakeFirst();
+    if (!claimed) {
+      return { claimed: false, reason: "status", status: receipt.status };
+    }
+    return { claimed: true, surplusIds, claim: claimed.claim };
+  });
+}
+
+const RECEIPT_CLAIM_LOST =
+  "The receipt changed while it was being posted. Check it and post again.";
+
+/**
+ * Under the receipt's lock, in the posting's transaction: refuses unless the
+ * receipt is still Pending under `claim`. Another post claimed it since, or a
+ * failed post returned it to Draft and it may have been edited: what this
+ * posting read is not what it would post. No `claim` (a caller that posts
+ * without one) checks nothing.
+ */
+async function refuseLostReceiptClaim(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string,
+  receiptId: string,
+  claim: string | undefined
+): Promise<void> {
+  if (claim === undefined) return;
+  const held = await trx
+    .selectFrom("receipt")
+    .select("id")
+    .where("id", "=", receiptId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Pending")
+    .where(sql<boolean>`"updatedAt" = ${claim}::timestamptz`)
+    .executeTakeFirst();
+  if (!held) throw new InvalidInputError(RECEIPT_CLAIM_LOST);
+}
+
+/**
+ * Returns a receipt whose post failed to Draft, only while it is Pending
+ * under that post's `claim`: a receipt another post has claimed since stays
+ * with that post, and one a post completed stays Posted.
+ */
+export async function releaseReceiptClaim(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; receiptId: string; userId: string; claim: string }
+): Promise<void> {
+  await db
+    .updateTable("receipt")
+    .set({
+      status: "Draft",
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", args.receiptId)
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", receiptStatus.from("Draft", ["Pending"]))
+    .where(sql<boolean>`"updatedAt" = ${args.claim}::timestamptz`)
+    .execute();
 }
 
 export async function getReceiptFiles(
@@ -7661,6 +8027,10 @@ export type Blocked = {
   violations: Violation[];
   ruleNames: Record<string, string>;
 };
+
+/** A receipt post's blocked answer. `acknowledgement` is sent back with
+ *  `acknowledged` to accept exactly these warnings. */
+export type ReceiptPostBlocked = Blocked & { acknowledgement?: string };
 
 /**
  * Every storage rule the lines break, on each surface in turn. Read as the
@@ -15080,6 +15450,10 @@ export async function postRentalReceipt(
     userId: string;
     today: string;
     postingDate?: string;
+    /** As `postReceipt`'s: refused when no longer the receipt's. */
+    claim?: string;
+    /** Serial units past a quantity, released as the return posts. */
+    surplusEntityIds?: string[];
   }
 ): Promise<void> {
   const { receiptId, companyId, userId, today } = args;
@@ -15102,6 +15476,12 @@ export async function postRentalReceipt(
         receiptStatus.refusal(receipt.status, "Posted")
       );
     }
+    await refuseLostReceiptClaim(trx, companyId, receiptId, args.claim);
+    await releaseReceiptSerialEntities(
+      trx,
+      companyId,
+      args.surplusEntityIds ?? []
+    );
 
     const assetLines = await trx
       .selectFrom("receiptFixedAssetLine")
@@ -15622,8 +16002,106 @@ export const postReceiptInput = z.object({
   postingDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
+    .optional(),
+  /**
+   * The purchase order lines' quantities the post's over-receipt check read.
+   * A purchase order receipt refuses when a line it receives no longer has
+   * them, so another receipt posted meanwhile cannot take the order over
+   * its quantity unwarned.
+   */
+  checkedPurchaseOrderLines: z
+    .array(
+      z.object({
+        id: z.string(),
+        purchaseQuantity: z.number().nullable(),
+        quantityReceived: z.number().nullable()
+      })
+    )
+    .optional(),
+  /**
+   * Serial units of this receipt past their line's quantity (the claim's
+   * `surplusIds`). The post moves none of them and releases them in the
+   * transaction that commits it.
+   */
+  surplusSerialIds: z.array(z.string()).optional(),
+  /**
+   * The claim's mark on the receipt (`claimReceiptForPosting`). The posting
+   * refuses when it is no longer the receipt's.
+   */
+  claim: z.string().optional()
 });
+
+const PURCHASE_ORDER_LINE_CHANGED =
+  "A purchase order line changed while this receipt was posting. Post the receipt again.";
+
+/** The order line fields a receipt post builds its order line writes from. */
+const POSTED_ORDER_LINE_FIELDS = [
+  "purchaseQuantity",
+  "quantityToReceive",
+  "quantityReceived",
+  "receivedComplete",
+  "conversionFactor"
+] as const;
+
+/**
+ * Under the order lines' lock, refuses a receipt post whose order lines are
+ * no longer as it read them. Each line the receipt receives (`received`) or
+ * its checks read (`checked`) must have, locked, the fields the posting
+ * built its writes from (`read`), and the ordered and received quantities
+ * the over-receipt check saw. A line the posting's read left out of the
+ * write set (its order quantity 0 when read) is compared too, so an order
+ * changed and changed back between the reads does not post stock without
+ * moving the order. Every line it writes must be one it checked.
+ */
+async function refuseUncheckedPurchaseOrderLines(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  args: {
+    read: ({ id: string } & Partial<
+      Record<(typeof POSTED_ORDER_LINE_FIELDS)[number], unknown>
+    >)[];
+    received: string[];
+    checked?: {
+      id: string;
+      purchaseQuantity: number | null;
+      quantityReceived: number | null;
+    }[];
+    written: string[];
+  }
+): Promise<void> {
+  const checked = args.checked
+    ? new Map(args.checked.map((line) => [line.id, line]))
+    : undefined;
+  if (checked && args.written.some((id) => !checked.has(id))) {
+    throw new InvalidInputError(PURCHASE_ORDER_LINE_CHANGED);
+  }
+  const read = new Map(args.read.map((line) => [line.id, line]));
+  const ids = [...new Set([...args.received, ...(checked?.keys() ?? [])])];
+  const locked = await lockOrderLines(trx, "purchaseOrderLine", companyId, ids);
+  const same = (before: unknown, after: unknown) =>
+    typeof before === "boolean" || typeof after === "boolean"
+      ? Boolean(before) === Boolean(after)
+      : equals(Number(before ?? 0), Number(after ?? 0));
+  const changed = ids.some((id) => {
+    const now = locked.get(id);
+    const was = read.get(id);
+    if (!now || !was) return true;
+    if (
+      POSTED_ORDER_LINE_FIELDS.some((field) => !same(was[field], now[field]))
+    ) {
+      return true;
+    }
+    const seen = checked?.get(id);
+    return (
+      seen !== undefined &&
+      !(
+        same(seen.purchaseQuantity, now.purchaseQuantity) &&
+        same(seen.quantityReceived, now.quantityReceived)
+      )
+    );
+  });
+  if (changed) throw new InvalidInputError(PURCHASE_ORDER_LINE_CHANGED);
+}
 
 export const postReceiptPermission = {
   "inventory.receipts": "Edit"
@@ -15634,7 +16112,14 @@ export async function postReceipt(
   ctx: ServiceContext,
   raw: z.input<typeof postReceiptInput>
 ) {
-  const { type, receiptId, postingDate } = postReceiptInput.parse(raw);
+  const {
+    type,
+    receiptId,
+    postingDate,
+    checkedPurchaseOrderLines,
+    surplusSerialIds,
+    claim
+  } = postReceiptInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
@@ -15703,6 +16188,18 @@ export async function postReceipt(
     if (!receipt.data) throw new NotFoundError("Receipt not found");
     const receiptHeader = receipt.data;
     if (receiptLines.error) throw new Error("Failed to fetch receipt lines");
+    // Serial units past their line's quantity, as the claim found them: no
+    // write below moves them, and the transaction that commits the post
+    // releases them. A post that fails leaves them on the draft.
+    const surplus = new Set(type === "post" ? (surplusSerialIds ?? []) : []);
+    const surplusEntityIds = (receiptLineTracking.data ?? [])
+      .filter((entity) => surplus.has(entity.id))
+      .map((entity) => entity.id);
+    if (receiptLineTracking.data && surplusEntityIds.length > 0) {
+      receiptLineTracking.data = receiptLineTracking.data.filter(
+        (entity) => !surplus.has(entity.id)
+      );
+    }
     if (dimensions.error) {
       logger.error("Failed to fetch dimensions", {
         error: dimensions.error
@@ -17911,17 +18408,28 @@ export async function postReceipt(
         const receivedLinesRead = purchaseOrderLines.data.filter(
           (line) => line.id in purchaseOrderLineUpdates
         );
-
+        const orderLinesRead = purchaseOrderLines.data;
         await db.transaction().execute(async (trx) => {
           await lockPostable(trx, "receipt", receiptId, companyId);
+          await refuseLostReceiptClaim(trx, companyId, receiptId, claim);
+          await releaseReceiptSerialEntities(trx, companyId, surplusEntityIds);
           await assertPostingStatusUnchanged(trx, companyId, postingStatus);
           await lockOrderLinesAsRead(
             trx,
             "purchaseOrderLine",
             companyId,
             receivedLinesRead,
-            "A purchase order line changed while this receipt was posting. Post the receipt again."
+            PURCHASE_ORDER_LINE_CHANGED
           );
+          await refuseUncheckedPurchaseOrderLines(trx, companyId, {
+            read: orderLinesRead,
+            received: [
+              ...receiptLines.data.map((line) => line.lineId),
+              ...receivedFaPoLineIds
+            ].flatMap((id) => (id ? [id] : [])),
+            checked: checkedPurchaseOrderLines,
+            written: Object.keys(purchaseOrderLineUpdates)
+          });
           await lockOutsideProcessingJobs(trx, companyId, outsideLineIds);
           if (!isOutsideProcessing) {
             const unheld = await unheldInspectedLineRefusal(trx, companyId, {
@@ -19045,6 +19553,8 @@ export async function postReceipt(
 
         await db.transaction().execute(async (trx) => {
           await lockPostable(trx, "receipt", receiptId, companyId);
+          await refuseLostReceiptClaim(trx, companyId, receiptId, claim);
+          await releaseReceiptSerialEntities(trx, companyId, surplusEntityIds);
           await assertPostingStatusUnchanged(trx, companyId, postingStatus);
 
           // cancelSalesReturnOrder locks this same order row — re-check the
@@ -19470,6 +19980,8 @@ export async function postReceipt(
 
         await db.transaction().execute(async (trx) => {
           await lockPostable(trx, "receipt", receiptId, companyId);
+          await refuseLostReceiptClaim(trx, companyId, receiptId, claim);
+          await releaseReceiptSerialEntities(trx, companyId, surplusEntityIds);
           await assertPostingStatusUnchanged(trx, companyId, postingStatus);
           // Every line of the transfer: its status is set from them.
           await lockOrderLinesAsRead(
@@ -19633,12 +20145,16 @@ export async function postReceipt(
         break;
       }
       case "Rental Agreement": {
+        // A rental return links its units through its lines, not serial
+        // boxes; any box unit past a quantity goes as it posts.
         await postRentalReceipt(db, {
           receiptId,
           companyId,
           userId,
           today,
-          postingDate
+          postingDate,
+          claim,
+          surplusEntityIds
         });
         break;
       }
@@ -19651,8 +20167,11 @@ export async function postReceipt(
   } catch (err) {
     // A failed VOID leaves the receipt Posted: its rows still stand. Only
     // from Pending: a second post refused because the first one won must
-    // leave it Posted.
-    if (type !== "void") {
+    // leave it Posted. A claimed post returns it only while its claim is
+    // the receipt's: another post that claimed it since keeps it.
+    if (type !== "void" && claim !== undefined) {
+      await releaseReceiptClaim(db, { companyId, receiptId, userId, claim });
+    } else if (type !== "void") {
       await updateRows(
         db,
         "receipt",

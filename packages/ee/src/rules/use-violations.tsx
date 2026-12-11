@@ -18,6 +18,12 @@ export type RuleViolationPayload = {
   data?: unknown;
   violations?: Violation[];
   ruleNames?: Record<string, string>;
+  /**
+   * What these violations were raised for, when the action binds an
+   * acknowledgement to it. Re-posted as `acknowledgement` with
+   * `acknowledged=true`, so the action can ask again if it has changed.
+   */
+  acknowledgement?: string;
 };
 
 type UseRuleViolationsOptions = {
@@ -59,8 +65,9 @@ type UseRuleViolationsResult<T> = {
  * Wraps a `useFetcher` and:
  * - toasts any `error.message` returned by the action
  * - opens `<RuleViolationModal>` when the action returns `violations`
- * - re-posts the last form data with `acknowledged=true` when the user
- *   clicks "Acknowledge & continue"
+ * - re-posts the last form data with `acknowledged=true` (and the
+ *   `acknowledgement` the violations came with, when there is one) when the
+ *   user clicks "Acknowledge & continue"
  * - resets the dismissed/ack flags on every fresh submission
  *
  * Call sites only have to swap `fetcher.submit(...)` for `rules.submit(...)`
@@ -178,10 +185,15 @@ export function useRuleViolations<T = unknown>({
       formData.append(k, v as string);
     }
     formData.set("acknowledged", "true");
+    if (staged?.acknowledgement) {
+      formData.set("acknowledgement", staged.acknowledgement);
+    } else {
+      formData.delete("acknowledgement");
+    }
     setDismissed(false);
     pendingSuccessRef.current = true;
     fetcher.submit(formData, { method: "post", action });
-  }, [fetcher, action]);
+  }, [fetcher, action, staged]);
 
   const cancel = useCallback(() => setDismissed(true), []);
 

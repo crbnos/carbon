@@ -14166,22 +14166,49 @@ export async function createDocument(
         userId
       });
 
-      const [receiptLine, trackedEntities] = await inOrder([
-        () => single(db, "receiptLine", { companyId, id: receiptLineId }),
-        () =>
-          many(db, "trackedEntity", {
-            companyId,
-            attributes: contains({ "Receipt Line": receiptLineId })
-          })
-      ]);
-
-      createDocumentLogger.debug("Loaded the receipt line tracked entities", {
-        trackedEntities
-      });
-
-      if (!receiptLine.data) throw new NotFoundError("Receipt line not found");
-
       await db.transaction().execute(async (trx) => {
+        // The receipt, then the line, as every receipt writer takes them
+        // (`holdReceiptLine`): the split reads the line and its units only
+        // once no other draft write is in flight and no post has claimed it.
+        const receipt = await trx
+          .selectFrom("receipt")
+          .select("status")
+          .where("id", "=", receiptId)
+          .where("companyId", "=", companyId)
+          .forShare()
+          .executeTakeFirst();
+        if (!receipt) throw new NotFoundError("Receipt not found");
+        if (receipt.status !== "Draft") {
+          throw new InvalidInputError(
+            "A posted receipt can no longer be changed"
+          );
+        }
+        const locked = await trx
+          .selectFrom("receiptLine")
+          .select("id")
+          .where("id", "=", receiptLineId)
+          .where("receiptId", "=", receiptId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!locked) throw new NotFoundError("Receipt line not found");
+
+        const [receiptLine, trackedEntities] = await inOrder([
+          () => single(trx, "receiptLine", { companyId, id: receiptLineId }),
+          () =>
+            many(trx, "trackedEntity", {
+              companyId,
+              attributes: contains({ "Receipt Line": receiptLineId })
+            })
+        ]);
+
+        createDocumentLogger.debug("Loaded the receipt line tracked entities", {
+          trackedEntities
+        });
+
+        if (!receiptLine.data) {
+          throw new NotFoundError("Receipt line not found");
+        }
         const { id: _id, ...data } = receiptLine.data;
 
         if (
@@ -17462,7 +17489,7 @@ export function voidPostingDate(args: {
 }
 
 /**
- * The past date a sales invoice asked to post on once
+ * The past date a sales or purchase invoice asked to post on once
  * accounting is enabled, or null when it posts today. The date may not be
  * after today or before the accounting cutover, and needs Edit on Journal
  * Entries. Before accounting is enabled an invoice keeps the opening rules
@@ -17472,13 +17499,15 @@ export function voidPostingDate(args: {
  *   before accounting is enabled.
  * @throws ForbiddenError without Edit on Journal Entries.
  */
-export async function pastSalesPostingDate(
+export async function pastInvoicePostingDate(
   ctx: Pick<ServiceContext, "can" | "company">,
   db: Kysely<DB>,
   args: {
     requested: string | null | undefined;
     today: string;
     postingStatus: AutomaticJournalStatus;
+    /** The cutover the caller already read; left out, it is read here. */
+    cutoverDate?: string | null;
   }
 ): Promise<string | null> {
   const { requested, today, postingStatus } = args;
@@ -17494,10 +17523,11 @@ export async function pastSalesPostingDate(
   }
   if (postingStatus !== "Posted") {
     throw new InvalidInputError(
-      "Accounting is not enabled. An order invoice posts on today's date."
+      "Accounting is not enabled. An invoice posts on today's date."
     );
   }
-  const cutoverDate = await readAccountingCutoverDate(db, ctx.company.id);
+  const cutoverDate =
+    args.cutoverDate ?? (await readAccountingCutoverDate(db, ctx.company.id));
   if (isBeforeCutover(requested, cutoverDate)) {
     throw new InvalidInputError(
       `The posting date cannot be before the accounting cutover (${cutoverDate}).`

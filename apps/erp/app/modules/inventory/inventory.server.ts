@@ -115,6 +115,8 @@ const customFieldsInput = z
   .optional();
 const RECEIPT_NOT_FOUND = "The receipt could not be found";
 const RECEIPT_LOCKED = "A posted receipt can no longer be changed";
+const RECEIPT_CHANGED_WHILE_POSTING =
+  "The receipt changed while it was being posted. Check it and post again.";
 const RECEIPT_NOT_PUT_AWAY_POSTED = "Only a posted receipt can be put away.";
 const NOTHING_TO_PUT_AWAY = "Nothing is ready for putaway on this receipt.";
 // A read by id runs under RLS, which admits every company the caller belongs
@@ -376,13 +378,24 @@ export const updateReceipt = defineServiceFn({
  *      `warehouseTransfer` for an inbound transfer), and a purchase order
  *      receipt is checked for over-receipt against the live order lines. A
  *      blocking rule returns its `violations` and `ruleNames` and changes
- *      nothing; send `acknowledged: true` to post past warnings.
+ *      nothing, with an `acknowledgement`. Send `acknowledged: true` with
+ *      that `acknowledgement` to post past the warnings. Without it, or with
+ *      one given for a different draft or different warnings, the current
+ *      warnings come back with a new one; one sent when the draft no longer
+ *      raises a warning is refused (`conflict`).
  *   4. The receipt is set Pending (only from Draft or Pending: `conflict`
- *      otherwise).
- *   5. Stale serial entities on serial-tracked lines are deleted, so they
- *      are not made Available as phantom serials, and the receipt is posted:
- *      ledger entries, cost layers, the journal and tracked entities. A
- *      failed post sets it back to Draft.
+ *      otherwise), and only while the receipt, its lines and the order
+ *      lines are as the checks read them (`conflict` when they changed).
+ *      A second post of the receipt takes it over from the first, which
+ *      then refuses.
+ *   5. The receipt is posted: ledger entries, cost layers, the journal and
+ *      tracked entities. Serial units the received quantities do not cover
+ *      are moved by none of it and taken off the receipt in the posting's
+ *      transaction, so they are not made Available as phantom serials. The
+ *      posting refuses when another post has claimed the receipt since, or
+ *      an order line is no longer as the posting read it. A failed post sets
+ *      the receipt back to Draft, unless another post claimed it since, and
+ *      keeps them.
  *   6. Supplier lead times are refreshed when the company setting is on,
  *      labels print when the receiving printer auto-prints, and the
  *      receipt-posted workflow moment is raised.
@@ -395,44 +408,42 @@ export const postReceipt = defineServiceFn({
   input: z.object({
     receiptId: z.string(),
     acknowledged: z.boolean().default(false),
+    acknowledgement: z.string().optional(),
     postingDate: z.string().optional()
   }),
   permission: { "inventory.receipts": "Edit" },
 
-  async run(ctx, { receiptId, acknowledged, postingDate }) {
+  async run(ctx, { receiptId, acknowledged, acknowledgement, postingDate }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     // As the system: a user with `inventory` rights may not see the items,
     // bins or purchase order lines the checks read.
     const serviceRole = ctx.asSystem.supabase;
 
-    const [lines, receipt] = await Promise.all([
-      serviceRole
-        .from("receiptLine")
-        .select(
-          "id, itemId, storageUnitId, receivedQuantity, locationId, receiptId, requiresSerialTracking, requiresInspection, lineId, conversionFactor"
-        )
-        .eq("receiptId", receiptId)
-        .eq("companyId", companyId),
-      serviceRole
-        .from("receipt")
-        .select("sourceDocument, sourceDocumentId, status, locationId")
-        .eq("id", receiptId)
-        .eq("companyId", companyId)
-        .maybeSingle()
-    ]);
-    if (!receipt.data) return ctx.error("notFound", RECEIPT_NOT_FOUND);
-    if (receipt.data.status === "Posted") {
+    // Every line: an API read stops at its row cap, and the claim below
+    // compares against what this read.
+    let checked: service.ReceiptPostingState | null;
+    try {
+      checked = await service.readReceiptPostingState(ctx.asSystem.pg, {
+        companyId,
+        receiptId
+      });
+    } catch (error) {
+      return ctx.error("internal", "Failed to post receipt", error);
+    }
+    if (!checked) return ctx.error("notFound", RECEIPT_NOT_FOUND);
+    const { receipt, lines } = checked;
+    if (receipt.status === "Posted") {
       return ctx.error("conflict", "This receipt has already been posted");
     }
-    if (receipt.data.status === "Voided") {
+    if (receipt.status === "Voided") {
       return ctx.error("conflict", "This receipt has been voided");
     }
 
-    if (receipt.data.sourceDocument === "Purchase Order") {
+    if (receipt.sourceDocument === "Purchase Order") {
       const unapproved = await purchaseOrderFundsGate(
         ctx,
-        receipt.data.sourceDocumentId,
+        receipt.sourceDocumentId,
         { intent: "receive" }
       );
       if (unapproved) return unapproved;
@@ -440,15 +451,15 @@ export const postReceipt = defineServiceFn({
       // Before the storage rules: a warning acknowledged for a post the
       // inspection hold then refuses would be asked for nothing.
       const refused = await service.refuseUnheldInspectedReceiptLines(ctx, {
-        purchaseOrderId: receipt.data.sourceDocumentId,
-        locationId: receipt.data.locationId,
-        lines: lines.data ?? []
+        purchaseOrderId: receipt.sourceDocumentId,
+        locationId: receipt.locationId,
+        lines
       });
       if (refused) return ctx.error("rule", refused);
     }
 
-    const isTransfer = receipt.data.sourceDocument === "Inbound Transfer";
-    const ruleLines = (lines.data ?? []).map((line) => ({
+    const isTransfer = receipt.sourceDocument === "Inbound Transfer";
+    const ruleLines = lines.map((line) => ({
       lineId: line.id,
       itemId: line.itemId,
       storageUnitId: line.storageUnitId,
@@ -467,88 +478,98 @@ export const postReceipt = defineServiceFn({
 
     // Over-receipt is checked against the live purchase order lines, not the
     // receipt's snapshot, so concurrent receipts are counted.
-    if (receipt.data.sourceDocument === "Purchase Order") {
-      const purchaseOrderLineIds = [
-        ...new Set(
-          (lines.data ?? [])
-            .map((line) => line.lineId)
-            .filter((id): id is string => Boolean(id))
-        )
-      ];
-      if (purchaseOrderLineIds.length > 0) {
-        const purchaseOrderLines = await serviceRole
-          .from("purchaseOrderLine")
-          .select(
-            "id, purchaseQuantity, quantityReceived, item!purchaseOrderLine_itemId_fkey(readableIdWithRevision)"
-          )
-          .in("id", purchaseOrderLineIds)
-          .eq("companyId", companyId);
-        const overReceipt = getOverReceiptViolations(
-          lines.data ?? [],
-          (purchaseOrderLines.data ?? []).map((line) => ({
-            id: line.id,
-            purchaseQuantity: line.purchaseQuantity,
-            quantityReceived: line.quantityReceived,
-            itemReadableId: line.item?.readableIdWithRevision
-          }))
-        );
-        rules.violations.push(...overReceipt.violations);
-        Object.assign(rules.ruleNames, overReceipt.ruleNames);
+    if (receipt.sourceDocument === "Purchase Order") {
+      const overReceipt = getOverReceiptViolations(
+        lines,
+        checked.purchaseOrderLines
+      );
+      rules.violations.push(...overReceipt.violations);
+      Object.assign(rules.ruleNames, overReceipt.ruleNames);
+    }
+
+    // A warning is accepted only with the `acknowledgement` it came with:
+    // `acknowledged` alone, or with the value of an earlier draft (a
+    // quantity raised since the warning was shown), asks again. A value
+    // sent when the draft no longer raises a warning was given for a draft
+    // that changed, and is refused rather than posted unseen.
+    const violations = dedupeViolations(rules.violations);
+    const current =
+      violations.length > 0
+        ? service.receiptPostingAcknowledgement(checked, violations)
+        : undefined;
+    if (acknowledgement !== undefined && current === undefined) {
+      return ctx.error("conflict", RECEIPT_CHANGED_WHILE_POSTING);
+    }
+    const acknowledgedCurrent =
+      acknowledged &&
+      acknowledgement !== undefined &&
+      acknowledgement === current;
+    if (violations.length > 0 && isBlocked(violations, acknowledgedCurrent)) {
+      return {
+        violations,
+        ruleNames: rules.ruleNames,
+        acknowledgement: current
+      } satisfies service.ReceiptPostBlocked;
+    }
+
+    // The checks above read the draft without a lock. The claim takes the
+    // receipt, holds off the draft writes that hold it and refuses when what
+    // the checks decided on (and any warning acknowledged for it) has
+    // changed since. Conditional on a postable status, so a concurrent void
+    // or post is not flipped back to Pending, and nothing below touches a
+    // posted receipt.
+    let claim: service.ReceiptPostingClaim;
+    try {
+      claim = await service.claimReceiptForPosting(ctx.asSystem.pg, {
+        companyId,
+        receiptId,
+        userId,
+        checked
+      });
+    } catch (error) {
+      return ctx.error("internal", "Failed to post receipt", error);
+    }
+    if (!claim.claimed) {
+      switch (claim.reason) {
+        case "notFound":
+          return ctx.error("notFound", RECEIPT_NOT_FOUND);
+        case "status":
+          return ctx.error(
+            "conflict",
+            receiptStatus.refusal(claim.status, "Pending")
+          );
+        case "changed":
+          return ctx.error("conflict", RECEIPT_CHANGED_WHILE_POSTING);
+        case "missingSerials":
+          return ctx.error("rule", "Serial numbers are missing");
       }
     }
 
-    const violations = dedupeViolations(rules.violations);
-    if (violations.length > 0 && isBlocked(violations, acknowledged)) {
-      return { violations, ruleNames: rules.ruleNames } satisfies Blocked;
-    }
-
-    // Conditional on a postable status, so a concurrent void or post is not
-    // flipped back to Pending, and nothing below touches a posted receipt.
-    const pending = await ctx.asCaller.supabase
-      .from("receipt")
-      .update({ status: "Pending" })
-      .eq("id", receiptId)
-      .eq("companyId", companyId)
-      .in("status", receiptStatus.from("Pending", ["Draft", "Pending"]))
-      .select("id");
-    if (pending.error) {
-      return ctx.error("internal", "Failed to post receipt", pending.error);
-    }
-    if (!pending.data?.length) {
-      return ctx.error(
-        "conflict",
-        receiptStatus.refusal(receipt.data.status, "Pending")
-      );
-    }
-
-    // Only from Pending: a concurrent post that won must stay Posted.
+    // Only while this post's claim is the receipt's: a concurrent post that
+    // won must stay Posted, and one that claimed it since keeps it Pending.
     const backToDraft = () =>
-      ctx.asCaller.supabase
-        .from("receipt")
-        .update({ status: "Draft" })
-        .eq("id", receiptId)
-        .eq("companyId", companyId)
-        .in("status", receiptStatus.from("Draft", ["Pending"]));
+      service.releaseReceiptClaim(ctx.asSystem.pg, {
+        companyId,
+        receiptId,
+        userId,
+        claim: claim.claim
+      });
 
     let failure: CarbonError | null = null;
     try {
-      const { linesMissingSerials } =
-        await service.reconcileReceiptSerialEntities(ctx.asSystem.pg, {
-          receiptId,
-          companyId,
-          isSalesReturn: receipt.data.sourceDocument === "Sales Return Order",
-          lines: lines.data ?? []
-        });
-      if (linesMissingSerials.length > 0) {
-        await backToDraft();
-        return ctx.error("rule", "Serial numbers are missing");
-      }
       const posted = await invokePosting(
         ctx,
         "post-receipt",
         {
           receiptId,
-          postingDate
+          postingDate,
+          checkedPurchaseOrderLines: checked.purchaseOrderLines.map((line) => ({
+            id: line.id,
+            purchaseQuantity: line.purchaseQuantity,
+            quantityReceived: line.quantityReceived
+          })),
+          surplusSerialIds: claim.surplusIds,
+          claim: claim.claim
         },
         service.postReceipt
       );
@@ -576,8 +597,8 @@ export const postReceipt = defineServiceFn({
         .single();
       if (
         settings.data?.updateLeadTimesOnReceipt &&
-        receipt.data.sourceDocument === "Purchase Order" &&
-        receipt.data.sourceDocumentId
+        receipt.sourceDocument === "Purchase Order" &&
+        receipt.sourceDocumentId
       ) {
         // System: the poster needs no purchasing rights to refresh lead times.
         const leadTimes = await invokePosting(
@@ -585,7 +606,7 @@ export const postReceipt = defineServiceFn({
           "update-purchased-prices",
           {
             source: "purchaseOrder",
-            purchaseOrderId: receipt.data.sourceDocumentId,
+            purchaseOrderId: receipt.sourceDocumentId,
             updatePrices: false,
             updateLeadTimes: true
           },
@@ -601,7 +622,7 @@ export const postReceipt = defineServiceFn({
       await service.autoPrint(ctx, {
         sourceDocument: "Receipt",
         sourceDocumentId: receiptId,
-        locationId: receipt.data.locationId,
+        locationId: receipt.locationId,
         context: "receiving"
       });
     }
@@ -619,7 +640,7 @@ export const postReceipt = defineServiceFn({
       companyId,
       userId,
       receiptId,
-      sourceDocument: receipt.data.sourceDocument ?? null
+      sourceDocument: receipt.sourceDocument ?? null
     });
     return { posted: true as const };
   }
@@ -772,8 +793,9 @@ export const updateReceiptLines = defineServiceFn({
     }
     const receiptIds = [...new Set(lines.data.map((line) => line.receiptId))];
     // Each edit holds its receipts Draft (FOR SHARE) while it writes. A post
-    // sets the receipt Pending before it reads the lines, so an edit either
-    // commits before that read or finds the receipt no longer Draft.
+    // claims the receipt FOR UPDATE and reads the lines again under it, so an
+    // edit either commits before that read or finds the receipt no longer
+    // Draft (`claimReceiptForPosting`).
     const holdDraft = async (trx: typeof ctx.asSystem.pg) => {
       const draft = await trx
         .selectFrom("receipt")
@@ -1110,22 +1132,6 @@ export const setReceiptLineSerial = defineServiceFn({
         properties: input.properties
       });
     } catch (error) {
-      // The position shows a value that did not save; empty it so its
-      // previous serial cannot post in its place.
-      await service
-        .clearReceiptSerialBox(ctx.asSystem.pg, box)
-        .catch((clearError) =>
-          logger.error("Failed to clear the serial box", {
-            ...box,
-            error: clearError
-          })
-        );
-      if (isUniqueViolation(error)) {
-        return ctx.error(
-          "conflict",
-          "Serial number already exists for this item"
-        );
-      }
       return ctx.error("internal", "Failed to update tracking", error);
     }
 
@@ -1145,6 +1151,14 @@ export const setReceiptLineSerial = defineServiceFn({
             "conflict",
             "Serial number is already used for a different item or position"
           );
+        // The save emptied the box in its own transaction.
+        case "failed":
+          return isUniqueViolation(saved.error)
+            ? ctx.error(
+                "conflict",
+                "Serial number already exists for this item"
+              )
+            : ctx.error("internal", "Failed to update tracking", saved.error);
       }
     }
     return { receiptLineId: input.receiptLineId, index: input.index };
@@ -5189,28 +5203,22 @@ export const deleteReceiptLine = defineServiceFn({
   input: z.looseObject({ receiptLineId: z.string() }),
   permission: { "inventory.receipts": "Full" },
   async run(ctx, input) {
-    const line = await ctx.asCaller.supabase
-      .from("receiptLine")
-      .select("id, receipt!receiptLine_receiptId_fkey(status)")
-      .eq("id", input.receiptLineId)
-      .eq("companyId", ctx.company.id)
-      .maybeSingle();
-    if (line.error) {
-      return ctx.error("internal", "Failed to load receipt line", line.error);
+    let deleted: Awaited<ReturnType<typeof service.deleteDraftReceiptLine>>;
+    try {
+      // Holds the receipt Draft while it deletes, so a post that has claimed
+      // the receipt never loses a line it is posting.
+      deleted = await service.deleteDraftReceiptLine(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        receiptLineId: input.receiptLineId
+      });
+    } catch (error) {
+      return ctx.error("internal", "Failed to delete receipt line", error);
     }
-    if (!line.data?.receipt) {
+    if (deleted === "notFound") {
       return ctx.error("notFound", "The receipt line could not be found");
     }
-    if (line.data.receipt.status !== "Draft") {
-      return ctx.error("rule", RECEIPT_LOCKED);
-    }
-    return unwrap(
-      ctx,
-      await service.deleteReceiptLine(
-        ctx.asCaller.supabase,
-        input.receiptLineId as never
-      )
-    );
+    if (deleted === "locked") return ctx.error("rule", RECEIPT_LOCKED);
+    return [{ id: input.receiptLineId }];
   }
 });
 

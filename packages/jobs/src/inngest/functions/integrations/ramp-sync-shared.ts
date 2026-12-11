@@ -8,12 +8,15 @@ import {
   type createMappingService,
   insertTerminalSyncOperation,
   type SyncOperationDirection,
+  type SyncOperationStatus,
   type SyncOperationTrigger
 } from "@carbon/ee/accounting";
 import {
   buildRampIdempotencyKey,
   confirmSyncs,
   parseVerifiedRampMinorAmount,
+  RAMP_PAYMENT_REQUEST_OVER_BALANCE,
+  type RampInboundFamily,
   type RampIntegrationMetadata,
   rampMinorAmountToMajor,
   validateRampCurrencyDecimals,
@@ -23,6 +26,10 @@ import { getAppUrl } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { getJobDatabaseClient } from "../../../db";
+import {
+  describeRampFamilyError,
+  isRampFamilyOperation
+} from "./ramp-sync-observability";
 
 const logger = getLogger("jobs", "ramp-sync");
 
@@ -74,6 +81,10 @@ const RAMP_INTEGRATION_ID = "ramp";
  * the Inngest logs. Idempotent per (entityType, entityId, direction): a
  * persistently-failing record does not stack rows. Failures to record are
  * logged, never thrown — observability must not fail the sync.
+ *
+ * A row the families own (`isRampFamilyOperation`) that Retry left `Pending`,
+ * or an older push drain left `Failed`, is deleted first: the insert below
+ * keeps any existing row, so it would otherwise hide the current reason.
  */
 export async function recordRampSyncFailures(
   ctx: RampSyncContext,
@@ -84,6 +95,13 @@ export async function recordRampSyncFailures(
     errorCode?: string;
   }
 ): Promise<void> {
+  if (isRampFamilyOperation(args.entityType, args.direction)) {
+    await clearRampSyncOperations(ctx, {
+      ...args,
+      entityIds: args.failures.map((failure) => failure.id),
+      statuses: ["Warning", "Pending", "Failed"]
+    });
+  }
   for (const failure of args.failures) {
     // Observability is strictly best-effort: a record that throws (or returns
     // an error) must never fail or pollute the family sync result.
@@ -131,13 +149,14 @@ export async function recordRampSyncFailures(
  * unlike accounting journals whose disposition is permanent). Logged, never
  * thrown.
  *
- * An INBOUND run also clears `Pending`, because Sync Activity's Retry button
- * moves a failed row back to `Pending` and nothing else ever queues inbound
- * work: the pull families re-read every ready record and record terminal rows
- * themselves. Clearing only `Warning` left a retried record that then synced
- * sitting in the inbox as "Pending" forever. OUTBOUND keeps the
- * `Warning`-only rule — there a `Pending` row is real queued work the push
- * drain owns, and it may have been enqueued by a change made after this push.
+ * A row the families own (`isRampFamilyOperation`) also clears from `Pending`
+ * and `Failed`. Sync Activity's Retry button moves a row back to `Pending` and
+ * nothing queues that work: the families re-read every ready record and record
+ * terminal rows themselves, and the push drain claims none of these rows. A
+ * `Failed` one is what a drain left before it stopped claiming them. A purchase
+ * order or bill PUSH keeps the `Warning`-only rule — there a `Pending` row is
+ * real queued work the push drain owns, and it may have been enqueued by a
+ * change made after this push.
  */
 export async function resolveRampSyncOperations(
   ctx: RampSyncContext,
@@ -147,7 +166,24 @@ export async function resolveRampSyncOperations(
     entityIds: string[];
   }
 ): Promise<void> {
-  // Best-effort: clearing a resolved Warning must never fail the sync.
+  await clearRampSyncOperations(ctx, {
+    ...args,
+    statuses: isRampFamilyOperation(args.entityType, args.direction)
+      ? ["Warning", "Pending", "Failed"]
+      : ["Warning"]
+  });
+}
+
+/** Best-effort: clearing a ledger row must never fail the sync. */
+async function clearRampSyncOperations(
+  ctx: RampSyncContext,
+  args: {
+    entityType: string;
+    direction: SyncOperationDirection;
+    entityIds: string[];
+    statuses: SyncOperationStatus[];
+  }
+): Promise<void> {
   try {
     const { error } = await clearResolvedSyncOperations(ctx.client, {
       companyId: ctx.companyId,
@@ -155,10 +191,7 @@ export async function resolveRampSyncOperations(
       entityType: args.entityType,
       direction: args.direction,
       entityIds: args.entityIds,
-      statuses:
-        args.direction === "pull-from-accounting"
-          ? ["Warning", "Pending"]
-          : ["Warning"]
+      statuses: args.statuses
     });
     if (error) {
       logger.error("Failed to clear resolved Ramp sync operations", {
@@ -174,6 +207,84 @@ export async function resolveRampSyncOperations(
       error: resolveError
     });
   }
+}
+
+/**
+ * Clear the payment request push rows this run has nothing to say about: a
+ * row someone retried (Pending, or Failed by an older drain), and an
+ * over-balance warning whose request is no longer over its invoice's balance,
+ * Paid or Cancelled. Any other Warning stays until its request is sent or a
+ * person skips it: it may name a draft to discard in Ramp.
+ * `reportedIds` are the requests this run recorded a row for. Never throws.
+ */
+export async function clearUnreportedPaymentRequestOperations(
+  ctx: RampSyncContext,
+  reportedIds: string[]
+): Promise<void> {
+  try {
+    await ctx.db
+      .deleteFrom("accountingSyncOperation")
+      .where("companyId", "=", ctx.companyId)
+      .where("integration", "=", RAMP_INTEGRATION_ID)
+      .where("entityType", "=", "paymentRequest")
+      .where("direction", "=", "push-to-accounting")
+      .where((eb) =>
+        eb.or([
+          eb("status", "in", ["Pending", "Failed"]),
+          eb.and([
+            eb("status", "=", "Warning"),
+            eb("errorCode", "=", RAMP_PAYMENT_REQUEST_OVER_BALANCE)
+          ])
+        ])
+      )
+      .$if(reportedIds.length > 0, (query) =>
+        query.where("entityId", "not in", reportedIds)
+      )
+      .execute();
+  } catch (error) {
+    logger.error("Clearing resolved Ramp payment request operations threw", {
+      companyId: ctx.companyId,
+      error
+    });
+  }
+}
+
+/** Sync Activity entity type for a family that could not run, keyed by family. */
+export const RAMP_FAMILY_ENTITY = "rampFamily";
+
+const RAMP_FAMILY_LEDGER = {
+  entityType: RAMP_FAMILY_ENTITY,
+  direction: "pull-from-accounting" as const
+};
+
+/**
+ * Record that a whole family stopped (a missing OAuth scope, a listing that
+ * failed) as one Sync Activity row for that family. Without it the failure is
+ * only in the run output, and the items the family never reached leave no row
+ * at all. Never throws.
+ */
+export async function recordRampFamilyFailure(
+  ctx: RampSyncContext,
+  family: RampInboundFamily,
+  error: unknown
+): Promise<void> {
+  const { errorCode, message } = describeRampFamilyError(error);
+  await recordRampSyncFailures(ctx, {
+    ...RAMP_FAMILY_LEDGER,
+    errorCode,
+    failures: [{ id: family, message }]
+  });
+}
+
+/** Clear a family's row once the family has read every page. Never throws. */
+export async function resolveRampFamilyFailure(
+  ctx: RampSyncContext,
+  family: RampInboundFamily
+): Promise<void> {
+  await resolveRampSyncOperations(ctx, {
+    ...RAMP_FAMILY_LEDGER,
+    entityIds: [family]
+  });
 }
 
 /** Sync Activity entity type for a family's confirm, keyed by Ramp sync type. */
