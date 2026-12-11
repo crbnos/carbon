@@ -65,7 +65,6 @@ import {
   resolvePurchaseLineTax
 } from "~/modules/purchasing/purchasing.service";
 import {
-  customerContactHasEmail,
   deleteRentalCreditMemoReleasingPeriods,
   deleteSalesInvoiceLineReleasingRentals,
   deleteSalesInvoiceReleasingRentals,
@@ -629,7 +628,9 @@ export const sendSalesInvoice = defineServiceFn({
     const companyId = ctx.company.id;
     const invoice = await ctx.asCaller.supabase
       .from("salesInvoice")
-      .select("id, status, postingDate, sentAt")
+      .select(
+        "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId"
+      )
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .maybeSingle();
@@ -651,13 +652,22 @@ export const sendSalesInvoice = defineServiceFn({
     }
 
     if (customerContact) {
-      if (
-        !(await customerContactHasEmail(
-          ctx.asSystem.supabase,
-          customerContact,
-          companyId
-        ))
-      ) {
+      const refusal = await service.invoiceContactRefusal(
+        ctx.asSystem.supabase,
+        {
+          companyId,
+          customerContactId: customerContact,
+          invoiceCustomerId:
+            invoice.data.invoiceCustomerId ?? invoice.data.customerId
+        }
+      );
+      if (refusal === "notTheCustomers") {
+        return ctx.error(
+          "rule",
+          "The contact is not one of the invoice customer's contacts"
+        );
+      }
+      if (refusal === "noEmail") {
         return ctx.error("rule", "The contact has no email address");
       }
       const warning = await service.queueSalesInvoiceEmail(
@@ -667,7 +677,8 @@ export const sendSalesInvoice = defineServiceFn({
           invoiceId,
           customerContactId: customerContact,
           cc: cc ?? [],
-          locale
+          locale,
+          senderUserId: ctx.auditUserId
         }
       );
       if (warning) return ctx.error("rule", warning);
@@ -675,11 +686,16 @@ export const sendSalesInvoice = defineServiceFn({
     }
 
     try {
+      // A person's failed Stripe send retries through Stripe; otherwise the
+      // recurring source's mode decides.
       await trigger("invoice-automate", {
         companyId,
         invoiceId,
         resend: true,
-        locale
+        locale,
+        ...(invoice.data.sendVia === "Stripe"
+          ? { mode: "Post and Send via Stripe" as const }
+          : {})
       });
     } catch (err) {
       return ctx.error("internal", "Failed to send invoice", err);
@@ -792,7 +808,7 @@ export const postSalesInvoice = defineServiceFn({
     // fails CLOSED: a party with no id is not checked at all.
     const invoiceCustomer = await client
       .from("salesInvoice")
-      .select("customerId")
+      .select("customerId, invoiceCustomerId")
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .maybeSingle();
@@ -850,19 +866,28 @@ export const postSalesInvoice = defineServiceFn({
       return check;
     }
 
-    if (
-      notification === "Email" &&
-      (!customerContact ||
-        !(await customerContactHasEmail(
-          serviceRole,
-          customerContact,
-          companyId
-        )))
-    ) {
-      return ctx.error(
-        "rule",
-        "Invoice not posted — the invoice contact has no email address"
-      );
+    if (notification === "Email") {
+      const refusal = customerContact
+        ? await service.invoiceContactRefusal(serviceRole, {
+            companyId,
+            customerContactId: customerContact,
+            invoiceCustomerId:
+              invoiceCustomer.data.invoiceCustomerId ??
+              invoiceCustomer.data.customerId
+          })
+        : "noEmail";
+      if (refusal === "notTheCustomers") {
+        return ctx.error(
+          "rule",
+          "Invoice not posted — the contact is not one of the invoice customer's contacts"
+        );
+      }
+      if (refusal === "noEmail") {
+        return ctx.error(
+          "rule",
+          "Invoice not posted — the invoice contact has no email address"
+        );
+      }
     }
 
     let stripeSend: StripeSendContext | null = null;

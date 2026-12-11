@@ -7114,6 +7114,31 @@ export async function preflightStripeSend(
 }
 
 /**
+ * Why an invoice cannot be emailed to a contact, or null: the contact must be
+ * one of the invoice customer's, with an email address.
+ */
+export async function invoiceContactRefusal(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    customerContactId: string;
+    invoiceCustomerId: string | null;
+  }
+): Promise<"notTheCustomers" | "noEmail" | null> {
+  const row = await getCustomerContact(
+    client,
+    args.customerContactId,
+    args.companyId
+  );
+  if (!row.data || row.data.customerId !== args.invoiceCustomerId) {
+    return "notTheCustomers";
+  }
+  return row.data.contact && isEmailableContact(row.data.contact)
+    ? null
+    : "noEmail";
+}
+
+/**
  * Hands a posted invoice's email to the `sales-invoice-email` job and stamps
  * `sendQueuedAt`, so the invoice reads "Sending…" until the mail server answers.
  * Returns a warning for the person, or null when queued.
@@ -7127,12 +7152,17 @@ export async function queueSalesInvoiceEmail(
     cc: string[];
     /** Formats the emailed PDF and email. */
     locale: string;
+    /** The person sending it: the reply address of last resort, and a copy. */
+    senderUserId: string;
   }
 ): Promise<string | null> {
-  const { companyId, invoiceId, customerContactId, cc, locale } = args;
+  const { companyId, invoiceId, customerContactId, cc, locale, senderUserId } =
+    args;
+  // The job ends only this queue: a later Send stamps a newer one.
+  const queuedAt = datetime.timestamp();
   const queued = await client
     .from("salesInvoice")
-    .update({ sendQueuedAt: datetime.timestamp(), sendError: null })
+    .update({ sendQueuedAt: queuedAt, sendError: null, sendVia: "Email" })
     .eq("id", invoiceId)
     .eq("companyId", companyId)
     .is("sentAt", null)
@@ -7153,7 +7183,9 @@ export async function queueSalesInvoiceEmail(
       invoiceId,
       customerContactId,
       cc,
-      locale
+      locale,
+      senderUserId,
+      queuedAt
     });
   } catch (err) {
     logger.error("Failed to start the sales invoice email", {
@@ -7166,7 +7198,8 @@ export async function queueSalesInvoiceEmail(
       .from("salesInvoice")
       .update({ sendQueuedAt: null, sendError: "Failed to send email" })
       .eq("id", invoiceId)
-      .eq("companyId", companyId);
+      .eq("companyId", companyId)
+      .eq("sendQueuedAt", queuedAt);
     if (released.error) {
       logger.error("Failed to record a failed sales invoice email", {
         companyId,
@@ -7226,7 +7259,7 @@ async function fileAndSendPostedSalesInvoice(
     if (!notification) return;
     const stamped = await serviceRole
       .from("salesInvoice")
-      .update({ sendError, sendQueuedAt: null })
+      .update({ sendError, sendQueuedAt: null, sendVia: notification })
       .eq("id", invoiceId)
       .eq("companyId", companyId);
     if (stamped.error) {
@@ -7240,7 +7273,12 @@ async function fileAndSendPostedSalesInvoice(
   const stampSent = async (sentTo: string) => {
     const stamped = await serviceRole
       .from("salesInvoice")
-      .update({ sentAt: datetime.timestamp(), sentTo, sendError: null })
+      .update({
+        sentAt: datetime.timestamp(),
+        sentTo,
+        sendError: null,
+        sendVia: notification
+      })
       .eq("id", invoiceId)
       .eq("companyId", companyId);
     if (stamped.error) {
@@ -7363,7 +7401,8 @@ async function fileAndSendPostedSalesInvoice(
       invoiceId,
       customerContactId: args.customerContact,
       cc: args.cc ?? [],
-      locale
+      locale,
+      senderUserId: userId
     });
   }
 

@@ -14,6 +14,7 @@ import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
 import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
@@ -161,10 +162,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
-  // Send goes out the way the invoice's recurring source sends: a Stripe
-  // source retries through Stripe, anything else opens the email dialog.
-  let sendsViaStripe = false;
-  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data)) {
+  // The send state is judged at the server's time, so the browser's clock
+  // cannot offer Send early or hide it late.
+  const asOf = datetime.timestamp();
+  // Send retries a person's failed Stripe send through Stripe, as it does for
+  // a recurring source that sends via Stripe; anything else opens the email
+  // dialog.
+  let sendsViaStripe = salesInvoice.data?.sendVia === "Stripe";
+  if (
+    !sendsViaStripe &&
+    salesInvoice.data &&
+    canSendSalesInvoice(salesInvoice.data, asOf)
+  ) {
     try {
       sendsViaStripe =
         (await resolveInvoiceAutomation(serviceRole, companyId, invoiceId)) ===
@@ -223,6 +232,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     orgHasCredits,
     stripeInvoiceUrl,
     sendsViaStripe,
+    asOf,
     // The tax a new line opens with (customer, ship-to, no item).
     resolvedTax: tax.data
       ? {

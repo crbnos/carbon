@@ -151,6 +151,8 @@ const SalesInvoiceHeader = () => {
       orgHasCredits: boolean;
       stripeInvoiceUrl: string | null;
       sendsViaStripe: boolean;
+      /** The server's time the page loaded at: the send state's clock. */
+      asOf: string;
     } & DocumentForceDeleteData
   >(path.to.salesInvoice(invoiceId));
 
@@ -170,7 +172,7 @@ const SalesInvoiceHeader = () => {
     salesInvoice.status === "Draft" ? salesInvoice.automationHoldReason : null;
   const sentTo = salesInvoice.sentTo ?? "";
   const sentDate = formatDate(salesInvoice.sentAt);
-  const sendState = salesInvoiceSendState(salesInvoice);
+  const sendState = salesInvoiceSendState(salesInvoice, routeData.asOf);
   // A Stripe source's Send retries through Stripe, with no dialog; anything
   // else is emailed to the contact the dialog picks.
   const sendsViaStripe = routeData.sendsViaStripe;
@@ -486,7 +488,7 @@ const SalesInvoiceHeader = () => {
                 </DropdownMenu>
               </RecordAction>
             )}
-            {canSendSalesInvoice(salesInvoice) &&
+            {canSendSalesInvoice(salesInvoice, routeData.asOf) &&
               (sendsViaStripe || canEmail) && (
                 <RecordAction slot="overflow">
                   <Button

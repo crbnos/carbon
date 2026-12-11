@@ -734,10 +734,14 @@ const email = (
   db = f.db,
   {
     recipient,
-    file
+    file,
+    senderUserId,
+    queuedAt
   }: {
     recipient?: { customerContactId: string; cc: string[] };
     file?: boolean;
+    senderUserId?: string;
+    queuedAt?: string;
   } = {}
 ) =>
   emailPostedInvoice({
@@ -746,7 +750,9 @@ const email = (
     companyId: t.company.companyId,
     invoiceId: invoiceId(f),
     recipient,
-    file
+    file,
+    senderUserId,
+    queuedAt
   });
 
 const receivables = (company: Company, address: string) =>
@@ -894,11 +900,13 @@ const queueSend = (company: Company) =>
     sendQueuedAt: "2026-12-10T08:00:00Z"
   });
 
-test("an email to a chosen contact and CC goes to both, files no PDF, and ends the send queue", async ({
+test("an email to a chosen contact and CC goes to both, files no other PDF, and ends the send queue", async ({
   companies,
   company: f
 }) => {
   await posted(f);
+  // The post filed the PDF.
+  await attach(companies, jobClient().client);
   await receivables(f, "ar@acme.com");
   await put(f, "contact", {
     id: `${f.prefix}-chosen`,
@@ -933,7 +941,65 @@ test("an email to a chosen contact and CC goes to both, files no PDF, and ends t
     sendError: null,
     sendQueuedAt: null
   });
-  expect(await documentsOf(f)).toHaveLength(0);
+  expect(await documentsOf(f)).toHaveLength(1);
+});
+
+test("a person's send of an invoice whose post filed no PDF files it", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await email(companies, jobClient(), f, f.db, { file: false });
+  expect(smtp.received).toHaveLength(1);
+  expect(await documentsOf(f)).toMatchObject([
+    { sourceDocument: "Sales Invoice", sourceDocumentId: invoiceId(f) }
+  ]);
+});
+
+// With no receivables mailbox and no recurring source, the reply goes to the
+// person who sent it, who also gets a copy, as a person's send always did.
+test("a person's send with no other reply address replies to them and copies them", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  const sender = `${f.prefix}-sender`;
+  await put(f, "user", { id: sender, email: "sender@seller.com" });
+
+  expect(
+    await email(companies, jobClient(), f, f.db, { senderUserId: sender })
+  ).toEqual({ emailed: true, sentTo: "ap@buyer.com" });
+  expect(header("Reply-To")).toBe("sender@seller.com");
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["ap@buyer.com", "sender@seller.com"]
+  ]);
+});
+
+test("a send's failure ends only its own queue, not a newer Send's", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await change(f, "contact", `${f.prefix}-contact`, { email: null });
+  await change(f, "salesInvoice", invoiceId(f), {
+    sendQueuedAt: "2026-12-10T09:00:00Z"
+  });
+
+  await email(companies, jobClient(), f, f.db, {
+    queuedAt: "2026-12-10T08:00:00Z"
+  });
+  expect(await invoiceOf(f)).toMatchObject({
+    sendError: null,
+    sendQueuedAt: expect.anything()
+  });
+
+  await email(companies, jobClient(), f, f.db, {
+    queuedAt: "2026-12-10T09:00:00Z"
+  });
+  expect(await invoiceOf(f)).toMatchObject({
+    sendError: INVOICE_SEND_NO_EMAIL,
+    sendQueuedAt: null
+  });
 });
 
 test("mail the server refuses ends the send queue and says it on the invoice", async ({

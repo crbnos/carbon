@@ -377,13 +377,17 @@ async function stampSendError(
   client: Client,
   companyId: string,
   invoiceId: string,
-  sendError: string
+  sendError: string,
+  /** The queue this send ends: a newer one, queued since, owns the invoice's state. */
+  queuedAt?: string
 ): Promise<EmailOutcome> {
-  const stamped = await client
+  let update = client
     .from("salesInvoice")
     .update({ sendError, sendQueuedAt: null })
     .eq("id", invoiceId)
     .eq("companyId", companyId);
+  if (queuedAt) update = update.eq("sendQueuedAt", queuedAt);
+  const stamped = await update;
   if (stamped.error) {
     logger.error("Failed to record an invoice send error", {
       companyId,
@@ -420,14 +424,56 @@ async function readInvoiceOwnerEmail(
   invoiceId: string
 ): Promise<string | null> {
   const ownerId = await readInvoiceOwnerId(client, companyId, invoiceId);
-  if (!ownerId) return null;
+  return ownerId ? readUserEmail(client, ownerId) : null;
+}
+
+async function readUserEmail(
+  client: Client,
+  userId: string
+): Promise<string | null> {
   const user = await client
     .from("user")
     .select("email")
-    .eq("id", ownerId)
+    .eq("id", userId)
     .maybeSingle();
   if (user.error) throw user.error;
   return user.data?.email || null;
+}
+
+/** The email of the person who sent the invoice. Best-effort, as the owner's. */
+async function getSenderEmail(
+  client: Client,
+  companyId: string,
+  invoiceId: string,
+  userId: string
+): Promise<string | null> {
+  try {
+    return await readUserEmail(client, userId);
+  } catch (error) {
+    logger.error("Failed to read the invoice sender", {
+      companyId,
+      invoiceId,
+      error
+    });
+    return null;
+  }
+}
+
+/** Whether the invoice has its PDF filed: a post that failed to file it has none. */
+async function hasFiledInvoicePdf(
+  client: Client,
+  companyId: string,
+  invoiceId: string
+): Promise<boolean> {
+  const filed = await client
+    .from("document")
+    .select("id")
+    .eq("companyId", companyId)
+    .eq("sourceDocument", "Sales Invoice")
+    .eq("sourceDocumentId", invoiceId)
+    .limit(1);
+  if (filed.error) throw new Error(filed.error.message);
+  return filed.data.length > 0;
 }
 
 /** The recurring source's owner as a user id — the contract's or agreement's
@@ -651,7 +697,8 @@ export async function attachPostedInvoicePdf(args: {
 /**
  * Emails a posted invoice to its invoice contact, or the contact a person
  * chose, with the PDF attached, From the company's name at the platform
- * address and Reply-To the receivables mailbox (else the agreement's owner).
+ * address and Reply-To the receivables mailbox (else the agreement's owner,
+ * else the person who sent it, who also gets a blind copy).
  * Stamps `sentAt`/`sentTo` on success and `sendError` on any failure, so a
  * failed send shows in Needs Review; either way it clears `sendQueuedAt`, so
  * the invoice stops reading "Sending…".
@@ -662,7 +709,10 @@ export async function attachPostedInvoicePdf(args: {
  * @param args.recipient - The contact and CC a person chose. The CC replaces
  *   the default CC and the receivables mailbox.
  * @param args.file - False when the invoice's post already filed its PDF:
- *   the PDF is rendered for the attachment only.
+ *   the PDF is rendered for the attachment only, unless none is filed.
+ * @param args.senderUserId - The person who posted or sent it.
+ * @param args.queuedAt - The `sendQueuedAt` this send ends; a failure leaves
+ *   a newer queue alone.
  * @param args.locale - The person's locale for the PDF and email; an
  *   unattended run has none and formats in en-US.
  */
@@ -676,6 +726,8 @@ export async function emailPostedInvoice(args: {
   /** False when the invoice's post already filed its PDF. Default true. */
   file?: boolean;
   locale?: string;
+  senderUserId?: string;
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   return waitForSalesInvoiceSendLock(args.db, args, () =>
     emailLockedInvoice(args)
@@ -690,9 +742,13 @@ async function emailLockedInvoice(args: {
   recipient?: { customerContactId: string; cc: string[] };
   file?: boolean;
   locale?: string;
+  senderUserId?: string;
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   const { client, companyId, invoiceId } = args;
   const locale = args.locale ?? "en-US";
+  const fail = (sendError: string) =>
+    stampSendError(client, companyId, invoiceId, sendError, args.queuedAt);
 
   const invoice = await client
     .from("salesInvoice")
@@ -717,37 +773,43 @@ async function emailLockedInvoice(args: {
         .maybeSingle()
     : null;
   const recipient = contact?.data?.contact;
-  if (!recipient?.email) {
-    return stampSendError(client, companyId, invoiceId, INVOICE_SEND_NO_EMAIL);
-  }
+  if (!recipient?.email) return fail(INVOICE_SEND_NO_EMAIL);
 
   try {
-    const [company, settings, customer, ownerEmail] = await Promise.all([
-      client
-        .from("company")
-        .select("name, companyGroupId")
-        .eq("id", companyId)
-        .single(),
-      client
-        .from("companySettings")
-        .select("accountsReceivableEmail, defaultCustomerCc")
-        .eq("id", companyId)
-        .single(),
-      client
-        .from("customer")
-        .select("defaultCc")
-        .eq("id", invoice.data.customerId)
-        .eq("companyId", companyId)
-        .maybeSingle(),
-      getInvoiceOwnerEmail(client, companyId, invoiceId)
-    ]);
+    const [company, settings, customer, ownerEmail, senderEmail, filed] =
+      await Promise.all([
+        client
+          .from("company")
+          .select("name, companyGroupId")
+          .eq("id", companyId)
+          .single(),
+        client
+          .from("companySettings")
+          .select("accountsReceivableEmail, defaultCustomerCc")
+          .eq("id", companyId)
+          .single(),
+        client
+          .from("customer")
+          .select("defaultCc")
+          .eq("id", invoice.data.customerId)
+          .eq("companyId", companyId)
+          .maybeSingle(),
+        getInvoiceOwnerEmail(client, companyId, invoiceId),
+        args.senderUserId
+          ? getSenderEmail(client, companyId, invoiceId, args.senderUserId)
+          : null,
+        args.file === false
+          ? hasFiledInvoicePdf(client, companyId, invoiceId)
+          : true
+      ]);
     if (company.error) throw new Error(company.error.message);
     if (!company.data.companyGroupId) {
       throw new Error("The company has no company group");
     }
 
+    // Filed by the post, unless its filing failed: then this send files it.
     const { document, pdf } =
-      args.file === false
+      args.file === false && filed
         ? await renderInvoicePdf({
             client,
             companyId,
@@ -765,7 +827,7 @@ async function emailLockedInvoice(args: {
           });
 
     const receivablesEmail = settings.data?.accountsReceivableEmail || null;
-    const replyTo = receivablesEmail ?? ownerEmail ?? undefined;
+    const replyTo = receivablesEmail ?? ownerEmail ?? senderEmail ?? undefined;
     const cc = invoiceEmailCc({
       to: recipient.email,
       customerDefaultCc: customer.data?.defaultCc ?? null,
@@ -796,6 +858,14 @@ async function emailLockedInvoice(args: {
       document: true,
       to: recipient.email,
       cc: cc.length > 0 ? cc : undefined,
+      // The sender's own copy, as a person's send always gave them.
+      bcc:
+        senderEmail &&
+        ![recipient.email, ...cc].some(
+          (email) => email.toLowerCase() === senderEmail.toLowerCase()
+        )
+          ? senderEmail
+          : undefined,
       replyTo,
       subject: `Invoice ${document.invoiceReadableId} from ${company.data.name}`,
       html,
@@ -807,18 +877,9 @@ async function emailLockedInvoice(args: {
       data: null,
       error: error instanceof Error ? error : new Error(String(error))
     }));
-    if (sent.error) {
-      return stampSendError(client, companyId, invoiceId, sent.error.message);
-    }
+    if (sent.error) return fail(sent.error.message);
     // No transport: nothing left the building, so it is not "sent".
-    if (!sent.data) {
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        INVOICE_SEND_NOT_CONFIGURED
-      );
-    }
+    if (!sent.data) return fail(INVOICE_SEND_NOT_CONFIGURED);
 
     const sentTo = [recipient.email, ...cc].join(", ");
     const stamped = await client
@@ -840,12 +901,7 @@ async function emailLockedInvoice(args: {
         invoiceId,
         error: stamped.error
       });
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        invoiceSentStampFailed(sentTo, stamped.error.message)
-      );
+      return fail(invoiceSentStampFailed(sentTo, stamped.error.message));
     }
     return { emailed: true, sentTo };
   } catch (error) {
@@ -854,12 +910,7 @@ async function emailLockedInvoice(args: {
       invoiceId,
       error
     });
-    return stampSendError(
-      client,
-      companyId,
-      invoiceId,
-      error instanceof Error ? error.message : String(error)
-    );
+    return fail(error instanceof Error ? error.message : String(error));
   }
 }
 

@@ -73807,6 +73807,7 @@ export type Database = {
           postingDate: string | null;
           sendError: string | null;
           sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
@@ -73849,6 +73850,7 @@ export type Database = {
           postingDate?: string | null;
           sendError?: string | null;
           sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -73890,6 +73892,7 @@ export type Database = {
           postingDate?: string | null;
           sendError?: string | null;
           sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -108383,6 +108386,7 @@ export type Database = {
           postingDate: string | null;
           sendError: string | null;
           sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
@@ -116712,6 +116716,7 @@ export type Database = {
           postingDate: string | null;
           sendError: string | null;
           sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;

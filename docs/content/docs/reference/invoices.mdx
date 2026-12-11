@@ -97,18 +97,18 @@ A posted sales invoice goes to the customer when you post it with **"Send Via"**
 | **"Sent via Stripe"** | Stripe emailed it with a payment link. |
 | **"Not sent"** | The send failed, or nothing finished it within 15 minutes. Point at the badge for the reason, for example "The invoice contact has no email". |
 
-**"Emailed"** means the email left Carbon, not that the customer read it. A queued email that fails every retry, or that nothing finishes within 15 minutes, reads **"Not sent"**, never **"Sending…"** for good. Sending it again then emails the customer once: a late first send that finds the invoice already emailed sends nothing.
+**"Emailed"** means the email left Carbon, not that the customer read it. A queued email that fails every retry, or that nothing finishes within 15 minutes, reads **"Not sent"**, never **"Sending…"** for good, and the **Sales Invoices** list counts it under **Needs Review**. Sending it again then emails the customer once: a late first send that finds the invoice already emailed sends nothing.
 
 ### The Send dialog
 
-**"Send"**, in the header menu of a posted invoice, emails it to a contact you choose. It shows while the invoice is not emailed and not sending, so an invoice that reads **"Not sent"** can be sent again. It needs the Email integration and permission to edit sales invoices. On an invoice whose contract or rental agreement sends **via Stripe**, **"Send"** opens no dialog: it sends through Stripe again, and needs no Email integration.
+**"Send"**, in the header menu of a posted invoice, emails it to a contact you choose. It shows while the invoice is not emailed and not sending, so an invoice that reads **"Not sent"** can be sent again. It needs the Email integration and permission to edit sales invoices. On an invoice whose contract or rental agreement sends **via Stripe**, or whose own post sent it **via Stripe** and failed, **"Send"** opens no dialog: it sends through Stripe again, and needs no Email integration.
 
 <Steps>
 <Step>
 Choose **"Send"**. The **"Send invoice"** dialog opens with the invoice's contact and the customer's default CC (else the company's).
 </Step>
 <Step>
-Pick the **"Customer Contact"**. A contact with no email shows "This contact has no email address." and **"Send"** stays off.
+Pick the **"Customer Contact"**, one of the bill-to customer's contacts. A contact with no email shows "This contact has no email address." and **"Send"** stays off.
 </Step>
 <Step>
 Change the **"CC"** list, then choose **"Send"**. The CC you choose replaces the default CC and the receivables email.
@@ -119,7 +119,7 @@ Change the **"CC"** list, then choose **"Send"**. The CC you choose replaces the
 
 The email is a short card: the invoice number, a line saying the invoice is attached, and the invoice's **Invoice**, **Invoice Date**, **Due Date**, **Payment Terms**, **Subtotal**, **Tax** and **Total**. **Discount**, **Add-ons** and **Shipping** rows show only when the PDF prints them.
 
-Each value is the one the PDF prints, after the invoice's document edits, and the PDF is attached. Both are formatted in the language of the person who posted or sent the invoice; an invoice sent by its contract or rental agreement on its own uses English (US). The email comes from the company's name. Replies go to the receivables email; without one, to the salesperson (or creator) of the contract or rental agreement that drafted the invoice.
+Each value is the one the PDF prints, after the invoice's document edits, and the PDF is attached. Both are formatted in the language of the person who posted or sent the invoice; an invoice sent by its contract or rental agreement on its own uses English (US). The email comes from the company's name. Replies go to the receivables email; without one, to the salesperson (or creator) of the contract or rental agreement that drafted the invoice; without either, to the person who posted or sent it. That person also gets a blind copy.
 
 <Screenshot label="Sales invoice header of a posted invoice showing the Emailed badge, with the Send invoice dialog open on another invoice" />
 

@@ -1212,6 +1212,10 @@ export type Events = {
       cc: string[];
       /** The person's locale: the PDF and email are formatted in it. */
       locale: string;
+      /** The person sending it: the reply address of last resort, and a copy. */
+      senderUserId: string;
+      /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
+      queuedAt: string;
     };
   };
 };

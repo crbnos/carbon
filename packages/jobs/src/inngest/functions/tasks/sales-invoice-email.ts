@@ -18,14 +18,17 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
     retries: 2,
     concurrency: { key: "event.data.invoiceId", limit: 1 },
     onFailure: async ({ event, logger }) => {
-      const { companyId, invoiceId } = event.data.event.data;
-      // Every retry failed before a stamp: say so, or it reads "Sending…" forever.
-      const { error } = await getCarbonServiceRole()
+      const { companyId, invoiceId, queuedAt } = event.data.event.data;
+      // Every retry failed before a stamp: say so, or it reads "Sending…"
+      // forever. Only for this send's queue: a later Send owns a newer one.
+      let update = getCarbonServiceRole()
         .from("salesInvoice")
         .update({ sendError: "Failed to send email", sendQueuedAt: null })
         .eq("id", invoiceId)
         .eq("companyId", companyId)
         .is("sentAt", null);
+      if (queuedAt) update = update.eq("sendQueuedAt", queuedAt);
+      const { error } = await update;
       if (error) {
         logger.error("Failed to record a failed invoice email", {
           companyId,
@@ -37,7 +40,15 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
   },
   { event: "carbon/sales-invoice.email" },
   async ({ event, step }) => {
-    const { companyId, invoiceId, customerContactId, cc, locale } = event.data;
+    const {
+      companyId,
+      invoiceId,
+      customerContactId,
+      cc,
+      locale,
+      senderUserId,
+      queuedAt
+    } = event.data;
     const emailed = await step.run("email", () =>
       emailPostedInvoice({
         client: getCarbonServiceRole(),
@@ -46,7 +57,9 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
         invoiceId,
         recipient: { customerContactId, cc },
         file: false,
-        locale
+        locale,
+        senderUserId,
+        queuedAt
       })
     );
     return { emailed };

@@ -669,8 +669,8 @@ export function salesInvoiceSendState(
   }
   // A queued send clears the last error, so an error beside a queue is older.
   // A queue nothing ended in time (the job never ran, or its failure write
-  // failed) is a failed send. Only this reading knows it: the view's
-  // needsReview does not count a stuck send until something writes sendError.
+  // failed) is a failed send. The salesInvoices view's needsReview counts it
+  // too, with the same 15 minutes.
   if (invoice.sendQueuedAt) {
     const deadline = parseAbsolute(invoice.sendQueuedAt, "UTC").add({
       minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES

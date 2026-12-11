@@ -22,6 +22,7 @@ import {
 import { createReimbursement } from "@tests/helpers/reimbursement";
 import { getTestServiceRoleClient, localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
   payReimbursement,
@@ -363,7 +364,9 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
       invoiceId,
       customerContactId: customerContact,
       cc: ["cc@buyer.com"],
-      locale: "de-DE"
+      locale: "de-DE",
+      senderUserId: USER,
+      queuedAt: expect.any(String)
     }
   ]);
 });
@@ -422,7 +425,9 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
       invoiceId,
       customerContactId: customerContact,
       cc: ["cc@buyer.com"],
-      locale: "fr-FR"
+      locale: "fr-FR",
+      senderUserId: USER,
+      queuedAt: expect.any(String)
     }
   ]);
 });
@@ -492,6 +497,151 @@ test("a send with no contact retries through invoice automation, in the person's
     sentAt: null,
     sendQueuedAt: null
   });
+});
+
+// A person's own Post with Send Via Stripe that failed has no recurring
+// source to say so: the invoice remembers how it was sent.
+test("a send with no contact after a person's failed Stripe send retries through Stripe", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+  await seed(company, (trx) =>
+    trx
+      .updateTable("salesInvoice")
+      .set({ sendVia: "Stripe", sendError: "No Stripe customer is linked" })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId
+  });
+
+  expect(sent.error).toBeNull();
+  expect(
+    receivedEvents({ invoiceId, companyId: company.companyId })
+      .filter((event) => event.name === "carbon/invoice.automate")
+      .map(({ data }) => data)
+  ).toEqual([
+    {
+      companyId: company.companyId,
+      invoiceId,
+      resend: true,
+      locale: "en-US",
+      mode: "Post and Send via Stripe"
+    }
+  ]);
+});
+
+/** A contact of a customer other than the invoice's, with an email. */
+async function otherCustomersContact(company: Company) {
+  const customerContactId = `${company.prefix}-contact-other`;
+  await seed(company, async (trx) => {
+    const customer = await trx
+      .insertInto("customer")
+      .values({
+        name: `${company.prefix} Other Buyer`,
+        readableId: `${company.prefix}-OTHER`,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const contact = await trx
+      .insertInto("contact")
+      .values({
+        email: "other@elsewhere.com",
+        firstName: "Otto",
+        lastName: "Other",
+        isCustomer: true,
+        companyId: company.companyId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("customerContact")
+      .values({
+        id: customerContactId,
+        customerId: customer.id,
+        contactId: contact.id,
+        companyId: company.companyId
+      })
+      .execute();
+  });
+  return customerContactId;
+}
+
+test("an invoice is neither posted nor sent to another customer's contact", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const otherContact = await otherCustomersContact(company);
+
+  const refusedPost = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "Email",
+    customerContact: otherContact
+  });
+  expect(refusedPost.error?.category).toBe("rule");
+  expect((await salesInvoiceRow(company, invoiceId)).status).toBe("Draft");
+
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+  const refusedSend = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    customerContact: otherContact
+  });
+  expect(refusedSend.error?.category).toBe("rule");
+  expect(emailEvents(company, invoiceId)).toEqual([]);
+});
+
+// The invoice page and the list read a send nothing ended within 15 minutes
+// as failed: the Needs Review filter counts it too.
+test("a send queued more than 15 minutes ago needs review; a newer one does not", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+  const queuedAgo = (minutes: number) =>
+    seed(company, (trx) =>
+      trx
+        .updateTable("salesInvoice")
+        .set({
+          sendQueuedAt: sql<string>`now() - make_interval(mins => ${minutes})`
+        })
+        .where("id", "=", invoiceId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    );
+  const needsReview = async () =>
+    (
+      await company.db
+        .selectFrom("salesInvoices")
+        .select("needsReview")
+        .where("id", "=", invoiceId)
+        .executeTakeFirstOrThrow()
+    ).needsReview;
+
+  await queuedAgo(14);
+  expect(await needsReview()).toBe(false);
+  await queuedAgo(16);
+  expect(await needsReview()).toBe(true);
 });
 
 test("a purchase invoice whose post fails goes back to Draft with the posting's refusal", async ({

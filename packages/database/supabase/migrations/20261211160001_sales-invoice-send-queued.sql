@@ -1,17 +1,22 @@
 -- When a person or a run starts an invoice email, the invoice shows "Sending…"
 -- until the mail server accepts or refuses it. The invoice email job clears
 -- sendQueuedAt when the send ends, either way (sentAt or sendError).
+-- sendVia is how a person last sent the invoice (Post's Send Via, or Send), so
+-- Send retries a failed Stripe send through Stripe.
 SET lock_timeout = '5s';
 
 ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendQueuedAt" TIMESTAMPTZ;
+ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendVia" TEXT
+  CHECK ("sendVia" IN ('Email', 'Stripe'));
 
 RESET lock_timeout;
 
 -- Forked from 20261202123103_invoice-overdue-on-the-company-day.sql, the newest
--- definition of "salesInvoices". The one change: the last column,
--- "sendQueuedAt". CREATE OR REPLACE, not DROP: a column added at the end keeps
--- the row type that searchSalesInvoices (20261102105641_deep-list-search.sql)
--- returns.
+-- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt"
+-- and "sendVia", and "needsReview" also counts a send nothing finished within
+-- 15 minutes (SALES_INVOICE_SEND_TIMEOUT_MINUTES in invoicing.utils.ts).
+-- CREATE OR REPLACE, not DROP: columns added at the end keep the row type that
+-- searchSalesInvoices (20261102105641_deep-list-search.sql) returns.
 CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   WITH settled AS (
     SELECT s."targetSalesInvoiceId", s."companyId",
@@ -99,10 +104,13 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   , (
       (si."status" = 'Draft' AND si."automationHoldReason" IS NOT NULL)
       OR (si."status" NOT IN ('Draft', 'Pending', 'Voided') AND si."sendError" IS NOT NULL AND si."sentAt" IS NULL)
+      OR (si."status" NOT IN ('Draft', 'Pending', 'Voided') AND si."sentAt" IS NULL
+        AND si."sendQueuedAt" < now() - interval '15 minutes')
     ) AS "needsReview"
   , c."name" AS "customerName"
   , ic."name" AS "invoiceCustomerName"
   , si."sendQueuedAt"
+  , si."sendVia"
   FROM "salesInvoice" si
   LEFT JOIN (
     SELECT
