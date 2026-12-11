@@ -1035,6 +1035,8 @@ function IssueMaterialBody({
     );
   }, []);
 
+  const attemptIdRef = useRef<{ key: string; id: string } | null>(null);
+
   // Submit handlers
   const handleSubmitSerial = useCallback(() => {
     if (issueBlocked || lotsLoading) return;
@@ -1063,6 +1065,29 @@ function IssueMaterialBody({
     setSerialErrors(newErrors);
 
     if (!hasErrors) {
+      const serialById = new Map(
+        (serialNumbers?.data ?? []).map((lot) => [lot.id, lot.readableId])
+      );
+      const children = issueSerialNumbers.map((sn) => {
+        const expectedSerial = serialById.get(sn.id);
+        return {
+          trackedEntityId: sn.id,
+          quantity: 1,
+          ...(typeof expectedSerial === "string" ? { expectedSerial } : {})
+        };
+      });
+      const attemptKey = JSON.stringify({
+        materialId: material?.id ?? null,
+        parentId,
+        children
+      });
+      if (attemptIdRef.current?.key !== attemptKey) {
+        const nextId =
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        attemptIdRef.current = { key: attemptKey, id: nextId };
+      }
       const overrideFields =
         hasExpiredSelection && expiryOverrideReason.trim().length > 0
           ? {
@@ -1082,10 +1107,8 @@ function IssueMaterialBody({
             materialId: material.id,
             jobOperationId: operationId,
             parentTrackedEntityId: parentId,
-            children: issueSerialNumbers.map((sn) => ({
-              trackedEntityId: sn.id,
-              quantity: 1
-            })),
+            attemptId: attemptIdRef.current.id,
+            children,
             ...contextFields,
             ...overrideFields,
             ...(overIssueRefusal ? { allowOverIssue: true } : {})
@@ -1094,10 +1117,7 @@ function IssueMaterialBody({
             jobOperationId: operationId,
             itemId: selectedItemId,
             parentTrackedEntityId: parentId,
-            children: issueSerialNumbers.map((sn) => ({
-              trackedEntityId: sn.id,
-              quantity: 1
-            })),
+            children,
             ...contextFields,
             ...overrideFields
           };
@@ -1112,6 +1132,7 @@ function IssueMaterialBody({
     issueBlocked,
     lotsLoading,
     issueSerialNumbers,
+    serialNumbers?.data,
     validateSerialNumber,
     parentId,
     material?.id,
@@ -1235,9 +1256,15 @@ function IssueMaterialBody({
       return;
     }
 
+    const matchedPairingId =
+      selectedTrackedInputs.length === 1
+        ? (trackedInputs.find((input) => input.id === selectedTrackedInputs[0])
+            ?.pairingId ?? undefined)
+        : undefined;
     const payload = {
       materialId: material.id,
       parentTrackedEntityId: parentId,
+      ...(matchedPairingId ? { pairingId: matchedPairingId } : {}),
       children: selectedTrackedInputs.map((id) => ({
         trackedEntityId: id,
         quantity: 1
@@ -1249,7 +1276,13 @@ function IssueMaterialBody({
       action: path.to.unconsume,
       encType: "application/json"
     });
-  }, [selectedTrackedInputs, material?.id, parentId, unconsumeFetcher]);
+  }, [
+    selectedTrackedInputs,
+    trackedInputs,
+    material?.id,
+    parentId,
+    unconsumeFetcher
+  ]);
 
   const handleUnconsumeBatch = useCallback(() => {
     const selectedBatches = unconsumedBatches.filter((batch) => batch.id);
@@ -2345,6 +2378,10 @@ function IssueMaterialBody({
           readableId={scrapEntityTarget.readableId}
           parentId={parentId}
           operationId={operationId}
+          pairingId={
+            trackedInputs.find((input) => input.id === scrapEntityTarget.id)
+              ?.pairingId ?? null
+          }
           isMakeToOrder={material?.methodType === "Make to Order"}
           onClose={() => setIsScrapEntityOpen(false)}
         />

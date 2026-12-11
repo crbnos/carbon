@@ -257,7 +257,9 @@ export async function completeOperationQuantity(
       });
     }
 
-    if (willBeFinished) {
+    // The committed result decides: a unit received in the ERP without a
+    // log can close the operation before this count reaches its target.
+    if (willBeFinished || response.data?.operationDone === true) {
       const finishOperation = await finishJobOperation(serviceRole, {
         jobOperationId: jobOperation.data.id,
         userId,
@@ -530,6 +532,7 @@ export async function scrapOperationQuantity(
 
   const {
     trackedEntityId,
+    pairingId,
     jobOperationId,
     quantity,
     scrapReasonId,
@@ -577,7 +580,8 @@ export async function scrapOperationQuantity(
       setupProductionEventId,
       laborProductionEventId,
       machineProductionEventId,
-      trackedEntityId: work.kind === "unit" ? work.unitId : undefined
+      trackedEntityId: work.kind === "unit" ? work.unitId : undefined,
+      ...(pairingId ? { pairingId } : {})
     }
   );
 

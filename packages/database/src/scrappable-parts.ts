@@ -39,6 +39,8 @@ export type ScrappableEntity = {
   parentEntityId: string | null;
   /** The kit serial it sits in, for a part inside a kit. */
   kitReadableId: string | null;
+  /** Active serial-source pairing id when this entity carries the output serial. */
+  pairingId?: string | null;
 };
 
 export type ScrappableMaterial = {
@@ -324,6 +326,20 @@ async function consumedEntities(
       "ao.trackedEntityId as parentEntityId"
     ])
     .execute();
+  const sourceIds = rows.map((row) => row.id);
+  const activePairings =
+    sourceIds.length > 0
+      ? await db
+          .selectFrom("jobUnitPairing")
+          .select(["id", "sourceId"])
+          .where("companyId", "=", args.companyId)
+          .where("sourceId", "in", sourceIds)
+          .where("releasedAt", "is", null)
+          .execute()
+      : [];
+  const pairingBySource = new Map(
+    activePairings.map((p) => [p.sourceId, p.id])
+  );
   return rows
     .map((row) => ({
       trackedEntityId: row.id,
@@ -336,6 +352,7 @@ async function consumedEntities(
       quantity: Number(row.quantity),
       parentEntityId: row.parentEntityId ?? null,
       kitReadableId: null,
+      pairingId: pairingBySource.get(row.id) ?? null,
       materialId: row.materialId ?? ""
     }))
     .sort(

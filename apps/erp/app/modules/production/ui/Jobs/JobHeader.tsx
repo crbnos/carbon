@@ -11,6 +11,7 @@ import {
   AlertTitle,
   Badge,
   Button,
+  Checkbox,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuIcon,
@@ -1574,13 +1575,42 @@ function JobCompleteModal({
   const [priorReceivedQuantity, setPriorReceivedQuantity] = useState<number>(
     job?.quantityReceivedToInventory ?? 0
   );
-  const previewUnits = receivableSerials?.slice(
-    0,
-    Math.max(quantityComplete - priorReceivedQuantity, 0)
-  );
   const tracking = receiptSnapshot?.tracking;
+  // A pack-out job's pieces are each a different customer serial, so the
+  // clerk picks which ones this receipt takes; every piece starts picked.
+  const choosesPairedSerials =
+    Boolean(tracking?.isPairedJob) && receivableSerials !== null;
+  const [unpickedSerialIds, setUnpickedSerialIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const previewUnits = choosesPairedSerials
+    ? receivableSerials?.filter((unit) => !unpickedSerialIds.has(unit.id))
+    : receivableSerials?.slice(
+        0,
+        Math.max(quantityComplete - priorReceivedQuantity, 0)
+      );
+  const togglePairedSerial = (unitId: string, picked: boolean) => {
+    const next = new Set(unpickedSerialIds);
+    if (picked) next.delete(unitId);
+    else next.add(unitId);
+    setUnpickedSerialIds(next);
+    setQuantityComplete(
+      priorReceivedQuantity +
+        (receivableSerials ?? []).filter((unit) => !next.has(unit.id)).length
+    );
+  };
   const receivesOutput = receiptHasTrackedOutput(tracking);
-  const confirmation = getReceiptConfirmation(receiptSnapshot, previewUnits);
+  const [selectedStorageUnitId, setSelectedStorageUnitId] = useState<
+    string | undefined
+  >(undefined);
+  const confirmation = getReceiptConfirmation(receiptSnapshot, previewUnits, {
+    locationId: tracking?.locationId ?? undefined,
+    storageUnitId:
+      selectedStorageUnitId ??
+      tracking?.storageUnitId ??
+      defaultStorageUnitId ??
+      undefined
+  });
   const minimumQuantityComplete =
     tracking?.itemTrackingType !== "Non-Inventory" ? priorReceivedQuantity : 0;
 
@@ -1634,9 +1664,14 @@ function JobCompleteModal({
     setPriorReceivedQuantity(currentReceivedQuantity);
 
     flushSync(() => {
+      const initialBin =
+        tracking?.storageUnitId ??
+        pickMethod?.data?.defaultStorageUnitId ??
+        undefined;
       setDefaultStorageUnitId(
         pickMethod?.data?.defaultStorageUnitId ?? undefined
       );
+      setSelectedStorageUnitId(initialBin);
     });
 
     setLoading(false);
@@ -1723,6 +1758,24 @@ function JobCompleteModal({
                     value={JSON.stringify(confirmation.expectedUnitIds)}
                   />
                 )}
+                {confirmation.expectedPairings && (
+                  <Hidden
+                    name="expectedPairings"
+                    value={JSON.stringify(confirmation.expectedPairings)}
+                  />
+                )}
+                {confirmation.expectedLocationId && (
+                  <Hidden
+                    name="expectedLocationId"
+                    value={confirmation.expectedLocationId}
+                  />
+                )}
+                {confirmation.expectedStorageUnitId && (
+                  <Hidden
+                    name="expectedStorageUnitId"
+                    value={confirmation.expectedStorageUnitId}
+                  />
+                )}
               </>
             )}
             <Hidden name="salesOrderId" />
@@ -1773,6 +1826,9 @@ function JobCompleteModal({
                         name="storageUnitId"
                         locationId={tracking?.locationId ?? undefined}
                         label={t`Storage Unit`}
+                        onChange={(option) =>
+                          setSelectedStorageUnitId(option?.id ?? undefined)
+                        }
                       />
                     </>
                   )
@@ -1782,7 +1838,7 @@ function JobCompleteModal({
                   label={t`Quantity Completed`}
                   value={quantityComplete}
                   onChange={(value) => setQuantityComplete(value)}
-                  isDisabled={hasTrackedQuantity}
+                  isDisabled={hasTrackedQuantity || choosesPairedSerials}
                   minValue={minimumQuantityComplete}
                   maxValue={
                     receivableUnitCount !== null
@@ -1839,8 +1895,35 @@ function JobCompleteModal({
                   </Alert>
                 )}
 
+                {receivesOutput && choosesPairedSerials && (
+                  <VStack spacing={2} className="w-full">
+                    <span className="text-xs text-muted-foreground">
+                      <Trans>Serial numbers to receive</Trans>
+                    </span>
+                    {receivableSerials?.map((unit) => {
+                      const serial = unit.readableId ?? unit.id;
+                      return (
+                        <label
+                          key={unit.id}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <Checkbox
+                            isChecked={!unpickedSerialIds.has(unit.id)}
+                            onCheckedChange={(checked) =>
+                              togglePairedSerial(unit.id, checked === true)
+                            }
+                            aria-label={t`Receive ${serial}`}
+                          />
+                          {serial}
+                        </label>
+                      );
+                    })}
+                  </VStack>
+                )}
+
                 {receivesOutput &&
                   receivableSerials &&
+                  !choosesPairedSerials &&
                   quantityComplete > priorReceivedQuantity &&
                   !hasFractionalSerialQuantity && (
                     <VStack spacing={1} className="w-full">

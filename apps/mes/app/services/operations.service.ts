@@ -630,10 +630,26 @@ export async function finishJobOperation(
 
     // The status='Done' write fires the sync_finish_job_operation trigger, which
     // completes the job to inventory (job.status → 'Completed') when this was the
-    // last operation. Return any picked-but-unconsumed stock staged at lineside
-    // back to its warehouse source — the SQL trigger can't run app code,
-    // so we orchestrate it here.
-    await returnPickedRemainders(client, args);
+    // last operation. A partial or zero-good Finish on a paired job keeps the
+    // operation open on the floor — only run the remainder sweep if the
+    // operation actually closed to Done.
+    const opAfterFinish = await client
+      .from("jobOperation")
+      .select("status")
+      .eq("id", args.jobOperationId)
+      .eq("companyId", args.companyId)
+      .maybeSingle();
+    if (opAfterFinish.error) {
+      // The Finish committed. Returning picked material from an operation
+      // that may still be open would take what it needs, so skip the sweep.
+      log.error("finishJobOperation: reading the finished operation failed", {
+        companyId: args.companyId,
+        jobOperationId: args.jobOperationId,
+        error: opAfterFinish.error
+      });
+    } else if (opAfterFinish.data?.status === "Done") {
+      await returnPickedRemainders(client, args);
+    }
     const jobId = result.data[0]?.jobId;
 
     if (jobId) {
@@ -2504,14 +2520,23 @@ export async function getTrackedInputs(
   trackedEntityId?: string
 ) {
   if (!trackedEntityId) return { data: [] };
-  const [inputs, outputs] = await Promise.all([
+  const [inputs, outputs, pairings] = await Promise.all([
     client.rpc("get_direct_descendants_of_tracked_entity_strict", {
       p_tracked_entity_id: trackedEntityId
     }),
     client.rpc("get_direct_ancestors_of_tracked_entity_strict", {
       p_tracked_entity_id: trackedEntityId
-    })
+    }),
+    client
+      .from("jobUnitPairing")
+      .select("id, sourceId")
+      .eq("outputId", trackedEntityId)
+      .is("releasedAt", null)
   ]);
+
+  const pairingBySource = new Map(
+    (pairings.data ?? []).map((row) => [row.sourceId, row.id])
+  );
 
   // A scrapped descendant is no longer a live consumed input — the scrap flow
   // relieved its WIP and reopened the material requirement — so it must not
@@ -2521,7 +2546,13 @@ export async function getTrackedInputs(
   // outputs as often as in inputs) is no longer inside the unit either.
   return {
     data: inputs.data
-      ? netTrackedInputs(inputs.data, outputs.error ? [] : (outputs.data ?? []))
+      ? netTrackedInputs(
+          inputs.data,
+          outputs.error ? [] : (outputs.data ?? [])
+        ).map((input) => ({
+          ...input,
+          pairingId: pairingBySource.get(input.id) ?? null
+        }))
       : inputs.data,
     error: inputs.error
   };
@@ -3074,6 +3105,7 @@ export async function insertReworkQuantity(
   const {
     trackedEntityId: _trackedEntityId,
     trackingType: _trackingType,
+    pairingId: _pairingId,
     ...insert
   } = data;
 
@@ -3088,11 +3120,20 @@ export async function insertReworkQuantity(
     .select("*");
 }
 
-// The tracked entity is recorded by the issue path, not on productionQuantity.
+// The tracked entity and pairing are recorded by the issue path, not on productionQuantity.
 function withoutTracking<
-  T extends { trackedEntityId?: unknown; trackingType?: unknown }
->(data: T): Omit<T, "trackedEntityId" | "trackingType"> {
-  const { trackedEntityId: _entity, trackingType: _tracking, ...rest } = data;
+  T extends {
+    trackedEntityId?: unknown;
+    trackingType?: unknown;
+    pairingId?: unknown;
+  }
+>(data: T): Omit<T, "trackedEntityId" | "trackingType" | "pairingId"> {
+  const {
+    trackedEntityId: _entity,
+    trackingType: _tracking,
+    pairingId: _pairing,
+    ...rest
+  } = data;
   return rest;
 }
 

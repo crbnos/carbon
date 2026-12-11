@@ -65,6 +65,7 @@ export function QuantityModal({
   setupProductionEvent,
   trackedEntityId: selectedId,
   trackedEntityReadableId: selectedSerial,
+  pairingId: selectedPairingId,
   type,
   returnFocusRef,
   open = true,
@@ -88,6 +89,7 @@ export function QuantityModal({
   // Serial parents: the selected unit's serial number, shown in the scrap
   // confirmation and the completion title so the operator knows which unit it is.
   trackedEntityReadableId?: string;
+  pairingId?: string | null;
   type: "scrap" | "rework" | "complete" | "finish";
   // Where focus goes on close when the control that opened the modal is gone
   // (an item in a sheet that closed as the modal opened).
@@ -114,10 +116,13 @@ export function QuantityModal({
   });
   // Each opening mounts a new confirmation. Realtime can change the page's
   // selected unit while this one is open, so bind its label and form together.
-  const [{ trackedEntityId, trackedEntityReadableId }] = useState(() => ({
-    trackedEntityId: selectedId,
-    trackedEntityReadableId: selectedSerial
-  }));
+  const [{ trackedEntityId, trackedEntityReadableId, pairingId }] = useState(
+    () => ({
+      trackedEntityId: selectedId,
+      trackedEntityReadableId: selectedSerial,
+      pairingId: selectedPairingId ?? undefined
+    })
+  );
   const [quantity, setQuantity] = useState(parentIsSerial ? 1 : 0);
   const [confirmedUnissued, setConfirmedUnissued] = useState(false);
   const submitted = useRef(false);
@@ -222,6 +227,7 @@ export function QuantityModal({
             // @ts-expect-error
             trackedEntityId:
               parentIsSerial || parentIsBatch ? trackedEntityId : undefined,
+            pairingId: parentIsSerial ? pairingId : undefined,
             jobOperationId: operation.id,
             quantity: type === "finish" ? undefined : 0,
             setupProductionEventId: setupProductionEvent?.id,
@@ -243,6 +249,7 @@ export function QuantityModal({
           </ModalHeader>
           <ModalBody>
             <Hidden name="trackedEntityId" />
+            <Hidden name="pairingId" />
             <Hidden
               name="trackingType"
               value={

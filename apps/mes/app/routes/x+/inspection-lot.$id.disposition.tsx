@@ -27,6 +27,7 @@ import {
   checkStrictBackflush,
   createInspectionRejectionIssue,
   getInspectionOutcomeState,
+  inspectionPairingsMatch,
   postBulkCompletion,
   postSerialCompletions
 } from "#/services/quality.server";
@@ -190,15 +191,38 @@ export async function action({ request, params }: ActionFunctionArgs) {
         }
       );
       acceptedUnitIds = accepted.map((unit) => unit.trackedEntityId);
-      completionCandidates = accepted.filter((unit) =>
-        state.entityEligible(unit.trackedEntityId)
-      );
+      completionCandidates = accepted
+        .filter((unit) => state.entityEligible(unit.trackedEntityId))
+        .map((unit) => ({
+          ...unit,
+          pairingId: validation.data.pairings?.[unit.trackedEntityId]
+        }));
     } else if (decision === "Partial") {
       completionCandidates = getSerialCompletionCandidates(state, {
         includePending: false,
         includeSampleless: false,
         excludeEntityIds: allocated
-      });
+      }).map((unit) => ({
+        ...unit,
+        pairingId: validation.data.pairings?.[unit.trackedEntityId]
+      }));
+    }
+    if (
+      !inspectionPairingsMatch(
+        state,
+        [
+          ...(acceptedUnitIds ?? []),
+          ...completionCandidates.map((c) => c.trackedEntityId),
+          ...scrapEntityIds,
+          ...reworkEntityIds
+        ],
+        validation.data.pairings
+      )
+    ) {
+      return fail(
+        null,
+        "A packed component has changed. Reopen the inspection and confirm the units."
+      );
     }
     completionQuantity = completionCandidates.length;
   } else {
@@ -258,6 +282,24 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return fail(backflushCheck.error, backflushCheck.message!);
   }
 
+  // Whether scrap goes through the pack-out path decides how the units are
+  // posted. Decide it before the lot closes: a closed lot cannot be
+  // dispositioned again, so a failed lookup must refuse here, not fall back
+  // to the generic scrap path.
+  const pairedScrap =
+    state.requiresSerialTracking &&
+    state.isJobOutput &&
+    scrapTotal > 0 &&
+    scrapEntityIds.length === scrapTotal
+      ? await serviceRole.rpc("job_requires_serial_pairing", {
+          p_job_id: state.jobId,
+          p_company_id: companyId
+        })
+      : { data: false, error: null };
+  if (pairedScrap.error) {
+    return fail(pairedScrap.error, "Failed to read the job's pack-out mode");
+  }
+
   // ---------------------------------------------------------------
   // 2. Close the lot FIRST — the one-shot requireOpen update is the
   //    serialization point; a concurrent second POST dies here before
@@ -269,7 +311,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
     companyId,
     dispositionedBy: userId,
     serialAcceptance: acceptedUnitIds
-      ? { acceptedUnitIds, failedUnitIds: [...failedEntityIds] }
+      ? {
+          acceptedUnitIds,
+          failedUnitIds: [...failedEntityIds],
+          pairings: validation.data.pairings ?? {}
+        }
+      : undefined,
+    observedPairings: state.requiresSerialTracking
+      ? {
+          completingUnitIds: completionCandidates.map((c) => c.trackedEntityId),
+          leavingUnitIds: [...scrapEntityIds, ...reworkEntityIds],
+          pairings: validation.data.pairings ?? {}
+        }
       : undefined,
     requireSource: "Job Operation",
     requireOpen: true
@@ -320,7 +373,30 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   }
 
-  if (scrapTotal > 0 && scrapReasonId) {
+  if (pairedScrap.data && scrapReasonId) {
+    for (const [index, trackedEntityId] of scrapEntityIds.entries()) {
+      const result = await erpPosting(
+        "issue",
+        { companyId, userId },
+        {
+          type: "jobOperationScrap",
+          jobOperationId: state.jobOperationId,
+          trackedEntityId,
+          pairingId: validation.data.pairings?.[trackedEntityId],
+          inspectionId: id,
+          quantity: 1,
+          scrapReasonId,
+          ...eventIds
+        }
+      );
+      if (result.error) {
+        return fail(
+          result.error,
+          `Lot dispositioned, but recording scrap failed after ${index} of ${scrapTotal} units`
+        );
+      }
+    }
+  } else if (scrapTotal > 0 && scrapReasonId) {
     const scrapResult = await insertScrapQuantity(client, {
       jobOperationId: state.jobOperationId,
       quantity: scrapTotal,
@@ -377,6 +453,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
       quantity: reworkTotal,
       trackedEntityIds: state.requiresSerialTracking
         ? reworkEntityIds
+        : undefined,
+      observedPairings: state.requiresSerialTracking
+        ? Object.fromEntries(
+            reworkEntityIds.flatMap((entityId) => {
+              const pairingId = validation.data.pairings?.[entityId];
+              return pairingId ? [[entityId, pairingId]] : [];
+            })
+          )
         : undefined,
       inspectionId: id
     };

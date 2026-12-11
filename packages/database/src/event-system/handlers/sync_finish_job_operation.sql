@@ -14,6 +14,7 @@ DECLARE
   v_quantity_lost NUMERIC;
   v_quantity_received NUMERIC;
   v_job_status TEXT;
+  v_paired BOOLEAN;
 BEGIN
   IF p_operation != 'UPDATE' THEN RETURN; END IF;
   IF (p_new->>'status') != 'Done' OR (p_old->>'status') = 'Done' THEN RETURN; END IF;
@@ -181,6 +182,31 @@ BEGIN
       RAISE EXCEPTION 'The final operations do not identify the serials for every completed unit';
     END IF;
 
+    v_paired := job_requires_serial_pairing(p_new->>'jobId', p_new->>'companyId');
+
+    IF v_paired THEN
+      -- A pack-out job cannot close through quantity-less Finish while any
+      -- planned piece still has work remaining (staged sibling or rework).
+      -- Count physical pieces, not quantities: a piece ERP received without
+      -- a log here and a piece logged here are different units, and one that
+      -- was both logged and received counts once.
+      SELECT count(*) INTO v_quantity_complete
+      FROM (
+        SELECT unnest(COALESCE(v_worked_unit_ids, '{}'::text[]))
+        UNION
+        SELECT il."trackedEntityId"
+        FROM "itemLedger" il
+        WHERE il."companyId" = p_new->>'companyId' AND il."documentId" = p_new->>'jobId'
+          AND il."documentType" = 'Job Receipt' AND il."trackedEntityId" IS NOT NULL
+        GROUP BY il."trackedEntityId"
+        HAVING sum(il.quantity) > 0
+      ) units;
+      v_quantity_complete := GREATEST(v_quantity_complete, COALESCE(v_quantity_received, 0));
+      IF v_quantity_complete + job_scrapped_paired_output_count(p_new->>'jobId', p_new->>'companyId') < v_job_quantity THEN
+        RAISE EXCEPTION 'Finish requires every planned pack-out unit to be logged or scrapped. Receive completed units from the job to leave the remaining work open.';
+      END IF;
+    END IF;
+
     IF COALESCE(v_quantity_complete, 0) = 0 THEN
       -- The zero fallback exists for the quantity-less Finish flow (no
       -- productionQuantity ever recorded). When the job DID record scrap or
@@ -213,15 +239,31 @@ BEGIN
     -- received, and refusing here would block the Done update itself.
     v_quantity_complete := GREATEST(v_quantity_complete, COALESCE(v_quantity_received, 0));
 
-    PERFORM util.receive_job_output(
-      p_job_id := p_new->>'jobId',
-      p_quantity_complete := v_quantity_complete,
-      p_storage_unit_id := v_job_storage_unit_id,
-      p_location_id := v_job_location_id,
-      p_company_id := p_new->>'companyId',
-      p_user_id := COALESCE(p_new->>'updatedBy', p_new->>'createdBy'),
-      p_worked_unit_ids := v_worked_unit_ids
-    );
+    IF v_paired THEN
+      PERFORM util.post_job_receipt(
+        p_job_id := p_new->>'jobId',
+        p_quantity_complete := v_quantity_complete,
+        p_storage_unit_id := v_job_storage_unit_id,
+        p_location_id := v_job_location_id,
+        p_company_id := p_new->>'companyId',
+        p_user_id := COALESCE(p_new->>'updatedBy', p_new->>'createdBy'),
+        p_expected_unit_ids := NULL,
+        p_expected_pairings := NULL,
+        p_automatic_finish := true,
+        p_worked_unit_ids := v_worked_unit_ids,
+        p_finishing_operation := p_new
+      );
+    ELSE
+      PERFORM util.receive_job_output(
+        p_job_id := p_new->>'jobId',
+        p_quantity_complete := v_quantity_complete,
+        p_storage_unit_id := v_job_storage_unit_id,
+        p_location_id := v_job_location_id,
+        p_company_id := p_new->>'companyId',
+        p_user_id := COALESCE(p_new->>'updatedBy', p_new->>'createdBy'),
+        p_worked_unit_ids := v_worked_unit_ids
+      );
+    END IF;
   END IF;
 END;
 $function$;

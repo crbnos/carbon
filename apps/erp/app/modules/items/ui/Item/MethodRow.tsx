@@ -142,6 +142,7 @@ export function MaterialRowDetails({
   trackingType,
   methodType,
   isKit,
+  isSerialSource,
   sourcingType,
   quantity,
   itemType
@@ -150,6 +151,7 @@ export function MaterialRowDetails({
   trackingType?: string | null;
   methodType: string;
   isKit?: boolean | null;
+  isSerialSource?: boolean | null;
   /** Only for items that are bought and made. */
   sourcingType?: string | null;
   quantity: ReactNode;
@@ -181,6 +183,11 @@ export function MaterialRowDetails({
       label={<ItemTypeLabel type={itemType} />}
     />
   );
+  const serialSource = isSerialSource ? (
+    <Badge variant="secondary">
+      <Trans>Serial source</Trans>
+    </Badge>
+  ) : null;
 
   if (isPhone) {
     return (
@@ -188,6 +195,7 @@ export function MaterialRowDetails({
         <span className="font-medium text-foreground tabular-nums">
           <Trans>Qty {quantity}</Trans>
         </span>
+        {serialSource}
         {method}
         {tracking}
         {sourcing}
@@ -198,6 +206,7 @@ export function MaterialRowDetails({
 
   return (
     <HStack spacing={2}>
+      {serialSource}
       {tracking}
       {method}
       {sourcing}

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Boolean, TextArea, ValidatedForm } from "@carbon/form";
+import { Boolean, Hidden, TextArea, ValidatedForm } from "@carbon/form";
 import {
   Button,
   Modal,
@@ -34,6 +34,7 @@ export function ScrapEntityModal({
   readableId,
   parentId,
   operationId,
+  pairingId,
   isMakeToOrder,
   open = true,
   onClose
@@ -44,6 +45,7 @@ export function ScrapEntityModal({
   parentId?: string;
   /** The operation the scrap is made at; checks the parent is its unit. */
   operationId?: string;
+  pairingId?: string | null;
   isMakeToOrder: boolean;
   open?: boolean;
   onClose: () => void;
@@ -79,6 +81,7 @@ export function ScrapEntityModal({
           validator={scrapTrackedEntityValidator}
           defaultValues={{
             scrapReasonId: "",
+            pairingId: pairingId ?? undefined,
             makeReplacement: isMakeToOrder,
             notes: ""
           }}
@@ -110,6 +113,7 @@ export function ScrapEntityModal({
             </ModalDescription>
           </ModalHeader>
           <ModalBody>
+            <Hidden name="pairingId" />
             <VStack spacing={4}>
               <ScrapReason
                 name="scrapReasonId"

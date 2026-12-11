@@ -63,6 +63,7 @@
   "function-redefinition-keeps-changes::20261124112211_page-keys-for-main-tables.sql::get_claims drops 20261116142814_console-operator-claims.sql",
   "function-redefinition-keeps-changes::20261124175814_mixed-completion-receipts.sql::util.receive_job_output drops 20261124153817_unit-hold-review-fixes.sql",
   "function-redefinition-keeps-changes::20261124175920_mixed-completion-handler.sql::sync_finish_job_operation drops 20261124122638_unit-hold-review-handlers.sql",
+  "function-redefinition-keeps-changes::20261211180100_serial-source-packout-receipt.sql::util.receive_job_output drops 20261202123102_job-ledger-rows-on-the-company-day.sql",
   "list-select-covers-columns::apps/erp/app/modules/projects/projects.service.ts::PROJECT_BASELINE_LIST_COLUMNS",
   "list-select-covers-columns::apps/erp/app/modules/projects/projects.service.ts::PROJECT_BASELINE_LIST_COLUMNS has no PROJECT_BASELINE_PAGING",
   "list-select-covers-columns::apps/erp/app/modules/projects/projects.service.ts::PROJECT_CHANGE_REQUEST_LIST_COLUMNS",

@@ -41,6 +41,11 @@ import {
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
+  methodHasTerminalOutsideProcessing,
+  serialSourceMaterialError,
+  TERMINAL_OUTSIDE_PROCESSING_ERROR
+} from "@carbon/database/serial-source";
+import {
   hasPendingApproval,
   pendingApprovalDocumentIds
 } from "@carbon/ee/approvals.server";
@@ -5217,21 +5222,147 @@ export async function upsertMethodMaterial(
     if (refusal) return refusal;
   }
 
+  let resolvedCompanyId: string | null =
+    "companyId" in methodMaterial ? methodMaterial.companyId : null;
+  if (!resolvedCompanyId) {
+    const mm = await client
+      .from("makeMethod")
+      .select("companyId")
+      .eq("id", methodMaterial.makeMethodId)
+      .maybeSingle();
+    if (mm.error) return { data: null, error: mm.error };
+    if (!mm.data) {
+      return { data: null, error: { message: "Make method not found" } };
+    }
+    resolvedCompanyId = mm.data.companyId;
+  }
+
   // sourcingType and methodType are item-level properties (edited in the
   // item's Properties sidebar). A methodMaterial is a read-only mirror of its
   // component item, so derive both from the item rather than trusting the
   // submitted form values.
+  let componentItemTrackingType: string | null = null;
+  let componentUnitOfMeasureCode: string | null = null;
   if (methodMaterial.itemId) {
     const item = await client
       .from("item")
-      .select("defaultMethodType, sourcingType")
+      .select(
+        "defaultMethodType, sourcingType, itemTrackingType, unitOfMeasureCode"
+      )
       .eq("id", methodMaterial.itemId)
+      .eq("companyId", resolvedCompanyId)
       .single();
 
     if (item.error) return item;
     methodMaterial.methodType =
       item.data.defaultMethodType ?? methodMaterial.methodType;
     methodMaterial.sourcingType = item.data.sourcingType;
+    componentItemTrackingType = item.data.itemTrackingType;
+    componentUnitOfMeasureCode = item.data.unitOfMeasureCode;
+  }
+
+  // An update that leaves a field out keeps its stored value, so validate the
+  // row as it will be saved, not only the fields this request sent.
+  let storedMaterial: {
+    isSerialSource: boolean;
+    quantity: number;
+    unitOfMeasureCode: string | null;
+    methodCorrectionId: string | null;
+  } | null = null;
+  if ("updatedBy" in methodMaterial) {
+    const stored = await client
+      .from("methodMaterial")
+      .select("isSerialSource, quantity, unitOfMeasureCode, methodCorrectionId")
+      .eq("id", methodMaterial.id)
+      .eq("companyId", resolvedCompanyId)
+      .maybeSingle();
+    if (stored.error) return { data: null, error: stored.error };
+    storedMaterial = stored.data;
+  }
+  const effectiveSerialSource =
+    methodMaterial.isSerialSource ?? storedMaterial?.isSerialSource ?? false;
+
+  // Validate serial-source opt-in against parent item, component item,
+  // effective quantity, uniqueness per method version, and terminal Outside Processing.
+  if (effectiveSerialSource) {
+    const [methodRes, opsRes, existingSourceRes] = await Promise.all([
+      client
+        .from("makeMethod")
+        .select("id, itemId, item:itemId(itemTrackingType)")
+        .eq("id", methodMaterial.makeMethodId)
+        .eq("companyId", resolvedCompanyId)
+        .maybeSingle(),
+      client
+        .from("methodOperation")
+        .select("id, order, operationOrder, operationType, methodCorrectionId")
+        .eq("makeMethodId", methodMaterial.makeMethodId)
+        .eq("companyId", resolvedCompanyId)
+        .is("methodCorrectionId", null),
+      client
+        .from("methodMaterial")
+        .select("id")
+        .eq("makeMethodId", methodMaterial.makeMethodId)
+        .eq("companyId", resolvedCompanyId)
+        .eq("isSerialSource", true)
+        .is("methodCorrectionId", null)
+    ]);
+    if (methodRes.error) return { data: null, error: methodRes.error };
+    if (!methodRes.data) {
+      return { data: null, error: { message: "Make method not found" } };
+    }
+    if (opsRes.error) return { data: null, error: opsRes.error };
+    if (existingSourceRes.error) {
+      return { data: null, error: existingSourceRes.error };
+    }
+
+    const otherSources = (existingSourceRes.data ?? []).filter(
+      (row) => row.id !== methodMaterial.id
+    );
+    if (otherSources.length > 0) {
+      return {
+        data: null,
+        error: ruleError(
+          "Only one component per method version can be marked as the serial source."
+        )
+      };
+    }
+
+    let effectiveQuantity = Number(
+      methodMaterial.quantity ?? storedMaterial?.quantity
+    );
+    const effectiveUnitOfMeasureCode =
+      methodMaterial.unitOfMeasureCode ?? storedMaterial?.unitOfMeasureCode;
+    if (
+      componentUnitOfMeasureCode &&
+      effectiveUnitOfMeasureCode &&
+      effectiveUnitOfMeasureCode !== componentUnitOfMeasureCode
+    ) {
+      // Different UoM than the serialized component's inventory UoM cannot guarantee 1:1 unless equal.
+      effectiveQuantity = NaN;
+    }
+
+    const parentItem = methodRes.data.item as {
+      itemTrackingType?: string | null;
+    } | null;
+    const refusal = serialSourceMaterialError({
+      parentItemId: methodRes.data.itemId,
+      parentItemTrackingType: parentItem?.itemTrackingType ?? null,
+      componentItemId: methodMaterial.itemId ?? null,
+      componentItemTrackingType,
+      sourcingType: methodMaterial.sourcingType,
+      methodType: methodMaterial.methodType,
+      effectiveQuantity,
+      methodCorrectionId:
+        "createdBy" in methodMaterial
+          ? methodMaterial.methodCorrectionId
+          : (storedMaterial?.methodCorrectionId ?? null),
+      hasTerminalOutsideProcessing: methodHasTerminalOutsideProcessing(
+        opsRes.data ?? []
+      )
+    });
+    if (refusal) {
+      return { data: null, error: ruleError(refusal) };
+    }
   }
 
   let materialMakeMethodId: string | null = null;
@@ -5258,7 +5389,7 @@ export async function upsertMethodMaterial(
         current: normalizeStorageUnitIds(methodMaterial.storageUnitIds)
       }
     );
-    return client
+    const inserted = await client
       .from("methodMaterial")
       .insert([
         {
@@ -5270,6 +5401,19 @@ export async function upsertMethodMaterial(
       ])
       .select("id")
       .single();
+    if (
+      inserted.error &&
+      isUniqueViolation(inserted.error) &&
+      inserted.error.message.includes("methodMaterial_one_serial_source")
+    ) {
+      return {
+        data: null,
+        error: ruleError(
+          "Only one component per method version can be marked as the serial source."
+        )
+      };
+    }
+    return inserted;
   }
   // On update, an OMITTED storageUnitIds preserves the stored value (drop the key
   // so `sanitize` can't null it), while an explicit null / {} / map is written —
@@ -5282,14 +5426,27 @@ export async function upsertMethodMaterial(
   }
   if (methodMaterial.storageUnitIds === undefined) {
     const { storageUnitIds: _omitted, ...preserved } = methodMaterial;
-    return client
+    const updated = await client
       .from("methodMaterial")
       .update(sanitize({ ...preserved, materialMakeMethodId }))
       .eq("id", methodMaterial.id)
       .select("id")
       .single();
+    if (
+      updated.error &&
+      isUniqueViolation(updated.error) &&
+      updated.error.message.includes("methodMaterial_one_serial_source")
+    ) {
+      return {
+        data: null,
+        error: ruleError(
+          "Only one component per method version can be marked as the serial source."
+        )
+      };
+    }
+    return updated;
   }
-  return client
+  const updated = await client
     .from("methodMaterial")
     .update(
       sanitize({
@@ -5301,6 +5458,74 @@ export async function upsertMethodMaterial(
     .eq("id", methodMaterial.id)
     .select("id")
     .single();
+  if (
+    updated.error &&
+    isUniqueViolation(updated.error) &&
+    updated.error.message.includes("methodMaterial_one_serial_source")
+  ) {
+    return {
+      data: null,
+      error: ruleError(
+        "Only one component per method version can be marked as the serial source."
+      )
+    };
+  }
+  return updated;
+}
+
+/**
+ * Refuses a method-routing change when the method marks a serial source and
+ * the resulting terminal operation group contains Outside Processing.
+ */
+export async function checkMethodRoutingSerialSource(
+  client: SupabaseClient<Database>,
+  args: {
+    makeMethodId: string;
+    companyId: string;
+    mutate: (
+      ops: Array<{
+        id: string;
+        order: number;
+        operationOrder: string | null;
+        operationType: string | null;
+        methodCorrectionId: string | null;
+      }>
+    ) => Array<{
+      id?: string;
+      order: number | null;
+      operationOrder: string | null;
+      operationType: string | null;
+      methodCorrectionId?: string | null;
+    }>;
+  }
+) {
+  const source = await client
+    .from("methodMaterial")
+    .select("id")
+    .eq("makeMethodId", args.makeMethodId)
+    .eq("companyId", args.companyId)
+    .eq("isSerialSource", true)
+    .is("methodCorrectionId", null)
+    .limit(1);
+  if (source.error) return { data: null, error: source.error };
+  if (!source.data?.length) return null;
+
+  const ops = await client
+    .from("methodOperation")
+    .select("id, order, operationOrder, operationType, methodCorrectionId")
+    .eq("makeMethodId", args.makeMethodId)
+    .eq("companyId", args.companyId)
+    .is("methodCorrectionId", null);
+  if (ops.error) return { data: null, error: ops.error };
+
+  const nextOps = args.mutate(ops.data ?? []);
+  if (methodHasTerminalOutsideProcessing(nextOps)) {
+    return {
+      data: null,
+      error: { message: TERMINAL_OUTSIDE_PROCESSING_ERROR }
+    };
+  }
+  return null;
 }
 
 export async function upsertMethodOperation(
@@ -5330,6 +5555,22 @@ export async function upsertMethodOperation(
       companyId: methodOperation.companyId
     });
     if (refusal) return refusal;
+    if (!methodOperation.methodCorrectionId) {
+      const routingRefusal = await checkMethodRoutingSerialSource(client, {
+        makeMethodId: methodOperation.makeMethodId,
+        companyId: methodOperation.companyId,
+        mutate: (ops) => [
+          ...ops,
+          {
+            order: methodOperation.order,
+            operationOrder: methodOperation.operationOrder,
+            operationType: methodOperation.operationType,
+            methodCorrectionId: null
+          }
+        ]
+      });
+      if (routingRefusal) return routingRefusal;
+    }
     return client
       .from("methodOperation")
       .insert([normalizeOperationSourceIds(methodOperation)])
@@ -5340,6 +5581,30 @@ export async function upsertMethodOperation(
   // an edit form that leaves the field out must not pull a correction
   // operation into the normal routing.
   const { methodCorrectionId: _membership, ...update } = methodOperation;
+  const mm = await client
+    .from("makeMethod")
+    .select("companyId")
+    .eq("id", update.makeMethodId)
+    .maybeSingle();
+  if (mm.error) return { data: null, error: mm.error };
+  if (mm.data) {
+    const routingRefusal = await checkMethodRoutingSerialSource(client, {
+      makeMethodId: update.makeMethodId,
+      companyId: mm.data.companyId,
+      mutate: (ops) =>
+        ops.map((op) =>
+          op.id === update.id
+            ? {
+                ...op,
+                order: update.order ?? op.order,
+                operationOrder: update.operationOrder ?? op.operationOrder,
+                operationType: update.operationType ?? op.operationType
+              }
+            : op
+        )
+    });
+    if (routingRefusal) return routingRefusal;
+  }
   return client
     .from("methodOperation")
     .update(sanitize(normalizeOperationSourceIds(update)))
@@ -12609,6 +12874,25 @@ export async function reorderMethodRows(
     companyId
   });
   if (!lock.ok) return ctx.error("rule", lock.message);
+
+  if (table === "methodOperation") {
+    const orderById = new Map(updates.map((u) => [u.id, u.order]));
+    const routingRefusal = await checkMethodRoutingSerialSource(
+      ctx.asCaller.supabase,
+      {
+        makeMethodId,
+        companyId,
+        mutate: (ops) =>
+          ops.map((op) => ({
+            ...op,
+            order: orderById.get(op.id) ?? op.order
+          }))
+      }
+    );
+    if (routingRefusal) {
+      return ctx.error("rule", routingRefusal.error.message);
+    }
+  }
 
   await updateSortOrder(ctx.asSystem.pg, {
     table,

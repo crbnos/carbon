@@ -357,6 +357,7 @@ import {
   serialShortfallMessage,
   spreadBatchCount,
   trackedEntityItemFilter,
+  trackedEntityItemId,
   writeOffRestoreQuantity
 } from "./inventory.utils";
 import { renderPackingSlip } from "./packing-slip.pdf";
@@ -1628,8 +1629,91 @@ export async function getSerialNumbersForItem(
   args: {
     itemId: string;
     companyId: string;
-  }
+    stockShipment?: boolean;
+  },
+  db?: Kysely<KyselyDatabase>
 ) {
+  if (args.stockShipment) {
+    const itemFilter = trackedEntityItemFilter("eq", args.itemId);
+    const all = await fetchAllRecords(() =>
+      client
+        .from("trackedEntity")
+        .select("*")
+        .or(itemFilter!)
+        .eq("companyId", args.companyId)
+        .eq("quantity", 1)
+        .eq("status", "Available")
+        .order("expirationDate", { ascending: true, nullsFirst: false })
+        .order("createdAt", { ascending: true })
+        .order("id", { ascending: true })
+    );
+    if (all.error || !all.data?.length) return all;
+
+    const candidateIds = all.data.map((u) => u.id);
+    if (db) {
+      // Check actual shippable stock on common stripe (excludes unreceived
+      // Job-origin outputs and already-shipped units) and exclude units on
+      // quality hold or with an unreceived active pairing.
+      const [stockRows, holds, unreceivedPairs] = await Promise.all([
+        db
+          .selectFrom("itemLedger")
+          .select((eb) => [
+            "trackedEntityId",
+            eb.fn.sum<number>("quantity").as("onHand")
+          ])
+          .where("companyId", "=", args.companyId)
+          .where("itemId", "=", args.itemId)
+          .where("projectId", "is", null)
+          .where("trackedEntityId", "in", candidateIds)
+          .groupBy("trackedEntityId")
+          .having((eb) => eb(eb.fn.sum("quantity"), ">", 0))
+          .execute(),
+        db
+          .selectFrom("unitQualityHold")
+          .select("trackedEntityId")
+          .where("companyId", "=", args.companyId)
+          .where("trackedEntityId", "in", candidateIds)
+          .execute(),
+        db
+          .selectFrom("jobUnitPairing as p")
+          .select("p.outputId")
+          .where("p.companyId", "=", args.companyId)
+          .where("p.releasedAt", "is", null)
+          .where("p.outputId", "in", candidateIds)
+          .where((eb) =>
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom("itemLedger as il")
+                  .select("il.id")
+                  .whereRef("il.companyId", "=", "p.companyId")
+                  .whereRef("il.trackedEntityId", "=", "p.outputId")
+                  .where("il.documentType", "=", "Job Receipt")
+              )
+            )
+          )
+          .execute()
+      ]);
+      const stocked = new Set(
+        stockRows
+          .filter((r) => Number(r.onHand ?? 0) >= 1 - EPSILON)
+          .map((r) => r.trackedEntityId!)
+      );
+      const held = new Set(holds.map((h) => h.trackedEntityId));
+      const unreceived = new Set(unreceivedPairs.map((p) => p.outputId));
+      return {
+        data: all.data.filter(
+          (unit) =>
+            stocked.has(unit.id) &&
+            !held.has(unit.id) &&
+            !unreceived.has(unit.id)
+        ),
+        error: null
+      };
+    }
+    return all;
+  }
+
   // Smart default order: expiring soonest first (FEFO, nulls last), then oldest
   // first (FIFO). Surfaces that don't use the TrackedEntityPicker still get a
   // sensible pick order; the picker re-sorts client-side when the user switches.
@@ -1644,6 +1728,217 @@ export async function getSerialNumbersForItem(
     .order("createdAt", { ascending: true });
 
   return query;
+}
+
+/**
+ * Transactionally assigns a serial unit to a stock shipment line slot,
+ * verifying company, effective SKU, actual shippable on-hand stock, quality
+ * hold, eligibility, and optional optimistic slot occupant.
+ */
+export async function assignShipmentSerial(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    shipmentId: string;
+    shipmentLineId: string;
+    trackedEntityId: string;
+    expectedTrackedEntityId?: string | null;
+    index: number;
+  }
+): Promise<{ trackedEntityId: string }> {
+  const {
+    companyId,
+    shipmentId,
+    shipmentLineId,
+    trackedEntityId,
+    expectedTrackedEntityId,
+    index
+  } = args;
+
+  return db.transaction().execute(async (trx) => {
+    const shipment = await trx
+      .selectFrom("shipment")
+      .select(["id", "status", "sourceDocument", "locationId"])
+      .where("id", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!shipment) throw new NotFoundError("Shipment not found");
+    if (shipment.status !== "Draft") {
+      throw new InvalidInputError(
+        "Posted or voided shipments cannot be edited"
+      );
+    }
+
+    const line = await trx
+      .selectFrom("shipmentLine")
+      .select(["id", "itemId", "requiresSerialTracking", "shippedQuantity"])
+      .where("id", "=", shipmentLineId)
+      .where("shipmentId", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!line) throw new NotFoundError("Shipment line not found");
+    if (!line.requiresSerialTracking) {
+      throw new InvalidInputError("Shipment line is not serial tracked");
+    }
+    if (index < 0 || index >= Number(line.shippedQuantity ?? 0)) {
+      throw new InvalidInputError("Serial slot index is out of range");
+    }
+
+    // Lock the requested unit and any current occupant of this slot in ID order.
+    const occupants = await trx
+      .selectFrom("trackedEntity")
+      .selectAll()
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("id", "=", trackedEntityId),
+          eb.and([
+            eb(sql<string>`attributes->>'Shipment Line'`, "=", shipmentLineId),
+            eb(
+              sql<string>`attributes->>'Shipment Line Index'`,
+              "=",
+              String(index)
+            )
+          ])
+        ])
+      )
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+
+    const entity = occupants.find((row) => row.id === trackedEntityId);
+    if (!entity) throw new NotFoundError("Tracked entity not found");
+
+    const effectiveItemId = trackedEntityItemId({
+      itemId: entity.itemId,
+      sourceDocument: entity.sourceDocument,
+      sourceDocumentId: entity.sourceDocumentId
+    });
+    if (!line.itemId || effectiveItemId !== line.itemId) {
+      throw new InvalidInputError(
+        "Tracked entity does not match the line's item"
+      );
+    }
+    if (entity.status !== "Available") {
+      throw new InvalidInputError(
+        `Tracked entity is not available. Current status: ${entity.status}`
+      );
+    }
+    if (Number(entity.quantity) !== 1) {
+      throw new InvalidInputError("Expected a single serialized unit");
+    }
+
+    const held = await trx
+      .selectFrom("unitQualityHold")
+      .select("trackedEntityId")
+      .where("companyId", "=", companyId)
+      .where("trackedEntityId", "=", trackedEntityId)
+      .limit(1)
+      .executeTakeFirst();
+    if (held) {
+      throw new InvalidInputError("This unit is on quality hold");
+    }
+
+    // Reject unreceived paired outputs and units with no shippable on-hand stock.
+    await assertPackedUnitsReceivedForIssue(trx, companyId, [trackedEntityId]);
+    const stockRow = await trx
+      .selectFrom("itemLedger")
+      .select((eb) => eb.fn.sum<number>("quantity").as("onHand"))
+      .where("companyId", "=", companyId)
+      .where("itemId", "=", line.itemId)
+      .where("projectId", "is", null)
+      .where("trackedEntityId", "=", trackedEntityId)
+      .executeTakeFirst();
+    if (Number(stockRow?.onHand ?? 0) < 1 - EPSILON) {
+      throw new InvalidInputError(
+        "This unit is not in shippable inventory stock."
+      );
+    }
+
+    const attrs = (entity.attributes ?? {}) as Record<string, unknown>;
+    if (typeof attrs.Shipment === "string" && attrs.Shipment !== shipmentId) {
+      const otherShipment = await trx
+        .selectFrom("shipment")
+        .select("status")
+        .where("id", "=", attrs.Shipment)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      if (otherShipment && otherShipment.status === "Draft") {
+        throw new InvalidInputError(
+          "This serial is already assigned to another draft shipment."
+        );
+      }
+    }
+    if (
+      attrs.Shipment === shipmentId &&
+      (attrs["Shipment Line"] !== shipmentLineId ||
+        Number(attrs["Shipment Line Index"]) !== index)
+    ) {
+      throw new InvalidInputError(
+        "This serial is already assigned to another slot on this shipment."
+      );
+    }
+
+    const previousOccupants = occupants.filter(
+      (row) =>
+        row.id !== trackedEntityId &&
+        (row.attributes as Record<string, unknown> | null)?.[
+          "Shipment Line"
+        ] === shipmentLineId &&
+        Number(
+          (row.attributes as Record<string, unknown> | null)?.[
+            "Shipment Line Index"
+          ]
+        ) === index
+    );
+    if (expectedTrackedEntityId !== undefined) {
+      const actualOccupant = previousOccupants[0]?.id ?? null;
+      if (
+        actualOccupant !== expectedTrackedEntityId &&
+        !(
+          expectedTrackedEntityId === trackedEntityId &&
+          previousOccupants.length === 0
+        )
+      ) {
+        throw new ServerFnError(
+          "This serial slot changed. Refresh the shipment and try again.",
+          409
+        );
+      }
+    }
+
+    for (const prev of previousOccupants) {
+      const {
+        "Shipment Line": _line,
+        Shipment: _shipment,
+        "Shipment Line Index": _index,
+        ...cleaned
+      } = (prev.attributes ?? {}) as Record<string, unknown>;
+      await trx
+        .updateTable("trackedEntity")
+        .set({ attributes: cleaned as NonNullable<Json> })
+        .where("id", "=", prev.id)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    await trx
+      .updateTable("trackedEntity")
+      .set({
+        attributes: {
+          ...attrs,
+          Shipment: shipmentId,
+          "Shipment Line": shipmentLineId,
+          "Shipment Line Index": index
+        } as NonNullable<Json>
+      })
+      .where("id", "=", trackedEntityId)
+      .where("companyId", "=", companyId)
+      .execute();
+
+    return { trackedEntityId };
+  });
 }
 
 /**
@@ -20881,14 +21176,30 @@ export async function postShipment(
               }
 
               if (shipmentLine.requiresSerialTracking) {
-                const lineTracking = shipmentLineTracking.data?.filter(
-                  (tracking) =>
-                    (
-                      tracking.attributes as TrackedEntityAttributes | undefined
-                    )?.["Shipment Line"] === shipmentLine.id
-                );
+                const lineTracking = (shipmentLineTracking.data ?? [])
+                  .filter(
+                    (tracking) =>
+                      (
+                        tracking.attributes as
+                          | TrackedEntityAttributes
+                          | undefined
+                      )?.["Shipment Line"] === shipmentLine.id
+                  )
+                  .sort((a, b) => {
+                    const ai = Number(
+                      (a.attributes as Record<string, unknown> | null)?.[
+                        "Shipment Line Index"
+                      ] ?? 0
+                    );
+                    const bi = Number(
+                      (b.attributes as Record<string, unknown> | null)?.[
+                        "Shipment Line Index"
+                      ] ?? 0
+                    );
+                    return ai - bi || a.id.localeCompare(b.id);
+                  });
 
-                lineTracking?.forEach((tracking) => {
+                lineTracking.forEach((tracking) => {
                   itemLedgerInserts.push({
                     postingDate: today,
                     itemId: shipmentLine.itemId,
@@ -20902,6 +21213,7 @@ export async function postShipment(
                     entryType: "Negative Adjmt.",
                     documentType: "Sales Shipment",
                     documentId: shipmentHeader.id ?? undefined,
+                    documentLineId: shipmentLine.id ?? undefined,
                     trackedEntityId: tracking.id,
                     externalDocumentId: undefined,
                     createdBy: userId,
@@ -21219,6 +21531,13 @@ export async function postShipment(
             );
             await db.transaction().execute(async (trx) => {
               await lockPostable(trx, "shipment", shipmentId, companyId);
+              await lockShippingUnitsNotHeld(
+                trx,
+                companyId,
+                itemLedgerInserts.flatMap((row) =>
+                  row.trackedEntityId ? [row.trackedEntityId] : []
+                )
+              );
               await assertPostingStatusUnchanged(trx, companyId, postingStatus);
               await lockOrderLinesAsRead(
                 trx,
@@ -21546,35 +21865,91 @@ export async function postShipment(
               for (const [itemId, quantity] of shippedQuantityByItem(
                 journalShipmentLines
               )) {
+                const leavingIds = leavingTrackedEntityIds(
+                  itemLedgerInserts,
+                  itemId
+                );
+                if (leavingIds.length > 0) {
+                  await assertPackedUnitsReceivedForIssue(
+                    trx,
+                    companyId,
+                    leavingIds
+                  );
+                }
                 const cogsResult = await calculateCOGS(trx, {
                   itemId,
                   quantity,
                   companyId,
                   projectId: null,
-                  trackedEntityIds: leavingTrackedEntityIds(
-                    itemLedgerInserts,
-                    itemId
-                  )
+                  trackedEntityIds: leavingIds
                 });
                 relievedCostByItem.set(itemId, cogsResult.totalCost);
 
-                await trx
-                  .insertInto("costLedger")
-                  .values({
-                    itemLedgerType: "Sale",
-                    costLedgerType: "Direct Cost",
-                    adjustment: false,
-                    documentType: "Sales Shipment",
-                    documentId: shipmentHeader.id ?? "",
-                    itemId,
-                    quantity: round(-quantity),
-                    cost: round(-cogsResult.totalCost),
-                    remainingQuantity: 0,
-                    projectId: null,
-                    companyId,
-                    postingDate: today
-                  })
-                  .execute();
+                const identified = cogsResult.identified;
+                if (identified && identified.size > 0) {
+                  let identifiedQty = 0;
+                  let identifiedCost = 0;
+                  for (const [entityId, entry] of identified) {
+                    identifiedQty += entry.quantity;
+                    identifiedCost += entry.cost;
+                    await trx
+                      .insertInto("costLedger")
+                      .values({
+                        itemLedgerType: "Sale",
+                        costLedgerType: "Direct Cost",
+                        adjustment: false,
+                        documentType: "Sales Shipment",
+                        documentId: shipmentHeader.id ?? "",
+                        itemId,
+                        trackedEntityId: entityId,
+                        quantity: round(-entry.quantity),
+                        cost: round(-entry.cost),
+                        remainingQuantity: 0,
+                        projectId: null,
+                        companyId,
+                        postingDate: today
+                      })
+                      .execute();
+                  }
+                  const remainderQty = round(quantity - identifiedQty);
+                  if (remainderQty > EPSILON) {
+                    await trx
+                      .insertInto("costLedger")
+                      .values({
+                        itemLedgerType: "Sale",
+                        costLedgerType: "Direct Cost",
+                        adjustment: false,
+                        documentType: "Sales Shipment",
+                        documentId: shipmentHeader.id ?? "",
+                        itemId,
+                        quantity: round(-remainderQty),
+                        cost: round(-(cogsResult.totalCost - identifiedCost)),
+                        remainingQuantity: 0,
+                        projectId: null,
+                        companyId,
+                        postingDate: today
+                      })
+                      .execute();
+                  }
+                } else {
+                  await trx
+                    .insertInto("costLedger")
+                    .values({
+                      itemLedgerType: "Sale",
+                      costLedgerType: "Direct Cost",
+                      adjustment: false,
+                      documentType: "Sales Shipment",
+                      documentId: shipmentHeader.id ?? "",
+                      itemId,
+                      quantity: round(-quantity),
+                      cost: round(-cogsResult.totalCost),
+                      remainingQuantity: 0,
+                      projectId: null,
+                      companyId,
+                      postingDate: today
+                    })
+                    .execute();
+                }
               }
 
               const journal = buildSalesShipmentJournal({
@@ -26304,24 +26679,72 @@ async function postUnscrap(
           .where("quantity", "<", 0)
           .executeTakeFirst()
       : undefined;
-    if (!scrapMovement) {
-      scrapMovement = await trx
+    if (scrapMovement) {
+      const priorReversal = await trx
         .selectFrom("itemLedger")
-        .select([
-          "id",
-          "storageUnitId",
-          "locationId",
-          "scrapReasonId",
-          "projectId"
-        ])
-        .where("trackedEntityId", "=", trackedEntityId)
+        .select("id")
         .where("companyId", "=", companyId)
-        .where("itemId", "=", itemId)
-        .where("documentType", "=", "Scrap")
-        .where("quantity", "<", 0)
-        .orderBy("createdAt", "desc")
+        .where("correctionOfItemLedgerId", "=", scrapMovement.id)
+        .limit(1)
+        .executeTakeFirst();
+      if (priorReversal) {
+        throw new InvalidInputError(
+          "This stock scrap movement has already been reversed."
+        );
+      }
+    } else {
+      // The newest scrap this unit has not had reversed. A unit unscrapped
+      // once and scrapped again on a job has only the reversed one.
+      scrapMovement = await trx
+        .selectFrom("itemLedger as scrap")
+        .select([
+          "scrap.id",
+          "scrap.storageUnitId",
+          "scrap.locationId",
+          "scrap.scrapReasonId",
+          "scrap.projectId"
+        ])
+        .where("scrap.trackedEntityId", "=", trackedEntityId)
+        .where("scrap.companyId", "=", companyId)
+        .where("scrap.itemId", "=", itemId)
+        .where("scrap.documentType", "=", "Scrap")
+        .where("scrap.quantity", "<", 0)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("itemLedger as reversal")
+                .select("reversal.id")
+                .whereRef("reversal.companyId", "=", "scrap.companyId")
+                .whereRef("reversal.correctionOfItemLedgerId", "=", "scrap.id")
+            )
+          )
+        )
+        .orderBy("scrap.createdAt", "desc")
         .executeTakeFirst();
     }
+    // Without a stock scrap, the unit left stock only if it came from an
+    // issue to a job: a component scrapped there comes back where that issue
+    // took it from, at what that issue booked. A job's own output scrapped
+    // before its receipt never entered stock, and is refused.
+    const issueMovement = scrapMovement
+      ? undefined
+      : await findTrackedIssueMovement(trx, {
+          companyId,
+          itemId,
+          trackedEntityId
+        });
+    if (
+      !scrapMovement &&
+      (!issueMovement ||
+        issueMovement.entryType !== "Consumption" ||
+        Number(issueMovement.quantity) >= 0)
+    ) {
+      throw new InvalidInputError(
+        "This unit was scrapped on its job without leaving stock, so there is nothing to restore. Only a unit scrapped from stock, or a component issued to a job and scrapped there, can be unscrapped."
+      );
+    }
+    const restoredFrom = scrapMovement ?? issueMovement!;
 
     // Inherit the reason from the original scrap movement so an unscrap
     // is never mis-classified — the operator no longer re-enters it. Fall
@@ -26343,17 +26766,26 @@ async function postUnscrap(
       ]
     };
 
-    // Reverse at the ORIGINAL scrapped cost when the scrap movement's
-    // cost rows are resolvable (costLedger.documentId = the scrap
-    // itemLedger id — bookAdjustment's linkage); else current cost.
+    // Reverse at the ORIGINAL cost: a stock scrap's own cost rows
+    // (costLedger.documentId = the scrap itemLedger id, bookAdjustment's
+    // linkage), or what the issue booked. Else current cost.
     let fixedUnitCost: number | undefined;
-    if (scrapMovement) {
-      const costRows = await trx
-        .selectFrom("costLedger")
-        .select(["quantity", "cost"])
-        .where("documentId", "=", scrapMovement.id)
-        .where("companyId", "=", companyId)
-        .execute();
+    {
+      const costRows = scrapMovement
+        ? await trx
+            .selectFrom("costLedger")
+            .select(["quantity", "cost"])
+            .where("companyId", "=", companyId)
+            .where("documentId", "=", scrapMovement.id)
+            .execute()
+        : issueMovement!.issuedQuantity != null
+          ? [
+              {
+                quantity: issueMovement!.issuedQuantity,
+                cost: issueMovement!.issuedCost ?? 0
+              }
+            ]
+          : [];
       const resolved = resolveUnscrapUnitCost(
         costRows.map((r) => ({
           quantity: Number(r.quantity),
@@ -26404,12 +26836,13 @@ async function postUnscrap(
         ...unscrapLedgerBase,
         scrapReasonId: resolvedScrapReasonId,
         // A Scrapped tracked-entity row carries no location — restore to
-        // the bin/location the scrap movement removed it from.
-        locationId: scrapMovement?.locationId ?? unscrapLedgerBase.locationId,
-        storageUnitId: scrapMovement?.storageUnitId ?? storageUnitId ?? null,
+        // the bin/location the scrap or issue movement removed it from.
+        locationId: restoredFrom.locationId ?? unscrapLedgerBase.locationId,
+        storageUnitId: restoredFrom.storageUnitId ?? storageUnitId ?? null,
+        // Only a stock scrap is reversed; the job's issue stands.
         correctionOfItemLedgerId: scrapMovement?.id ?? null,
-        // The unscrap returns the stock to the stripe it was scrapped from.
-        projectId: scrapMovement?.projectId ?? null,
+        // The unscrap returns the stock to the stripe it left from.
+        projectId: restoredFrom.projectId ?? null,
         quantity: entityQuantity
       },
       item,
@@ -28212,7 +28645,7 @@ export async function postPicking(
           .selectFrom("jobOperation")
           .where("id", "=", jobOperationId)
           .where("companyId", "=", companyId)
-          .select(["id", "jobId", "quantityComplete"])
+          .select(["id", "jobId", "status", "quantityComplete"])
           .executeTakeFirst();
         if (!op) throw new NotFoundError("Job operation not found");
         if (!op.jobId) return;
@@ -28243,6 +28676,9 @@ export async function postPicking(
           });
           return;
         }
+        // A partial or zero-good Finish on a paired job keeps the operation
+        // open on the floor; never sweep staged sibling picks while open.
+        if (op.status !== "Done") return;
 
         const settings = await trx
           .selectFrom("companySettings")
@@ -29363,11 +29799,14 @@ async function issueJobOperationMaterials(
   // the second waits for the first to commit and then reads what it issued.
   let operationQuery = trx
     .selectFrom("jobOperation")
-    .select(["quantityComplete", "quantityScrapped"])
+    .select(["jobId", "quantityComplete", "quantityScrapped"])
     .where("id", "=", jobOperationId)
     .where("companyId", "=", companyId);
   if (!dryRun) operationQuery = operationQuery.forUpdate();
   const operation = await operationQuery.executeTakeFirst();
+  // Before the early return below: a completion or scrap with nothing to
+  // backflush still records production, which blocks the Get Method.
+  if (operation) await refuseHeldJobIssue(trx, companyId, operation.jobId);
   // A dry run checks a quantity it has not recorded yet.
   const unitsAccounted =
     Number(operation?.quantityComplete ?? 0) +
@@ -30106,6 +30545,10 @@ async function createMaterialWipEntries(
       trackedEntityId?: string | null;
       // The stock stripe the movement draws or returns to; null is common.
       projectId?: string | null;
+      /** Exact booked cost override (including 0) when reversing a paired serial issue. */
+      overrideCost?: number;
+      /** When returning a paired serial, restore a positive unit-bound cost layer even at $0. */
+      restoreEntityLayer?: boolean;
     }>;
     jobId: string;
     operationId: string;
@@ -30215,6 +30658,14 @@ async function createMaterialWipEntries(
       })
     : new Map<string, { quantity: number | null; amount: number }[]>();
 
+  const bookedByEntity = new Map<
+    string,
+    { cost: number; costLedgerId: string | null }
+  >();
+  // Written once after the loop. Each row's id is made here so a booked unit
+  // keeps the cost row that valued it.
+  const costLedgerRows: Insertable<KyselyDatabase["costLedger"]>[] = [];
+
   for (const ledger of consumptionLedgers) {
     const ledgerQty = Number(ledger.quantity);
     if (ledgerQty === 0) continue;
@@ -30234,6 +30685,8 @@ async function createMaterialWipEntries(
         projectId: ledger.projectId ?? null
       });
       cost = cogsResult.totalCost;
+    } else if (ledger.overrideCost !== undefined) {
+      cost = ledger.overrideCost;
     } else {
       // A return to a consume-to-project job takes back what the project paid
       // (as a Project Issue return does), whatever the item costs today.
@@ -30253,7 +30706,54 @@ async function createMaterialWipEntries(
       }
     }
 
-    if (cost <= 0) continue;
+    if (!isConsumption && ledger.restoreEntityLayer && ledger.trackedEntityId) {
+      const id = nanoid();
+      costLedgerRows.push({
+        id,
+        itemLedgerType: "Consumption",
+        costLedgerType: "Direct Cost",
+        adjustment: false,
+        documentType: "Job Consumption",
+        documentId: jobId,
+        itemId: ledger.itemId,
+        trackedEntityId: ledger.trackedEntityId,
+        quantity: absQty,
+        cost,
+        remainingQuantity: absQty,
+        postingDate: today,
+        projectId: ledger.projectId ?? null,
+        companyId
+      });
+      bookedByEntity.set(ledger.trackedEntityId, { cost, costLedgerId: id });
+      if (cost <= 0) continue;
+    } else if (cost <= 0) {
+      if (isConsumption && ledger.trackedEntityId) {
+        // No journal for nothing, but the unit keeps a row of what its issue
+        // was worth, so an Unscrap restores it at $0, not at today's cost.
+        const id = nanoid();
+        costLedgerRows.push({
+          id,
+          itemLedgerType: "Consumption",
+          costLedgerType: "Direct Cost",
+          adjustment: false,
+          documentType: "Job Consumption",
+          documentId: jobId,
+          itemId: ledger.itemId,
+          trackedEntityId: ledger.trackedEntityId,
+          quantity: -absQty,
+          cost: 0,
+          remainingQuantity: 0,
+          postingDate: today,
+          projectId: ledger.projectId ?? null,
+          companyId
+        });
+        bookedByEntity.set(ledger.trackedEntityId, {
+          cost: 0,
+          costLedgerId: id
+        });
+      }
+      continue;
+    }
 
     const jlRef = nanoid();
     const inventoryAccount = resolveInventoryAccount(
@@ -30329,23 +30829,32 @@ async function createMaterialWipEntries(
       );
     }
 
-    await trx
-      .insertInto("costLedger")
-      .values({
+    if (
+      isConsumption ||
+      !ledger.restoreEntityLayer ||
+      !ledger.trackedEntityId
+    ) {
+      const id = nanoid();
+      costLedgerRows.push({
+        id,
         itemLedgerType: "Consumption",
         costLedgerType: "Direct Cost",
         adjustment: false,
         documentType: "Job Consumption",
         documentId: jobId,
         itemId: ledger.itemId,
+        trackedEntityId: ledger.trackedEntityId ?? null,
         quantity: isConsumption ? -absQty : absQty,
         cost: isConsumption ? -cost : cost,
         remainingQuantity: 0,
         postingDate: today,
         projectId: ledger.projectId ?? null,
         companyId
-      })
-      .execute();
+      });
+      if (isConsumption && ledger.trackedEntityId) {
+        bookedByEntity.set(ledger.trackedEntityId, { cost, costLedgerId: id });
+      }
+    }
 
     for (let i = 0; i < 2; i++) {
       journalLineDimensionsMeta.push({
@@ -30357,7 +30866,11 @@ async function createMaterialWipEntries(
     }
   }
 
-  if (journalLineInserts.length === 0) return;
+  if (costLedgerRows.length > 0) {
+    await trx.insertInto("costLedger").values(costLedgerRows).execute();
+  }
+
+  if (journalLineInserts.length === 0) return { bookedByEntity };
 
   // Same hoisted `today` as this function's ledger rows (see above). A
   // Provisional journal has no accounting period.
@@ -30482,6 +30995,7 @@ async function createMaterialWipEntries(
       }))
     });
   }
+  return { bookedByEntity };
 }
 
 // Each child's quantity is its own persist boundary — it becomes one
@@ -31252,6 +31766,831 @@ async function assertTravelerRequirementOpen(
 
 const FLOOR_JOB_STATUSES = new Set(["Ready", "In Progress", "Paused"]);
 
+type PairingAttemptPayload = {
+  jobOperationId: string | null;
+  materialId: string;
+  sourceId: string;
+  expectedSerial: string | null;
+  parentTrackedEntityId: string | null;
+  startIntent: boolean;
+  materialRequestId: string | null;
+  scanCode: string | null;
+};
+
+type ReleasedPairing = {
+  id: string;
+  jobId: string;
+  jobMaterialId: string | null;
+  sourceId: string;
+  outputId: string;
+  serial: string;
+  assignedSerial: boolean;
+  bookedIssueCost: number | null;
+  bookedCostLedgerId: string | null;
+};
+
+function unreceivedPackedUnits(
+  trx: KyselyTx,
+  companyId: string,
+  trackedEntityIds: string[]
+) {
+  return trx
+    .selectFrom("jobUnitPairing as p")
+    .select("p.outputId")
+    .where("p.companyId", "=", companyId)
+    .where("p.releasedAt", "is", null)
+    .where("p.outputId", "in", trackedEntityIds)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("itemLedger as il")
+            .select("il.id")
+            .whereRef("il.companyId", "=", "p.companyId")
+            .whereRef("il.trackedEntityId", "=", "p.outputId")
+            .where("il.documentType", "=", "Job Receipt")
+        )
+      )
+    );
+}
+
+/** A logged pack-out is available for receipt, but has no inventory cost layer
+ * until that receipt posts. Call after locking the issued tracked rows: a
+ * concurrent receipt then either committed its layer or must wait for us. */
+async function assertPackedUnitsReceivedForIssue(
+  trx: KyselyTx,
+  companyId: string,
+  trackedEntityIds: string[]
+) {
+  if (trackedEntityIds.length === 0) return;
+  const pending = await unreceivedPackedUnits(
+    trx,
+    companyId,
+    trackedEntityIds
+  ).executeTakeFirst();
+  if (pending) {
+    throw new InvalidInputError(
+      "Receive this packed unit into inventory before issuing it."
+    );
+  }
+}
+
+/**
+ * Locks the units leaving on a shipment and refuses one under a quality hold.
+ * Linking a unit to an issue takes a key-share lock on it, so a hold opened
+ * after the unit was assigned is either seen here or waits for this posting.
+ */
+async function lockShippingUnitsNotHeld(
+  trx: KyselyTx,
+  companyId: string,
+  trackedEntityIds: string[]
+) {
+  const ids = [...new Set(trackedEntityIds)].sort();
+  if (ids.length === 0) return;
+  await trx
+    .selectFrom("trackedEntity")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "in", ids)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const held = await trx
+    .selectFrom("unitQualityHold")
+    .select("trackedEntityId")
+    .where("companyId", "=", companyId)
+    .where("trackedEntityId", "in", ids)
+    .limit(1)
+    .executeTakeFirst();
+  if (held) {
+    throw new InvalidInputError(
+      "A unit on this shipment is on quality hold. Remove it from the shipment or resolve the issue first."
+    );
+  }
+}
+
+/**
+ * Refuse to consume stock or record production on a job whose method is held:
+ * its bill of material is not on it yet, and anything posted would block the
+ * Get Method that settles it.
+ */
+async function refuseHeldJobIssue(
+  trx: KyselyTx,
+  companyId: string,
+  jobId: string
+) {
+  // A job is held only from its insert, so a job read as not held here cannot
+  // become held before this transaction commits.
+  const held = await trx
+    .selectFrom("job")
+    .select("id")
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .where("serialSourceMethodPending", "=", true)
+    .executeTakeFirst();
+  if (held) {
+    throw new InvalidInputError(
+      "This job's bill of material is not on it yet: use Get Method on the job before issuing material or recording production on it."
+    );
+  }
+}
+
+/** Serialize the floor with both ERP receipt and terminal-operation Finish. */
+async function lockPairedJob(trx: KyselyTx, companyId: string, jobId: string) {
+  const { rows } = await sql<{ id: string }>`
+    SELECT j.id FROM job j
+    WHERE j.id = ${jobId} AND j."companyId" = ${companyId}
+      AND job_requires_serial_pairing(j.id, j."companyId")
+    FOR UPDATE OF j
+  `.execute(trx);
+  return rows.length > 0;
+}
+
+const trackedUnitItemId = sql<string | null>`COALESCE(unit."itemId",
+  CASE WHEN unit."sourceDocument" = 'Item' THEN unit."sourceDocumentId" END)`;
+
+async function assertNoReceipt(
+  trx: KyselyTx,
+  companyId: string,
+  outputId: string
+) {
+  const received = await trx
+    .selectFrom("itemLedger")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("trackedEntityId", "=", outputId)
+    .where("documentType", "=", "Job Receipt")
+    .executeTakeFirst();
+  if (received) {
+    throw new InvalidInputError(
+      "This sales unit has been received. Its packed component cannot be changed."
+    );
+  }
+}
+
+/** Keep the id on the operator's screen. Move the other pieces of a new
+ * deferred seed to individual blank outputs in stable unit-axis order without
+ * spending destination serial sequence numbers. */
+async function separateUnstartedPieces(
+  trx: KyselyTx,
+  companyId: string,
+  userId: string,
+  outputId: string,
+  quantity: number
+) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    throw new InvalidInputError("Expected a whole serialized job unit");
+  }
+  if (quantity === 1) return;
+  const recorded = await sql`
+    SELECT 1 FROM "trackedActivityOutput"
+    WHERE "companyId" = ${companyId} AND "trackedEntityId" = ${outputId}
+      AND EXISTS (SELECT 1 FROM "trackedActivity" a WHERE a.id = "trackedActivityOutput"."trackedActivityId" AND a.type IN ('Consume','Complete'))
+    LIMIT 1
+  `.execute(trx);
+  if (recorded.rows.length) {
+    throw new InvalidInputError(
+      "This multi-piece output already has work recorded. Select an individual sales unit."
+    );
+  }
+  await sql`
+    WITH seed AS (
+      UPDATE "trackedEntity" SET quantity = 1
+      WHERE id = ${outputId} AND "companyId" = ${companyId} AND quantity = ${quantity}
+      RETURNING *
+    ), pieces AS (
+      INSERT INTO "trackedEntity" ("sourceDocument", "sourceDocumentId", "sourceDocumentReadableId",
+        quantity, status, attributes, "itemId", "expirationDate", "companyId", "createdBy", "createdAt")
+      SELECT s."sourceDocument", s."sourceDocumentId", s."sourceDocumentReadableId", 1, 'Reserved',
+        jsonb_build_object('Job', s.attributes->>'Job', 'Job Make Method', s.attributes->>'Job Make Method'), s."itemId",
+        s."expirationDate", s."companyId", ${userId}, greatest(now(), (
+          SELECT max(te."createdAt") FROM "trackedEntity" te
+          WHERE te."companyId"=s."companyId" AND te.attributes->>'Job Make Method'=s.attributes->>'Job Make Method'
+        )) + n * interval '1 millisecond'
+      FROM seed s CROSS JOIN generate_series(1, ${quantity}::int - 1) n
+      RETURNING id
+    )
+    INSERT INTO "jobOperationTrackedEntity" ("jobOperationId", "trackedEntityId", "companyId", "createdBy")
+    SELECT scope."jobOperationId", pieces.id, scope."companyId", ${userId}
+    FROM "jobOperationTrackedEntity" scope
+    JOIN "jobOperation" op ON op.id=scope."jobOperationId" AND op."companyId"=scope."companyId"
+    CROSS JOIN pieces
+    WHERE scope."trackedEntityId"=${outputId} AND scope."companyId"=${companyId} AND op.status NOT IN ('Done','Canceled')
+  `.execute(trx);
+}
+
+async function assertPackoutSlotOpen(
+  trx: KyselyTx,
+  companyId: string,
+  jobId: string,
+  outputId: string
+) {
+  const {
+    rows: [job]
+  } = await sql<{ closed: boolean; full: boolean }>`
+    SELECT status IN ('Completed', 'Closed', 'Cancelled') AS closed,
+      (SELECT count(*) FROM job_started_paired_outputs(j.id, j."companyId") started(id)
+       WHERE started.id <> ${outputId}) >= j.quantity AS full
+    FROM job j WHERE j.id = ${jobId} AND j."companyId" = ${companyId}
+  `.execute(trx);
+  if (!job || job.closed) {
+    throw new InvalidInputError(
+      "Reopen the packing job before issuing more material."
+    );
+  }
+  if (job.full) {
+    throw new InvalidInputError(
+      "All planned sales units already have material. Correct an existing issue or increase the job quantity."
+    );
+  }
+  await assertNoReceipt(trx, companyId, outputId);
+}
+
+/**
+ * Reconciles a durable client-retained attemptId under advisory lock BEFORE
+ * capacity, availability, or already-resolved exits.
+ * - Active exact match -> returns original outputId, serial, pairingId.
+ * - Released pairing or mismatched payload -> refuses with 409 and zero writes.
+ * - Not found -> returns `{ status: "new" }`.
+ */
+async function reconcilePairingAttempt(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    attemptId: string;
+    payload: PairingAttemptPayload;
+  }
+): Promise<
+  | { status: "new" }
+  | { status: "replayed"; pairingId: string; outputId: string; serial: string }
+> {
+  const { companyId, attemptId, payload } = args;
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array('jup-attempt', ${companyId}::text, ${attemptId}::text)::text, 0))`.execute(
+    trx
+  );
+  const existing = await trx
+    .selectFrom("jobUnitPairing")
+    .select([
+      "id",
+      "jobMaterialId",
+      "sourceId",
+      "outputId",
+      "serial",
+      "releasedAt",
+      "attemptPayload"
+    ])
+    .where("companyId", "=", companyId)
+    .where("attemptId", "=", attemptId)
+    .forUpdate()
+    .executeTakeFirst();
+
+  if (!existing) return { status: "new" };
+
+  if (existing.releasedAt !== null) {
+    throw new ServerFnError(
+      "This issue attempt was already released. Scan again to start a new issue.",
+      409
+    );
+  }
+
+  const stored = (existing.attemptPayload ??
+    {}) as Partial<PairingAttemptPayload>;
+  // A true retry repeats the original request exactly, so every field must
+  // match, an omitted one included: a field left out is not a wildcard.
+  const materialMatches = existing.jobMaterialId === payload.materialId;
+  const sourceMatches = existing.sourceId === payload.sourceId;
+  const serialMatches =
+    (stored.expectedSerial ?? null) === payload.expectedSerial &&
+    (payload.expectedSerial === null ||
+      existing.serial === payload.expectedSerial);
+  const intentMatches = Boolean(stored.startIntent) === payload.startIntent;
+  const outputMatches =
+    (stored.parentTrackedEntityId ?? null) === payload.parentTrackedEntityId;
+  const operationMatches =
+    (stored.jobOperationId ?? null) === payload.jobOperationId;
+  const requestMatches =
+    (stored.materialRequestId ?? null) === payload.materialRequestId;
+  const scanMatches = (stored.scanCode ?? null) === payload.scanCode;
+
+  if (
+    !materialMatches ||
+    !sourceMatches ||
+    !serialMatches ||
+    !intentMatches ||
+    !outputMatches ||
+    !operationMatches ||
+    !requestMatches ||
+    !scanMatches
+  ) {
+    throw new ServerFnError(
+      "This attempt ID was already used with a different issue request.",
+      409
+    );
+  }
+
+  return {
+    status: "replayed",
+    pairingId: existing.id,
+    outputId: existing.outputId,
+    serial: existing.serial
+  };
+}
+
+/** Record a qualifying serial-source issue in the same transaction that books
+ * material consumption and WIP. */
+async function bindJobUnit(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    userId: string;
+    materialId?: string;
+    operationId?: string;
+    outputId: string;
+    attemptId?: string;
+    attemptPayload?: PairingAttemptPayload;
+    children: {
+      trackedEntityId: string;
+      quantity: number;
+      expectedSerial?: string;
+    }[];
+  }
+): Promise<
+  | { mode: "issue" }
+  | { mode: "pack-other" }
+  | {
+      mode: "already-issued";
+      pairingId: string;
+      outputId: string;
+      serial: string;
+    }
+  | {
+      mode: "paired";
+      pairingId: string;
+      outputId: string;
+      serial: string;
+      sourceId: string;
+    }
+> {
+  const { companyId, userId, materialId, operationId, outputId, children } =
+    args;
+  const {
+    rows: [plan]
+  } = await sql<{
+    jobId: string;
+    makeMethodId: string;
+    plannedMaterialId: string;
+    sourceItem: string;
+    salesItem: string;
+    locationId: string | null;
+    operationId: string | null;
+  }>`
+    SELECT j.id AS "jobId", mm.id AS "makeMethodId", m.id AS "plannedMaterialId", m."itemId" AS "sourceItem",
+      j."itemId" AS "salesItem", j."locationId", m."jobOperationId" AS "operationId"
+    FROM "jobMaterial" m
+    JOIN "jobMakeMethod" mm ON mm.id=m."jobMakeMethodId" AND mm."companyId"=m."companyId" AND mm."parentMaterialId" IS NULL
+    JOIN job j ON j.id=mm."jobId" AND j."companyId"=m."companyId" AND j.id=m."jobId"
+    WHERE m."companyId" = ${companyId}
+      AND m.id = ${materialId ?? null}
+      AND m."isSerialSource" = true
+      AND job_requires_serial_pairing(j.id, j."companyId")
+    FOR UPDATE OF j
+  `.execute(trx);
+
+  if (!plan) {
+    // Non-serial-source line (e.g. a carton or an unmarked second line of the
+    // same SKU) on a paired job: separate unstarted pieces from a deferred seed
+    // without spending destination serials or creating a pairing.
+    const {
+      rows: [seed]
+    } = await sql<{ jobId: string; quantity: number; status: string }>`
+      SELECT j.id AS "jobId", output.quantity, output.status FROM job j
+      JOIN "trackedEntity" output ON output.attributes->>'Job' = j.id
+        AND output."companyId" = j."companyId" AND output."itemId" = j."itemId"
+      JOIN "jobMakeMethod" mm ON mm.id = output.attributes->>'Job Make Method'
+        AND mm."jobId" = j.id AND mm."companyId" = j."companyId" AND mm."parentMaterialId" IS NULL
+      WHERE output.id = ${outputId} AND j."companyId" = ${companyId}
+        AND job_requires_serial_pairing(j.id, j."companyId")
+      FOR UPDATE OF j, output
+    `.execute(trx);
+    if (seed) {
+      await assertPackoutSlotOpen(trx, companyId, seed.jobId, outputId);
+      if (!["Reserved", "Available"].includes(seed.status)) {
+        throw new InvalidInputError(
+          "Select an eligible sales unit on this pack-out job."
+        );
+      }
+      await separateUnstartedPieces(
+        trx,
+        companyId,
+        userId,
+        outputId,
+        Number(seed.quantity)
+      );
+      return { mode: "pack-other" };
+    }
+    return { mode: "issue" };
+  }
+
+  const [child] = children;
+  if (
+    !child ||
+    children.length !== 1 ||
+    !isFullDraw(1, Number(child.quantity)) ||
+    (operationId && plan.operationId && operationId !== plan.operationId)
+  ) {
+    throw new InvalidInputError(
+      "Scan one whole unit of the marked serial-source component on its operation."
+    );
+  }
+
+  if (args.attemptId && args.attemptPayload) {
+    const replay = await reconcilePairingAttempt(trx, {
+      companyId,
+      attemptId: args.attemptId,
+      payload: args.attemptPayload
+    });
+    if (replay.status === "replayed") {
+      return {
+        mode: "already-issued",
+        pairingId: replay.pairingId,
+        outputId: replay.outputId,
+        serial: replay.serial
+      };
+    }
+  }
+
+  const active = await trx
+    .selectFrom("jobUnitPairing")
+    .select(["id", "sourceId", "outputId", "jobMaterialId"])
+    .where("companyId", "=", companyId)
+    .where("releasedAt", "is", null)
+    .where((eb) =>
+      eb.or([
+        eb("sourceId", "=", child.trackedEntityId),
+        eb("outputId", "=", outputId)
+      ])
+    )
+    .execute();
+  if (active.length) {
+    throw new InvalidInputError(
+      "This unit already has a packed component or the component belongs to another sales unit. Correct the existing scan first."
+    );
+  }
+
+  const source = await trx
+    .selectFrom("trackedEntity as unit")
+    .select([
+      "id",
+      "status",
+      "quantity",
+      "readableId",
+      "attributes",
+      trackedUnitItemId.as("itemId")
+    ])
+    .where("id", "=", child.trackedEntityId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+
+  const output = await trx
+    .selectFrom("trackedEntity")
+    .select(["id", "quantity", "status", "readableId", "itemId", "attributes"])
+    .where("id", "=", outputId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+
+  if (source.readableId === null || source.readableId.trim() === "") {
+    throw new InvalidInputError(
+      "The serial-source component has a blank serial number and cannot be carried to the finished unit."
+    );
+  }
+  if (
+    source.itemId !== plan.sourceItem ||
+    Number(source.quantity) !== 1 ||
+    source.status !== "Available"
+  ) {
+    throw new InvalidInputError(
+      "Scan an available, individually numbered unit of the marked serial-source component."
+    );
+  }
+  if (
+    child.expectedSerial !== undefined &&
+    source.readableId !== child.expectedSerial
+  ) {
+    throw new InvalidInputError(
+      "The component serial has changed. Refresh and scan its label again."
+    );
+  }
+
+  const attributes = output.attributes as Record<string, unknown> | null;
+  if (
+    output.itemId !== plan.salesItem ||
+    attributes?.["Job Make Method"] !== plan.makeMethodId ||
+    attributes.Job !== plan.jobId ||
+    !["Reserved", "Available"].includes(output.status)
+  ) {
+    throw new InvalidInputError(
+      "Select an eligible sales unit on this pack-out job."
+    );
+  }
+  const outputHasLabel =
+    output.readableId !== null && output.readableId.trim() !== "";
+  if (outputHasLabel && output.readableId !== source.readableId) {
+    throw new InvalidInputError(
+      `The sales unit already has a different serial (${output.readableId}). Correct the serial or select another unit.`
+    );
+  }
+
+  await assertPackoutSlotOpen(trx, companyId, plan.jobId, outputId);
+
+  const positions = await trx
+    .selectFrom("itemLedger")
+    .select((eb) => [
+      "locationId",
+      eb.fn.sum<number>("quantity").as("quantity")
+    ])
+    .where("companyId", "=", companyId)
+    .where("itemId", "=", plan.sourceItem)
+    .where("trackedEntityId", "=", source.id)
+    .groupBy(["locationId", "storageUnitId", "projectId"])
+    .having((eb) => eb(eb.fn.sum("quantity"), "!=", 0))
+    .execute();
+  if (
+    positions.length !== 1 ||
+    positions[0]?.locationId !== plan.locationId ||
+    Number(positions[0].quantity) !== 1
+  ) {
+    throw new InvalidInputError(
+      "Expected exactly one stocked component unit at the pack-out location."
+    );
+  }
+
+  const serial = source.readableId;
+  // Serialize competing writers of the same (company, destination item, literal serial),
+  // including manual edits, even when they lock different physical rows.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array(${companyId}::text, ${plan.salesItem}::text, ${serial}::text)::text, 0))`.execute(
+    trx
+  );
+
+  const collision = await trx
+    .selectFrom("trackedEntity as unit")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("readableId", "=", serial)
+    .where(trackedUnitItemId, "=", plan.salesItem)
+    .where("id", "!=", outputId)
+    .where("status", "!=", "Scrapped")
+    .executeTakeFirst();
+  if (collision) {
+    throw new InvalidInputError(
+      "This serial already identifies another unit of the finished item."
+    );
+  }
+
+  await separateUnstartedPieces(
+    trx,
+    companyId,
+    userId,
+    output.id!,
+    Number(output.quantity)
+  );
+
+  const assignedSerial = !outputHasLabel;
+  if (assignedSerial) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ readableId: serial })
+      .where("id", "=", outputId)
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("readableId", "is", null),
+          eb(sql<string>`btrim("readableId")`, "=", "")
+        ])
+      )
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  }
+
+  const inserted = await trx
+    .insertInto("jobUnitPairing")
+    .values({
+      companyId,
+      jobId: plan.jobId,
+      jobMaterialId: plan.plannedMaterialId,
+      sourceId: child.trackedEntityId,
+      outputId,
+      serial,
+      assignedSerial,
+      attemptId: args.attemptId ?? null,
+      attemptPayload: args.attemptPayload ? toJson(args.attemptPayload) : null,
+      createdBy: userId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  return {
+    mode: "paired",
+    pairingId: inserted.id,
+    outputId,
+    serial,
+    sourceId: child.trackedEntityId
+  };
+}
+
+async function assertPackoutNotLogged(
+  trx: KyselyTx,
+  companyId: string,
+  outputId: string
+) {
+  const logged = await sql`SELECT 1 FROM "jobUnitPairing" pair
+    JOIN "trackedActivityOutput" o ON o."companyId" = pair."companyId" AND o."trackedEntityId" = pair."outputId"
+    JOIN "trackedActivity" a ON a.id = o."trackedActivityId" AND a."companyId" = o."companyId"
+    JOIN "jobMaterial" m ON m.id = pair."jobMaterialId" AND m."companyId" = o."companyId"
+    WHERE pair."companyId" = ${companyId} AND pair."outputId" = ${outputId} AND pair."releasedAt" IS NULL
+      AND a.type = 'Complete' AND a."sourceDocument" = 'Job Operation'
+      AND a.attributes->>'Job' = pair."jobId"
+      AND (a.attributes->>'Job Unit Pairing' = pair.id OR
+        (NOT (a.attributes ? 'Job Unit Pairing') AND
+          (m."jobOperationId" IS NULL OR m."jobOperationId" = a."sourceDocumentId")))
+    LIMIT 1`.execute(trx);
+  if (logged.rows.length) {
+    throw new InvalidInputError(
+      "This sales unit has been logged complete. Its fitted component cannot be removed."
+    );
+  }
+}
+
+async function releaseJobUnit(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    userId: string;
+    sourceId?: string;
+    outputId?: string;
+    materialId?: string;
+    quantity?: number;
+    /** The pairing the caller saw: null for none. Undefined compares nothing unless required. */
+    pairingId?: string | null;
+    returned?: { trackedEntityId: string; quantity: number }[];
+    scrapOutput?: boolean;
+  }
+): Promise<ReleasedPairing | null> {
+  const {
+    companyId,
+    userId,
+    sourceId,
+    outputId,
+    materialId,
+    quantity,
+    returned,
+    scrapOutput
+  } = args;
+  let related = trx
+    .selectFrom("jobUnitPairing")
+    .selectAll()
+    .where("companyId", "=", companyId);
+  if (returned) {
+    related = related.where(
+      "sourceId",
+      "in",
+      returned.map((child) => child.trackedEntityId)
+    );
+  } else if (sourceId) {
+    related = related.where("sourceId", "=", sourceId);
+  } else {
+    related = related.where("outputId", "=", outputId!);
+  }
+  const active = related.where("releasedAt", "is", null);
+  const first = await active.executeTakeFirst();
+
+  if (
+    (scrapOutput || (sourceId && args.pairingId !== undefined)) &&
+    (first?.id ?? null) !== (args.pairingId ?? null)
+  ) {
+    throw new InvalidInputError(
+      "This packing relationship has changed. Reopen Scrap and confirm the unit."
+    );
+  }
+
+  if (!first) {
+    if (
+      returned &&
+      (args.pairingId ||
+        (await related
+          .where("outputId", "=", outputId!)
+          .where("jobMaterialId", "=", materialId!)
+          .executeTakeFirst()))
+    ) {
+      throw new InvalidInputError(
+        "This component has already been removed from the sales unit."
+      );
+    }
+    return null;
+  }
+
+  if (
+    (outputId && first.outputId !== outputId) ||
+    (materialId && materialId !== first.jobMaterialId)
+  ) {
+    throw new InvalidInputError(
+      "The component does not match the current packing relationship."
+    );
+  }
+
+  await lockPairedJob(trx, companyId, first.jobId);
+  const pairs = await active.forUpdate().execute();
+  const [pair] = pairs;
+  if (
+    !pair ||
+    pairs.length !== 1 ||
+    pair.id !== first.id ||
+    (outputId && pair.outputId !== outputId) ||
+    (materialId && materialId !== pair.jobMaterialId) ||
+    (quantity !== undefined && quantity !== 1) ||
+    (returned && (returned.length !== 1 || returned[0]!.quantity !== 1))
+  ) {
+    throw new InvalidInputError(
+      "The component does not match the current packing relationship."
+    );
+  }
+
+  // Require and revalidate the pairing ID the operator saw on undo and scrap.
+  if (returned) {
+    if (!args.pairingId || args.pairingId !== pair.id) {
+      throw new InvalidInputError(
+        "This packing relationship has changed. Refresh the unit before giving its component back."
+      );
+    }
+  } else if (sourceId && args.pairingId !== pair.id) {
+    throw new InvalidInputError(
+      "This packing relationship has changed. Reopen Scrap and confirm the unit."
+    );
+  }
+
+  await assertNoReceipt(trx, companyId, pair.outputId);
+
+  if (!scrapOutput) {
+    await assertPackoutNotLogged(trx, companyId, pair.outputId);
+    const inspected = await sql`
+      SELECT 1 FROM inspection i
+      WHERE i."companyId" = ${companyId} AND i."sourceDocument" = 'Job Operation'
+        AND i."sourceDocumentId" = ${pair.jobId} AND i.status <> 'Cancelled'
+        AND ((${pair.outputId} = ANY(i."acceptedUnitIds") AND i."dispositionedAt" >= ${pair.createdAt})
+          OR EXISTS (
+          SELECT 1 FROM "inspectionSample" s WHERE s."inspectionId" = i.id AND s."companyId" = i."companyId"
+            AND s."trackedEntityId" = ${pair.outputId}
+            AND ((s.status <> 'Pending' AND coalesce(s."inspectedAt", s."createdAt") >= ${pair.createdAt}) OR EXISTS (
+              SELECT 1 FROM "inspectionMeasurement" m WHERE m."inspectionSampleId" = s.id
+                AND m."companyId" = s."companyId" AND m.status <> 'Pending'
+                AND coalesce(m."inspectedAt", m."createdAt") >= ${pair.createdAt}
+            ))
+        )) LIMIT 1
+    `.execute(trx);
+    if (inspected.rows.length) {
+      throw new InvalidInputError(
+        "Quality has recorded an inspection for this unit. Clear its result before removing the component."
+      );
+    }
+  }
+
+  await trx
+    .updateTable("jobUnitPairing")
+    .set({ releasedAt: sql`now()`, updatedBy: userId, updatedAt: sql`now()` })
+    .where("companyId", "=", companyId)
+    .where("id", "=", pair.id)
+    .where("releasedAt", "is", null)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  if (pair.assignedSerial && !scrapOutput) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ readableId: null })
+      .where("companyId", "=", companyId)
+      .where("id", "=", pair.outputId)
+      .where("readableId", "=", pair.serial)
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  }
+
+  return {
+    id: pair.id,
+    jobId: pair.jobId,
+    jobMaterialId: pair.jobMaterialId,
+    sourceId: pair.sourceId,
+    outputId: pair.outputId,
+    serial: pair.serial,
+    assignedSerial: pair.assignedSerial,
+    bookedIssueCost:
+      pair.bookedIssueCost !== null && pair.bookedIssueCost !== undefined
+        ? Number(pair.bookedIssueCost)
+        : null,
+    bookedCostLedgerId: pair.bookedCostLedgerId ?? null
+  };
+}
+
 /** Starts a unit for a free serial unit and issues it there, in one transaction. */
 async function startTrackedEntityUnit(
   db: Kysely<KyselyDatabase>,
@@ -31261,12 +32600,16 @@ async function startTrackedEntityUnit(
     jobOperationId: string;
     materialId: string;
     trackedEntityId: string;
+    attemptId?: string;
+    expectedSerial?: string;
+    scanCode?: string;
     companyToday: CalendarDate;
     accounting: Awaited<ReturnType<typeof loadConsumeAccountingContext>>;
   }
 ): Promise<{
   trackedEntityId: string;
   readableId: string | null;
+  pairingId: string | undefined;
   warning: string | undefined;
 }> {
   const { companyId, userId, jobOperationId, companyToday, accounting } = args;
@@ -31292,6 +32635,47 @@ async function startTrackedEntityUnit(
     if (!operation?.jobMakeMethodId) {
       throw new NotFoundError("Job operation not found");
     }
+
+    // Locked first, so every start and attempt replay on this job serializes
+    // cleanly before capacity, status, or availability exits.
+    const job = await trx
+      .selectFrom("job")
+      .select(["id", "jobId", "quantity", "itemId", "status"])
+      .where("id", "=", operation.jobId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!job) throw new NotFoundError("Job not found");
+
+    const attemptPayload: PairingAttemptPayload | undefined = args.attemptId
+      ? {
+          jobOperationId,
+          materialId: args.materialId,
+          sourceId: args.trackedEntityId,
+          expectedSerial: args.expectedSerial ?? null,
+          parentTrackedEntityId: null,
+          startIntent: true,
+          materialRequestId: null,
+          scanCode: args.scanCode ?? null
+        }
+      : undefined;
+
+    if (args.attemptId && attemptPayload) {
+      const replay = await reconcilePairingAttempt(trx, {
+        companyId,
+        attemptId: args.attemptId,
+        payload: attemptPayload
+      });
+      if (replay.status === "replayed") {
+        return {
+          trackedEntityId: replay.outputId,
+          readableId: replay.serial,
+          pairingId: replay.pairingId,
+          warning: undefined
+        };
+      }
+    }
+
     // Only the job's own make method starts units: its quantity caps them.
     if (operation.parentMaterialId) {
       throw new InvalidInputError("Only the job's own units start from a scan");
@@ -31327,7 +32711,7 @@ async function startTrackedEntityUnit(
     const requirement = await trx
       .selectFrom("jobMaterial")
       .innerJoin("item", "item.id", "jobMaterial.itemId")
-      .select("jobMaterial.id")
+      .select(["jobMaterial.id", "jobMaterial.isSerialSource"])
       .where("jobMaterial.id", "=", args.materialId)
       .where("jobMaterial.companyId", "=", companyId)
       .where("jobMaterial.jobMakeMethodId", "=", operation.jobMakeMethodId)
@@ -31353,55 +32737,113 @@ async function startTrackedEntityUnit(
       );
     }
 
-    // Locked first, so every start on this job runs one after the other.
-    const job = await trx
-      .selectFrom("job")
-      .select(["id", "jobId", "quantity", "itemId", "status"])
-      .where("id", "=", operation.jobId)
-      .where("companyId", "=", companyId)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!job) throw new NotFoundError("Job not found");
     if (!FLOOR_JOB_STATUSES.has(job.status)) {
       throw new InvalidInputError("This job is not released to the shop floor");
     }
 
-    // Scrapped units are replaced, so they do not count toward the quantity.
-    const onMakeMethod = trx
-      .selectFrom("trackedEntity")
-      .where("companyId", "=", companyId)
-      .where(
-        sql<boolean>`attributes->>'Job Make Method' = ${operation.jobMakeMethodId}`
-      )
-      .where("status", "!=", "Scrapped");
+    // For a serial-source pack-out job with a deferred/unnumbered seed, claim or
+    // split one piece from the unstarted seed rather than failing capacity.
+    let unit: { id: string } | undefined;
+    if (requirement.isSerialSource) {
+      const {
+        rows: [seedUnit]
+      } = await sql<{ id: string; quantity: number }>`
+        SELECT te.id, te.quantity
+        FROM "trackedEntity" te
+        WHERE te."companyId" = ${companyId}
+          AND te.attributes->>'Job Make Method' = ${operation.jobMakeMethodId}
+          AND te.status IN ('Available', 'Reserved')
+          AND NULLIF(btrim(COALESCE(te."readableId", '')), '') IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM "jobUnitPairing" p
+            WHERE p."companyId" = te."companyId"
+              AND p."outputId" = te.id
+              AND p."releasedAt" IS NULL
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM "trackedActivityOutput" tao
+            JOIN "trackedActivity" ta ON ta.id = tao."trackedActivityId"
+            WHERE tao."companyId" = te."companyId"
+              AND tao."trackedEntityId" = te.id
+              AND ta.type IN ('Consume', 'Complete')
+          )
+        ORDER BY te."createdAt" ASC, te.id ASC
+        LIMIT 1
+        FOR UPDATE OF te
+      `.execute(trx);
 
-    const built = await onMakeMethod
-      .select(sql<string>`coalesce(sum(quantity), 0)`.as("built"))
-      .executeTakeFirstOrThrow();
-    if (Number(built.built) >= Number(job.quantity)) {
-      throw new InvalidInputError("This job already has all its units");
+      if (seedUnit) {
+        const seedQty = Number(seedUnit.quantity);
+        if (seedQty > 1) {
+          await trx
+            .updateTable("trackedEntity")
+            .set({ quantity: round(seedQty - 1) })
+            .where("id", "=", seedUnit.id)
+            .where("companyId", "=", companyId)
+            .execute();
+          unit = await trx
+            .insertInto("trackedEntity")
+            .values({
+              sourceDocument: "Job",
+              sourceDocumentId: job.id,
+              sourceDocumentReadableId: job.jobId,
+              quantity: 1,
+              status: "Reserved",
+              attributes: {
+                Job: operation.jobId,
+                "Job Make Method": operation.jobMakeMethodId
+              },
+              itemId: job.itemId,
+              companyId,
+              createdBy: userId
+            })
+            .returning(["id"])
+            .executeTakeFirstOrThrow();
+        } else {
+          unit = { id: seedUnit.id };
+        }
+      }
     }
 
-    const unit = await trx
-      .insertInto("trackedEntity")
-      .values({
-        sourceDocument: "Job",
-        sourceDocumentId: job.id,
-        sourceDocumentReadableId: job.jobId,
-        quantity: 1,
-        status: "Reserved",
-        attributes: {
-          Job: operation.jobId,
-          "Job Make Method": operation.jobMakeMethodId
-        },
-        itemId: job.itemId,
-        companyId,
-        createdBy: userId
-      })
-      .returning(["id"])
-      .executeTakeFirstOrThrow();
+    if (!unit) {
+      // Scrapped units are replaced, so they do not count toward the quantity.
+      const onMakeMethod = trx
+        .selectFrom("trackedEntity")
+        .where("companyId", "=", companyId)
+        .where(
+          sql<boolean>`attributes->>'Job Make Method' = ${operation.jobMakeMethodId}`
+        )
+        .where("status", "!=", "Scrapped");
 
-    // A new unit is numbered here under any serial number timing.
+      const built = await onMakeMethod
+        .select(sql<string>`coalesce(sum(quantity), 0)`.as("built"))
+        .executeTakeFirstOrThrow();
+      if (Number(built.built) >= Number(job.quantity)) {
+        throw new InvalidInputError("This job already has all its units");
+      }
+
+      unit = await trx
+        .insertInto("trackedEntity")
+        .values({
+          sourceDocument: "Job",
+          sourceDocumentId: job.id,
+          sourceDocumentReadableId: job.jobId,
+          quantity: 1,
+          status: "Reserved",
+          attributes: {
+            Job: operation.jobId,
+            "Job Make Method": operation.jobMakeMethodId
+          },
+          itemId: job.itemId,
+          companyId,
+          createdBy: userId
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+    }
+
+    // A new unit is numbered here under any serial number timing, unless the
+    // job carries its serial from a marked component (guarded inside sequence).
     const readableId = await sequence.assignSerialNumberIfMissing(trx, {
       trackedEntityId: unit.id,
       companyId,
@@ -31414,7 +32856,17 @@ async function startTrackedEntityUnit(
       materialId: args.materialId,
       jobOperationId,
       parentTrackedEntityId: unit.id,
-      children: [{ trackedEntityId: args.trackedEntityId, quantity: 1 }],
+      children: [
+        {
+          trackedEntityId: args.trackedEntityId,
+          quantity: 1,
+          ...(args.expectedSerial !== undefined
+            ? { expectedSerial: args.expectedSerial }
+            : {})
+        }
+      ],
+      attemptId: args.attemptId,
+      attemptPayload,
       travelerScan: true,
       companyId,
       userId,
@@ -31425,8 +32877,9 @@ async function startTrackedEntityUnit(
     });
 
     return {
-      trackedEntityId: unit.id,
-      readableId,
+      trackedEntityId: consumed.trackedEntityId ?? unit.id,
+      readableId: consumed.readableId ?? readableId,
+      pairingId: consumed.pairingId,
       warning: consumed.warning
     };
   });
@@ -31444,6 +32897,9 @@ async function consumeTrackedEntitiesIntoOperation(
     itemId,
     parentTrackedEntityId,
     children,
+    attemptId,
+    attemptPayload,
+    scanCode,
     jobOperationStepId,
     unitNumber,
     overrideExpired,
@@ -31462,7 +32918,14 @@ async function consumeTrackedEntitiesIntoOperation(
     jobOperationId?: string;
     itemId?: string;
     parentTrackedEntityId: string;
-    children: { trackedEntityId: string; quantity: number }[];
+    children: {
+      trackedEntityId: string;
+      quantity: number;
+      expectedSerial?: string;
+    }[];
+    attemptId?: string;
+    attemptPayload?: PairingAttemptPayload;
+    scanCode?: string;
     jobOperationStepId?: string;
     unitNumber?: number;
     overrideExpired?: boolean;
@@ -31493,8 +32956,60 @@ async function consumeTrackedEntitiesIntoOperation(
     remainingQuantity: number;
   }>;
   warning: string | undefined;
+  trackedEntityId?: string;
+  readableId?: string | null;
+  pairingId?: string;
 }> {
   let expiredWarning: string | undefined;
+
+  // A delivery's payload is kept without an attempt id too: it names the
+  // material request, which is how a resend finds the pairing it made.
+  const effectiveAttemptPayload: PairingAttemptPayload | undefined =
+    materialId &&
+    children.length === 1 &&
+    (attemptId || attemptPayload?.materialRequestId)
+      ? (attemptPayload ?? {
+          jobOperationId: jobOperationId ?? null,
+          materialId,
+          sourceId: children[0]!.trackedEntityId,
+          expectedSerial: children[0]!.expectedSerial ?? null,
+          parentTrackedEntityId,
+          startIntent: false,
+          materialRequestId: null,
+          scanCode: scanCode ?? null
+        })
+      : undefined;
+
+  // For paired jobs or durable attempt replays, lock the job BEFORE availability
+  // checks so an active replay returns its original result even after the source
+  // became Consumed or the job filled its last slot.
+  if (materialId) {
+    const matOwner = await trx
+      .selectFrom("jobMaterial")
+      .select("jobId")
+      .where("id", "=", materialId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (matOwner?.jobId) {
+      await lockPairedJob(trx, companyId, matOwner.jobId);
+    }
+  }
+  if (attemptId && effectiveAttemptPayload) {
+    const replay = await reconcilePairingAttempt(trx, {
+      companyId,
+      attemptId,
+      payload: effectiveAttemptPayload
+    });
+    if (replay.status === "replayed") {
+      return {
+        splitEntities: [],
+        warning: undefined,
+        trackedEntityId: replay.outputId,
+        readableId: replay.serial,
+        pairingId: replay.pairingId
+      };
+    }
+  }
 
   // Locked (id order, as every lot draw takes them) before the quantity and
   // the ledger are read: a partial draw writes the lot's quantity as an
@@ -31551,6 +33066,11 @@ async function consumeTrackedEntitiesIntoOperation(
   // another job: its remaining operations would fail, and the cost and the
   // genealogy would record an unfinished unit.
   await assertUnitsNotInProduction(trx, companyId, trackedEntities);
+  await assertPackedUnitsReceivedForIssue(
+    trx,
+    companyId,
+    children.map((child) => child.trackedEntityId)
+  );
 
   let jobMaterial: Selectable<KyselyDatabase["jobMaterial"]> | undefined;
   let actualMaterialId: string | undefined = materialId;
@@ -31711,6 +33231,7 @@ async function consumeTrackedEntitiesIntoOperation(
   if (!jobMaterial) {
     throw new NotFoundError("Job material not found");
   }
+  await refuseHeldJobIssue(trx, companyId, jobMaterial.jobId);
 
   // Get item details
   const item = await trx
@@ -31762,6 +33283,26 @@ async function consumeTrackedEntitiesIntoOperation(
   const localLedgers = job?.locationId
     ? itemLedgers.filter((row) => row.locationId === job.locationId)
     : itemLedgers;
+
+  const bindResult = await bindJobUnit(trx, {
+    companyId,
+    userId,
+    materialId: actualMaterialId,
+    operationId: jobOperationId,
+    outputId: parentTrackedEntityId,
+    attemptId,
+    attemptPayload: effectiveAttemptPayload,
+    children
+  });
+  if (bindResult.mode === "already-issued") {
+    return {
+      splitEntities: [],
+      warning: undefined,
+      trackedEntityId: bindResult.outputId,
+      readableId: bindResult.serial,
+      pairingId: bindResult.pairingId
+    };
+  }
 
   const parentTrackedEntity = await lockProductionOutputForPosting(
     trx,
@@ -32027,7 +33568,7 @@ async function consumeTrackedEntitiesIntoOperation(
         companyId,
         job?.id!
       );
-      await createMaterialWipEntries(trx, {
+      const wipResult = await createMaterialWipEntries(trx, {
         consumptionLedgers: consumptionEntries,
         jobId: job?.id!,
         operationId: jobMaterial?.jobOperationId ?? actualMaterialId!,
@@ -32046,7 +33587,26 @@ async function consumeTrackedEntitiesIntoOperation(
         userId,
         postingStatus
       });
+      if (bindResult.mode === "paired") {
+        const booked = wipResult.bookedByEntity.get(bindResult.sourceId);
+        await trx
+          .updateTable("jobUnitPairing")
+          .set({
+            bookedIssueCost: booked ? booked.cost : 0,
+            bookedCostLedgerId: booked?.costLedgerId ?? null
+          })
+          .where("id", "=", bindResult.pairingId)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
     }
+  } else if (bindResult.mode === "paired") {
+    await trx
+      .updateTable("jobUnitPairing")
+      .set({ bookedIssueCost: 0, bookedCostLedgerId: null })
+      .where("id", "=", bindResult.pairingId)
+      .where("companyId", "=", companyId)
+      .execute();
   }
 
   const totalChildQuantity = roundedChildTotal(children);
@@ -32072,7 +33632,19 @@ async function consumeTrackedEntitiesIntoOperation(
     });
   }
 
-  return { splitEntities, warning: expiredWarning };
+  return {
+    splitEntities,
+    warning: expiredWarning,
+    trackedEntityId:
+      bindResult.mode === "paired"
+        ? bindResult.outputId
+        : parentTrackedEntityId,
+    readableId:
+      bindResult.mode === "paired"
+        ? bindResult.serial
+        : parentTrackedEntity.readableId,
+    pairingId: bindResult.mode === "paired" ? bindResult.pairingId : undefined
+  };
 }
 
 /**
@@ -32395,6 +33967,96 @@ export async function dryRunJobOperationIssues(
 }
 
 /**
+ * Find the issue that took a tracked unit out of stock onto a job, with what
+ * that issue booked.
+ *
+ * @remarks
+ * The unit's own latest issue in ledger order, else, for a batch split on its
+ * job, the issue the split recorded on the lot it came from. A split recorded before that
+ * reads the lot's latest issue up to the split. Only the cost rows of that
+ * issue count: an earlier issue of the same unit to the job is not averaged
+ * in, as its rows were written in another posting.
+ */
+async function findTrackedIssueMovement(
+  trx: Transaction<KyselyDatabase>,
+  args: { companyId: string; itemId: string; trackedEntityId: string }
+) {
+  const { companyId, itemId, trackedEntityId } = args;
+  const result = await sql<{
+    id: string;
+    entryType: string;
+    quantity: number;
+    documentId: string | null;
+    storageUnitId: string | null;
+    locationId: string | null;
+    projectId: string | null;
+    trackedEntityId: string;
+    issuedQuantity: number | null;
+    issuedCost: number | null;
+  }>`
+    WITH RECURSIVE lineage(id, depth, "asOf", "issueId") AS (
+      SELECT ${trackedEntityId}::text, 0, NULL::timestamptz, NULL::text
+      UNION ALL
+      SELECT input."trackedEntityId", lineage.depth + 1,
+             split."createdAt", split.attributes->>'Issue Movement'
+      FROM lineage
+      JOIN "trackedActivityOutput" output
+        ON output."trackedEntityId" = lineage.id
+       AND output."companyId" = ${companyId}
+      JOIN "trackedActivity" split
+        ON split.id = output."trackedActivityId"
+       AND split."companyId" = ${companyId}
+       AND split.type = 'Split'
+      JOIN "trackedActivityInput" input
+        ON input."trackedActivityId" = split.id
+       AND input."companyId" = ${companyId}
+      WHERE lineage.depth < 50
+    )
+    SELECT movement.id, movement."entryType", movement.quantity,
+           movement."documentId", movement."storageUnitId",
+           movement."locationId", movement."projectId",
+           movement."trackedEntityId",
+           issued.quantity AS "issuedQuantity",
+           issued.cost AS "issuedCost"
+    FROM lineage
+    JOIN "itemLedger" movement
+      ON movement."companyId" = ${companyId}
+     AND movement."itemId" = ${itemId}
+     AND movement."entryType" = 'Consumption'
+     AND movement.quantity < 0
+     -- A transaction's rows carry the time it began, so a return that began
+     -- before the split and committed after it would pass a time bound: the
+     -- split's recorded issue is used where it has one.
+     AND (
+       (lineage."issueId" IS NOT NULL AND movement.id = lineage."issueId")
+       OR (
+         lineage."issueId" IS NULL
+         AND movement."trackedEntityId" = lineage.id
+         AND (lineage."asOf" IS NULL OR movement."createdAt" <= lineage."asOf")
+       )
+     )
+    LEFT JOIN LATERAL (
+      SELECT sum(abs(cost.quantity)) AS quantity,
+             sum(abs(cost.cost)) AS cost
+      FROM "costLedger" cost
+      WHERE cost."companyId" = movement."companyId"
+        AND cost."documentId" = movement."documentId"
+        AND cost."trackedEntityId" = movement."trackedEntityId"
+        AND cost."itemLedgerType" = 'Consumption'
+        AND cost.quantity < 0
+        AND cost."createdAt" = movement."createdAt"
+    ) issued ON true
+    -- Ledger order, not time: a row's createdAt is when its transaction
+    -- began, so a reissue begun before an earlier issue and its undo would
+    -- sort under them. entryNumber is drawn as the row is written, after the
+    -- unit it moves is locked.
+    ORDER BY lineage.depth, movement."entryNumber" DESC
+    LIMIT 1
+  `.execute(trx);
+  return result.rows[0];
+}
+
+/**
  * Scrap a serial or batch that was consumed at an operation: split off the
  * scrapped quantity of a batch, mark it Scrapped under a Scrap activity (its
  * genealogy keeps where it was used), relieve its cost from WIP, and reopen
@@ -32410,6 +34072,7 @@ async function scrapConsumedEntity(
     jobOperationId: string;
     materialId: string;
     entity: ScrappableEntity;
+    pairingId?: string | null;
     quantity: number;
     item: {
       id: string;
@@ -32433,6 +34096,15 @@ async function scrapConsumedEntity(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirstOrThrow();
+  const releasedPair = await releaseJobUnit(trx, {
+    companyId,
+    userId,
+    sourceId: entity.trackedEntityId,
+    outputId: entity.parentEntityId ?? undefined,
+    materialId: args.materialId,
+    quantity,
+    pairingId: args.pairingId
+  });
   if (current.status !== "Consumed") {
     throw new InvalidInputError(
       `${entity.readableId} was already scrapped or given back`
@@ -32472,12 +34144,23 @@ async function scrapConsumedEntity(
       postingDate: args.accounting.today,
       childStatus: "Scrapped"
     });
+    // Read under the lot's lock: a return of the rest of the lot that began
+    // earlier but commits later would otherwise read as older than the split.
+    const issued = await findTrackedIssueMovement(trx, {
+      companyId,
+      itemId: item.id,
+      trackedEntityId: current.id
+    });
     // A consumed batch holds no stock, so the split books no ledger rows.
     await trx
       .insertInto("trackedActivity")
-      .values(
-        split.activityInsert as Insertable<KyselyDatabase["trackedActivity"]>
-      )
+      .values({
+        ...split.activityInsert,
+        attributes: {
+          ...split.activityInsert.attributes,
+          ...(issued ? { "Issue Movement": issued.id } : {})
+        }
+      } as Insertable<KyselyDatabase["trackedActivity"]>)
       .execute();
     await trx
       .insertInto("trackedEntity")
@@ -32561,7 +34244,11 @@ async function scrapConsumedEntity(
     itemId: item.id,
     itemReadableId: item.readableIdWithRevision ?? "",
     itemPostingGroupId: args.itemPostingGroupId,
-    unitCost: args.unitCost,
+    unitCost:
+      releasedPair?.bookedIssueCost !== null &&
+      releasedPair?.bookedIssueCost !== undefined
+        ? releasedPair.bookedIssueCost
+        : args.unitCost,
     quantity,
     scrapReasonId: args.scrapReasonId,
     workCenterId: operation.workCenterId,
@@ -33003,6 +34690,8 @@ async function deliverMaterialRequestLots(
     db,
     request,
     lots,
+    attemptId,
+    materialRequestId,
     companyId,
     userId,
     companyToday,
@@ -33020,14 +34709,26 @@ async function deliverMaterialRequestLots(
       /** The job's line it is issued to; null adds it as an extra part. */
       lineId: string | null;
     };
-    lots: { trackedEntityId: string; quantity: number }[];
+    lots: {
+      trackedEntityId: string;
+      quantity: number;
+      expectedSerial?: string;
+    }[];
+    attemptId?: string;
+    materialRequestId: string;
     companyId: string;
     userId: string;
     companyToday: CalendarDate;
     accountDefaults: ConsumeAccountDefaults;
     dimensionMap: Map<string, string>;
   }
-): Promise<{ storageUnitId: string | null; warning: string | undefined }> {
+): Promise<{
+  storageUnitId: string | null;
+  warning: string | undefined;
+  trackedEntityId?: string;
+  readableId?: string | null;
+  pairingId?: string;
+}> {
   if (!request.jobOperationId) {
     throw new InvalidInputError("The request has no operation to issue to");
   }
@@ -33138,13 +34839,30 @@ async function deliverMaterialRequestLots(
     if (refusal) throw new InvalidInputError(refusal);
   }
 
+  const attemptPayload: PairingAttemptPayload | undefined =
+    request.lineId && lots.length === 1
+      ? {
+          jobOperationId: request.jobOperationId,
+          materialId: request.lineId,
+          sourceId: lots[0]!.trackedEntityId,
+          expectedSerial: lots[0]!.expectedSerial ?? null,
+          parentTrackedEntityId: request.parentTrackedEntityId,
+          startIntent: false,
+          materialRequestId,
+          scanCode: null
+        }
+      : undefined;
+
   const consumed = await consumeTrackedEntitiesIntoOperation(trx, {
     db,
     ...(request.lineId
       ? { materialId: request.lineId }
       : { jobOperationId: request.jobOperationId, itemId: request.itemId }),
+    jobOperationId: request.jobOperationId,
     parentTrackedEntityId: request.parentTrackedEntityId,
     children: lots,
+    attemptId,
+    attemptPayload,
     // A line the station already filled is refused, not issued past.
     refuseOverIssue: true,
     companyId,
@@ -33156,7 +34874,10 @@ async function deliverMaterialRequestLots(
   });
   return {
     storageUnitId: binIds.length === 1 ? binIds[0]! : null,
-    warning: consumed.warning
+    warning: consumed.warning,
+    trackedEntityId: consumed.trackedEntityId,
+    readableId: consumed.readableId,
+    pairingId: consumed.pairingId
   };
 }
 
@@ -33165,12 +34886,27 @@ function isSameDelivery(
   recorded: {
     storageUnitId: string | null;
     deliveredQuantity: number | string | null;
+    deliveredTrackedEntityIds?: string[] | null;
   },
-  asked: { storageUnitId: string | null; quantity: number | null },
+  asked: {
+    storageUnitId: string | null;
+    quantity: number | null;
+    trackedEntityIds?: string[] | null;
+  },
   /** Lots name their own bins: the request kept one only if all shared it. */
   { anyBin = false }: { anyBin?: boolean } = {}
 ) {
+  const recordedIds = recorded.deliveredTrackedEntityIds ?? null;
+  const askedIds = asked.trackedEntityIds ?? null;
+  const idsMatch =
+    recordedIds === null && askedIds === null
+      ? true
+      : recordedIds !== null &&
+        askedIds !== null &&
+        recordedIds.length === askedIds.length &&
+        recordedIds.every((id, idx) => id === askedIds[idx]);
   return (
+    idsMatch &&
     (anyBin || recorded.storageUnitId === asked.storageUnitId) &&
     (recorded.deliveredQuantity === null
       ? asked.quantity === null
@@ -33280,11 +35016,16 @@ async function issuePartToOperation(
         .selectFrom("jobMaterial")
         .where("id", "=", materialId)
         .where("companyId", "=", companyId)
-        .select(["jobId", "jobOperationId", "itemId"])
+        .select(["jobId", "jobOperationId", "itemId", "isSerialSource"])
         .executeTakeFirst()
     : undefined;
   if (materialId && !materialOwner) {
     throw new NotFoundError("Job material not found");
+  }
+  if (materialOwner?.isSerialSource) {
+    throw new InvalidInputError(
+      "Quantity-only adjustments are not allowed on a serial-source material. Issue or return the serialized component directly."
+    );
   }
   // The lock each operation's completion backflush takes, in id order
   // so two issues cannot deadlock.
@@ -33312,6 +35053,7 @@ async function issuePartToOperation(
   if (materialOwner && materialOwner.jobId !== jobOperation.jobId) {
     throw new InvalidInputError("The material is not on this operation's job");
   }
+  await refuseHeldJobIssue(trx, companyId, jobOperation.jobId);
 
   const [job, item] = await Promise.all([
     trx
@@ -34014,7 +35756,10 @@ export async function issueMaterial(
     }
     case "jobOperationBatchComplete":
     case "jobOperationSerialComplete": {
-      const { trackedEntityId, companyId, userId, ...row } = validatedPayload;
+      const { trackedEntityId, companyId, userId, pairingId, ...row } = {
+        pairingId: undefined,
+        ...validatedPayload
+      };
       await assertProductionQuantityLinks(db, companyId, row);
 
       const jobOperation = await db
@@ -34024,7 +35769,8 @@ export async function issueMaterial(
           "op.jobId",
           "op.jobMakeMethodId",
           "op.operationQuantity",
-          "method.requiresSerialTracking"
+          "method.requiresSerialTracking",
+          "method.parentMaterialId"
         ])
         .where("op.id", "=", row.jobOperationId)
         .where("op.companyId", "=", companyId)
@@ -34178,8 +35924,12 @@ export async function issueMaterial(
       } = await loadConsumeAccountingContext(db, companyId);
 
       let newEntityId: string | undefined;
+      let operationDone = false;
       await db.transaction().execute(async (trx) => {
         const job = await lockJob(trx);
+        const pairedJob =
+          jobOperation.parentMaterialId === null &&
+          (await lockPairedJob(trx, companyId, jobOperation.jobId));
         // Provisional before the company's accounting cutover, Posted after it.
         const postingStatus = await journalPostingStatus(trx, companyId);
         // A resent completion of this unit waits here for the first.
@@ -34201,6 +35951,40 @@ export async function issueMaterial(
 
         if (!trackedEntity) {
           throw new NotFoundError("Tracked entity not found");
+        }
+        let activePairingId: string | undefined;
+        if (pairedJob) {
+          const [active, sourceMat] = await Promise.all([
+            trx
+              .selectFrom("jobUnitPairing")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("jobId", "=", jobOperation.jobId)
+              .where("outputId", "=", trackedEntityId)
+              .where("releasedAt", "is", null)
+              .executeTakeFirst(),
+            trx
+              .selectFrom("jobMaterial")
+              .select(["jobOperationId"])
+              .where("companyId", "=", companyId)
+              .where("jobMakeMethodId", "=", jobOperation.jobMakeMethodId!)
+              .where("isSerialSource", "=", true)
+              .executeTakeFirst()
+          ]);
+          const opRequiresPairing =
+            !sourceMat?.jobOperationId ||
+            sourceMat.jobOperationId === row.jobOperationId;
+          if (opRequiresPairing && !active) {
+            throw new InvalidInputError(
+              "Fit the serial-source component before logging this unit complete."
+            );
+          }
+          if ((active?.id ?? undefined) !== pairingId) {
+            throw new InvalidInputError(
+              "The packed component has changed. Refresh and confirm the unit before logging it complete."
+            );
+          }
+          activePairingId = active?.id;
         }
         if (trackedEntity.status === "Scrapped") {
           throw new InvalidInputError("This unit has already been scrapped.");
@@ -34240,6 +36024,28 @@ export async function issueMaterial(
           );
         }
 
+        let unitCount = trackedEntities.data.length;
+        let completedUnitCount = relatedTrackedEntities.length;
+        if (pairedJob) {
+          const counts = await trx
+            .selectFrom("trackedEntity")
+            .select((eb) => [
+              eb.fn.countAll<number>().as("units"),
+              sql<number>`count(*) FILTER (WHERE attributes ? ${`Operation ${row.jobOperationId}`})`.as(
+                "complete"
+              )
+            ])
+            .where("companyId", "=", companyId)
+            .where(
+              sql<boolean>`attributes->>'Job Make Method' = ${jobOperation.jobMakeMethodId}`
+            )
+            .executeTakeFirst();
+          if (counts) {
+            unitCount = Number(counts.units);
+            completedUnitCount = Number(counts.complete);
+          }
+        }
+
         // First-touch numbering: numbers a unit that has none yet, whatever
         // the timing (under 'production' every unit; otherwise a unit of a
         // Make to Order sub-assembly, which job creation never numbers, or a
@@ -34274,6 +36080,9 @@ export async function issueMaterial(
                 "Job Operation": row.jobOperationId,
                 Employee: userId,
                 Unit: completedUnitIndex,
+                ...(activePairingId
+                  ? { "Job Unit Pairing": activePairingId }
+                  : {}),
                 ...(row.type === "jobOperationBatchComplete"
                   ? { Quantity: row.quantity }
                   : {})
@@ -34303,8 +36112,7 @@ export async function issueMaterial(
               : {}),
             attributes: {
               ...(trackedEntity.attributes as TrackedEntityAttributes),
-              [`Operation ${row.jobOperationId}`]:
-                relatedTrackedEntities.length + 1
+              [`Operation ${row.jobOperationId}`]: completedUnitCount + 1
             }
           })
           .where("id", "=", trackedEntityId)
@@ -34323,8 +36131,7 @@ export async function issueMaterial(
         const nextUnits =
           seedUnitsLeft > 0
             ? seedUnitsLeft
-            : trackedEntities.data.length <
-                (jobOperation.operationQuantity ?? 0)
+            : unitCount < (jobOperation.operationQuantity ?? 0)
               ? 1
               : 0;
         if (nextUnits > 0) {
@@ -34405,16 +36212,19 @@ export async function issueMaterial(
         }
 
         // This insert can synchronously finish the job and receive its serials.
-        // The finishing unit's operation marker and any seed split must exist.
-        await trx
+        // For paired jobs, issue operation materials first so backflushed WIP
+        // exists before the terminal trigger runs util.post_job_receipt.
+        const productionQuantityInsert = trx
           .insertInto("productionQuantity")
           .values({
             ...row,
             type: "Production",
             companyId,
             createdBy: userId
-          })
-          .executeTakeFirst();
+          });
+        if (!pairedJob) {
+          await productionQuantityInsert.executeTakeFirst();
+        }
 
         await issueJobOperationMaterials(trx, {
           jobOperationId: row.jobOperationId,
@@ -34426,11 +36236,25 @@ export async function issueMaterial(
           dimensionMap: dimensionMapSerial,
           db
         });
+        if (pairedJob) {
+          await productionQuantityInsert.executeTakeFirst();
+        }
+
+        // The insert's trigger may close the operation on units received
+        // without a log, which the caller's own count cannot see.
+        const after = await trx
+          .selectFrom("jobOperation")
+          .select("status")
+          .where("id", "=", row.jobOperationId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirstOrThrow();
+        operationDone = after.status === "Done";
       });
 
       return {
         success: true,
-        newTrackedEntityId: newEntityId
+        newTrackedEntityId: newEntityId,
+        operationDone
       };
     }
     case "jobOperationScrap": {
@@ -34439,6 +36263,8 @@ export async function issueMaterial(
         quantity,
         scrapReasonId,
         trackedEntityId: scrapEntityId,
+        pairingId,
+        inspectionId,
         notes,
         laborProductionEventId,
         machineProductionEventId,
@@ -34607,6 +36433,33 @@ export async function issueMaterial(
       let newEntityId: string | undefined;
       await db.transaction().execute(async (trx) => {
         await lockProductionJob(trx, job.id, companyId);
+        await refuseHeldJobIssue(trx, companyId, job.id);
+        if (inspectionId) {
+          const lot = await trx
+            .selectFrom("inspection")
+            .select("id")
+            .where("id", "=", inspectionId)
+            .where("companyId", "=", companyId)
+            .where("sourceDocument", "=", "Job Operation")
+            .where("sourceDocumentId", "=", job.id)
+            .where("sourceDocumentLineId", "=", jobOperationId)
+            .where("status", "in", ["Failed", "Partial"])
+            .executeTakeFirst();
+          if (!lot || !isSerial) {
+            throw new InvalidInputError(
+              "Inspection scrap requires a rejected or partially accepted lot for this serial operation."
+            );
+          }
+        }
+        if (scrapEntityId) {
+          await releaseJobUnit(trx, {
+            companyId,
+            userId,
+            outputId: scrapEntityId,
+            pairingId: pairingId ?? null,
+            scrapOutput: true
+          });
+        }
         // Provisional before the company's accounting cutover, Posted after it.
         const postingStatus = await journalPostingStatus(trx, companyId);
 
@@ -34620,6 +36473,7 @@ export async function issueMaterial(
             jobOperationId,
             quantity,
             type: "Scrap",
+            ...(inspectionId ? { inspectionId } : {}),
             scrapReasonId,
             notes,
             laborProductionEventId,
@@ -34752,12 +36606,14 @@ export async function issueMaterial(
 
         // 4. Reopen Done ops + capacity top-up beyond the planned allowance
         //    so replacement units can run the FULL routing.
-        await applyScrapReplacement(trx, {
-          jobMakeMethodId: operation.jobMakeMethodId!,
-          jobId: job.id,
-          companyId,
-          userId
-        });
+        if (!inspectionId) {
+          await applyScrapReplacement(trx, {
+            jobMakeMethodId: operation.jobMakeMethodId!,
+            jobId: job.id,
+            companyId,
+            userId
+          });
+        }
 
         // 5. Serial: spawn the replacement Reserved unit. Same convention as
         //    jobOperationSerialComplete — spawn while total entities <
@@ -34775,7 +36631,8 @@ export async function issueMaterial(
             .executeTakeFirst();
           const capacity = Number(updatedOperation?.operationQuantity ?? 0);
           const replacementUnits =
-            seedUnitsLeft + (existingEntityCount < capacity ? 1 : 0);
+            seedUnitsLeft +
+            (!inspectionId && existingEntityCount < capacity ? 1 : 0);
           if (replacementUnits > 0) {
             // Under serialNumberTiming = 'production' the replacement stays
             // unnumbered until it is first touched, and so does a seed.
@@ -35082,6 +36939,7 @@ export async function issueMaterial(
         materialRequestId,
         storageUnitId,
         quantity,
+        attemptId,
         trackedEntities: lots,
         companyId,
         userId
@@ -35106,18 +36964,40 @@ export async function issueMaterial(
             postingDate: companyToday.toString()
           }
         : null;
+      const sortedLotIds = lots
+        ? [...lots.map((lot) => lot.trackedEntityId)].sort()
+        : null;
       // What the request records as delivered, and what a retry must match.
       const asked = lots
         ? {
             storageUnitId: null,
-            quantity: round(lots.reduce((sum, lot) => sum + lot.quantity, 0))
+            quantity: round(lots.reduce((sum, lot) => sum + lot.quantity, 0)),
+            trackedEntityIds: sortedLotIds
           }
         : {
             storageUnitId: posting ? storageUnitId! : null,
-            quantity: posting ? quantity! : null
+            quantity: posting ? quantity! : null,
+            trackedEntityIds: null
           };
 
+      // Peek jobId before transaction so we can lock job BEFORE materialRequest
+      // and keep the global lock order (job -> materialRequest -> trackedEntity).
+      const reqJob = await db
+        .selectFrom("materialRequest")
+        .leftJoin("jobOperation", (join) =>
+          join
+            .onRef("jobOperation.id", "=", "materialRequest.jobOperationId")
+            .onRef("jobOperation.companyId", "=", "materialRequest.companyId")
+        )
+        .select("jobOperation.jobId")
+        .where("materialRequest.id", "=", materialRequestId)
+        .where("materialRequest.companyId", "=", companyId)
+        .executeTakeFirst();
+
       return db.transaction().execute(async (trx) => {
+        if (reqJob?.jobId) {
+          await lockPairedJob(trx, companyId, reqJob.jobId);
+        }
         // Locked, so two feeders delivering one request serialize: the
         // second reads it resolved and posts nothing.
         const request = await trx
@@ -35140,6 +37020,7 @@ export async function issueMaterial(
             "materialRequest.status",
             "materialRequest.storageUnitId",
             "materialRequest.deliveredQuantity",
+            "materialRequest.deliveredTrackedEntityIds",
             "materialRequest.itemId",
             "materialRequest.locationId",
             "materialRequest.jobOperationId",
@@ -35154,10 +37035,83 @@ export async function issueMaterial(
           .forUpdate("materialRequest")
           .executeTakeFirst();
         if (!request) throw new NotFoundError("Material request not found");
+
+        // Reconcile durable attemptId BEFORE the already-resolved exit so an
+        // active replay returns its original output & serial, while a replay
+        // after undo/release or with changed payload refuses with 409.
+        if (attemptId && lots && lots.length === 1 && request.lineId) {
+          // A packed component is one whole unit; a changed quantity is a
+          // different request and never replays.
+          if (round(lots[0]!.quantity) !== 1) {
+            const pairedAttempt = await trx
+              .selectFrom("jobUnitPairing")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("attemptId", "=", attemptId)
+              .executeTakeFirst();
+            if (pairedAttempt) {
+              throw new ServerFnError(
+                "This attempt ID was already used with a different issue request.",
+                409
+              );
+            }
+          }
+          const replay = await reconcilePairingAttempt(trx, {
+            companyId,
+            attemptId,
+            payload: {
+              jobOperationId: request.jobOperationId,
+              materialId: request.lineId,
+              sourceId: lots[0]!.trackedEntityId,
+              expectedSerial: lots[0]!.expectedSerial ?? null,
+              parentTrackedEntityId: request.parentTrackedEntityId,
+              startIntent: false,
+              materialRequestId,
+              scanCode: null
+            }
+          });
+          if (replay.status === "replayed") {
+            return {
+              success: true,
+              alreadyResolved: true,
+              trackedEntityId: replay.outputId,
+              readableId: replay.serial,
+              pairingId: replay.pairingId,
+              message: "This request is already resolved"
+            };
+          }
+        }
+
         // A second copy of the same delivery posts nothing and answers as the
-        // first did. Any other answer to a resolved request, or one the floor
-        // dismissed or cancelled, is refused: it was not what happened.
+        // first did. Any other answer to a resolved request (including a
+        // different serial on a qty-1 delivery), or one dismissed/cancelled,
+        // is refused: it was not what happened.
         if (request.status === "Resolved") {
+          // A delivery that fitted a packed component and was then undone
+          // is no longer what happened: repeating it must not answer success.
+          // Only the pairing this request made counts: the same component
+          // refitted to another unit since is a different delivery. Found by
+          // the request alone, so it still counts once the material line it
+          // fitted is deleted.
+          const bindings = await trx
+            .selectFrom("jobUnitPairing")
+            .select(["id", "releasedAt"])
+            .where("companyId", "=", companyId)
+            .where(
+              sql<string>`${sql.ref("attemptPayload")}->>'materialRequestId'`,
+              "=",
+              materialRequestId
+            )
+            .execute();
+          if (
+            bindings.length > 0 &&
+            bindings.every((binding) => binding.releasedAt !== null)
+          ) {
+            throw new ServerFnError(
+              "This delivery was undone after it was made. Raise a new request to deliver again.",
+              409
+            );
+          }
           if (isSameDelivery(request, asked, { anyBin: !!lots })) {
             return {
               success: true,
@@ -35197,8 +37151,15 @@ export async function issueMaterial(
           hasUnit: !!request.parentTrackedEntityId
         });
 
-        let recorded = asked;
+        let recorded: {
+          storageUnitId: string | null;
+          quantity: number | null;
+          trackedEntityIds: string[] | null;
+        } = asked;
         let warning: string | undefined;
+        let deliveredOutputId: string | undefined;
+        let deliveredSerial: string | null | undefined;
+        let deliveredPairingId: string | undefined;
         if (posting && lots) {
           if (delivery === "close") {
             throw new InvalidInputError(
@@ -35225,6 +37186,8 @@ export async function issueMaterial(
               lineId: delivery === "issue" ? request.lineId : null
             },
             lots,
+            attemptId,
+            materialRequestId,
             companyId,
             userId,
             companyToday: companyToday!,
@@ -35233,6 +37196,9 @@ export async function issueMaterial(
           });
           recorded = { ...asked, storageUnitId: delivered.storageUnitId };
           warning = delivered.warning;
+          deliveredOutputId = delivered.trackedEntityId;
+          deliveredSerial = delivered.readableId;
+          deliveredPairingId = delivered.pairingId;
         } else if (posting) {
           if (delivery === "close") {
             throw new InvalidInputError(
@@ -35301,6 +37267,7 @@ export async function issueMaterial(
             resolvedAt: now,
             storageUnitId: recorded.storageUnitId,
             deliveredQuantity: recorded.quantity,
+            deliveredTrackedEntityIds: recorded.trackedEntityIds ?? null,
             updatedBy: userId,
             updatedAt: now
           })
@@ -35321,7 +37288,12 @@ export async function issueMaterial(
             : "Delivered";
         return {
           success: true,
-          message: warning ? `${message}. ${warning}` : message
+          message: warning ? `${message}. ${warning}` : message,
+          ...(deliveredOutputId ? { trackedEntityId: deliveredOutputId } : {}),
+          ...(deliveredSerial !== undefined
+            ? { readableId: deliveredSerial }
+            : {}),
+          ...(deliveredPairingId ? { pairingId: deliveredPairingId } : {})
         };
       });
     }
@@ -35396,7 +37368,8 @@ export async function issueMaterial(
             materialId: line.materialId,
             itemId: entity.itemId,
             quantity,
-            entity
+            entity,
+            pairingId: line.pairingId
           };
         }
         if (!material?.parts.some((p) => p.itemId === line.itemId)) {
@@ -35408,7 +37381,8 @@ export async function issueMaterial(
           materialId: line.materialId,
           itemId: line.itemId,
           quantity,
-          entity: null
+          entity: null,
+          pairingId: undefined
         };
       });
       const keys = lines.map((l) =>
@@ -35431,6 +37405,7 @@ export async function issueMaterial(
       const itemIds = [...new Set(lines.map((line) => line.itemId))];
 
       await db.transaction().execute(async (trx) => {
+        await lockPairedJob(trx, companyId, operation.jobId);
         await assertPostingStatusUnchanged(
           trx,
           companyId,
@@ -35583,6 +37558,7 @@ export async function issueMaterial(
               jobOperationId,
               materialId: line.materialId,
               entity: line.entity,
+              pairingId: line.pairingId,
               quantity,
               item,
               itemPostingGroupId: itemCost?.itemPostingGroupId ?? null,
@@ -35815,6 +37791,7 @@ export async function issueMaterial(
         materialId,
         parentTrackedEntityId,
         scrapReasonId,
+        pairingId,
         makeReplacement,
         companyId,
         userId
@@ -35866,8 +37843,28 @@ export async function issueMaterial(
         // Re-read inside the transaction: its FOR SHARE lock holds the
         // status until commit, and the period above was resolved for it.
         await assertPostingStatusUnchanged(trx, companyId, postingStatusScrap);
-        const entity = trackedEntity.data!;
         const material = jobMaterial.data!;
+        if (material.jobId) {
+          await lockPairedJob(trx, companyId, material.jobId);
+        }
+        const entity = await trx
+          .selectFrom("trackedEntity")
+          .selectAll()
+          .where("companyId", "=", companyId)
+          .where("id", "=", trackedEntityId)
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+        const releasedPair = await releaseJobUnit(trx, {
+          companyId,
+          userId,
+          materialId,
+          sourceId: trackedEntityId,
+          outputId: parentTrackedEntityId ?? undefined,
+          pairingId
+        });
+        if (entity.status === "Scrapped") {
+          throw new Error("Tracked entity has already been scrapped");
+        }
         const quantity = Number(entity.quantity);
 
         const job = await trx
@@ -36063,7 +38060,11 @@ export async function issueMaterial(
             itemId: consumedItemId,
             itemReadableId: item?.readableIdWithRevision ?? "",
             itemPostingGroupId: resolvedItemCost.itemPostingGroupId,
-            unitCost: resolvedItemCost.unitCost,
+            unitCost:
+              releasedPair?.bookedIssueCost !== null &&
+              releasedPair?.bookedIssueCost !== undefined
+                ? releasedPair.bookedIssueCost
+                : resolvedItemCost.unitCost,
             quantity,
             scrapReasonId,
             workCenterId: scrapWorkCenterId,
@@ -36080,17 +38081,11 @@ export async function issueMaterial(
 
           // Reopen the requirement — the consumed part is gone, so the
           // assembly needs a replacement issued.
-          const currentQuantityIssued = round(
-            Number(material.quantityIssued) || 0
-          );
           await trx
             .updateTable("jobMaterial")
-            .set({
-              quantityIssued: Math.max(
-                0,
-                round(currentQuantityIssued - round(quantity))
-              )
-            })
+            .set((eb) => ({
+              quantityIssued: sql<number>`greatest(0, coalesce(${eb.ref("quantityIssued")}, 0) - ${round(quantity)})`
+            }))
             .where("id", "=", materialId)
             .where("companyId", "=", companyId)
             .execute();
@@ -36198,6 +38193,8 @@ export async function issueMaterial(
         jobOperationId,
         itemId,
         parentTrackedEntityId,
+        attemptId,
+        scanCode,
         children,
         jobOperationStepId,
         unitNumber,
@@ -36244,6 +38241,8 @@ export async function issueMaterial(
           jobOperationId,
           itemId,
           parentTrackedEntityId,
+          attemptId,
+          scanCode,
           children,
           jobOperationStepId,
           unitNumber,
@@ -36263,12 +38262,27 @@ export async function issueMaterial(
       return {
         success: true,
         splitEntities: result.splitEntities,
-        warning: result.warning
+        warning: result.warning,
+        ...(result.trackedEntityId
+          ? { trackedEntityId: result.trackedEntityId }
+          : {}),
+        ...(result.readableId !== undefined
+          ? { readableId: result.readableId }
+          : {}),
+        ...(result.pairingId ? { pairingId: result.pairingId } : {})
       };
     }
     case "trackedEntityToNewUnit": {
-      const { jobOperationId, materialId, trackedEntityId, companyId, userId } =
-        validatedPayload;
+      const {
+        jobOperationId,
+        materialId,
+        trackedEntityId,
+        attemptId,
+        expectedSerial,
+        scanCode,
+        companyId,
+        userId
+      } = validatedPayload;
 
       const [timeZone, accounting] = await Promise.all([
         getCompanyTimeZone(db, companyId),
@@ -36280,6 +38294,9 @@ export async function issueMaterial(
         jobOperationId,
         materialId,
         trackedEntityId,
+        attemptId,
+        expectedSerial,
+        scanCode,
         companyToday: datetime.today(timeZone),
         accounting
       });
@@ -36288,6 +38305,7 @@ export async function issueMaterial(
         success: true,
         trackedEntityId: started.trackedEntityId,
         readableId: started.readableId,
+        ...(started.pairingId ? { pairingId: started.pairingId } : {}),
         warning: started.warning
       };
     }
@@ -36404,7 +38422,8 @@ export async function issueMaterial(
             "jobOperationId",
             "jobMakeMethodId",
             "estimatedQuantity",
-            "quantityIssued"
+            "quantityIssued",
+            "isSerialSource"
           ])
           .where("companyId", "=", companyId)
           .where("itemId", "=", itemId)
@@ -36420,6 +38439,7 @@ export async function issueMaterial(
           .execute();
 
         const rowByOp = new Map<string, string>();
+        const isSerialSourceByOp = new Map<string, boolean>();
         const remainingByOp = new Map<string, number>();
         for (const row of materialRows) {
           const opId =
@@ -36436,6 +38456,7 @@ export async function issueMaterial(
           // exists, else any row (which one is arbitrary either way).
           if (!rowByOp.has(opId) || remaining > 0) {
             rowByOp.set(opId, row.id as string);
+            isSerialSourceByOp.set(opId, Boolean(row.isSerialSource));
           }
         }
 
@@ -36478,49 +38499,97 @@ export async function issueMaterial(
         }> = [];
         let warning: string | undefined;
 
+        // Each member's WIP entity, the one its consumption books into (the
+        // same entity the single-operation page passes as the parent), read
+        // for every member at once, oldest first.
+        const memberMethodIds = [
+          ...new Set(
+            members
+              .filter((member) => (drawsByOp.get(member.id)?.length ?? 0) > 0)
+              .map((member) => member.jobMakeMethodId)
+              .filter((id): id is string => !!id)
+          )
+        ];
+        const candidateRows =
+          memberMethodIds.length > 0
+            ? await trx
+                .selectFrom("trackedEntity")
+                .select((eb) => [
+                  "id",
+                  "quantity",
+                  sql<string>`"attributes"->>'Job Make Method'`.as(
+                    "jobMakeMethodId"
+                  ),
+                  eb
+                    .exists(
+                      eb
+                        .selectFrom("unitQualityHold as hold")
+                        .select("hold.trackedEntityId")
+                        .whereRef(
+                          "hold.trackedEntityId",
+                          "=",
+                          "trackedEntity.id"
+                        )
+                        .whereRef(
+                          "hold.companyId",
+                          "=",
+                          "trackedEntity.companyId"
+                        )
+                    )
+                    .as("held")
+                ])
+                .where(
+                  sql`"attributes"->>'Job Make Method'`,
+                  "in",
+                  memberMethodIds
+                )
+                .where("companyId", "=", companyId)
+                // Scrap and split children inherit the attribute, so an
+                // earlier run's dead entity can be the oldest match — it must
+                // not absorb a member's consumption.
+                .where("status", "not in", ["Consumed", "Scrapped", "Rejected"])
+                // Deterministic among tied `createdAt` (bulk-minted serials).
+                .orderBy("createdAt", "asc")
+                .orderBy("readableId", "asc")
+                .orderBy("id", "asc")
+                .execute()
+            : [];
+        const candidatesByMethod = new Map<
+          string,
+          { id: string; quantity: number; held: boolean }[]
+        >();
+        for (const row of candidateRows) {
+          const list = candidatesByMethod.get(row.jobMakeMethodId) ?? [];
+          list.push({
+            id: row.id,
+            quantity: Number(row.quantity),
+            held: Boolean(row.held)
+          });
+          candidatesByMethod.set(row.jobMakeMethodId, list);
+        }
+
         for (const member of members) {
           const draws = drawsByOp.get(member.id);
           if (!draws || draws.length === 0) continue;
           if (!member.jobMakeMethodId) {
             throw new Error(`Job operation ${member.id} has no make method`);
           }
-          // The member's WIP entity — what its consumption books into (the
-          // same entity the single-operation page passes as the parent).
-          const parent = await trx
-            .selectFrom("trackedEntity")
-            .select(["id"])
-            .where(
-              sql`"attributes"->>'Job Make Method'`,
-              "=",
-              member.jobMakeMethodId
+          const isMarkedSource = isSerialSourceByOp.get(member.id) ?? false;
+          const parents = (candidatesByMethod.get(member.jobMakeMethodId) ?? [])
+            .filter(
+              (candidate) => !member.requiresSerialTracking || !candidate.held
             )
-            .where("companyId", "=", companyId)
-            // Scrap and split children inherit the attribute, so an earlier
-            // run's dead entity can be the oldest match — it must not absorb
-            // this member's consumption.
-            .where("status", "not in", ["Consumed", "Scrapped", "Rejected"])
-            .$if(!!member.requiresSerialTracking, (query) =>
-              query.where((eb) =>
-                eb.not(
-                  eb.exists(
-                    eb
-                      .selectFrom("unitQualityHold as hold")
-                      .select("hold.trackedEntityId")
-                      .whereRef("hold.trackedEntityId", "=", "trackedEntity.id")
-                      .whereRef(
-                        "hold.companyId",
-                        "=",
-                        "trackedEntity.companyId"
-                      )
-                  )
-                )
-              )
-            )
-            // Deterministic among tied `createdAt` (bulk-minted serials).
-            .orderBy("createdAt", "asc")
-            .orderBy("readableId", "asc")
-            .orderBy("id", "asc")
-            .executeTakeFirst();
+            .slice(0, isMarkedSource ? 2 : 1);
+          if (
+            isMarkedSource &&
+            (parents.length > 1 ||
+              (parents[0] && Number(parents[0].quantity) > 1))
+          ) {
+            throw new InvalidInputError(
+              "Select an explicit sales unit when issuing a serial-source component."
+            );
+          }
+          const parent = parents[0];
           if (!parent) {
             throw new Error(
               `No eligible output unit for job operation ${member.id}. Check the job release and unit quality holds before picking to the batch.`
@@ -36729,8 +38798,14 @@ export async function issueMaterial(
       };
     }
     case "unconsumeTrackedEntities": {
-      const { materialId, parentTrackedEntityId, children, companyId, userId } =
-        validatedPayload;
+      const {
+        materialId,
+        parentTrackedEntityId,
+        pairingId,
+        children,
+        companyId,
+        userId
+      } = validatedPayload;
 
       if (!parentTrackedEntityId) {
         throw new Error("Parent ID is required");
@@ -36751,6 +38826,63 @@ export async function issueMaterial(
       await db.transaction().execute(async (trx) => {
         // Provisional before the company's accounting cutover, Posted after it.
         const postingStatus = await journalPostingStatus(trx, companyId);
+
+        const jobMaterial = await trx
+          .selectFrom("jobMaterial")
+          .innerJoin("jobMakeMethod", (join) =>
+            join
+              .onRef("jobMakeMethod.id", "=", "jobMaterial.jobMakeMethodId")
+              .onRef("jobMakeMethod.companyId", "=", "jobMaterial.companyId")
+          )
+          .where("jobMaterial.id", "=", materialId)
+          .where("jobMaterial.companyId", "=", companyId)
+          .selectAll("jobMaterial")
+          .select("jobMakeMethod.parentMaterialId")
+          .executeTakeFirst();
+        if (!jobMaterial) throw new NotFoundError("Job material not found");
+
+        const paired = jobMaterial.jobId
+          ? await lockPairedJob(trx, companyId, jobMaterial.jobId)
+          : false;
+        const releasedPair = await releaseJobUnit(trx, {
+          companyId,
+          userId,
+          returned: children,
+          outputId: parentTrackedEntityId,
+          materialId,
+          pairingId
+        });
+        if (jobMaterial.isSerialSource && !releasedPair) {
+          throw new InvalidInputError(
+            "This component is not currently paired to this sales unit."
+          );
+        }
+        const returnsPackedMaterial =
+          paired && jobMaterial.parentMaterialId === null;
+        if (returnsPackedMaterial && !releasedPair) {
+          await assertNoReceipt(trx, companyId, parentTrackedEntityId);
+          await assertPackoutNotLogged(trx, companyId, parentTrackedEntityId);
+          const fitted = await sql<{ id: string; quantity: number }>`
+            SELECT component_id AS id, quantity
+            FROM job_fitted_output_materials(${jobMaterial.jobId}, ${companyId})
+            WHERE output_id = ${parentTrackedEntityId} AND material_id = ${materialId}
+              AND component_id = ANY(${children.map((child) => child.trackedEntityId)}::text[])
+          `.execute(trx);
+          const quantities = new Map(
+            fitted.rows.map((row) => [row.id, Number(row.quantity)])
+          );
+          if (
+            children.some(
+              (child) =>
+                quantities.get(child.trackedEntityId) !== child.quantity
+            )
+          ) {
+            throw new InvalidInputError(
+              "Give back the tracked material fitted to this sales unit."
+            );
+          }
+        }
+
         const trackedEntities = await trx
           .selectFrom("trackedEntity")
           .where(
@@ -36760,6 +38892,8 @@ export async function issueMaterial(
           )
           .where("companyId", "=", companyId)
           .selectAll()
+          .orderBy("id")
+          .forUpdate()
           .execute();
 
         // Newest first: a unit returns to the bin of its latest consumption.
@@ -36769,7 +38903,7 @@ export async function issueMaterial(
             ...children.map((child) => child.trackedEntityId)
           ])
           .where("companyId", "=", companyId)
-          .orderBy("createdAt", "desc")
+          .orderBy(returnsPackedMaterial ? "entryNumber" : "createdAt", "desc")
           .selectAll()
           .execute();
 
@@ -36782,14 +38916,6 @@ export async function issueMaterial(
             "Tracked entities must be in Consumed status to unconsume"
           );
         }
-
-        const jobMaterial = await trx
-          .selectFrom("jobMaterial")
-          .where("id", "=", materialId)
-          .where("companyId", "=", companyId)
-          .selectAll()
-          .executeTakeFirst();
-        if (!jobMaterial) throw new NotFoundError("Job material not found");
 
         // Get item details
         const item = await trx
@@ -36896,7 +39022,7 @@ export async function issueMaterial(
               documentType: "Job Consumption",
               documentId: job?.id!,
               companyId,
-              itemId: trackedEntity.sourceDocumentId,
+              itemId: trackedEntity.itemId ?? trackedEntity.sourceDocumentId,
               quantity: quantity,
               locationId: job?.locationId,
               storageUnitId: consumption?.storageUnitId ?? null,
@@ -36924,6 +39050,26 @@ export async function issueMaterial(
         }
 
         if (itemLedgerInserts.length > 0) {
+          // Fold exact booked issue cost back into Average cost before
+          // inserting itemLedger so on-hand reflects pre-return stock.
+          if (releasedPair && releasedPair.bookedIssueCost !== null) {
+            const pairLedger = itemLedgerInserts.find(
+              (l) => l.trackedEntityId === releasedPair.sourceId
+            );
+            if (pairLedger?.itemId) {
+              await applyAverageCostChanges(trx, {
+                companyId,
+                changes: [
+                  {
+                    itemId: pairLedger.itemId,
+                    quantity: Number(pairLedger.quantity),
+                    value: releasedPair.bookedIssueCost
+                  }
+                ]
+              });
+            }
+          }
+
           await trx
             .insertInto("itemLedger")
             .values(itemLedgerInserts)
@@ -36936,11 +39082,22 @@ export async function issueMaterial(
             userId
           );
 
-          const returnEntries = itemLedgerInserts.map((l) => ({
-            itemId: l.itemId as string,
-            quantity: Number(l.quantity),
-            projectId: l.projectId ?? null
-          }));
+          const returnEntries = itemLedgerInserts.map((l) => {
+            const isReleasedPair =
+              releasedPair && l.trackedEntityId === releasedPair.sourceId;
+            return {
+              itemId: l.itemId as string,
+              quantity: Number(l.quantity),
+              trackedEntityId: l.trackedEntityId ?? null,
+              projectId: l.projectId ?? null,
+              ...(isReleasedPair && releasedPair.bookedIssueCost !== null
+                ? {
+                    overrideCost: releasedPair.bookedIssueCost,
+                    restoreEntityLayer: true
+                  }
+                : {})
+            };
+          });
 
           const projectCharge = await loadJobProjectCharge(
             trx,
@@ -36970,18 +39127,11 @@ export async function issueMaterial(
 
         const totalChildQuantity = roundedChildTotal(children);
 
-        const currentQuantityIssued = round(
-          Number(jobMaterial?.quantityIssued) || 0
-        );
-        const newQuantityIssued = round(
-          currentQuantityIssued - totalChildQuantity
-        );
-
         await trx
           .updateTable("jobMaterial")
-          .set({
-            quantityIssued: newQuantityIssued
-          })
+          .set((eb) => ({
+            quantityIssued: sql<number>`greatest(0, coalesce(${eb.ref("quantityIssued")}, 0) - ${totalChildQuantity})`
+          }))
           .where("id", "=", materialId)
           .where("companyId", "=", companyId)
           .execute();

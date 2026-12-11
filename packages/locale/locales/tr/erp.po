@@ -11211,6 +11211,9 @@ msgstr "Teslim Tarihi"
 msgid "Delivered quantity"
 msgstr "Teslim edilen miktar"
 
+msgid "Delivered tracked entity ids"
+msgstr "Teslim edilen izlenen varlık ID'leri"
+
 msgid "Deliveries"
 msgstr "Teslimatlar"
 
@@ -25903,6 +25906,9 @@ msgstr "Teslim Al"
 msgid "Receive {0} to Inventory"
 msgstr "{0}'yi Envantere Al"
 
+msgid "Receive {serial}"
+msgstr "{serial} teslim al"
+
 msgid "Receive against a PO and update inventory"
 msgstr "PO'ya karşı teslim alın ve envanteri güncelleyin"
 
@@ -29244,6 +29250,9 @@ msgstr "Seri numaraları yalnızca seri- veya batch-izlenen öğeler için oluş
 msgid "Serial numbers received"
 msgstr "Teslim alınan seri numaraları"
 
+msgid "Serial numbers to receive"
+msgstr "Teslim alınacak seri numaraları"
+
 msgid "Serial numbers to return"
 msgstr "İade edilecek seri numaraları"
 
@@ -29252,6 +29261,12 @@ msgstr "Seri veya Parti Takibi Gerekli"
 
 msgid "Serial Quantities"
 msgstr "Seri Miktarları"
+
+msgid "Serial source"
+msgstr "Seri numarası kaynağı"
+
+msgid "Serial source method pending"
+msgstr "Seri kaynak yöntemi beklemede"
 
 msgid "Serial tracking"
 msgstr "Seri numarası takibi"
@@ -35800,6 +35815,9 @@ msgstr "{0} için hesaplanan maliyeti kullan"
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Bu bileşenin seri numarasını bitmiş birim için kullan"
+
 msgid "Used by"
 msgstr "Tarafından kullanılan"
 
@@ -36907,6 +36925,9 @@ msgstr "Adet üretildiğinde"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Sözleşme kapsamındaki işin başlama ve bitiş tarihleri."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Bu bileşen çıkıldığında bitmiş birim onun seri numarasını alır."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Bu ölçü aleti kalibrasyonun yapılması gerektiğinde; vadesi geçtikten sonra Kalibrasyondan Çıktı olarak okunur."

@@ -120,6 +120,7 @@ type GridRow = {
 type CellPayload = { value?: string; passed?: "true" | "false" };
 
 type InspectionMeasurementGridProps = {
+  pairings?: Record<string, string>;
   inspectionId: string;
   isReadOnly: boolean;
   isSerial: boolean;
@@ -204,6 +205,7 @@ function FreedCell() {
 // inline-editing machinery — the same pattern as InventoryCountGroups.
 // Spec: .ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md.
 const InspectionMeasurementGrid = ({
+  pairings,
   inspectionId,
   isReadOnly,
   isSerial,
@@ -521,8 +523,20 @@ const InspectionMeasurementGrid = ({
       const formData = new FormData();
       formData.set("inspectionId", inspectionId);
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const sample = sampleById.get(sampleId);
+        if (sample?.trackedEntityId) {
+          formData.set(
+            "expectedSerial",
+            sample.trackedEntity?.readableId ?? ""
+          );
+          formData.set(
+            "expectedPairingId",
+            pairings?.[sample.trackedEntityId] ?? ""
+          );
+        }
+      } else formData.set("position", String(sampleIndex));
       formData.set("inspectionFeatureId", characteristic.featureId);
       if (payload.value !== undefined) formData.set("value", payload.value);
       if (payload.passed !== undefined) formData.set("passed", payload.passed);
@@ -566,7 +580,7 @@ const InspectionMeasurementGrid = ({
         passed: payload.passed !== undefined ? payload.passed === "true" : null
       };
     },
-    [inspectionId, sampleIdRef, t]
+    [inspectionId, sampleById, sampleIdRef, pairings, t]
   );
 
   // No-document cell: set the sample's Pass/Fail status directly. Serial
@@ -583,8 +597,20 @@ const InspectionMeasurementGrid = ({
       formData.set("status", status);
       formData.set("quiet", "true");
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const sample = sampleById.get(sampleId);
+        if (sample?.trackedEntityId) {
+          formData.set(
+            "expectedSerial",
+            sample.trackedEntity?.readableId ?? ""
+          );
+          formData.set(
+            "expectedPairingId",
+            pairings?.[sample.trackedEntityId] ?? ""
+          );
+        }
+      } else formData.set("position", String(sampleIndex));
       const trackedEntityId = sampleId
         ? sampleById.get(sampleId)?.trackedEntityId
         : undefined;
@@ -621,7 +647,7 @@ const InspectionMeasurementGrid = ({
         passed: status === "Passed"
       };
     },
-    [inspectionId, sampleById, sampleIdRef, t]
+    [inspectionId, sampleById, sampleIdRef, pairings, t]
   );
 
   // Saves of one sample run one at a time: the first save of an anonymous

@@ -667,6 +667,8 @@ describe("serial number timing", () => {
     expect(result).toEqual({
       data: {
         jobId: job.jobId,
+        completed: true,
+        confirmationId: null,
         warning: expect.any(String)
       },
       error: null

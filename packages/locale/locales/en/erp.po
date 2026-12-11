@@ -11211,6 +11211,9 @@ msgstr "Delivered on"
 msgid "Delivered quantity"
 msgstr "Delivered quantity"
 
+msgid "Delivered tracked entity ids"
+msgstr "Delivered tracked entity ids"
+
 msgid "Deliveries"
 msgstr "Deliveries"
 
@@ -25903,6 +25906,9 @@ msgstr "Receive"
 msgid "Receive {0} to Inventory"
 msgstr "Receive {0} to Inventory"
 
+msgid "Receive {serial}"
+msgstr "Receive {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Receive against a PO and update inventory"
 
@@ -29244,6 +29250,9 @@ msgstr "Serial numbers are only generated for serial- or batch-tracked items."
 msgid "Serial numbers received"
 msgstr "Serial numbers received"
 
+msgid "Serial numbers to receive"
+msgstr "Serial numbers to receive"
+
 msgid "Serial numbers to return"
 msgstr "Serial numbers to return"
 
@@ -29252,6 +29261,12 @@ msgstr "Serial or Batch Tracking Required"
 
 msgid "Serial Quantities"
 msgstr "Serial Quantities"
+
+msgid "Serial source"
+msgstr "Serial source"
+
+msgid "Serial source method pending"
+msgstr "Serial source method pending"
 
 msgid "Serial tracking"
 msgstr "Serial tracking"
@@ -35800,6 +35815,9 @@ msgstr "Use the calculated cost for {0}"
 msgid "Use the record's value"
 msgstr "Use the record's value"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Use this component’s serial number for the finished unit"
+
 msgid "Used by"
 msgstr "Used by"
 
@@ -36907,6 +36925,9 @@ msgstr "When the unit is produced"
 
 msgid "When the work under the contract starts and ends."
 msgstr "When the work under the contract starts and ends."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "When this component is issued, the finished unit takes its serial number."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."

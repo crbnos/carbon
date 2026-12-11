@@ -26,7 +26,7 @@ cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 - Two first opens of an Inspection operation make one lot (`getOrCreateJobOperationInspection`).
 - A storage unit a location names for goods-in, or that a lot holds stock in, is not made inactive or moved to another location (`check_goods_in_storage_unit`).
 - A plan's work instruction changes only on a Draft version (`setInspectionDocumentWorkInstruction`).
-- A lot of a voided receipt takes no sample, reading, gauge or plan swap (`assertReceiptNotVoided`).
+- A lot of a voided receipt takes no sample, reading, gauge or plan swap (`lockInspectionSource`). A lot of a pack-out job's operation locks the job first, in the order its postings take.
 
 ## Where to start reading
 
@@ -50,7 +50,7 @@ cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 
 ## Never
 
-- Lock a receipt lot before its receipt. `dispositionInspection` takes the receipt (FOR NO KEY UPDATE, through `assertReceiptNotVoided`), then the lot (FOR UPDATE); a deadlock is not retried, only reported.
+- Lock a receipt lot before its receipt. `dispositionInspection` takes the receipt (FOR NO KEY UPDATE, through `lockInspectionSource`), then the lot (FOR UPDATE); a deadlock is not retried, only reported.
 - Turn on `app.inspection_release` for more than the release write. Use `withInspectionRelease`.
 - Pass `requireOpen` from an ERP receipt route. The engine decides a receipt lot once by itself, and a repeated Reject must stay allowed.
 - Map a grid position to `samples[index]`. Each save reloads the page and the index moves; use `placeSamples`.

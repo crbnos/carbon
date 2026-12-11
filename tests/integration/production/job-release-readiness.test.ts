@@ -188,6 +188,7 @@ describe("getJobReleaseReadiness", () => {
           manufacturingBlocked: false,
           nothingToMake: false,
           makeToAssetError: null,
+          serialSourceError: null,
           missingAssemblies: [
             { makeMethodId: expect.any(String), description: "Late Bracket" }
           ],

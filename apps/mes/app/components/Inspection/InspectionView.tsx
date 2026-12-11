@@ -170,6 +170,13 @@ export function InspectionView({
   // WIP entities (the part being made), not receipt entities.
   const isSerial = requiresSerialTracking;
 
+  const pairings = Object.fromEntries(
+    trackedEntities.flatMap((unit) => {
+      const pairingId = (unit as { pairingId?: string | null }).pairingId;
+      return pairingId ? [[unit.id, pairingId]] : [];
+    })
+  );
+
   const lotClosed =
     inspection.dispositionedAt != null &&
     (inspection.status === "Passed" ||
@@ -457,6 +464,7 @@ export function InspectionView({
         ) : null}
         {showCompletePassed ? (
           <CompletePassedButton
+            pairings={pairings}
             inspectionId={inspection.id}
             operationId={operationId}
             accepted={lotClosed && inspection.status === "Passed"}
@@ -537,6 +545,7 @@ export function InspectionView({
       />
 
       <InspectionLotBody
+        pairings={pairings}
         inspection={inspection}
         lot={lot}
         isSerial={isSerial}
@@ -576,6 +585,7 @@ export function InspectionView({
           {showCompletePassed ? (
             <div className="basis-full [&>*]:w-full">
               <CompletePassedButton
+                pairings={pairings}
                 inspectionId={inspection.id}
                 operationId={operationId}
                 accepted={lotClosed && inspection.status === "Passed"}
@@ -628,6 +638,7 @@ export function InspectionView({
 
       {/* ── MODALS ── */}
       <ScanInspectionSample
+        pairings={pairings}
         open={scannerDisclosure.isOpen}
         inspectionId={inspection.id}
         isSerial={isSerial}
@@ -640,6 +651,7 @@ export function InspectionView({
       />
 
       <AcceptLotModal
+        pairings={pairings}
         open={acceptDisclosure.isOpen}
         inspectionId={inspection.id}
         operationId={operationId}
@@ -650,6 +662,7 @@ export function InspectionView({
       />
 
       <DispositionModal
+        pairings={pairings}
         open={rejectDisclosure.isOpen}
         decision="Reject"
         inspectionId={inspection.id}
@@ -671,6 +684,7 @@ export function InspectionView({
       />
 
       <DispositionModal
+        pairings={pairings}
         open={partialDisclosure.isOpen}
         decision="Partial"
         inspectionId={inspection.id}
@@ -870,6 +884,7 @@ function EventIdInputs({ eventIds }: { eventIds: ProductionEventIdFields }) {
 
 // Progressive completion of what has passed so far, while the lot stays open.
 function CompletePassedButton({
+  pairings = {},
   inspectionId,
   operationId,
   count,
@@ -878,6 +893,7 @@ function CompletePassedButton({
   gridBusy,
   variant = "header"
 }: {
+  pairings?: Record<string, string>;
   inspectionId: string;
   operationId: string;
   count: number;
@@ -890,6 +906,7 @@ function CompletePassedButton({
   const { t } = useLingui();
   const fetcher = useFetcher();
   const busy = fetcher.state !== "idle" || gridBusy;
+  const serializedPairings = JSON.stringify(pairings);
   const label = accepted
     ? `${t`Complete`} (${count})`
     : t`Complete (${count} passed)`;
@@ -902,6 +919,7 @@ function CompletePassedButton({
         className="flex min-w-0 flex-1"
       >
         <input type="hidden" name="operationId" value={operationId} />
+        <input type="hidden" name="pairings" value={serializedPairings} />
         <EventIdInputs eventIds={eventIds} />
         <OriginInput />
         <Button
@@ -925,6 +943,7 @@ function CompletePassedButton({
       className="h-full shrink-0"
     >
       <input type="hidden" name="operationId" value={operationId} />
+      <input type="hidden" name="pairings" value={serializedPairings} />
       <EventIdInputs eventIds={eventIds} />
       <OriginInput />
       <button
@@ -945,6 +964,7 @@ function CompletePassedButton({
 }
 
 function AcceptLotModal({
+  pairings = {},
   inspectionId,
   operationId,
   fails,
@@ -953,6 +973,7 @@ function AcceptLotModal({
   open,
   onClose
 }: {
+  pairings?: Record<string, string>;
   inspectionId: string;
   operationId: string;
   fails: number;
@@ -971,6 +992,7 @@ function AcceptLotModal({
       <ModalOverlay />
       <ModalContent>
         <AcceptLotBody
+          pairings={pairings}
           inspectionId={inspectionId}
           operationId={operationId}
           fails={fails}
@@ -984,6 +1006,7 @@ function AcceptLotModal({
 }
 
 function AcceptLotBody({
+  pairings = {},
   inspectionId,
   operationId,
   fails,
@@ -991,6 +1014,7 @@ function AcceptLotBody({
   eventIds,
   onClose
 }: {
+  pairings?: Record<string, string>;
   inspectionId: string;
   operationId: string;
   fails: number;
@@ -1007,6 +1031,7 @@ function AcceptLotBody({
     }
   });
   const submitted = useRef(false);
+  const [viewedPairings] = useState(() => JSON.stringify(pairings));
 
   return (
     <>
@@ -1043,6 +1068,7 @@ function AcceptLotBody({
           onSubmit={() => (submitted.current = true)}
         >
           <input type="hidden" name="decision" value="Accept" />
+          <input type="hidden" name="pairings" value={viewedPairings} />
           <input type="hidden" name="operationId" value={operationId} />
           <EventIdInputs eventIds={eventIds} />
           <OriginInput />

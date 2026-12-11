@@ -366,6 +366,9 @@ export type JobSerialUnit = {
   quantity: number;
   readableId: string | null;
   createdAt: string;
+  pairingId?: string | null;
+  pairedSerial?: string | null;
+  pairedEligible?: boolean;
 };
 
 /** Fields used by the dialog from util.job_receipt_preview_state. */
@@ -384,6 +387,7 @@ export type JobReceiptTracking = {
   requiresSerialTracking: boolean;
   requiresBatchTracking: boolean;
   sequenceId: string | null;
+  isPairedJob?: boolean;
   /** Serial jobs only: what a completion can still receive and what quality
    * holds keep out, from util.job_serial_receipt_capacity. */
   serialReceiptCapacity: { held: number; receivable: number } | null;

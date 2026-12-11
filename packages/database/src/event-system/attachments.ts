@@ -196,6 +196,7 @@ export const attachments = {
   jobMaterial: {
     before: [
       "sync_check_job_material_self_reference",
+      "check_job_material_serial_source_binding",
       "sync_update_job_material_make_method_item_id"
     ],
     after: ["sync_insert_job_material_make_method"],
@@ -318,13 +319,19 @@ export const attachments = {
   },
   process: { statement: ["broadcast_reference_changes"] },
   productionEvent: {
-    before: ["sync_set_job_operation_in_progress"],
+    before: [
+      "check_production_job_method_held",
+      "sync_set_job_operation_in_progress"
+    ],
     after: ["sync_load_work_center_operation"],
     events: true,
     statement: ["broadcast_table_changes"]
   },
   productionQuantity: {
-    before: ["sync_update_job_operation_quantities"],
+    before: [
+      "check_production_job_method_held",
+      "sync_update_job_operation_quantities"
+    ],
     events: true,
     statement: ["broadcast_table_changes"]
   },
@@ -522,9 +529,13 @@ export const attachments = {
     events: true,
     statement: ["broadcast_reference_changes"]
   },
+  jobUnitPairing: { before: ["check_job_unit_pairing_company"] },
   trackedActivity: { statement: ["broadcast_table_changes"] },
   trackedEntity: {
-    before: ["check_tracked_entity_inspection_hold"],
+    before: [
+      "check_tracked_entity_inspection_hold",
+      "check_job_unit_pairing_serial"
+    ],
     statement: ["broadcast_table_changes"]
   },
   unattributedMachineTime: { statement: ["broadcast_table_changes"] },

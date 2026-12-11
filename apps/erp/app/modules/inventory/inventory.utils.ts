@@ -5,8 +5,46 @@
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { parseCsvLines } from "@carbon/files/csv";
+import { displaySerial } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getItemStorageUnitQuantities } from "../items/items.utils";
+
+export {
+  getShipmentTracking,
+  getTaggedShipmentTracking
+} from "@carbon/database/shipment-tracking";
+
+/** A barcode names a physical ID or one exact, unique literal label on this item. */
+export function findShipmentSerial<
+  T extends { id: string; readableId: string | null }
+>(value: string, entities: readonly T[]): T | undefined {
+  if (!value) return undefined;
+  const physical = entities.find((entity) => entity.id === value);
+  if (physical) return physical;
+  const matches = entities.filter((entity) => entity.readableId === value);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Disambiguate menu labels when whitespace collapses without changing the literal serial. */
+export function shipmentSerialLabels(
+  entities: readonly { id: string; readableId: string | null }[]
+) {
+  const counts = new Map<string, number>();
+  const records = entities.map(({ id, readableId }) => {
+    const label = readableId ?? id;
+    const displayed = label.trim().replace(/\s+/gu, " ");
+    counts.set(displayed, (counts.get(displayed) ?? 0) + 1);
+    return { id, label, displayed };
+  });
+  return new Map(
+    records.map(({ id, label, displayed }) => {
+      if (counts.get(displayed) === 1 && label === displayed)
+        return [id, label] as const;
+      const visible = displaySerial(label);
+      return [id, `${visible} · ${id}`] as const;
+    })
+  );
+}
 
 /** A lineage depth the traceability graph walks: 1 to 5 hops. */
 export function clampDepth(n: number): number {
@@ -139,18 +177,6 @@ export async function getReceiptTracking(
     .from("trackedEntity")
     .select("*")
     .eq("attributes ->> Receipt", receiptId)
-    .eq("companyId", companyId);
-}
-
-export async function getShipmentTracking(
-  client: SupabaseClient<Database>,
-  shipmentId: string,
-  companyId: string
-) {
-  return client
-    .from("trackedEntity")
-    .select("*")
-    .eq("attributes ->> Shipment", shipmentId)
     .eq("companyId", companyId);
 }
 

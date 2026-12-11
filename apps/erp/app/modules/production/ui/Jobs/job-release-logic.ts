@@ -109,6 +109,7 @@ export function jobReleaseProblems(job: {
   manufacturingBlocked: boolean;
   nothingToMake?: boolean;
   makeToAssetError?: string | null;
+  serialSourceError?: string | null;
   missingAssemblies: { description: string }[];
   outsideOperationsWithoutSupplier: {
     description: string;
@@ -120,6 +121,7 @@ export function jobReleaseProblems(job: {
     ...(job.nothingToMake ? ["nothing to make"] : []),
     ...(job.manufacturingBlocked ? ["manufacturing is blocked"] : []),
     ...(job.makeToAssetError ? [job.makeToAssetError] : []),
+    ...(job.serialSourceError ? [job.serialSourceError] : []),
     ...(job.missingAssemblies.length > 0
       ? [
           `no operations on ${job.missingAssemblies

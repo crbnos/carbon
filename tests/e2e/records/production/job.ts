@@ -87,6 +87,17 @@ export class Job extends TestRecord<Made<typeof create>> {
     await this.ui.save(completion, { quantityComplete: quantity });
   }
 
+  /** Receives the packed unit numbered `serial` alone, leaving the units
+   *  numbered `others` in work: each is ticked to start with. */
+  async receiveSerial(serial: string, others: string[]) {
+    await this.app.goto(this.page);
+    await this.ui.action("job.complete").tap();
+    const dialog = this.ui.in("dialog");
+    await dialog.sees(serial);
+    for (const other of others) await dialog.press(`Receive ${other}`);
+    await this.ui.form("job.complete").submit();
+  }
+
   async cancel() {
     await this.app.goto(this.page);
     await this.ui.action("job.cancel").tap();

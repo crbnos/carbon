@@ -1290,6 +1290,29 @@ export const deleteMethodOperation = defineServiceFn({
     });
     if (!lock.ok) return ctx.error("rule", lock.message);
 
+    const opMeta = await client
+      .from("methodOperation")
+      .select("makeMethodId")
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (opMeta.error) {
+      return ctx.error("internal", opMeta.error.message, opMeta.error);
+    }
+    if (opMeta.data?.makeMethodId) {
+      const routingRefusal = await service.checkMethodRoutingSerialSource(
+        client,
+        {
+          makeMethodId: opMeta.data.makeMethodId,
+          companyId,
+          mutate: (ops) => ops.filter((op) => op.id !== id)
+        }
+      );
+      if (routingRefusal) {
+        return ctx.error("rule", routingRefusal.error.message);
+      }
+    }
+
     const deleted = await requireAffected(
       client
         .from("methodOperation")
@@ -1345,6 +1368,19 @@ export const deleteMethodOperations = defineServiceFn({
       companyId
     });
     if (!lock.ok) return ctx.error("rule", lock.message);
+
+    const deletedSet = new Set(ids);
+    const routingRefusal = await service.checkMethodRoutingSerialSource(
+      client,
+      {
+        makeMethodId: makeMethod.data,
+        companyId,
+        mutate: (ops) => ops.filter((op) => !deletedSet.has(op.id))
+      }
+    );
+    if (routingRefusal) {
+      return ctx.error("rule", routingRefusal.error.message);
+    }
 
     const deleted = await client
       .from("methodOperation")
@@ -2378,6 +2414,19 @@ export const deleteMethodMaterials = defineServiceFn({
       companyId
     });
     if (!lock.ok) return ctx.error("rule", lock.message);
+
+    const deletedSet = new Set(ids);
+    const routingRefusal = await service.checkMethodRoutingSerialSource(
+      client,
+      {
+        makeMethodId: makeMethod.data,
+        companyId,
+        mutate: (ops) => ops.filter((op) => !deletedSet.has(op.id))
+      }
+    );
+    if (routingRefusal) {
+      return ctx.error("rule", routingRefusal.error.message);
+    }
 
     const deleted = await client
       .from("methodMaterial")
@@ -5222,6 +5271,7 @@ export const createMethodMaterial = defineServiceFn({
     order: z.number().min(0),
     itemType: z.enum(["Part", "Material", "Consumable"]),
     kit: booleanField().optional(),
+    isSerialSource: booleanField().optional(),
     methodType: z.enum([
       "Purchase to Order",
       "Pull from Inventory",
@@ -5278,6 +5328,7 @@ export const updateMethodMaterial = defineServiceFn({
       order: z.number().min(0),
       itemType: z.enum(["Part", "Material", "Consumable"]),
       kit: booleanField().optional(),
+      isSerialSource: booleanField().optional(),
       methodType: z.enum([
         "Purchase to Order",
         "Pull from Inventory",

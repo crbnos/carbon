@@ -11211,6 +11211,9 @@ msgstr "Entregue em"
 msgid "Delivered quantity"
 msgstr "Quantidade entregue"
 
+msgid "Delivered tracked entity ids"
+msgstr "IDs das entidades rastreadas entregues"
+
 msgid "Deliveries"
 msgstr "Entregas"
 
@@ -25903,6 +25906,9 @@ msgstr "Receber"
 msgid "Receive {0} to Inventory"
 msgstr "Receber {0} para Inventário"
 
+msgid "Receive {serial}"
+msgstr "Receber {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Receber contra um PO e atualizar inventário"
 
@@ -29244,6 +29250,9 @@ msgstr "Números de série são gerados apenas para itens rastreados por série 
 msgid "Serial numbers received"
 msgstr "Números de série recebidos"
 
+msgid "Serial numbers to receive"
+msgstr "Números de série a receber"
+
 msgid "Serial numbers to return"
 msgstr "Números de série para devolver"
 
@@ -29252,6 +29261,12 @@ msgstr "Rastreamento Serial ou em Lote Obrigatório"
 
 msgid "Serial Quantities"
 msgstr "Quantidades de Série"
+
+msgid "Serial source"
+msgstr "Origem do número de série"
+
+msgid "Serial source method pending"
+msgstr "Método de origem do número de série pendente"
 
 msgid "Serial tracking"
 msgstr "Rastreamento de série"
@@ -35800,6 +35815,9 @@ msgstr "Usar o custo calculado para {0}"
 msgid "Use the record's value"
 msgstr "Usar o valor do registro"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Usar o número de série deste componente na unidade acabada"
+
 msgid "Used by"
 msgstr "Usado por"
 
@@ -36907,6 +36925,9 @@ msgstr "Quando a unidade é produzida"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Quando o trabalho sob o contrato começa e termina."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Quando este componente é requisitado, a unidade acabada recebe o seu número de série."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Quando este Instrumento de medição vence para calibração; uma vez vencido, mostra Fora de calibração."

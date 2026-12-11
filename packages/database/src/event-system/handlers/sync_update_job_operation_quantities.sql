@@ -7,6 +7,7 @@ DECLARE
   v_job_operation_id TEXT;
   v_job_id TEXT;
   v_user_id TEXT;
+  v_received_unlogged INTEGER := 0;
 BEGIN
   v_user_id := COALESCE(
     p_new->>'updatedBy', p_new->>'createdBy',
@@ -71,6 +72,34 @@ BEGIN
     WHERE id = v_job_operation_id;
   END IF;
 
+  -- On a pack-out job ERP can receive a fitted piece that was never logged at
+  -- the final operation. That piece is finished, so it counts toward this
+  -- operation's target alongside the pieces logged here.
+  IF v_job_id IS NOT NULL AND job_requires_serial_pairing(v_job_id, COALESCE(p_new->>'companyId', p_old->>'companyId')) THEN
+    SELECT count(*) INTO v_received_unlogged
+    FROM (
+      SELECT il."trackedEntityId"
+      FROM "itemLedger" il
+      WHERE il."companyId" = COALESCE(p_new->>'companyId', p_old->>'companyId') AND il."documentId" = v_job_id
+        AND il."documentType" = 'Job Receipt' AND il."trackedEntityId" IS NOT NULL
+      GROUP BY il."trackedEntityId"
+      HAVING sum(il.quantity) > 0
+    ) received
+    WHERE EXISTS (
+        SELECT 1 FROM "jobOperation" jo
+        WHERE jo.id = v_job_operation_id AND jo."reworkId" IS NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "trackedActivityOutput" ao
+        JOIN "trackedActivity" activity ON activity.id = ao."trackedActivityId"
+          AND activity."companyId" = ao."companyId"
+        WHERE ao."trackedEntityId" = received."trackedEntityId"
+          AND ao."companyId" = COALESCE(p_new->>'companyId', p_old->>'companyId')
+          AND activity.type = 'Complete' AND activity."sourceDocument" = 'Job Operation'
+          AND activity."sourceDocumentId" = v_job_operation_id
+      );
+  END IF;
+
   UPDATE "jobOperation"
   SET "status" = 'Done',
       "updatedBy" = COALESCE(v_user_id, "updatedBy", "createdBy"),
@@ -78,7 +107,7 @@ BEGIN
   WHERE id = v_job_operation_id
     AND "status" NOT IN ('Done', 'Canceled')
     AND "targetQuantity" > 0
-    AND ("quantityComplete" + "quantityReworked") >= "targetQuantity";
+    AND ("quantityComplete" + "quantityReworked" + v_received_unlogged) >= "targetQuantity";
 
   IF v_job_id IS NOT NULL THEN
     UPDATE "job"

@@ -11211,6 +11211,9 @@ msgstr "Consegnato il"
 msgid "Delivered quantity"
 msgstr "Quantità consegnata"
 
+msgid "Delivered tracked entity ids"
+msgstr "ID delle entità tracciate consegnate"
+
 msgid "Deliveries"
 msgstr "Consegne"
 
@@ -25903,6 +25906,9 @@ msgstr "Ricevi"
 msgid "Receive {0} to Inventory"
 msgstr "Ricevi {0} in Inventario"
 
+msgid "Receive {serial}"
+msgstr "Ricevi {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Ricevere contro un PO e aggiornare l'inventario"
 
@@ -29244,6 +29250,9 @@ msgstr "I numeri di serie vengono generati solo per articoli tracciati in serie 
 msgid "Serial numbers received"
 msgstr "Numeri di serie ricevuti"
 
+msgid "Serial numbers to receive"
+msgstr "Numeri di serie da ricevere"
+
 msgid "Serial numbers to return"
 msgstr "Numeri di serie da restituire"
 
@@ -29252,6 +29261,12 @@ msgstr "Tracciamento Seriale o Batch Richiesto"
 
 msgid "Serial Quantities"
 msgstr "Quantità seriali"
+
+msgid "Serial source"
+msgstr "Origine del numero di serie"
+
+msgid "Serial source method pending"
+msgstr "Metodo di origine seriale in attesa"
 
 msgid "Serial tracking"
 msgstr "Tracciamento dei numeri di serie"
@@ -35800,6 +35815,9 @@ msgstr "Usa il costo calcolato per {0}"
 msgid "Use the record's value"
 msgstr "Usa il valore del record"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Usa il numero di serie di questo componente per l’unità finita"
+
 msgid "Used by"
 msgstr "Utilizzato da"
 
@@ -36907,6 +36925,9 @@ msgstr "Quando l'unità viene prodotta"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Quando inizia e termina il lavoro previsto dal contratto."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Quando questo componente viene scaricato, l’unità finita ne prende il numero di serie."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Quando questo strumento di misura è scaduto per la taratura; una volta scaduto, indica Non tarato."

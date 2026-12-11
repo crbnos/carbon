@@ -11211,6 +11211,9 @@ msgstr "Dostarczono dnia"
 msgid "Delivered quantity"
 msgstr "Dostarczona ilość"
 
+msgid "Delivered tracked entity ids"
+msgstr "ID dostarczonych jednostek śledzonych"
+
 msgid "Deliveries"
 msgstr "Dostawy"
 
@@ -25903,6 +25906,9 @@ msgstr "Odbierz"
 msgid "Receive {0} to Inventory"
 msgstr "Odbierz {0} do Magazynu"
 
+msgid "Receive {serial}"
+msgstr "Odbierz {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Odbierz względem PO i zaktualizuj zapasy"
 
@@ -29244,6 +29250,9 @@ msgstr "Numery seryjne są generowane tylko dla elementów śledzonych numerem s
 msgid "Serial numbers received"
 msgstr "Przyjęte numery seryjne"
 
+msgid "Serial numbers to receive"
+msgstr "Numery seryjne do odebrania"
+
 msgid "Serial numbers to return"
 msgstr "Numery seryjne do zwrotu"
 
@@ -29252,6 +29261,12 @@ msgstr "Wymagane śledzenie seryjne lub partyjne"
 
 msgid "Serial Quantities"
 msgstr "Ilości wg numerów seryjnych"
+
+msgid "Serial source"
+msgstr "Źródło numeru seryjnego"
+
+msgid "Serial source method pending"
+msgstr "Oczekująca metoda źródłowa numeru seryjnego"
 
 msgid "Serial tracking"
 msgstr "Śledzenie numerów seryjnych"
@@ -35800,6 +35815,9 @@ msgstr "Użyj obliczonego kosztu dla {0}"
 msgid "Use the record's value"
 msgstr "Użyj wartości z rekordu"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Użyj numeru seryjnego tego komponentu dla gotowej jednostki"
+
 msgid "Used by"
 msgstr "Używane przez"
 
@@ -36907,6 +36925,9 @@ msgstr "Gdy sztuka jest produkowana"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Kiedy praca w ramach umowy się rozpoczyna i kończy."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Po wydaniu tego komponentu gotowa jednostka otrzymuje jego numer seryjny."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Gdy ten przyrząd pomiarowy jest wymagany do wzorcowania; po upłynięciu terminu wyświetla Poza wzorcowaniem."

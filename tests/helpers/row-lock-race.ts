@@ -41,6 +41,29 @@ export async function waitUntilBlocked(
   );
 }
 
+/** Waits until some connection waits on a lock `blocker` holds, or until
+ *  `finished()`: for a write sent through PostgREST, whose server process
+ *  the test cannot name. */
+export async function waitUntilAnyBlocked(
+  monitor: Db,
+  blocker: number,
+  finished: () => boolean = () => false
+) {
+  await vi.waitUntil(
+    async () => {
+      if (finished()) return true;
+      const { rows } = await sql<{ blocked: boolean }>`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_stat_activity
+        WHERE ${blocker} = ANY(pg_blocking_pids(pid))
+      ) AS blocked
+    `.execute(monitor);
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
+}
+
 /** Runs every post at once, each on its own connection, while another
  *  connection holds `FOR UPDATE` on one row. The row is released only when
  *  every post waits on a lock, so they all read before any of them writes:

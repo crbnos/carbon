@@ -33,7 +33,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (validation.error) {
     return refuse("Choose a bin and a quantity, or scan the lots");
   }
-  const { storageUnitId, quantity, lots } = validation.data;
+  const { storageUnitId, quantity, lots, attemptId, lotSerials } =
+    validation.data;
 
   // The posting runs as the system, so the gate is here. A requester who no
   // longer needs the material cancels it instead (`…cancel.tsx`).
@@ -51,7 +52,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
       materialRequestId,
       storageUnitId,
       quantity,
-      ...(lots.length > 0 ? { trackedEntities: lots } : {})
+      ...(attemptId ? { attemptId } : {}),
+      ...(lots.length > 0
+        ? {
+            trackedEntities: lots.map((lot) => {
+              const expectedSerial = lotSerials?.[lot.trackedEntityId];
+              return expectedSerial ? { ...lot, expectedSerial } : lot;
+            })
+          }
+        : {})
     }
   );
   if (resolved.error) {

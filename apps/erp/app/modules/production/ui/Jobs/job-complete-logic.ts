@@ -51,14 +51,44 @@ export function isSerialReceiptBlockedByHolds(
  * confirmation too, even when the receipt itself will assign their numbers. */
 export function getReceiptConfirmation(
   preview: Pick<JobReceiptSnapshot, "receiptPreview" | "tracking"> | null,
-  namedUnits?: Pick<JobSerialUnit, "id">[]
+  namedUnits?: Pick<JobSerialUnit, "id" | "pairingId">[],
+  destination?: {
+    locationId?: string | null;
+    storageUnitId?: string | null;
+  }
 ) {
   if (!preview?.tracking.requiresSerialTracking) return null;
+  const isPaired = Boolean(preview.tracking.isPairedJob);
+  const expectedUnitIds = receiptHasTrackedOutput(preview.tracking)
+    ? namedUnits?.map((unit) => unit.id)
+    : undefined;
+  const expectedPairings =
+    isPaired && namedUnits
+      ? Object.fromEntries(
+          namedUnits
+            .filter(
+              (
+                unit
+              ): unit is Pick<JobSerialUnit, "id"> & { pairingId: string } =>
+                typeof unit.pairingId === "string" && unit.pairingId.length > 0
+            )
+            .map((unit) => [unit.id, unit.pairingId])
+        )
+      : undefined;
   return {
     expectedReceiptPreview: preview.receiptPreview,
-    expectedUnitIds: receiptHasTrackedOutput(preview.tracking)
-      ? namedUnits?.map((unit) => unit.id)
-      : undefined
+    expectedUnitIds,
+    ...(expectedPairings ? { expectedPairings } : {}),
+    ...(isPaired
+      ? {
+          expectedLocationId:
+            destination?.locationId ?? preview.tracking.locationId ?? undefined,
+          expectedStorageUnitId:
+            destination?.storageUnitId ??
+            preview.tracking.storageUnitId ??
+            undefined
+        }
+      : {})
   };
 }
 
@@ -282,11 +312,32 @@ export function getTrackedReceiptQuantity(
       quantity: getFinishedQuantity(trackedEntities)
     };
   }
+  const receivedEntityIds = new Set(receipts.trackedEntityIds);
+  if (tracking.isPairedJob) {
+    const pairedSerials = trackedEntities.filter(
+      (unit) =>
+        unit.pairedEligible === true &&
+        !unit.held &&
+        !receivedEntityIds.has(unit.id) &&
+        typeof unit.pairingId === "string" &&
+        unit.pairingId.length > 0 &&
+        unit.readableId !== null
+    );
+    if (pairedSerials.length === 0) {
+      return {
+        choice: { mode: "locked" },
+        quantity: receipts.quantityReceivedToInventory
+      };
+    }
+    return {
+      choice: { mode: "serials", serials: pairedSerials },
+      quantity: receipts.quantityReceivedToInventory + pairedSerials.length
+    };
+  }
   const heldUnitIds = new Set(
     trackedEntities.filter((unit) => unit.held).map((unit) => unit.id)
   );
   const eligible = trackedEntities.filter((unit) => !heldUnitIds.has(unit.id));
-  const receivedEntityIds = new Set(receipts.trackedEntityIds);
   const issuedEntityIds = new Set(
     tracking.fixedAssetClassId || tracking.fixedAssetId
       ? []

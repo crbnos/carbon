@@ -11211,6 +11211,9 @@ msgstr "को डिलीवर किया गया"
 msgid "Delivered quantity"
 msgstr "वितरित मात्रा"
 
+msgid "Delivered tracked entity ids"
+msgstr "वितरित की गई ट्रैक की गई इकाइयों की ID"
+
 msgid "Deliveries"
 msgstr "डिलीवरी"
 
@@ -25903,6 +25906,9 @@ msgstr "प्राप्त करें"
 msgid "Receive {0} to Inventory"
 msgstr "{0} को इन्वेंटरी में प्राप्त करें"
 
+msgid "Receive {serial}"
+msgstr "{serial} प्राप्त करें"
+
 msgid "Receive against a PO and update inventory"
 msgstr "PO के विरुद्ध प्राप्त करें और इन्वेंटरी अपडेट करें"
 
@@ -29244,6 +29250,9 @@ msgstr "सीरियल नंबर केवल सीरियल या �
 msgid "Serial numbers received"
 msgstr "प्राप्त सीरियल नंबर"
 
+msgid "Serial numbers to receive"
+msgstr "प्राप्त करने के लिए सीरियल नंबर"
+
 msgid "Serial numbers to return"
 msgstr "रिटर्न के लिए सीरियल नंबर"
 
@@ -29252,6 +29261,12 @@ msgstr "सीरियल या बैच ट्रैकिंग आवश�
 
 msgid "Serial Quantities"
 msgstr "सीरियल नंबर मात्राएं"
+
+msgid "Serial source"
+msgstr "सीरियल नंबर का स्रोत"
+
+msgid "Serial source method pending"
+msgstr "सीरियल स्रोत विधि लंबित"
 
 msgid "Serial tracking"
 msgstr "सीरियल ट्रैकिंग"
@@ -35800,6 +35815,9 @@ msgstr "{0} के लिए परिकलित लागत का उपय
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "तैयार इकाई के लिए इस घटक का सीरियल नंबर उपयोग करें"
+
 msgid "Used by"
 msgstr "द्वारा प्रयुक्त"
 
@@ -36907,6 +36925,9 @@ msgstr "जब इकाई का उत्पादन किया जात�
 
 msgid "When the work under the contract starts and ends."
 msgstr "अनुबंध के तहत काम कब शुरू होता है और कब समाप्त होता है।"
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "जब यह घटक जारी किया जाता है, तो तैयार इकाई उसका सीरियल नंबर लेती है।"
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "जब यह गेज अंशांकन के लिए देय हो जाता है; एक बार देय होने के बाद यह Out-of-Calibration पढ़ता है।"

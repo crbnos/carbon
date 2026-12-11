@@ -11211,6 +11211,9 @@ msgstr "交付于"
 msgid "Delivered quantity"
 msgstr "已交付数量"
 
+msgid "Delivered tracked entity ids"
+msgstr "已交付的追踪实体 ID"
+
 msgid "Deliveries"
 msgstr "交付"
 
@@ -25903,6 +25906,9 @@ msgstr "接收"
 msgid "Receive {0} to Inventory"
 msgstr "将{0}收货至库存管理"
 
+msgid "Receive {serial}"
+msgstr "接收 {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "根据采购订单收货并更新库存管理"
 
@@ -29244,6 +29250,9 @@ msgstr "序列号仅为序列号或批次跟踪的物料生成。"
 msgid "Serial numbers received"
 msgstr "已接收的序列号"
 
+msgid "Serial numbers to receive"
+msgstr "要接收的序列号"
+
 msgid "Serial numbers to return"
 msgstr "要退货的序列号"
 
@@ -29252,6 +29261,12 @@ msgstr "序列号或批次跟踪必需"
 
 msgid "Serial Quantities"
 msgstr "序列号数量"
+
+msgid "Serial source"
+msgstr "序列号来源"
+
+msgid "Serial source method pending"
+msgstr "序列号来源方法待处理"
 
 msgid "Serial tracking"
 msgstr "序列号追踪"
@@ -35800,6 +35815,9 @@ msgstr "对 {0} 使用计算成本"
 msgid "Use the record's value"
 msgstr "使用记录的值"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "将此组件的序列号用于成品单元"
+
 msgid "Used by"
 msgstr "使用情况"
 
@@ -36907,6 +36925,9 @@ msgstr "件生产时"
 
 msgid "When the work under the contract starts and ends."
 msgstr "合同下的工作何时开始和结束。"
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "发放此组件时，成品单元将采用其序列号。"
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "该量具何时需要校准；过期后读数显示为失准。"

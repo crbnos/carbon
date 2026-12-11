@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+import {
+  NotFoundError,
+  raisedMessage,
+  ServerFnError
+} from "@carbon/api/errors";
 import {
   CarbonError,
   createServiceContext,
@@ -47,6 +51,7 @@ import {
   getActiveJobOperationByJobId,
   getJobReleaseReadiness,
   insertJob,
+  numberJobAfterMethodCopy,
   updateKanbanJob,
   upsertJobMethod
 } from "~/modules/production/production.service";
@@ -2355,6 +2360,7 @@ export const assignShipmentLineEntity = defineServiceFn({
       shipmentId: z.string(),
       shipmentLineId: z.string(),
       trackedEntityId: z.string(),
+      expectedTrackedEntityId: z.string().min(1).nullable().optional(),
       index: z.number().int().min(0)
     })
   ]),
@@ -2381,7 +2387,7 @@ export const assignShipmentLineEntity = defineServiceFn({
         .single(),
       client
         .from("shipmentLine")
-        .select("itemId, lineId")
+        .select("itemId, lineId, requiresBatchTracking, requiresSerialTracking")
         .eq("id", shipmentLineId)
         .eq("shipmentId", shipmentId)
         .eq("companyId", companyId)
@@ -2401,15 +2407,56 @@ export const assignShipmentLineEntity = defineServiceFn({
     if (line.error) {
       return ctx.error("internal", "Failed to load shipment line", line.error);
     }
-    if (
-      entity.data.itemId &&
-      line.data.itemId &&
-      entity.data.itemId !== line.data.itemId
-    ) {
+    const lineTrackingType = line.data.requiresSerialTracking
+      ? "serial"
+      : line.data.requiresBatchTracking
+        ? "batch"
+        : null;
+    if (input.trackingType !== lineTrackingType) {
+      return ctx.error(
+        "validation",
+        "Tracking type does not match the shipment line."
+      );
+    }
+    const effectiveItemId = utils.trackedEntityItemId({
+      itemId: entity.data.itemId,
+      sourceDocument: entity.data.sourceDocument,
+      sourceDocumentId: entity.data.sourceDocumentId
+    });
+    if (line.data.itemId && effectiveItemId !== line.data.itemId) {
       return ctx.error(
         "validation",
         "Tracked entity does not match the line's item"
       );
+    }
+
+    if (
+      input.trackingType === "serial" &&
+      shipment.data.sourceDocument === "Sales Order"
+    ) {
+      try {
+        return await service.assignShipmentSerial(ctx.asSystem.pg, {
+          companyId,
+          shipmentId,
+          shipmentLineId,
+          trackedEntityId,
+          expectedTrackedEntityId: input.expectedTrackedEntityId,
+          index: input.index
+        });
+      } catch (err) {
+        if (err instanceof ServerFnError) {
+          return service.postingFailure(
+            ctx,
+            err,
+            "Failed to assign the tracked entity"
+          );
+        }
+        return ctx.error(
+          "internal",
+          "Failed to assign the tracked entity",
+          err
+        );
+      }
     }
 
     // The statuses this source may ship (`shippableEntityStatuses`): a
@@ -4252,7 +4299,8 @@ export const cancelMaterialRequest = defineServiceFn({
  * @param materialRequestId - The request to resolve.
  * @param storageUnitId - The bin to deliver an untracked part from; omit to close without delivering.
  * @param quantity - How much of it to deliver; only with `storageUnitId`.
- * @param trackedEntities - The serials or batches to deliver, each with its quantity; not with `storageUnitId`.
+ * @param attemptId - Your id for this delivery. Send the same id and the same request again after a lost response; the request answers with what it already delivered.
+ * @param trackedEntities - The serials or batches to deliver, each with its quantity and, optionally, the serial or batch number you read on it; not with `storageUnitId`.
  *
  * @mcp
  */
@@ -4261,11 +4309,13 @@ export const resolveMaterialRequest = defineServiceFn({
     materialRequestId: z.string().min(1),
     storageUnitId: z.string().min(1).optional(),
     quantity: z.number().positive().optional(),
+    attemptId: z.string().min(1).optional(),
     trackedEntities: z
       .array(
         z.object({
           trackedEntityId: z.string().min(1),
-          quantity: z.number().positive()
+          quantity: z.number().positive(),
+          expectedSerial: z.string().optional()
         })
       )
       .min(1)
@@ -4786,7 +4836,12 @@ export const scanKanban = defineServiceFn({
           companyId,
           createdBy: userId
         },
-        { skipMethod: true, skipRecalculate: true, source: "kanban" }
+        {
+          skipMethod: true,
+          methodCopyFollows: true,
+          skipRecalculate: true,
+          source: "kanban"
+        }
       );
       if (createdJob.error || !createdJob.data) {
         return ctx.error("internal", "Failed to create job", createdJob.error);
@@ -4819,6 +4874,13 @@ export const scanKanban = defineServiceFn({
       if (method.error) {
         logger.error("Kanban operation failed", { error: method.error });
       }
+      await numberJobAfterMethodCopy(serviceRole, ctx.asSystem.pg, {
+        jobId,
+        itemId: card.itemId,
+        companyId,
+        userId,
+        methodCopied: !method.error
+      });
       const release = method.error
         ? {
             released: false,
@@ -5879,14 +5941,18 @@ export const getReceiptFiles = defineServiceFn({
  * @mcp read
  */
 export const getSerialNumbersForItem = defineServiceFn({
-  input: z.looseObject({ itemId: z.string() }),
+  input: z.looseObject({
+    itemId: z.string(),
+    stockShipment: z.boolean().optional()
+  }),
   permission: "employee",
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getSerialNumbersForItem(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build() as never,
+        ctx.asSystem.pg
       )
     );
   }

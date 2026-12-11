@@ -11211,6 +11211,9 @@ msgstr "Entregado el"
 msgid "Delivered quantity"
 msgstr "Cantidad entregada"
 
+msgid "Delivered tracked entity ids"
+msgstr "IDs de entidades rastreadas entregados"
+
 msgid "Deliveries"
 msgstr "Entregas"
 
@@ -25903,6 +25906,9 @@ msgstr "Recibir"
 msgid "Receive {0} to Inventory"
 msgstr "Recibir {0} al Inventario"
 
+msgid "Receive {serial}"
+msgstr "Recibir {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Recibir contra una PO y actualizar inventario"
 
@@ -29244,6 +29250,9 @@ msgstr "Los números de serie se generan solo para artículos con seguimiento de
 msgid "Serial numbers received"
 msgstr "Números de serie recibidos"
 
+msgid "Serial numbers to receive"
+msgstr "Números de serie a recibir"
+
 msgid "Serial numbers to return"
 msgstr "Números de serie a devolver"
 
@@ -29252,6 +29261,12 @@ msgstr "Seguimiento Serial o por Lote Requerido"
 
 msgid "Serial Quantities"
 msgstr "Cantidades por Número de Serie"
+
+msgid "Serial source"
+msgstr "Origen del número de serie"
+
+msgid "Serial source method pending"
+msgstr "Método de origen de número de serie pendiente"
 
 msgid "Serial tracking"
 msgstr "Seguimiento de números de serie"
@@ -35800,6 +35815,9 @@ msgstr "Usar el costo calculado para {0}"
 msgid "Use the record's value"
 msgstr "Usar el valor del registro"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Usar el número de serie de este componente para la unidad terminada"
+
 msgid "Used by"
 msgstr "Utilizado por"
 
@@ -36907,6 +36925,9 @@ msgstr "Cuando se produce la unidad"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Cuándo comienza y termina el trabajo bajo el contrato."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Cuando se da salida a este componente, la unidad terminada toma su número de serie."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Cuándo este instrumento de medición se vence para calibración; una vez vencido se lee como Fuera de calibración."

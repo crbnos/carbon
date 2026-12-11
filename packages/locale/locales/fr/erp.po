@@ -11211,6 +11211,9 @@ msgstr "Livré le"
 msgid "Delivered quantity"
 msgstr "Quantité livrée"
 
+msgid "Delivered tracked entity ids"
+msgstr "ID des entités suivies livrées"
+
 msgid "Deliveries"
 msgstr "Livraisons"
 
@@ -25903,6 +25906,9 @@ msgstr "Recevoir"
 msgid "Receive {0} to Inventory"
 msgstr "Recevoir {0} à l'inventaire"
 
+msgid "Receive {serial}"
+msgstr "Recevoir {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Recevoir contre un bon de commande et mettre à jour l'inventaire"
 
@@ -29244,6 +29250,9 @@ msgstr "Les numéros de série ne sont générés que pour les articles suivis e
 msgid "Serial numbers received"
 msgstr "Numéros de série réceptionnés"
 
+msgid "Serial numbers to receive"
+msgstr "Numéros de série à recevoir"
+
 msgid "Serial numbers to return"
 msgstr "Numéros de série à retourner"
 
@@ -29252,6 +29261,12 @@ msgstr "Suivi en série ou par lot requis"
 
 msgid "Serial Quantities"
 msgstr "Quantités par numéro de série"
+
+msgid "Serial source"
+msgstr "Source du numéro de série"
+
+msgid "Serial source method pending"
+msgstr "Méthode source des numéros de série en attente"
 
 msgid "Serial tracking"
 msgstr "Suivi des numéros de série"
@@ -35800,6 +35815,9 @@ msgstr "Utiliser le coût calculé pour {0}"
 msgid "Use the record's value"
 msgstr "Utiliser la valeur de l'enregistrement"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Utiliser le numéro de série de ce composant pour l’unité finie"
+
 msgid "Used by"
 msgstr "Utilisé par"
 
@@ -36907,6 +36925,9 @@ msgstr "Lorsque l'unité est produite"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Quand le travail du contrat débute et se termine."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Lorsque ce composant est sorti du stock, l’unité finie prend son numéro de série."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Quand cet instrument de mesure doit être étalonné ; une fois en retard, il affiche Hors calibrage."

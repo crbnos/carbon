@@ -2,8 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { ServerFnError } from "@carbon/api/errors";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import {
+  paged,
+  payload,
+  run,
+  serverFnRefusal,
+  unwrap
+} from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
 import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { scrapAllowance } from "@carbon/database/precision";
@@ -1013,6 +1020,9 @@ export const completeJob = defineServiceFn({
     jobId: z.string(),
     expectedUnitIds: z.array(z.string()).optional(),
     expectedReceiptPreview: z.string().optional(),
+    expectedPairings: z.record(z.string(), z.string()).optional(),
+    expectedLocationId: z.string().optional(),
+    expectedStorageUnitId: z.string().optional(),
     quantityComplete: z.number().min(0),
     locationId: z.string().optional(),
     storageUnitId: z.string().optional()
@@ -1027,11 +1037,108 @@ export const completeJob = defineServiceFn({
       locationId,
       storageUnitId,
       expectedUnitIds,
-      expectedReceiptPreview
+      expectedReceiptPreview,
+      expectedPairings,
+      expectedLocationId,
+      expectedStorageUnitId
     }
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+
+    if (expectedPairings !== undefined) {
+      if (expectedReceiptPreview === undefined || !expectedUnitIds) {
+        return ctx.error(
+          "rule",
+          "Paired pack-out receipt requires a receipt preview, selected unit IDs and active pairings."
+        );
+      }
+
+      const rpc = await ctx.asCaller.supabase.rpc("receive_job_to_inventory", {
+        p_job_id: jobId,
+        p_quantity_complete: quantityComplete,
+        p_company_id: companyId,
+        p_user_id: userId,
+        p_expected_preview: expectedReceiptPreview,
+        p_expected_unit_ids: expectedUnitIds,
+        p_expected_pairings: expectedPairings,
+        p_location_id: locationId,
+        p_storage_unit_id: storageUnitId,
+        p_expected_location_id: expectedLocationId,
+        p_expected_storage_unit_id: expectedStorageUnitId
+      });
+
+      if (rpc.error) {
+        return ctx.error(
+          "rule",
+          rpc.error.message || "Failed to receive paired job units",
+          rpc.error
+        );
+      }
+
+      const receiptRow = rpc.data?.[0];
+      const completed = Boolean(receiptRow?.completed);
+      const confirmationId = receiptRow?.confirmationId ?? null;
+      const cleanupCompleted = Boolean(receiptRow?.cleanupCompleted);
+
+      // Partial receipt: job stays open on the floor, sibling's staged picks
+      // remain untouched, and ZERO remainder-sweep attempts run.
+      if (!completed) {
+        return { jobId, completed: false, confirmationId, warning: null };
+      }
+
+      // Replay of a final confirmation whose cleanup already completed: return
+      // immediately with zero additional sweep attempts.
+      if (cleanupCompleted) {
+        return { jobId, completed: true, confirmationId, warning: null };
+      }
+
+      trackWorkEvent("job_completed", {
+        companyId,
+        userId,
+        jobId,
+        path: "manual"
+      });
+
+      const sweep = await service.returnPickedRemaindersForJob(
+        ctx.asSystem.supabase,
+        ctx.asSystem.pg,
+        { jobId, userId, companyId }
+      );
+      if (sweep.error) {
+        logger.error("Returning picked material failed after completion", {
+          companyId,
+          jobId,
+          error: sweep.error
+        });
+        return {
+          jobId,
+          completed: true,
+          confirmationId,
+          warning: "Job completed, but returning picked material failed"
+        };
+      }
+
+      if (confirmationId) {
+        const marked = await ctx.asCaller.supabase.rpc(
+          "mark_job_receipt_cleanup_completed",
+          {
+            p_confirmation_id: confirmationId,
+            p_company_id: companyId,
+            p_user_id: userId
+          }
+        );
+        if (marked.error) {
+          logger.error("Failed to record receipt cleanup completion", {
+            companyId,
+            jobId,
+            confirmationId,
+            error: marked.error
+          });
+        }
+      }
+      return { jobId, completed: true, confirmationId, warning: null };
+    }
 
     // It must NOT write job.quantityShipped: that column is advanced only by
     // post-shipment, and the shipment builder ships quantityComplete less it.
@@ -1093,10 +1200,12 @@ export const completeJob = defineServiceFn({
       });
       return {
         jobId,
+        completed: true,
+        confirmationId: null,
         warning: "Job completed, but returning picked material failed"
       };
     }
-    return { jobId, warning: null };
+    return { jobId, completed: true, confirmationId: null, warning: null };
   }
 });
 
@@ -2760,6 +2869,11 @@ export const copyMethodToJob = defineServiceFn({
       }
     );
     if (copied.error) {
+      // A refusal the posting wrote for the person keeps its words.
+      const refused = (copied.error as { cause?: unknown }).cause;
+      if (refused instanceof ServerFnError) {
+        return serverFnRefusal(ctx, refused, "Failed to get job method");
+      }
       return ctx.error(
         "internal",
         copied.error.message ?? "Failed to get job method",
@@ -2955,7 +3069,7 @@ export const updateJobMaterial = defineServiceFn({
     const [existing, parents] = await Promise.all([
       system
         .from("jobMaterial")
-        .select("methodType")
+        .select("methodType, isSerialSource, itemId")
         .eq("id", id)
         .eq("jobId", material.jobId)
         .eq("jobMakeMethodId", material.jobMakeMethodId)
@@ -2974,6 +3088,31 @@ export const updateJobMaterial = defineServiceFn({
     }
     if (!existing.data) return ctx.error("notFound", "Job material not found");
     if (parents) return parents;
+    if (
+      existing.data.isSerialSource &&
+      material.itemId !== existing.data.itemId &&
+      (await service.hasActiveJobMaterialPairings(ctx.asSystem.pg, companyId, [
+        id
+      ]))
+    ) {
+      return ctx.error(
+        "rule",
+        "A finished unit carries this component's serial number. Undo that issue before changing the serial-source material."
+      );
+    }
+    if (existing.data.isSerialSource) {
+      const serialSourceErr =
+        await service.validateJobMaterialSerialSourceChange(ctx.asSystem.pg, {
+          companyId,
+          jobId: material.jobId,
+          jobMakeMethodId: material.jobMakeMethodId,
+          itemId: material.itemId,
+          methodType: material.methodType,
+          quantity: material.quantity,
+          unitOfMeasureCode: material.unitOfMeasureCode
+        });
+      if (serialSourceErr) return ctx.error("rule", serialSourceErr);
+    }
     const wasMakeToOrder = existing.data.methodType === "Make to Order";
 
     const update = await service.upsertJobMaterial(system, {
@@ -3036,6 +3175,18 @@ export const deleteJobMaterial = defineServiceFn({
   async run(ctx, { jobId, id }) {
     const job = await service.requireJob(ctx, jobId);
     if (job instanceof CarbonError) return job;
+    if (
+      await service.hasActiveJobMaterialPairings(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        [id]
+      )
+    ) {
+      return ctx.error(
+        "rule",
+        "Cannot delete a serial-source material with active unit pairings."
+      );
+    }
     const deleted = await requireAffected(
       ctx.asCaller.supabase
         .from("jobMaterial")
@@ -3074,6 +3225,18 @@ export const deleteJobMaterials = defineServiceFn({
   async run(ctx, { jobId, ids }) {
     const job = await service.requireJob(ctx, jobId);
     if (job instanceof CarbonError) return job;
+    if (
+      await service.hasActiveJobMaterialPairings(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        ids
+      )
+    ) {
+      return ctx.error(
+        "rule",
+        "Cannot delete a serial-source material with active unit pairings."
+      );
+    }
     const deleted = await ctx.asCaller.supabase
       .from("jobMaterial")
       .delete()
@@ -3140,6 +3303,22 @@ export const createJobOperation = defineServiceFn({
     });
     if (parents) return parents;
 
+    const opSerialErr = await service.checkJobOperationSerialSource(
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
+        jobId: operation.jobId,
+        jobMakeMethodId: operation.jobMakeMethodId,
+        change: {
+          type: "upsert",
+          id: operation.id,
+          order: operation.order,
+          operationType: operation.operationType
+        }
+      }
+    );
+    if (opSerialErr) return ctx.error("rule", opSerialErr);
+
     const insert = await service.upsertJobOperation(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
@@ -3177,6 +3356,21 @@ export const updateJobOperation = defineServiceFn({
   async run(ctx, operation) {
     const job = await service.requireJob(ctx, operation.jobId);
     if (job instanceof CarbonError) return job;
+    const opSerialErr = await service.checkJobOperationSerialSource(
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
+        jobId: operation.jobId,
+        jobMakeMethodId: operation.jobMakeMethodId,
+        change: {
+          type: "upsert",
+          id: operation.id,
+          order: operation.order,
+          operationType: operation.operationType
+        }
+      }
+    );
+    if (opSerialErr) return ctx.error("rule", opSerialErr);
     const update = await service.upsertJobOperation(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
@@ -3271,6 +3465,16 @@ export const deleteJobOperation = defineServiceFn({
       );
     }
 
+    const opSerialErr = await service.checkJobOperationSerialSource(
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
+        jobId,
+        change: { type: "delete", ids: [id] }
+      }
+    );
+    if (opSerialErr) return ctx.error("rule", opSerialErr);
+
     const deleted = await requireAffected(
       client
         .from("jobOperation")
@@ -3326,6 +3530,16 @@ export const deleteJobOperations = defineServiceFn({
       );
     }
 
+    const opSerialErr = await service.checkJobOperationSerialSource(
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
+        jobId,
+        change: { type: "delete", ids }
+      }
+    );
+    if (opSerialErr) return ctx.error("rule", opSerialErr);
+
     const deleted = await client
       .from("jobOperation")
       .delete()
@@ -3366,6 +3580,21 @@ export const reorderJobOperations = defineServiceFn({
   async run(ctx, { jobId, orders }) {
     const job = await service.requireJob(ctx, jobId);
     if (job instanceof CarbonError) return job;
+    const opSerialErr = await service.checkJobOperationSerialSource(
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
+        jobId,
+        change: {
+          type: "reorder",
+          orders: Object.entries(orders).map(([id, sortOrder]) => ({
+            id,
+            sortOrder
+          }))
+        }
+      }
+    );
+    if (opSerialErr) return ctx.error("rule", opSerialErr);
     try {
       await service.updateJobOperationOrder(
         ctx.asSystem.pg,

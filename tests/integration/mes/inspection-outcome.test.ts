@@ -251,3 +251,68 @@ test("another company's lot and operation are not found", async ({
     message: "Job operation is not in this company"
   });
 });
+
+// Whether a scrapped unit goes through the pack-out path is read before the
+// lot closes: a closed lot cannot be dispositioned again.
+test("a rejected lot whose job's pack-out mode cannot be read stays open, and nothing is posted", async ({
+  company
+}) => {
+  const lot = await inspectedFloor(company, "Pending");
+  const scrapReasonId = `${company.prefix}-reject-scrap`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("scrapReason")
+      .values({
+        id: scrapReasonId,
+        name: "Cracked",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const session = await employeeSession(company, [
+    { module: "Quality", page: "quality.inspections", level: "Edit" }
+  ]);
+  const sentBefore = erp.sentFor(company.companyId).length;
+  const current = globalThis.fetch;
+  vi.stubGlobal("fetch", (async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.includes("/rpc/job_requires_serial_pairing")) {
+      return Response.json({ message: "unavailable" }, { status: 503 });
+    }
+    return current(input, init);
+  }) satisfies typeof fetch);
+  try {
+    const body = new FormData();
+    body.set("operationId", lot.operationId);
+    body.set("decision", "Reject");
+    body.set("scrapEntityIds", JSON.stringify([lot.unit(1)]));
+    body.set("scrapReasonId", scrapReasonId);
+    const url = new URL(
+      `/x/inspection-lot/${lot.lotId}/disposition`,
+      "http://mes.test"
+    );
+    const response = await disposition({
+      params: { id: lot.lotId },
+      url,
+      pattern: "/x/inspection-lot/:id/disposition",
+      context: {},
+      request: new Request(url, {
+        method: "POST",
+        headers: session.headers,
+        body
+      })
+    } as never).catch((thrown: unknown) => thrown);
+    expect((response as Response).status).toBe(302);
+  } finally {
+    vi.stubGlobal("fetch", current);
+  }
+  expect((await lotRow(company, lot.lotId)).status).toBe("In Progress");
+  // Only the strict-backflush dry run reached the ERP: nothing was posted.
+  expect(
+    erp
+      .sentFor(company.companyId)
+      .slice(sentBefore)
+      .map(({ input }) => input.type)
+  ).toEqual(["jobOperationDryRun"]);
+});

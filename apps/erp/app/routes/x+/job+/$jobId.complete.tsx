@@ -25,7 +25,10 @@ export async function action(args: ActionFunctionArgs) {
     locationId,
     storageUnitId,
     expectedUnitIds,
-    expectedReceiptPreview
+    expectedReceiptPreview,
+    expectedPairings,
+    expectedLocationId,
+    expectedStorageUnitId
   } = input.data;
   const { api } = await authorize(args.request);
   return api.production.completeJob({
@@ -34,6 +37,9 @@ export async function action(args: ActionFunctionArgs) {
     locationId,
     storageUnitId,
     expectedUnitIds,
-    expectedReceiptPreview
+    expectedReceiptPreview,
+    expectedPairings,
+    expectedLocationId,
+    expectedStorageUnitId
   });
 }

@@ -394,7 +394,8 @@ export async function unconsumeFromUnit(
     );
   }
 
-  const { materialId, parentTrackedEntityId, children } = validation.data;
+  const { materialId, parentTrackedEntityId, pairingId, children } =
+    validation.data;
   const acknowledged = Boolean(
     (payload as { acknowledged?: boolean }).acknowledged
   );
@@ -542,6 +543,7 @@ export async function unconsumeFromUnit(
       type: "unconsumeTrackedEntities",
       materialId,
       parentTrackedEntityId,
+      ...(pairingId ? { pairingId } : {}),
       children
     }
   );
@@ -549,8 +551,16 @@ export async function unconsumeFromUnit(
   if (issued.error) {
     logger.error("Failed to issue material", { error: issued.error });
     return data(
-      { success: false, message: "Failed to issue material" },
-      { status: 400 }
+      {
+        success: false,
+        message: issued.error.message || "Failed to issue material"
+      },
+      {
+        status:
+          issued.error.status >= 400 && issued.error.status < 500
+            ? issued.error.status
+            : 400
+      }
     );
   }
 

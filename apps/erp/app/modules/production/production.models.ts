@@ -664,6 +664,9 @@ export type LeftoverAction = (typeof leftoverAction)[number];
 export const jobCompleteValidator = z.object({
   expectedReceiptPreview: zfd.text(z.string().optional()),
   expectedUnitIds: zfd.json(z.array(z.string()).optional()),
+  expectedPairings: zfd.json(z.record(z.string(), z.string()).optional()),
+  expectedLocationId: zfd.text(z.string().optional()),
+  expectedStorageUnitId: zfd.text(z.string().optional()),
   quantityComplete: zfd.numeric(z.number().min(0)),
   salesOrderId: zfd.text(z.string().optional()),
   salesOrderLineId: zfd.text(z.string().optional()),

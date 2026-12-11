@@ -109,7 +109,7 @@ export async function findTrackedEntityByCode(
     .select("*")
     .eq("readableId", args.code)
     .eq("companyId", args.companyId)
-    .limit(2);
+    .limit(3);
   if (byReadableId.error) {
     log.error("Could not look up the scanned unit by readable id", {
       companyId: args.companyId,
@@ -119,9 +119,156 @@ export async function findTrackedEntityByCode(
     return { kind: "error" };
   }
   const rows = byReadableId.data ?? [];
-  if (rows.length === 2) return { kind: "ambiguous" };
-  if (rows.length === 1) return { kind: "found", entity: rows[0] };
+  if (rows.length > 2) return { kind: "ambiguous" };
+  if (rows.length === 2) {
+    const ids = [rows[0]!.id, rows[1]!.id];
+    const pairings = await client
+      .from("jobUnitPairing")
+      .select("sourceId, outputId")
+      .eq("companyId", args.companyId)
+      .is("releasedAt", null)
+      .in("sourceId", ids)
+      .in("outputId", ids);
+    if (pairings.error) {
+      log.error("Could not verify active unit pairing for scanned label", {
+        companyId: args.companyId,
+        code: args.code,
+        error: pairings.error
+      });
+      return { kind: "error" };
+    }
+    if ((pairings.data ?? []).length === 1) {
+      const pair = pairings.data![0]!;
+      const output = rows.find((row) => row.id === pair.outputId);
+      if (output) return { kind: "found", entity: output };
+    }
+    return { kind: "ambiguous" };
+  }
+  if (rows.length === 1) return { kind: "found", entity: rows[0]! };
   return { kind: "notFound" };
+}
+
+/**
+ * The traveler scan request as the operator sent it, as one string. Stored with
+ * the attempt, so a retry under the same attempt id must repeat it exactly.
+ */
+export function travelerScanFingerprint(request: {
+  code: string;
+  operationId?: string | null;
+  trackedEntityId?: string | null;
+  jobOperationStepId?: string | null;
+  unitNumber?: number | null;
+  expectedSerial?: string | null;
+}) {
+  return JSON.stringify([
+    request.code,
+    request.operationId ?? null,
+    request.trackedEntityId ?? null,
+    request.jobOperationStepId ?? null,
+    request.unitNumber ?? null,
+    request.expectedSerial ?? null
+  ]);
+}
+
+/**
+ * Reconciles a client-retained traveler scan attemptId BEFORE re-resolving
+ * the barcode. Active exact replay returns its original committed output,
+ * serial, and operation; released or mismatched payload refuses with zero writes.
+ */
+export async function reconcileTravelerScanAttempt(
+  client: ServiceRole,
+  args: {
+    companyId: string;
+    attemptId: string;
+    scanCode: string;
+    operationId: string | null;
+    trackedEntityId: string | null;
+    expectedSerial: string | null;
+  }
+): Promise<
+  | { kind: "new" }
+  | {
+      kind: "replayed";
+      operationId: string;
+      outputId: string;
+      serial: string;
+      pairingId: string;
+    }
+  | { kind: "refuse"; message: string }
+  | { kind: "error" }
+> {
+  const existing = await client
+    .from("jobUnitPairing")
+    .select("id, jobId, sourceId, outputId, serial, releasedAt, attemptPayload")
+    .eq("companyId", args.companyId)
+    .eq("attemptId", args.attemptId)
+    .maybeSingle();
+
+  if (existing.error) {
+    log.error("Could not read traveler scan attempt", {
+      companyId: args.companyId,
+      attemptId: args.attemptId,
+      error: existing.error
+    });
+    return { kind: "error" };
+  }
+  if (!existing.data) return { kind: "new" };
+
+  if (existing.data.releasedAt !== null) {
+    return {
+      kind: "refuse",
+      message:
+        "This scan attempt was already released. Scan again to start a new issue."
+    };
+  }
+
+  const stored = (existing.data.attemptPayload ?? {}) as {
+    jobOperationId?: string | null;
+    parentTrackedEntityId?: string | null;
+    startIntent?: boolean;
+    expectedSerial?: string | null;
+    scanCode?: string | null;
+  };
+
+  // `scanCode` holds the whole request as the operator sent it
+  // (travelerScanFingerprint), so a true retry matches it exactly and any
+  // changed or omitted field does not.
+  const scanMatches =
+    stored.scanCode != null && stored.scanCode === args.scanCode;
+  const expectedSerialMatches =
+    args.expectedSerial === null ||
+    (stored.expectedSerial ?? null) === args.expectedSerial;
+
+  if (!scanMatches || !expectedSerialMatches) {
+    return {
+      kind: "refuse",
+      message: "This attempt ID was already used with a different scan request."
+    };
+  }
+
+  let resolvedOpId = stored.jobOperationId ?? args.operationId;
+  if (!resolvedOpId) {
+    const firstOp = await client
+      .from("jobOperation")
+      .select("id")
+      .eq("companyId", args.companyId)
+      .eq("jobId", existing.data.jobId)
+      .order("order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (firstOp.error || !firstOp.data?.id) {
+      return { kind: "error" };
+    }
+    resolvedOpId = firstOp.data.id;
+  }
+
+  return {
+    kind: "replayed",
+    operationId: resolvedOpId,
+    outputId: existing.data.outputId,
+    serial: existing.data.serial,
+    pairingId: existing.data.id
+  };
 }
 
 /**
@@ -764,6 +911,9 @@ export async function scanTraveler(
     locationId: string | null;
     employeeId: string | null;
     trackedEntityId: string;
+    attemptId?: string;
+    expectedSerial?: string;
+    scanCode?: string;
     at?: TravelerScanAt & {
       jobOperationStepId?: string;
       unitNumber?: number;
@@ -772,8 +922,17 @@ export async function scanTraveler(
 ): Promise<
   | {
       resolution: TravelerResolution;
-      claimed: TravelerClaimOption | null;
-      started: TravelerStarted | null;
+      claimed:
+        | (TravelerClaimOption & {
+            readableId?: string | null;
+            pairingId?: string | null;
+          })
+        | null;
+      started:
+        | (TravelerStarted & {
+            pairingId?: string | null;
+          })
+        | null;
       error: null;
     }
   | { resolution: null; claimed: null; error: string; pickUnit?: boolean }
@@ -788,7 +947,11 @@ export async function scanTraveler(
         userId: args.userId,
         trackedEntityId: resolution.unit.id,
         operationId: resolution.operationId,
-        materialId: resolution.materialId
+        materialId: resolution.materialId,
+        attemptId: args.attemptId,
+        expectedSerial:
+          args.expectedSerial ?? resolution.unit.readableId ?? undefined,
+        scanCode: args.scanCode
       });
       if (started.error === null) {
         return {
@@ -797,7 +960,8 @@ export async function scanTraveler(
           started: {
             operationId: resolution.operationId,
             trackedEntityId: started.trackedEntityId,
-            readableId: started.readableId
+            readableId: started.readableId,
+            pairingId: started.pairingId ?? null
           },
           error: null
         };
@@ -818,6 +982,10 @@ export async function scanTraveler(
       // The unit the label travels with now: a kit's chamber, not the kit.
       trackedEntityId: resolution.unit.id,
       claim,
+      attemptId: args.attemptId,
+      expectedSerial:
+        args.expectedSerial ?? resolution.unit.readableId ?? undefined,
+      scanCode: args.scanCode,
       heldUnitId:
         args.at?.operationId === claim.operationId
           ? (args.at.trackedEntityId ?? null)
@@ -825,8 +993,17 @@ export async function scanTraveler(
       jobOperationStepId: sameUnit ? args.at?.jobOperationStepId : undefined,
       unitNumber: sameUnit ? args.at?.unitNumber : undefined
     });
-    if (!issued.error) {
-      return { resolution, claimed: claim, started: null, error: null };
+    if (issued.error === null) {
+      return {
+        resolution,
+        claimed: {
+          ...claim,
+          readableId: issued.readableId ?? null,
+          pairingId: issued.pairingId ?? null
+        },
+        started: null,
+        error: null
+      };
     }
     lastError = issued.error;
     pickUnit = !!issued.pickUnit;
@@ -848,6 +1025,9 @@ export async function issueTravelerUnit(
     userId: string;
     trackedEntityId: string;
     claim: TravelerClaim;
+    attemptId?: string;
+    expectedSerial?: string;
+    scanCode?: string;
     /** The unit on the screen the scan was made on, at the claim's operation. */
     heldUnitId: string | null;
     jobOperationStepId?: string;
@@ -855,7 +1035,8 @@ export async function issueTravelerUnit(
   },
   post: typeof erpPosting = erpPosting
 ): Promise<
-  { error: null } | { error: string; retryable: boolean; pickUnit?: boolean }
+  | { error: null; readableId?: string | null; pairingId?: string | null }
+  | { error: string; retryable: boolean; pickUnit?: boolean }
 > {
   const { companyId, userId, claim } = args;
   const work = await resolveWorkUnit({
@@ -897,8 +1078,16 @@ export async function issueTravelerUnit(
       materialId: resolved.materialId,
       jobOperationId: claim.operationId,
       parentTrackedEntityId: claim.parentTrackedEntityId,
+      ...(args.attemptId ? { attemptId: args.attemptId } : {}),
+      ...(args.scanCode ? { scanCode: args.scanCode } : {}),
       children: [
-        { trackedEntityId: args.trackedEntityId, quantity: resolved.quantity }
+        {
+          trackedEntityId: args.trackedEntityId,
+          quantity: resolved.quantity,
+          ...(args.expectedSerial !== undefined
+            ? { expectedSerial: args.expectedSerial }
+            : {})
+        }
       ],
       jobOperationStepId: args.jobOperationStepId,
       unitNumber: args.unitNumber,
@@ -915,10 +1104,20 @@ export async function issueTravelerUnit(
     });
     return {
       error: issued.error.message || "Could not issue this unit",
-      retryable: true
+      retryable: issued.error.status !== 409
     };
   }
-  return { error: null };
+  const issuedData = issued.data as {
+    readableId?: unknown;
+    pairingId?: unknown;
+  };
+  return {
+    error: null,
+    readableId:
+      typeof issuedData?.readableId === "string" ? issuedData.readableId : null,
+    pairingId:
+      typeof issuedData?.pairingId === "string" ? issuedData.pairingId : null
+  };
 }
 
 /** One ERP posting creates, numbers and consumes the unit, or none of it. A retry after a lost response opens the unit the kit went into. */
@@ -930,10 +1129,18 @@ async function startTravelerUnit(
     trackedEntityId: string;
     operationId: string;
     materialId: string;
+    attemptId?: string;
+    expectedSerial?: string;
+    scanCode?: string;
   },
   post: typeof erpPosting = erpPosting
 ): Promise<
-  | { error: null; trackedEntityId: string; readableId: string | null }
+  | {
+      error: null;
+      trackedEntityId: string;
+      readableId: string | null;
+      pairingId?: string | null;
+    }
   | { error: string; retryable: boolean }
 > {
   const { companyId, userId, operationId } = args;
@@ -951,7 +1158,12 @@ async function startTravelerUnit(
       type: "trackedEntityToNewUnit",
       jobOperationId: operationId,
       materialId: args.materialId,
-      trackedEntityId: args.trackedEntityId
+      trackedEntityId: args.trackedEntityId,
+      ...(args.attemptId ? { attemptId: args.attemptId } : {}),
+      ...(args.expectedSerial !== undefined
+        ? { expectedSerial: args.expectedSerial }
+        : {}),
+      ...(args.scanCode ? { scanCode: args.scanCode } : {})
     }
   );
   if (started.error) {
@@ -963,12 +1175,13 @@ async function startTravelerUnit(
     });
     return {
       error: started.error.message || "Could not start a unit for this unit",
-      retryable: true
+      retryable: started.error.status !== 409
     };
   }
   const data = started.data as {
     trackedEntityId?: unknown;
     readableId?: unknown;
+    pairingId?: unknown;
   };
   if (typeof data.trackedEntityId !== "string") {
     return { error: "Could not start a unit for this unit", retryable: true };
@@ -976,7 +1189,8 @@ async function startTravelerUnit(
   return {
     error: null,
     trackedEntityId: data.trackedEntityId,
-    readableId: typeof data.readableId === "string" ? data.readableId : null
+    readableId: typeof data.readableId === "string" ? data.readableId : null,
+    pairingId: typeof data.pairingId === "string" ? data.pairingId : null
   };
 }
 

@@ -124,6 +124,7 @@ type Characteristic = {
 type CellPayload = { value?: string; passed?: "true" | "false" };
 
 type InspectionMeasurementMatrixProps = {
+  pairings?: Record<string, string>;
   inspectionId: string;
   isReadOnly: boolean;
   isSerial: boolean;
@@ -177,6 +178,7 @@ function verdictFill(status: string | undefined) {
 // result" row) with plain touch-sized cells instead of the ERP Table.
 // Spec: .ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md.
 const InspectionMeasurementMatrix = ({
+  pairings,
   inspectionId,
   isReadOnly,
   isSerial,
@@ -472,8 +474,20 @@ const InspectionMeasurementMatrix = ({
       const formData = new FormData();
       formData.set("inspectionId", inspectionId);
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const sample = sampleById.get(sampleId);
+        if (sample?.trackedEntityId) {
+          formData.set(
+            "expectedSerial",
+            sample.trackedEntity?.readableId ?? ""
+          );
+          formData.set(
+            "expectedPairingId",
+            pairings?.[sample.trackedEntityId] ?? ""
+          );
+        }
+      } else formData.set("position", String(sampleIndex));
       formData.set("inspectionFeatureId", characteristic.featureId);
       if (payload.value !== undefined) formData.set("value", payload.value);
       if (payload.passed !== undefined) formData.set("passed", payload.passed);
@@ -517,7 +531,7 @@ const InspectionMeasurementMatrix = ({
         passed: payload.passed !== undefined ? payload.passed === "true" : null
       };
     },
-    [inspectionId, sampleIdRef, t]
+    [inspectionId, sampleIdRef, sampleById, pairings, t]
   );
 
   // No-document cell: set the sample's Pass/Fail status directly. Serial
@@ -534,8 +548,20 @@ const InspectionMeasurementMatrix = ({
       formData.set("status", status);
       formData.set("quiet", "true");
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const sample = sampleById.get(sampleId);
+        if (sample?.trackedEntityId) {
+          formData.set(
+            "expectedSerial",
+            sample.trackedEntity?.readableId ?? ""
+          );
+          formData.set(
+            "expectedPairingId",
+            pairings?.[sample.trackedEntityId] ?? ""
+          );
+        }
+      } else formData.set("position", String(sampleIndex));
       const trackedEntityId = sampleId
         ? sampleById.get(sampleId)?.trackedEntityId
         : undefined;
@@ -569,7 +595,7 @@ const InspectionMeasurementMatrix = ({
         passed: status === "Passed"
       };
     },
-    [inspectionId, sampleById, sampleIdRef, t]
+    [inspectionId, sampleById, sampleIdRef, pairings, t]
   );
 
   // Saves of one sample run one at a time: the first save of an anonymous

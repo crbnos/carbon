@@ -2960,6 +2960,10 @@ export function AssemblyView({
           parentIsBatch={requiresBatchTracking}
           trackedEntityId={workEntity?.id ?? ""}
           trackedEntityReadableId={workEntity?.readableId ?? undefined}
+          pairingId={
+            (workEntity as { pairingId?: string | null } | undefined)
+              ?.pairingId ?? undefined
+          }
           setupProductionEvent={openByType("Setup")}
           laborProductionEvent={openByType("Labor")}
           machineProductionEvent={openByType("Machine")}
@@ -2980,6 +2984,10 @@ export function AssemblyView({
           parentIsBatch={requiresBatchTracking}
           trackedEntityId={workEntity?.id ?? ""}
           trackedEntityReadableId={workEntity?.readableId ?? undefined}
+          pairingId={
+            (workEntity as { pairingId?: string | null } | undefined)
+              ?.pairingId ?? undefined
+          }
           setupProductionEvent={openByType("Setup")}
           laborProductionEvent={openByType("Labor")}
           machineProductionEvent={openByType("Machine")}

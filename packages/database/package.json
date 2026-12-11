@@ -61,6 +61,8 @@
     "./sequence": "./src/sequence.ts",
     "./sequence-tokens": "./src/sequence-tokens.ts",
     "./serial-number-timing": "./src/serial-number-timing.ts",
+    "./serial-source": "./src/serial-source.ts",
+    "./shipment-tracking": "./src/shipment-tracking.ts",
     "./step-order-policy": "./src/step-order-policy.ts",
     "./stock-transfer": "./src/stock-transfer.ts",
     "./travelers": "./src/travelers.ts",
