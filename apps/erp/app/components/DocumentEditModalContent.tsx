@@ -6,7 +6,11 @@ import type {
   DocumentEditType,
   DocumentSettings
 } from "@carbon/documents/template";
-import { applyDocumentEdit } from "@carbon/documents/template";
+import {
+  applyDocumentEdit,
+  documentEditTemplateType,
+  editLockedTokens
+} from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -106,7 +110,7 @@ export default function DocumentEditModal({
         ) : (
           <DocumentTemplateProvider
             key={`${documentType}:${documentId}`}
-            documentType={documentType}
+            documentType={documentEditTemplateType(documentType)}
             actionPath={actionPath}
             initialBlocks={printed.blocks}
             initialTheme={editor.template.theme}
@@ -135,7 +139,8 @@ export default function DocumentEditModal({
                   null)
                 : null,
               partNumbersLocked: editor.partNumbersLocked,
-              partNumberLineCount: editor.partNumberLineCount
+              partNumberLineCount: editor.partNumberLineCount,
+              lockedTokens: editLockedTokens(documentType)
             }}
             initialNotes={editor.notes as JSONContent | null}
             initialPartNumberDisplay={editor.partNumberDisplay}

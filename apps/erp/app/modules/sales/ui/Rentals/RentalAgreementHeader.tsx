@@ -37,6 +37,10 @@ import {
   LuTruck
 } from "react-icons/lu";
 import { Link, useSubmit } from "react-router";
+import {
+  EditDocumentMenuItem,
+  useDocumentEditModal
+} from "~/components/DocumentEditModal";
 import { usePanels } from "~/components/Layout";
 import { Confirm, ConfirmDelete } from "~/components/Modals";
 import { useCompanyToday, usePermissions } from "~/hooks";
@@ -83,6 +87,7 @@ const RentalAgreementHeader = ({
   const [action, setAction] = useState<PendingAction | null>(null);
 
   const id = rentalAgreement.id!;
+  const invoiceEdit = useDocumentEditModal("rentalAgreementInvoice", id);
   const readableId = rentalAgreement.rentalAgreementId ?? "";
   const status = rentalAgreement.status;
   const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
@@ -222,6 +227,11 @@ const RentalAgreementHeader = ({
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
+                {invoiceEdit.canEdit && (
+                  <EditDocumentMenuItem onSelect={invoiceEdit.openEditor}>
+                    <Trans>Edit invoice document</Trans>
+                  </EditDocumentMenuItem>
+                )}
                 <DropdownMenuItem
                   destructive
                   disabled={
@@ -461,6 +471,8 @@ const RentalAgreementHeader = ({
         onCancel={deleteDisclosure.onClose}
         onSubmit={deleteDisclosure.onClose}
       />
+
+      {invoiceEdit.modal}
     </>
   );
 };

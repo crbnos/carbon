@@ -292,6 +292,7 @@ function WordEditor({
   const documentValues = useEditorStore((s) =>
     s.document ? s.documentValues : null
   );
+  const lockedTokens = useEditorStore((s) => s.document?.lockedTokens);
   const [editing, setEditing] = useState<{
     token: string;
     chip: HTMLElement;
@@ -299,11 +300,15 @@ function WordEditor({
   const valuesHere = useMemo(
     () =>
       documentValues
-        ? valueTargets(documentType, blocks, settings, documentValues).filter(
-            (target) => target.scope === scope
-          )
+        ? valueTargets(
+            documentType,
+            blocks,
+            settings,
+            documentValues,
+            lockedTokens
+          ).filter((target) => target.scope === scope)
         : [],
-    [documentValues, documentType, blocks, settings, scope]
+    [documentValues, documentType, blocks, settings, scope, lockedTokens]
   );
   const editableTokens = useMemo(
     () => new Set(valuesHere.map((target) => target.token)),

@@ -10,6 +10,8 @@ import {
   DOCUMENT_EDIT_TYPES,
   type DocumentEdit,
   diffDocumentEdit,
+  documentEditTemplateType,
+  editLockedTokens,
   editToPrint,
   isEmptyDocumentEdit,
   isFigureProblem,
@@ -106,10 +108,14 @@ describe("applyDocumentEdit", () => {
 
   // Edits saved before sections could be added or moved carry no order, no
   // added blocks and no header parts: they must print as they always did.
-  it.each(DOCUMENT_EDIT_TYPES.filter((type) => type !== "productionRecord"))(
+  it.each(
+    DOCUMENT_EDIT_TYPES.filter(
+      (type) => type !== "productionRecord" && type !== "rentalAgreementInvoice"
+    )
+  )(
     "prints a %s edit saved without a layout in the template's order, changing only what it hid",
     (type) => {
-      const template = resolveTemplate(type, null);
+      const template = resolveTemplate(documentEditTemplateType(type), null);
       const hidden = template.blocks.find(
         (b) => b.type !== "header" && BLOCK_META[b.type].hideable && b.visible
       )!;
@@ -129,6 +135,75 @@ describe("applyDocumentEdit", () => {
       expect(printed.settings.headerOptions).toBeUndefined();
     }
   );
+});
+
+describe("documentEditTemplateType", () => {
+  it("prints a rental agreement's invoice edit with the sales invoice template", () => {
+    expect(documentEditTemplateType("rentalAgreementInvoice")).toBe(
+      "salesInvoice"
+    );
+  });
+
+  it.each(
+    DOCUMENT_EDIT_TYPES.filter((type) => type !== "rentalAgreementInvoice")
+  )("prints a %s edit with its own template", (type) => {
+    expect(documentEditTemplateType(type)).toBe(type);
+  });
+});
+
+// Each invoice an agreement drafts has its own dates: a saved one would print on every invoice.
+describe("an agreement's invoice edit", () => {
+  const dates = {
+    blocks: {},
+    settings: {
+      valueEdits: {
+        document: {
+          "invoice.dateIssued": "Nov 1, 2026",
+          "invoice.dateDue": "On receipt",
+          "invoice.customerReference": "PO 77"
+        }
+      }
+    }
+  };
+
+  it("cannot change the Issue Date or Due Date, which one invoice's edit can", () => {
+    const fixed = ["invoice.dateIssued", "invoice.dateDue"];
+    expect(
+      fixed.map((t) => editLockedTokens("rentalAgreementInvoice").has(t))
+    ).toEqual([true, true]);
+    expect(fixed.map((t) => editLockedTokens("salesInvoice").has(t))).toEqual([
+      false,
+      false
+    ]);
+    expect(
+      editLockedTokens("rentalAgreementInvoice").has("invoice.total")
+    ).toBe(true);
+  });
+
+  it("refuses a saved Issue Date or Due Date", () => {
+    const template = resolveTemplate("salesInvoice", null);
+    expect(
+      validateDocumentEdit(
+        "salesInvoice",
+        template,
+        dates,
+        editLockedTokens("rentalAgreementInvoice")
+      ).map((p) => [p.code, p.field])
+    ).toEqual([
+      ["valueLocked", "invoice.dateIssued"],
+      ["valueLocked", "invoice.dateDue"]
+    ]);
+    expect(validateDocumentEdit("salesInvoice", template, dates)).toEqual([]);
+  });
+
+  it("drops a stored Issue Date or Due Date when read", () => {
+    expect(
+      withoutLockedValues("rentalAgreementInvoice", dates).settings.valueEdits
+    ).toEqual({
+      document: { "invoice.customerReference": "PO 77" },
+      rows: {}
+    });
+  });
 });
 
 const addedBlock: DocumentBlock = {

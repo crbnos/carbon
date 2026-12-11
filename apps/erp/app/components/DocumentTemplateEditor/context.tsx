@@ -113,6 +113,8 @@ export interface DocumentMode {
   partNumbersLocked?: boolean;
   /** The item lines a pick sets. */
   partNumberLineCount?: number;
+  /** The values its edit type cannot change (`editLockedTokens`). */
+  lockedTokens?: ReadonlySet<string>;
 }
 
 /** The persisted shape — what `isDirty` compares and what `save` writes. */

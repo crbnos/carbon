@@ -333,7 +333,9 @@ import {
 } from "~/modules/sales/sales.service";
 import {
   getQuoteLinePricesByQuoteId,
-  getQuoteLines
+  getQuoteLines,
+  type RentalInvoiceEditLine,
+  rentalInvoiceValueEdits
 } from "~/modules/sales/sales.utils";
 import type {
   Integration,
@@ -10621,6 +10623,49 @@ export async function copyDocumentEdit(
             }
           : settings
       ),
+      createdBy: args.userId
+    })
+    .onConflict((oc) =>
+      oc.columns(["companyId", "documentType", "documentId"]).doNothing()
+    )
+    .execute();
+}
+
+/**
+ * Give an invoice the agreement drafted the agreement's invoice edit. Nothing
+ * happens when the agreement has none.
+ */
+export async function copyRentalAgreementInvoiceEdit(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    rentalAgreementId: string;
+    invoiceId: string;
+    userId: string;
+    lines: RentalInvoiceEditLine[];
+  }
+) {
+  const source = await db
+    .selectFrom("documentEdit")
+    .select(["blocks", "settings"])
+    .where("companyId", "=", args.companyId)
+    .where("documentType", "=", "rentalAgreementInvoice")
+    .where("documentId", "=", args.rentalAgreementId)
+    .executeTakeFirst();
+  if (!source) return;
+
+  const settings = (source.settings ?? {}) as { valueEdits?: ValueEdits };
+  await db
+    .insertInto("documentEdit")
+    .values({
+      companyId: args.companyId,
+      documentType: "salesInvoice",
+      documentId: args.invoiceId,
+      blocks: jsonb(source.blocks),
+      settings: jsonb({
+        ...settings,
+        valueEdits: rentalInvoiceValueEdits(settings.valueEdits, args.lines)
+      }),
       createdBy: args.userId
     })
     .onConflict((oc) =>

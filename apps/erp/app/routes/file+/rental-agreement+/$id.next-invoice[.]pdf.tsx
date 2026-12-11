@@ -3,21 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { round } from "@carbon/database/precision";
-import {
-  loadUnsavedSalesInvoiceDocument,
-  renderSalesInvoicePdf
-} from "@carbon/lib/sales-invoice-document.server";
+import { getDocumentEdit } from "@carbon/lib/document-edit.server";
 import { datetime } from "@carbon/utils/datetime";
 import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
-import { computeInvoiceDateDue } from "~/modules/invoicing/invoicing.service";
+import { renderRentalInvoicePreviewPdf } from "~/modules/sales/sales.pdf";
 import { getRentalNextInvoice } from "~/modules/sales/sales.service";
+import { rentalAgreementInvoiceEdit } from "~/modules/sales/sales.utils";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 
-/** The invoice the next billing run will draft for an agreement, as a PDF.
+/** The invoice the next billing run will draft for an agreement, as a PDF,
+ *  printed with the agreement's invoice edit as the run will copy it.
  *  Nothing is saved: the invoice is planned in memory and rendered. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api, client, companyId, companyGroupId } = await authorize(request, {
@@ -53,46 +50,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
 
-  const dateDue = await computeInvoiceDateDue(client, {
-    dateIssued: next.asOf,
-    paymentTermId: agreement.data.paymentTermId,
-    companyId
-  });
+  const lines = invoice.lines.map((line, index) => ({
+    ...line,
+    id: `preview-${index + 1}`
+  }));
 
-  const exchangeRate = agreement.data.exchangeRate ?? 1;
+  const saved = await getDocumentEdit(client, {
+    companyId,
+    documentType: "rentalAgreementInvoice",
+    documentId: id
+  });
+  const edit = rentalAgreementInvoiceEdit(saved, lines);
+
   const { locale } = getPreferenceHeaders(request);
-  const { pdfProps, fileName } = await loadUnsavedSalesInvoiceDocument({
-    client,
-    taxClient: getCarbonServiceRole(),
+  const { body, fileName } = await renderRentalInvoicePreviewPdf(client, {
     companyId,
     companyGroupId,
     locale,
-    invoice: {
-      invoiceId: "Preview",
-      customerId: agreement.data.customerId!,
-      customerLocationId: agreement.data.customerLocationId ?? null,
-      customerContactId: agreement.data.customerContactId ?? null,
-      paymentTermId: agreement.data.paymentTermId ?? null,
-      currencyCode: agreement.data.currencyCode!,
-      exchangeRate,
-      dateIssued: next.asOf,
-      dateDue,
-      subtotal: invoice.subtotal,
-      totalTax: invoice.totalTax,
-      totalAmount: invoice.totalAmount,
-      lines: invoice.lines.map((line, index) => ({
-        id: `preview-${index + 1}`,
-        invoiceLineType: "Rental",
-        description: line.description,
-        unitPrice: line.unitPrice,
-        convertedUnitPrice: round(line.unitPrice * exchangeRate),
-        taxPercent: line.taxPercent,
-        taxCodeId: line.taxCodeId
-      }))
-    }
+    rentalAgreementId: id,
+    asOf: next.asOf,
+    lines,
+    edit
   });
 
-  const body = await renderSalesInvoicePdf(pdfProps);
   return new Response(new Uint8Array(body), {
     status: 200,
     headers: {

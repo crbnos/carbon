@@ -31,7 +31,9 @@ import {
   priceOverrideScopeError,
   readLeaseClassification,
   reconcileQuantityBreaks,
+  type RentalInvoiceEditLine,
   rentalEquipmentStatus,
+  rentalInvoiceValueEdits,
   rentalLineDocuments,
   repricedUnitPrice,
   resolveJobConfiguration,
@@ -1375,5 +1377,101 @@ describe("untaxedContractInvoices", () => {
         ]
       })
     ).toEqual([{ invoiceDate: "2026-02-01", net: 100.1 }]);
+  });
+});
+
+describe("rentalInvoiceValueEdits", () => {
+  const NOV =
+    "Nov 1, 2026 – Nov 30, 2026 · 30 days · Month rate — Unit A SN-1001";
+  const DEC =
+    "Dec 1, 2026 – Dec 31, 2026 · 31 days · Month rate — Unit A SN-1001";
+  const WORDING = { "line.description": "Monthly rental, includes servicing" };
+
+  const line = (
+    overrides: Partial<RentalInvoiceEditLine> = {}
+  ): RentalInvoiceEditLine => ({
+    id: "inv-line-1",
+    rentalAgreementLineId: "unitA",
+    rentalLineType: "Rent",
+    description: NOV,
+    ...overrides
+  });
+
+  // The agreement keys its wording by unit; each invoice prints it on every rent line of that unit.
+  it("puts Unit A's wording on each of its rent lines, with each line's own period below", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ id: "inv-line-1", description: NOV }),
+        line({ id: "inv-line-2", description: DEC })
+      ])
+    ).toEqual({
+      rows: {
+        "line:inv-line-1": { ...WORDING, "line.details": NOV },
+        "line:inv-line-2": { ...WORDING, "line.details": DEC }
+      }
+    });
+  });
+
+  // The editor offers every row value; the invoice must print each one it saved.
+  it("copies every value saved on Unit A's row, not only its wording", () => {
+    const saved = { ...WORDING, "line.customerPartId": "CUST-01" };
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
+    ).toEqual({
+      rows: { "line:inv-line-1": { ...saved, "line.details": NOV } }
+    });
+  });
+
+  it("copies a row with no changed wording as saved, without the period", () => {
+    const saved = { "line.customerPartId": "CUST-01" };
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
+    ).toEqual({ rows: { "line:inv-line-1": saved } });
+  });
+
+  it("keeps the Line Details the user set in place of the period", () => {
+    const saved = { ...WORDING, "line.details": "Site 4" };
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
+    ).toEqual({ rows: { "line:inv-line-1": saved } });
+  });
+
+  it("gives a unit with no saved row nothing", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ rentalAgreementLineId: "unitB" })
+      ])
+    ).toEqual({ rows: {} });
+  });
+
+  it("gives a charge line nothing, even on a unit with a saved row", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ rentalLineType: "Charge" })
+      ])
+    ).toEqual({ rows: {} });
+  });
+
+  // Each drafted invoice has its own dates; a saved date would print on every one.
+  it("drops the Issue Date and Due Date, keeping the document's other values", () => {
+    expect(
+      rentalInvoiceValueEdits(
+        {
+          document: {
+            "invoice.dateIssued": "Nov 1, 2026",
+            "invoice.dateDue": "On receipt",
+            "invoice.customerReference": "PO 77"
+          }
+        },
+        [line()]
+      )
+    ).toEqual({
+      document: { "invoice.customerReference": "PO 77" },
+      rows: {}
+    });
+  });
+
+  it("writes no rows when the agreement has no value edits", () => {
+    expect(rentalInvoiceValueEdits(undefined, [line()])).toEqual({ rows: {} });
   });
 });

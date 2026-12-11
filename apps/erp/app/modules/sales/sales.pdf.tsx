@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { type Database, getCompanyTimeZone } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import {
   ensureFont,
   getQuoteDisplayId,
@@ -21,9 +23,14 @@ import {
   type TaxCodeSummaryRow
 } from "@carbon/documents/utils";
 import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import {
+  loadUnsavedSalesInvoiceDocument,
+  renderSalesInvoicePdf
+} from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
+import { rentalInvoiceTotals } from "@carbon/utils/rental-invoice-plan";
 import { renderToStream } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -31,6 +38,7 @@ import {
   getPaymentTermsList
 } from "~/modules/accounting/accounting.service";
 import { getShippingMethodsList } from "~/modules/inventory/inventory.service";
+import { computeInvoiceDateDue } from "~/modules/invoicing/invoicing.service";
 import { getLocation } from "~/modules/resources/resources.service";
 import {
   getAccountsReceivableBillingAddress,
@@ -47,6 +55,7 @@ import {
   getQuoteCustomerDetails,
   getQuotePayment,
   getQuoteShipment,
+  getRentalAgreement,
   getSalesOrder,
   getSalesOrderCustomerDetails,
   getSalesOrderLines,
@@ -63,6 +72,7 @@ import { getQuoteLinePricesByQuoteId, getQuoteLines } from "./sales.utils";
 const quotePdfLogger = getLogger("erp", "quote", "pdf");
 const salesOrderPdfLogger = getLogger("erp", "sales-order", "pdf");
 const salesReturnOrderPdfLogger = getLogger("erp", "sales-return-order", "pdf");
+const rentalInvoicePdfLogger = getLogger("erp", "rental-agreement", "pdf");
 
 type PdfArgs = {
   id: string;
@@ -648,4 +658,86 @@ export async function renderSalesReturnOrderPdf(
     "Content-Disposition": `inline; filename="${company.data.name} - ${salesReturnOrder.data.salesReturnOrderId}.pdf"`
   });
   return new Response(new Uint8Array(body), { status: 200, headers });
+}
+
+/** A rental invoice that is not drafted yet, printed with the given edit. */
+export async function renderRentalInvoicePreviewPdf(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    locale: string;
+    rentalAgreementId: string;
+    asOf: string;
+    lines: {
+      id: string;
+      description: string;
+      unitPrice: number;
+      taxPercent: number;
+      taxCodeId: string | null;
+    }[];
+    edit: DocumentEdit | null;
+    valueCollector?: ValueCollector;
+  }
+): Promise<{ body: Uint8Array; fileName: string }> {
+  const { companyId, companyGroupId, locale, rentalAgreementId, asOf, lines } =
+    args;
+  const agreement = await getRentalAgreement(
+    client,
+    rentalAgreementId,
+    companyId
+  );
+  if (agreement.error || !agreement.data) {
+    rentalInvoicePdfLogger.error("Failed to load the rental agreement", {
+      companyId,
+      rentalAgreementId,
+      error: agreement.error
+    });
+    throw new Response("The rental agreement could not be found.", {
+      status: 404
+    });
+  }
+
+  const dateDue = await computeInvoiceDateDue(client, {
+    dateIssued: asOf,
+    paymentTermId: agreement.data.paymentTermId,
+    companyId
+  });
+
+  const exchangeRate = agreement.data.exchangeRate ?? 1;
+  const { pdfProps, fileName } = await loadUnsavedSalesInvoiceDocument({
+    client,
+    taxClient: getCarbonServiceRole(),
+    companyId,
+    companyGroupId,
+    locale,
+    edit: args.edit,
+    invoice: {
+      invoiceId: "Preview",
+      customerId: agreement.data.customerId!,
+      customerLocationId: agreement.data.customerLocationId ?? null,
+      customerContactId: agreement.data.customerContactId ?? null,
+      paymentTermId: agreement.data.paymentTermId ?? null,
+      currencyCode: agreement.data.currencyCode!,
+      exchangeRate,
+      dateIssued: asOf,
+      dateDue,
+      ...rentalInvoiceTotals(lines),
+      lines: lines.map((line) => ({
+        id: line.id,
+        invoiceLineType: "Rental",
+        description: line.description,
+        unitPrice: line.unitPrice,
+        convertedUnitPrice: round(line.unitPrice * exchangeRate),
+        taxPercent: line.taxPercent,
+        taxCodeId: line.taxCodeId
+      }))
+    }
+  });
+
+  const body = await renderSalesInvoicePdf({
+    ...pdfProps,
+    valueCollector: args.valueCollector
+  });
+  return { body, fileName };
 }
