@@ -11095,19 +11095,18 @@ export const createRentalAgreementLine = defineServiceFn({
     fairValue: z.number().min(0).optional(),
     economicLifeMonths: z.number().int().gt(0).optional(),
     guaranteedResidualValue: z.number().min(0).optional(),
-    unguaranteedResidualValue: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    unguaranteedResidualValue: z.number().min(0).optional()
   }),
   permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertRentalAgreementLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
@@ -11211,14 +11210,13 @@ export const createRentalAgreementCharge = defineServiceFn({
     amount: z.number(),
     taxPercent: z.number().min(0).max(1),
     taxCodeId: z.string().optional(),
-    invoiceSeparately: z.boolean().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    invoiceSeparately: z.boolean().optional()
   }),
   permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     let taxCodeId = input.taxCodeId;
@@ -11256,7 +11254,7 @@ export const createRentalAgreementCharge = defineServiceFn({
       ctx,
       await service.upsertRentalAgreementCharge(
         client,
-        payload(ctx, { ...input, ...tax.data }).forCreate() as never
+        payload(ctx, { ...fields, ...tax.data }).forCreate() as never
       )
     );
   }

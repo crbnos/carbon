@@ -933,19 +933,18 @@ export const createDepartment = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     parentDepartmentId: z.string().optional(),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: z.unknown().optional()
   }),
   permission: { "people.departments": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertDepartment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }

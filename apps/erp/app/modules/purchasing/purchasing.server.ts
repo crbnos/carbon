@@ -7701,19 +7701,18 @@ export const createSupplierQuoteLine = defineServiceFn({
     conversionFactor: z.number().optional(),
     requiredDate: z.string().optional(),
     quantity: z.array(z.number().min(0.00001)),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: z.unknown().optional()
   }),
   permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertSupplierQuoteLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
@@ -8023,11 +8022,14 @@ export const createPurchasingRFQLine = defineServiceFn({
   }),
   permission: { "purchasing.rfqs": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertPurchasingRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }

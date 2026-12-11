@@ -3532,19 +3532,18 @@ export const createTraining = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     content: optionalTiptapDoc,
-    grantsAbilityId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    grantsAbilityId: z.string().optional()
   }),
   permission: { "resources.training": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
@@ -3608,19 +3607,18 @@ export const createTrainingQuestion = defineServiceFn({
     correctBoolean: z.union([z.boolean(), z.string()]).optional(),
     matchingPairs: z.string().optional(),
     correctNumber: z.number().optional(),
-    tolerance: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    tolerance: z.number().min(0).optional()
   }),
   permission: { "resources.training": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }

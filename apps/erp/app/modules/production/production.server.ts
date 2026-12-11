@@ -9037,19 +9037,18 @@ export const createProcedure = defineServiceFn({
     version: z.number().min(0),
     processId: z.string().optional(),
     content: optionalTiptapDoc,
-    copyFromId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    copyFromId: z.string().optional()
   }),
   permission: { "production.procedures": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertProcedure(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
@@ -9117,19 +9116,18 @@ export const createProcedureStep = defineServiceFn({
     minValue: z.number().min(0).optional(),
     maxValue: z.number().min(0).optional(),
     listValues: z.array(z.string()).optional(),
-    sortOrder: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    sortOrder: z.number().min(0).optional()
   }),
   permission: { "production.procedures": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertProcedureStep(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
@@ -9195,19 +9193,18 @@ export const createProcedureParameter = defineServiceFn({
   input: z.looseObject({
     procedureId: z.string().min(1),
     key: z.string().min(1),
-    value: z.string().min(1),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    value: z.string().min(1)
   }),
   permission: { "production.procedures": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertProcedureParameter(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
