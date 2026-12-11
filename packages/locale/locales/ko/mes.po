@@ -1296,6 +1296,9 @@ msgstr "배치의 모든 작업 지시는 이러한 단계를 따릅니다. 모�
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "각 개는 판정을 가집니다: {passes}개 통과하고 {fails}개 불합격합니다. 로트는 각 개가 자신의 결과로 배정되면서 마감됩니다."
 
+msgid "Exit console mode"
+msgstr "콘솔 모드 종료"
+
 msgid "Expand characteristics table"
 msgstr "특성 표 확대"
 

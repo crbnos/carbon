@@ -33962,9 +33962,6 @@ msgstr "此PIN将不再显示。"
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "此PIN将不再显示。如果丢失，可从操作员列表中重置。"
 
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "此PIN将不再显示。您需要它来在MES终端上退出控制台模式。"
-
 msgid "This preview is paused because a text changes a figure."
 msgstr "由于某段文字改变了数值，此预览已暂停。"
 

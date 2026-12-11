@@ -33962,9 +33962,6 @@ msgstr "Este PIN não será exibido novamente."
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Este PIN não será exibido novamente. Se você o perdeu, redefina-o na lista de operadores."
 
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Este PIN não será exibido novamente. Você precisará dele para sair do modo de console em terminais MES."
-
 msgid "This preview is paused because a text changes a figure."
 msgstr "A pré-visualização está pausada porque um texto altera um valor."
 
