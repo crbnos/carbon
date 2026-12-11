@@ -168,7 +168,7 @@ export default async function ConnectOverMcpPage() {
           cols="150px 1fr"
           cells={[
             <Code key="c">call_tool</Code>,
-            "Invoke a WRITE operation (one that creates or changes)."
+            "Invoke a WRITE operation (one that creates or changes). It also runs READ operations, but is not marked read-only."
           ]}
         />
         <Row
@@ -180,9 +180,9 @@ export default async function ConnectOverMcpPage() {
         />
       </Table>
       <P>
-        Each call tool refuses the other classifications, so an approval rule
-        set per tool in your client is a rule per classification: let reads run
-        unasked and ask before a change.
+        <Code>call_read_tool</Code> refuses WRITE and DESTRUCTIVE operations,
+        and only <Code>call_destructive_tool</Code> runs a DESTRUCTIVE one, so
+        your client can let reads run unasked and ask before a change.
       </P>
       <P>
         A typical flow is <Code>search_tools</Code> → <Code>describe_tool</Code>{" "}

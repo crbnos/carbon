@@ -39,11 +39,12 @@ five meta-tools, and every ERP operation is reached through them:
 | `search_tools` | Find operations by name, module, or classification (`READ` / `WRITE` / `DESTRUCTIVE`) and make the matches callable. |
 | `describe_tool` | Return the full input schema and description for one operation, so you can build its arguments correctly. |
 | `call_read_tool` | Execute a `READ` operation by name with its arguments. Marked read-only, so a client can run it without asking. |
-| `call_tool` | Execute a `WRITE` operation (one that creates or changes). |
+| `call_tool` | Execute a `WRITE` operation (one that creates or changes). It also runs `READ` operations, but is not marked read-only. |
 | `call_destructive_tool` | Execute a `DESTRUCTIVE` operation (one that deletes or removes). |
 
-Each call tool refuses the other classifications, so a client's approval rule
-per tool is a rule per classification.
+`call_read_tool` refuses `WRITE` and `DESTRUCTIVE` operations, and only
+`call_destructive_tool` runs a `DESTRUCTIVE` one, so a client can run
+`call_read_tool` without asking and ask before the other two.
 
 So the working loop is always **search → describe → call**. Do not expect a flat
 tool list; discover what you need with `search_tools` first.

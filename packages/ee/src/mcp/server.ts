@@ -255,13 +255,18 @@ function buildMcpServer<Ctx extends McpContext>(
           isError: true
         };
       }
-      // A client's approval rule is per tool, so an operation runs only
-      // through the tool annotated for its classification. One with no
-      // classification goes through call_tool, which is not read-only.
+      // A client's approval rule is per tool: call_read_tool, the one marked
+      // read-only, runs only READ operations, and only call_destructive_tool
+      // runs a DESTRUCTIVE one. call_tool also runs reads, so a client or
+      // prompt written before call_read_tool keeps working; it asks first, as
+      // it did then.
       const classification = operationsByName.get(name)?.classification;
       const expected =
         (classification && CALL_TOOL[classification]) ?? "call_tool";
-      if (tool !== expected) {
+      const runs =
+        tool === expected ||
+        (tool === "call_tool" && expected === "call_read_tool");
+      if (!runs) {
         return {
           content: [
             {
@@ -448,7 +453,7 @@ function buildMcpServer<Ctx extends McpContext>(
     "call_tool",
     {
       description:
-        "Call a WRITE ERP tool (one that creates or changes) by name with its parameters. Same arguments as call_read_tool",
+        "Call a WRITE ERP tool (one that creates or changes) by name with its parameters. It also runs READ ones, but call_read_tool is the one marked read-only, so use it for reads. Same arguments as call_read_tool",
       inputSchema: callInputSchema,
       annotations: WRITE_ANNOTATIONS
     },

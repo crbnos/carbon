@@ -138,17 +138,35 @@ describe("serveMcpRequest", () => {
     });
   });
 
+  // call_tool keeps running reads, so a client or prompt written before
+  // call_read_tool existed still works (and asks, as it did then).
   it.each([
-    { label: "READ", classification: "READ", runs: "call_read_tool" },
-    { label: "WRITE", classification: "WRITE", runs: "call_tool" },
+    {
+      label: "READ",
+      classification: "READ",
+      through: "call_read_tool and call_tool",
+      runs: ["call_read_tool", "call_tool"]
+    },
+    {
+      label: "WRITE",
+      classification: "WRITE",
+      through: "call_tool",
+      runs: ["call_tool"]
+    },
     {
       label: "DESTRUCTIVE",
       classification: "DESTRUCTIVE",
-      runs: "call_destructive_tool"
+      through: "call_destructive_tool",
+      runs: ["call_destructive_tool"]
     },
-    { label: "unclassified", classification: undefined, runs: "call_tool" }
+    {
+      label: "unclassified",
+      classification: undefined,
+      through: "call_tool",
+      runs: ["call_tool"]
+    }
   ])(
-    "runs $label operations only through $runs",
+    "runs $label operations only through $through",
     async ({ classification, runs }) => {
       const client = await connect({
         name: "sales_postThing",
@@ -165,7 +183,7 @@ describe("serveMcpRequest", () => {
           name: tool,
           arguments: { name: "sales_postThing", arguments: {} }
         });
-        if (tool === runs) {
+        if (runs.includes(tool)) {
           expect(result.isError).toBeFalsy();
           expect(callOperation).toHaveBeenCalledTimes(1);
         } else {
@@ -174,7 +192,7 @@ describe("serveMcpRequest", () => {
             content: [
               {
                 type: "text",
-                text: `Error: sales_postThing is ${classification ?? "unclassified"}: call it with ${runs}. Nothing was called.`
+                text: `Error: sales_postThing is ${classification ?? "unclassified"}: call it with ${runs[0]}. Nothing was called.`
               }
             ]
           });
