@@ -14166,22 +14166,49 @@ export async function createDocument(
         userId
       });
 
-      const [receiptLine, trackedEntities] = await inOrder([
-        () => single(db, "receiptLine", { companyId, id: receiptLineId }),
-        () =>
-          many(db, "trackedEntity", {
-            companyId,
-            attributes: contains({ "Receipt Line": receiptLineId })
-          })
-      ]);
-
-      createDocumentLogger.debug("Loaded the receipt line tracked entities", {
-        trackedEntities
-      });
-
-      if (!receiptLine.data) throw new NotFoundError("Receipt line not found");
-
       await db.transaction().execute(async (trx) => {
+        // The receipt, then the line, as every receipt writer takes them
+        // (`holdReceiptLine`): the split reads the line and its units only
+        // once no other draft write is in flight and no post has claimed it.
+        const receipt = await trx
+          .selectFrom("receipt")
+          .select("status")
+          .where("id", "=", receiptId)
+          .where("companyId", "=", companyId)
+          .forShare()
+          .executeTakeFirst();
+        if (!receipt) throw new NotFoundError("Receipt not found");
+        if (receipt.status !== "Draft") {
+          throw new InvalidInputError(
+            "A posted receipt can no longer be changed"
+          );
+        }
+        const locked = await trx
+          .selectFrom("receiptLine")
+          .select("id")
+          .where("id", "=", receiptLineId)
+          .where("receiptId", "=", receiptId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!locked) throw new NotFoundError("Receipt line not found");
+
+        const [receiptLine, trackedEntities] = await inOrder([
+          () => single(trx, "receiptLine", { companyId, id: receiptLineId }),
+          () =>
+            many(trx, "trackedEntity", {
+              companyId,
+              attributes: contains({ "Receipt Line": receiptLineId })
+            })
+        ]);
+
+        createDocumentLogger.debug("Loaded the receipt line tracked entities", {
+          trackedEntities
+        });
+
+        if (!receiptLine.data) {
+          throw new NotFoundError("Receipt line not found");
+        }
         const { id: _id, ...data } = receiptLine.data;
 
         if (
