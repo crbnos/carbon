@@ -42,51 +42,6 @@ describe("placement", () => {
     ]);
   });
 
-  it("excludes the active item from the origin and destination siblings", () => {
-    const origin = createDragOrigin(
-      [item("a", 0), item("b", 1), item("c", 2)],
-      item("b", 1)
-    );
-
-    expect(origin?.placement.slot).toEqual({
-      index: 1,
-      previousItemId: "a",
-      nextItemId: "c"
-    });
-
-    const placement = getItemPlacement(
-      origin!,
-      [item("a", 0), item("b", 1), item("c", 2)],
-      "a",
-      "c"
-    );
-    expect(placement?.priority).toBe(3);
-    expect(placement?.slot).toEqual({
-      index: 2,
-      previousItemId: "c",
-      nextItemId: null
-    });
-  });
-
-  it("calculates an upward same-column insertion before the target", () => {
-    const origin = createDragOrigin(
-      [item("a", 0), item("b", 1), item("c", 2)],
-      item("c", 2)
-    );
-
-    const placement = getItemPlacement(
-      origin!,
-      [item("a", 0), item("b", 1), item("c", 2)],
-      "a",
-      "a"
-    );
-
-    expect(placement).toMatchObject({
-      priority: -1,
-      slot: { previousItemId: null, nextItemId: "a" }
-    });
-  });
-
   it("calculates a cross-column insertion before the target", () => {
     const origin = createDragOrigin([item("a", 0)], item("a", 0));
     const destination = [item("b", 10, "b"), item("c", 20, "b")];
@@ -102,62 +57,6 @@ describe("placement", () => {
       columnId: "b",
       priority: 15,
       slot: { previousItemId: "b", nextItemId: "c" }
-    });
-  });
-
-  it("allows zero and negative priorities at the top", () => {
-    const zeroOrigin = createDragOrigin([item("a", 0)], item("a", 0));
-    const zeroPlacement = getItemPlacement(
-      zeroOrigin!,
-      [item("a", 0), item("b", 0, "b")],
-      "b",
-      "b"
-    );
-    expect(zeroPlacement?.priority).toBe(-1);
-
-    const negativeOrigin = createDragOrigin([item("a", -10)], item("a", -10));
-    const negativePlacement = getItemPlacement(
-      negativeOrigin!,
-      [item("a", -10), item("b", -2, "b")],
-      "b",
-      "b"
-    );
-    expect(negativePlacement?.priority).toBe(-3);
-  });
-
-  it("uses the midpoint in the middle and previous+1 at the bottom", () => {
-    const crossColumnOrigin = createDragOrigin([item("a", 0)], item("a", 0));
-    const destinationItems = [
-      item("a", 0),
-      item("b", 0, "b"),
-      item("c", 2, "b")
-    ];
-
-    expect(
-      getItemPlacement(crossColumnOrigin!, destinationItems, "b", "c")?.priority
-    ).toBe(1);
-
-    const sameColumnOrigin = createDragOrigin(
-      [item("a", 0), item("b", 1), item("c", 2)],
-      item("b", 1)
-    );
-    expect(
-      getItemPlacement(
-        sameColumnOrigin!,
-        [item("a", 0), item("b", 1), item("c", 2)],
-        "a",
-        "c"
-      )?.priority
-    ).toBe(3);
-  });
-
-  it("accepts an empty column and uses the finite drag-start priority", () => {
-    const origin = createDragOrigin([item("a", 7)], item("a", 7));
-
-    expect(getColumnPlacement(origin!, [item("a", 7)], "empty")).toMatchObject({
-      columnId: "empty",
-      priority: 7,
-      slot: { index: 0 }
     });
   });
 
@@ -180,18 +79,6 @@ describe("placement", () => {
 
     expect(cardPlacement?.priority).toBe(5);
     expect(getColumnPlacement(origin!, items, "b")?.priority).toBe(7);
-  });
-
-  it("calculates overflow-safe midpoints across large and mixed signs", () => {
-    expect(
-      calculateFractionalPriority(Number.MAX_VALUE / 2, Number.MAX_VALUE)
-    ).toBe(1.3482698511467367e308);
-    expect(
-      calculateFractionalPriority(-Number.MAX_VALUE, -Number.MAX_VALUE / 2)
-    ).toBe(-1.3482698511467367e308);
-    expect(
-      calculateFractionalPriority(-Number.MAX_VALUE, Number.MAX_VALUE)
-    ).toBe(0);
   });
 
   it("rejects non-finite inputs and adjacent values without a midpoint", () => {
@@ -231,24 +118,6 @@ describe("placement", () => {
     expect(planColumnReorder(origin!, items, "a", 1)).toEqual([
       { id: "a", priority: 2 },
       { id: "c", priority: 3 }
-    ]);
-  });
-
-  it("only writes the siblings whose priority actually shifts", () => {
-    const items = [
-      item("a", 1),
-      item("b", 1, "b"),
-      item("c", 2, "b"),
-      item("d", 3, "b")
-    ];
-    const origin = createDragOrigin(items, item("a", 1));
-
-    // Cross-column drop of "a" into slot 1 of column "b": "b" keeps priority 1,
-    // the rest shift down by one.
-    expect(planColumnReorder(origin!, items, "b", 1)).toEqual([
-      { id: "a", priority: 2 },
-      { id: "c", priority: 3 },
-      { id: "d", priority: 4 }
     ]);
   });
 

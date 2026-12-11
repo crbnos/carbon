@@ -92,7 +92,7 @@ No conformance check covers `packages/database/src/datasets/`. The pre-commit ho
 - `packages/database/src/datasets/AGENTS.md`
 - `packages/jobs/src/backups/AGENTS.md` (the restore wipe, `wipeAndLoad`)
 - `apps/erp/app/modules/service/docs/service-jobs.md`, `.claude/rules/workflow-database-migration.md`
-- Posted-document decisions: `.ai/specs/2026-09-22-demo-data-completeness.md`
+- Posted-document decisions: `.ai/specs/implemented/2026-09-22-demo-data-completeness.md`
 
 ## Code outside this folder
 

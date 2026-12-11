@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 ```
 
 - The Sense webhook route: the Sense block of `tests/integration/integrations/webhooks.test.ts`.
-- Load and unload, and the load retention: `tests/integration/sql/work-center-loaded-operation.test.sql`. It is run by hand with psql; its header has the command.
+- Load and unload, and the load retention: `tests/integration/sql/work-center-loaded-operation.test.sql`. It runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone.
 
 ## Rules no test proves yet
 
@@ -71,7 +71,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- Spec: `.ai/specs/2026-10-12-oee-provider-integration.md`
+- Spec: `.ai/specs/implemented/2026-10-12-oee-provider-integration.md`
 - Production: `apps/erp/app/modules/production/AGENTS.md`
 - Locks and the press order: `packages/database/AGENTS.md`
 - Gates: `packages/ee/AGENTS.md`

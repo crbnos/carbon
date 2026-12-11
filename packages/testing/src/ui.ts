@@ -660,6 +660,8 @@ class PageUi implements Scope {
       .getByRole("button", byName(read))
       .or(scope.getByRole("link", byName(read)))
       .or(scope.getByRole("menuitem", byName(read)))
+      // A menu item that switches a setting (the MES's Console Mode).
+      .or(scope.getByRole("menuitemcheckbox", byName(read)))
       .or(scope.getByRole("tab", byName(read)))
       .or(scope.getByRole("radio", byName(read)))
       .or(scope.getByRole("checkbox", byName(read)))

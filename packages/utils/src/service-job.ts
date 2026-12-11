@@ -5,7 +5,7 @@
 // The service job's rules: its coverage account, the suggested coverage, the
 // estimate gate and the header's primary action. Pure, so the ERP, the MES and
 // the postings agree.
-// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md`
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md`
 
 import type { Database } from "@carbon/database";
 import { serviceJobStatus } from "@carbon/database/lifecycle";

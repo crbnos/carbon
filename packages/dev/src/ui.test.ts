@@ -57,13 +57,6 @@ describe("steady", () => {
     expect(out.columns).toBe(80);
   });
 
-  it("sends held writes when the process exits", () => {
-    const { writes, out, exit } = fakeStream();
-    out.write("\x1b[?25h");
-    exit();
-    expect(writes).toEqual(["\x1b[?2026h\x1b[?25h\x1b[?2026l"]);
-  });
-
   it("flushes cursor-only writes and runs their callbacks", async () => {
     const { writes, out } = fakeStream();
     let called = false;

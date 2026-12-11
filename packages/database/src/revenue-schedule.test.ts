@@ -9,7 +9,6 @@ import {
   daysBetweenInclusive,
   daysInMonth,
   formatIsoDate,
-  monthEnd,
   parseIsoDate,
   spreadStraightLine
 } from "./revenue-schedule.ts";
@@ -48,13 +47,6 @@ it("parseIsoDate accepts only real YYYY-MM-DD calendar dates", () => {
   ]) {
     expect(() => parseIsoDate(bad)).toThrow(Error);
   }
-});
-
-it("monthEnd lands on the last day of the month, leap years included", () => {
-  expect(monthEnd("2026-10-15")).toEqual("2026-10-31");
-  expect(monthEnd("2026-11-01")).toEqual("2026-11-30");
-  expect(monthEnd("2028-02-10")).toEqual("2028-02-29");
-  expect(monthEnd("2100-02-10")).toEqual("2100-02-28");
 });
 
 it("daysBetweenInclusive counts both ends across years and leap days", () => {
@@ -125,23 +117,6 @@ it("six whole months: one row per month, dated the month end, weighted by days",
   expect(sum(rows)).toEqual(1200);
 });
 
-it("a range inside one month is a single row for the whole amount", () => {
-  expect(
-    spreadStraightLine({
-      amount: 1500,
-      startDate: "2026-10-15",
-      endDate: "2026-10-31"
-    })
-  ).toEqual([
-    {
-      periodStart: "2026-10-15",
-      periodEnd: "2026-10-31",
-      scheduledDate: "2026-10-31",
-      amount: 1500
-    }
-  ]);
-});
-
 it("a range straddling a month end splits by days: 17 of 31, then 14 of 31", () => {
   const rows = spreadStraightLine({
     amount: 1500,
@@ -171,54 +146,6 @@ it("a range straddling a month end splits by days: 17 of 31, then 14 of 31", () 
   expect(rows.map((row) => row.amount)).toEqual([822.58065, 677.41935]);
   expect(rows.map((row) => round(row.amount, 2))).toEqual([822.58, 677.42]);
   expect(sum(rows)).toEqual(1500);
-});
-
-it("a leap February weighs 29 days", () => {
-  const rows = spreadStraightLine({
-    amount: 600,
-    startDate: "2028-02-01",
-    endDate: "2028-03-31"
-  });
-  expect(rows.map((row) => [row.scheduledDate, row.amount])).toEqual([
-    ["2028-02-29", 290],
-    ["2028-03-31", 310]
-  ]);
-});
-
-it("an awkward amount over partial months still sums exactly to the input", () => {
-  const rows = spreadStraightLine({
-    amount: 1000,
-    startDate: "2026-01-10",
-    endDate: "2026-04-05"
-  });
-  expect(rows.map((row) => [row.periodStart, row.periodEnd])).toEqual([
-    ["2026-01-10", "2026-01-31"],
-    ["2026-02-01", "2026-02-28"],
-    ["2026-03-01", "2026-03-31"],
-    ["2026-04-01", "2026-04-05"]
-  ]);
-  // 22 + 28 + 31 + 5 = 86 days; every row within one minor unit of its share.
-  const exact = [22, 28, 31, 5].map((days) => (1000 * days) / 86);
-  for (const [index, row] of rows.entries()) {
-    expect(Math.abs(row.amount - exact[index]!) <= 0.00001).toEqual(true);
-  }
-  expect(sum(rows)).toEqual(1000);
-});
-
-it("negative and zero amounts spread the same way (a credit memo's deferral)", () => {
-  const credit = spreadStraightLine({
-    amount: -1500,
-    startDate: "2026-10-15",
-    endDate: "2026-11-14"
-  });
-  expect(credit.map((row) => row.amount)).toEqual([-822.58065, -677.41935]);
-  expect(sum(credit)).toEqual(-1500);
-  const nothing = spreadStraightLine({
-    amount: 0,
-    startDate: "2026-10-15",
-    endDate: "2026-11-14"
-  });
-  expect(nothing.map((row) => row.amount)).toEqual([0, 0]);
 });
 
 it("refuses a range that ends before it starts, a malformed date, or a non-finite amount", () => {

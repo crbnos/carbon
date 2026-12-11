@@ -3,11 +3,10 @@
 > Status: Implemented (2026-10-11). Phase 4a: plan `.ai/plans/2026-10-09-project-billing-phase-4a.md`. Phase 4b: plan `.ai/plans/2026-10-09-project-billing-phase-4b.md`. The browser checks of both phases are deferred.
 > Author: Brad (with Claude)
 > Date: 2026-10-09
-> Research: `.ai/research/projects-wbs-pmmo.md` (patterns 9 and 10, Answer 6, Recommendation 7)
 > Builds on:
 > - `.ai/specs/2026-10-03-projects.md` (the project ledger, the billing flag, Phase 4 outline, decisions 25–26)
 > - `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` (contracts, the recurring invoicing layer, the revenue recognition run; on main)
-> - `.ai/specs/implemented/2026-10-08-field-service.md` (`projectBillableItem`, which ships with field service Phase A)
+> - `.ai/specs/archived/2026-10-08-field-service.md` (`projectBillableItem`, which ships with field service Phase A)
 
 ## TLDR
 
@@ -378,7 +377,7 @@ Resolved autonomously (2026-10-09), open to veto:
 
 ## Changelog
 
-- 2026-10-09: Created autonomously from `.ai/research/projects-wbs-pmmo.md`, the projects spec's Phase 4 outline, and a map of the contracts, recurring invoicing and revenue recognition code on main. Corrects the projects spec: the line's type is `revenueType`, not `kind`; `customerContractLine.projectId` already exists. Q1 (commercial gating) is open.
+- 2026-10-09: Created autonomously from the projects spec's Phase 4 outline and a map of the contracts, recurring invoicing and revenue recognition code on main. Corrects the projects spec: the line's type is `revenueType`, not `kind`; `customerContractLine.projectId` already exists. Q1 (commercial gating) is open.
 - 2026-10-09: Q1 resolved (Brad): T&M and Right to Invoice community; Cost Plus, Percent Complete and the loss provision commercial behind `PROJECT_REVENUE`.
 - 2026-10-11: Phase 4a implemented. Recorded plan decisions P1–P15 and the SQL backfill decision; corrected the billable item, data model and jobs sections (P1, P3, P12).
 - 2026-10-11: Phase 4b implemented, so Phase 4 is done. Recorded plan decisions R1–R11 and the known gaps; corrected `projectCostRelief` (R2), the Right to Invoice cost relief (R3), the run order (R1) and the location of the Percent Complete math. Moved to `.ai/specs/implemented/`.

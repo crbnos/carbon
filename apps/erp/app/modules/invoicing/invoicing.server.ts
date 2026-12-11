@@ -8,7 +8,10 @@ import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
-import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  assertPostingStatusUnchanged,
+  journalPostingStatus
+} from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
   forceDeleteRequestStatus,
@@ -106,7 +109,7 @@ import {
   reimbursementPaymentValidator,
   reimbursementUpdateValidator,
   salesInvoiceLineValidator,
-  salesInvoicePostValidator
+  salesInvoicePostOptionsValidator
 } from "./invoicing.models";
 import type { SalesRuleCheck, StripeSendContext } from "./invoicing.service";
 import * as service from "./invoicing.service";
@@ -644,6 +647,42 @@ export const sendSalesInvoice = defineServiceFn({
   }
 });
 /**
+ * Check a sales invoice posting date
+ *
+ * @remarks
+ * Whether the sales invoice can post on `postingDate`, without posting.
+ * With accounting enabled, the date must be in an open period. A past
+ * date also needs accounting enabled, Edit on Journal
+ * Entries, a date on or after the accounting cutover in an open period, and
+ * an invoice that bills sales order lines and nothing that keeps today's
+ * date (stock it ships, a fixed asset, a rental, a service job, a project or
+ * a customer contract), and its lines rated on that day's tax components. A
+ * refusal is returned as an error with its reason. On success, returns the
+ * posting date and due date using the invoice's current payment term. The
+ * post makes every check again.
+ *
+ * @param invoiceId - The sales invoice id.
+ * @param postingDate - The date to check, YYYY-MM-DD.
+ *
+ * @mcp read
+ */
+export const checkSalesInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string(),
+    postingDate: z.iso.date()
+  }),
+  permission: { "invoicing.salesInvoices": "View" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "salesInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "check-sales-invoice-posting-date", () =>
+      service.previewSalesInvoicePostingDate(ctx, input)
+    );
+  }
+});
+/**
  * Post a Draft sales invoice, then send it.
  *
  * @remarks
@@ -660,16 +699,18 @@ export const sendSalesInvoice = defineServiceFn({
  * invoice posted, stamps the send error on it and returns `warning`.
  * `locale` formats the PDF.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day an invoice of sales order lines was issued: on or after the accounting cutover, in an open period, it books the revenue journal on that day and sets the date issued to it, with the due date from the payment term and the tax components in force on that day (a line rated on another day is refused). That invoice may not ship stock, sell a fixed asset, or bill a rental, a service job, a project or a customer contract, or defer revenue. `invoicing_checkSalesInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue, and the invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param expectedDueDate - The due date confirmed in the preview. If the current payment term gives a different due date at posting, the invoice stays a draft and the refusal names the new date.
  *
  * @mcp
  */
 export const postSalesInvoice = defineServiceFn({
-  input: salesInvoicePostValidator.safeExtend({
+  input: salesInvoicePostOptionsValidator.safeExtend({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
     locale: z.string().default("en-US"),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput,
+    expectedDueDate: z.iso.date().optional()
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -686,6 +727,25 @@ export const postSalesInvoice = defineServiceFn({
       id: invoiceId
     });
     if (refused) return refused;
+
+    // A date the post would refuse is refused before anything is written:
+    // the Stripe link, the claim. The post checks it again.
+    // Before accounting is enabled the opening-invoice rules of the post
+    // decide a past date; the preview covers the order invoice after it.
+    if (
+      input.postingDate &&
+      (await journalPostingStatus(ctx.asSystem.pg, companyId)) === "Posted"
+    ) {
+      const { postingDate } = input;
+      const dateCheck = await run(ctx, "check-sales-invoice-posting-date", () =>
+        service.previewSalesInvoicePostingDate(ctx, {
+          invoiceId,
+          postingDate,
+          expectedDueDate: input.expectedDueDate
+        })
+      );
+      if (dateCheck instanceof CarbonError) return dateCheck;
+    }
 
     // Off by default: only for a company that asked for the policy. The read
     // fails CLOSED: a party with no id is not checked at all.
@@ -819,7 +879,8 @@ export const postSalesInvoice = defineServiceFn({
       "post-sales-invoice",
       {
         invoiceId,
-        postingDate: input.postingDate
+        postingDate: input.postingDate,
+        expectedDueDate: input.expectedDueDate
       },
       service.postSalesInvoice
     );
@@ -4900,7 +4961,7 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
 });
 
 // --- Payment requests -----------------------------------------------------------
-// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md. The rules live in
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md. The rules live in
 // @carbon/database/payment-requests (building blocks); these operations set the transaction
 // boundary and turn a refusal into a `rule` error.
 

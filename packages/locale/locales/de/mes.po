@@ -1314,6 +1314,9 @@ msgstr "Jeder Fertigungsauftrag im Los folgt diesen Schritten. Zeichnen Sie eine
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Jede Einheit hat ein Urteil: {passes} bestanden und {fails} fehlgeschlagen. Das Los wird geschlossen, wobei jede Einheit zu ihrem eigenen Ergebnis weitergeleitet wird."
 
+msgid "Exit console mode"
+msgstr "Konsolenmodus beenden"
+
 msgid "Expand characteristics table"
 msgstr "Merkmalstabelle ausklappen"
 

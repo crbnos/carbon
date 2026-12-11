@@ -74,11 +74,11 @@ pnpm exec turbo run typecheck --filter=mes
 ## Design records
 
 - Unit quality hold: `.ai/specs/implemented/2026-11-23-unit-quality-hold.md`
-- Scrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
-- Picked material return: `.ai/specs/2026-08-04-picked-material-return-timing.md`
-- Line feed lanes: `.ai/specs/2026-11-16-line-feed-lanes.md`
-- The production module: `apps/erp/app/modules/production/AGENTS.md`
+- Scrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
+- Picked material return: `.ai/specs/implemented/2026-08-04-picked-material-return-timing.md`
+- Line feed lanes: `.ai/specs/implemented/2026-11-16-line-feed-lanes.md`
+- Production module: `apps/erp/app/modules/production/AGENTS.md`
 
 ## Code outside this folder
 
-Listed in the `paths:` of `.claude/rules/feature-guides/mes-job-operation-ui.md`, which loads for those files and points here.
+Listed in the `paths:` of `.claude/rules/feature-guides/mes-job-operation-ui.md`, which loads for them and points here.

@@ -1314,6 +1314,9 @@ msgstr "バッチ内のすべての製造指図がこれらのステップに従
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "すべてのユニットに判定があります: {passes}件が合格し、{fails}件が不合格です。ロットは各ユニットが独自の結果にルーティングされて終了します。"
 
+msgid "Exit console mode"
+msgstr "コンソールモードを終了"
+
 msgid "Expand characteristics table"
 msgstr "特性テーブルを展開"
 

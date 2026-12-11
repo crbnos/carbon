@@ -104,7 +104,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- Reconciler: `.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md`
+- Reconciler: `.ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md`
 - Documents: `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`
 - Rules: `.claude/rules/event-system.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`

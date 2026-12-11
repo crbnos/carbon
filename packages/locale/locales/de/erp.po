@@ -2154,6 +2154,18 @@ msgstr "Eine manuelle Festlegung reserviert eine Bestellung der Planungsgruppe f
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Ein Werkstoff ist ein physischer Artikel, der zur Herstellung eines Teils verwendet wird und der über mehrere Fertigungsaufträge hinweg verwendet werden kann."
 
+msgid "A material request is created"
+msgstr "Eine Materialanforderung wird erstellt"
+
+msgid "A material request is deleted"
+msgstr "Eine Materialanforderung wird gelöscht"
+
+msgid "A material request's location changes"
+msgstr "Der Standort einer Materialanforderung ändert sich"
+
+msgid "A material request's status changes"
+msgstr "Der Status einer Materialanforderung ändert sich"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Ein Prüfmittel (Schieblehre, Schraublehre, Rachenlehre, CMM), das als Datensatz erfasst und an einen wiederkehrenden Kalibrierplan gebunden ist."
 
@@ -6792,6 +6804,9 @@ msgstr "Die einzige aktive Pause kann nicht deaktiviert werden. Fügen Sie statt
 msgid "Can't download this file"
 msgstr "Diese Datei kann nicht heruntergeladen werden"
 
+msgid "Can't post on this date"
+msgstr "An diesem Datum kann nicht gebucht werden"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Datei mit dem Namen {0} kann nicht hochgeladen werden"
@@ -11193,6 +11208,9 @@ msgstr "Geliefert"
 msgid "Delivered on"
 msgstr "Geliefert am"
 
+msgid "Delivered quantity"
+msgstr "Gelieferte Menge"
+
 msgid "Deliveries"
 msgstr "Lieferungen"
 
@@ -11607,6 +11625,9 @@ msgstr "{changed} Planungsmaßnahmen verworfen"
 
 msgid "Dismissed 1 planning action"
 msgstr "1 Planungsaktion verworfen"
+
+msgid "Dismissed reason"
+msgstr "Ablehnungsgrund"
 
 msgid "Dispatch"
 msgstr "Instandhaltungsauftrag"
@@ -17179,6 +17200,9 @@ msgstr "Auftrag gesperrt"
 msgid "Job make method"
 msgstr "Auftragsfertigungsmethode"
 
+msgid "Job material"
+msgstr "Auftragsmaterial"
+
 msgid "Job material issues"
 msgstr "Auftragsmaterial-Entnahmen"
 
@@ -18984,6 +19008,9 @@ msgstr "Materialeinkäufe"
 
 msgid "Material Quantity"
 msgstr "Materialmenge"
+
+msgid "Material request"
+msgstr "Materialanforderung"
 
 msgid "Material return timing updated"
 msgstr "Werkstoff-Rückgabetiming aktualisiert"
@@ -23249,6 +23276,9 @@ msgstr "Übergeordnete Artikel. (Wenn Sie auf einen der übergeordneten Teile un
 msgid "Parent Storage Unit"
 msgstr "Übergeordnete Lagereinheit"
 
+msgid "Parent tracked entity"
+msgstr "Übergeordnete verfolgte Einheit"
+
 msgid "Pareto by Type"
 msgstr "Pareto nach Typ"
 
@@ -27149,6 +27179,12 @@ msgstr "Lösen Sie diese auf, bevor Sie die NCR abschließen: Jede Zeile muss ei
 
 msgid "Resolved"
 msgstr "Gelöst"
+
+msgid "Resolved at"
+msgstr "Erledigt am"
+
+msgid "Resolved by"
+msgstr "Erledigt von"
 
 msgid "Resolved Price"
 msgstr "Aufgelöster Preis"
@@ -33998,9 +34034,6 @@ msgstr "Diese PIN wird nicht mehr angezeigt."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Diese PIN wird nicht mehr angezeigt. Wenn Sie sie vergessen haben, setzen Sie sie in der Operatorliste zurück."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Diese PIN wird nicht mehr angezeigt. Sie benötigen sie, um den Konsolenmodus auf MES-Terminals zu beenden."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Diese Vorschau ist pausiert, weil ein Text einen Wert verändert."

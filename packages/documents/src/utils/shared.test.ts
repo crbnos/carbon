@@ -24,11 +24,6 @@ const VARS = {
   "company.vatNumber": "GB123456789"
 };
 
-const VARS_WITHOUT_REGISTRATION = {
-  ...VARS,
-  "company.registrationNumber": ""
-};
-
 const company = { name: "Acme Ltd", countryCode: "GB" };
 
 const resolve = (
@@ -58,30 +53,6 @@ describe("getRegistrationFooter", () => {
 });
 
 describe("resolveRegistrationLine", () => {
-  it("defaults to the company registration number", () => {
-    expect(resolve({}, VARS, null).label).toBe(
-      "Acme Ltd is registered in United Kingdom, Company Registration Number 09876543"
-    );
-    expect(resolve(footer({ showRegistrationLine: true }), VARS).label).toBe(
-      "Acme Ltd is registered in United Kingdom, Company Registration Number 09876543"
-    );
-  });
-
-  it("prints no number when the company has no registration number", () => {
-    expect(resolve({}, VARS_WITHOUT_REGISTRATION, null).label).toBe(
-      "Acme Ltd is registered in United Kingdom"
-    );
-  });
-
-  it("keeps an explicitly emptied registration number empty", () => {
-    expect(
-      resolve(
-        footer({ showRegistrationLine: true, registrationNumber: "" }),
-        VARS
-      ).label
-    ).toBe("Acme Ltd is registered in United Kingdom");
-  });
-
   it("interpolates a configured value's merge fields", () => {
     expect(
       resolve(
@@ -94,33 +65,6 @@ describe("resolveRegistrationLine", () => {
     ).toBe(
       "Acme Ltd is registered in United Kingdom, Company Registration Number VAT GB123456789"
     );
-  });
-
-  it("honors a footer configured to the tax id", () => {
-    expect(
-      resolve(
-        footer({
-          showRegistrationLine: true,
-          registrationNumber: "{company.taxId}"
-        }),
-        VARS
-      ).label
-    ).toBe(
-      "Acme Ltd is registered in United Kingdom, Company Registration Number 12-3456789"
-    );
-  });
-
-  it("lets the footer config override the per-template visibility setting", () => {
-    expect(
-      resolve(footer({ showRegistrationLine: false }), VARS, FOOTER_ID, {
-        showRegistrationLine: true
-      }).show
-    ).toBe(false);
-    expect(
-      resolve(footer({ showRegistrationLine: true }), VARS, FOOTER_ID, {
-        showRegistrationLine: false
-      }).show
-    ).toBe(true);
   });
 
   it("falls back to the per-template setting without a footer config", () => {

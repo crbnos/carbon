@@ -4,7 +4,7 @@
 
 // Payment requests through Ramp: the push of Ready requests, the bill Ramp
 // sends back, and its payment. Ramp's API is the one fake; the post is the
-// app's own. Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// app's own. Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 import type { Database } from "@carbon/database";
 import {

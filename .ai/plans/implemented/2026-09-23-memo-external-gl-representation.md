@@ -1,8 +1,5 @@
 # Memo External-GL Representation — implementation plan
 
-**Spec:** `.ai/specs/implemented/2026-09-23-memo-external-gl-representation.md`
-**Research:** `.ai/research/2026-09-22-sap-grade-ap-ar-document-model.md` + the Xero/QBO/Rillet
-API surveys and Rillet sandbox probe recorded in the spec.
 **Branch:** `rillet-ramp-accounting-provider` — stacks on the charge rename commit (`92a6e812e7`), which is a prerequisite and lives on this branch.
 
 > **Prerequisite:** the in-flight `card-transaction → charge` rename must land first. This plan
@@ -12,8 +9,7 @@ API surveys and Rillet sandbox probe recorded in the spec.
 > **After EVERY turbo command in this plan**, run `git status` and revert any unintended
 > changes under `packages/database/` (`src/types.ts`, `src/swagger-docs-schema.ts`,
 > `supabase/functions/lib/types.ts`). Turbo rebuilds `@carbon/database` and regenerates those
-> files as ride-along churn (`.ai/lessons.md` — "Turbo typecheck/test runs can regenerate
-> `@carbon/database` artifacts"). This plan contains **no migration**, so those files should
+> files as ride-along churn. This plan contains **no migration**, so those files should
 > never legitimately change.
 
 ## Progress
@@ -549,7 +545,7 @@ separate spec.
    with the v1-limitation reason, pushing nothing.
 7. Delete any sandbox artifacts created purely for verification.
 
-**Verify:** record the outcome in `.ai/runs/2026-09-23-memo-sync-verification.md` with the
+**Verify:** record the outcome with the
 request/response evidence for each step.
 
 **Escape hatch:** if Rillet rejects a credit memo whose `revenue.account_code` differs from the
@@ -570,6 +566,6 @@ the AR mapping needs revisiting.
 3. Capture screenshots for the PR.
 
 **Verify:** `/test` reports pass with screenshots attached; UI work is not done until visually
-verified (`.ai/lessons.md` / repo convention).
+verified (repo convention).
 
 **Out of scope:** verifying provider pushes in the browser — that is Task 15's job via the API.

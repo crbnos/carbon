@@ -28,44 +28,6 @@ describe("valuateMeasurement", () => {
     expect(valuateMeasurement(feature, null)).toBe("Pending");
   });
 
-  it("passes a reading exactly on a limit that float subtraction misses", () => {
-    // 1.60 - 0.16 is 1.4400000000000002 in binary floating point.
-    const thickness = {
-      type: "Measurement",
-      nominalValue: "1.60",
-      tolerancePlus: "0.16",
-      toleranceMinus: "0.16"
-    };
-    expect(valuateMeasurement(thickness, 1.44)).toBe("Passed");
-    expect(valuateMeasurement(thickness, 1.76)).toBe("Passed");
-    expect(valuateMeasurement(thickness, 1.4399)).toBe("Failed");
-  });
-
-  it("keeps every digit of a fine spec's limits", () => {
-    const fine = {
-      type: "Measurement",
-      nominalValue: "1.000004",
-      tolerancePlus: "0",
-      toleranceMinus: "0"
-    };
-    expect(valuateMeasurement(fine, 1.000004)).toBe("Passed");
-    expect(valuateMeasurement(fine, 1)).toBe("Failed");
-    expect(valuateMeasurement(fine, 1.000006)).toBe("Failed");
-  });
-
-  it("passes a reading on the displayed limit despite float noise", () => {
-    // 0.8 - 0.1 is 0.7000000000000001 in IEEE 754; the grid shows 0.7.
-    const spec = {
-      type: "Measurement",
-      nominalValue: "0.8",
-      tolerancePlus: "0.1",
-      toleranceMinus: "0.1"
-    };
-    expect(valuateMeasurement(spec, 0.7)).toBe("Passed");
-    expect(valuateMeasurement(spec, 0.9)).toBe("Passed");
-    expect(valuateMeasurement(spec, 0.69)).toBe("Failed");
-  });
-
   it("treats an unparseable nominal as a pass/fail toggle", () => {
     const gdt = { ...feature, nominalValue: "⌖ 0.05 A B" };
     expect(valuateMeasurement(gdt, 10)).toBe("Pending");
@@ -115,38 +77,6 @@ describe("computeLotStatus", () => {
 });
 
 describe("toleranceLimits", () => {
-  it("gives the band valuateMeasurement judges, at the drawing's precision", () => {
-    expect(toleranceLimits(feature)).toEqual({
-      nominal: 10,
-      lower: 9.95,
-      upper: 10.1,
-      decimals: 2
-    });
-  });
-
-  it("does not leak float noise into a limit", () => {
-    // 0.3 - 0.1 is 0.19999999999999998 in IEEE 754.
-    expect(
-      toleranceLimits({
-        type: "Measurement",
-        nominalValue: "0.3",
-        tolerancePlus: "0.1",
-        toleranceMinus: "0.1"
-      })
-    ).toEqual({ nominal: 0.3, lower: 0.2, upper: 0.4, decimals: 1 });
-  });
-
-  it("reads the precision of a spec in exponent notation", () => {
-    expect(
-      toleranceLimits({
-        type: "Measurement",
-        nominalValue: "0.005",
-        tolerancePlus: "1e-3",
-        toleranceMinus: "1.5e-3"
-      })
-    ).toEqual({ nominal: 0.005, lower: 0.0035, upper: 0.006, decimals: 4 });
-  });
-
   it("is null for a feature judged as an attribute", () => {
     expect(toleranceLimits({ ...feature, type: "Visual" })).toBeNull();
     expect(

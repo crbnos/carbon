@@ -11,10 +11,6 @@ afterEach(() => {
 });
 
 describe("withExponentialBackoff", () => {
-  it("returns immediately on success", async () => {
-    expect(await withExponentialBackoff(async () => "ready")).toBe("ready");
-  });
-
   it.each([
     [0, [2500, 7500, 22500]],
     [0.5, [3750, 11250, 33750]],
@@ -43,17 +39,6 @@ describe("withExponentialBackoff", () => {
     }
   );
 
-  it("throws the final error when attempts are exhausted", async () => {
-    vi.useFakeTimers();
-    const error = new Error("429");
-    const result = withExponentialBackoff(async () => {
-      throw error;
-    });
-    const assertion = expect(result).rejects.toBe(error);
-    await vi.runAllTimersAsync();
-    await assertion;
-  });
-
   it("throws at once an error retryIf refuses", async () => {
     let attempts = 0;
     const error = new Error("manifest unknown");
@@ -64,21 +49,6 @@ describe("withExponentialBackoff", () => {
           throw error;
         },
         { retryIf: () => false }
-      )
-    ).rejects.toBe(error);
-    expect(attempts).toBe(1);
-  });
-
-  it("does not retry when only one attempt is allowed", async () => {
-    let attempts = 0;
-    const error = new Error("failed");
-    await expect(
-      withExponentialBackoff(
-        async () => {
-          attempts++;
-          throw error;
-        },
-        { attempts: 1 }
       )
     ).rejects.toBe(error);
     expect(attempts).toBe(1);

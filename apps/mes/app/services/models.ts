@@ -331,7 +331,7 @@ export const scrapTrackedEntityValidator = z.object({
  * the operation quantity) + optional per-member scrap. Quantities are decimal —
  * productionQuantity.quantity is NUMERIC (widened for weight/length UoMs) — and
  * are rounded to internal precision at parse. See
- * .ai/specs/2026-08-21-job-operation-batching.md.
+ * .ai/specs/implemented/2026-08-21-job-operation-batching.md.
  */
 export const completeJobOperationBatchValidator = z.object({
   batchId: z.string().min(1, { message: "Batch is required" }),

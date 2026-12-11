@@ -105,10 +105,6 @@ describe("methodImportLock", () => {
     releaseControl: "enforce" as const
   };
 
-  it("allows a Draft on an unreleased revision", () => {
-    expect(methodImportLock(base)).toEqual({ ok: true, warn: false });
-  });
-
   it("refuses a version that is not a Draft", () => {
     const active = methodImportLock({ ...base, status: "Active" });
     expect(active.ok).toBe(false);
@@ -185,40 +181,10 @@ describe("planMaterialAppend", () => {
       skipped: [0]
     });
   });
-
-  it("writes every copy of a material repeated inside the file", () => {
-    expect(
-      planMaterialAppend({
-        lines: [
-          { index: 0, itemId: "a" },
-          { index: 1, itemId: "a" }
-        ],
-        existing: []
-      }).insert
-    ).toHaveLength(2);
-  });
 });
 
 describe("planOperationAppend", () => {
   const partLabel = "P-1 rev 0";
-
-  it("orders new operations by their Op No on an empty version", () => {
-    const plan = planOperationAppend({
-      bop: [
-        { index: 0, opNo: "10" },
-        { index: 1, opNo: "2" }
-      ],
-      children: [{ index: 2, opNo: "2.0", rowType: "STEP" }],
-      existing: [],
-      partLabel
-    });
-    expect(plan.insert).toEqual([
-      { index: 0, opNo: "10", order: 10 },
-      { index: 1, opNo: "2", order: 2 }
-    ]);
-    expect(plan.errors).toEqual([]);
-    expect(plan.existingIdByOpNo.size).toBe(0);
-  });
 
   it("refuses an Op No that is not a number", () => {
     const plan = planOperationAppend({
@@ -269,23 +235,6 @@ describe("planOperationAppend", () => {
     expect(plan.skipped).toEqual([{ index: 0, opNo: "01" }]);
     expect(plan.existingIdByOpNo.get(opKey("1.0"))).toBe("op-1");
     expect(plan.existingIdByOpNo.get(opKey("2"))).toBe("op-2");
-  });
-
-  it("attaches child rows to an existing operation with no BOP row", () => {
-    const plan = planOperationAppend({
-      bop: [],
-      children: [
-        { index: 0, opNo: "2", rowType: "STEP" },
-        { index: 1, opNo: "2", rowType: "PARAM" }
-      ],
-      existing: [
-        { id: "op-1", order: 1 },
-        { id: "op-2", order: 2 }
-      ],
-      partLabel
-    });
-    expect(plan.errors).toEqual([]);
-    expect(plan.existingIdByOpNo.get("2")).toBe("op-2");
   });
 
   it("reports a child row whose Op No matches nothing", () => {

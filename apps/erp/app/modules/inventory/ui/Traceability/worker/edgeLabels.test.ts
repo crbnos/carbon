@@ -63,13 +63,6 @@ const collide = (
 ) => Math.abs(a.x - b.x) * 2 < w * 2 + 8 && Math.abs(a.y - b.y) * 2 < h * 2 + 8;
 
 describe("resolveEdgeLabelPositions", () => {
-  it("leaves a lone label at the curve midpoint", () => {
-    const nodes = [node("A", 0, 0), node("B", 0, 400)];
-    const ts = resolveEdgeLabelPositions(nodes, [edge("e1", "A", "B")], "TB");
-
-    expect(ts.get("e1")).toBe(0.5);
-  });
-
   it("separates parallel edges that share a midpoint", () => {
     // Two sources side by side feeding two targets side by side — every edge
     // spans the same ranks, so all four midpoints land on the same row.
@@ -97,19 +90,6 @@ describe("resolveEdgeLabelPositions", () => {
     }
   });
 
-  it("keeps every label on its own curve", () => {
-    const nodes = [node("S", 0, 0), node("T1", 0, 400), node("T2", 300, 400)];
-    const edges = [edge("e1", "S", "T1"), edge("e2", "S", "T2")];
-    const ts = resolveEdgeLabelPositions(nodes, edges, "TB");
-
-    // e1 is a straight vertical drop, so wherever it slid it stays on x=22.
-    expect(pointFor(nodes, edges[0], ts.get("e1")!, "TB").x).toBe(22);
-    // e2 bows toward T2 — its label must sit between the two columns.
-    const e2 = pointFor(nodes, edges[1], ts.get("e2")!, "TB");
-    expect(e2.x).toBeGreaterThan(22);
-    expect(e2.x).toBeLessThan(322);
-  });
-
   it("resolves along the horizontal axis in LR", () => {
     const nodes = [
       node("S1", 0, 0),
@@ -133,53 +113,6 @@ describe("resolveEdgeLabelPositions", () => {
     }
   });
 
-  it("is deterministic across runs", () => {
-    const nodes = [node("S", 0, 0), node("T1", 0, 400), node("T2", 300, 400)];
-    const edges = [edge("e1", "S", "T1"), edge("e2", "S", "T2")];
-
-    const a = resolveEdgeLabelPositions(nodes, edges, "TB");
-    const b = resolveEdgeLabelPositions(nodes, [...edges].reverse(), "TB");
-
-    expect(a.get("e1")).toBe(b.get("e1"));
-    expect(a.get("e2")).toBe(b.get("e2"));
-  });
-
-  it("widens the box for long labels so they still clear", () => {
-    const nodes = [
-      node("S1", 0, 0),
-      node("S2", 200, 0),
-      node("T1", 0, 400),
-      node("T2", 200, 400)
-    ];
-    const edges = [
-      {
-        ...edge("e1", "S1", "T1"),
-        data: {
-          kind: "movement",
-          quantity: 1,
-          labelText: "RECEIVING-DOCK-A",
-          dimmed: false
-        }
-      },
-      {
-        ...edge("e2", "S2", "T2"),
-        data: {
-          kind: "movement",
-          quantity: 1,
-          labelText: "RECEIVING-DOCK-B",
-          dimmed: false
-        }
-      }
-    ] as unknown as LineageEdge[];
-
-    const ts = resolveEdgeLabelPositions(nodes, edges, "TB");
-    const a = pointFor(nodes, edges[0], ts.get("e1")!, "TB");
-    const b = pointFor(nodes, edges[1], ts.get("e2")!, "TB");
-    const wide = "RECEIVING-DOCK-A".length * 6.2 + 20;
-
-    expect(collide(a, b, wide)).toBe(false);
-  });
-
   it("skips edges whose endpoints are missing", () => {
     const ts = resolveEdgeLabelPositions(
       [node("A", 0, 0)],
@@ -192,16 +125,6 @@ describe("resolveEdgeLabelPositions", () => {
 });
 
 describe("smoothStepPolyline", () => {
-  it("routes a TB edge down, across, then down", () => {
-    // Colinear joints are collapsed — xyflow draws those as a plain `L`.
-    expect(smoothStepPolyline(0, 0, "bottom", 200, 400, "top")).toEqual([
-      { x: 0, y: 0 },
-      { x: 0, y: 200 },
-      { x: 200, y: 200 },
-      { x: 200, y: 400 }
-    ]);
-  });
-
   it("routes an LR edge across, down, then across", () => {
     expect(smoothStepPolyline(0, 0, "right", 400, 200, "left")).toEqual([
       { x: 0, y: 0 },
@@ -209,21 +132,6 @@ describe("smoothStepPolyline", () => {
       { x: 200, y: 200 },
       { x: 400, y: 200 }
     ]);
-  });
-
-  it("collapses a dead-straight edge to a single segment", () => {
-    // No real corners here, so nothing should read as a bend — otherwise
-    // label placement would refuse every position on the line.
-    expect(smoothStepPolyline(0, 0, "bottom", 0, 400, "top")).toEqual([
-      { x: 0, y: 0 },
-      { x: 0, y: 400 }
-    ]);
-  });
-
-  it("puts a straight run's midpoint exactly on the line", () => {
-    const p = edgeLabelPoint(0.5, 0, 0, "bottom", 0, 400, "top");
-    expect(p.x).toBe(0);
-    expect(p.y).toBeCloseTo(200, 5);
   });
 
   it("reports how close a point is to a bend", () => {

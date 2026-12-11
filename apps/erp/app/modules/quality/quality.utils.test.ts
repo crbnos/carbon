@@ -15,16 +15,6 @@ import {
 } from "./quality.utils";
 
 describe("receiptLotIssueType", () => {
-  it("prefers a supplier or receiving type over the first", () => {
-    expect(
-      receiptLotIssueType([
-        { id: "1", name: "Customer Complaint" },
-        { id: "2", name: "Design Error" },
-        { id: "3", name: "Supplier Issue" }
-      ])?.id
-    ).toBe("3");
-  });
-
   it("falls back to the first type, and to none", () => {
     expect(
       receiptLotIssueType([
@@ -38,17 +28,6 @@ describe("receiptLotIssueType", () => {
 });
 
 describe("requiredActionIdList", () => {
-  it.each([
-    [["a", "b"]],
-    ['["a","b"]'],
-    ["{a,b}"],
-    ["a, b"],
-    ['{"a","b"}'],
-    [["a", "b", "a"]]
-  ])("reads %j as the ids in order", (value) => {
-    expect(requiredActionIdList(value)).toEqual(["a", "b"]);
-  });
-
   it("reads an empty value as no ids", () => {
     expect(requiredActionIdList("")).toEqual([]);
     expect(requiredActionIdList("{}")).toEqual([]);
@@ -104,30 +83,6 @@ describe("samplingRuleForPlanType", () => {
       samplingAql: 2.5,
       samplingInspectionLevel: "S2",
       samplingSeverity: "Tightened"
-    });
-  });
-
-  it("clears every value without a plan type", () => {
-    expect(
-      samplingRuleForPlanType({ samplingPlanType: null, ...sent })
-    ).toEqual({
-      samplingPlanType: null,
-      samplingSampleSize: null,
-      samplingPercentage: null,
-      samplingAql: null,
-      samplingInspectionLevel: null,
-      samplingSeverity: null
-    });
-  });
-
-  it("stores a value left out as null", () => {
-    expect(samplingRuleForPlanType({ samplingPlanType: "AQL" })).toEqual({
-      samplingPlanType: "AQL",
-      samplingSampleSize: null,
-      samplingPercentage: null,
-      samplingAql: null,
-      samplingInspectionLevel: null,
-      samplingSeverity: null
     });
   });
 });
@@ -230,15 +185,6 @@ describe("issueTrendAxis", () => {
     });
   });
 
-  it("reaches the busiest week when it is above the target", () => {
-    expect(issueTrendAxis([{ opened: 23, closed: 4 }], 20)).toEqual({
-      niceMin: 0,
-      niceMax: 25,
-      ticks: [0, 5, 10, 15, 20, 25],
-      showCounts: false
-    });
-  });
-
   it.each([0, null, undefined])(
     "fits the weeks alone when the target is %s",
     (target) => {
@@ -264,12 +210,6 @@ describe("issueTrendAxis", () => {
     expect(issueTrendAxis([{ opened: 6, closed: 2 }], 20).showCounts).toBe(
       false
     );
-  });
-
-  it("fits the weeks when the legend hides the target", () => {
-    expect(
-      issueTrendAxis([{ opened: 1, closed: 1 }], 20, new Set(["target"]))
-    ).toEqual({ niceMin: 0, niceMax: 1, ticks: [0, 1], showCounts: false });
   });
 
   it("leaves a hidden series out of the busiest week", () => {

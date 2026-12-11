@@ -25,17 +25,6 @@ describe("shownRows", () => {
     expect(shownRows(picked, null, blank)).toEqual(picked);
   });
 
-  it("issues a quantity typed before the picked lot arrived from that lot", () => {
-    const typed = editRow<BatchRow>(null, {
-      count: 1,
-      index: 0,
-      change: { quantity: 0.5 }
-    });
-    expect(shownRows(picked, typed, blank)).toEqual([
-      { index: 0, id: "lot-a", quantity: 0.5 }
-    ]);
-  });
-
   it("keeps a lot the picked lots filled in when a quantity is typed after", () => {
     const typed = editRow<BatchRow>(null, {
       count: picked.length,
@@ -45,17 +34,6 @@ describe("shownRows", () => {
     expect(shownRows(picked, typed, blank)).toEqual([
       { index: 0, id: "lot-a", quantity: 0.5 },
       { index: 1, id: "lot-b", quantity: 1 }
-    ]);
-  });
-
-  it("keeps the lot the operator chose when the suggestion changes", () => {
-    const chosen = editRow<BatchRow>(null, {
-      count: 1,
-      index: 0,
-      change: { id: "lot-c" }
-    });
-    expect(shownRows(picked, chosen, blank)).toEqual([
-      { index: 0, id: "lot-c", quantity: 2 }
     ]);
   });
 

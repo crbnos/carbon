@@ -2154,6 +2154,18 @@ msgstr "Ручное резервирование резервирует зак�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Материал — это физический элемент, применяемый при изготовлении деталей и используемый в нескольких производственных заказах"
 
+msgid "A material request is created"
+msgstr "Создана заявка на материал"
+
+msgid "A material request is deleted"
+msgstr "Заявка на материал удалена"
+
+msgid "A material request's location changes"
+msgstr "Изменилась площадка заявки на материал"
+
+msgid "A material request's status changes"
+msgstr "Изменился статус заявки на материал"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Средство измерения (кронциркуль, микрометр, щуп, CMM) отслеживаемое как запись и регулярно проходящее калибровку по графику."
 
@@ -6792,6 +6804,9 @@ msgstr "Невозможно отключить единственный акт�
 msgid "Can't download this file"
 msgstr "Невозможно скачать этот файл"
 
+msgid "Can't post on this date"
+msgstr "Нельзя провести этой датой"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Невозможно загрузить файл с именем {0}"
@@ -11193,6 +11208,9 @@ msgstr "Доставлено"
 msgid "Delivered on"
 msgstr "Доставлено"
 
+msgid "Delivered quantity"
+msgstr "Поставленное количество"
+
 msgid "Deliveries"
 msgstr "Поставки"
 
@@ -11607,6 +11625,9 @@ msgstr "Отклонено {changed} действий планирования"
 
 msgid "Dismissed 1 planning action"
 msgstr "Отклонено 1 действие планирования"
+
+msgid "Dismissed reason"
+msgstr "Причина отклонения"
 
 msgid "Dispatch"
 msgstr "Заявка на техобслуживание"
@@ -17179,6 +17200,9 @@ msgstr "Задание заблокировано"
 msgid "Job make method"
 msgstr "Метод производства заказа"
 
+msgid "Job material"
+msgstr "Материал заказа"
+
 msgid "Job material issues"
 msgstr "Списание материалов заказа"
 
@@ -18984,6 +19008,9 @@ msgstr "Закупки материалов"
 
 msgid "Material Quantity"
 msgstr "Количество материала"
+
+msgid "Material request"
+msgstr "Заявка на материал"
 
 msgid "Material return timing updated"
 msgstr "Время возврата материала обновлено"
@@ -23249,6 +23276,9 @@ msgstr "Номенклатура-родители. (Если вы откроет
 msgid "Parent Storage Unit"
 msgstr "Родительская Единица хранения"
 
+msgid "Parent tracked entity"
+msgstr "Родительский отслеживаемый объект"
+
 msgid "Pareto by Type"
 msgstr "Парето по типам"
 
@@ -27149,6 +27179,12 @@ msgstr "Решите эти вопросы перед завершением NCR
 
 msgid "Resolved"
 msgstr "Решено"
+
+msgid "Resolved at"
+msgstr "Дата решения"
+
+msgid "Resolved by"
+msgstr "Решил"
 
 msgid "Resolved Price"
 msgstr "Разрешённая цена"
@@ -33998,9 +34034,6 @@ msgstr "Этот PIN больше не будет показан."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Этот PIN больше не будет показан. Если он потеряется, сбросьте его из списка операторов."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Этот PIN больше не будет показан. Он вам понадобится для выхода из режима консоли на терминалах MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Предпросмотр приостановлен, потому что текст меняет числовое значение."

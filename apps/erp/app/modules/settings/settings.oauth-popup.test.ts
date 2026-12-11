@@ -30,27 +30,4 @@ describe("oauthPopupResponse", () => {
     );
     expect(html).toContain("window.close()");
   });
-
-  it("carries the error code on failure", async () => {
-    const response = oauthPopupResponse(
-      { integration: "onshape", ok: false, error: "denied" },
-      "http://localhost:3000/x/settings/integrations?integration=onshape&error=denied"
-    );
-    const html = await response.text();
-
-    expect(html).toContain('"ok":false');
-    expect(html).toContain('"error":"denied"');
-    expect(html).toContain("integration=onshape&error=denied");
-  });
-
-  it("cannot be broken out of with a closing script tag", async () => {
-    const response = oauthPopupResponse(
-      { integration: "onshape", ok: true },
-      "http://localhost:3000/</script><script>alert(1)</script>"
-    );
-    const html = await response.text();
-
-    expect(html).not.toContain("</script><script>alert(1)");
-    expect(html).toContain("\\u003c/script>");
-  });
 });

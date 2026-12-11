@@ -12,7 +12,7 @@ cd tests && pnpm exec vitest list integration/planning integration/mes
 cd apps/erp && pnpm exec vitest list app/modules/production
 ```
 
-- Browser flows: `tests/e2e/production/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/production/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - What a test can make and do (a job, an operation): `tests/e2e/records/production/`. These are the module's verbs.
 - Planned orders, planning's Apply and the MRP run: `tests/integration/planning/`.
 - The shop floor's writes on jobs (the MES services): `tests/integration/mes/`. The shared timer: `packages/lib/src/production/timer.test.ts`.
@@ -21,10 +21,9 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 
 ## Rules no test proves yet
 
-- Batch completion has two phases and can be run again: a failure in the second phase leaves the batch Completing, and the same payload finishes it with no second issue or posting (`completeBatch`).
 - One member job with a problem refuses the whole batch release before anything changes (`releaseBatchMemberJobs`).
 - A failed picking list never undoes a release: the job stays Ready, its notes get a paragraph and the result a warning (`createReleasePickingList`, `appendJobNoteParagraph`).
-- A delete removes only Draft and Planned jobs, and the status is part of the DELETE (`deleteJobs`).
+- A delete puts the deletable statuses in the DELETE itself (`deleteJobs`, `JOB_DELETABLE_STATUSES`).
 - A charge number changes only on Draft and Planned jobs (`setJobChargeNumber`).
 - A job that consumes to a project or receives into project stock cannot be linked to a sales order line (`setJobSalesOrderLine`).
 - Activating an assembly instruction version repoints only open operations on unlocked jobs (`activateAssemblyInstructionVersion`).
@@ -42,7 +41,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 
 ## Domain terms
 
-- Job — Draft → Planned → Ready → In Progress → Paused → Completed → Closed, plus Cancelled (`jobStatus`). Ready is shown as "Released". Completed, Closed and Cancelled are locked (`isJobLocked`).
+- Job — Draft → Planned → Ready → In Progress → Paused → Completed → Closed, plus Cancelled (`jobStatus`). Ready is shown as "Released". Completed, Closed and Cancelled are locked (`isJobLocked`). Overdue and Due Today are deprecated values of the enum.
 - Planned, not Draft, is supply. MRP counts a Planned job. The scheduler places only Ready, In Progress and Paused jobs (`activeJobStatuses`).
 - Operation batch — several job operations in one run on a batchable process (`jobOperationBatchStatus`; Active is shown as "Released"). Each member stays its own job's operation, and time is split by `operationQuantity`. It is not a batch (lot) number.
 - Floor rule — a batched operation is on the floor when its batch is released, whatever its job's status; an unbatched one follows its job (`floorRule`).
@@ -87,8 +86,8 @@ pnpm exec turbo run typecheck --filter=erp
 - Scheduling: `packages/planning/docs/scheduling-data-structures.md`
 - MRP and planned orders: `packages/planning/docs/mrp-system.md`, `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md`
 - Material sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
-- Batches: `.ai/specs/2026-08-21-job-operation-batching.md`
-- Strict backflush: `.ai/specs/2026-10-14-strict-backflush.md`
+- Batches: `.ai/specs/implemented/2026-08-21-job-operation-batching.md`
+- Strict backflush: `.ai/specs/implemented/2026-10-14-strict-backflush.md`
 - Machine time: `packages/ee/src/oee/AGENTS.md`
 - Make to Asset: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
 - Shop floor: `apps/mes/app/components/JobOperation/AGENTS.md`

@@ -1314,6 +1314,9 @@ msgstr "Partideki her iş emri bu adımları takip eder. Tüm bunlar için bir a
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Her birim için bir karar verildi: {passes} geçti ve {fails} başarısız oldu. Lot, her birim kendi sonucuna yönlendirilmek üzere kapanır."
 
+msgid "Exit console mode"
+msgstr "Konsol modundan çık"
+
 msgid "Expand characteristics table"
 msgstr "Özellikler tablosunu genişlet"
 

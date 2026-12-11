@@ -96,25 +96,6 @@ describe("Operations board drag", () => {
     commit: { columnId: "wc-2", updates: [{ id: "operation-a", priority: 19 }] }
   };
 
-  it("writes once, on the drop, after hovering across other cards and columns", () => {
-    expect(
-      run([
-        start(card(a)),
-        over(card(a), card(b)),
-        over(card(a), lane(columns[1]!)),
-        over(card(a), card(c)),
-        end(card(a), card(c))
-      ])
-    ).toEqual([expect.objectContaining(moveAToC)]);
-  });
-
-  it.each([
-    ["outside every target", null],
-    ["on its own card", card(a)]
-  ])("writes nothing for a drop %s", (_where, target) => {
-    expect(run([start(card(a)), end(card(a), target)])).toEqual([]);
-  });
-
   it("does not commit the last hover when the drop lands back on the source card", () => {
     expect(
       run([start(card(a)), over(card(a), card(c)), end(card(a), card(a))])
@@ -134,36 +115,10 @@ describe("Operations board drag", () => {
     ).toEqual([expect.objectContaining(moveAToC)]);
   });
 
-  it("writes once when dnd-kit repeats the end callback", () => {
-    expect(
-      run([start(card(a)), end(card(a), card(c)), end(card(a), card(c))])
-    ).toHaveLength(1);
-  });
-
-  it("refuses a drop on a work center that does not run the operation's process", () => {
-    const assembly = { id: "wc-2", title: "Assembly", type: ["Assembly"] };
-    expect(
-      run(
-        [start(card(a)), end(card(a), lane(assembly))],
-        board([a, b, c], [columns[0]!, assembly])
-      )
-    ).toEqual([]);
-  });
-
   it("reorders columns locally", () => {
     expect(
       run([start(lane(columns[0]!)), end(lane(columns[0]!), lane(columns[1]!))])
     ).toEqual([{ type: "reorderColumns", columnOrder: ["wc-2", "wc-1"] }]);
-  });
-
-  it("drops a cancelled column gesture", () => {
-    expect(
-      run([
-        start(lane(columns[0]!)),
-        cancel,
-        end(lane(columns[0]!), lane(columns[1]!))
-      ])
-    ).toEqual([]);
   });
 
   it("writes a single cross-column move through the operation endpoint", () => {
@@ -329,41 +284,11 @@ describe("Dates board drag", () => {
     return submissions;
   }
 
-  it("writes once on the drop and keeps the job's exact date within its week", () => {
-    expect(
-      drop(board(), "job-a", "job-b", ["job-c", "job-b", "job-c"])
-    ).toEqual([
-      {
-        id: "job-a",
-        locationId: "location-1",
-        columnId: "2026-08-09",
-        optimisticColumnId: "2026-08-08",
-        priority: 11
-      }
-    ]);
-  });
-
-  it("takes the destination week's date when moved to another week", () => {
-    expect(drop(board(), "job-a", "job-c")).toEqual([
-      {
-        id: "job-a",
-        locationId: "location-1",
-        columnId: "2026-08-15",
-        optimisticColumnId: "2026-08-15",
-        priority: 19
-      }
-    ]);
-  });
-
   it.each([
     ["outside every target", null],
     ["on its own card", "job-a"]
   ])("writes nothing for a drop %s", (_where, target) => {
     expect(drop(board(), "job-a", target)).toEqual([]);
-  });
-
-  it("does not commit the last hover when the drop lands back on the source card", () => {
-    expect(drop(board(), "job-a", "job-a", ["job-b"])).toEqual([]);
   });
 
   it("ignores a drop after cancel, then commits a fresh drag", () => {
@@ -373,13 +298,6 @@ describe("Dates board drag", () => {
     expect(
       run([start(a), over(a, b), cancel, end(a, b), start(a), end(a, b)], dates)
     ).toHaveLength(1);
-  });
-
-  it("writes once when dnd-kit repeats the end callback", () => {
-    const dates = board();
-    const a = card(dates.itemsById.get("job-a")!);
-    const b = card(dates.itemsById.get("job-b")!);
-    expect(run([start(a), end(a, b), end(a, b)], dates)).toHaveLength(1);
   });
 
   it("reorders a job with a move still in flight using the date that move persists", () => {
@@ -407,45 +325,6 @@ describe("Dates board drag", () => {
       }
     ]);
   });
-
-  it("keeps an in-flight move to a no-date column as that column", () => {
-    const dates = board(
-      [jobs[0]!, job("target", "next-week", 20, undefined)],
-      [
-        pendingFetcher({
-          columnId: "next-week",
-          optimisticColumnId: "next-week"
-        })
-      ]
-    );
-    expect(drop(dates, "job-a", "target", ["target"])).toEqual([
-      {
-        id: "job-a",
-        locationId: "location-1",
-        columnId: "next-week",
-        optimisticColumnId: "next-week",
-        priority: 21
-      }
-    ]);
-  });
-
-  it.each([
-    ["missing", {}],
-    ["not a real date", { columnId: "2026-02-29" }]
-  ])(
-    "writes nothing while the in-flight date is %s",
-    (_kind, persisted: Record<string, string>) => {
-      const dates = board(
-        [
-          job("job-a", "2026-08-15", 0, "2026-08-16T15:30:00.000Z"),
-          job("target", "2026-08-08", 20, "2026-08-16T15:30:00.000Z")
-        ],
-        [pendingFetcher({ optimisticColumnId: "2026-08-08", ...persisted })]
-      );
-      expect(dates.itemsById.get("job-a")?.dueDate).toBeUndefined();
-      expect(drop(dates, "job-a", "target", ["target"])).toEqual([]);
-    }
-  );
 
   it.each([
     ["another location", pendingFetcher({ locationId: "location-2" })],

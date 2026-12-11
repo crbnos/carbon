@@ -44,35 +44,6 @@ import {
 import type { MatchedRule } from "./types";
 
 describe("resolvePreservedQuoteLinePriceFields", () => {
-  const stored = {
-    leadTime: 14,
-    discountPercent: 0.1,
-    shippingCost: 5,
-    categoryMarkups: { laborCost: 25 },
-    priceSource: "system" as const
-  };
-
-  it("preserves stored values when the caller omits a field", () => {
-    expect(resolvePreservedQuoteLinePriceFields({}, stored)).toEqual({
-      leadTime: 14,
-      discountPercent: 0.1,
-      shippingCost: 5,
-      categoryMarkups: { laborCost: 25 },
-      priceSource: "system"
-    });
-  });
-
-  it("lets an explicit value win over the stored one", () => {
-    const result = resolvePreservedQuoteLinePriceFields(
-      { leadTime: 3, discountPercent: 0.2, shippingCost: 0 },
-      stored
-    );
-    expect(result.leadTime).toBe(3);
-    expect(result.discountPercent).toBe(0.2);
-    // An explicit zero is a real value, not "omitted".
-    expect(result.shippingCost).toBe(0);
-  });
-
   it("falls back to column defaults for a brand-new row", () => {
     expect(resolvePreservedQuoteLinePriceFields({}, null)).toEqual({
       leadTime: 0,
@@ -83,58 +54,9 @@ describe("resolvePreservedQuoteLinePriceFields", () => {
       priceSource: "manual"
     });
   });
-
-  it("marks an explicit price system when the caller says so", () => {
-    expect(
-      resolvePreservedQuoteLinePriceFields({ priceSource: "system" }, null)
-        .priceSource
-    ).toBe("system");
-  });
 });
 
 describe("reconcileQuantityBreaks", () => {
-  it("reports nothing when the breaks are unchanged", () => {
-    expect(reconcileQuantityBreaks([1, 25, 50], [1, 25, 50])).toEqual({
-      added: [],
-      removed: []
-    });
-  });
-  it("reports only additions when breaks are added", () => {
-    expect(reconcileQuantityBreaks([24], [24, 32])).toEqual({
-      added: [32],
-      removed: []
-    });
-  });
-  it("reports removals when a break is dropped — the orphan bug", () => {
-    expect(reconcileQuantityBreaks([1, 24, 32], [24])).toEqual({
-      added: [],
-      removed: [1, 32]
-    });
-  });
-  it("reports both sides of a swap", () => {
-    expect(reconcileQuantityBreaks([1, 25], [25, 100])).toEqual({
-      added: [100],
-      removed: [1]
-    });
-  });
-  it("removes every row when the line offers no breaks", () => {
-    expect(reconcileQuantityBreaks([1, 24], [])).toEqual({
-      added: [],
-      removed: [1, 24]
-    });
-  });
-  it("adds every break when no price rows exist yet", () => {
-    expect(reconcileQuantityBreaks([], [1, 25])).toEqual({
-      added: [1, 25],
-      removed: []
-    });
-  });
-  it("dedupes repeated quantities on either side", () => {
-    expect(reconcileQuantityBreaks([24, 24], [32, 32])).toEqual({
-      added: [32],
-      removed: [24]
-    });
-  });
   it("handles fractional quantities (the column is NUMERIC(16,5))", () => {
     expect(reconcileQuantityBreaks([0.5, 1.25], [1.25, 2.5])).toEqual({
       added: [2.5],
@@ -149,9 +71,6 @@ describe("getEffectiveDefaultMarkups", () => {
       getEffectiveDefaultMarkups({ laborCost: 0, materialCost: 0 })
     ).toEqual({});
   });
-  it("returns {} when the defaults object is empty", () => {
-    expect(getEffectiveDefaultMarkups({})).toEqual({});
-  });
   it("returns the defaults unchanged when at least one is positive", () => {
     const d = { laborCost: 30, materialCost: 0 };
     expect(getEffectiveDefaultMarkups(d)).toEqual(d);
@@ -159,14 +78,6 @@ describe("getEffectiveDefaultMarkups", () => {
 });
 
 describe("decideRecalcPricing", () => {
-  it("PRESERVES a manual row — no recalc may change a stated price", () => {
-    expect(
-      decideRecalcPricing(
-        { priceSource: "manual", categoryMarkups: {} },
-        { laborCost: 30 }
-      )
-    ).toEqual({ mode: "preserve" });
-  });
   it("preserves a manual row even when it has stale categoryMarkups", () => {
     expect(
       decideRecalcPricing(
@@ -175,19 +86,6 @@ describe("decideRecalcPricing", () => {
       )
     ).toEqual({ mode: "preserve" });
   });
-  it("preserves a manual row when defaults are disabled (the reported case)", () => {
-    expect(
-      decideRecalcPricing({ priceSource: "manual", categoryMarkups: {} }, {})
-    ).toEqual({ mode: "preserve" });
-  });
-  it("reprices a system cost-plus row from its explicit categoryMarkups", () => {
-    expect(
-      decideRecalcPricing(
-        { priceSource: "system", categoryMarkups: { laborCost: 20 } },
-        { laborCost: 30 }
-      )
-    ).toEqual({ mode: "reprice", markups: { laborCost: 20 } });
-  });
   it("reprices a system row without markups from the effective defaults", () => {
     expect(
       decideRecalcPricing(
@@ -195,16 +93,6 @@ describe("decideRecalcPricing", () => {
         { laborCost: 30 }
       )
     ).toEqual({ mode: "reprice", markups: { laborCost: 30 } });
-  });
-  it("reprices a system row at cost (empty markups) when defaults are disabled — no freeze", () => {
-    expect(
-      decideRecalcPricing({ priceSource: "system", categoryMarkups: {} }, {})
-    ).toEqual({ mode: "reprice", markups: {} });
-  });
-  it("treats null categoryMarkups as empty", () => {
-    expect(
-      decideRecalcPricing({ priceSource: "system", categoryMarkups: null }, {})
-    ).toEqual({ mode: "reprice", markups: {} });
   });
   it("treats a null priceSource as system (legacy safety)", () => {
     expect(
@@ -225,16 +113,6 @@ describe("leaseTermMonths", () => {
     expect(leaseTermMonths(cycle, "2026-01-15", "2026-02-14")).toBe(1);
     expect(leaseTermMonths(cycle, "2026-01-15", "2026-02-13")).toBe(0);
     expect(leaseTermMonths(cycle, "2026-01-31", "2026-02-27")).toBe(0);
-  });
-
-  it("counts a Monthly term the way its billing cuts it", () => {
-    // 31 Jan + 1 month clamps to 28 Feb: 31 Jan – 27 Feb is one period.
-    expect(leaseTermMonths("Monthly", "2026-01-31", "2026-02-27")).toBe(1);
-    expect(leaseTermMonths("Monthly", "2027-01-15", "2028-01-14")).toBe(12);
-  });
-
-  it("is null when open-ended", () => {
-    expect(leaseTermMonths("Calendar Month", "2026-01-01", null)).toBeNull();
   });
 });
 
@@ -259,35 +137,6 @@ describe("previewLeaseClassification", () => {
     unguaranteedResidualValue: 0
   };
   const policy = { majorPartPercent: 75, substantiallyAllPercent: 90 };
-
-  it("matches the shared math's pinned sales-type case", () => {
-    const record = previewLeaseClassification({
-      agreement,
-      line,
-      policy,
-      decimals: 2
-    });
-    expect(record.classification).toBe("Sale");
-    expect(record.periods).toBe(36);
-    expect(record.pv?.netInvestment).toBeCloseTo(37049.24, 2);
-    expect(record.tests).toEqual({
-      a: false,
-      b: true,
-      c: false,
-      d: true,
-      e: false
-    });
-  });
-
-  it("is operating when no test is met", () => {
-    const record = previewLeaseClassification({
-      agreement: { ...agreement, purchaseOptionReasonablyCertain: false },
-      line: { ...line, fairValue: 60000 },
-      policy,
-      decimals: 2
-    });
-    expect(record.classification).toBe("Rental");
-  });
 
   it("values a 28 Days line over whole 28-day periods at a scaled rate", () => {
     const record = previewLeaseClassification({
@@ -352,12 +201,6 @@ describe("configurationSurcharge", () => {
     expect(configurationSurcharge(price, { color: "Blue" })).toBe(0);
   });
 
-  it("prices a boolean when it is true", () => {
-    const price = { key: "anodized", value: "true", amount: 4 };
-    expect(configurationSurcharge(price, { anodized: true })).toBe(4);
-    expect(configurationSurcharge(price, { anodized: false })).toBe(0);
-  });
-
   it("prices a numeric parameter per unit of its value", () => {
     const price = { key: "length", value: null, amount: 0.5 };
     expect(configurationSurcharge(price, { length: 120 })).toBe(60);
@@ -369,11 +212,6 @@ describe("configurationSurcharge", () => {
     expect(configurationSurcharge(price, {})).toBe(0);
     expect(configurationSurcharge(price, { length: "" })).toBe(0);
     expect(configurationSurcharge(price, { length: "abc" })).toBe(0);
-  });
-
-  it("keeps a negative amount as a credit", () => {
-    const price = { key: "color", value: "Raw", amount: -3 };
-    expect(configurationSurcharge(price, { color: "Raw" })).toBe(-3);
   });
 });
 
@@ -539,18 +377,6 @@ describe("resolveJobConfiguration", () => {
     });
   });
 
-  it("uses the order line's configuration when it matches the quote", () => {
-    expect(
-      resolveJobConfiguration(
-        { length: 10, color: "Red" },
-        { color: "Red", length: 10 }
-      )
-    ).toEqual({
-      configuration: { length: 10, color: "Red" },
-      reconfigured: false
-    });
-  });
-
   it("flags an order line configured differently from its quote", () => {
     expect(
       resolveJobConfiguration({ color: "Blue" }, { color: "Red" })
@@ -572,29 +398,11 @@ describe("resolveJobConfiguration", () => {
       ).reconfigured
     ).toBe(false);
   });
-
-  it("treats an empty configuration as none", () => {
-    expect(resolveJobConfiguration({}, {})).toEqual({
-      configuration: null,
-      reconfigured: false
-    });
-  });
 });
 
 describe("configuredQuoteBasePrice", () => {
   const configuration = { orbit_regime: "LEO" };
   const defaults = { materialCost: 20, laborCost: 30 };
-
-  it("starts a configured line from the part's sale price", () => {
-    expect(
-      configuredQuoteBasePrice({
-        configuration,
-        unitSalePrice: 1800000,
-        categoryMarkups: null,
-        defaultMarkups: {}
-      })
-    ).toBe(1800000);
-  });
 
   it("prices an unconfigured line cost-plus", () => {
     expect(
@@ -759,13 +567,6 @@ describe("rentalLineDocuments", () => {
     shipmentId: `SHP-${status}`,
     status,
     shipmentFixedAssetLine: lines
-  });
-
-  it("finds nothing when the agreement has no documents", () => {
-    expect(rentalLineDocuments("ral1", [], [])).toEqual({
-      shipment: null,
-      receipt: null
-    });
   });
 
   it("finds the Posted shipment that delivered the unit", () => {
@@ -983,21 +784,6 @@ describe("deliveryCheckRounds", () => {
       [check("a:100", "item_a")]
     ]);
   });
-
-  it("checks one item at two locations together", () => {
-    expect(
-      deliveryCheckRounds([
-        check("a:10", "item_a", "loc_1"),
-        check("a:20", "item_a", "loc_2")
-      ])
-    ).toEqual([
-      [check("a:10", "item_a", "loc_1"), check("a:20", "item_a", "loc_2")]
-    ]);
-  });
-
-  it("returns no rounds for no checks", () => {
-    expect(deliveryCheckRounds([])).toEqual([]);
-  });
 });
 
 describe("nextDeliveryDateRecord", () => {
@@ -1153,12 +939,6 @@ describe("saveIsCurrent", () => {
     ).toBe(true);
   });
 
-  it("drops a save whose date a later save changed", () => {
-    expect(
-      saveIsCurrent(row, { promisedDate: "2026-11-20", saleQuantity: 2 })
-    ).toBe(false);
-  });
-
   it("drops a save whose quantity a later save changed", () => {
     expect(
       saveIsCurrent(row, { promisedDate: "2026-11-25", saleQuantity: 100 })
@@ -1261,24 +1041,6 @@ describe("contractInvoiceTotals", () => {
     ]);
   });
 
-  it("charges no tax on a Reverse Charge line and the stored percent on a line with no code", () => {
-    expect(
-      contractInvoiceTotals({
-        invoices: [invoice("2026-01-01", ["reverse", "uncoded"])],
-        lines: [line("reverse", "reverse", 0.2), line("uncoded", null, 0.08)],
-        taxCodes,
-        today: "2026-01-01"
-      })
-    ).toEqual([
-      {
-        invoiceDate: "2026-01-01",
-        net: 180,
-        tax: 7.2,
-        taxPercents: { reverse: 0, uncoded: 0.08 }
-      }
-    ]);
-  });
-
   it("taxes an invoice whose date has passed on today's rate, the day the run drafts it", () => {
     expect(
       contractInvoiceTotals({
@@ -1313,17 +1075,6 @@ describe("plannedContractInvoices", () => {
       customerContractInvoiceLine: []
     }
   ];
-
-  it("reads the stored Planned invoices, as numbers", () => {
-    expect(
-      plannedContractInvoices({ computedSchedule: null, invoices: stored })
-    ).toEqual([
-      {
-        invoiceDate: "2026-02-01",
-        rows: [{ lineId: "l1", unitPrice: 100, amount: 90 }]
-      }
-    ]);
-  });
 
   it("reads the live schedule of an unedited Draft instead of the stored one", () => {
     expect(

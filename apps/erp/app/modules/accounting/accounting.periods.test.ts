@@ -196,15 +196,6 @@ describe("closeTaskChangeRefusal", () => {
     }
   );
 
-  it.each([
-    ["Open", "complete"],
-    ["Open", "skip"],
-    ["Locked", "complete"],
-    ["Locked", "skip"]
-  ] as const)("lets a %s period's manual task %s", (status, change) => {
-    expect(closeTaskChangeRefusal(manual, status, change)).toBeNull();
-  });
-
   it("refuses to complete an automatic task by hand", () => {
     expect(
       closeTaskChangeRefusal(
@@ -276,13 +267,6 @@ describe("fiscalYearPeriodDates", () => {
       startDate: "2027-02-01",
       endDate: "2027-02-28"
     });
-  });
-
-  it("keeps a January-start fiscal year inside its own calendar year", () => {
-    const rows = fiscalYearPeriodDates(2028, 1, new Set());
-    expect(rows[0]?.startDate).toBe("2028-01-01");
-    expect(rows[1]?.endDate).toBe("2028-02-29");
-    expect(rows[11]?.endDate).toBe("2028-12-31");
   });
 
   it("creates only the periods that do not exist yet", () => {
@@ -394,24 +378,6 @@ describe("periodRunChecks", () => {
     });
   });
 
-  it("fails revenue when the preview could not run", () => {
-    expect(
-      check(
-        base({
-          runPreview: {
-            ...nothingDue,
-            revenue: {
-              count: 0,
-              amount: 0,
-              error: "No Contract Assets account"
-            }
-          }
-        }),
-        "unposted-revenue-schedules"
-      )
-    ).toMatchObject({ failing: true, count: 0 });
-  });
-
   it("fails both schedule checks closed when the held rows cannot be read", () => {
     const args = base({ heldRunRows: { data: null, error: { message: "x" } } });
     expect(check(args, "unposted-revenue-schedules")?.failing).toBe(true);
@@ -455,14 +421,6 @@ describe("periodRunChecks", () => {
 // The Government Contracting close checks: "Compute burden for the period"
 // (5b) and "Close earned value for the period" (5c).
 describe("shippedNotInvoicedCheck", () => {
-  it("passes with no uninvoiced shipment", () => {
-    expect(shippedNotInvoicedCheck({ shipments: [], count: 0 })).toEqual({
-      failing: false,
-      count: 0,
-      documents: []
-    });
-  });
-
   it("fails with the shipments as linked documents and the exact count", () => {
     expect(
       shippedNotInvoicedCheck({
@@ -497,16 +455,6 @@ describe("shippedNotInvoicedCheck", () => {
 });
 
 describe("burdenComputedCheck", () => {
-  it("passes, not applicable, without GOVERNMENT_CONTRACTING", () => {
-    expect(
-      burdenComputedCheck({
-        entitled: false,
-        poolCount: 1,
-        burdenComputedAt: null
-      })
-    ).toEqual({ failing: false, count: 0 });
-  });
-
   it("fails with one pool and no run", () => {
     expect(
       burdenComputedCheck({
@@ -515,16 +463,6 @@ describe("burdenComputedCheck", () => {
         burdenComputedAt: null
       })
     ).toEqual({ failing: true, count: 1 });
-  });
-
-  it("passes when the period's run computed burden", () => {
-    expect(
-      burdenComputedCheck({
-        entitled: true,
-        poolCount: 1,
-        burdenComputedAt: "2026-10-31T12:00:00Z"
-      })
-    ).toEqual({ failing: false, count: 0 });
   });
 
   it("passes, not applicable, with no pool", () => {

@@ -1314,6 +1314,9 @@ msgstr "Every job in the batch follows these steps. Record a step for all of the
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 
+msgid "Exit console mode"
+msgstr "Exit console mode"
+
 msgid "Expand characteristics table"
 msgstr "Expand characteristics table"
 

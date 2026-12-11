@@ -2154,6 +2154,18 @@ msgstr "手动预留为此项目预留计划组的订单。MRP 在每次运行�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "原材料是用于制造零件的物质物品，可跨多个工单使用。"
 
+msgid "A material request is created"
+msgstr "物料申请已创建"
+
+msgid "A material request is deleted"
+msgstr "物料申请已删除"
+
+msgid "A material request's location changes"
+msgstr "物料申请的地点变更"
+
+msgid "A material request's status changes"
+msgstr "物料申请的状态变更"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "一个测量仪器（游标卡尺、千分尺、塞规、CMM）作为记录进行追踪，并按照周期性校准计划进行维护。"
 
@@ -6792,6 +6804,9 @@ msgstr "无法禁用唯一的启用休息时间。请添加另一个休息时间
 msgid "Can't download this file"
 msgstr "无法下载此文件"
 
+msgid "Can't post on this date"
+msgstr "无法在此日期过账"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "无法上传名为 {0} 的文件"
@@ -11193,6 +11208,9 @@ msgstr "已交付"
 msgid "Delivered on"
 msgstr "交付于"
 
+msgid "Delivered quantity"
+msgstr "已交付数量"
+
 msgid "Deliveries"
 msgstr "交付"
 
@@ -11607,6 +11625,9 @@ msgstr "已取消 {changed} 个计划操作"
 
 msgid "Dismissed 1 planning action"
 msgstr "已驳回1个计划操作"
+
+msgid "Dismissed reason"
+msgstr "驳回原因"
 
 msgid "Dispatch"
 msgstr "维护工单"
@@ -17179,6 +17200,9 @@ msgstr "工单已锁定"
 msgid "Job make method"
 msgstr "工单制造方法"
 
+msgid "Job material"
+msgstr "工单物料"
+
 msgid "Job material issues"
 msgstr "工单物料领料"
 
@@ -18984,6 +19008,9 @@ msgstr "物料采购"
 
 msgid "Material Quantity"
 msgstr "原材料数量"
+
+msgid "Material request"
+msgstr "物料申请"
 
 msgid "Material return timing updated"
 msgstr "原材料退货时间已更新"
@@ -23249,6 +23276,9 @@ msgstr "父级物料。（如果您点击下面的一个父级零件，您将看
 msgid "Parent Storage Unit"
 msgstr "父存储单元"
 
+msgid "Parent tracked entity"
+msgstr "父追踪实体"
+
 msgid "Pareto by Type"
 msgstr "按类型的帕累托"
 
@@ -27149,6 +27179,12 @@ msgstr "在完成NCR之前解决这些问题：每一行必须有一个非待处
 
 msgid "Resolved"
 msgstr "已解决"
+
+msgid "Resolved at"
+msgstr "解决时间"
+
+msgid "Resolved by"
+msgstr "解决人"
 
 msgid "Resolved Price"
 msgstr "已解决价格"
@@ -33998,9 +34034,6 @@ msgstr "此PIN将不再显示。"
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "此PIN将不再显示。如果丢失，可从操作员列表中重置。"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "此PIN将不再显示。您需要它来在MES终端上退出控制台模式。"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "由于某段文字改变了数值，此预览已暂停。"

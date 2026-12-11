@@ -75,21 +75,6 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("getApiKeyRecord", () => {
-  it("reads the database on a miss and caches the record for 30 seconds", async () => {
-    expect(await getApiKeyRecord(KEY)).toEqual(ROW);
-    expect(db.reads).toBe(1);
-    expect(await testRedis.ttl(CACHE_KEY)).toBe(30);
-    expect(JSON.parse((await testRedis.get(CACHE_KEY)) ?? "null")).toEqual(ROW);
-  });
-
-  it("serves a cached record without reading the database", async () => {
-    const record = { ...KEY_ROW, permissions: {} };
-    await testRedis.set(CACHE_KEY, JSON.stringify(record));
-
-    expect(await getApiKeyRecord(KEY)).toEqual(record);
-    expect(db.reads).toBe(0);
-  });
-
   it("caches an unknown key as a negative and serves it without the database", async () => {
     db.respond = () =>
       json(

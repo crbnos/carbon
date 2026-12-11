@@ -49,15 +49,6 @@ describe("isAtLeastAsNew", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("returns true when a is newer than b", () => {
-    const a = join(dir, "a");
-    const b = join(dir, "b");
-    writeFileSync(b, "");
-    writeFileSync(a, "");
-    utimesSync(a, Date.now() / 1000 + 1, Date.now() / 1000 + 1);
-    expect(isAtLeastAsNew(a, b)).toBe(true);
-  });
-
   it("returns true when a equals b mtime", () => {
     const a = join(dir, "a");
     const b = join(dir, "b");

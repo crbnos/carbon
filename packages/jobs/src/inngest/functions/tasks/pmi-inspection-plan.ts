@@ -15,7 +15,7 @@ import { inngest } from "../../client";
 /**
  * Makes an inspection plan from a model's PMI for every item that uses the
  * model and has no plan for it yet (spec
- * `.ai/specs/2026-10-27-pmi-inspection-plans.md`). Each dimension and
+ * `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`). Each dimension and
  * geometric tolerance becomes one characteristic; the plan holds the model and
  * no PDF, so the inspection screens show the model.
  *

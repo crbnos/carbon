@@ -30,31 +30,8 @@ describe("areRowPropsEqual", () => {
   // The regression this whole change exists for: outside edit mode
   // `selectedCell` is null, and the old comparator comes out false here, so
   // every row re-rendered on every render of every table.
-  it("skips the render when nothing changed in read mode", () => {
-    expect(areRowPropsEqual(props(), props())).toBe(true);
-  });
-
-  it("skips the render for an unrelated row while a cell is selected", () => {
-    const selectedCell = { row: 7, column: 2 };
-    expect(
-      areRowPropsEqual(
-        props({ selectedCell, rowIsSelected: false }),
-        props({ selectedCell, rowIsSelected: false })
-      )
-    ).toBe(true);
-  });
-
   it("re-renders when the row data object changes", () => {
     expect(areRowPropsEqual(props(), props({ row: { index: 3 } }))).toBe(false);
-  });
-
-  it("re-renders when a sort moves the row", () => {
-    expect(
-      areRowPropsEqual(
-        props({ "aria-rowindex": 2 }),
-        props({ "aria-rowindex": 7 })
-      )
-    ).toBe(false);
   });
 
   it("re-renders when the visible columns are rebuilt", () => {

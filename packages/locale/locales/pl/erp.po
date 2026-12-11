@@ -2154,6 +2154,18 @@ msgstr "Ręczne przypięcie rezerwuje zamówienie grupy planowania dla tego proj
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Materiał to przedmiot fizyczny używany do wykonania części, który może być używany w wielu zleceniach produkcyjnych"
 
+msgid "A material request is created"
+msgstr "Zapotrzebowanie materiałowe zostaje utworzone"
+
+msgid "A material request is deleted"
+msgstr "Zapotrzebowanie materiałowe zostaje usunięte"
+
+msgid "A material request's location changes"
+msgstr "Zmienia się lokalizacja zapotrzebowania materiałowego"
+
+msgid "A material request's status changes"
+msgstr "Zmienia się status zapotrzebowania materiałowego"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Przyrząd pomiarowy (suwmiarka, mikrometr, czop wzorcujący, CMM) śledzony jako rekord i poddawany cyklicznym okresom wzorcowania."
 
@@ -6792,6 +6804,9 @@ msgstr "Nie można wyłączyć jedynej aktywnej przerwy. Dodaj kolejną przerwę
 msgid "Can't download this file"
 msgstr "Nie można pobrać tego pliku."
 
+msgid "Can't post on this date"
+msgstr "Nie można zaksięgować w tym dniu"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Nie można przesłać pliku o nazwie {0}"
@@ -11193,6 +11208,9 @@ msgstr "Dostarczona"
 msgid "Delivered on"
 msgstr "Dostarczono dnia"
 
+msgid "Delivered quantity"
+msgstr "Dostarczona ilość"
+
 msgid "Deliveries"
 msgstr "Dostawy"
 
@@ -11607,6 +11625,9 @@ msgstr "Odrzucono {changed} akcji planowania"
 
 msgid "Dismissed 1 planning action"
 msgstr "Odrzucone 1 działanie planowania"
+
+msgid "Dismissed reason"
+msgstr "Powód odrzucenia"
 
 msgid "Dispatch"
 msgstr "Zlecenie utrzymania ruchu"
@@ -17179,6 +17200,9 @@ msgstr "Zlecenie zablokowane"
 msgid "Job make method"
 msgstr "Metoda produkcji zlecenia"
 
+msgid "Job material"
+msgstr "Materiał zlecenia"
+
 msgid "Job material issues"
 msgstr "Wydania materiałów zleceń"
 
@@ -18984,6 +19008,9 @@ msgstr "Zakupy materiałów"
 
 msgid "Material Quantity"
 msgstr "Ilość materiału"
+
+msgid "Material request"
+msgstr "Zapotrzebowanie materiałowe"
 
 msgid "Material return timing updated"
 msgstr "Termin zwrotu materiału zaktualizowany"
@@ -23249,6 +23276,9 @@ msgstr "Artykuły nadrzędne. (Jeśli klikniesz w jedną z części nadrzędnych
 msgid "Parent Storage Unit"
 msgstr "Nadrzędna jednostka magazynowa"
 
+msgid "Parent tracked entity"
+msgstr "Nadrzędna jednostka śledzona"
+
 msgid "Pareto by Type"
 msgstr "Pareto wg typu"
 
@@ -27149,6 +27179,12 @@ msgstr "Rozwiąż to przed ukończeniem NCR: każdy wiersz musi mieć dyspozycj�
 
 msgid "Resolved"
 msgstr "Rozwiązane"
+
+msgid "Resolved at"
+msgstr "Data rozpatrzenia"
+
+msgid "Resolved by"
+msgstr "Rozpatrzone przez"
 
 msgid "Resolved Price"
 msgstr "Cena rozliczona"
@@ -33998,9 +34034,6 @@ msgstr "Ten PIN nie będzie już więcej wyświetlany."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Ten PIN nie będzie już więcej wyświetlany. Jeśli zostanie utracony, zresetuj go z listy operatorów."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Ten PIN nie będzie już więcej wyświetlany. Będzie ci potrzebny do wyjścia z trybu konsoli na terminalach MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Podgląd jest wstrzymany, ponieważ tekst zmienia wartość."

@@ -2154,6 +2154,18 @@ msgstr "手動ペグは、このプロジェクトの計画グループの発注
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "材料は部品を製造するために使用される物理的品目で、複数の製造指図にわたって使用できます"
 
+msgid "A material request is created"
+msgstr "材料要求が作成される"
+
+msgid "A material request is deleted"
+msgstr "材料要求が削除される"
+
+msgid "A material request's location changes"
+msgstr "材料要求の拠点が変更される"
+
+msgid "A material request's status changes"
+msgstr "材料要求のステータスが変更される"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "キャリパー、マイクロメーター、ピンゲージ、CMM などの測定器で、レコードとして追跡され、定期的な校正スケジュールに従います。"
 
@@ -6792,6 +6804,9 @@ msgstr "唯一の有効な休止を無効にすることはできません。別
 msgid "Can't download this file"
 msgstr "このファイルをダウンロードできません"
 
+msgid "Can't post on this date"
+msgstr "この日付では計上できません"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "名前が {0} のファイルはアップロードできません"
@@ -11193,6 +11208,9 @@ msgstr "配送済"
 msgid "Delivered on"
 msgstr "配送日"
 
+msgid "Delivered quantity"
+msgstr "納品数量"
+
 msgid "Deliveries"
 msgstr "納品"
 
@@ -11607,6 +11625,9 @@ msgstr "計画アクション{changed}件を却下しました"
 
 msgid "Dismissed 1 planning action"
 msgstr "1 計画処理を破棄"
+
+msgid "Dismissed reason"
+msgstr "却下理由"
 
 msgid "Dispatch"
 msgstr "保全指示"
@@ -17179,6 +17200,9 @@ msgstr "ジョブはロック済み"
 msgid "Job make method"
 msgstr "ジョブ製造方法"
 
+msgid "Job material"
+msgstr "指図材料"
+
 msgid "Job material issues"
 msgstr "指図材料出庫"
 
@@ -18984,6 +19008,9 @@ msgstr "材料の購買"
 
 msgid "Material Quantity"
 msgstr "材料数量"
+
+msgid "Material request"
+msgstr "材料要求"
 
 msgid "Material return timing updated"
 msgstr "材料の返却タイミングが更新されました"
@@ -23249,6 +23276,9 @@ msgstr "親アイテム。(下の親部品のいずれかをクリックする�
 msgid "Parent Storage Unit"
 msgstr "親保管ユニット"
 
+msgid "Parent tracked entity"
+msgstr "親の追跡対象"
+
 msgid "Pareto by Type"
 msgstr "タイプ別パレート"
 
@@ -27149,6 +27179,12 @@ msgstr "NCRを完了する前にこれらを解決してください。すべて
 
 msgid "Resolved"
 msgstr "解決済"
+
+msgid "Resolved at"
+msgstr "解決日時"
+
+msgid "Resolved by"
+msgstr "解決者"
 
 msgid "Resolved Price"
 msgstr "解決済み価格"
@@ -33998,9 +34034,6 @@ msgstr "このPINは再度表示されません。"
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "このPINは再度表示されません。紛失した場合は、作業者リストからリセットしてください。"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "このPINは再度表示されません。MES 端末でコンソールモードを終了するときに必要です。"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "テキストが数値を変更しているため、このプレビューは一時停止しています。"

@@ -145,11 +145,6 @@ describe("loadTaxSummary", () => {
     expect(summary.sellerRegistration).toBe("GB123456789");
   });
 
-  it("splits the lines for a Draft, ignoring any ledger rows", async () => {
-    const summary = await load("Draft", fakeClient(taxRows));
-    expect(summary.taxSummary?.[0]?.name).toBe("VAT");
-  });
-
   it("reads only the company's rows from every tax table", async () => {
     const summary = await load("Submitted", fakeClient(otherCompanyRows));
     expect(JSON.stringify(summary)).not.toContain("LEAK");

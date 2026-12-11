@@ -4,9 +4,8 @@
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-04
 > Tracking issue: [crbnos/carbon#1040](https://github.com/crbnos/carbon/issues/1040)
-> Parent: `.ai/specs/2026-07-03-public-company-readiness.md` (finding **GAP-3** — the manufacturing credibility core) · meta spec [#1060](https://github.com/crbnos/carbon/issues/1060)
-> Research: `.ai/research/public-company-compliance.md` (§5 — ASC 330 absorption costing + LCNRV; IAS 2 reversal is book-dependent)
-> Companions: `.ai/specs/2026-07-02-period-closing.md` (close-checklist registration surface) · `.ai/specs/2026-07-04-multi-book.md` (IAS 2 reversal consumer, parallel workstream #1052)
+> Parent: meta spec [#1060](https://github.com/crbnos/carbon/issues/1060)
+> Companions: `.ai/specs/2026-07-02-period-closing.md` (close-checklist registration surface)
 
 ## TLDR
 
@@ -27,7 +26,7 @@ Verified current state (all paths absolute from repo root):
 ## Resolved Questions (answered before writing, 2026-07-04)
 
 - [x] **NRV source for the LCNRV run?** — *(Brad)* **Proposed automatically from recent selling prices less costs to complete/sell** — the run queries posted sales invoice prices per item over a configurable lookback (defined in §3 below), applies a costs-to-complete/sell deduction, and proposes a write-down per line; every line is **editable before posting**.
-- [x] **LCNRV reversal?** — Write-downs post in-period; **US GAAP no-reversal in PRIMARY** (write-down establishes a new cost basis, layers physically written down). **IAS 2 reversal ships later** as an adjustment-book delta generator on top of the multi-book spec (#1052 / `.ai/specs/2026-07-04-multi-book.md`) — GL-only deltas in the IFRS book, PRIMARY layers untouched.
+- [x] **LCNRV reversal?** — Write-downs post in-period; **US GAAP no-reversal in PRIMARY** (write-down establishes a new cost basis, layers physically written down). **IAS 2 reversal ships later** as an adjustment-book delta generator on top of the multi-book spec (#1052) — GL-only deltas in the IFRS book, PRIMARY layers untouched.
 - [x] **PPV vs standard variance?** — Both live. Invoice-vs-receipt PPV (`post-purchase-invoice`) stays exactly as-is; the **receipt-time standard-vs-actual variance is its own journal line**, posted at receipt for Standard-method items.
 - [x] **Close-checklist registration?** — LCNRV run and overhead-variance true-up register `periodCloseTaskDefinition` rows per the period-closing spec's registration rule (its 2026-07-04 changelog names later close tasks as registrants, not retrofitters).
 
@@ -37,7 +36,7 @@ Build order matches dependency order: standard cost feeds revaluation math; reva
 
 ### 1. Standard costing wired end-to-end
 
-**Input path.** Uncomment and wire `standardCost` in `itemCostValidator` (`items.models.ts:512`); add the field to `ItemCostingForm.tsx` (shown only when `costingMethod = 'Standard'`); add a `standardCost` column to the item CSV importer mapping (per `.ai/rules/csv-import-system.md`). Changes are audit-logged via the existing `itemCost` audit coverage.
+**Input path.** Uncomment and wire `standardCost` in `itemCostValidator` (`items.models.ts:512`); add the field to `ItemCostingForm.tsx` (shown only when `costingMethod = 'Standard'`); add a `standardCost` column to the item CSV importer mapping (per `.claude/rules/csv-import-system.md`). Changes are audit-logged via the existing `itemCost` audit coverage.
 
 **Standard-change revaluation guard.** Saving a new `standardCost` for an item with on-hand quantity auto-generates a **Draft inventory revaluation document** (§2) revaluing on-hand layers from old to new standard — the user posts or discards it. This is the BC "revalue on standard change" behavior and prevents the classic drift where the GL carries old-standard inventory forever.
 
@@ -105,7 +104,7 @@ Lines are proposed only where `NRV < carrying unit cost` (item level — the ASC
 ### 4. Quantity-adjustment GL posting
 
 > **Superseded/expanded 2026-07-14** by
-> `.ai/specs/2026-07-14-inventory-adjustment-gl-posting.md`: posting is unified
+> `.ai/specs/implemented/2026-07-14-inventory-adjustment-gl-posting.md`: posting is unified
 > into a `post-inventory-adjustment` edge function (Kysely transaction) used by
 > ERP + MES + `post-inventory-count` — not a service-level leg as sketched
 > below. Accounts and valuation rules below still hold.
@@ -152,7 +151,7 @@ Two `periodCloseTaskDefinition` registrations (per the period-closing spec's reg
 | 6 | LCNRV run (proposal query, wizard, posting via PR 3 machinery) + close-checklist registrations + rollforward report | PR 3, 5 |
 | 7 | Landed cost documents + `post-landed-cost` + purchase-invoice `Landed Cost` line type + 2126 account/column | PR 1 |
 
-Each PR is independently shippable and verification-gated (`.ai/skills/check-and-commit/SKILL.md`); posting-function changes ship as coordinated PRs per the FX-spec precedent.
+Each PR is independently shippable and verification-gated; posting-function changes ship as coordinated PRs per the FX-spec precedent.
 
 ## Design Decisions
 
@@ -363,7 +362,7 @@ Run `pnpm run generate:types` after migrations, before typechecking.
 > HARD STOP: Do not proceed with implementation until these are answered.
 
 - [x] NRV source — **auto-proposed from recent selling prices less costs to complete/sell, editable per line** (Brad, 2026-07-04; query defined in §3).
-- [x] LCNRV reversal — **US GAAP no-reversal in PRIMARY; IAS 2 reversal later via multi-book adjustment generator** (`.ai/specs/2026-07-04-multi-book.md`).
+- [x] LCNRV reversal — **US GAAP no-reversal in PRIMARY; IAS 2 reversal later via multi-book adjustment generator**.
 - [x] PPV vs standard variance — **both; invoice-vs-receipt PPV unchanged; receipt-time standard variance is its own line**.
 - [x] Revaluation contra account — **dedicated 5320** (decision 8; `inventoryAdjustmentVarianceAccount` reserved for quantity effects).
 - [x] Periodic pieces on the close checklist — **yes, both registered** per the period-closing registration rule.
@@ -373,8 +372,8 @@ No new blocking questions surfaced while writing; judgment calls (direct write-d
 ## Changelog
 
 - 2026-07-14: §4 (quantity-adjustment GL) superseded/expanded by
-  `.ai/specs/2026-07-14-inventory-adjustment-gl-posting.md` — unified
+  `.ai/specs/implemented/2026-07-14-inventory-adjustment-gl-posting.md` — unified
   `post-inventory-adjustment` edge function (Brad's decision), count/Rectify
   posting, and a tie-out Reconcile action (draft adjusting journal); accounts
   (5310) and valuation rules unchanged.
-- 2026-07-04: Created — readiness finding GAP-3, tracking issue crbnos/carbon#1040. Grounded in code exploration (`itemCost`/cost layers/`calculate-cogs`, `post-receipt`/`post-purchase-invoice`/`post-production-event`/`close-job` posting paths, `20260315000000` chart reset) and `.ai/research/public-company-compliance.md` (ASC 330 / IAS 2). NRV auto-proposal + per-book reversal split resolved by Brad pre-writing.
+- 2026-07-04: Created — readiness finding GAP-3, tracking issue crbnos/carbon#1040. Grounded in code exploration (`itemCost`/cost layers/`calculate-cogs`, `post-receipt`/`post-purchase-invoice`/`post-production-event`/`close-job` posting paths, `20260315000000` chart reset) and research on ASC 330 / IAS 2. NRV auto-proposal + per-book reversal split resolved by Brad pre-writing.

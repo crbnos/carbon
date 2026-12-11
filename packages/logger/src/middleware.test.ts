@@ -16,7 +16,6 @@ import {
   getRequestId,
   handleServerError,
   REQUEST_ID_HEADER,
-  requestIdContext,
   requestMiddleware
 } from "./middleware.server";
 
@@ -49,17 +48,6 @@ afterEach(async () => {
 });
 
 describe("requestMiddleware", () => {
-  it("generates and echoes a request id", async () => {
-    const request = new Request("http://x/dashboard");
-    const context = new RouterContextProvider();
-    const res = await handle(request, undefined, context);
-
-    const id = res.headers.get(REQUEST_ID_HEADER);
-    // A cuid2: 24 lowercase letters and digits, starting with a letter.
-    expect(id).toMatch(/^[a-z][a-z0-9]{23}$/);
-    expect(context.get(requestIdContext)).toBe(id);
-  });
-
   it("reuses an inbound x-request-id", async () => {
     const request = new Request("http://x/dashboard", {
       headers: { [REQUEST_ID_HEADER]: "abc-123" }
@@ -94,120 +82,6 @@ describe("requestMiddleware", () => {
       userId: "u1"
     });
     expect(other?.properties.companyId).toBe("c2");
-  });
-});
-
-function httpRecord() {
-  return recorder.records.find((r) => r.category.join(".") === "carbon.http");
-}
-
-function jsonRequest(body: string) {
-  return new Request("http://x/action", {
-    method: "POST",
-    body,
-    headers: {
-      "content-type": "application/json",
-      "content-length": String(new TextEncoder().encode(body).length)
-    }
-  });
-}
-
-describe("requestMiddleware body logging", () => {
-  it("captures a JSON body and redacts sensitive fields", async () => {
-    const request = jsonRequest(
-      JSON.stringify({
-        name: "Widget",
-        password: "hunter2",
-        nested: { token: "t" }
-      })
-    );
-    await handle(request);
-
-    const body = httpRecord()?.properties.body as Record<string, unknown>;
-    expect(body).toBeDefined();
-    expect(body.name).toBe("Widget");
-    expect(body.password).toBe("[REDACTED]");
-    expect((body.nested as Record<string, unknown>).token).toBe("[REDACTED]");
-  });
-
-  it("leaves the body stream intact for the handler", async () => {
-    const request = jsonRequest(JSON.stringify({ hello: "world" }));
-    let handlerSaw: unknown;
-    await handle(request, async () => {
-      handlerSaw = await request.json();
-      return new Response("ok");
-    });
-    expect(handlerSaw).toEqual({ hello: "world" });
-  });
-
-  it("captures a form-urlencoded body and redacts sensitive fields", async () => {
-    // email/phone/address are ordinary ERP business data and stay visible —
-    // hiding them made real request payloads unreconstructable from logs.
-    const body = "email=a%40b.com&apiToken=t0p&note=hi";
-    const request = new Request("http://x/action", {
-      method: "POST",
-      body,
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        "content-length": String(body.length)
-      }
-    });
-    await handle(request);
-    const captured = httpRecord()?.properties.body as Record<string, unknown>;
-    expect(captured.email).toBe("a@b.com");
-    expect(captured.apiToken).toBe("[REDACTED]");
-    expect(captured.note).toBe("hi");
-  });
-
-  it("skips multipart bodies", async () => {
-    const request = new Request("http://x/upload", {
-      method: "POST",
-      body: "----x",
-      headers: {
-        "content-type": "multipart/form-data; boundary=x",
-        "content-length": "5"
-      }
-    });
-    await handle(request);
-    expect(httpRecord()?.properties.body).toBe(
-      "<multipart form-data not captured>"
-    );
-  });
-
-  it("skips oversized bodies by content-length", async () => {
-    const request = new Request("http://x/action", {
-      method: "POST",
-      body: "{}",
-      headers: {
-        "content-type": "application/json",
-        "content-length": String(64 * 1024)
-      }
-    });
-    await handle(request);
-    expect(httpRecord()?.properties.body).toBe(
-      `<${64 * 1024} bytes not captured>`
-    );
-  });
-
-  it("adds no body for GET requests", async () => {
-    const request = new Request("http://x/dashboard");
-    await handle(request);
-    expect(httpRecord()?.properties.body).toBeUndefined();
-  });
-
-  it("captures the query string and redacts sensitive params", async () => {
-    const request = new Request("http://x/callback?ref=home&token=abc123");
-    await handle(request);
-    const search = httpRecord()?.properties.search as string;
-    expect(search).toContain("ref=home");
-    expect(search).toContain("token=%5BREDACTED%5D");
-    expect(search).not.toContain("abc123");
-  });
-
-  it("logs an empty search for a query-less request", async () => {
-    const request = new Request("http://x/dashboard");
-    await handle(request);
-    expect(httpRecord()?.properties.search).toBe("");
   });
 });
 

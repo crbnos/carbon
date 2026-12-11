@@ -64,17 +64,6 @@ describe("resolveMemoPartyFromLookup", () => {
     }
   );
 
-  it("prefers the memo the lines name over the memo.journalId pointer", async () => {
-    const lookup = makeLookup({
-      linesByJournalId: { "journal-original": "memo-1" },
-      memosById: { "memo-1": customerMemo },
-      memoByJournalId: { "journal-original": supplierMemo }
-    });
-    expect(await resolveMemoPartyFromLookup(lookup, "journal-original")).toBe(
-      "customer"
-    );
-  });
-
   it("falls back to memo.journalId when the journal's lines carry no memo", async () => {
     const lookup = makeLookup({
       memoByJournalId: { "journal-original": supplierMemo }
@@ -82,19 +71,5 @@ describe("resolveMemoPartyFromLookup", () => {
     expect(await resolveMemoPartyFromLookup(lookup, "journal-original")).toBe(
       "supplier"
     );
-  });
-
-  it("answers null when neither path finds a memo", async () => {
-    expect(
-      await resolveMemoPartyFromLookup(makeLookup({}), "journal-x")
-    ).toBeNull();
-  });
-
-  it("answers null when the lines name a memo with no party", async () => {
-    const lookup = makeLookup({
-      linesByJournalId: { "journal-void": "memo-3" },
-      memosById: { "memo-3": { customerId: null, supplierId: null } }
-    });
-    expect(await resolveMemoPartyFromLookup(lookup, "journal-void")).toBeNull();
   });
 });

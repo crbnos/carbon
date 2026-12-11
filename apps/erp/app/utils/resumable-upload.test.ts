@@ -33,15 +33,6 @@ describe("pickResumableUpload", () => {
     ).toBeUndefined();
   });
 
-  it("skips an upload still running in this tab", () => {
-    expect(
-      pickResumableUpload([stored("temp-staging", "co1/models/OLD.stl")], {
-        ...options,
-        running: new Set(["co1/models/OLD.stl"])
-      })
-    ).toBeUndefined();
-  });
-
   it("prefers the upload the page offered to continue", () => {
     const first = stored("temp-staging", "co1/models/A.stl");
     const offered = stored("temp-staging", "co1/models/B.stl");

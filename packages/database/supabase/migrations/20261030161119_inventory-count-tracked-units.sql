@@ -1,4 +1,4 @@
--- Inventory count for tracked units (.ai/specs/2026-10-30-inventory-count-tracked-units.md).
+-- Inventory count for tracked units (.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md).
 --
 -- "foundDuringCount": the line was added while counting (a scan, Add unit or
 -- an import), not by the snapshot. Its unit is Unexpected in that bin.

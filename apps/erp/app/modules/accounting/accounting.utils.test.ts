@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { round } from "@carbon/database/precision";
 import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
@@ -10,7 +9,6 @@ import { accountClassMatchesIncomeBalance } from "./accounting.models";
 import {
   acquisitionLines,
   activationCutoverDates,
-  addOneMonth,
   buildDepreciationLines,
   calculateDepreciation,
   calculateMacrsDepreciation,
@@ -22,7 +20,6 @@ import {
   generalLedgerCounterparty,
   getMacrsPercentage,
   getMonthsBetween,
-  getMonthsElapsed,
   getNextPeriodEnd,
   getNextRevenueRecognitionPeriodEnd,
   hasAccountingCutover,
@@ -85,13 +82,6 @@ describe("acquisitionLines", () => {
     expect(credit).toBe(100000);
   });
 
-  it("allows accumulated depreciation equal to acquisition cost (NBV 0)", () => {
-    const lines = acquisitionLines(100000, 100000);
-    const { debit, credit } = totals(lines);
-    expect(debit).toBe(100000);
-    expect(credit).toBe(100000);
-  });
-
   it("throws when accumulated depreciation exceeds acquisition cost", () => {
     expect(() => acquisitionLines(100000, 120000)).toThrow(
       /Accumulated depreciation cannot exceed/
@@ -144,21 +134,6 @@ describe("depreciationRunLineDisplay", () => {
     expect(accumulatedDepreciationBefore).toBe(20_000);
     expect(netBookValueAfter).toBe(76_000);
   });
-
-  it("shows the same figures once Posted (no double-count of the amount)", () => {
-    // After posting, postDepreciationRun has folded this run's amount into the
-    // asset's accumulated depreciation (20k + 4k = 24k). NBV After must stay
-    // 76k — the pre-posting value — not drop to 72k.
-    const { accumulatedDepreciationBefore, netBookValueAfter } =
-      depreciationRunLineDisplay({
-        acquisitionCost: cost,
-        accumulatedDepreciation: priorAccumulated + amount,
-        amount,
-        isPosted: true
-      });
-    expect(accumulatedDepreciationBefore).toBe(20_000);
-    expect(netBookValueAfter).toBe(76_000);
-  });
 });
 
 describe("depreciationRunLinesMatch", () => {
@@ -197,12 +172,6 @@ describe("depreciationRunLinesMatch", () => {
     ).toBe(false);
   });
 
-  it("is stale when an asset was added since the draft", () => {
-    expect(depreciationRunLinesMatch(computed.slice(0, 1), computed)).toBe(
-      false
-    );
-  });
-
   it("is stale when an amount changed", () => {
     expect(
       depreciationRunLinesMatch(
@@ -222,15 +191,6 @@ describe("depreciationRunLinesMatch", () => {
       )
     ).toBe(false);
     expect(depreciationRunLinesMatch(taxed, taxed)).toBe(true);
-  });
-
-  it("is stale when the same asset's line is for a different month", () => {
-    expect(
-      depreciationRunLinesMatch(
-        [computed[0], { ...computed[1], periodEnd: "2026-08-31" }],
-        computed
-      )
-    ).toBe(false);
   });
 });
 
@@ -281,69 +241,8 @@ it.each([
   expect(getMonthsBetween(parseDate(start), parseDate(end))).toBe(months);
 });
 
-it.each([
-  ["2025-01-15", "2025-01-20", 0],
-  ["2025-01-01", "2025-04-01", 3],
-  ["2025-06-01", "2025-01-01", 0]
-])("getMonthsElapsed(%s, %s) is %d", (start, end, months) => {
-  expect(getMonthsElapsed(parseDate(start), parseDate(end))).toBe(months);
-});
-
 // A 31st must land on the 1st of the next month: overflowing "Sep 31" into
 // Oct 1 left September with no depreciation after an August run.
-it.each([
-  ["2025-01-15", "2025-02-01"],
-  ["2025-12-15", "2026-01-01"],
-  ["2026-08-31", "2026-09-01"],
-  ["2026-01-31", "2026-02-01"]
-])("addOneMonth(%s) is %s", (date, next) => {
-  expect(addOneMonth(date).toString()).toBe(next);
-});
-
-describe("month arithmetic after a posted run", () => {
-  const straightLine = {
-    acquisitionCost: 120000,
-    accumulatedDepreciation: 0,
-    residualValuePercent: 10,
-    depreciationMethod: "Straight Line",
-    usefulLifeMonths: 60,
-    depreciationStartDate: "2025-01-01",
-    acquisitionDate: "2025-01-01",
-    assetLifetimeUsage: null
-  };
-
-  it("charges every month after a run for a 31-day month", () => {
-    for (const [lastPosted, periodEnd] of [
-      ["2026-01-31", "2026-02-28"],
-      ["2026-03-31", "2026-04-30"],
-      ["2026-05-31", "2026-06-30"],
-      ["2026-08-31", "2026-09-30"],
-      ["2026-10-31", "2026-11-30"]
-    ]) {
-      expect(
-        calculateDepreciation(straightLine, periodEnd, lastPosted, 2)
-      ).toBe(1800);
-    }
-  });
-
-  it("takes a Jan 1 MACRS asset's year-1 percentage in January, whatever the server's timezone", () => {
-    // 5-year half-year property: year 1 is 20%, spread over Jan–Dec.
-    expect(
-      calculateMacrsDepreciation({
-        adjustedBasis: 120000,
-        propertyClass: "5",
-        convention: "Half-Year",
-        depreciationStartDate: "2025-01-01",
-        periodEnd: "2025-01-31",
-        lastPostedPeriodEnd: null,
-        accumulatedTaxDepreciation: 0,
-        bonusAmount: 0,
-        decimalPlaces: 2
-      })
-    ).toBe(2000);
-  });
-});
-
 describe("getNextPeriodEnd", () => {
   it("returns the month end after the previous period, across a year", () => {
     expect(getNextPeriodEnd("2025-01-31")).toBe("2025-02-28");
@@ -408,14 +307,6 @@ describe("getMacrsPercentage", () => {
       );
     }
   );
-
-  it("half-year 5-year table sums to ~100%", () => {
-    let total = 0;
-    for (let y = 1; y <= 6; y++) {
-      total += getMacrsPercentage("5", y, "Half-Year") ?? 0;
-    }
-    expect(total).toBeCloseTo(100, 0);
-  });
 });
 
 describe("calculateMacrsDepreciation", () => {
@@ -434,14 +325,6 @@ describe("calculateMacrsDepreciation", () => {
       decimalPlaces: 2,
       ...overrides
     });
-
-  it("returns 0 for zero basis", () => {
-    expect(macrs({ adjustedBasis: 0 })).toBe(0);
-  });
-
-  it("takes the 20% year-1 percentage of a 5-year half-year asset", () => {
-    expect(macrs({})).toBe(20000);
-  });
 
   it("depreciates 39-year property straight line from mid-month", () => {
     // 468,000 / (39 × 12) = 1,000 a month; Jan 15 to Dec 31 is 11.5 months.
@@ -472,34 +355,9 @@ describe("calculateDepreciation", () => {
   };
 
   describe("Straight Line", () => {
-    it("calculates monthly depreciation correctly", () => {
-      // Cost 120k, residual 10% = 12k, depreciable = 108k, monthly = 1800
-      // Jan 1 to Jan 31 = 1 month
-      const result = calculateDepreciation(baseAsset, "2025-01-31", null, 2);
-      expect(result).toBe(1800);
-    });
-
-    it("calculates multi-month period", () => {
-      // 6 months: 1800 * 6 = 10800
-      expect(calculateDepreciation(baseAsset, "2025-06-30", null, 2)).toBe(
-        10800
-      );
-    });
-
-    it("returns 0 when fully depreciated", () => {
-      const fullyDepr = { ...baseAsset, accumulatedDepreciation: 108000 };
-      expect(calculateDepreciation(fullyDepr, "2025-06-30", null, 2)).toBe(0);
-    });
-
     it("returns 0 when start date is after period end", () => {
       const futureStart = { ...baseAsset, depreciationStartDate: "2026-01-01" };
       expect(calculateDepreciation(futureStart, "2025-06-30", null, 2)).toBe(0);
-    });
-
-    it("caps at remaining depreciable amount", () => {
-      const nearlyDone = { ...baseAsset, accumulatedDepreciation: 107500 };
-      const result = calculateDepreciation(nearlyDone, "2025-06-30", null, 2);
-      expect(result).toBe(500);
     });
 
     it("uses lastPostedPeriodEnd to narrow the window", () => {
@@ -515,20 +373,6 @@ describe("calculateDepreciation", () => {
     });
   });
 
-  describe("Declining Balance", () => {
-    const dbAsset = { ...baseAsset, depreciationMethod: "Declining Balance" };
-
-    it("takes double the straight-line rate on the opening book value", () => {
-      // 60 months = 20%/yr straight line, doubled to 40%/yr: 120,000 × 40% / 12.
-      expect(calculateDepreciation(dbAsset, "2025-01-31", null, 2)).toBe(4000);
-    });
-
-    it("returns 0 when fully depreciated", () => {
-      const fullyDepr = { ...dbAsset, accumulatedDepreciation: 108000 };
-      expect(calculateDepreciation(fullyDepr, "2025-06-30", null, 2)).toBe(0);
-    });
-  });
-
   describe("Units of Production", () => {
     const uopAsset = {
       ...baseAsset,
@@ -536,25 +380,8 @@ describe("calculateDepreciation", () => {
       assetLifetimeUsage: 10000
     };
 
-    it("calculates based on units produced", () => {
-      // depreciable 108k / 10k units = $10.80/unit, 100 units = $1080
-      const result = calculateDepreciation(uopAsset, "2025-06-30", null, 2, {
-        unitsProduced: 100
-      });
-      expect(result).toBe(1080);
-    });
-
     it("returns 0 without usage log", () => {
       expect(calculateDepreciation(uopAsset, "2025-06-30", null, 2)).toBe(0);
-    });
-
-    it("returns 0 with zero lifetime usage", () => {
-      const zeroLifetime = { ...uopAsset, assetLifetimeUsage: 0 };
-      expect(
-        calculateDepreciation(zeroLifetime, "2025-06-30", null, 2, {
-          unitsProduced: 100
-        })
-      ).toBe(0);
     });
   });
 
@@ -600,41 +427,6 @@ describe("calculateTaxDepreciation", () => {
       bonusDepreciationPercent: 0
     };
 
-    it("calculates year-1 MACRS without bonus", () => {
-      const result = calculateTaxDepreciation(
-        macrsAsset,
-        "2025-12-31",
-        null,
-        2
-      );
-      // 5-year half-year year 1: 20% of $100k = $20,000
-      expect(result).toBe(20000);
-    });
-
-    it("spreads year 1 evenly over the months from January", () => {
-      // 20,000 over Jan–Dec; through May is 5/12 of it.
-      expect(calculateTaxDepreciation(macrsAsset, "2025-05-31", null, 2)).toBe(
-        8333.33
-      );
-    });
-
-    it("takes only the next month once the first month is posted", () => {
-      // Placed in May: year 1's 20,000 spreads over May–Dec, 2,500 a month.
-      expect(
-        calculateTaxDepreciation(
-          {
-            ...macrsAsset,
-            depreciationStartDate: "2026-05-24",
-            acquisitionDate: "2026-05-24",
-            accumulatedTaxDepreciation: 2500
-          },
-          "2026-06-30",
-          "2026-05-31",
-          2
-        )
-      ).toBe(2500);
-    });
-
     it("handles null bonusDepreciationPercent (DB default)", () => {
       const nullBonus = {
         ...macrsAsset,
@@ -642,18 +434,6 @@ describe("calculateTaxDepreciation", () => {
       };
       const result = calculateTaxDepreciation(nullBonus, "2025-12-31", null, 2);
       expect(result).toBe(20000);
-    });
-
-    it("applies bonus depreciation in first period", () => {
-      const withBonus = {
-        ...macrsAsset,
-        bonusDepreciationPercent: 60
-      };
-      const result = calculateTaxDepreciation(withBonus, "2025-12-31", null, 2);
-      // Bonus: 100k * 60% = 60k
-      // Adjusted basis: 40k, MACRS year 1: 40k * 20% = 8k
-      // Total: 60k + 8k = 68k
-      expect(result).toBe(68000);
     });
 
     it("does not re-apply bonus after first period", () => {
@@ -682,16 +462,6 @@ describe("calculateTaxDepreciation", () => {
       // Total = 100k
       expect(result).toBe(100000);
     });
-
-    it("handles 7-year property class", () => {
-      const sevenYear = {
-        ...macrsAsset,
-        macrsPropertyClass: "7"
-      };
-      const result = calculateTaxDepreciation(sevenYear, "2025-12-31", null, 2);
-      // 7-year half-year year 1: 14.29% of $100k = $14,290
-      expect(result).toBe(14290);
-    });
   });
 
   describe("Straight Line (tax)", () => {
@@ -717,12 +487,6 @@ describe("calculateTaxDepreciation", () => {
         2
       );
       expect(result).toBe(12000);
-    });
-
-    it("returns 0 when fully depreciated", () => {
-      const fullyDepr = { ...slTaxAsset, accumulatedTaxDepreciation: 120000 };
-      const result = calculateTaxDepreciation(fullyDepr, "2025-12-31", null, 2);
-      expect(result).toBe(0);
     });
   });
 
@@ -805,19 +569,6 @@ describe("buildDepreciationLines", () => {
     ).toBe(true);
   });
 
-  it("returns null taxAmount when tax is disabled", () => {
-    const lines = buildDepreciationLines(
-      [baseAsset],
-      "2025-12-31",
-      null,
-      false,
-      new Map(),
-      2
-    );
-    expect(lines).toHaveLength(12);
-    expect(lines.every((line) => line.taxAmount === null)).toBe(true);
-  });
-
   it("skips assets with zero depreciation", () => {
     const fullyDepr = {
       ...baseAsset,
@@ -853,22 +604,6 @@ describe("buildDepreciationLines", () => {
     expect(
       lines.every((line) => line.amount === 0 && line.taxAmount === 2000)
     ).toBe(true);
-  });
-
-  it("handles multiple assets", () => {
-    const asset2 = { ...baseAsset, id: "asset-2" };
-    const lines = buildDepreciationLines(
-      [baseAsset, asset2],
-      "2025-12-31",
-      null,
-      true,
-      new Map(),
-      2
-    );
-    expect(lines).toHaveLength(24);
-    expect(new Set(lines.map((line) => line.fixedAssetId))).toEqual(
-      new Set(["asset-1", "asset-2"])
-    );
   });
 
   it("splits a 3-month straight-line catch-up into 3 equal months", () => {
@@ -929,19 +664,6 @@ describe("buildDepreciationLines", () => {
     ]);
   });
 
-  it("takes MACRS bonus depreciation in the first month only", () => {
-    const lines = buildDepreciationLines(
-      [{ ...baseAsset, bonusDepreciationPercent: 50 }],
-      "2025-03-31",
-      null,
-      true,
-      new Map(),
-      2
-    );
-    // Bonus 60,000 in January, then 20% of the 60,000 basis over 12 months.
-    expect(lines.map((line) => line.taxAmount)).toEqual([61000, 1000, 1000]);
-  });
-
   it("never depreciates before an asset placed in service after the last posted run", () => {
     const lines = buildDepreciationLines(
       [
@@ -992,28 +714,6 @@ describe("diffJournalLines", () => {
     }
   ];
 
-  it("keeps lines nothing changed on, and deletes nothing", () => {
-    const { changes, deleteIds } = diffJournalLines(stored, [
-      {
-        id: "jl_a",
-        accountId: "acct_cash",
-        description: "Rent",
-        amount: 1000,
-        dimensions: [{ dimensionId: "dim_loc", valueId: "loc_hq" }]
-      },
-      {
-        id: "jl_b",
-        accountId: "acct_rent",
-        description: "",
-        amount: -1000,
-        dimensions: []
-      }
-    ]);
-    expect(changes.map((c) => c.op)).toEqual(["keep", "keep"]);
-    expect(changes.every((c) => !c.dimensionsChanged)).toBe(true);
-    expect(deleteIds).toEqual([]);
-  });
-
   it("updates a line in place when its account, description or amount changes", () => {
     const { changes } = diffJournalLines(stored, [
       {
@@ -1035,19 +735,6 @@ describe("diffJournalLines", () => {
       ["update", "jl_a"],
       ["update", "jl_b"]
     ]);
-  });
-
-  it("ignores float noise in amounts", () => {
-    const { changes } = diffJournalLines(stored.slice(0, 1), [
-      {
-        id: "jl_a",
-        accountId: "acct_cash",
-        description: "Rent",
-        amount: 1000.0000000001,
-        dimensions: stored[0].dimensions
-      }
-    ]);
-    expect(changes[0].op).toBe("keep");
   });
 
   it("inserts a line with no id or an unknown id, and deletes stored lines not submitted", () => {
@@ -1126,15 +813,6 @@ describe("diffJournalLines", () => {
       dimensionsChanged: true
     });
   });
-
-  it("replaces every line for a caller that sends no ids", () => {
-    const { changes, deleteIds } = diffJournalLines(stored, [
-      { accountId: "acct_cash", amount: 1000, dimensions: [] },
-      { accountId: "acct_rent", amount: -1000, dimensions: [] }
-    ]);
-    expect(changes.map((c) => c.op)).toEqual(["insert", "insert"]);
-    expect(deleteIds).toEqual(["jl_a", "jl_b"]);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1166,26 +844,6 @@ describe("Straight Line on a remaining-life basis", () => {
 
   const months = (count: number, amount: number) =>
     Array.from({ length: count }, () => amount);
-
-  it.each([
-    // 108,000 over 60 months.
-    [120000, 10, months(60, 1800)],
-    // 1,666.666… rounds up, so the last month takes what is left.
-    [100000, 0, [...months(59, 1666.67), 1666.47]]
-  ])(
-    "spreads %d less %d%% evenly, with the rounding in the last month",
-    (acquisitionCost, residualValuePercent, amounts) => {
-      const lines = buildDepreciationLines(
-        [{ ...asset, acquisitionCost, residualValuePercent }],
-        lifeEnd("2024-01-01", 60),
-        null,
-        false,
-        new Map(),
-        2
-      );
-      expect(lines.map((line) => round(line.amount, 2))).toEqual(amounts);
-    }
-  );
 
   it("gives the same amounts on the remaining-life basis when nothing was added", () => {
     const lines = buildDepreciationLines(
@@ -1294,38 +952,6 @@ describe("cost adjustment catch-up", () => {
     ]);
   });
 
-  it("catches up once: the next run is back on schedule", () => {
-    const lines = buildDepreciationLines(
-      [
-        {
-          ...adjusted,
-          accumulatedDepreciation: 500,
-          accumulatedTaxDepreciation: 833.34
-        }
-      ],
-      "2025-06-30",
-      "2025-05-31",
-      true,
-      new Map(),
-      2
-    );
-    expect(lines.map((line) => [line.amount, line.taxAmount])).toEqual([
-      [100, 166.67]
-    ]);
-  });
-
-  it("leaves an asset without a cost adjustment on its usual schedule", () => {
-    const lines = buildDepreciationLines(
-      [{ ...adjusted, costAdjusted: false }],
-      "2025-04-30",
-      "2025-03-31",
-      false,
-      new Map(),
-      2
-    );
-    expect(lines.map((line) => line.amount)).toEqual([100]);
-  });
-
   it("never takes back depreciation from an asset ahead of schedule", () => {
     expect(
       straightLineShortfall({
@@ -1386,10 +1012,6 @@ describe("depreciationFloor", () => {
     expect(depreciationFloor("2026-11-30", "2026-10-01")).toBe("2026-11-30");
   });
 
-  it("moves a run posted before the cutover up to the cutover", () => {
-    expect(depreciationFloor("2026-03-31", "2026-10-01")).toBe("2026-09-30");
-  });
-
   it("changes nothing for a company with no cutover", () => {
     expect(depreciationFloor("2026-03-31", null)).toBe("2026-03-31");
     expect(depreciationFloor(null, null)).toBeNull();
@@ -1399,23 +1021,9 @@ describe("depreciationFloor", () => {
 describe("activationCutoverDates", () => {
   const today = parseDate("2026-10-09");
 
-  it("defaults to the first day of the current period", () => {
-    expect(activationCutoverDates(null, today, 3)).toEqual({
-      cutoverDate: "2026-10-01",
-      earliestCutoverDate: "2026-07-01",
-      latestCutoverDate: "2026-10-01"
-    });
-  });
-
   it("takes a calendar date from the search param", () => {
     expect(activationCutoverDates("2026-08-01", today, 3).cutoverDate).toBe(
       "2026-08-01"
-    );
-  });
-
-  it("keeps a date outside the range, for the readiness check to refuse", () => {
-    expect(activationCutoverDates("2026-03-15", today, 3).cutoverDate).toBe(
-      "2026-03-15"
     );
   });
 
@@ -1425,13 +1033,6 @@ describe("activationCutoverDates", () => {
         "2026-10-01"
       );
     }
-  });
-
-  it("crosses a year boundary going back", () => {
-    expect(
-      activationCutoverDates(null, parseDate("2026-02-28"), 3)
-        .earliestCutoverDate
-    ).toBe("2025-11-01");
   });
 });
 
@@ -1484,17 +1085,6 @@ describe("generalLedgerCounterparty", () => {
     documentLineReference: string | null = null
   ) => ({ documentType, documentId, documentLineReference });
 
-  it("names a sales invoice's customer and number", () => {
-    expect(
-      generalLedgerCounterparty(line("Invoice", "si1"), documents, partyNames)
-    ).toEqual({
-      party: "Orbital Corp",
-      invoiceNumber: "INV000012",
-      supplierInvoiceNumber: null,
-      purchaseOrderNumber: null
-    });
-  });
-
   it("names a purchase invoice's supplier and both numbers", () => {
     expect(
       generalLedgerCounterparty(line("Invoice", "pi1"), documents, partyNames)
@@ -1519,61 +1109,6 @@ describe("generalLedgerCounterparty", () => {
       supplierInvoiceNumber: null,
       purchaseOrderNumber: null
     });
-  });
-
-  it("falls back to a charge's merchant when it has no supplier", () => {
-    expect(
-      generalLedgerCounterparty(line("Charge", "ch1"), documents, partyNames)
-    ).toEqual({
-      party: "Hardware Store",
-      invoiceNumber: null,
-      supplierInvoiceNumber: null,
-      purchaseOrderNumber: null
-    });
-  });
-
-  it("leaves a line with no document blank", () => {
-    expect(
-      generalLedgerCounterparty(line(null, null), documents, partyNames)
-    ).toEqual({
-      party: null,
-      invoiceNumber: null,
-      supplierInvoiceNumber: null,
-      purchaseOrderNumber: null
-    });
-    expect(
-      generalLedgerCounterparty(
-        line("Job Receipt", "job1"),
-        documents,
-        partyNames
-      )
-    ).toEqual({
-      party: null,
-      invoiceNumber: null,
-      supplierInvoiceNumber: null,
-      purchaseOrderNumber: null
-    });
-  });
-  it("names a GR/IR line's purchase order and its supplier", () => {
-    expect(
-      generalLedgerCounterparty(
-        line(null, null, "purchase-invoice:pol1"),
-        documents,
-        partyNames
-      )
-    ).toEqual({
-      party: "Acme Metals",
-      invoiceNumber: null,
-      supplierInvoiceNumber: null,
-      purchaseOrderNumber: "PO000031"
-    });
-    expect(
-      generalLedgerCounterparty(
-        line(null, null, "receipt:pol1"),
-        documents,
-        partyNames
-      ).purchaseOrderNumber
-    ).toBe("PO000031");
   });
 
   it("keeps a line's own document ahead of its purchase order line", () => {

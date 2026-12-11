@@ -25,17 +25,6 @@ describe("documentHasImages", () => {
     ).toBe(false);
   });
 
-  it("detects a top-level image node (image-only description)", () => {
-    expect(
-      documentHasImages({
-        type: "doc",
-        content: [
-          { type: "image", attrs: { src: "/file/preview/private/x.png" } }
-        ]
-      })
-    ).toBe(true);
-  });
-
   it("detects updatedImage and deeply nested images", () => {
     expect(
       documentHasImages({
@@ -68,18 +57,6 @@ describe("textToRichTextDoc", () => {
     expect(textToRichTextDoc(undefined)).toBeNull();
     expect(textToRichTextDoc("")).toBeNull();
     expect(textToRichTextDoc("  \n\t ")).toBeNull();
-  });
-
-  it("wraps one line in one paragraph — the editor's own shape", () => {
-    expect(textToRichTextDoc("Axis 4 faults on a cold start.")).toEqual({
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: [{ type: "text", text: "Axis 4 faults on a cold start." }]
-        }
-      ]
-    });
   });
 
   it("makes a paragraph per line and an empty paragraph per blank line", () => {

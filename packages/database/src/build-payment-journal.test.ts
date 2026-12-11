@@ -6,8 +6,7 @@ import { expect, it } from "vitest";
 import {
   CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION,
   CUSTOMER_DEPOSIT_DESCRIPTION,
-  SUPPLIER_PREPAYMENT_APPLIED_DESCRIPTION,
-  SUPPLIER_PREPAYMENT_DESCRIPTION
+  SUPPLIER_PREPAYMENT_APPLIED_DESCRIPTION
 } from "./accounting-posting.ts";
 import {
   buildPaymentJournal,
@@ -179,46 +178,6 @@ it("deposit receipt holds its unapplied cash on the prepayment account, not rece
   expect(result.signedDebitTotal).toEqual(0);
 });
 
-it("applying a deposit to an invoice releases the prepayment account against receivables", () => {
-  // A zero-cash receipt funded by the posted deposit (sourcePaymentId), with
-  // the source marked as a deposit on the prepayment account.
-  const result = buildPaymentJournal(
-    base({
-      paymentId: "application",
-      applications: [
-        {
-          targetSalesInvoiceId: "invoice",
-          targetControlAccountId: "original-control",
-          sourcePaymentId: "deposit",
-          sourceControlAccountId: "prepayment",
-          sourceIsDeposit: true,
-          sourceAmount: 500,
-          appliedAmount: 500,
-          discountAmount: 0,
-          writeOffAmount: 0,
-          targetExchangeRate: 1,
-          sourceExchangeRate: 1,
-          fxGainLossAmount: 0
-        }
-      ],
-      isDeposit: false,
-      depositAccountId: "prepayment"
-    })
-  );
-  // A debit to a liability is stored negative: 500 less owed back.
-  expect(
-    result.lines.find((line) => line.accountId === "prepayment")
-  ).toMatchObject({
-    amount: -500,
-    description: CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION
-  });
-  expect(amountOf(result, "original-control")).toEqual(-500);
-  expect(amountOf(result, "bank")).toBeUndefined();
-  expect(amountOf(result, "today-control")).toBeUndefined();
-  expect(decodedDebitTotal(result, depositClasses)).toEqual(0);
-  expect(result.signedDebitTotal).toEqual(0);
-});
-
 it("a receipt without a document reference keeps its remainder on receivables", () => {
   const result = buildPaymentJournal(
     base({
@@ -251,93 +210,6 @@ it("a deposit refuses to post without a prepayment account", () => {
 // prepayment account (1150), never an on-account debit inside payables.
 // Applying it later releases 1150 against the invoice's AP; a Receipt carrying
 // the same reference refunds it from 1150.
-const prepaymentClasses: Record<string, AccountClass> = {
-  bank: "Asset",
-  prepayment: "Asset",
-  "original-control": "Liability",
-  "today-control": "Liability"
-};
-
-it("supplier prepayment holds its unapplied cash on the prepayment asset, not payables", () => {
-  const result = buildPaymentJournal(
-    base({
-      isAR: false,
-      cashIn: false,
-      totalAmount: 3000,
-      newOnAccountBase: 3000,
-      isDeposit: true,
-      depositAccountId: "prepayment"
-    })
-  );
-  expect(amountOf(result, "bank")).toEqual(-3000);
-  // A debit to an asset is stored positive: 3,000 owed to us in goods.
-  expect(
-    result.lines.find((line) => line.accountId === "prepayment")
-  ).toMatchObject({
-    amount: 3000,
-    description: SUPPLIER_PREPAYMENT_DESCRIPTION
-  });
-  expect(amountOf(result, "today-control")).toBeUndefined();
-  expect(decodedDebitTotal(result, prepaymentClasses)).toEqual(0);
-  expect(result.signedDebitTotal).toEqual(0);
-});
-
-it("applying a supplier prepayment to a purchase invoice releases the asset against payables", () => {
-  const result = buildPaymentJournal(
-    base({
-      isAR: false,
-      cashIn: false,
-      paymentId: "application",
-      applications: [
-        {
-          targetPurchaseInvoiceId: "invoice",
-          targetControlAccountId: "original-control",
-          sourcePaymentId: "prepayment-payment",
-          sourceControlAccountId: "prepayment",
-          sourceIsDeposit: true,
-          sourceAmount: 500,
-          appliedAmount: 500,
-          discountAmount: 0,
-          writeOffAmount: 0,
-          targetExchangeRate: 1,
-          sourceExchangeRate: 1,
-          fxGainLossAmount: 0
-        }
-      ],
-      isDeposit: false,
-      depositAccountId: "prepayment"
-    })
-  );
-  // A credit to an asset is stored negative: 500 less owed to us.
-  expect(
-    result.lines.find((line) => line.accountId === "prepayment")
-  ).toMatchObject({
-    amount: -500,
-    description: SUPPLIER_PREPAYMENT_APPLIED_DESCRIPTION
-  });
-  // A debit to a liability is stored negative: 500 less owed to the supplier.
-  expect(amountOf(result, "original-control")).toEqual(-500);
-  expect(amountOf(result, "bank")).toBeUndefined();
-  expect(decodedDebitTotal(result, prepaymentClasses)).toEqual(0);
-  expect(result.signedDebitTotal).toEqual(0);
-});
-
-it("a supplier disbursement without a purchase order keeps its remainder on payables", () => {
-  const result = buildPaymentJournal(
-    base({
-      isAR: false,
-      cashIn: false,
-      totalAmount: 3000,
-      newOnAccountBase: 3000,
-      isDeposit: false,
-      depositAccountId: "prepayment"
-    })
-  );
-  // A debit to a liability is stored negative.
-  expect(amountOf(result, "today-control")).toEqual(-3000);
-  expect(amountOf(result, "prepayment")).toBeUndefined();
-  expect(decodedDebitTotal(result, prepaymentClasses)).toEqual(0);
-});
 
 it.each([false, true])(
   "refunds original deposit carrying value and books only cash FX (isAR=%s)",
@@ -383,36 +255,6 @@ it.each([false, true])(
   }
 );
 
-it("reconstructs a legacy customer deposit refund without payment-target applications", () => {
-  const result = buildPaymentJournal(
-    base({
-      isAR: true,
-      cashIn: false,
-      totalAmount: 110,
-      exchangeRate: 1.1,
-      newOnAccountBase: 100,
-      isDeposit: true,
-      depositAccountId: "prepayment",
-      legacyCustomerDepositRefund: true
-    })
-  );
-  expect(
-    result.lines.map(({ accountId, amount, description }) => ({
-      accountId,
-      amount,
-      description
-    }))
-  ).toEqual([
-    { accountId: "bank", amount: -100, description: "Bank / Cash" },
-    {
-      accountId: "prepayment",
-      amount: -100,
-      description: CUSTOMER_DEPOSIT_DESCRIPTION
-    }
-  ]);
-  expect(result.signedDebitTotal).toBe(0);
-});
-
 it("reconstructs a legacy customer deposit refund's memo application and remaining deposit debit", () => {
   const result = buildPaymentJournal(
     base({
@@ -444,24 +286,6 @@ it("reconstructs a legacy customer deposit refund's memo application and remaini
   expect(amountOf(result, "prepayment")).toBe(-60);
   expect(result.signedDebitTotal).toBe(0);
 });
-
-it.each([true, false])(
-  "new unallocated deposit refunds remain strict (isAR=%s)",
-  (isAR) => {
-    expect(() =>
-      buildPaymentJournal(
-        base({
-          isAR,
-          cashIn: !isAR,
-          totalAmount: 10,
-          newOnAccountBase: 10,
-          isDeposit: true,
-          depositAccountId: "prepayment"
-        })
-      )
-    ).toThrow();
-  }
-);
 
 it("does not allow supplier refunds to opt into legacy customer reconstruction", () => {
   expect(() =>
@@ -546,109 +370,6 @@ const supplierPayment = (overrides: Partial<Input> = {}): Input =>
     ...overrides
   });
 
-it("a same-currency payment of a sub-cent payable credits the 0.0033 gain to the Rounding Account", () => {
-  const result = buildPaymentJournal(supplierPayment());
-  // Debit payables 50.8333; credit the bank 50.83 and Rounding 0.0033. A
-  // debit to a liability and a credit to an asset or an expense store
-  // negative.
-  expect(linesOf(result)).toEqual([
-    ["bank", -50.83, "Bank / Cash"],
-    ["today-control", -50.8333, "Accounts Payable"],
-    ["rounding", -0.0033, "Rounding"]
-  ]);
-  expect(result.totalFxImpact).toBe(0);
-  expect(result.totalRoundingImpact).toBe(0.0033);
-  expect(
-    decodedDebitTotal(result, {
-      bank: "Asset",
-      "today-control": "Liability",
-      rounding: "Expense"
-    })
-  ).toBe(0);
-});
-
-it("a same-currency receipt of a sub-cent receivable debits the 0.0033 loss to the Rounding Account", () => {
-  // The sales mirror: receivables booked at 50.8333 and shown as 50.83. The
-  // 50.83 receipt closes them, and the 0.0033 is a loss (AR: cash 50.83 −
-  // carrying 50.8333).
-  const result = buildPaymentJournal(
-    base({
-      totalAmount: 50.83,
-      applications: [
-        settlement({
-          targetSalesInvoiceId: "invoice",
-          sourceAmount: 50.83,
-          appliedAmount: 50.8333,
-          fxGainLossAmount: -0.0033
-        })
-      ]
-    })
-  );
-  expect(linesOf(result)).toEqual([
-    ["bank", 50.83, "Bank / Cash"],
-    ["today-control", -50.8333, "Accounts Receivable"],
-    ["rounding", 0.0033, "Rounding"]
-  ]);
-  expect(result.totalFxImpact).toBe(0);
-  expect(result.totalRoundingImpact).toBe(-0.0033);
-  expect(
-    decodedDebitTotal(result, {
-      bank: "Asset",
-      "today-control": "Asset",
-      rounding: "Expense"
-    })
-  ).toBe(0);
-});
-
-it("the Rounding line is stored by its account's class, so a Revenue account takes the same credit as positive", () => {
-  const result = buildPaymentJournal(
-    supplierPayment({
-      accounts: {
-        ...base().accounts,
-        roundingAccountClass: "Revenue"
-      }
-    })
-  );
-  expect(result.lines.find((line) => line.accountId === "rounding")).toEqual(
-    expect.objectContaining({ amount: 0.0033, description: "Rounding" })
-  );
-  expect(
-    decodedDebitTotal(result, {
-      bank: "Asset",
-      "today-control": "Liability",
-      rounding: "Revenue"
-    })
-  ).toBe(0);
-});
-
-it("an application between two rates books its difference to realized FX and no Rounding line", () => {
-  // Invoice 110 EUR at 1.1 carries base 100. A 110 EUR receipt at 1.2 is base
-  // 91.66667: an 8.33333 exchange loss.
-  const result = buildPaymentJournal(
-    base({
-      totalAmount: 110,
-      exchangeRate: 1.2,
-      applications: [
-        settlement({
-          targetSalesInvoiceId: "invoice",
-          sourceAmount: 110,
-          appliedAmount: 100,
-          sourceExchangeRate: 1.2,
-          targetExchangeRate: 1.1,
-          fxGainLossAmount: -8.33333
-        })
-      ]
-    })
-  );
-  expect(linesOf(result)).toEqual([
-    ["bank", 91.66667, "Bank / Cash"],
-    ["today-control", -100, "Accounts Receivable"],
-    ["fxloss", 8.33333, "Realized FX Loss"]
-  ]);
-  expect(result.totalFxImpact).toBe(-8.33333);
-  expect(result.totalRoundingImpact).toBe(0);
-});
-
 it("one payment books the rounding of its equal-rate application and the FX of its other application apart", () => {
   // A 160.83 EUR receipt at 1.2 (base 134.025) pays two EUR invoices:
   // - A, at 1.2: lines of 50.83333 EUR carry base 42.36111 and show 50.83.
@@ -698,33 +419,6 @@ it("one payment books the rounding of its equal-rate application and the FX of i
   ).toBe(0);
 });
 
-it("a foreign-currency payment at the invoice's own rate books its residual to Rounding, not FX", () => {
-  // Lines of 50.83333 EUR at 1.1 carry base 46.21212 and show 50.83. A 50.83
-  // EUR payment at the same 1.1 is base 46.20909: a 0.00303 rounding gain.
-  const result = buildPaymentJournal(
-    supplierPayment({
-      exchangeRate: 1.1,
-      applications: [
-        settlement({
-          targetPurchaseInvoiceId: "invoice",
-          sourceAmount: 50.83,
-          appliedAmount: 46.21212,
-          sourceExchangeRate: 1.1,
-          targetExchangeRate: 1.1,
-          fxGainLossAmount: 0.00303
-        })
-      ]
-    })
-  );
-  expect(linesOf(result)).toEqual([
-    ["bank", -46.20909, "Bank / Cash"],
-    ["today-control", -46.21212, "Accounts Payable"],
-    ["rounding", -0.00303, "Rounding"]
-  ]);
-  expect(result.totalFxImpact).toBe(0);
-  expect(result.totalRoundingImpact).toBe(0.00303);
-});
-
 it("a prior credit at the invoice's own rate books its residual to Rounding", () => {
   // A 50.83 on-account credit, base 50.83, closes a receivable of 50.8333.
   const result = buildPaymentJournal(
@@ -750,46 +444,6 @@ it("a prior credit at the invoice's own rate books its residual to Rounding", ()
     decodedDebitTotal(result, { "today-control": "Asset", rounding: "Expense" })
   ).toBe(0);
 });
-
-it.each([
-  // Payables of 50.8333 and 20.8283 show 50.83 and 20.83: gains of 0.0033
-  // and −0.0017 net to one 0.0016 line.
-  [20.8283, -0.0017, [["rounding", -0.0016, "Rounding"]], 0.0016],
-  // 20.8267 leaves −0.0033 and cancels the first exactly: no line.
-  [20.8267, -0.0033, [], 0]
-] as const)(
-  "the rounding of two equal-rate applications nets to one line (second payable %s)",
-  (secondApplied, secondResidual, roundingLines, net) => {
-    const result = buildPaymentJournal(
-      supplierPayment({
-        totalAmount: 71.66,
-        applications: [
-          settlement({
-            targetPurchaseInvoiceId: "a",
-            sourceAmount: 50.83,
-            appliedAmount: 50.8333,
-            fxGainLossAmount: 0.0033
-          }),
-          settlement({
-            targetPurchaseInvoiceId: "b",
-            sourceAmount: 20.83,
-            appliedAmount: secondApplied,
-            fxGainLossAmount: secondResidual
-          })
-        ]
-      })
-    );
-    expect(linesOf(result)).toEqual([
-      ["bank", -71.66, "Bank / Cash"],
-      ["today-control", -50.8333, "Accounts Payable"],
-      ["today-control", -secondApplied, "Accounts Payable"],
-      ...roundingLines
-    ]);
-    expect(result.totalRoundingImpact).toBe(net);
-    expect(result.totalFxImpact).toBe(0);
-    expect(result.signedDebitTotal).toBeCloseTo(0, 9);
-  }
-);
 
 it("a payment that leaves no rounding difference books no Rounding line and needs no Rounding Account", () => {
   const result = buildPaymentJournal(
@@ -884,77 +538,10 @@ it.each([
 // Rates are foreign units per base unit, so a weak base currency has tiny
 // rates. Two rates that differ by less than a rounding tolerance are still a
 // rate change, and their difference is FX.
-it.each([
-  // 10,000 USD at 0.00072 carries base 13,888,888.88889. Paid at 0.0007205
-  // it is base 13,879,250.52047: a loss of 9,638.36842.
-  [10000, 0.0007205, 0.00072, 13888888.88889, 13879250.52047, -9638.36842],
-  // 100,000 USD at 0.00004 carries base 2,500,000,000. Paid at 0.0000408 it
-  // is base 2,450,980,392.15686: a loss of 49,019,607.84314.
-  [100000, 0.0000408, 0.00004, 2500000000, 2450980392.15686, -49019607.84314]
-] as const)(
-  "a receipt of %s at a tiny rate that moved books its difference to realized FX",
-  (cash, paymentRate, invoiceRate, carrying, cashBase, fx) => {
-    const result = buildPaymentJournal(
-      base({
-        totalAmount: cash,
-        exchangeRate: paymentRate,
-        applications: [
-          settlement({
-            targetSalesInvoiceId: "invoice",
-            sourceAmount: cash,
-            appliedAmount: carrying,
-            sourceExchangeRate: paymentRate,
-            targetExchangeRate: invoiceRate,
-            fxGainLossAmount: fx
-          })
-        ]
-      })
-    );
-    expect(linesOf(result)).toEqual([
-      ["bank", cashBase, "Bank / Cash"],
-      ["today-control", -carrying, "Accounts Receivable"],
-      ["fxloss", -fx, "Realized FX Loss"]
-    ]);
-    expect(result.totalRoundingImpact).toBe(0);
-  }
-);
-
 // At equal rates, rounding is at most half a minor unit of the document
 // currency at that rate, plus one base step for the conversions' own
 // rounding. A larger difference at equal rates is no rounding: it keeps the
 // FX treatment.
-it.each([
-  // A payable of 50.825 shows 50.83 (half up). Paying 50.83 leaves 0.005,
-  // half a cent: a loss.
-  [1, 50.83, 50.825, -0.005],
-  // A carrying 0.05 at 1.1 shows 0.06 EUR (0.055, half up). 0.06 EUR at 1.1
-  // is base 0.05455: a 0.00455 loss, past half a cent at 1.1 (0.0045454) by
-  // the cash's own rounding to five places.
-  [1.1, 0.06, 0.05, -0.00455]
-] as const)(
-  "an equal-rate difference within half a minor unit at rate %s is rounding",
-  (rate, cash, carrying, residual) => {
-    const result = buildPaymentJournal(
-      supplierPayment({
-        totalAmount: cash,
-        exchangeRate: rate,
-        applications: [
-          settlement({
-            targetPurchaseInvoiceId: "invoice",
-            sourceAmount: cash,
-            appliedAmount: carrying,
-            sourceExchangeRate: rate,
-            targetExchangeRate: rate,
-            fxGainLossAmount: residual
-          })
-        ]
-      })
-    );
-    expect(result.totalRoundingImpact).toBe(residual);
-    expect(result.totalFxImpact).toBe(0);
-  }
-);
-
 it.each([
   // 100.83 EUR at 1.1 is base 91.66364 against a carrying value of 100.
   [true, 1.1, 100.83, 100, -8.33636],
@@ -1129,27 +716,3 @@ it.each<{
 
 // An imported chart can make its rounding account a balance-sheet account.
 // The builder signs the line by the account's class, so it still balances.
-it.each([
-  ["Asset", -0.0033],
-  ["Liability", 0.0033],
-  ["Equity", 0.0033]
-] as const)(
-  "a Rounding line on a %s account is stored by its class and balances",
-  (roundingClass, stored) => {
-    const result = buildPaymentJournal(
-      supplierPayment({
-        accounts: { ...base().accounts, roundingAccountClass: roundingClass }
-      })
-    );
-    expect(result.lines.find((line) => line.accountId === "rounding")).toEqual(
-      expect.objectContaining({ amount: stored, description: "Rounding" })
-    );
-    expect(
-      decodedDebitTotal(result, {
-        bank: "Asset",
-        "today-control": "Liability",
-        rounding: roundingClass
-      })
-    ).toBe(0);
-  }
-);

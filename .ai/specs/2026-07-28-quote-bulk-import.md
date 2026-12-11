@@ -1,6 +1,6 @@
 # PRD: Bulk CSV Import for Sales Quotes
 
-- **Status:** Phase 1 implemented (2026-07-28) on branch `feat/quote-bulk-import`. Decisions: **Option B** (app-side, reuse services), **3 modes**, **create-only idempotency**. Q4 = customer by name/readableId + part by number; Q5 = dedicated "Quote Group" column; Q6 = Quotes table only; Q7 = explicit prices only. Files: `sales.import.server.ts` (engine), `imports.models.ts` (config), `import.$tableId.tsx` (route branch), `QuotesTable.tsx` (dropdown).
+- **Status:** Phase 1 implemented (2026-07-28), on main. Decisions: **Option B** (app-side, reuse services), **3 modes**, **create-only idempotency**. Q4 = customer by name/readableId + part by number; Q5 = dedicated "Quote Group" column; Q6 = Quotes table only; Q7 = explicit prices only. Files: `sales.service.ts` (engine), `shared.models.ts` (config), `import.$tableId.tsx` (route branch), `QuotesTable.tsx` (dropdown).
 - **Date:** 2026-07-28
 - **Author:** research + PRD via Claude
 - **Module:** `sales`

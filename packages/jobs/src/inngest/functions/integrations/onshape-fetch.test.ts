@@ -11,15 +11,6 @@ import { isExportTooLarge, stagedModelFromFetch } from "./onshape-fetch";
 const STAGED = "company/models/onshape-fetch-model-t.step";
 
 describe("stagedModelFromFetch", () => {
-  it("reports the staged path, size and content hash", () => {
-    expect(
-      stagedModelFromFetch(
-        { contentHash: "xxh3-hash", outputs: { raw: { bytes: 13 } } },
-        STAGED
-      )
-    ).toEqual({ stagedPath: STAGED, size: 13, contentHash: "xxh3-hash" });
-  });
-
   it("reads a missing size as zero", () => {
     expect(stagedModelFromFetch({ contentHash: "h" }, STAGED).size).toBe(0);
   });

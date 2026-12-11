@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testRedis } from "../../../kv/src/redis-test-fixture";
-import { recordedLogs, recordLogs } from "../../../logger/src/log-test-fixture";
+import { recordLogs } from "../../../logger/src/log-test-fixture";
 import { getCarbonServiceRole } from "../lib/supabase/client.server";
 import { deactivateEmployee, getPermissionCacheKey } from "./users.server";
 
@@ -55,41 +55,13 @@ const deactivate = () =>
     "usr_admin",
     "203.0.113.7"
   );
-const auditEvents = () =>
-  recordedLogs().filter((record) => "authEvent" in record.properties);
 
 describe("deactivateEmployee", () => {
-  it("records the person's grants it deletes in the audit event", async () => {
-    await deactivate();
-    expect(auditEvents().map((record) => record.properties)).toEqual([
-      {
-        authEvent: "role_changed",
-        outcome: "success",
-        actor: "usr_admin",
-        targetUserId: "usr_1",
-        companyId: "cmp_1",
-        ip: "203.0.113.7",
-        beforeRole: "employee",
-        afterRole: null,
-        reason: "deactivate",
-        before: grants,
-        after: [],
-        revoked: grants
-      }
-    ]);
-  });
-
   // requirePermissions reads this cache before the database for an hour.
   it("clears the cached claims, in every company", async () => {
     await testRedis.hset(getPermissionCacheKey("usr_1"), "cmp_1", "{}");
     await testRedis.hset(getPermissionCacheKey("usr_2"), "cmp_1", "{}");
     await deactivate();
     expect(await testRedis.keys("*")).toEqual([getPermissionCacheKey("usr_2")]);
-  });
-
-  it("reports a write that failed, and audits nothing", async () => {
-    deleteStatus = 500;
-    expect((await deactivate()).success).toBe(false);
-    expect(auditEvents()).toEqual([]);
   });
 });

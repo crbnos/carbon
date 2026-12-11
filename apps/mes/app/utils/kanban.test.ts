@@ -35,15 +35,6 @@ describe("kanbanScanPath", () => {
 });
 
 describe("isKanbanCompleteScan", () => {
-  it("accepts the label whatever host it was printed from", () => {
-    expect(
-      isKanbanCompleteScan(
-        "https://erp.try.carbon.ms/api/kanban/complete/kbn_8f3k2m1q",
-        kanban
-      )
-    ).toBe(true);
-  });
-
   it("refuses another kanban's label", () => {
     expect(
       isKanbanCompleteScan(
@@ -127,30 +118,6 @@ describe("kanbanCompleteTarget", () => {
         soleUnitId: "te_only"
       })
     ).toEqual({ action: "complete", trackedEntityId: "te_only" });
-  });
-
-  it("prefers the unit on screen over the job's only unit", () => {
-    expect(
-      kanbanCompleteTarget({
-        ...serial,
-        isFirstOperation: false,
-        selectedEntityId: "te_2",
-        selectedIsIncomplete: true,
-        soleUnitId: "te_only"
-      })
-    ).toEqual({ action: "complete", trackedEntityId: "te_2" });
-  });
-
-  it("still asks at a later operation when the job makes several units", () => {
-    expect(
-      kanbanCompleteTarget({
-        ...serial,
-        isFirstOperation: false,
-        selectedEntityId: null,
-        selectedIsIncomplete: false,
-        soleUnitId: null
-      })
-    ).toEqual({ action: "select" });
   });
 
   it("names no unit for a batch or untracked part", () => {

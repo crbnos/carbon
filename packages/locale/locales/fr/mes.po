@@ -1314,6 +1314,9 @@ msgstr "Chaque ordre de fabrication du lot de production suit ces étapes. Enreg
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Chaque unité a un verdict : {passes} réussie(s) et {fails} échouée(s). Le lot se ferme avec chaque unité acheminée vers son propre résultat."
 
+msgid "Exit console mode"
+msgstr "Quitter le mode console"
+
 msgid "Expand characteristics table"
 msgstr "Agrandir le tableau des caractéristiques"
 

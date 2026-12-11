@@ -2230,7 +2230,7 @@ export async function requireGroupAccountingCutover(
 }
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/2026-08-09-dimensional-pivot-reporting.md
+// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 // RPCs defined in migration 20260809184714_dimensional-pivot-reporting.sql.
 
 /**

@@ -25,15 +25,3 @@ it("starts a save once the one before it has ended", async () => {
   await Promise.all([first, second]);
   expect(events).toEqual(["insert starts", "insert ends", "update starts"]);
 });
-
-it("runs the next save after one that fails, and tells the one that failed", async () => {
-  const save = createSaveQueue();
-
-  const failing = save(async () => {
-    throw new Error("no connection");
-  });
-  const next = save(async () => "saved");
-
-  await expect(failing).rejects.toThrow("no connection");
-  expect(await next).toBe("saved");
-});

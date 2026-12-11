@@ -2154,6 +2154,18 @@ msgstr "Manuel bir bağlama bu proje için planlama grubunun bir siparişini ay�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Malzeme, bir Parça yapmak için kullanılan ve birden fazla İş emirlerine göre kullanılabilen fiziksel bir Stok kartıdır."
 
+msgid "A material request is created"
+msgstr "Bir malzeme talebi oluşturulduğunda"
+
+msgid "A material request is deleted"
+msgstr "Bir malzeme talebi silindiğinde"
+
+msgid "A material request's location changes"
+msgstr "Bir malzeme talebinin lokasyonu değiştiğinde"
+
+msgid "A material request's status changes"
+msgstr "Bir malzeme talebinin durumu değiştiğinde"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Ölçüm aleti (kumpas, mikrometre, pin ölçüm aleti, CMM) bir kayıt olarak izlenen ve yinelenen bir kalibrasyon çizelgesine tabi tutulan."
 
@@ -6792,6 +6804,9 @@ msgstr "Yalnızca aktif olan aralığı devre dışı bırakamazsınız. Başka 
 msgid "Can't download this file"
 msgstr "Bu dosya indirilemiyor"
 
+msgid "Can't post on this date"
+msgstr "Bu tarihte kayıt yapılamaz"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0} adlı bir dosya yüklenemiyor"
@@ -11193,6 +11208,9 @@ msgstr "Teslim Edildi"
 msgid "Delivered on"
 msgstr "Teslim Tarihi"
 
+msgid "Delivered quantity"
+msgstr "Teslim edilen miktar"
+
 msgid "Deliveries"
 msgstr "Teslimatlar"
 
@@ -11607,6 +11625,9 @@ msgstr "Reddedilen {changed} planlama eylem"
 
 msgid "Dismissed 1 planning action"
 msgstr "Reddedilen 1 planlama işlemi"
+
+msgid "Dismissed reason"
+msgstr "Reddetme nedeni"
 
 msgid "Dispatch"
 msgstr "Bakım emri"
@@ -17179,6 +17200,9 @@ msgstr "İş kilitli"
 msgid "Job make method"
 msgstr "İş emri üretim yöntemi"
 
+msgid "Job material"
+msgstr "İş emri malzemesi"
+
 msgid "Job material issues"
 msgstr "İş emri malzeme çıkışları"
 
@@ -18984,6 +19008,9 @@ msgstr "Malzeme Satın Alımları"
 
 msgid "Material Quantity"
 msgstr "Malzeme Miktarı"
+
+msgid "Material request"
+msgstr "Malzeme talebi"
 
 msgid "Material return timing updated"
 msgstr "Malzeme dönüş zamanlaması güncellendi"
@@ -23249,6 +23276,9 @@ msgstr "Ana ürünler. (Aşağıdaki ana parçalardan birine tıklarsanız, bu �
 msgid "Parent Storage Unit"
 msgstr "Üst Depolama Birimi"
 
+msgid "Parent tracked entity"
+msgstr "Üst izlenen varlık"
+
 msgid "Pareto by Type"
 msgstr "Tür Tipine Göre Pareto"
 
@@ -27149,6 +27179,12 @@ msgstr "NCR'yi tamamlamadan önce bunları çöz: her satırın Bekleme Dışı 
 
 msgid "Resolved"
 msgstr "Çözüldü"
+
+msgid "Resolved at"
+msgstr "Çözülme tarihi"
+
+msgid "Resolved by"
+msgstr "Çözen kişi"
 
 msgid "Resolved Price"
 msgstr "Belirlenmiş Fiyat"
@@ -33998,9 +34034,6 @@ msgstr "Bu PIN bir daha gösterilmeyecek."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Bu PIN bir daha gösterilmeyecek. Kaybolduysa, operatörler listesinden sıfırla."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Bu PIN bir daha gösterilmeyecek. MES terminal'lerinde konsol modundan çıkmak için gerekli olacak."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Bir metin bir rakamı değiştirdiği için bu önizleme duraklatıldı."

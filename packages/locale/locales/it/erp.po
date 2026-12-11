@@ -2154,6 +2154,18 @@ msgstr "Un fissaggio manuale riserva un ordine del gruppo di pianificazione per 
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Un materiale è un articolo fisico utilizzato per realizzare un componente che può essere utilizzato su più ordini di produzione"
 
+msgid "A material request is created"
+msgstr "Una richiesta di materiale viene creata"
+
+msgid "A material request is deleted"
+msgstr "Una richiesta di materiale viene eliminata"
+
+msgid "A material request's location changes"
+msgstr "L'ubicazione di una richiesta di materiale cambia"
+
+msgid "A material request's status changes"
+msgstr "Lo stato di una richiesta di materiale cambia"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Uno strumento di misura (calibro, micrometro, calibro di spessore, CMM) tracciato come un record e sottoposto a un programma di taratura ricorrente."
 
@@ -6792,6 +6804,9 @@ msgstr "Impossibile disabilitare l'unica pausa Attiva. Aggiungi un'altra pausa o
 msgid "Can't download this file"
 msgstr "Impossibile scaricare questo file"
 
+msgid "Can't post on this date"
+msgstr "Impossibile registrare in questa data"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Impossibile caricare un file denominato {0}"
@@ -11193,6 +11208,9 @@ msgstr "Consegnato"
 msgid "Delivered on"
 msgstr "Consegnato il"
 
+msgid "Delivered quantity"
+msgstr "Quantità consegnata"
+
 msgid "Deliveries"
 msgstr "Consegne"
 
@@ -11607,6 +11625,9 @@ msgstr "Rifiutate {changed} azioni di pianificazione"
 
 msgid "Dismissed 1 planning action"
 msgstr "Dismessa 1 azione di pianificazione"
+
+msgid "Dismissed reason"
+msgstr "Motivo dell'annullamento"
 
 msgid "Dispatch"
 msgstr "Intervento di manutenzione"
@@ -17179,6 +17200,9 @@ msgstr "Lavoro bloccato"
 msgid "Job make method"
 msgstr "Metodo di produzione dell'ordine"
 
+msgid "Job material"
+msgstr "Materiale dell'ordine"
+
 msgid "Job material issues"
 msgstr "Scarichi materiali dell'ordine"
 
@@ -18984,6 +19008,9 @@ msgstr "Acquisti di materiali"
 
 msgid "Material Quantity"
 msgstr "Quantità Materiale"
+
+msgid "Material request"
+msgstr "Richiesta di materiale"
 
 msgid "Material return timing updated"
 msgstr "Tempistica restituzione materiale aggiornata"
@@ -23249,6 +23276,9 @@ msgstr "Articoli padre. (Se fai clic su uno degli articoli padre di seguito, ved
 msgid "Parent Storage Unit"
 msgstr "Unità di stoccaggio padre"
 
+msgid "Parent tracked entity"
+msgstr "Entità tracciata padre"
+
 msgid "Pareto by Type"
 msgstr "Pareto per Tipo"
 
@@ -27149,6 +27179,12 @@ msgstr "Risolvi questi prima di completare l'NCR: ogni riga deve avere una dispo
 
 msgid "Resolved"
 msgstr "Risolto"
+
+msgid "Resolved at"
+msgstr "Risolta il"
+
+msgid "Resolved by"
+msgstr "Risolta da"
 
 msgid "Resolved Price"
 msgstr "Prezzo Risolto"
@@ -33998,9 +34034,6 @@ msgstr "Questo PIN non verrà più visualizzato."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Questo PIN non verrà più visualizzato. Se viene smarrito, reimpostalo dall'elenco degli operatori."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Questo PIN non verrà più visualizzato. Ne avrai bisogno per uscire dalla modalità console sui terminali MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Questa anteprima è in pausa perché un testo modifica un valore."

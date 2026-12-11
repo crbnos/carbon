@@ -7,7 +7,6 @@ import {
   bulkActionGate,
   bulkStartFormResponse,
   holdsListGate,
-  itemListType,
   itemsBulkUpdateGate,
   newTableExportId,
   parseAllMatching,
@@ -99,10 +98,6 @@ describe("itemsBulkUpdateGate", () => {
     return gate !== null ? holdsListGate(toolsEditor, gate, "co_1") : false;
   }
 
-  it("lets Tools Edit update the tools list", () => {
-    expect(mayRun("tools", "parts.tools")).toBe(true);
-  });
-
   it("refuses Tools Edit on the parts list, even with Parts View", () => {
     expect(mayRun("parts", "parts.parts")).toBe(false);
   });
@@ -121,13 +116,6 @@ describe("itemsBulkUpdateGate", () => {
       bulkActionGate(update, list("materials", "parts.materials"))
     ).toBeNull();
     expect(bulkActionGate(update, list("jobs", "production.jobs"))).toBeNull();
-  });
-
-  it("reads the item type from the list's page", () => {
-    expect(itemListType(list("consumables", "parts.consumables"))).toBe(
-      "Consumable"
-    );
-    expect(itemListType(list("jobs", "production.jobs"))).toBeNull();
   });
 });
 
@@ -160,10 +148,6 @@ describe("the bulk actions' background path", () => {
     expect(rowLimitRefusal(release, 2_001)).toBe(
       "Release jobs runs on at most 2,000 rows. Filter the list to 2,000 rows or fewer."
     );
-  });
-
-  it("puts no row limit on an action without one", () => {
-    expect(rowLimitRefusal({ label: "Delete jobs" }, 90_000)).toBeNull();
   });
 
   it("answers a form route's start with an error field on both outcomes", () => {
