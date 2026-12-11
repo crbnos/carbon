@@ -859,7 +859,7 @@ export const insertEmployeeJob = defineServiceFn({
  */
 export const updateAttribute = defineServiceFn({
   input: z.looseObject({
-    id: z.string().optional(),
+    id: z.string(),
     name: z.string(),
     listOptions: z.array(z.string()).optional(),
     canSelfManage: z.boolean()

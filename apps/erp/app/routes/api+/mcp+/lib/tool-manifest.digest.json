@@ -691,7 +691,7 @@
     {"name":"people_insertAttribute","classification":"WRITE","schema":"48f8f2d0d1eb","response":"3797626bd17e","permission":"people.attributes:create+view","paginates":false},
     {"name":"people_insertAttributeCategory","classification":"WRITE","schema":"98fdf8fdc426","response":"3797626bd17e","permission":"people.attributes:create+view","paginates":false},
     {"name":"people_insertEmployeeJob","classification":"WRITE","schema":"4af2272eae90","response":"bba5652af3ce","permission":"people.employees:create+view","paginates":false},
-    {"name":"people_updateAttribute","classification":"WRITE","schema":"1618edb64e98","response":"8394fbabd845","permission":"people.attributes:create+update+view","paginates":false},
+    {"name":"people_updateAttribute","classification":"WRITE","schema":"cf4b58513b04","response":"8394fbabd845","permission":"people.attributes:create+update+view","paginates":false},
     {"name":"people_updateAttributeCategory","classification":"WRITE","schema":"8e5ed21942ff","response":"8394fbabd845","permission":"people.attributes:create+update+view","paginates":false},
     {"name":"people_updateAttributeSortOrder","classification":"WRITE","schema":"33fd534d3ffe","response":"60cd1f553572","permission":"people.attributes:create+update+view","paginates":false},
     {"name":"people_updateDepartment","classification":"WRITE","schema":"036009583296","response":"29fe13b0f5da","permission":"people.departments:create+update+view","paginates":false},
