@@ -14,11 +14,15 @@ import {
   recordedLogs,
   recordLogs
 } from "@packages/logger/src/log-test-fixture";
-import { clientPausingAfter } from "@tests/helpers/callers";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
-import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import {
+  backendPid,
+  pausingAfterSelect,
+  waitUntilBlocked,
+  within
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, vi } from "vitest";
@@ -1491,18 +1495,15 @@ describe("competing writers", () => {
     let applied = false;
     const importer = as.system({ pg: await connect() });
     const poster = as.system({
-      system: clientPausingAfter(
-        (request) =>
-          request.method === "GET" &&
-          request.path === "receiptLine" &&
-          request.query.includes(`receiptId=eq.${receipt.receiptId}`),
-        async () => {
-          expect(
-            unwrap(await applyReceiptSerialImport(importer, review)).status
-          ).toBe("applied");
-          applied = true;
-        }
-      )
+      pg: pausingAfterSelect(company.db, "receiptLine", async () => {
+        const result = await within(
+          applyReceiptSerialImport(importer, review),
+          15_000,
+          "the import"
+        );
+        expect(unwrap(result).status).toBe("applied");
+        applied = true;
+      })
     });
 
     const posted = await postReceipt(poster, { receiptId: receipt.receiptId });
