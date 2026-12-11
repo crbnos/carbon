@@ -7216,8 +7216,7 @@ export const updateInventoryCountStatus = defineServiceFn({
 export const updateBatchPropertyOrder = defineServiceFn({
   input: z.looseObject({
     id: z.string().min(1),
-    sortOrder: z.number().min(0),
-    batchPropertyGroupId: z.string().nullable().optional()
+    sortOrder: z.number().min(0)
   }),
   permission: itemRule("Edit", {
     id: "id",

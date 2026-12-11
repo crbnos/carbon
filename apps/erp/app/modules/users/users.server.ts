@@ -1448,8 +1448,7 @@ export const getGroups = defineServiceFn({
       .describe("Rows per page. Left out, the read is not paged.")
       .optional(),
     offset: z.number().int().default(0),
-    search: z.string().nullable().optional(),
-    uid: z.string().nullable().optional()
+    search: z.string().nullable().optional()
   }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {

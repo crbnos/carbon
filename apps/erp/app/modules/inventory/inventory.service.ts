@@ -4519,20 +4519,12 @@ export async function updateInventoryCountStatus(
 
 export async function updateBatchPropertyOrder(
   client: SupabaseClient<Database>,
-  data: Omit<
-    z.infer<typeof batchPropertyOrderValidator>,
-    "batchPropertyGroupId"
-  > & {
-    batchPropertyGroupId?: string | null;
-    updatedBy: string;
-  }
+  data: z.infer<typeof batchPropertyOrderValidator> & { updatedBy: string }
 ) {
-  // batchProperty has no group column; the group is not stored.
-  const { batchPropertyGroupId: _group, ...order } = data;
   return requireAffected(
     client
       .from("batchProperty")
-      .update(sanitize(order))
+      .update(sanitize(data))
       .eq("id", data.id)
       .select("id")
   );

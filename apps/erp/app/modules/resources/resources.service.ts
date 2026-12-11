@@ -993,7 +993,10 @@ export async function getMaintenanceDispatchItemTrackedEntities(
 export async function getMaintenanceDispatches(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; status?: string }
+  args?: GenericQueryFilters & {
+    search: string | null;
+    status?: (typeof maintenanceDispatchStatuses)[number];
+  }
 ) {
   let query = client
     .from("maintenanceDispatch")
@@ -1002,6 +1005,10 @@ export async function getMaintenanceDispatches(
 
   if (args?.search) {
     query = query.ilike("maintenanceDispatchId", `%${args.search}%`);
+  }
+
+  if (args?.status) {
+    query = query.eq("status", args.status);
   }
 
   if (args) {
@@ -1019,7 +1026,10 @@ export async function getMaintenanceDispatchesByLocation(
   client: SupabaseClient<Database>,
   companyId: string,
   locationId: string,
-  args?: GenericQueryFilters & { search: string | null; status?: string }
+  args?: GenericQueryFilters & {
+    search: string | null;
+    status?: (typeof maintenanceDispatchStatuses)[number];
+  }
 ) {
   let query = client.rpc(
     "get_maintenance_dispatches_by_location",
@@ -1032,6 +1042,10 @@ export async function getMaintenanceDispatchesByLocation(
 
   if (args?.search) {
     query = query.ilike("maintenanceDispatchId", `%${args.search}%`);
+  }
+
+  if (args?.status) {
+    query = query.eq("status", args.status);
   }
 
   if (args) {

@@ -35,6 +35,7 @@ import {
   isValidTrainingGuideKey,
   locationValidator,
   maintenanceDispatchEventValidator,
+  maintenanceDispatchStatuses,
   maintenanceDispatchValidator,
   maintenanceFailureModeType,
   maintenanceScheduleValidator,
@@ -2631,7 +2632,7 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0),
     search: z.string().nullable().optional(),
-    status: z.string().optional()
+    status: z.enum(maintenanceDispatchStatuses).optional()
   }),
   permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
