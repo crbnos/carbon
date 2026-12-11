@@ -13,6 +13,7 @@ import { round } from "@carbon/database/precision";
 import {
   codeSelections,
   isPostedRampBill,
+  RAMP_BILL_LINK_UNCONFIRMED,
   type RampBill,
   type RampClient,
   resolveRampSupplier
@@ -786,8 +787,18 @@ export async function syncRampBillPayments(
       getMappedInvoiceId: async (billRemoteId) =>
         state.invoiceIds.get(billRemoteId) ?? null
     };
+    // A hand link is applied only after the bill sync compared the invoice
+    // with Ramp's bill. The bill family runs first, so a link still
+    // unconfirmed here names a bill Ramp no longer lists as unsynced.
+    const confirmed = pending.filter((bill) => {
+      if (!state.unconfirmedBillIds.has(bill.id)) return true;
+      const failure = { id: bill.id, message: RAMP_BILL_LINK_UNCONFIRMED };
+      failed.push(failure);
+      confirmFailed.push(failure);
+      return false;
+    });
     const groups = groupRampBillsByPayment(
-      pending.map((bill) => ({
+      confirmed.map((bill) => ({
         bill,
         // A bill made from a payment request pays that request; bills
         // pushed before requests existed keep their invoice mapping.

@@ -16101,7 +16101,7 @@ msgid "In Progress"
 msgstr "В работе"
 
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
-msgstr ""
+msgstr "В Ramp откройте счет и скопируйте ссылку из адресной строки браузера."
 
 msgid "In Review"
 msgstr "На рассмотрении"
@@ -18153,7 +18153,7 @@ msgid "Link this Carbon customer to one of them, or create a separate Stripe cus
 msgstr "Свяжите этого покупателя Carbon с одним из них или создайте отдельного покупателя Stripe."
 
 msgid "Link to Ramp bill"
-msgstr ""
+msgstr "Связать со счетом Ramp"
 
 msgid "Link to sales order line"
 msgstr "Ссылка на строку заказа покупателя"
@@ -18188,7 +18188,7 @@ msgid "Linked to a shared section. Edit it in the library to update it everywher
 msgstr "Связано с общим разделом. Измените его в библиотеке, чтобы обновить везде."
 
 msgid "Linked to Ramp bill"
-msgstr ""
+msgstr "Связано со счетом Ramp"
 
 msgid "Links"
 msgstr "Ссылки"
@@ -25630,7 +25630,7 @@ msgid "Ramp authorized the connection but saving it failed. Try connecting again
 msgstr "Ramp авторизовал подключение, но сохранить его не удалось. Попробуйте подключиться снова."
 
 msgid "Ramp bill link or ID"
-msgstr ""
+msgstr "Ссылка или ID счета Ramp"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp подключен, но настройка не завершена"
@@ -33220,7 +33220,7 @@ msgid "The Ramp connection expired"
 msgstr "Срок действия подключения Ramp истек"
 
 msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
-msgstr ""
+msgstr "Синхронизация с Ramp еще не приняла эту ссылку. Если она указывает на другой счет, отвяжите ее и свяжите нужный счет."
 
 msgid "The rate applies from this period to the end of the year"
 msgstr "Ставка применяется с этого периода до конца года"
@@ -33918,7 +33918,7 @@ msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Эта Счет-фактура не имеет пригодной даты Срока выполнения — выберите одну для Stripe."
 
 msgid "This invoice posts today, not on its invoice date:"
-msgstr ""
+msgstr "Этот счет-фактура проводится сегодня, а не на дату счета-фактуры:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "В этом счете-фактуре для {currencyCode} используется курс 1, но курс на сегодня — {currentRate}"
@@ -35384,7 +35384,7 @@ msgid "Unlink"
 msgstr "Отменить связь"
 
 msgid "Unlink from Ramp bill"
-msgstr ""
+msgstr "Отвязать от счета Ramp"
 
 msgid "Unlink job from sales order?"
 msgstr "Отсоединить производственный заказ от заказа покупателя?"
@@ -35396,7 +35396,7 @@ msgid "Unlink RMA from sales order?"
 msgstr "Отменить связь RMA с заказом покупателя?"
 
 msgid "Unlinked from Ramp bill"
-msgstr ""
+msgstr "Отвязано от счета Ramp"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35825,7 +35825,7 @@ msgid "Use the record's value"
 msgstr "Использовать значение из записи"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
-msgstr ""
+msgstr "Используйте, когда счет-фактура внесена в Carbon, а тот же счет есть в Ramp. При следующей синхронизации Carbon сверит счет в Ramp с этой счет-фактурой и отметит его как синхронизированный в Ramp, ничего не проводя. Платеж в Ramp затем оплатит эту счет-фактуру."
 
 msgid "Used by"
 msgstr "Используется"

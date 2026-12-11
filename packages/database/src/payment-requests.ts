@@ -619,6 +619,55 @@ export async function fitPaymentRequestsToBalance(
 }
 
 /**
+ * Ramp already holds a bill for the invoice: the requests Carbon has not sent
+ * are cancelled, so no second bill goes to Ramp. A request Ramp holds is left:
+ * only Ramp can drop its bill. Run in a transaction that holds the invoice's
+ * row lock; a second call changes nothing.
+ *
+ * @returns The requests it cancelled.
+ */
+export async function cancelUnsentPaymentRequests(
+  db: Db,
+  args: { companyId: string; userId: string; purchaseInvoiceId: string }
+) {
+  const { companyId, userId } = args;
+  const requests = await db
+    .selectFrom("paymentRequest as r")
+    .select(["r.id", "r.status"])
+    .where("r.companyId", "=", companyId)
+    .where("r.purchaseInvoiceId", "=", args.purchaseInvoiceId)
+    .where("r.status", "in", [...paymentRequestStatus.sets.editable])
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("externalIntegrationMapping as m")
+            .select("m.id")
+            .whereRef("m.companyId", "=", "r.companyId")
+            .whereRef("m.entityId", "=", "r.id")
+            .where("m.entityType", "=", PAYMENT_REQUEST_MAPPING_ENTITY)
+        )
+      )
+    )
+    .orderBy("r.requestNumber")
+    .forUpdate("r")
+    .execute();
+  const cancelled: PaymentRequestRow[] = [];
+  for (const request of requests) {
+    cancelled.push(
+      await transitionPaymentRequest(db, {
+        companyId,
+        userId,
+        requestId: request.id,
+        from: [request.status],
+        to: "Cancelled"
+      })
+    );
+  }
+  return cancelled;
+}
+
+/**
  * The Ready and Sent requests that ask for more than their invoice still
  * owes, in one read. A Ready request counts every other open request, as
  * `getRequestAllowance` does. A Sent one counts only the other Sent requests:

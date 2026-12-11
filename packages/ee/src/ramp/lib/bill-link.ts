@@ -14,6 +14,7 @@
  */
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { cancelUnsentPaymentRequests } from "@carbon/database/payment-requests";
 import { sql } from "kysely";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import { isPostedRampBill } from "./bill-identity";
@@ -32,6 +33,17 @@ const HAND_LINK = { linkedByHand: true };
 
 const isHandLink = (metadata: unknown) =>
   (metadata as { linkedByHand?: unknown } | null)?.linkedByHand === true;
+
+/**
+ * Whether a bill mapping is a hand link the bill sync has not accepted yet.
+ * Nothing has compared that invoice with Ramp's bill, so Ramp's payment must
+ * not settle it.
+ */
+export const isUnconfirmedRampBillLink = isHandLink;
+
+/** Why Ramp's payment of an unconfirmed hand link is not applied. */
+export const RAMP_BILL_LINK_UNCONFIRMED =
+  "This bill was linked to an invoice by hand and the bill sync has not confirmed the link, so its payment is not applied. Ramp confirms a link only for a bill it has not yet synced: unlink the invoice and record the payment in Carbon.";
 
 /** A rule the caller broke. The operation returns its message as it is. */
 export class RampBillLinkRefusal extends Error {
@@ -159,6 +171,13 @@ export async function linkRampBillToInvoice(
     await mapping.link(BILL, invoice.id, RAMP, billId, {
       createdBy: args.userId,
       metadata: HAND_LINK
+    });
+    // Ramp has this invoice as a bill already. A request still unsent would
+    // reach Ramp as a second bill for it.
+    await cancelUnsentPaymentRequests(tx, {
+      companyId,
+      userId: args.userId,
+      purchaseInvoiceId: invoice.id
     });
     return { billId, linked: true };
   });

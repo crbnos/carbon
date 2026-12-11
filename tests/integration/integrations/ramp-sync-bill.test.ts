@@ -6,14 +6,19 @@
 // Ramp's API is the one fake; the post is the app's own.
 
 import type { Database } from "@carbon/database";
+import { createPaymentRequest } from "@carbon/database/payment-requests";
 import {
   getRampBillLinkOptions,
   linkRampBillToInvoice,
+  RAMP_BILL_LINK_UNCONFIRMED,
   type RampBill,
   unlinkRampBillFromInvoice
 } from "@carbon/ee/ramp.server";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
-import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
+import {
+  syncRampBillPayments,
+  syncRampBills
+} from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
   type RampBillDraft,
   stageOrResumeRampBill
@@ -886,9 +891,86 @@ describe("A posted invoice linked by hand to its Ramp bill", () => {
           .where("entityType", "=", "bill")
           .execute(),
       /** The outcome Carbon last reported to Ramp. */
-      lastConfirmation: () => api.confirmations().at(-1)
+      lastConfirmation: () => api.confirmations().at(-1),
+      /** Ramp pays the bill in full by ACH, and its payments sync. */
+      syncPayment: () => {
+        api.bills = [
+          {
+            ...t.bill,
+            status: "PAID",
+            payment: {
+              id: `payment-${t.bill.id}`,
+              amount: t.bill.amount,
+              payment_method: "ACH",
+              payment_date: "2026-11-30"
+            }
+          } as RampBill
+        ];
+        return syncRampBillPayments(
+          t.contextOn(t.db, {
+            metadata: {
+              ...t.ctx.metadata,
+              statementBankAccountId: t.account("bank")
+            }
+          }),
+          t.ramp,
+          undefined
+        );
+      },
+      /** What is still owed on the invoice, of its 100. */
+      balance: async () =>
+        Number(
+          (
+            await t.db
+              .selectFrom("purchaseInvoices")
+              .select("balance")
+              .where("id", "=", invoice.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirstOrThrow()
+          ).balance
+        ),
+      /** What Sync Activity says about the bill's payment. */
+      paymentActivity: () =>
+        t.db
+          .selectFrom("accountingSyncOperation")
+          .select(["entityId", "errorMessage"])
+          .where("companyId", "=", companyId)
+          .where("integration", "=", "ramp")
+          .where("entityType", "=", "billPayment")
+          .execute()
     };
   }
+
+  test("Ramp's payment of a linked bill pays the invoice once the bill sync has confirmed the link", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+    await t.sync();
+
+    expect(await t.syncPayment()).toMatchObject({ created: 1, failed: 0 });
+
+    expect(await t.balance()).toBe(0);
+  });
+
+  // Nothing has compared the invoice with Ramp's bill: a wrong link would
+  // settle another supplier's invoice.
+  test("Ramp's payment of a hand link the bill sync has not confirmed is not applied", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+
+    expect(await t.syncPayment()).toMatchObject({ created: 0, failed: 1 });
+
+    expect(await t.balance()).toBe(100);
+    expect(await t.paymentActivity()).toEqual([
+      { entityId: t.bill.id, errorMessage: RAMP_BILL_LINK_UNCONFIRMED }
+    ]);
+    expect(await t.options()).toEqual({ canLink: false, canUnlink: true });
+  });
 
   test("a posted invoice linked by hand to its Ramp bill is confirmed without a second invoice", async ({
     db,
@@ -923,6 +1005,34 @@ describe("A posted invoice linked by hand to its Ramp bill", () => {
       ]
     });
     expect(await t.activity()).toEqual([]);
+  });
+
+  // Ramp already holds the invoice as this bill: an unsent request would
+  // reach Ramp as a second bill for it.
+  test("linking cancels the invoice's payment request that Ramp does not hold yet", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    const { request } = await createPaymentRequest(t.db, {
+      companyId: t.companyId,
+      userId: USER,
+      target: { purchaseInvoiceId: t.invoice.id },
+      status: "Ready",
+      amount: 100,
+      dueDate: "2026-09-11",
+      isAutomatic: true
+    });
+
+    await t.link();
+
+    expect(
+      await t.db
+        .selectFrom("paymentRequest")
+        .select(["id", "status"])
+        .where("companyId", "=", t.companyId)
+        .execute()
+    ).toEqual([{ id: request.id, status: "Cancelled" }]);
   });
 
   test("linking the same invoice and bill again changes nothing", async ({
