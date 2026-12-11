@@ -84,3 +84,59 @@ test("posting an order invoice defaults to its draft issue date, previews its du
     invoiceDate
   );
 });
+
+test("a stale due date requires a refreshed preview and a second confirmation", async ({
+  carbon,
+  page
+}) => {
+  const customer = await carbon.customer.create();
+  const { name: service } = await carbon.service.create();
+  const invoice = await carbon.salesInvoice.create({ customer });
+  await invoice.addLine({ service, quantity: 1, unitPrice: 100 });
+
+  const today = inDays(0);
+  const net30 = inDays(30);
+  const previewPath = `/api/sales-invoice/${invoice.id}/posting-date`;
+  // Simulate an earlier preview computed when this Net 30 invoice was
+  // prepaid. The real post must compare the exact date shown in the dialog.
+  const freshPreview = Promise.withResolvers<void>();
+  let firstRead = true;
+  await page.route(
+    (url) => url.pathname === previewPath,
+    async (route) => {
+      if (firstRead) {
+        firstRead = false;
+        await route.fulfill({
+          json: { data: { postingDate: today, dateDue: today }, error: null }
+        });
+      } else {
+        await freshPreview.promise;
+        await route.continue();
+      }
+    }
+  );
+
+  const dialog = carbon.ui.dialog("salesInvoice.post");
+  const post = dialog.named("Post Invoice");
+  try {
+    await carbon.ui.action("salesInvoice.post").tap();
+    await dialog.sees("Due Date", today);
+    await expect(post).toBeEnabled();
+    const refreshing = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === previewPath
+    );
+    await post.click();
+    await refreshing;
+    await expect(post).toBeDisabled();
+  } finally {
+    freshPreview.resolve();
+  }
+
+  await dialog.sees(/Review the updated due date before posting/, net30);
+  await dialog.submit();
+  await invoice.assert.hasStatus("Submitted");
+  await invoice.assert.hasJournal(
+    { "1110": { debit: 100 }, "4010": { credit: 100 } },
+    today
+  );
+});

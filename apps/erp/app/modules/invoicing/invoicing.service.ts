@@ -10286,7 +10286,8 @@ const postSalesInvoiceLogger = getLogger(
 export const postSalesInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   invoiceId: z.string(),
-  postingDate: backdatedPostingDateInput
+  postingDate: backdatedPostingDateInput,
+  expectedDueDate: z.iso.date().optional()
 });
 
 /** What a backdated invoice may not do: what it bills, moves or changes holds its own date. */
@@ -10362,6 +10363,50 @@ function refusePastDatedSalesInvoice(invoice: {
   }
 }
 
+/** The due date of the posted invoice. During posting, hold both the
+ * invoice's term assignment and the term definition through the write. */
+async function salesInvoicePostingDueDate(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    invoiceId: string;
+    companyId: string;
+    dateIssued: string;
+    mode: "preview" | "post" | "opening";
+    expectedDueDate?: string;
+  }
+): Promise<string> {
+  const invoice = await db
+    .selectFrom("salesInvoice")
+    .select(["paymentTermId", "dateDue"])
+    .where("companyId", "=", args.companyId)
+    .where("id", "=", args.invoiceId)
+    .$if(args.mode !== "preview", (q) => q.forUpdate())
+    .executeTakeFirst();
+  if (!invoice) throw new NotFoundError("Sales invoice not found");
+
+  const term = invoice.paymentTermId
+    ? await db
+        .selectFrom("paymentTerm")
+        .select(["daysDue", "calculationMethod"])
+        .where("companyId", "=", args.companyId)
+        .where("id", "=", invoice.paymentTermId)
+        .$if(args.mode !== "preview", (q) => q.forShare())
+        .executeTakeFirst()
+    : undefined;
+  const dateDue =
+    (args.mode === "opening" && invoice.dateDue) ||
+    calculateDueDate(args.dateIssued, term);
+  if (!dateDue)
+    throw new InvalidInputError("Cannot calculate the invoice due date.");
+  if (args.expectedDueDate && args.expectedDueDate !== dateDue) {
+    throw new ServerFnError(
+      `The invoice due date changed from ${args.expectedDueDate} to ${dateDue}. Review the updated due date before posting.`,
+      409
+    );
+  }
+  return dateDue;
+}
+
 /**
  * What posting a sales invoice on `postingDate` would be refused for, without
  * posting: the date rules (`pastSalesPostingDate`), the period, and the lines
@@ -10372,10 +10417,20 @@ function refusePastDatedSalesInvoice(invoice: {
  */
 export async function previewSalesInvoicePostingDate(
   ctx: ServiceContext,
-  args: { invoiceId: string; postingDate: string }
+  args: { invoiceId: string; postingDate: string; expectedDueDate?: string }
 ) {
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
+  const dates = async () => ({
+    postingDate: args.postingDate,
+    dateDue: await salesInvoicePostingDueDate(db, {
+      invoiceId: args.invoiceId,
+      companyId,
+      dateIssued: args.postingDate,
+      mode: "preview",
+      expectedDueDate: args.expectedDueDate
+    })
+  });
   const today = datetime
     .today(await getCompanyTimeZone(db, companyId))
     .toString();
@@ -10384,7 +10439,7 @@ export async function previewSalesInvoicePostingDate(
     if (postingStatus === "Posted") {
       await refuseClosedPostingPeriod(db, companyId, today);
     }
-    return { postingDate: today };
+    return dates();
   }
   if (postingStatus !== "Posted") {
     throw new InvalidInputError(
@@ -10396,7 +10451,7 @@ export async function previewSalesInvoicePostingDate(
     today,
     postingStatus
   });
-  if (!postingDate) return { postingDate: today };
+  if (!postingDate) return dates();
   await refuseClosedPostingPeriod(db, companyId, postingDate);
 
   const lines = await db
@@ -10480,7 +10535,7 @@ export async function previewSalesInvoicePostingDate(
     taxPointDate: postingDate,
     document: "sales invoice"
   });
-  return { postingDate };
+  return dates();
 }
 
 /**
@@ -10603,6 +10658,7 @@ export async function postSalesInvoice(
   const {
     type,
     invoiceId,
+    expectedDueDate,
     postingDate: requestedPostingDate
   } = postSalesInvoiceInput.parse(raw);
 
@@ -12217,28 +12273,19 @@ export async function postSalesInvoice(
               .execute();
           }
 
-          // Posting stamps dateIssued with the posting date, so recompute
-          // dateDue from the payment term to keep it consistent with the new
-          // issue date. An opening (backdated) invoice keeps the dates it was
-          // given.
-          // With no payment term the invoice still gets one, via Net 30.
-          const paymentTerm = invoiceHeader.paymentTermId
-            ? await trx
-                .selectFrom("paymentTerm")
-                .select(["daysDue", "calculationMethod"])
-                .where("id", "=", invoiceHeader.paymentTermId)
-                .where("companyId", "=", companyId)
-                .executeTakeFirst()
-            : undefined;
-          const dateDue =
-            (backdatedTo && invoiceHeader.dateDue) ||
-            calculateDueDate(dateIssued, paymentTerm);
+          const dateDue = await salesInvoicePostingDueDate(trx, {
+            invoiceId,
+            companyId,
+            dateIssued,
+            mode: backdatedTo ? "opening" : "post",
+            expectedDueDate
+          });
 
           const submitted = await trx
             .updateTable("salesInvoice")
             .set({
               dateIssued,
-              ...(dateDue ? { dateDue } : {}),
+              dateDue,
               postingDate,
               status: "Submitted"
             })

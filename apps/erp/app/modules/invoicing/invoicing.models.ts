@@ -354,7 +354,8 @@ export const salesInvoicePostOptionsValidator = z
 /** The screen requires a chosen date. API and MCP callers may omit it. */
 export const salesInvoicePostValidator =
   salesInvoicePostOptionsValidator.safeExtend({
-    postingDate: z.iso.date({ message: "Choose an invoice date" })
+    postingDate: z.iso.date({ message: "Choose an invoice date" }),
+    expectedDueDate: z.iso.date({ message: "Review the invoice due date" })
   });
 
 export const salesInvoiceShipmentValidator = z.object({

@@ -124,7 +124,7 @@ async function draftOrderInvoice(
     .where("id", "=", invoiceId)
     .where("companyId", "=", companyId)
     .execute();
-  return { invoiceId, periodId };
+  return { invoiceId, periodId, paymentTermId };
 }
 
 function header(company: Company, invoiceId: string) {
@@ -229,6 +229,111 @@ test.for([
     ]);
   }
 );
+
+test("a change to the payment term after preview requires confirming the new due date", async ({
+  company,
+  as
+}) => {
+  const { invoiceId, paymentTermId } = await draftOrderInvoice(
+    company,
+    as.system()
+  );
+  const caller = as.apiKey(finance);
+  const input = { invoiceId, postingDate: issued };
+  const preview = unwrap(await checkSalesInvoicePostingDate(caller, input));
+  expect(preview).toEqual({ postingDate: issued, dateDue: "2026-12-30" });
+
+  await company.db
+    .updateTable("paymentTerm")
+    .set({ daysDue: 0 })
+    .where("id", "=", paymentTermId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const before = await footprint(company, invoiceId);
+  expect(before.invoice.status).toBe("Draft");
+  const stale = await postSalesInvoice(caller, {
+    ...input,
+    expectedDueDate: preview.dateDue
+  });
+  expect(stale.error).toMatchObject({
+    category: "conflict",
+    status: 409,
+    message: expect.stringContaining("2026-12-30 to 2026-11-30")
+  });
+  expect(await footprint(company, invoiceId)).toEqual(before);
+
+  const refreshed = unwrap(await checkSalesInvoicePostingDate(caller, input));
+  expect(refreshed).toEqual({ postingDate: issued, dateDue: issued });
+  unwrap(
+    await postSalesInvoice(caller, {
+      ...input,
+      expectedDueDate: refreshed.dateDue
+    })
+  );
+  expect(await header(company, invoiceId)).toEqual({
+    status: "Submitted",
+    dateIssued: issued,
+    postingDate: issued,
+    dateDue: issued
+  });
+});
+
+test("a payment term reassigned while posting waits on the invoice invalidates its confirmed due date", async ({
+  company,
+  as,
+  connect
+}) => {
+  // Removing a prepaid term makes the invoice fall back to Net 30.
+  const { invoiceId } = await draftOrderInvoice(company, as.system(), 0);
+  const input = { invoiceId, postingDate: issued };
+  const preview = unwrap(
+    await checkSalesInvoicePostingDate(as.apiKey(finance), input)
+  );
+  expect(preview.dateDue).toBe(issued);
+  const before = await footprint(company, invoiceId);
+  const [holder, poster, monitor] = await Promise.all([
+    connect(),
+    connect(),
+    connect()
+  ]);
+  const [holderPid, posterPid] = await Promise.all([
+    backendPid(holder),
+    backendPid(poster)
+  ]);
+  const runPost = () =>
+    invokePosting(
+      { ...company.ctx, db: poster },
+      "post-sales-invoice",
+      { type: "post", ...input, expectedDueDate: preview.dateDue },
+      postInvoiceEngine
+    );
+  let posting: ReturnType<typeof runPost> | undefined;
+  let finished = false;
+  const changedDraft = await holder.transaction().execute(async (trx) => {
+    const draft = await trx
+      .updateTable("salesInvoice")
+      .set({ paymentTermId: null })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", company.companyId)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    // The posting initially reads the old committed term. Only the check on
+    // the locked invoice inside its write transaction can see the new one.
+    posting = runPost().finally(() => {
+      finished = true;
+    });
+    await waitUntilBlocked(monitor, holderPid, posterPid, () => finished);
+    return draft;
+  });
+  expect((await posting!).error).toMatchObject({
+    status: 409,
+    message: expect.stringContaining("2026-11-30 to 2026-12-30")
+  });
+  expect(await footprint(company, invoiceId)).toEqual({
+    ...before,
+    invoice: changedDraft
+  });
+});
 
 test.for(["explicit today", "omitted date"])(
   "%s posts today without Edit on Journal Entries",

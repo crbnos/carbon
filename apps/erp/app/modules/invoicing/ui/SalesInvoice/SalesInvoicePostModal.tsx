@@ -84,6 +84,7 @@ export type SalesInvoicePostResult = {
     warning: string | null;
   } | null;
   error?: { message: string } | null;
+  refreshDatePreview?: { postingDate: string; key: string };
   violations?: unknown[];
 };
 
@@ -506,26 +507,35 @@ const SalesInvoicePostBody = ({
   const [postingDate, setPostingDate] = useState<string | null>(
     defaultPostingDate
   );
-  const dateDue =
-    postingDate && paymentTerm
-      ? calculateDueDate(postingDate, paymentTerm)
-      : null;
+  const refresh = fetcher.data?.refreshDatePreview;
+  // A fetcher retains its previous response when the dialog reopens. Only
+  // a conflict from this opening should show its message and force a new read.
+  const [refreshKeyOnOpen] = useState(refresh?.key);
+  const refreshKey =
+    refresh?.postingDate === postingDate && refresh.key !== refreshKeyOnOpen
+      ? refresh.key
+      : undefined;
   const dateCheck = useLoaderQuery<typeof checkPostingDate>(
     postingDate
-      ? path.to.api.salesInvoicePostingDate(invoiceId, postingDate)
+      ? path.to.api.salesInvoicePostingDate(invoiceId, postingDate, refreshKey)
       : null,
     { refetchOnMount: "always" }
   );
   const dateError =
     dateCheck.data?.error?.message ??
-    (dateCheck.isError || !paymentTerm
-      ? t`The preview could not be loaded.`
+    (dateCheck.isError ? t`The preview could not be loaded.` : null);
+  const preview = dateCheck.data?.data;
+  const expectedDueDate =
+    !dateError && !dateCheck.isFetching && preview?.postingDate === postingDate
+      ? preview.dateDue
+      : null;
+  // A refused date still shows an estimate based on the draft's term.
+  // Only the server's successful preview can supply a confirmation.
+  const dateDue =
+    expectedDueDate ??
+    (dateCheck.data?.error && postingDate && paymentTerm
+      ? calculateDueDate(postingDate, paymentTerm)
       : null);
-  const dateBlocked =
-    !dateDue ||
-    !!dateError ||
-    dateCheck.isFetching ||
-    dateCheck.data?.data?.postingDate !== postingDate;
 
   const minStripeDueDate = companyToday.add({ days: 1 });
   const maxStripeDueDate = companyToday.add({ years: 5 });
@@ -678,11 +688,19 @@ const SalesInvoicePostBody = ({
             isRequired
             onChange={setPostingDate}
           />
+          {expectedDueDate && (
+            <Hidden name="expectedDueDate" value={expectedDueDate} />
+          )}
           <div className="w-full">
             <SummaryFact label={t`Due Date`}>
               {dateDue ? <DateTime value={dateDue} variant="date" /> : "—"}
             </SummaryFact>
           </div>
+          {refreshKey && fetcher.data?.error && (
+            <p role="status" className="w-full text-sm">
+              {fetcher.data.error.message}
+            </p>
+          )}
           {dateError && (
             <Alert variant="destructive" className="w-full">
               <LuTriangleAlert className="h-4 w-4" />
@@ -787,7 +805,7 @@ const SalesInvoicePostBody = ({
             isDisabled={
               fetcher.state !== "idle" ||
               isStripeBlocked ||
-              dateBlocked ||
+              !expectedDueDate ||
               (notificationType === "Email" && contactMissingEmail)
             }
             isLoading={fetcher.state !== "idle"}
