@@ -16103,6 +16103,9 @@ msgstr "प्रगति में"
 msgid "In Progress"
 msgstr "प्रगति में"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "Ramp में बिल खोलें और ब्राउज़र के एड्रेस बार से लिंक कॉपी करें।"
+
 msgid "In Review"
 msgstr "समीक्षा में"
 
@@ -18152,6 +18155,9 @@ msgstr "कंपनी के बाहर का लिंक"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "इस Carbon ग्राहक को इनमें से किसी एक से जोड़ें, या एक अलग Stripe ग्राहक बनाएँ।"
 
+msgid "Link to Ramp bill"
+msgstr "Ramp बिल से लिंक करें"
+
 msgid "Link to sales order line"
 msgstr "विक्रय आदेश पंक्ति से जोड़ें"
 
@@ -18183,6 +18189,9 @@ msgstr "लिंक किया गया रिकॉर्ड"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "एक साझा अनुभाग से जुड़ा है। हर जगह अपडेट करने के लिए इसे लाइब्रेरी में संपादित करें।"
+
+msgid "Linked to Ramp bill"
+msgstr "Ramp बिल से लिंक किया गया"
 
 msgid "Links"
 msgstr "लिंक"
@@ -25622,6 +25631,9 @@ msgstr "Ramp केवल एक की अनुमति देता है�
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp ने कनेक्शन को अधिकृत किया, लेकिन उसे सहेजा नहीं जा सका। दोबारा कनेक्ट करने का प्रयास करें।"
+
+msgid "Ramp bill link or ID"
+msgstr "Ramp बिल का लिंक या ID"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp कनेक्ट हो गया, लेकिन कॉन्फ़िगरेशन पूरा नहीं हुआ"
@@ -33225,6 +33237,9 @@ msgstr "कोटेशन को एक रिवीजन प्रत्य�
 msgid "The Ramp connection expired"
 msgstr "Ramp कनेक्शन समाप्त हो गया"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "Ramp सिंक ने अभी तक इस लिंक को स्वीकार नहीं किया है। यदि यह गलत बिल का नाम दर्शाता है, तो इसका लिंक हटा दें और सही बिल से लिंक करें।"
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "दर इस अवधि से वर्ष के अंत तक लागू होती है"
 
@@ -33919,6 +33934,9 @@ msgstr "यह आमंत्रण {0} में शामिल होने 
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "इस चालान का कोई उपयोगी नियत तिथि नहीं है — Stripe के लिए एक चुनें।"
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "यह चालान उसकी चालान तिथि पर नहीं, आज पोस्ट किया जाएगा:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "इस चालान में {currencyCode} के लिए 1 की दर का उपयोग किया गया है, लेकिन आज की दर {currentRate} है"
@@ -35383,6 +35401,9 @@ msgstr "असीमित रिकॉर्ड"
 msgid "Unlink"
 msgstr "अनलिंक करें"
 
+msgid "Unlink from Ramp bill"
+msgstr "Ramp बिल से लिंक हटाएं"
+
 msgid "Unlink job from sales order?"
 msgstr "जॉब को विक्रय आदेश से अलग करें?"
 
@@ -35391,6 +35412,9 @@ msgstr "वापसी को क्रय आदेश से अनलिं�
 
 msgid "Unlink RMA from sales order?"
 msgstr "RMA को विक्रय आदेश से अनलिंक करें?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Ramp बिल से लिंक हटाया गया"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35817,6 +35841,9 @@ msgstr "{0} के लिए परिकलित लागत का उपय
 
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "इसका उपयोग तब करें जब चालान Carbon में दर्ज किया गया हो और वही बिल Ramp में भी हो। अगले सिंक पर Carbon इस चालान के मुकाबले बिल की जाँच करता है और बिना कुछ पोस्ट किए उसे Ramp में सिंक्ड चिह्नित कर देता है। इसके बाद Ramp का भुगतान इस चालान का भुगतान करेगा।"
 
 msgid "Used by"
 msgstr "द्वारा प्रयुक्त"

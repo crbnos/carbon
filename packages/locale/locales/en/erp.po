@@ -16103,6 +16103,9 @@ msgstr "In progress"
 msgid "In Progress"
 msgstr "In Progress"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "In Ramp, open the bill and copy the link from the browser's address bar."
+
 msgid "In Review"
 msgstr "In Review"
 
@@ -18152,6 +18155,9 @@ msgstr "link outside company"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Link this Carbon customer to one of them, or create a separate Stripe customer."
 
+msgid "Link to Ramp bill"
+msgstr "Link to Ramp bill"
+
 msgid "Link to sales order line"
 msgstr "Link to sales order line"
 
@@ -18183,6 +18189,9 @@ msgstr "Linked Record"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Linked to a shared section. Edit it in the library to update it everywhere."
+
+msgid "Linked to Ramp bill"
+msgstr "Linked to Ramp bill"
 
 msgid "Links"
 msgstr "Links"
@@ -25622,6 +25631,9 @@ msgstr "Ramp allows only one. Disconnect the other system in Ramp, or connect Ca
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp authorized the connection but saving it failed. Try connecting again."
+
+msgid "Ramp bill link or ID"
+msgstr "Ramp bill link or ID"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp connected but setup didn't finish"
@@ -33225,6 +33237,9 @@ msgstr "The quote will be copied with a revision suffix"
 msgid "The Ramp connection expired"
 msgstr "The Ramp connection expired"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "The rate applies from this period to the end of the year"
 
@@ -33919,6 +33934,9 @@ msgstr "This invitation to join {0} has expired. You can request a new invite to
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "This invoice has no usable due date — choose one for Stripe."
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "This invoice posts today, not on its invoice date:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
@@ -35383,6 +35401,9 @@ msgstr "Unlimited records"
 msgid "Unlink"
 msgstr "Unlink"
 
+msgid "Unlink from Ramp bill"
+msgstr "Unlink from Ramp bill"
+
 msgid "Unlink job from sales order?"
 msgstr "Unlink job from sales order?"
 
@@ -35391,6 +35412,9 @@ msgstr "Unlink return from purchase order?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "Unlink RMA from sales order?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Unlinked from Ramp bill"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35817,6 +35841,9 @@ msgstr "Use the calculated cost for {0}"
 
 msgid "Use the record's value"
 msgstr "Use the record's value"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 
 msgid "Used by"
 msgstr "Used by"

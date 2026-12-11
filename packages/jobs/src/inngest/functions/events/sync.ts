@@ -283,7 +283,8 @@ export const syncFunction = inngest.createFunction(
             companyId,
             integration: provider,
             provider: resolved.provider,
-            integrationMetadata: resolved.metadata
+            integrationMetadata: resolved.metadata,
+            only: resolved.drainOnly
           });
         }
       });
