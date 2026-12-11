@@ -34,6 +34,9 @@ const head = (revision = 6): MethodDocument => ({
   materialSteps: [],
   materialUses: [],
   kitContents: new Map(),
+  corrections: [],
+  rework: [],
+  childMethods: {},
   labels: {
     items: {},
     processes: {},

@@ -1,0 +1,545 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import {
+  cn,
+  HStack,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Subheading,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  VStack
+} from "@carbon/react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import {
+  Background,
+  type Edge,
+  MarkerType,
+  MiniMap,
+  type Node,
+  type NodeChange,
+  Panel,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from "react";
+import {
+  LuArrowLeft,
+  LuInfo,
+  LuMaximize,
+  LuTriangleAlert
+} from "react-icons/lu";
+import { Link, useSearchParams } from "react-router";
+import { type FlowInput, flowInputOf } from "./flow-input";
+import {
+  type FlowEdge,
+  type FlowNode,
+  layoutMethodFlow,
+  type MethodFlowLayout
+} from "./flow-layout";
+import {
+  type FlowWarning,
+  type FlowWarningCode,
+  methodFlowWarnings
+} from "./flow-warnings";
+import { type FlowEdgeData, methodFlowEdgeTypes } from "./MethodFlowEdges";
+import {
+  BOX_WIDTH,
+  type FlowNodeData,
+  methodFlowNodeTypes
+} from "./MethodFlowNodes";
+import { useMethodEditor } from "./state/hooks";
+import type { RowKey } from "./state/model";
+
+const COLUMN = BOX_WIDTH + 160;
+const SLOT = 230;
+const LANE_GAP = 60;
+const proOptions = { hideAttribution: true };
+const NO_WARNINGS: FlowWarningCode[] = [];
+
+/** A column's left edge; a decision point and a join point sit in the gap after the box. */
+function xOf(column: number) {
+  // Columns are never negative, so `% 1` is the fraction after the box.
+  const part = column % 1;
+  const whole = column - part;
+  return (
+    whole * COLUMN +
+    (part === 0 ? 0 : part <= 0.5 ? BOX_WIDTH + 30 : BOX_WIDTH + 110)
+  );
+}
+
+/**
+ * The top of each lane: the main line at 0, rejects above it, the lanes below.
+ * A lane shares a row with an earlier one when their columns are apart, so a
+ * correction late in a long routing does not sit under every earlier lane.
+ */
+function laneTops(nodes: FlowNode[]) {
+  const slots = new Map<number, number>();
+  const span = new Map<number, [number, number]>();
+  for (const node of nodes) {
+    slots.set(node.lane, Math.max(slots.get(node.lane) ?? 0, node.slot + 1));
+    const [from, to] = span.get(node.lane) ?? [node.column, node.column];
+    span.set(node.lane, [
+      Math.min(from, node.column),
+      Math.max(to, node.column)
+    ]);
+  }
+  const tops = new Map<number, number>([
+    [-1, -90],
+    [0, 0]
+  ]);
+  // Each row: the column spans it holds and its height in slots.
+  const rows: { spans: [number, number][]; slots: number }[] = [];
+  const lanes = [...slots.keys()]
+    .filter((lane) => lane > 0)
+    .toSorted((a, b) => a - b);
+  const rowOf = new Map<number, number>();
+  for (const lane of lanes) {
+    const [from, to] = span.get(lane)!;
+    // A column apart on each side leaves room for the arrows in and out.
+    const fits = (row: (typeof rows)[number]) =>
+      row.spans.every(([a, b]) => to + 1 < a || b + 1 < from);
+    let index = rows.findIndex(fits);
+    if (index === -1) index = rows.push({ spans: [], slots: 0 }) - 1;
+    rows[index]!.spans.push([from, to]);
+    rows[index]!.slots = Math.max(rows[index]!.slots, slots.get(lane) ?? 1);
+    rowOf.set(lane, index);
+  }
+  const rowTops: number[] = [];
+  let next = (slots.get(0) ?? 1) * SLOT + LANE_GAP;
+  for (const row of rows) {
+    rowTops.push(next);
+    next += row.slots * SLOT + LANE_GAP;
+  }
+  for (const lane of lanes) tops.set(lane, rowTops[rowOf.get(lane)!]!);
+  return tops;
+}
+
+/** How far down from its lane's top each kind sits, so small marks line up with a box's middle. */
+function yOffset(node: FlowNode) {
+  switch (node.kind) {
+    case "decision":
+      return 60;
+    case "join":
+      return 68;
+    case "end":
+      return node.lane === 0 ? 66 : node.lane > 0 ? 22 : 0;
+    case "lane":
+      return -30;
+    default:
+      return 0;
+  }
+}
+
+// xyflow's default minimap grey matches its mask, so the boxes disappear.
+const miniMapColor = (node: Node) =>
+  node.type === "lane" ? "transparent" : "hsl(var(--muted-foreground) / 0.5)";
+
+/** Arrows from a decision point down to a lane. */
+const CHANNELED = new Set<FlowEdge["kind"]>(["result", "exit"]);
+
+function mainSlots(nodes: FlowNode[]) {
+  let slots = 1;
+  for (const node of nodes)
+    if (node.lane === 0) slots = Math.max(slots, node.slot + 1);
+  return slots;
+}
+
+const HANDLES: Partial<
+  Record<FlowEdge["kind"], { sourceHandle?: string; targetHandle?: string }>
+> = {
+  result: { sourceHandle: "down" },
+  exit: { sourceHandle: "down" },
+  rework: { sourceHandle: "down" },
+  return: { targetHandle: "below" },
+  reject: { sourceHandle: "up", targetHandle: "below" }
+};
+
+/** The warnings a box shows: its operation's, its step's or its correction's. */
+function warningTarget(node: FlowNode): string | null {
+  switch (node.kind) {
+    case "operation":
+      return node.operation.key;
+    case "decision":
+      return node.stepKey;
+    case "lane":
+      return node.id.startsWith("lane:rework:")
+        ? null
+        : `correction:${node.id.slice("lane:".length)}`;
+    default:
+      return null;
+  }
+}
+
+function toReactFlow(
+  layout: MethodFlowLayout,
+  warnings: FlowWarning[],
+  callbacks: Omit<FlowNodeData, "node" | "warnings">
+): { nodes: Node[]; edges: Edge[] } {
+  const codesOf = new Map<string, FlowWarningCode[]>();
+  for (const warning of warnings) {
+    const list = codesOf.get(warning.target);
+    if (list) list.push(warning.code);
+    else codesOf.set(warning.target, [warning.code]);
+  }
+  const tops = laneTops(layout.nodes);
+  const nodes: Node[] = layout.nodes.map((node) => ({
+    id: node.id,
+    type: node.kind,
+    position: {
+      x: xOf(node.column),
+      y: (tops.get(node.lane) ?? 0) + node.slot * SLOT + yOffset(node)
+    },
+    data: {
+      node,
+      warnings: codesOf.get(warningTarget(node) ?? "") ?? NO_WARNINGS,
+      ...callbacks
+    } satisfies FlowNodeData,
+    selectable: false,
+    draggable: false
+  }));
+  // The gap between the main line's boxes and the first lane's name.
+  const channelY = (tops.get(0) ?? 0) + mainSlots(layout.nodes) * SLOT + 10;
+  const edges: Edge[] = layout.edges.map((edge) => ({
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    ...HANDLES[edge.kind],
+    type: "flow",
+    data: {
+      kind: edge.kind,
+      label: edge.label,
+      channelY: CHANNELED.has(edge.kind) ? channelY : undefined
+    } satisfies FlowEdgeData,
+    markerEnd: {
+      type: MarkerType.ArrowClosed,
+      width: 14,
+      height: 14,
+      color: "hsl(var(--muted-foreground))"
+    }
+  }));
+  return { nodes, edges };
+}
+
+/** The method as the flow reads it, again after each change to the model. */
+function useFlowInput(): FlowInput {
+  const model = useMethodEditor((s) => s.model);
+  const head = useMethodEditor((s) => s.head);
+  // The model changes in place: `version` reads it again when it does.
+  const version = useMethodEditor((s) => s.version);
+  return useMemo(
+    () => flowInputOf(model, head),
+    // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
+    [model, head, version]
+  );
+}
+
+/** What looks unfinished in the method, for the review sheet's count. */
+export function useFlowWarnings(): FlowWarning[] {
+  const input = useFlowInput();
+  return useMemo(() => methodFlowWarnings(input), [input]);
+}
+
+type Size = { width: number; height: number };
+
+/**
+ * Lays the sizes xyflow measures over the derived nodes. A controlled flow
+ * hands its measurements back only through `onNodesChange`, and the minimap
+ * draws a node only once its size is on the node itself.
+ */
+function useMeasuredNodes(nodes: Node[]) {
+  const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    const measured = changes.flatMap((change) =>
+      change.type === "dimensions" && change.dimensions
+        ? [[change.id, change.dimensions] as const]
+        : []
+    );
+    if (measured.length === 0) return;
+    setSizes((previous) => {
+      const next = new Map(previous);
+      for (const [id, size] of measured) next.set(id, size);
+      return next;
+    });
+  }, []);
+  const shown = useMemo(
+    () =>
+      nodes.map((node) => {
+        const size = sizes.get(node.id);
+        return size ? { ...node, measured: size } : node;
+      }),
+    [nodes, sizes]
+  );
+  return { nodes: shown, onNodesChange };
+}
+
+/** How many columns the flow opens on: a long routing fitted whole is too small to read. */
+const OPENING_COLUMNS = 4;
+
+/**
+ * Shows the start of the flow, every lane of its first columns, when boxes
+ * come or go: not on every edit.
+ */
+function useFitOnChange(layout: MethodFlowLayout) {
+  const { fitView } = useReactFlow();
+  const count = layout.nodes.length;
+  const opening = useMemo(
+    () =>
+      layout.nodes
+        .filter((node) => node.column < OPENING_COLUMNS)
+        .map((node) => ({ id: node.id })),
+    // oxlint-disable-next-line react/exhaustive-deps -- refit only when boxes come or go
+    [count]
+  );
+  useEffect(() => {
+    if (opening.length === 0) return;
+    const timer = setTimeout(
+      () => fitView({ nodes: opening, padding: 0.15, maxZoom: 1 }),
+      50
+    );
+    return () => clearTimeout(timer);
+  }, [opening, fitView]);
+}
+
+type MethodFlowProps = {
+  onSelect: (key: RowKey) => void;
+  onOpenChild: (childMethodId: string) => void;
+};
+
+function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
+  const { t } = useLingui();
+  const { fitView } = useReactFlow();
+  const [params] = useSearchParams();
+  const input = useFlowInput();
+  const layout = useMemo(() => layoutMethodFlow(input), [input]);
+  const warnings = useMemo(() => methodFlowWarnings(input), [input]);
+  const { nodes, edges } = useMemo(
+    () => toReactFlow(layout, warnings, { onSelect, onOpenChild }),
+    [layout, warnings, onSelect, onOpenChild]
+  );
+  const measured = useMeasuredNodes(nodes);
+  useFitOnChange(layout);
+  // A node with no click handler on the canvas gets no pointer events, so the
+  // box click is handled here, and the buttons inside a box receive theirs.
+  const onNodeClick = useCallback(
+    (_event: MouseEvent, node: Node) => {
+      const { node: flowNode } = node.data as FlowNodeData;
+      if (flowNode.kind === "operation" && !flowNode.ghost)
+        onSelect(flowNode.operation.key);
+    },
+    [onSelect]
+  );
+
+  const from = params.get("from");
+  const back = from?.startsWith("/x/method/") ? from : null;
+
+  if (nodes.length === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+        <Trans>Add an operation to see its flow.</Trans>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-0 flex-1">
+      <ReactFlow
+        nodes={measured.nodes}
+        onNodesChange={measured.onNodesChange}
+        edges={edges}
+        nodeTypes={methodFlowNodeTypes}
+        edgeTypes={methodFlowEdgeTypes}
+        proOptions={proOptions}
+        onNodeClick={onNodeClick}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        edgesFocusable={false}
+        minZoom={0.02}
+        maxZoom={2}
+      >
+        <Background gap={20} size={1} />
+        <MiniMap
+          nodeColor={miniMapColor}
+          maskColor="hsl(var(--muted) / 0.6)"
+          nodeStrokeWidth={3}
+          pannable
+          zoomable
+          className="!bg-card !border-border max-md:!hidden"
+        />
+        {warnings.length > 0 && (
+          <Panel
+            position="top-right"
+            className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium"
+          >
+            <LuTriangleAlert className="size-3.5 text-muted-foreground" />
+            <Plural
+              value={warnings.length}
+              one="# warning"
+              other="# warnings"
+            />
+          </Panel>
+        )}
+        <Panel position="top-left" className="flex gap-2">
+          {back && (
+            <Link
+              to={back}
+              className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium hover:bg-accent/60"
+            >
+              <LuArrowLeft className="size-3.5" />
+              <Trans>Back</Trans>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => fitView({ padding: 0.15 })}
+            className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium hover:bg-accent/60"
+            aria-label={t`Fit the flow in view`}
+          >
+            <LuMaximize className="size-3.5" />
+            <Trans>Fit</Trans>
+          </button>
+        </Panel>
+      </ReactFlow>
+      <FlowLegend />
+    </div>
+  );
+}
+
+/** The routing as boxes and arrows: operations left to right, corrections and rework in lanes below. */
+export function MethodFlow(props: MethodFlowProps) {
+  return (
+    <ReactFlowProvider>
+      <MethodFlowInner {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function LegendRow({
+  mark,
+  children
+}: {
+  mark: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <HStack spacing={3} className="items-center">
+      <span className="grid w-8 shrink-0 place-items-center">{mark}</span>
+      <span className="text-[0.8125rem] text-foreground">{children}</span>
+    </HStack>
+  );
+}
+
+function FlowLegend() {
+  const { t } = useLingui();
+  const line = "h-0 w-8 border-t-2 border-muted-foreground";
+  return (
+    <div className="absolute bottom-3 left-3 z-20">
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={t`Show legend`}
+            className={cn(
+              "flex size-8 items-center justify-center rounded-md transition-colors max-md:size-11",
+              "border border-border bg-card/90 shadow-sm backdrop-blur",
+              "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            <LuInfo className="size-4" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align="start"
+          className="w-auto border-border p-3"
+        >
+          <Subheading variant="heavy" className="mb-2 block">
+            <Trans>Flow</Trans>
+          </Subheading>
+          <VStack spacing={2}>
+            <LegendRow mark={<span className={line} />}>
+              <Trans>The next operation</Trans>
+            </LegendRow>
+            <LegendRow mark={<span className={cn(line, "border-dotted")} />}>
+              <Trans>A path the floor chooses</Trans>
+            </LegendRow>
+            <LegendRow
+              mark={
+                <span className="size-4 rotate-45 rounded-sm border-2 border-foreground/70" />
+              }
+            >
+              <Trans>A step result decides the path</Trans>
+            </LegendRow>
+            <LegendRow
+              mark={
+                <span className="h-4 w-7 rounded border border-dashed border-muted-foreground/60" />
+              }
+            >
+              <Trans>A correction or rework operation</Trans>
+            </LegendRow>
+            <LegendRow
+              mark={
+                <span className="grid size-5 place-items-center rounded-full border border-foreground/50 text-[0.625rem] font-semibold">
+                  &amp;
+                </span>
+              }
+            >
+              <Trans>Parallel operations join</Trans>
+            </LegendRow>
+          </VStack>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+// The review is read-only: a click on the flow does nothing.
+const ignore = () => undefined;
+
+/**
+ * A review's change list, with the method's flow in a second tab. The flow is
+ * read-only here: a click selects nothing and opens no child method.
+ */
+export function ChangesAndFlow({ children }: { children: ReactNode }) {
+  return (
+    // A review drawer's body aligns its children to the start, so the tabs
+    // stretch themselves, and the flow panel keeps its height, not flex-1's.
+    <Tabs
+      defaultValue="changes"
+      className="flex w-full flex-col gap-3 self-stretch"
+    >
+      <TabsList className="self-start">
+        <TabsTrigger value="changes">
+          <Trans>Changes</Trans>
+        </TabsTrigger>
+        <TabsTrigger value="flow">
+          <Trans>Flow</Trans>
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="changes" className="mt-0">
+        {children}
+      </TabsContent>
+      <TabsContent
+        value="flow"
+        className="mt-0 flex h-[60vh] flex-none flex-col rounded-lg border border-border"
+      >
+        <MethodFlow onSelect={ignore} onOpenChild={ignore} />
+      </TabsContent>
+    </Tabs>
+  );
+}

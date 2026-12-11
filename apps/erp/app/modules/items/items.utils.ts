@@ -411,6 +411,53 @@ export type MethodRecorded = {
   materialIssued: Map<string, number>;
 };
 
+/** A correction as the flow draws it: a make method's own, or a job's snapshot. */
+export type MethodFlowCorrection = {
+  id: string;
+  name: string;
+  returnTo: "Re-inspect" | "Continue";
+  maxAttempts: number | null;
+  operations: {
+    /** The operation's id: a method operation id, or a job snapshot's `key`. */
+    key: string;
+    order: number;
+    operationOrder: "After Previous" | "With Previous";
+    operationType: Database["public"]["Enums"]["operationType"];
+    description: string | null;
+    processId: string | null;
+    workCenterId: string | null;
+    operationSupplierProcessId: string | null;
+    steps: {
+      name: string;
+      type: Database["public"]["Enums"]["procedureStepType"];
+    }[];
+    toolCount: number;
+  }[];
+  materials: {
+    itemId: string;
+    quantity: number;
+    operationKey: string | null;
+  }[];
+  /** The step results that suggest it. `stepId` is a step `id` of the document's own rows. */
+  triggers: {
+    stepId: string;
+    listValue: string | null;
+    measurementCondition: "Below Minimum" | "Above Maximum" | null;
+  }[];
+};
+
+/** A use of rework on a job: the operations it added and where it came from. */
+export type MethodReworkRun = {
+  id: string;
+  triggeredAtOperationId: string;
+  targetOperationId: string;
+  correctionId: string | null;
+  quantity: number;
+  reason: string;
+  /** The job operations with this `reworkId`. */
+  operationIds: string[];
+};
+
 export type MethodDocument = {
   root: {
     type: MethodRootType;
@@ -441,6 +488,12 @@ export type MethodDocument = {
   kitContents: Map<string, Map<string, number>>;
   /** Display names of what the rows, uses and kit contents name, by id. */
   labels: MethodLabels;
+  /** Empty on a quote, and on a correction's own document. */
+  corrections: MethodFlowCorrection[];
+  /** Job documents only; empty otherwise. */
+  rework: MethodReworkRun[];
+  /** A Make part's child make-method level, by material id. */
+  childMethods: Record<string, string>;
 };
 
 /**
@@ -3160,4 +3213,23 @@ export function correlate(
       t[sourceKey] = null;
     }
   }
+}
+
+/**
+ * Groups operations as the routing runs them: an operation
+ * that is "After Previous" (or first) starts a group; "With Previous" joins
+ * the group before it.
+ */
+export function operationGroups(
+  operations: { id: string; operationOrder: string }[]
+): string[][] {
+  const groups: string[][] = [];
+  operations.forEach((operation, i) => {
+    if (i > 0 && operation.operationOrder === "With Previous") {
+      groups[groups.length - 1]!.push(operation.id);
+    } else {
+      groups.push([operation.id]);
+    }
+  });
+  return groups;
 }

@@ -87,6 +87,9 @@ const doc = (): MethodDocument => ({
   materialSteps: [],
   materialUses: [],
   kitContents: new Map(),
+  corrections: [],
+  rework: [],
+  childMethods: {},
   labels: {
     items: {
       bolt: {

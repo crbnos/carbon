@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# gecikmiş} other {# gecikmiş}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parametre} other {# parametreler}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# test} other {# testler}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# takım} other {# takımlar}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# takım} other {# takımlar}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# sürüm} other {# sürüm}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# uyarı} other {# uyarı}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, one {# hafta} other {# hafta}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {# denemeden sonra} other {# denemeden sonra}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "Eşleşen # satırın tümünü seç"
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "Eşleşen satırların tümünü seç (yaklaşık #)"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {Akış # uyarı gösteriyor. Kaydetmeyi durdurmaz.} other {Akış # uyarı gösteriyor. Bunlar kaydetmeyi durdurmaz.}}"
+
 msgid "{count} grants"
 msgstr "{count} yetki"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, one {# uygunsuzluk toplamda} other {# uygunsuzluk 
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# adım} other {# adım}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# adım} other {# adım}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# tedarikçinin bir vergi yüzdesi var, ancak vergi kodu yok. Bunu seçin ve Vergi Kodu Ata'yı seçin.} other {# tedarikçinin bir vergi yüzdesi var, ancak vergi kodu yok. Bunları seçin ve Vergi Kodu Ata'yı seçin.}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}s"
 
 msgid "+{more} more"
 msgstr "+{more} daha"
+
+msgid "+{moreParts} more"
+msgstr "+{moreParts} daha"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} sipariş edildi"
@@ -2096,6 +2115,9 @@ msgstr "Bir projenin çalışmasını bir performans döneminde faturalayan bir 
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "Taşeron, belirli yetkinliklere ve kullanılabilir saatlere sahip bir tedarikçi ilgili kişisidir."
 
+msgid "A correction or rework operation"
+msgstr "Düzeltme veya yeniden işleme operasyonu"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Muhasebeleştirildi zamanı başka bir masraf numarasına taşıyan bir düzeltme. DCAA modunda her zaman onay bekler ve bunu talep eden kişi onaylayamaz."
 
@@ -2386,6 +2408,9 @@ msgstr "Bir parça, satın alınabilir veya üretilebilir belirli bir öğe hakk
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Bu adımda yerleştirildikten sonra bir parça devrilebilir — bir bağlama aparatı veya ikinci bir kişi göz önünde bulundurun."
+
+msgid "A path the floor chooses"
+msgstr "Atölyenin seçtiği bir yol"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."
@@ -2794,6 +2819,9 @@ msgstr "Bir adımda en fazla {MAX_PHOTO_CAPTURES} fotoğraf olabilir."
 
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
+
+msgid "A step result decides the path"
+msgstr "Bir adım sonucu yolu belirler"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Bir operasyon'un yerleştirilmiş zaman aralığı için iş merkezi veya operatör'ün saklı bir rezervasyonu — bir planlama çalışmasının gerçekleştirilmiş çıktısı ve Tahmin'in çizdiği şey."
@@ -3483,6 +3511,9 @@ msgstr "Operasyon ekle"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "Atölyede görmek için bir operasyon ekleyin."
+
+msgid "Add an operation to see its flow."
+msgstr "Akışı görmek için bir operasyon ekleyin."
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "Her rota operasyonunun beklenen zamanlarını ve tarama barkodlarını listeleyen bir operasyonlar bölümü ekleyin."
@@ -8970,6 +9001,9 @@ msgstr "Stok kartı ID'lerinin (parçalar, malzeme, sarf malzemeleri, takımlar 
 
 msgid "Controller, Accountant"
 msgstr "Kontrolör, Muhasebeci"
+
+msgid "Controls"
+msgstr "Kontroller"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "Planlamanın kullanımdan kaldırılmış bir stok kartını nasıl ele alacağını denetler: Önce tüket, ardıl stok kartına geçmeden önce mevcut stoku tüketir; Yeniyi tercih et, yeni talepleri yürürlüğe girdiğinde ardıl stok kartına yönlendirir; Yalnızca stok, yeni talepleri ardıl stok kartına yönlendirir ve eski stok kartından asgari emniyet stoku tutar; Stok yok, stok kartını planlamadan tamamen çıkarır."
@@ -14899,6 +14933,12 @@ msgstr "Mali Yıldan Bugüne"
 msgid "Fiscal Years"
 msgstr "Mali Yıllar"
 
+msgid "Fit"
+msgstr "Sığdır"
+
+msgid "Fit the flow in view"
+msgstr "Akışı görünüme sığdır"
+
 msgid "Fit view"
 msgstr "Uygun görünümü"
 
@@ -15006,6 +15046,9 @@ msgstr "Filo Adetleri"
 
 msgid "Flip over"
 msgstr "Ters çevir"
+
+msgid "Flow"
+msgstr "Akış"
 
 msgid "FLSA status"
 msgstr "FLSA durumu"
@@ -21703,6 +21746,9 @@ msgstr "Hiçbir açık işin hedef tarihi yoktur."
 msgid "No operation"
 msgstr "Operasyon yok"
 
+msgid "No operation issues this part."
+msgstr "Bu parça için malzeme çıkışı yapan operasyon yok."
+
 msgid "No operations"
 msgstr "Operasyonlar yok"
 
@@ -21941,6 +21987,9 @@ msgstr "Henüz istek yok."
 msgid "No resolution"
 msgstr "Çözüm yok"
 
+msgid "No result of this step continues the routing."
+msgstr "Bu adımın hiçbir sonucu rotaya devam etmiyor."
+
 msgid "No results"
 msgstr "Sonuç bulunamadı"
 
@@ -22028,6 +22077,9 @@ msgstr "Bu görünüme herhangi bir sıralama uygulanmadı"
 msgid "No statement for this period"
 msgstr "Bu dönem için ekstre yok"
 
+msgid "No step result leads to this correction."
+msgstr "Bu düzeltmeye yol açan adım sonucu yok."
+
 msgid "No step results suggest this correction."
 msgstr "Hiçbir adım sonucu bu düzeltmeyi önermiyor."
 
@@ -22084,6 +22136,9 @@ msgstr "Hiçbir tedarikçi parçası henüz eklenmemiş."
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "Hiçbir tedarikçi parçası \"{searchText}\" ile eşleşmiyor."
+
+msgid "No supplier process"
+msgstr "Tedarikçi prosesi yok"
 
 msgid "No suppliers yet"
 msgstr "Henüz tedarikçi yok"
@@ -23178,6 +23233,9 @@ msgstr "Açık Bakım emirleri"
 msgid "Open file: {0}"
 msgstr "Dosyayı aç: {0}"
 
+msgid "Open flow"
+msgstr "Akışı aç"
+
 msgid "Open in Carbon"
 msgstr "Carbon'da Aç"
 
@@ -23669,6 +23727,9 @@ msgstr "Satış türü kiralamalarda net kiralama yatırımından elde edilen ay
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Ona fon sağlayan veya iade edilen diğer ödemelerin mahsubu önce ondan kaldırılır; bu ödemeler muhasebeleştirilmiş kalır."
 
+msgid "Other results"
+msgstr "Diğer sonuçlar"
+
 msgid "other storage units"
 msgstr "diğer depolama birimleri"
 
@@ -23917,6 +23978,9 @@ msgstr "Carbon dışında ödendi"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "Peşin ödenen; alındığında bir ödeme olarak kaydedin"
+
+msgid "Parallel operations join"
+msgstr "Paralel operasyonlar birleşir"
 
 msgid "Parameter"
 msgstr "Parametre"
@@ -26383,6 +26447,12 @@ msgstr "İlk açık güne yeniden tarihlendir"
 msgid "Re-inspect at the operation that found it"
 msgstr "Bulduğu operasyonda yeniden muayene et"
 
+msgid "Re-inspect, max {count}"
+msgstr "Yeniden kontrol, en fazla {count}"
+
+msgid "Re-inspect, no limit"
+msgstr "Yeniden kontrol, sınırsız"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "Tekliflendirme, üretim ve muhasebe arasında veri yeniden girişi"
 
@@ -26978,6 +27048,9 @@ msgstr "Değişiklik İsteğini Reddet"
 
 msgid "Reject Lot"
 msgstr "Lotu Reddet"
+
+msgid "Reject or Partial"
+msgstr "Reddet veya Kısmi"
 
 msgid "Reject Quote"
 msgstr "Teklifi Reddet"
@@ -28403,11 +28476,17 @@ msgstr "İptal edildi"
 msgid "Rework"
 msgstr "Yeniden İşleme"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "Yeniden işleme (atölyede seçilen) veya fire"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Bir adım sonucunun önerdiği, yalnızca yeniden işlem operasyonları; örneğin bir kontrol somunun gevşek olduğunu bulduğunda yeniden torklama. Normal adetler bunları asla çalıştırmaz."
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Bir adım sonucunun önerdiği yalnızca yeniden işlem operasyonları. Bu iş emri, üretim yönteminden kendi kopyasını korur."
+
+msgid "Rework: {reason}"
+msgstr "Yeniden işleme: {reason}"
 
 msgid "RFQ"
 msgstr "Teklif Talebi"
@@ -29198,6 +29277,9 @@ msgstr "Fire / Kalite Maliyeti"
 
 msgid "scrap +{scrap}"
 msgstr "fire +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "Fire veya kalite sorunu"
 
 msgid "Scrap parts"
 msgstr "Parçaları fire ver"
@@ -30766,6 +30848,9 @@ msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"
 
 msgid "Show keyboard shortcuts"
 msgstr "Klavye kısayollarını göster"
+
+msgid "Show legend"
+msgstr "Açıklamayı göster"
 
 msgid "Show lines"
 msgstr "Satırları Göster"
@@ -33908,6 +33993,9 @@ msgstr "Daha yeni yöntem okunamadı"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Bu konumdaki sonraki {departmentName} işi {nextWorkDate} başlıyor."
 
+msgid "The next operation"
+msgstr "Sonraki operasyon"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Bu lokasyonda sonraki planlanan iş {nextWorkDate} başlıyor."
 
@@ -34801,6 +34889,9 @@ msgstr "Bu ilgili kişinin e-posta adresi yok."
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "Bu sözleşmenin faturaları otomatik olarak muhasebeleştirilir, bu nedenle onaylanması için faturaları oluşturmaya izin gereklidir."
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "Bu düzeltme deneme sınırı olmadan yeniden kontrol edilir."
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "Bu maliyet {lineAccount}'e muhasebeleştirildi, {jobAccount}'e değil."
 
@@ -35005,6 +35096,12 @@ msgstr "Bu Ay"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "Bu operasyon henüz zamanlanmaz — bar, çakışma çözüldüğünde nerede çalışacağını işaretler. Kapasiteyi tutmaz."
+
+msgid "This operation has no supplier process."
+msgstr "Bu operasyonun tedarikçi prosesi yok."
+
+msgid "This operation has no work center."
+msgstr "Bu operasyonun iş merkezi yok."
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "Bu operasyon partide ancak malzemesi diğerleriyle eşleşmiyor — kaldırın veya birlikte çalışacağını onaylayın"
@@ -37518,6 +37615,9 @@ msgstr "Gelen bir ürünü kontrol eden kişinin, onu alan kişiyle aynı olmas�
 msgid "Warning"
 msgstr "Uyarı"
 
+msgid "Warnings"
+msgstr "Uyarılar"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "Bir satış siparişi satırının taahhüt edilen tarihi karşılanamadığında uyarır ve karşılanabilecek en erken tarihi önerir."
 
@@ -38044,6 +38144,9 @@ msgstr "Malların gönderim şekline göre ne zaman ulaşmasını beklediğiniz 
 
 msgid "When your fiscal and tax years start"
 msgstr "Mali ve vergi yıllarınız ne zaman başlar"
+
+msgid "Where"
+msgstr "Nerede"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "Bir vergi kodunun uygulandığı yer: Müşterinin veya tedarikçinin Vergi sekmesi, kendi ülkesinin ve eyaletinin kodlarını önerir; eyaleti olmayan bir kod ise tüm ülkeye uygulanır."

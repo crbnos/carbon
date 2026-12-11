@@ -69,6 +69,41 @@ With [strict backflush](/docs/reference/strict-backflush) on, a version cannot b
 Each save is checked against the method you started from. If another person saved first, the review shows each field you both changed. Choose **"Your value"**, their value, or the value from before either of you changed it, then continue. If they removed a row you changed, **"Drop my changes to removed rows"** clears those changes. Nothing is overwritten without you choosing.
 </Callout>
 
+### Flow view
+
+**"Flow"** switches the list to a diagram of the routing. Operations run left to right in order. An operation set to **"With Previous"** sits under the operation before it, and a **"&"** mark shows where the parallel operations join again. The flow opens on its first four operations. **"Fit"** shows the whole routing. Click a box to select its operation and edit it in the panel on the right. Click a step type on a box to select the first step of that type.
+
+<Screenshot label="Flow view of a part's method, with three operations, a decision point after an inspection step and a correction lane below the main line" ratio="wide" />
+
+Each box shows one operation, with its four sides named as in IDEF0:
+
+- **"Controls"**: the steps, by type, the parameters and the procedure.
+- **"Parts"**: the parts the operation issues, with quantity. A Make part with a method of its own has an open-flow button that opens that method's flow. **"Back"** returns to the flow you came from.
+- **"Where"**: the work center. For Outside Processing, **"Supplier"** shows the supplier process.
+- The tools the operation uses.
+
+The flow also draws what can happen on the floor:
+
+- **A step result that starts a correction** gets a decision point after its operation. An arrow for each mapped result (a list value, **"Failed"**, **"Below minimum"** or **"Above maximum"**) leads to the correction's lane below the main line. **"Other results"** continue on the main line.
+- **A correction lane** shows the correction's operations in dashed boxes. Its last arrow returns to the inspection (**"Re-inspect, max 3"**) or to the next operation (**"Continue"**). With an attempt limit, a dotted arrow leads to **"Scrap or quality issue"**.
+- **An Inspection operation** has a dotted **"Reject or Partial"** arrow to **"Rework (chosen on the floor) or scrap"**.
+- **On a job**, each rework that ran has its own lane, named with its reason, with the quantity on its arrow.
+
+A triangle on a box marks something that looks unfinished. Point at it to read why. The count of warnings shows at the top right of the flow and in the review. Warnings never stop a save.
+
+| Warning | Shown on |
+| --- | --- |
+| "This operation has no work center." | A Process, Assembly or Inspection operation |
+| "This operation has no supplier process." | An Outside Processing operation |
+| "No operation issues this part." | The method: the part is listed under no operation |
+| "No step result leads to this correction." | The correction's lane |
+| "This correction re-inspects with no attempt limit." | The correction's lane |
+| "No result of this step continues the routing." | The decision point of a List step that leads every value to a correction |
+
+Unsaved changes show on the flow too: each box is marked **"New"**, **"Moved"** or **"Edited"**, and a deleted operation stays in place, struck through, until you save. **"Review and save"** and an open change request have a **"Flow"** tab beside **"Changes"**, with the method as it will be after the change.
+
+The flow is read-only: edit corrections in the **"Corrections"** card of the item's make method.
+
 A job's method opens in the same workspace. For a saved operation, the side panel also shows its status, assignee, events and chat, and lets you sync its procedure. A step shows the records operators made against it. Work already recorded on the floor is protected: an operation with production, a step with records, or a part with issued quantity cannot be deleted.
 
 A part that requires configuration still uses the separate bill of process and bill of material cards, where its configuration rules live.

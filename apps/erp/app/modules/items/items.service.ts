@@ -102,6 +102,7 @@ import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
+import type { JobCorrectionDefinition } from "~/modules/production/production.service";
 import {
   getCompanySettings,
   loadMethodWriteRefusals
@@ -200,7 +201,9 @@ import {
   type MethodConflict,
   methodConflictValues,
   type MethodDocument,
+  type MethodFlowCorrection,
   type MethodLabels,
+  type MethodReworkRun,
   type MethodPlan,
   type MethodRecorded,
   type MethodRefusal,
@@ -12690,35 +12693,53 @@ export async function readMethodDocuments(
   const operationIds = operations.map((row) => row.id);
   const materialIds = materials.map((row) => row.id);
 
-  const [steps, parameters, tools, materialSteps, materialUses] =
-    await Promise.all([
-      rowsOf("step", "operationId", operationIds, "sortOrder"),
-      rowsOf("parameter", "operationId", operationIds, "key"),
-      rowsOf("tool", "operationId", operationIds, "toolId"),
-      materialIds.length === 0
-        ? []
-        : sql<MethodDocument["materialSteps"][number]>`
+  const [
+    steps,
+    parameters,
+    tools,
+    materialSteps,
+    materialUses,
+    corrections,
+    rework,
+    childMethods
+  ] = await Promise.all([
+    rowsOf("step", "operationId", operationIds, "sortOrder"),
+    rowsOf("parameter", "operationId", operationIds, "key"),
+    rowsOf("tool", "operationId", operationIds, "toolId"),
+    materialIds.length === 0
+      ? []
+      : sql<MethodDocument["materialSteps"][number]>`
             SELECT ${sql.ref(t.materialStep.material)} AS "materialId",
               ${sql.ref(t.materialStep.step)} AS "stepId", quantity
             FROM ${sql.table(t.materialStep.table)}
             WHERE ${sql.ref(t.materialStep.material)} = ANY(${materialIds}::text[])`
-            .execute(db)
-            .then((r) => r.rows),
-      materialIds.length === 0
-        ? []
-        : sql<
-            MethodDocument["materialUses"][number] & {
-              label: MethodLabels["items"][string] | null;
-            }
-          >`
+          .execute(db)
+          .then((r) => r.rows),
+    materialIds.length === 0
+      ? []
+      : sql<
+          MethodDocument["materialUses"][number] & {
+            label: MethodLabels["items"][string] | null;
+          }
+        >`
             SELECT u.id, u."kitMaterialId", u."itemId",
               ${sql.ref(`u.${t.materialUse.step}`)} AS "stepId", u.quantity,
               ${labelOf("items", sql.ref("u.itemId"), sql.ref("u.companyId"))} AS label
             FROM ${sql.table(t.materialUse.table)} u
             WHERE u."kitMaterialId" = ANY(${materialIds}::text[]) AND u."companyId" = ${companyId}`
-            .execute(db)
-            .then((r) => r.rows)
-    ]);
+          .execute(db)
+          .then((r) => r.rows),
+    // A correction's own document and a quote carry no corrections.
+    correctionId || type === "quote"
+      ? new Map<string, MethodFlowCorrection[]>()
+      : type === "make"
+        ? readMakeCorrections(db, levelIds, companyId, labels)
+        : readJobCorrections(db, levelIds, companyId, labels),
+    type === "job"
+      ? readJobRework(db, operationIds, companyId)
+      : ([] as MethodReworkRun[]),
+    readChildMethods(db, type, materialIds, companyId)
+  ]);
   const stepIds = steps.map((row) => row.id);
   const toolIds = tools.map((row) => row.id);
   const [slides, toolSteps, kitContents, recorded] = await Promise.all([
@@ -12753,7 +12774,10 @@ export async function readMethodDocuments(
       materialUses: [],
       recorded,
       kitContents,
-      labels
+      labels,
+      corrections: corrections.get(root.id) ?? [],
+      rework: [],
+      childMethods: {}
     });
   }
   // Each row's level, through its parent: rows arrive in read order, so each
@@ -12794,7 +12818,370 @@ export async function readMethodDocuments(
       .get(use.kitMaterialId)
       ?.materialUses.push({ ...use, quantity: Number(use.quantity) });
   }
+  for (const run of rework)
+    levelOf.get(run.triggeredAtOperationId)?.rework.push(run);
+  for (const [materialId, levelId] of Object.entries(childMethods)) {
+    const doc = levelOf.get(materialId);
+    if (doc) doc.childMethods[materialId] = levelId;
+  }
   return documents;
+}
+
+type CorrectionTrigger = MethodFlowCorrection["triggers"][number];
+
+const groupBy = <T>(rows: readonly T[], keyOf: (row: T) => string) => {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return groups;
+};
+
+/**
+ * The corrections of make-method levels, with their operations, steps, tools,
+ * materials and triggers, by level id. Their operations and materials share
+ * the method's tables, so each is read by `methodCorrectionId`.
+ */
+async function readMakeCorrections(
+  db: Kysely<KyselyDatabase>,
+  levelIds: readonly string[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<Map<string, MethodFlowCorrection[]>> {
+  const byLevel = new Map<string, MethodFlowCorrection[]>();
+  if (levelIds.length === 0) return byLevel;
+  const corrections = await db
+    .selectFrom("methodCorrection")
+    .select(["id", "makeMethodId", "name", "returnTo", "maxAttempts", "order"])
+    .where("makeMethodId", "in", levelIds)
+    .where("companyId", "=", companyId)
+    .orderBy("order")
+    .orderBy("id")
+    .execute();
+  if (corrections.length === 0) return byLevel;
+  const correctionIds = corrections.map((row) => row.id);
+  const rowsOf = (
+    entity: MethodRowEntity,
+    column: string,
+    ids: readonly string[],
+    orderBy: string
+  ) =>
+    readMethodRows(
+      db,
+      "make",
+      entity,
+      { column, ids },
+      orderBy,
+      companyId,
+      labels
+    );
+
+  const [triggers, operations, materials] = await Promise.all([
+    db
+      .selectFrom("methodCorrectionTrigger")
+      .select([
+        "methodCorrectionId",
+        "methodOperationStepId",
+        "listValue",
+        "measurementCondition"
+      ])
+      .where("methodCorrectionId", "in", correctionIds)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .execute(),
+    rowsOf("operation", "methodCorrectionId", correctionIds, "order"),
+    rowsOf("material", "methodCorrectionId", correctionIds, "order")
+  ]);
+  const operationIds = operations.map((row) => row.id);
+  const [steps, tools] = await Promise.all([
+    rowsOf("step", "operationId", operationIds, "sortOrder"),
+    rowsOf("tool", "operationId", operationIds, "toolId")
+  ]);
+
+  const stepsOf = groupBy(steps, (row) => row.operationId as string);
+  const toolsOf = groupBy(tools, (row) => row.operationId as string);
+  const operationsOf = groupBy(
+    operations,
+    (row) => row.methodCorrectionId as string
+  );
+  const materialsOf = groupBy(
+    materials,
+    (row) => row.methodCorrectionId as string
+  );
+  const triggersOf = groupBy(triggers, (row) => row.methodCorrectionId);
+
+  for (const correction of corrections) {
+    const flow: MethodFlowCorrection = {
+      id: correction.id,
+      name: correction.name,
+      returnTo: correction.returnTo,
+      maxAttempts: correction.maxAttempts,
+      operations: (operationsOf.get(correction.id) ?? []).map((row) => ({
+        key: row.id,
+        order: Number(row.order),
+        operationOrder:
+          row.operationOrder as MethodFlowCorrection["operations"][number]["operationOrder"],
+        operationType:
+          row.operationType as MethodFlowCorrection["operations"][number]["operationType"],
+        description: (row.description as string | null) ?? null,
+        processId: (row.processId as string | null) ?? null,
+        workCenterId: (row.workCenterId as string | null) ?? null,
+        operationSupplierProcessId:
+          (row.operationSupplierProcessId as string | null) ?? null,
+        steps: (stepsOf.get(row.id) ?? []).map((step) => ({
+          name: step.name as string,
+          type: step.type as MethodFlowCorrection["operations"][number]["steps"][number]["type"]
+        })),
+        toolCount: toolsOf.get(row.id)?.length ?? 0
+      })),
+      materials: (materialsOf.get(correction.id) ?? []).map((row) => ({
+        itemId: row.itemId as string,
+        quantity: Number(row.quantity),
+        operationKey: (row.methodOperationId as string | null) ?? null
+      })),
+      triggers: (triggersOf.get(correction.id) ?? []).map(
+        (trigger): CorrectionTrigger => ({
+          stepId: trigger.methodOperationStepId,
+          listValue: trigger.listValue,
+          measurementCondition: trigger.measurementCondition
+        })
+      )
+    };
+    const list = byLevel.get(correction.makeMethodId);
+    if (list) list.push(flow);
+    else byLevel.set(correction.makeMethodId, [flow]);
+  }
+  return byLevel;
+}
+
+/**
+ * The correction snapshots of job make-method levels, by level id. A job
+ * correction holds its operations and materials as a `definition`, so the
+ * names of what it names are read here, apart from the job's own rows.
+ */
+async function readJobCorrections(
+  db: Kysely<KyselyDatabase>,
+  levelIds: readonly string[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<Map<string, MethodFlowCorrection[]>> {
+  const byLevel = new Map<string, MethodFlowCorrection[]>();
+  if (levelIds.length === 0) return byLevel;
+  const corrections = await db
+    .selectFrom("jobCorrection")
+    .select([
+      "id",
+      "jobMakeMethodId",
+      "name",
+      "returnTo",
+      "maxAttempts",
+      "order",
+      "definition"
+    ])
+    .where("jobMakeMethodId", "in", levelIds)
+    .where("companyId", "=", companyId)
+    .orderBy("order")
+    .orderBy("id")
+    .execute();
+  if (corrections.length === 0) return byLevel;
+  const triggers = await db
+    .selectFrom("jobCorrectionTrigger")
+    .select([
+      "jobCorrectionId",
+      "jobOperationStepId",
+      "listValue",
+      "measurementCondition"
+    ])
+    .where(
+      "jobCorrectionId",
+      "in",
+      corrections.map((row) => row.id)
+    )
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .execute();
+  const triggersOf = groupBy(triggers, (row) => row.jobCorrectionId);
+
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const processIds = new Set<string>();
+  const workCenterIds = new Set<string>();
+  const itemIds = new Set<string>();
+  for (const correction of corrections) {
+    const definition = correction.definition as JobCorrectionDefinition;
+    const list = byLevel.get(correction.jobMakeMethodId) ?? [];
+    byLevel.set(correction.jobMakeMethodId, list);
+    const operations = (definition.operations ?? []).map((entry, index) => {
+      const operation = entry.operation;
+      const processId = text(operation.processId);
+      const workCenterId = text(operation.workCenterId);
+      if (processId && !labels.processes[processId]) processIds.add(processId);
+      if (workCenterId && !labels.workCenters[workCenterId]) {
+        workCenterIds.add(workCenterId);
+      }
+      return {
+        key: entry.key,
+        order: index + 1,
+        operationOrder:
+          operation.operationOrder as MethodFlowCorrection["operations"][number]["operationOrder"],
+        operationType:
+          operation.operationType as MethodFlowCorrection["operations"][number]["operationType"],
+        description: text(operation.description),
+        processId,
+        workCenterId,
+        operationSupplierProcessId: text(operation.operationSupplierProcessId),
+        steps: (entry.steps ?? []).map((step) => ({
+          name: step.row.name as string,
+          type: step.row
+            .type as MethodFlowCorrection["operations"][number]["steps"][number]["type"]
+        })),
+        toolCount: entry.tools?.length ?? 0
+      };
+    });
+    const materials = (definition.materials ?? []).map((material) => {
+      if (!labels.items[material.itemId]) itemIds.add(material.itemId);
+      return {
+        itemId: material.itemId,
+        quantity: Number(material.quantity),
+        operationKey: material.operationKey ?? null
+      };
+    });
+    list.push({
+      id: correction.id,
+      name: correction.name,
+      returnTo: correction.returnTo,
+      maxAttempts: correction.maxAttempts,
+      operations,
+      materials,
+      triggers: (triggersOf.get(correction.id) ?? []).map(
+        (trigger): CorrectionTrigger => ({
+          stepId: trigger.jobOperationStepId,
+          listValue: trigger.listValue,
+          measurementCondition: trigger.measurementCondition
+        })
+      )
+    });
+  }
+
+  const [processes, workCenters, items] = await Promise.all([
+    processIds.size === 0
+      ? []
+      : db
+          .selectFrom("process")
+          .select(["id", "name"])
+          .where("id", "in", [...processIds])
+          .where("companyId", "=", companyId)
+          .execute(),
+    workCenterIds.size === 0
+      ? []
+      : db
+          .selectFrom("workCenter")
+          .select(["id", "name"])
+          .where("id", "in", [...workCenterIds])
+          .where("companyId", "=", companyId)
+          .execute(),
+    itemIds.size === 0
+      ? []
+      : db
+          .selectFrom("item")
+          .select(["id", "readableIdWithRevision", "name", "unitOfMeasureCode"])
+          .where("id", "in", [...itemIds])
+          .where("companyId", "=", companyId)
+          .execute()
+  ]);
+  for (const row of processes) labels.processes[row.id] = row.name;
+  for (const row of workCenters) labels.workCenters[row.id] = row.name;
+  for (const row of items) {
+    // A generated column, so never null in practice; with none, the flow shows the item id.
+    if (row.readableIdWithRevision === null) continue;
+    labels.items[row.id] = {
+      readableIdWithRevision: row.readableIdWithRevision,
+      name: row.name,
+      unitOfMeasureCode: row.unitOfMeasureCode
+    };
+  }
+  return byLevel;
+}
+
+/** The rework that ran from a job's operations, oldest first, with the operations each added. */
+async function readJobRework(
+  db: Kysely<KyselyDatabase>,
+  operationIds: readonly string[],
+  companyId: string
+): Promise<MethodReworkRun[]> {
+  if (operationIds.length === 0) return [];
+  const runs = await db
+    .selectFrom("rework")
+    .select([
+      "id",
+      "triggeredAtJobOperationId",
+      "targetJobOperationId",
+      "jobCorrectionId",
+      "quantity",
+      "reason"
+    ])
+    .where("triggeredAtJobOperationId", "in", operationIds)
+    .where("companyId", "=", companyId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
+  if (runs.length === 0) return [];
+  const added = await db
+    .selectFrom("jobOperation")
+    .select(["id", "reworkId"])
+    .where(
+      "reworkId",
+      "in",
+      runs.map((run) => run.id)
+    )
+    .where("companyId", "=", companyId)
+    .orderBy("order")
+    .orderBy("id")
+    .execute();
+  const addedOf = groupBy(added, (row) => row.reworkId as string);
+  return runs.map((run) => ({
+    id: run.id,
+    triggeredAtOperationId: run.triggeredAtJobOperationId,
+    targetOperationId: run.targetJobOperationId,
+    correctionId: run.jobCorrectionId,
+    quantity: Number(run.quantity),
+    reason: run.reason,
+    operationIds: (addedOf.get(run.id) ?? []).map((row) => row.id)
+  }));
+}
+
+/**
+ * The child make-method level of each Make part, by material id. A make
+ * method's material row already holds it as `materialMakeMethodId`.
+ */
+async function readChildMethods(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  materialIds: readonly string[],
+  companyId: string
+): Promise<Record<string, string>> {
+  if (type === "make" || materialIds.length === 0) return {};
+  const children =
+    type === "quote"
+      ? await db
+          .selectFrom("quoteMakeMethod")
+          .select(["id", "parentMaterialId"])
+          .where("parentMaterialId", "in", materialIds)
+          .where("companyId", "=", companyId)
+          .execute()
+      : await db
+          .selectFrom("jobMakeMethod")
+          .select(["id", "parentMaterialId"])
+          .where("parentMaterialId", "in", materialIds)
+          .where("companyId", "=", companyId)
+          .execute();
+  const childOf: Record<string, string> = {};
+  for (const child of children) {
+    if (child.parentMaterialId) childOf[child.parentMaterialId] = child.id;
+  }
+  return childOf;
 }
 
 type KitRow = {

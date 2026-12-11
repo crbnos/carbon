@@ -27,6 +27,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { nanoid } from "nanoid";
 import { useRef, useState } from "react";
+import { LuTriangleAlert } from "react-icons/lu";
 import { Submit, TextArea } from "~/components/Form";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -39,6 +40,7 @@ import {
 } from "../../items.utils";
 import { mergeTargetBody, postMethodJson } from "./change-requests";
 import { ChangeStoryView, type StoryMode, useValueText } from "./ChangeStory";
+import { ChangesAndFlow, useFlowWarnings } from "./MethodFlow";
 import {
   fieldSpec,
   type ReviewContext,
@@ -410,6 +412,7 @@ function ReviewBody({
         </DrawerDescription>
       </DrawerHeader>
       <DrawerBody className="gap-6">
+        <FlowWarningsNote />
         {unapplied > 0 && (
           <Alert variant="warning">
             <AlertTitle>
@@ -470,11 +473,13 @@ function ReviewBody({
                 onContinue={() => rebase.mutate()}
               />
             )}
-            <ChangeStoryView
-              groups={groups}
-              rootType={root.type}
-              mode={after}
-            />
+            <ChangesAndFlow>
+              <ChangeStoryView
+                groups={groups}
+                rootType={root.type}
+                mode={after}
+              />
+            </ChangesAndFlow>
           </>
         )}
       </DrawerBody>
@@ -691,5 +696,21 @@ function ConflictCard({
         direction="row"
       />
     </div>
+  );
+}
+
+/** The flow's warnings, as a count: advisory, so the save stays open. */
+function FlowWarningsNote() {
+  const count = useFlowWarnings().length;
+  if (count === 0) return null;
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <LuTriangleAlert className="size-4 shrink-0" />
+      <Plural
+        value={count}
+        one="The flow shows # warning. It does not stop the save."
+        other="The flow shows # warnings. They do not stop the save."
+      />
+    </p>
   );
 }

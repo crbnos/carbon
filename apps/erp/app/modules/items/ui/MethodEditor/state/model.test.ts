@@ -86,6 +86,9 @@ const doc = (type: "make" | "job" = "make"): MethodDocument => ({
   materialSteps: [{ materialId: "m1", stepId: "s2", quantity: 2 }],
   materialUses: [],
   kitContents: new Map(),
+  corrections: [],
+  rework: [],
+  childMethods: {},
   labels: {
     items: {},
     processes: {},

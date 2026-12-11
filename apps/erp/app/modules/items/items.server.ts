@@ -7800,7 +7800,9 @@ export const commitItemMethod = defineServiceFn({
  * One level of a method: its operations, steps, slides, parameters, tools and
  * materials, with the step links and points of use. `root.revision` is the
  * base a commit names. A job's document also holds the work the floor
- * recorded.
+ * recorded. `corrections` are the make method's or the job's corrections,
+ * `rework` the rework a job ran, and `childMethods` the child level of each
+ * Make part.
  *
  * @param root - The method: `{ type: "make" | "quote" | "job", id }`
  *

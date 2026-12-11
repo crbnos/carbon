@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import type { MethodDocument } from "../../items.utils";
+import { flowInputOf } from "./flow-input";
+import { buildModel, deleteRows, setFields } from "./state/model";
+
+const row = (id: string, values: Record<string, unknown>) => ({
+  id,
+  lineageId: `L-${id}`,
+  ...values
+});
+
+const head: MethodDocument = {
+  root: {
+    type: "job",
+    id: "jmm",
+    revisionRootId: "jmm",
+    revision: 1,
+    status: "Planned",
+    itemId: "ASSY",
+    readableId: "J-1",
+    version: null,
+    itemType: null,
+    scope: { jobId: "job" }
+  },
+  rows: {
+    operation: [
+      row("op20", {
+        order: 2,
+        description: "Join",
+        operationOrder: "With Previous",
+        operationType: "Assembly",
+        workCenterId: "wc-bench",
+        jobMakeMethodId: "jmm"
+      }),
+      row("op10", {
+        order: 1,
+        description: "Cut",
+        operationOrder: "After Previous",
+        operationType: "Process",
+        processId: "saw",
+        jobMakeMethodId: "jmm"
+      })
+    ],
+    step: [
+      row("s20", {
+        operationId: "op20",
+        sortOrder: 1,
+        name: "Torque check",
+        type: "List",
+        listValues: ["OK", "Loose"]
+      })
+    ],
+    slide: [],
+    parameter: [row("p10", { operationId: "op10", key: "rpm", value: "900" })],
+    tool: [row("t20", { operationId: "op20", toolId: "WRENCH", quantity: 1 })],
+    material: [
+      row("sub", {
+        jobMakeMethodId: "jmm",
+        jobOperationId: "op20",
+        itemId: "SUB-1",
+        quantity: 1,
+        methodType: "Make to Order",
+        order: 1
+      }),
+      row("glue", {
+        jobMakeMethodId: "jmm",
+        jobOperationId: null,
+        itemId: "GLUE",
+        quantity: 2,
+        methodType: "Pull from Inventory",
+        order: 2
+      })
+    ]
+  },
+  toolSteps: [],
+  materialSteps: [],
+  materialUses: [],
+  kitContents: new Map(),
+  corrections: [],
+  rework: [],
+  childMethods: { sub: "jmm-sub" },
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {}
+  }
+};
+
+const OP10 = "operation:L-op10";
+const OP20 = "operation:L-op20";
+
+const input = (edit?: (model: ReturnType<typeof buildModel>) => void) => {
+  const model = buildModel(head);
+  edit?.(model);
+  return flowInputOf(model, head);
+};
+
+describe("flowInputOf", () => {
+  it("lists operations in order with their number", () => {
+    const { operations } = input();
+    expect(operations.map((op) => [op.key, op.number])).toEqual([
+      [OP10, 1],
+      [OP20, 2]
+    ]);
+    const join = operations[1]!;
+    expect(join).toMatchObject({
+      id: "op20",
+      operationOrder: "With Previous",
+      operationType: "Assembly",
+      workCenterId: "wc-bench",
+      toolCount: 1,
+      parameterCount: 0
+    });
+    expect(join.steps).toEqual([
+      {
+        key: "step:L-s20",
+        id: "s20",
+        name: "Torque check",
+        type: "List",
+        listValues: ["OK", "Loose"]
+      }
+    ]);
+    expect(operations[0]).toMatchObject({
+      processId: "saw",
+      parameterCount: 1
+    });
+  });
+
+  it("reads an edited field over the saved one", () => {
+    const { operations } = input((model) =>
+      setFields(model, OP20, { operationOrder: "After Previous" })
+    );
+    expect(operations[1]!.operationOrder).toBe("After Previous");
+  });
+
+  it("leaves a deleted operation out", () => {
+    const { operations } = input((model) => deleteRows(model, [OP10]));
+    expect(operations.map((op) => op.key)).toEqual([OP20]);
+  });
+
+  it("takes a Make part's child method from the row or the document", () => {
+    const fromDocument = input().operations[1]!.parts[0]!;
+    expect(fromDocument).toMatchObject({
+      itemId: "SUB-1",
+      childMethodId: "jmm-sub"
+    });
+    const fromRow = input((model) =>
+      setFields(model, "material:L-sub", { materialMakeMethodId: "mm-sub" })
+    ).operations[1]!.parts[0]!;
+    expect(fromRow.childMethodId).toBe("mm-sub");
+  });
+
+  it("lists a deleted operation with its saved number", () => {
+    const { operations, deleted } = input((model) => deleteRows(model, [OP10]));
+    expect(operations.map((op) => op.key)).toEqual([OP20]);
+    expect(deleted.map((op) => [op.key, op.number])).toEqual([[OP10, 1]]);
+  });
+
+  it("marks an edited operation as changed", () => {
+    const { operations } = input((model) =>
+      setFields(model, OP10, { description: "Saw" })
+    );
+    expect(operations[0]!.change).toEqual({
+      isNew: false,
+      edited: true,
+      moved: false
+    });
+  });
+
+  it("lists parts with no operation", () => {
+    expect(input().unassignedParts).toEqual(["material:L-glue"]);
+  });
+});

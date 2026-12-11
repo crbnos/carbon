@@ -1647,7 +1647,11 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
 export const methodCommitValidator = z.object({
   root: methodRootValidator,
   baseRevision: z.number().int().min(0),
-  message: z.string().trim().min(1).max(500),
+  message: z
+    .string()
+    .trim()
+    .min(1, { message: "Say what changed and why" })
+    .max(500),
   changes: z.array(methodChangeValidator).min(1).max(2000)
 });
 
@@ -1708,7 +1712,11 @@ const oneMergeTarget = (v: {
 export const methodChangeRequestSubmitValidator = methodDraftValidator
   .extend({
     root: methodChangeRequestRootValidator,
-    message: z.string().trim().min(1).max(500),
+    message: z
+      .string()
+      .trim()
+      .min(1, { message: "Say what changed and why" })
+      .max(500),
     /** An approver's save: approve at once (the target is ignored for a job). */
     approve: z
       .object(methodMergeTargetFields)
@@ -1758,7 +1766,11 @@ export const methodChangeResubmitValidator = methodDraftValidator
 /** What every commit operation takes besides the method it names. */
 export const methodCommitFieldsValidator = z.object({
   baseRevision: z.number().int().min(0),
-  message: z.string().trim().min(1).max(500),
+  message: z
+    .string()
+    .trim()
+    .min(1, { message: "Say what changed and why" })
+    .max(500),
   changes: z.array(methodChangeValidator).min(1).max(2000),
   source: z.enum(["Editor", "API"]).default("API"),
   idempotencyKey: z.string().min(1).max(200).optional()

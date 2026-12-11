@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# 기한 초과} other {# 기한 초과}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# 매개변수} other {# 매개변수}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# 테스트} other {# 테스트}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# 공구} other {# 공구}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# 공구} other {# 공구}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# 버전} other {# 버전}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {경고 #건} other {경고 #건}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, other {#주}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {#회 시도 후} other {#회 시도 후}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {일치하는 #행 모두 선택} other {일치하�
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {일치하는 모든 행 선택(약 #)} other {일치하는 모든 행 선택(약 #)}}"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {흐름에 경고 #건이 표시됩니다. 저장을 막지 않습니다.} other {흐름에 경고 #건이 표시됩니다. 저장을 막지 않습니다.}}"
+
 msgid "{count} grants"
 msgstr "권한 {count}건"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, other {총 #건의 부적합}}"
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {단계 #개} other {단계 #개}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {단계 #개} other {단계 #개}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 개의 공급업체가 세금 백분율을 가지고 있지만 세금 코드가 없습니다. 선택하고 세금 코드 할당을 선택하세요.} other {# 개의 공급업체가 세금 백분율을 가지고 있지만 세금 코드가 없습니다. 선택하고 세금 코드 할당을 선택하세요.}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}시간"
 
 msgid "+{more} more"
 msgstr "+{more} 더"
+
+msgid "+{moreParts} more"
+msgstr "+{moreParts}개 더"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} 발주됨"
@@ -2096,6 +2115,9 @@ msgstr "성과 기간에 걸쳐 프로젝트 작업을 청구하는 계약입니
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "외주 인력은 특정 역량과 가용 시간을 가진 공급업체 담당자입니다."
 
+msgid "A correction or rework operation"
+msgstr "수정 또는 재작업 공정"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "전기된 시간을 다른 청구 번호로 이동하는 수정입니다. DCAA 모드에서는 항상 승인을 기다리며 이를 요청한 사람은 승인할 수 없습니다."
 
@@ -2386,6 +2408,9 @@ msgstr "품목(Part)은 구매하거나 제조할 수 있는 특정 아이템에
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "이 단계에서 부품이 배치되면 넘어질 수 있습니다. 지그나 추가 작업자를 고려하세요."
+
+msgid "A path the floor chooses"
+msgstr "현장에서 선택하는 경로"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "번호 풍선을 붙일 PDF 도면 또는 STEP 모델입니다. 클릭하여 파일을 선택하세요."
@@ -2794,6 +2819,9 @@ msgstr "한 단계에는 사진을 최대 {MAX_PHOTO_CAPTURES}장까지 추가�
 
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
+
+msgid "A step result decides the path"
+msgstr "단계 결과에 따라 경로가 결정됩니다"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "작업장 또는 작업자의 한 공정의 배치 시간 범위에 대한 저장된 예약 — 일정 생성 실행의 구체화된 결과물이며, 예측이 표시하는 대상입니다."
@@ -3483,6 +3511,9 @@ msgstr "공정 추가"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "현장에서 확인하려면 공정을 추가하세요."
+
+msgid "Add an operation to see its flow."
+msgstr "공정을 추가하면 흐름이 표시됩니다."
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "각 라우팅 공정의 예상 시간과 스캔 바코드를 나열하는 공정 섹션을 추가합니다."
@@ -8970,6 +9001,9 @@ msgstr "품목 ID(부품, 자재, 소모품, 공구, 서비스)에 소문자 포
 
 msgid "Controller, Accountant"
 msgstr "컨트롤러, 회계 담당자"
+
+msgid "Controls"
+msgstr "컨트롤"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "단종 품목을 계획에서 어떻게 처리할지 정합니다. 우선 소진은 후속 품목으로 전환하기 전에 보유 재고를 먼저 모두 소진하고, 신규 우선은 효력이 발생하면 신규 소요량을 후속 품목으로 돌리며, 재고만 사용은 신규 소요량을 후속 품목으로 돌리되 기존 품목의 최소 서비스 예비량은 유지하고, 재고 없음은 품목을 계획에서 완전히 제외합니다."
@@ -14899,6 +14933,12 @@ msgstr "회계연도 누계"
 msgid "Fiscal Years"
 msgstr "회계연도"
 
+msgid "Fit"
+msgstr "맞춤"
+
+msgid "Fit the flow in view"
+msgstr "흐름을 화면에 맞춤"
+
 msgid "Fit view"
 msgstr "보기에 맞춤"
 
@@ -15006,6 +15046,9 @@ msgstr "플릿 단위"
 
 msgid "Flip over"
 msgstr "뒤집기"
+
+msgid "Flow"
+msgstr "흐름"
 
 msgid "FLSA status"
 msgstr "FLSA 상태"
@@ -21703,6 +21746,9 @@ msgstr "미결 작업에 대상 날짜가 없습니다."
 msgid "No operation"
 msgstr "공정 없음"
 
+msgid "No operation issues this part."
+msgstr "이 부품을 불출하는 공정이 없습니다."
+
 msgid "No operations"
 msgstr "공정 없음"
 
@@ -21941,6 +21987,9 @@ msgstr "아직 요청이 없습니다."
 msgid "No resolution"
 msgstr "해결책 없음"
 
+msgid "No result of this step continues the routing."
+msgstr "이 단계의 어떤 결과도 라우팅을 계속하지 않습니다."
+
 msgid "No results"
 msgstr "결과 없음"
 
@@ -22028,6 +22077,9 @@ msgstr "이 보기에는 정렬이 적용되지 않았습니다"
 msgid "No statement for this period"
 msgstr "이 기간에 대한 명세서가 없습니다"
 
+msgid "No step result leads to this correction."
+msgstr "이 수정으로 이어지는 단계 결과가 없습니다."
+
 msgid "No step results suggest this correction."
 msgstr "이 수정 사항을 제안하는 단계 결과가 없습니다."
 
@@ -22084,6 +22136,9 @@ msgstr "공급업체 부품이 아직 추가되지 않았습니다."
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "일치하는 공급업체 부품이 없습니다 「{searchText}」."
+
+msgid "No supplier process"
+msgstr "공급업체 공법 없음"
 
 msgid "No suppliers yet"
 msgstr "아직 공급업체가 없습니다"
@@ -23178,6 +23233,9 @@ msgstr "미결 유지보수 지시"
 msgid "Open file: {0}"
 msgstr "파일 열기: {0}"
 
+msgid "Open flow"
+msgstr "흐름 열기"
+
 msgid "Open in Carbon"
 msgstr "Carbon에서 열기"
 
@@ -23669,6 +23727,9 @@ msgstr "판매형 리스의 순투자에서 발생한 매월 이자에 대한 �
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "이 지불이 자금을 대거나 환불하는 다른 지불은 먼저 적용이 해제되며, 전기 상태로 남습니다."
 
+msgid "Other results"
+msgstr "다른 결과"
+
 msgid "other storage units"
 msgstr "다른 보관 단위"
 
@@ -23917,6 +23978,9 @@ msgstr "Carbon 외부에서 지불됨"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "선금으로 지불되며, 받으면 지불로 기록하세요."
+
+msgid "Parallel operations join"
+msgstr "병렬 공정 합류"
 
 msgid "Parameter"
 msgstr "매개변수"
@@ -26383,6 +26447,12 @@ msgstr "첫 개설 날짜로 다시 설정"
 msgid "Re-inspect at the operation that found it"
 msgstr "발견한 공정에서 재검사"
 
+msgid "Re-inspect, max {count}"
+msgstr "재검사, 최대 {count}회"
+
+msgid "Re-inspect, no limit"
+msgstr "재검사, 횟수 제한 없음"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "견적, 현장, 재무 간 데이터 재입력"
 
@@ -26978,6 +27048,9 @@ msgstr "변경 요청 거부"
 
 msgid "Reject Lot"
 msgstr "로트 거부"
+
+msgid "Reject or Partial"
+msgstr "거부 또는 부분"
 
 msgid "Reject Quote"
 msgstr "견적서 거부"
@@ -28403,11 +28476,17 @@ msgstr "취소됨"
 msgid "Rework"
 msgstr "재작업"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "재작업(현장에서 선택) 또는 스크랩"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "단계 결과가 제안하는 재작업 전용 공정입니다. 예를 들어 검사에서 너트가 너무 느슨하다고 확인되면 너트 재체결을 제안합니다. 정상 판정된 개는 이 공정을 실행하지 않습니다."
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "단계 결과가 제안하는 재작업 전용 공정입니다. 이 작업 지시는 생산 방법의 사본을 자체적으로 유지합니다."
+
+msgid "Rework: {reason}"
+msgstr "재작업: {reason}"
 
 msgid "RFQ"
 msgstr "RFQ"
@@ -29198,6 +29277,9 @@ msgstr "스크랩 / 품질 원가"
 
 msgid "scrap +{scrap}"
 msgstr "스크랩 +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "스크랩 또는 품질 문제"
 
 msgid "Scrap parts"
 msgstr "부품 스크랩"
@@ -30766,6 +30848,9 @@ msgstr "BoM 탐색기 라인에 품목 ID 표시"
 
 msgid "Show keyboard shortcuts"
 msgstr "키보드 단축키 표시"
+
+msgid "Show legend"
+msgstr "범례 표시"
 
 msgid "Show lines"
 msgstr "라인 표시"
@@ -33908,6 +33993,9 @@ msgstr "최신 방법을 읽을 수 없습니다."
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "이 사업장에서 다음 {departmentName} 작업은 {nextWorkDate}에 시작합니다."
 
+msgid "The next operation"
+msgstr "다음 공정"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "이 사업장의 다음 예약된 작업은 {nextWorkDate}에 시작됩니다."
 
@@ -34801,6 +34889,9 @@ msgstr "이 담당자는 이메일 주소가 없습니다."
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "이 계약의 송장은 자동으로 전기되므로, 확인하려면 송장을 생성할 권한이 필요합니다."
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "이 수정은 시도 횟수 제한 없이 재검사합니다."
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "이 원가는 {lineAccount}에 전기되었으며, 작업 지시의 {jobAccount}에는 전기되지 않았습니다."
 
@@ -35005,6 +35096,12 @@ msgstr "이번 달"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "이 공정은 아직 일정을 잡을 수 없습니다 — 표시줄은 충돌이 해결되면 실행되는 위치를 표시합니다. 용량을 보유하지 않습니다."
+
+msgid "This operation has no supplier process."
+msgstr "이 공정에는 공급업체 공법이 없습니다."
+
+msgid "This operation has no work center."
+msgstr "이 공정에는 작업장이 없습니다."
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "이 공정은 배치에 있지만 그 자재가 다른 것들과 일치하지 않습니다 — 제거하거나 함께 실행되도록 확인하세요."
@@ -37518,6 +37615,9 @@ msgstr "입고 품목을 검사하는 사람이 해당 품목을 입고 처리�
 msgid "Warning"
 msgstr "경고"
 
+msgid "Warnings"
+msgstr "경고"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "판매 주문 라인의 약속 날짜를 맞출 수 없을 때 경고하고, 맞출 수 있는 가장 빠른 날짜를 제안합니다."
 
@@ -38044,6 +38144,9 @@ msgstr "배송 방식에 따라 물품이 도착할 것으로 예상되는 날�
 
 msgid "When your fiscal and tax years start"
 msgstr "귀사의 회계연도 및 세무연도가 시작될 때"
+
+msgid "Where"
+msgstr "위치"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "세금 코드의 적용 범위입니다. 고객 또는 공급업체의 세금 탭은 해당 국가 및 주의 코드를 제안하며, 주가 없는 코드는 국가 전체에 적용됩니다."

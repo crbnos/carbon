@@ -3,17 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { operationGroups } from "~/modules/items/items.utils";
 import {
   correctionDependencyEdges,
   correctionInitialStatuses,
-  correctionOperationGroups,
   matchStepsByName
 } from "./production.service";
 
 describe("correctionOperationGroups", () => {
   it("runs a sequence one operation after another", () => {
     expect(
-      correctionOperationGroups([
+      operationGroups([
         { id: "teardown", operationOrder: "After Previous" },
         { id: "clean", operationOrder: "After Previous" },
         { id: "retorque", operationOrder: "After Previous" }
@@ -23,7 +23,7 @@ describe("correctionOperationGroups", () => {
 
   it("puts a With Previous operation in the group before it", () => {
     expect(
-      correctionOperationGroups([
+      operationGroups([
         { id: "teardown", operationOrder: "After Previous" },
         { id: "clean", operationOrder: "After Previous" },
         { id: "inspect-parts", operationOrder: "With Previous" },
@@ -34,9 +34,7 @@ describe("correctionOperationGroups", () => {
 
   it("starts a group with the first operation whatever its order", () => {
     expect(
-      correctionOperationGroups([
-        { id: "sand", operationOrder: "With Previous" }
-      ])
+      operationGroups([{ id: "sand", operationOrder: "With Previous" }])
     ).toEqual([["sand"]]);
   });
 });

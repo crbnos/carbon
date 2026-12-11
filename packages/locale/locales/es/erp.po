@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# Atrasado} other {# Atrasados}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parámetro} other {# parámetros}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# prueba} other {# pruebas}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# herramienta} other {# herramientas}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# herramienta} other {# herramientas}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# versión} other {# versiones}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# advertencia} other {# advertencias}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, one {# semana} other {# semanas}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {tras # intento} other {tras # intentos}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {Seleccionar # fila coincidente} other {Seleccionar 
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {Seleccionar todas las filas coincidentes (aprox. #)} other {Seleccionar todas las filas coincidentes (aprox. #)}}"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {El flujo muestra # advertencia. No detiene el guardado.} other {El flujo muestra # advertencias. No detienen el guardado.}}"
+
 msgid "{count} grants"
 msgstr "{count} permisos"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, one {# no conformidad en total} other {# no confor
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# paso} other {# pasos}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# paso} other {# pasos}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# proveedor tiene un porcentaje de impuesto y ningún código de impuesto. Seleccionarlo y elegir Asignar código de impuesto.} other {# proveedores tienen un porcentaje de impuesto y ningún código de impuesto. Seleccionarlos y elegir Asignar código de impuesto.}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} más"
+
+msgid "+{moreParts} more"
+msgstr "+{moreParts} más"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} en pedido"
@@ -2096,6 +2115,9 @@ msgstr "Un contrato que factura el trabajo de un proyecto durante un período de
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "Un contratista es un contacto de proveedor con habilidades particulares y horas disponibles"
 
+msgid "A correction or rework operation"
+msgstr "Una operación de corrección o retrabajo"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Una corrección que mueve el tiempo contabilizado a otro número de cargo. En modo DCAA siempre espera aprobación, y la persona que lo solicitó no puede aprobarlo."
 
@@ -2386,6 +2408,9 @@ msgstr "Una parte contiene la información sobre un artículo específico que pu
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Una pieza en este paso puede volcarse una vez colocada — considera un dispositivo de sujeción o una segunda persona."
+
+msgid "A path the floor chooses"
+msgstr "Una ruta que elige la planta"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Un plano en PDF para asignar globos, o un modelo STEP. Haga clic para elegir un archivo."
@@ -2794,6 +2819,9 @@ msgstr "Un paso puede tener hasta {MAX_PHOTO_CAPTURES} fotos."
 
 msgid "A step needs a name."
 msgstr "Un paso necesita un nombre."
+
+msgid "A step result decides the path"
+msgstr "El resultado de un paso decide la ruta"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Una reserva almacenada de un centro de trabajo u operario para el lapso de tiempo colocado de una operación — el resultado materializado de una ejecución de programación, y lo que el Pronóstico dibuja."
@@ -3483,6 +3511,9 @@ msgstr "Agregar una operación"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "Agregue una operación para verla en la planta."
+
+msgid "Add an operation to see its flow."
+msgstr "Agrega una operación para ver su flujo."
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "Agregar una sección de operaciones que enumere cada operación de la ruta de fabricación con sus tiempos esperados y códigos de barras para escanear."
@@ -8970,6 +9001,9 @@ msgstr "Controla si los IDs de elementos (piezas, materiales, consumibles, herra
 
 msgid "Controller, Accountant"
 msgstr "Controlador, Contador"
+
+msgid "Controls"
+msgstr "Controles"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "Controla cómo la planificación gestiona un artículo descatalogado: Consumir primero agota las existencias disponibles antes de cambiar al sucesor, Preferir nuevo redirige la nueva demanda al sucesor una vez que esté vigente, Solo existencias redirige la nueva demanda y mantiene una reserva mínima para el nivel de servicio del artículo antiguo, y Sin existencias excluye el artículo de la planificación por completo."
@@ -14899,6 +14933,12 @@ msgstr "Ejercicio fiscal hasta la fecha"
 msgid "Fiscal Years"
 msgstr "Ejercicios fiscales"
 
+msgid "Fit"
+msgstr "Ajustar"
+
+msgid "Fit the flow in view"
+msgstr "Ajustar el flujo a la vista"
+
 msgid "Fit view"
 msgstr "Ajustar vista"
 
@@ -15006,6 +15046,9 @@ msgstr "Unidades de flota"
 
 msgid "Flip over"
 msgstr "Dar la vuelta"
+
+msgid "Flow"
+msgstr "Flujo"
 
 msgid "FLSA status"
 msgstr "Estado FLSA"
@@ -21703,6 +21746,9 @@ msgstr "Ningún trabajo abierto tiene una fecha objetivo."
 msgid "No operation"
 msgstr "Sin operación"
 
+msgid "No operation issues this part."
+msgstr "Ninguna operación hace salida de material de esta pieza."
+
 msgid "No operations"
 msgstr "Sin operaciones"
 
@@ -21941,6 +21987,9 @@ msgstr "Sin solicitudes aún."
 msgid "No resolution"
 msgstr "Sin resolución"
 
+msgid "No result of this step continues the routing."
+msgstr "Ningún resultado de este paso continúa la ruta de fabricación."
+
 msgid "No results"
 msgstr "Sin resultados"
 
@@ -22028,6 +22077,9 @@ msgstr "No hay ordenamientos aplicados a esta vista"
 msgid "No statement for this period"
 msgstr "Sin estado de cuenta para este período"
 
+msgid "No step result leads to this correction."
+msgstr "Ningún resultado de paso lleva a esta corrección."
+
 msgid "No step results suggest this correction."
 msgstr "Ningún resultado de paso sugiere esta corrección."
 
@@ -22084,6 +22136,9 @@ msgstr "Aún no se han añadido piezas de proveedor."
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "No hay piezas de proveedor que coincidan con «{searchText}»."
+
+msgid "No supplier process"
+msgstr "Sin proceso del proveedor"
 
 msgid "No suppliers yet"
 msgstr "Sin proveedores aún"
@@ -23178,6 +23233,9 @@ msgstr "Órdenes de mantenimiento abiertas"
 msgid "Open file: {0}"
 msgstr "Abrir archivo: {0}"
 
+msgid "Open flow"
+msgstr "Abrir flujo"
+
 msgid "Open in Carbon"
 msgstr "Abrir en Carbon"
 
@@ -23669,6 +23727,9 @@ msgstr "Cuenta contable de Otros ingresos para los intereses mensuales ganados e
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Primero se desaplican de él los demás pagos que financia o reembolsa; siguen contabilizados."
 
+msgid "Other results"
+msgstr "Otros resultados"
+
 msgid "other storage units"
 msgstr "otras unidades de almacenamiento"
 
@@ -23917,6 +23978,9 @@ msgstr "Pagado fuera de Carbon"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "Pagado por adelantado; regístralo como un pago una vez recibido"
+
+msgid "Parallel operations join"
+msgstr "Unión de operaciones en paralelo"
 
 msgid "Parameter"
 msgstr "Parámetro"
@@ -26383,6 +26447,12 @@ msgstr "Redatar al primer día abierto"
 msgid "Re-inspect at the operation that found it"
 msgstr "Volver a inspeccionar en la operación que la detectó"
 
+msgid "Re-inspect, max {count}"
+msgstr "Reinspeccionar, máx. {count}"
+
+msgid "Re-inspect, no limit"
+msgstr "Reinspeccionar, sin límite"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "Re-ingreso de datos entre cotización, piso de producción y finanzas"
 
@@ -26978,6 +27048,9 @@ msgstr "Rechazar Solicitud de Cambio"
 
 msgid "Reject Lot"
 msgstr "Rechazar Lote"
+
+msgid "Reject or Partial"
+msgstr "Rechazar o Parcial"
 
 msgid "Reject Quote"
 msgstr "Rechazar Cotización"
@@ -28403,11 +28476,17 @@ msgstr "Revocado"
 msgid "Rework"
 msgstr "Retrabajo"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "Retrabajo (elegido en planta) o desperdicio"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Operaciones solo de retrabajo que sugiere un resultado de paso, como volver a apretar una tuerca cuando una verificación detecta que está floja. Las unidades normales nunca las ejecutan."
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Operaciones solo de retrabajo que sugiere un resultado de paso. Esta orden de trabajo conserva su propia copia del método de fabricación."
+
+msgid "Rework: {reason}"
+msgstr "Retrabajo: {reason}"
 
 msgid "RFQ"
 msgstr "RFQ"
@@ -29198,6 +29277,9 @@ msgstr "Desperdicio / Costo de Calidad"
 
 msgid "scrap +{scrap}"
 msgstr "desperdicio +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "Desperdicio o incidencia de calidad"
 
 msgid "Scrap parts"
 msgstr "Registrar desperdicio de piezas"
@@ -30766,6 +30848,9 @@ msgstr "Mostrar IDs de artículos en las líneas del explorador de BOM"
 
 msgid "Show keyboard shortcuts"
 msgstr "Mostrar atajos de teclado"
+
+msgid "Show legend"
+msgstr "Mostrar leyenda"
 
 msgid "Show lines"
 msgstr "Mostrar líneas"
@@ -33908,6 +33993,9 @@ msgstr "No se pudo leer el método más reciente"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "El siguiente trabajo de {departmentName} en esta ubicación comienza {nextWorkDate}."
 
+msgid "The next operation"
+msgstr "La siguiente operación"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "El siguiente trabajo programado en esta ubicación comienza {nextWorkDate}."
 
@@ -34801,6 +34889,9 @@ msgstr "Este contacto no tiene dirección de correo electrónico."
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "Las facturas de este contrato se contabilizan automáticamente, por lo que confirmarlas requiere permiso para crear facturas."
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "Esta corrección reinspecciona sin límite de intentos."
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "Este costo se contabilizó en {lineAccount}, no en {jobAccount} de la orden de trabajo."
 
@@ -35005,6 +35096,12 @@ msgstr "Este Mes"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "Esta operación aún no se puede programar — la barra marca dónde se ejecutaría una vez que se resuelva el conflicto. No está manteniendo capacidad."
+
+msgid "This operation has no supplier process."
+msgstr "Esta operación no tiene proceso del proveedor."
+
+msgid "This operation has no work center."
+msgstr "Esta operación no tiene centro de trabajo."
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "Esta operación está en el lote pero su material no coincide con los otros — quítela o confirme que se ejecuta junto con ellos."
@@ -37518,6 +37615,9 @@ msgstr "Advertir cuando la persona que inspecciona un artículo entrante es la m
 msgid "Warning"
 msgstr "Advertencia"
 
+msgid "Warnings"
+msgstr "Advertencias"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "Avisa cuando no se puede cumplir la fecha prometida de una línea de pedido de venta y sugiere la fecha más temprana que se puede cumplir."
 
@@ -38044,6 +38144,9 @@ msgstr "Cuándo esperas que llegue la mercancía, según cómo se envió. Es sol
 
 msgid "When your fiscal and tax years start"
 msgstr "Cuándo comienzan tus años fiscales e impositivos"
+
+msgid "Where"
+msgstr "Dónde"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "Dónde se aplica un código de impuesto: la pestaña Impuesto de un cliente o proveedor sugiere los códigos de su país y estado, y un código sin estado se aplica a todo el país."

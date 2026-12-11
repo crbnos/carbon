@@ -228,6 +228,7 @@ import {
   type MethodRowChange,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
+import { operationGroups } from "~/modules/items/items.utils";
 import {
   chargeNumberError,
   checkProjectBudget,
@@ -30130,7 +30131,7 @@ async function insertCorrectionOperations(
 
   // Dependencies: each group waits for the group before; the routing waits
   // for where the correction converges.
-  const groups = correctionOperationGroups(
+  const groups = operationGroups(
     definition.operations.map((entry, i) => ({
       id: correctionOperationIds[i]!,
       operationOrder: String(entry.operation.operationOrder ?? "")
@@ -32895,25 +32896,6 @@ export async function confirmProductionRecordVersion(
 type Edge = { operationId: string; dependsOnId: string };
 
 /**
- * Groups a correction's operations as the routing runs them: an operation
- * that is "After Previous" (or first) starts a group; "With Previous" joins
- * the group before it.
- */
-export function correctionOperationGroups(
-  operations: { id: string; operationOrder: string }[]
-): string[][] {
-  const groups: string[][] = [];
-  operations.forEach((operation, i) => {
-    if (i > 0 && operation.operationOrder === "With Previous") {
-      groups[groups.length - 1]!.push(operation.id);
-    } else {
-      groups.push([operation.id]);
-    }
-  });
-  return groups;
-}
-
-/**
  * The status each new correction operation starts with: every operation of
  * the first group is Ready, since nothing it depends on is inserted; the rest
  * wait for the group before them.
@@ -32921,7 +32903,7 @@ export function correctionOperationGroups(
 export function correctionInitialStatuses(
   operations: { operationOrder: string }[]
 ): ("Ready" | "Waiting")[] {
-  const groups = correctionOperationGroups(
+  const groups = operationGroups(
     operations.map((operation, i) => ({
       id: String(i),
       operationOrder: operation.operationOrder

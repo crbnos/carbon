@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# 个已逾期} other {# 个已逾期}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# 参数} other {# 参数}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# 测试} other {# 测试}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# 刀具} other {# 刀具}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# 刀具} other {# 刀具}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# 个版本} other {# 个版本}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# 条警告} other {# 条警告}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, other {#周}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {# 次尝试后} other {# 次尝试后}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {选择全部 # 行匹配项} other {选择全部 # 
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {选择全部匹配行（约 #）} other {选择全部匹配行（约 #）}}"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {流程图显示 # 条警告，不会阻止保存。} other {流程图显示 # 条警告，不会阻止保存。}}"
+
 msgid "{count} grants"
 msgstr "{count} 项授权"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, other {共 # 个不合格项}}"
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# 个步骤} other {# 个步骤}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# 个步骤} other {# 个步骤}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 个供应商有税率但没有税码。选择它并选择「分配税码」。} other {# 个供应商有税率但没有税码。选择它们并选择「分配税码」。}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} 更多"
+
+msgid "+{moreParts} more"
+msgstr "另外 +{moreParts} 个"
 
 msgid "+{quantity} on order"
 msgstr "已订购 +{quantity}"
@@ -2096,6 +2115,9 @@ msgstr "一份在业绩期间内对项目工作进行开票的合同。其行为
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "外协人员是具有特定技能和可用工时的供应商联系人。"
 
+msgid "A correction or rework operation"
+msgstr "返工或纠正工序"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "将已过账的工时移至另一个计费号的更正。在 DCAA 模式中，它总是需要审批，并且提出请求的人无法批准。"
 
@@ -2386,6 +2408,9 @@ msgstr "零件包含可以购买或制造的特定项目的信息。"
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "此步骤中的零件放置后可能会翻倒 — 考虑使用工装夹具或另一个人员。"
+
+msgid "A path the floor chooses"
+msgstr "由车间选择的路径"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "用于标注的 PDF 图纸或 STEP 模型。点击选择文件。"
@@ -2794,6 +2819,9 @@ msgstr "一个步骤最多可包含 {MAX_PHOTO_CAPTURES} 张照片。"
 
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
+
+msgid "A step result decides the path"
+msgstr "步骤结果决定路径"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "工作中心或操作员在某个工序预定时间段内的预约记录——排程运行的物化输出，也是预测显示的内容。"
@@ -3483,6 +3511,9 @@ msgstr "添加工序"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "添加工序后即可在车间中查看。"
+
+msgid "Add an operation to see its flow."
+msgstr "添加工序以查看其流程。"
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "添加工序部分，列出每个工艺路线工序及其预期时间和扫码条码。"
@@ -8970,6 +9001,9 @@ msgstr "控制物料编号（零件、原料、耗材、工具和服务）是否
 
 msgid "Controller, Accountant"
 msgstr "控制器，会计"
+
+msgid "Controls"
+msgstr "控件"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "控制计划如何处理停产物料：先消耗会在切换到后继物料之前耗尽现有库存；优先新物料会在后继物料生效后，将新需求改由后继物料满足；仅库存会将新需求改由后继物料满足，并为旧物料保留最低服务储备量；无库存则将该物料完全移出计划。"
@@ -14899,6 +14933,12 @@ msgstr "会计年度至今"
 msgid "Fiscal Years"
 msgstr "会计年度"
 
+msgid "Fit"
+msgstr "适应视图"
+
+msgid "Fit the flow in view"
+msgstr "将流程适应视图"
+
 msgid "Fit view"
 msgstr "缩放到适应"
 
@@ -15006,6 +15046,9 @@ msgstr "租赁设备"
 
 msgid "Flip over"
 msgstr "翻面"
+
+msgid "Flow"
+msgstr "流程"
 
 msgid "FLSA status"
 msgstr "FLSA 状态"
@@ -21703,6 +21746,9 @@ msgstr "没有未结工作设置了目标日期。"
 msgid "No operation"
 msgstr "无工序"
 
+msgid "No operation issues this part."
+msgstr "没有工序领用此零件。"
+
 msgid "No operations"
 msgstr "无工序"
 
@@ -21941,6 +21987,9 @@ msgstr "尚无请求。"
 msgid "No resolution"
 msgstr "无解决方案"
 
+msgid "No result of this step continues the routing."
+msgstr "此步骤的任何结果都不会继续工艺路线。"
+
 msgid "No results"
 msgstr "无结果"
 
@@ -22028,6 +22077,9 @@ msgstr "此查看未应用任何排序"
 msgid "No statement for this period"
 msgstr "此期间没有报表"
 
+msgid "No step result leads to this correction."
+msgstr "没有步骤结果会导向此纠正。"
+
 msgid "No step results suggest this correction."
 msgstr "没有步骤结果建议此纠正。"
 
@@ -22084,6 +22136,9 @@ msgstr "尚未添加供应商零件。"
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "没有供应商零件与 \"{searchText}\" 匹配。"
+
+msgid "No supplier process"
+msgstr "无供应商工艺"
 
 msgid "No suppliers yet"
 msgstr "还没有供应商"
@@ -23178,6 +23233,9 @@ msgstr "未结维护工单"
 msgid "Open file: {0}"
 msgstr "打开文件：{0}"
 
+msgid "Open flow"
+msgstr "打开流程"
+
 msgid "Open in Carbon"
 msgstr "在 Carbon 中打开"
 
@@ -23669,6 +23727,9 @@ msgstr "营业外收入总账科目，用于记录销售型租赁净投资每月
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "其所资助或退款的其他付款须先从其中取消核销；这些付款保持已过账状态。"
 
+msgid "Other results"
+msgstr "其他结果"
+
 msgid "other storage units"
 msgstr "其他存储单元"
 
@@ -23917,6 +23978,9 @@ msgstr "在 Carbon 外已支付"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "预付款；收到后将其记录为付款"
+
+msgid "Parallel operations join"
+msgstr "并行工序汇合"
 
 msgid "Parameter"
 msgstr "参数"
@@ -26383,6 +26447,12 @@ msgstr "重新日期至第一个开放日"
 msgid "Re-inspect at the operation that found it"
 msgstr "在发现问题的工序重新检验"
 
+msgid "Re-inspect, max {count}"
+msgstr "重新检验，最多 {count} 次"
+
+msgid "Re-inspect, no limit"
+msgstr "重新检验，不限次数"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "在报价、车间和财务之间重复输入数据"
 
@@ -26978,6 +27048,9 @@ msgstr "拒绝变更请求"
 
 msgid "Reject Lot"
 msgstr "拒绝批次"
+
+msgid "Reject or Partial"
+msgstr "拒绝或部分"
 
 msgid "Reject Quote"
 msgstr "拒绝报价"
@@ -28403,11 +28476,17 @@ msgstr "已撤销"
 msgid "Rework"
 msgstr "返工"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "返工（由车间选定）或报废"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "仅用于返工的工序，由步骤结果提示，例如检验发现螺母松动时的重新紧固。正常件从不执行这些工序。"
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "步骤结果提示的仅用于返工的工序。此工单保留从制造方法复制的副本。"
+
+msgid "Rework: {reason}"
+msgstr "返工：{reason}"
 
 msgid "RFQ"
 msgstr "询价单"
@@ -29198,6 +29277,9 @@ msgstr "报废/质量成本"
 
 msgid "scrap +{scrap}"
 msgstr "报废 +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "报废或质量问题"
 
 msgid "Scrap parts"
 msgstr "报废零件"
@@ -30766,6 +30848,9 @@ msgstr "在 BoM 浏览器行中显示物料 ID"
 
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"
+
+msgid "Show legend"
+msgstr "显示图例"
 
 msgid "Show lines"
 msgstr "显示行"
@@ -33908,6 +33993,9 @@ msgstr "无法读取较新的方法"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "此地点下一个 {departmentName} 工作开始于 {nextWorkDate}。"
 
+msgid "The next operation"
+msgstr "下一工序"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "该地点的下一个排程工作开始于 {nextWorkDate}。"
 
@@ -34801,6 +34889,9 @@ msgstr "此联系人没有电子邮件地址。"
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "此合同的发票自动过账，所以确认它需要创建发票的权限。"
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "此纠正将重新检验，且不限尝试次数。"
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "此成本过账到 {lineAccount}，而不是工单的 {jobAccount}。"
 
@@ -35005,6 +35096,12 @@ msgstr "本月"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "该工序暂时无法排程 — 条形图标记一旦冲突解决后它将运行的位置。它不占用产能。"
+
+msgid "This operation has no supplier process."
+msgstr "此工序没有供应商工艺。"
+
+msgid "This operation has no work center."
+msgstr "此工序没有工作中心。"
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "此工序在生产批次中，但其原材料与其他不匹配 — 移除它或确认它一起运行"
@@ -37518,6 +37615,9 @@ msgstr "当检验入库物料的人与收货人相同时发出警告。"
 msgid "Warning"
 msgstr "警告"
 
+msgid "Warnings"
+msgstr "警告"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "当销售订单行的承诺日期无法满足时发出警告，并建议可以满足的最早日期。"
 
@@ -38044,6 +38144,9 @@ msgstr "根据发运方式，预计货物到达的日期。仅供参考，不会
 
 msgid "When your fiscal and tax years start"
 msgstr "您的会计年度和税务年度的开始时间"
+
+msgid "Where"
+msgstr "位置"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "税码的适用范围：客户或供应商的“税”标签页会推荐其所在国家和州的税码；未指定州的税码适用于整个国家。"

@@ -40,8 +40,10 @@ import {
   LuPlus,
   LuTriangleAlert
 } from "react-icons/lu";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
+import { path } from "~/utils/path";
+import { MethodFlow } from "./MethodFlow";
 import { nextSelection, useSelection } from "./selection";
 import {
   useChildren,
@@ -94,20 +96,23 @@ const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
 const WHERE_USED = "where-used";
-type ListView = "operations" | typeof WHERE_USED;
+const FLOW = "flow";
+type ListView = "operations" | typeof WHERE_USED | typeof FLOW;
+const LIST_VIEWS: readonly string[] = [WHERE_USED, FLOW];
 
-/** The list pane's view lives in the URL (`?view=where-used`), beside the selection. */
+/** The list pane's view lives in the URL (`?view=where-used`, `?view=flow`), beside the selection. */
 function useListView() {
   const [params, setParams] = useSearchParams();
+  const raw = params.get(VIEW);
   const view: ListView =
-    params.get(VIEW) === WHERE_USED ? WHERE_USED : "operations";
+    raw && LIST_VIEWS.includes(raw) ? (raw as ListView) : "operations";
   const setView = useCallback(
     (next: ListView) =>
       setParams(
         (current) => {
           const out = new URLSearchParams(current);
-          if (next === WHERE_USED) out.set(VIEW, WHERE_USED);
-          else out.delete(VIEW);
+          if (next === "operations") out.delete(VIEW);
+          else out.set(VIEW, next);
           return out;
         },
         { replace: true, preventScrollReset: true }
@@ -140,6 +145,9 @@ function ViewSwitch({
       </ToggleGroupItem>
       <ToggleGroupItem value={WHERE_USED}>
         <Trans>Where used</Trans>
+      </ToggleGroupItem>
+      <ToggleGroupItem value={FLOW}>
+        <Trans>Flow</Trans>
       </ToggleGroupItem>
     </ToggleGroup>
   );
@@ -536,6 +544,31 @@ export function MethodTree({
 
   const tabStop = keys[0] ?? operations[0] ?? null;
   const [view, setView] = useListView();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const root = useMethodEditor((s) => s.root);
+  const selectOne = useCallback((key: RowKey) => select([key]), [select]);
+
+  if (view === FLOW) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 px-3 py-2">
+          {toolbar}
+          <ViewSwitch view={view} onChange={setView} />
+        </div>
+        <MethodFlow
+          onSelect={selectOne}
+          onOpenChild={(childMethodId) =>
+            navigate(
+              `${path.to.method(root.type, childMethodId)}?${new URLSearchParams(
+                { view: FLOW, from: `${location.pathname}${location.search}` }
+              )}`
+            )
+          }
+        />
+      </div>
+    );
+  }
 
   if (view === WHERE_USED) {
     return (

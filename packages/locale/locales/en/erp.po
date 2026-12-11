@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# overdue} other {# overdue}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parameter} other {# parameters}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# test} other {# tests}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# tool} other {# tools}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# tool} other {# tools}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# version} other {# versions}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# warning} other {# warnings}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, one {# week} other {# weeks}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {after # attempt} other {after # attempts}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {Select all # matching row} other {Select all # matc
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+
 msgid "{count} grants"
 msgstr "{count} grants"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# step} other {# steps}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# step} other {# steps}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} more"
+
+msgid "+{moreParts} more"
+msgstr "+{moreParts} more"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} on order"
@@ -2096,6 +2115,9 @@ msgstr "A contract that bills the work of a project over a period of performance
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "A contractor is a supplier contact with particular abilities and available hours"
 
+msgid "A correction or rework operation"
+msgstr "A correction or rework operation"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 
@@ -2386,6 +2408,9 @@ msgstr "A part contains the information about a specific item that can be purcha
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "A part in this step may tip once placed — consider a fixture or a second person."
+
+msgid "A path the floor chooses"
+msgstr "A path the floor chooses"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "A PDF drawing to balloon, or a STEP model. Click to choose a file."
@@ -2794,6 +2819,9 @@ msgstr "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 
 msgid "A step needs a name."
 msgstr "A step needs a name."
+
+msgid "A step result decides the path"
+msgstr "A step result decides the path"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
@@ -3483,6 +3511,9 @@ msgstr "Add an operation"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "Add an operation to see it on the shop floor."
+
+msgid "Add an operation to see its flow."
+msgstr "Add an operation to see its flow."
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "Add an operations section that lists each routing operation with its expected times and scan barcodes."
@@ -8970,6 +9001,9 @@ msgstr "Control whether item IDs (parts, materials, consumables, tools, and serv
 
 msgid "Controller, Accountant"
 msgstr "Controller, Accountant"
+
+msgid "Controls"
+msgstr "Controls"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
@@ -14899,6 +14933,12 @@ msgstr "Fiscal Year to Date"
 msgid "Fiscal Years"
 msgstr "Fiscal Years"
 
+msgid "Fit"
+msgstr "Fit"
+
+msgid "Fit the flow in view"
+msgstr "Fit the flow in view"
+
 msgid "Fit view"
 msgstr "Fit view"
 
@@ -15006,6 +15046,9 @@ msgstr "Fleet Units"
 
 msgid "Flip over"
 msgstr "Flip over"
+
+msgid "Flow"
+msgstr "Flow"
 
 msgid "FLSA status"
 msgstr "FLSA status"
@@ -21703,6 +21746,9 @@ msgstr "No open work has a target date."
 msgid "No operation"
 msgstr "No operation"
 
+msgid "No operation issues this part."
+msgstr "No operation issues this part."
+
 msgid "No operations"
 msgstr "No operations"
 
@@ -21941,6 +21987,9 @@ msgstr "No requests yet."
 msgid "No resolution"
 msgstr "No resolution"
 
+msgid "No result of this step continues the routing."
+msgstr "No result of this step continues the routing."
+
 msgid "No results"
 msgstr "No results"
 
@@ -22028,6 +22077,9 @@ msgstr "No sorts applied to this view"
 msgid "No statement for this period"
 msgstr "No statement for this period"
 
+msgid "No step result leads to this correction."
+msgstr "No step result leads to this correction."
+
 msgid "No step results suggest this correction."
 msgstr "No step results suggest this correction."
 
@@ -22084,6 +22136,9 @@ msgstr "No supplier parts have been added yet."
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "No supplier parts match \"{searchText}\"."
+
+msgid "No supplier process"
+msgstr "No supplier process"
 
 msgid "No suppliers yet"
 msgstr "No suppliers yet"
@@ -23178,6 +23233,9 @@ msgstr "Open Dispatches"
 msgid "Open file: {0}"
 msgstr "Open file: {0}"
 
+msgid "Open flow"
+msgstr "Open flow"
+
 msgid "Open in Carbon"
 msgstr "Open in Carbon"
 
@@ -23669,6 +23727,9 @@ msgstr "Other Income GL account for the monthly interest earned on the net inves
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Other payments it funds or refunds are unapplied from it first; they stay posted."
 
+msgid "Other results"
+msgstr "Other results"
+
 msgid "other storage units"
 msgstr "other storage units"
 
@@ -23917,6 +23978,9 @@ msgstr "Paid outside Carbon"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "Paid up front; record it as a payment once received"
+
+msgid "Parallel operations join"
+msgstr "Parallel operations join"
 
 msgid "Parameter"
 msgstr "Parameter"
@@ -26383,6 +26447,12 @@ msgstr "Re-date to first open day"
 msgid "Re-inspect at the operation that found it"
 msgstr "Re-inspect at the operation that found it"
 
+msgid "Re-inspect, max {count}"
+msgstr "Re-inspect, max {count}"
+
+msgid "Re-inspect, no limit"
+msgstr "Re-inspect, no limit"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "Re-keying between quoting, the floor, and finance"
 
@@ -26978,6 +27048,9 @@ msgstr "Reject Change Request"
 
 msgid "Reject Lot"
 msgstr "Reject Lot"
+
+msgid "Reject or Partial"
+msgstr "Reject or Partial"
 
 msgid "Reject Quote"
 msgstr "Reject Quote"
@@ -28403,11 +28476,17 @@ msgstr "Revoked"
 msgid "Rework"
 msgstr "Rework"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "Rework (chosen on the floor) or scrap"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
+
+msgid "Rework: {reason}"
+msgstr "Rework: {reason}"
 
 msgid "RFQ"
 msgstr "RFQ"
@@ -29198,6 +29277,9 @@ msgstr "Scrap / Cost of Quality"
 
 msgid "scrap +{scrap}"
 msgstr "scrap +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "Scrap or quality issue"
 
 msgid "Scrap parts"
 msgstr "Scrap parts"
@@ -30766,6 +30848,9 @@ msgstr "Show item IDs on BoM Explorer lines"
 
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
+
+msgid "Show legend"
+msgstr "Show legend"
 
 msgid "Show lines"
 msgstr "Show lines"
@@ -33908,6 +33993,9 @@ msgstr "The newer method could not be read"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "The next {departmentName} work at this location starts {nextWorkDate}."
 
+msgid "The next operation"
+msgstr "The next operation"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "The next scheduled work at this location starts {nextWorkDate}."
 
@@ -34801,6 +34889,9 @@ msgstr "This contact has no email address."
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "This correction re-inspects with no attempt limit."
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "This cost posted to {lineAccount}, not the job's {jobAccount}."
 
@@ -35005,6 +35096,12 @@ msgstr "This Month"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
+
+msgid "This operation has no supplier process."
+msgstr "This operation has no supplier process."
+
+msgid "This operation has no work center."
+msgstr "This operation has no work center."
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
@@ -37518,6 +37615,9 @@ msgstr "Warn when the person inspecting an inbound item is the same person who r
 msgid "Warning"
 msgstr "Warning"
 
+msgid "Warnings"
+msgstr "Warnings"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 
@@ -38044,6 +38144,9 @@ msgstr "When you expect the goods to arrive, based on how they shipped. It is fo
 
 msgid "When your fiscal and tax years start"
 msgstr "When your fiscal and tax years start"
+
+msgid "Where"
+msgstr "Where"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."

@@ -92,6 +92,9 @@ function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
     materialSteps: [{ materialId: "p1", stepId: "s1", quantity: 4 }],
     materialUses: [],
     kitContents: new Map(),
+    corrections: [],
+    rework: [],
+    childMethods: {},
     labels: {
       items: {},
       processes: {},

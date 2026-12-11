@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# просрочено} other {# просрочено}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# параметр} other {# параметры}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# тест} few {# теста} other {# тестов}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# инструмент} other {# инструменты}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# инструмент} other {# инструменты
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# версия} few {# версии} many {# версий} other {# версии}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, one {# неделя} few {# недели} many {# недель} other {# недели}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {после # попытки} few {после # попытки} many {после # попыток} other {после # попытки}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {Выбрать все # подходящую стр
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {Выбрать все подходящие строки (примерно #)} other {Выбрать все подходящие строки (примерно #)}}"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {Схема показывает # предупреждение. Оно не останавливает сохранение.} few {Схема показывает # предупреждения. Они не останавливают сохранение.} many {Схема показывает # предупреждений. Они не останавливают сохранение.} other {Схема показывает # предупреждения. Они не останавливают сохранение.}}"
+
 msgid "{count} grants"
 msgstr "Выдано: {count}"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, one {# несоответствие всего} fe
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# шаг} few {# шага} many {# шагов} other {# шага}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# шаг} few {# шага} many {# шагов} other {# шага}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# поставщик имеет налоговый процент без кода налога. Выберите его и нажмите Назначить код налога.} other {# поставщиков имеют налоговые проценты без кодов налога. Выберите их и нажмите Назначить код налога.}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}ч"
 
 msgid "+{more} more"
 msgstr "+{more} еще"
+
+msgid "+{moreParts} more"
+msgstr "ещё +{moreParts}"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} заказано"
@@ -2096,6 +2115,9 @@ msgstr "Контракт, который выставляет счет за ра
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "Подрядчик — контактное лицо поставщика с определенными навыками и доступными часами."
 
+msgid "A correction or rework operation"
+msgstr "Операция исправления или доработки"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Исправление, которое перемещает проведенное время на другой номер расчета. В режиме DCAA оно всегда ожидает утверждения, и лицо, которое его попросило, не может его утвердить."
 
@@ -2386,6 +2408,9 @@ msgstr "Деталь содержит информацию о конкретно
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Деталь на этом шаге может опрокинуться при размещении — рассмотрите использование приспособления или второго физического лица."
+
+msgid "A path the floor chooses"
+msgstr "Путь, который выбирает цех"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "PDF-чертеж для нанесения выносок или модель STEP. Нажмите, чтобы выбрать файл."
@@ -2794,6 +2819,9 @@ msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото.
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
+
+msgid "A step result decides the path"
+msgstr "Результат шага определяет путь"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Сохраненное бронирование рабочего центра или оператора на время размещения одной операции — материализованный результат запуска планирования и то, что отображает Прогноз."
@@ -3483,6 +3511,9 @@ msgstr "Добавить операцию"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "Добавьте операцию, чтобы увидеть её в цехе."
+
+msgid "Add an operation to see its flow."
+msgstr "Добавьте операцию, чтобы увидеть её схему."
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "Добавить раздел операций, перечисляющий каждую операцию маршрута с ожидаемыми временами и сканируемыми штрих-кодами."
@@ -8970,6 +9001,9 @@ msgstr "Управляйте тем, могут ли коды элементов
 
 msgid "Controller, Accountant"
 msgstr "Контроллер, Бухгалтер"
+
+msgid "Controls"
+msgstr "Элементы управления"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "Определяет, как планирование обрабатывает снятую с производства номенклатуру: «Сначала израсходовать» расходует имеющийся запас до перехода на преемника, «Предпочитать новое» перенаправляет новую потребность на преемника, как только тот вступит в силу, «Только запас» перенаправляет новую потребность и сохраняет минимальный сервисный резерв старой номенклатуры, а «Без запаса» полностью исключает номенклатуру из планирования."
@@ -14899,6 +14933,12 @@ msgstr "Финансовый год на сегодняшний день"
 msgid "Fiscal Years"
 msgstr "Финансовые годы"
 
+msgid "Fit"
+msgstr "Вписать"
+
+msgid "Fit the flow in view"
+msgstr "Вписать схему в область просмотра"
+
 msgid "Fit view"
 msgstr "Уместить в окно"
 
@@ -15006,6 +15046,9 @@ msgstr "Единицы флота"
 
 msgid "Flip over"
 msgstr "Перевернуть"
+
+msgid "Flow"
+msgstr "Схема"
 
 msgid "FLSA status"
 msgstr "Статус FLSA"
@@ -21703,6 +21746,9 @@ msgstr "Ни одна открытая работа не имеет целево
 msgid "No operation"
 msgstr "Нет операции"
 
+msgid "No operation issues this part."
+msgstr "Ни одна операция не списывает эту деталь в производство."
+
 msgid "No operations"
 msgstr "Нет операций"
 
@@ -21941,6 +21987,9 @@ msgstr "Запросов еще нет."
 msgid "No resolution"
 msgstr "Нет решения"
 
+msgid "No result of this step continues the routing."
+msgstr "Ни один результат этого шага не продолжает маршрут."
+
 msgid "No results"
 msgstr "Нет результатов"
 
@@ -22028,6 +22077,9 @@ msgstr "Сортировка не применена к этому предст�
 msgid "No statement for this period"
 msgstr "Нет отчета за этот период"
 
+msgid "No step result leads to this correction."
+msgstr "Ни один результат шага не ведёт к этому исправлению."
+
 msgid "No step results suggest this correction."
 msgstr "Ни один результат шага не предлагает это исправление."
 
@@ -22084,6 +22136,9 @@ msgstr "Детали поставщика еще не добавлены."
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "Нет деталей поставщика, совпадающих с «{searchText}»."
+
+msgid "No supplier process"
+msgstr "Нет процесса поставщика"
 
 msgid "No suppliers yet"
 msgstr "Поставщиков еще нет"
@@ -23178,6 +23233,9 @@ msgstr "Открыть Заявки на техобслуживание"
 msgid "Open file: {0}"
 msgstr "Открыть файл: {0}"
 
+msgid "Open flow"
+msgstr "Открыть схему"
+
 msgid "Open in Carbon"
 msgstr "Открыть в Carbon"
 
@@ -23669,6 +23727,9 @@ msgstr "Счет учета прочих доходов для ежемесяч�
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Сначала с него снимаются другие платежи, которые он финансирует или возмещает; они остаются проведёнными."
 
+msgid "Other results"
+msgstr "Другие результаты"
+
 msgid "other storage units"
 msgstr "другие единицы хранения"
 
@@ -23917,6 +23978,9 @@ msgstr "Оплачено вне Carbon"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "Оплачено авансом; запишите это как платеж после получения"
+
+msgid "Parallel operations join"
+msgstr "Объединение параллельных операций"
 
 msgid "Parameter"
 msgstr "Параметр"
@@ -26383,6 +26447,12 @@ msgstr "Перенести дату на первый открытый день"
 msgid "Re-inspect at the operation that found it"
 msgstr "Повторный контроль на операции, где это обнаружено"
 
+msgid "Re-inspect, max {count}"
+msgstr "Повторный контроль, не более {count}"
+
+msgid "Re-inspect, no limit"
+msgstr "Повторный контроль, без ограничений"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "Повторный ввод данных между расчётом, цехом и финансами"
 
@@ -26978,6 +27048,9 @@ msgstr "Отклонить запрос на изменение"
 
 msgid "Reject Lot"
 msgstr "Отклонить партию"
+
+msgid "Reject or Partial"
+msgstr "Отклонить или частично"
 
 msgid "Reject Quote"
 msgstr "Отклонить предложение"
@@ -28403,11 +28476,17 @@ msgstr "Отозвано"
 msgid "Rework"
 msgstr "Доработка"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "Доработка (выбирается на участке) или брак"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Операции только для доработки, которые предлагает результат шага, например повторная затяжка, когда при проверке гайка оказывается слабо затянутой. Обычные единицы их никогда не выполняют."
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Операции только для доработки, которые предлагает результат шага. Этот производственный заказ хранит собственную копию из метода производства."
+
+msgid "Rework: {reason}"
+msgstr "Доработка: {reason}"
 
 msgid "RFQ"
 msgstr "РФП"
@@ -29198,6 +29277,9 @@ msgstr "Брак / Себестоимость качества"
 
 msgid "scrap +{scrap}"
 msgstr "брак +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "Брак или несоответствие качеству"
 
 msgid "Scrap parts"
 msgstr "Отправить детали в брак"
@@ -30766,6 +30848,9 @@ msgstr "Показывать ID номенклатуры в строках об�
 
 msgid "Show keyboard shortcuts"
 msgstr "Показать сочетания клавиш"
+
+msgid "Show legend"
+msgstr "Показать легенду"
 
 msgid "Show lines"
 msgstr "Показать строки"
@@ -33908,6 +33993,9 @@ msgstr "Не удалось прочитать более новый метод"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Следующая работа {departmentName} на этой площадке начинается {nextWorkDate}."
 
+msgid "The next operation"
+msgstr "Следующая операция"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Следующая запланированная работа на этой площадке начинается {nextWorkDate}."
 
@@ -34801,6 +34889,9 @@ msgstr "Это контактное лицо не имеет адреса эле
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "Счета-фактуры этого контракта проводятся автоматически, поэтому его подтверждение требует права доступа для создания счетов-фактур."
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "Это исправление контролируется повторно без ограничения числа попыток."
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "Эта себестоимость была проведена на счет {lineAccount}, а не на счет производственного заказа {jobAccount}."
 
@@ -35005,6 +35096,12 @@ msgstr "Этот месяц"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "Эта операция не может быть запланирована пока — полоса отмечает, где она будет выполняться после разрешения конфликта. Она не занимает мощность."
+
+msgid "This operation has no supplier process."
+msgstr "У этой операции нет процесса поставщика."
+
+msgid "This operation has no work center."
+msgstr "У этой операции нет рабочего центра."
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "Эта операция находится в серии, но ее материал не совпадает с другими — убрать ее или подтвердить, что она работает вместе"
@@ -37518,6 +37615,9 @@ msgstr "Предупреждать, когда лицо, проверяющее 
 msgid "Warning"
 msgstr "Предупреждение"
 
+msgid "Warnings"
+msgstr "Предупреждения"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "Предупреждает, если обещанную дату строки заказа на продажу нельзя выдержать, и предлагает самую раннюю дату, которую можно выдержать."
 
@@ -38044,6 +38144,9 @@ msgstr "Когда вы ожидаете прибытия товаров, исх
 
 msgid "When your fiscal and tax years start"
 msgstr "Когда начинаются ваши финансовый и налоговый годы"
+
+msgid "Where"
+msgstr "Где"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "Где применяется код налога: вкладка «Налог» покупателя или поставщика предлагает коды своей страны и штата, а код без штата подходит для всей страны."

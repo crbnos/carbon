@@ -79,6 +79,9 @@ const head: MethodDocument = {
     }
   ],
   kitContents: new Map([["kit", new Map([["BOLT", 8]])]]),
+  corrections: [],
+  rework: [],
+  childMethods: {},
   labels: {
     items: {},
     processes: {},

@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# अतिदेय} other {# अतिदेय}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# पैरामीटर} other {# पैरामीटर}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# परीक्षण} other {# परीक्षण}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# टूल} other {# टूल}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# टूल} other {# टूल}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# संस्करण} other {# संस्करण}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# चेतावनी} other {# चेतावनियाँ}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, one {# सप्ताह} other {# सप्ताह}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {# प्रयास के बाद} other {# प्रयासों के बाद}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {मिलती हुई # पंक्ति च�
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "मिलती हुई सभी पंक्तियाँ चुनें (लगभग #)"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {प्रवाह में # चेतावनी दिख रही है। यह सहेजने को नहीं रोकती।} other {प्रवाह में # चेतावनियाँ दिख रही हैं। ये सहेजने को नहीं रोकतीं।}}"
+
 msgid "{count} grants"
 msgstr "{count} अनुमतियाँ"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, one {कुल # गैर-अनुरूपत�
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# चरण} other {# चरण}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# चरण} other {# चरण}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# आपूर्तिकर्ता के पास कर प्रतिशत है और कोई कर कोड नहीं है। इसे चुनें और कर कोड असाइन करें चुनें।} other {# आपूर्तिकर्ताओं के पास कर प्रतिशत है और कोई कर कोड नहीं है। उन्हें चुनें और कर कोड असाइन करें चुनें।}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}घंटे"
 
 msgid "+{more} more"
 msgstr "+{more} और"
+
+msgid "+{moreParts} more"
+msgstr "+{moreParts} और"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} ऑर्डर पर"
@@ -2096,6 +2115,9 @@ msgstr "एक अनुबंध जो एक परियोजना के 
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "एक ठेकेदार एक आपूर्तिकर्ता संपर्क है जिसके पास विशेष कौशल और उपलब्ध घंटे हैं"
 
+msgid "A correction or rework operation"
+msgstr "एक सुधार या पुनः कार्य ऑपरेशन"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "एक सुधार जो पोस्ट किए गए समय को एक अलग चार्ज संख्या पर स्थानांतरित करता है। DCAA मोड में यह हमेशा अनुमोदन की प्रतीक्षा करता है, और जिस व्यक्ति ने इसके लिए कहा वह इसे अनुमोदित नहीं कर सकता।"
 
@@ -2386,6 +2408,9 @@ msgstr "एक पार्ट में एक विशिष्ट आइट�
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "इस चरण में एक पार्ट रखे जाने के बाद गिर सकता है — एक फिक्स्चर या किसी अन्य की सहायता पर विचार करें।"
+
+msgid "A path the floor chooses"
+msgstr "फ़्लोर पर चुना गया एक मार्ग"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "बैलून करने के लिए एक PDF ड्रॉइंग, या एक STEP मॉडल। फ़ाइल चुनने के लिए क्लिक करें।"
@@ -2794,6 +2819,9 @@ msgstr "एक चरण में अधिकतम {MAX_PHOTO_CAPTURES} फ�
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
+
+msgid "A step result decides the path"
+msgstr "एक चरण का परिणाम मार्ग तय करता है"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "एक वर्क सेंटर या ऑपरेटर की एक संग्रहीत बुकिंग एक ऑपरेशन की रखी गई समय अवधि के लिए — एक शेड्यूलिंग रन का मूर्त आउटपुट, और जो पूर्वानुमान में दिखाई देता है।"
@@ -3483,6 +3511,9 @@ msgstr "ऑपरेशन जोड़ें"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "शॉप फ्लोर पर देखने के लिए एक ऑपरेशन जोड़ें।"
+
+msgid "Add an operation to see its flow."
+msgstr "उसका प्रवाह देखने के लिए एक ऑपरेशन जोड़ें।"
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "एक ऑपरेशन सेक्शन जोड़ें जो प्रत्येक रूटिंग ऑपरेशन को उसके अपेक्षित समय और स्कैन बारकोड के साथ सूचीबद्ध करता है।"
@@ -8970,6 +9001,9 @@ msgstr "नियंत्रित करें कि क्या आइट�
 
 msgid "Controller, Accountant"
 msgstr "नियंत्रक, लेखाकार"
+
+msgid "Controls"
+msgstr "नियंत्रण"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "यह नियंत्रित करता है कि योजना बंद हो चुके आइटम को कैसे संभाले: पहले उपयोग करें उत्तराधिकारी पर जाने से पहले हाथ में मौजूद माल को पूरी तरह खत्म करता है, नए को प्राथमिकता दें प्रभावी होते ही नई मांग को उत्तराधिकारी की ओर मोड़ता है, केवल स्टॉक नई मांग को उत्तराधिकारी की ओर मोड़ता है और पुराने आइटम का न्यूनतम सेवा भंडार बनाए रखता है, और कोई स्टॉक नहीं आइटम को योजना से पूरी तरह हटा देता है।"
@@ -14899,6 +14933,12 @@ msgstr "वित्तीय वर्ष से अब तक"
 msgid "Fiscal Years"
 msgstr "वित्तीय वर्ष"
 
+msgid "Fit"
+msgstr "फ़िट"
+
+msgid "Fit the flow in view"
+msgstr "प्रवाह को दृश्य में फ़िट करें"
+
 msgid "Fit view"
 msgstr "व्यू फिट करें"
 
@@ -15006,6 +15046,9 @@ msgstr "फ्लीट इकाई"
 
 msgid "Flip over"
 msgstr "पलटें"
+
+msgid "Flow"
+msgstr "प्रवाह"
 
 msgid "FLSA status"
 msgstr "FLSA स्थिति"
@@ -21703,6 +21746,9 @@ msgstr "कोई भी खुला काम लक्ष्य तारी�
 msgid "No operation"
 msgstr "कोई ऑपरेशन नहीं"
 
+msgid "No operation issues this part."
+msgstr "इस पार्ट को कोई ऑपरेशन जारी नहीं करता।"
+
 msgid "No operations"
 msgstr "कोई ऑपरेशन नहीं"
 
@@ -21941,6 +21987,9 @@ msgstr "अभी तक कोई अनुरोध नहीं है।"
 msgid "No resolution"
 msgstr "कोई समाधान नहीं"
 
+msgid "No result of this step continues the routing."
+msgstr "इस चरण का कोई भी परिणाम रूटिंग को आगे नहीं बढ़ाता।"
+
 msgid "No results"
 msgstr "कोई परिणाम नहीं"
 
@@ -22028,6 +22077,9 @@ msgstr "इस दृश्य पर कोई सॉर्ट लागू न
 msgid "No statement for this period"
 msgstr "इस अवधि के लिए कोई विवरण नहीं"
 
+msgid "No step result leads to this correction."
+msgstr "इस सुधार की ओर कोई चरण परिणाम नहीं ले जाता।"
+
 msgid "No step results suggest this correction."
 msgstr "कोई चरण परिणाम इस सुधार का सुझाव नहीं देता।"
 
@@ -22084,6 +22136,9 @@ msgstr "कोई आपूर्तिकर्ता पार्ट्स अ
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "कोई आपूर्तिकर्ता पार्ट्स \"{searchText}\" से मेल नहीं खाते।"
+
+msgid "No supplier process"
+msgstr "कोई आपूर्तिकर्ता प्रक्रिया नहीं"
 
 msgid "No suppliers yet"
 msgstr "अभी तक कोई आपूर्तिकर्ता नहीं"
@@ -23178,6 +23233,9 @@ msgstr "खुले रखरखाव कार्य"
 msgid "Open file: {0}"
 msgstr "फ़ाइल खोलें: {0}"
 
+msgid "Open flow"
+msgstr "प्रवाह खोलें"
+
 msgid "Open in Carbon"
 msgstr "Carbon में खोलें"
 
@@ -23669,6 +23727,9 @@ msgstr "बिक्रय-प्रकार पट्टों में श�
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "इससे फंड होने या रिफंड होने वाले अन्य भुगतान पहले इससे अलग किए जाते हैं; वे पोस्ट किए गए रहते हैं।"
 
+msgid "Other results"
+msgstr "अन्य परिणाम"
+
 msgid "other storage units"
 msgstr "अन्य भंडारण इकाइयाँ"
 
@@ -23917,6 +23978,9 @@ msgstr "Carbon के बाहर भुगतान किया गया"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "अग्रिम भुगतान; इसे प्राप्त होने के बाद भुगतान के रूप में दर्ज करें"
+
+msgid "Parallel operations join"
+msgstr "समानांतर ऑपरेशन यहाँ मिलते हैं"
 
 msgid "Parameter"
 msgstr "पैरामीटर"
@@ -26383,6 +26447,12 @@ msgstr "पहले खुले दिन को फिर से डेट �
 msgid "Re-inspect at the operation that found it"
 msgstr "जिस ऑपरेशन में यह मिला, वहीं पुनः निरीक्षण करें"
 
+msgid "Re-inspect, max {count}"
+msgstr "पुनः निरीक्षण, अधिकतम {count}"
+
+msgid "Re-inspect, no limit"
+msgstr "पुनः निरीक्षण, कोई सीमा नहीं"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "उद्धरण, फर्श और वित्त के बीच पुनः-कुंजीकरण"
 
@@ -26978,6 +27048,9 @@ msgstr "परिवर्तन अनुरोध को अस्वीका
 
 msgid "Reject Lot"
 msgstr "लॉट को अस्वीकार करें"
+
+msgid "Reject or Partial"
+msgstr "अस्वीकार करें या आंशिक"
 
 msgid "Reject Quote"
 msgstr "उद्धरण अस्वीकार करें"
@@ -28403,11 +28476,17 @@ msgstr "रद्द किया गया"
 msgid "Rework"
 msgstr "पुनः कार्य"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "पुनः कार्य (फ़्लोर पर चुना गया) या स्क्रैप"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "केवल पुनर्कार्य वाले ऑपरेशन जो किसी चरण परिणाम से सुझाए जाते हैं, जैसे जाँच में नट ढीला मिलने पर पुनः टॉर्क। सामान्य इकाइयों पर ये कभी नहीं चलते।"
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "केवल पुनर्कार्य वाले ऑपरेशन जो किसी चरण परिणाम से सुझाए जाते हैं। यह जॉब निर्माण विधि से अपनी प्रति रखता है।"
+
+msgid "Rework: {reason}"
+msgstr "पुनः कार्य: {reason}"
 
 msgid "RFQ"
 msgstr "RFQ"
@@ -29198,6 +29277,9 @@ msgstr "स्क्रैप / गुणवत्ता की लागत"
 
 msgid "scrap +{scrap}"
 msgstr "स्क्रैप +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "स्क्रैप या गुणवत्ता समस्या"
 
 msgid "Scrap parts"
 msgstr "पार्ट्स स्क्रैप करें"
@@ -30766,6 +30848,9 @@ msgstr "BoM Explorer की पंक्तियों पर आइटम ID �
 
 msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएँ"
+
+msgid "Show legend"
+msgstr "संकेत दिखाएँ"
 
 msgid "Show lines"
 msgstr "पंक्तियां दिखाएं"
@@ -33908,6 +33993,9 @@ msgstr "नई विधि पढ़ी नहीं जा सकी"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला {departmentName} कार्य {nextWorkDate} को शुरू होता है।"
 
+msgid "The next operation"
+msgstr "अगला ऑपरेशन"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला शेड्यूल किया गया काम {nextWorkDate} से शुरू होता है।"
 
@@ -34801,6 +34889,9 @@ msgstr "इस संपर्क के पास कोई ईमेल पत
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "इस अनुबंध के चालान स्वचालित रूप से पोस्ट होते हैं, इसलिए इसकी पुष्टि करने के लिए चालान बनाने की अनुमति की आवश्यकता है।"
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "यह सुधार बिना प्रयास सीमा के पुनः निरीक्षण करता है।"
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "यह लागत {lineAccount} को पोस्ट की गई है, जॉब के {jobAccount} को नहीं।"
 
@@ -35005,6 +35096,12 @@ msgstr "इस महीने"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "इस ऑपरेशन को अभी तक शेड्यूल नहीं किया जा सकता — बार उस स्थान को चिन्हित करता है जहां यह चलेगा एक बार विवाद समाधान हो जाएगा। यह क्षमता धारण नहीं कर रहा है।"
+
+msgid "This operation has no supplier process."
+msgstr "इस ऑपरेशन में कोई आपूर्तिकर्ता प्रक्रिया नहीं है।"
+
+msgid "This operation has no work center."
+msgstr "इस ऑपरेशन में कोई वर्क सेंटर नहीं है।"
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "यह ऑपरेशन बैच में है लेकिन इसकी सामग्री दूसरों से मेल नहीं खाती — इसे निकालें, या पुष्टि करें कि यह एक साथ चलता है"
@@ -37518,6 +37615,9 @@ msgstr "चेतावनी दें जब आने वाली वस्�
 msgid "Warning"
 msgstr "चेतावनी"
 
+msgid "Warnings"
+msgstr "चेतावनियाँ"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "जब किसी बिक्री ऑर्डर लाइन की वादा की गई तारीख पूरी नहीं हो सकती, तो चेतावनी देता है और सबसे पहली ऐसी तारीख सुझाता है जो पूरी हो सकती है।"
 
@@ -38044,6 +38144,9 @@ msgstr "आपको माल कब पहुँचने की उम्म�
 
 msgid "When your fiscal and tax years start"
 msgstr "जब आपका वित्तीय और कर वर्ष शुरू होता है"
+
+msgid "Where"
+msgstr "कहाँ"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "कर कोड कहाँ लागू होता है: ग्राहक या आपूर्तिकर्ता का कर टैब उसके देश और राज्य के कोड सुझाता है, और जिस कोड में राज्य नहीं है वह पूरे देश पर लागू होता है।"

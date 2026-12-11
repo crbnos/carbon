@@ -220,6 +220,7 @@ msgid "{0, plural, one {# overdue} other {# overdue}}"
 msgstr "{0, plural, one {# 期限超過} other {# 期限超過}}"
 
 #. placeholder {0}: added.parameters
+#. placeholder {0}: op.parameterCount
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# パラメータ} other {# パラメータ}}"
 
@@ -261,6 +262,7 @@ msgid "{0, plural, one {# test} other {# tests}}"
 msgstr "{0, plural, one {# テスト} other {# テスト}}"
 
 #. placeholder {0}: added.tools
+#. placeholder {0}: op.toolCount
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# 工具} other {# 工具}}"
 
@@ -268,9 +270,17 @@ msgstr "{0, plural, one {# 工具} other {# 工具}}"
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# バージョン} other {# バージョン}}"
 
+#. placeholder {0}: warnings.length
+msgid "{0, plural, one {# warning} other {# warnings}}"
+msgstr "{0, plural, one {# 件の警告} other {# 件の警告}}"
+
 #. placeholder {0}: item.demandAccumulationPeriod
 msgid "{0, plural, one {# week} other {# weeks}}"
 msgstr "{0, plural, other {#週}}"
+
+#. placeholder {0}: label.attempts
+msgid "{0, plural, one {after # attempt} other {after # attempts}}"
+msgstr "{0, plural, one {# 回の試行後} other {# 回の試行後}}"
 
 #. placeholder {0}: row.original.aggregateCount
 msgid "{0, plural, one {Aggregate of # business component} other {Aggregate of # business components}}"
@@ -1090,6 +1100,9 @@ msgstr "{count, plural, one {一致する# 行をすべて選択} other {一致�
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {一致する行をすべて選択（約#件）} other {一致する行をすべて選択（約#件）}}"
 
+msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {フローに # 件の警告が表示されています。保存は停止しません。} other {フローに # 件の警告が表示されています。保存は停止しません。}}"
+
 msgid "{count} grants"
 msgstr "{count} 件の付与"
 
@@ -1601,6 +1614,9 @@ msgstr "{statusTotal, plural, other {合計 # 件の不適合}}"
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {#ステップ} other {#ステップ}}"
 
+msgid "{steps, plural, one {# step} other {# steps}}"
+msgstr "{steps, plural, one {# ステップ} other {# ステップ}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 仕入先は税率を持っていますが、税コードがありません。それを選択してから「税コードを割り当て」を選択してください。} other {# 仕入先は税率を持っていますが、税コードがありません。それらを選択してから「税コードを割り当て」を選択してください。}}"
 
@@ -1733,6 +1749,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more}件"
+
+msgid "+{moreParts} more"
+msgstr "他 +{moreParts} 件"
 
 msgid "+{quantity} on order"
 msgstr "発注残 +{quantity}"
@@ -2096,6 +2115,9 @@ msgstr "プロジェクトの作業を遂行期間内に請求する契約。そ
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "外部作業者は、特定のスキルと利用可能な時間を持つ仕入先の担当者です。"
 
+msgid "A correction or rework operation"
+msgstr "是正または手直しの工程"
+
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "転記済み時間を別のチャージ番号に移動する修正。DCAモードでは常に承認を待機し、それを要求した人は承認できません。"
 
@@ -2386,6 +2408,9 @@ msgstr "パーツには、購入または製造できる特定の品目に関す
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "このステップの部品は配置後に転倒する可能性があります。治具または第2作業者の使用を検討してください。"
+
+msgid "A path the floor chooses"
+msgstr "現場が選ぶ経路"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "バルーン付けするPDFの図面またはSTEPモデルです。クリックしてファイルを選択してください。"
@@ -2794,6 +2819,9 @@ msgstr "1つのステップに追加できる写真は最大{MAX_PHOTO_CAPTURES}
 
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
+
+msgid "A step result decides the path"
+msgstr "ステップの結果で経路が決まります"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "作業区または作業者の予約で、1つの工程の配置された時間帯のもの — スケジュール実行の具現化された出力で、予測が描画するもの"
@@ -3483,6 +3511,9 @@ msgstr "工程を追加"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "工程を追加すると、製造現場で確認できます。"
+
+msgid "Add an operation to see its flow."
+msgstr "工程を追加すると、フローが表示されます。"
 
 msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
 msgstr "各工順工程とその予想時間及びスキャンバーコードをリストアップした工程セクションを追加します。"
@@ -8970,6 +9001,9 @@ msgstr "アイテムID（部品、材料、消耗品、工具、およびサー�
 
 msgid "Controller, Accountant"
 msgstr "コントローラー、会計士"
+
+msgid "Controls"
+msgstr "操作"
 
 msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 msgstr "廃止品目を計画でどのように扱うかを制御します：先に消費は手持在庫を使い切ってから後継品目に切り替え、新品を優先は発効後の新規所要量を後継品目へ振り替え、在庫のみは新規所要量を後継品目へ振り替えつつ旧品目の最低保有在庫を維持し、在庫なしは品目を計画から完全に除外します。"
@@ -14899,6 +14933,12 @@ msgstr "会計年度初めから現在まで"
 msgid "Fiscal Years"
 msgstr "会計年度"
 
+msgid "Fit"
+msgstr "全体表示"
+
+msgid "Fit the flow in view"
+msgstr "フローを表示領域に合わせる"
+
 msgid "Fit view"
 msgstr "ビューに合わせる"
 
@@ -15006,6 +15046,9 @@ msgstr "フリート個"
 
 msgid "Flip over"
 msgstr "裏返す"
+
+msgid "Flow"
+msgstr "フロー"
 
 msgid "FLSA status"
 msgstr "FLSAステータス"
@@ -21703,6 +21746,9 @@ msgstr "オープン作業に目標日がありません"
 msgid "No operation"
 msgstr "工程なし"
 
+msgid "No operation issues this part."
+msgstr "この部品を出庫する工程はありません。"
+
 msgid "No operations"
 msgstr "工程なし"
 
@@ -21941,6 +21987,9 @@ msgstr "リクエストはまだありません。"
 msgid "No resolution"
 msgstr "解決策がありません"
 
+msgid "No result of this step continues the routing."
+msgstr "このステップの結果はどれも工順を続行しません。"
+
 msgid "No results"
 msgstr "結果がありません"
 
@@ -22028,6 +22077,9 @@ msgstr "このビューに適用されたソートはありません"
 msgid "No statement for this period"
 msgstr "この期間の明細書がありません"
 
+msgid "No step result leads to this correction."
+msgstr "この是正につながるステップの結果はありません。"
+
 msgid "No step results suggest this correction."
 msgstr "この補正を提案するステップ結果はありません。"
 
@@ -22084,6 +22136,9 @@ msgstr "仕入先部品がまだ追加されていません。"
 
 msgid "No supplier parts match \"{searchText}\"."
 msgstr "「{searchText}」に一致する仕入先部品がありません。"
+
+msgid "No supplier process"
+msgstr "仕入先工法なし"
 
 msgid "No suppliers yet"
 msgstr "仕入先がまだありません"
@@ -23178,6 +23233,9 @@ msgstr "オープン保全指示"
 msgid "Open file: {0}"
 msgstr "ファイルを開く: {0}"
 
+msgid "Open flow"
+msgstr "フローを開く"
+
 msgid "Open in Carbon"
 msgstr "Carbonで開く"
 
@@ -23669,6 +23727,9 @@ msgstr "セールスタイプリースのリース投資純額から得られる
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "それが充当または返金する他の支払は、先に消込が解除されます。転記済のまま残ります。"
 
+msgid "Other results"
+msgstr "その他の結果"
+
 msgid "other storage units"
 msgstr "ほかの保管ユニット"
 
@@ -23917,6 +23978,9 @@ msgstr "Carbonの外で支払済み"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "前払いされ、受け取ったら支払として記録してください。"
+
+msgid "Parallel operations join"
+msgstr "並行工程の合流"
 
 msgid "Parameter"
 msgstr "パラメータ"
@@ -26383,6 +26447,12 @@ msgstr "最初の営業日に再日付け"
 msgid "Re-inspect at the operation that found it"
 msgstr "発見した工程で再検査"
 
+msgid "Re-inspect, max {count}"
+msgstr "再検査、最大 {count} 回"
+
+msgid "Re-inspect, no limit"
+msgstr "再検査、回数制限なし"
+
 msgid "Re-keying between quoting, the floor, and finance"
 msgstr "見積、現場、財務間での再入力"
 
@@ -26978,6 +27048,9 @@ msgstr "変更要求を却下"
 
 msgid "Reject Lot"
 msgstr "ロットを却下"
+
+msgid "Reject or Partial"
+msgstr "却下または一部"
 
 msgid "Reject Quote"
 msgstr "見積もりを却下"
@@ -28403,11 +28476,17 @@ msgstr "取り消し済み"
 msgid "Rework"
 msgstr "手直し"
 
+msgid "Rework (chosen on the floor) or scrap"
+msgstr "手直し（現場で選択）またはスクラップ"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "ステップ結果が示す手直し専用の工程です（例: 点検でナットの緩みが見つかった場合の再締付け）。通常の個体では実行されません。"
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "ステップ結果が示す手直し専用の工程です。この製造指図は製造方法からの独自のコピーを保持します。"
+
+msgid "Rework: {reason}"
+msgstr "手直し: {reason}"
 
 msgid "RFQ"
 msgstr "RFQ"
@@ -29198,6 +29277,9 @@ msgstr "スクラップ/品質原価"
 
 msgid "scrap +{scrap}"
 msgstr "スクラップ +{scrap}"
+
+msgid "Scrap or quality issue"
+msgstr "スクラップまたは品質問題"
 
 msgid "Scrap parts"
 msgstr "部品をスクラップ"
@@ -30766,6 +30848,9 @@ msgstr "部品表エクスプローラーの行に品目IDを表示"
 
 msgid "Show keyboard shortcuts"
 msgstr "キーボードショートカットを表示"
+
+msgid "Show legend"
+msgstr "凡例を表示"
 
 msgid "Show lines"
 msgstr "明細を表示"
@@ -33908,6 +33993,9 @@ msgstr "新しい製法を読み込めませんでした"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "この拠点での次の{departmentName}作業は{nextWorkDate}に開始します。"
 
+msgid "The next operation"
+msgstr "次の工程"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "この拠点における次のスケジュール済みの仕事は {nextWorkDate} に開始します。"
 
@@ -34801,6 +34889,9 @@ msgstr "この担当者にはメールアドレスがありません。"
 msgid "This contract's invoices post automatically, so confirming it needs permission to create invoices."
 msgstr "この契約の請求書は自動的に転記されるため、確認には請求書を作成する権限が必要です。"
 
+msgid "This correction re-inspects with no attempt limit."
+msgstr "この是正後は、試行回数の制限なしで再検査します。"
+
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "この原価は {lineAccount} に転記され、製造指図の {jobAccount} ではありません。"
 
@@ -35005,6 +35096,12 @@ msgstr "今月"
 
 msgid "This operation can't be scheduled yet — the bar marks where it would run once the conflict is resolved. It isn't holding capacity."
 msgstr "この工程はまだスケジュールできません — バーは競合が解決されたら実行される場所をマークします。容量を保持していません。"
+
+msgid "This operation has no supplier process."
+msgstr "この工程には仕入先工法がありません。"
+
+msgid "This operation has no work center."
+msgstr "この工程には作業区がありません。"
 
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "この工程はバッチにありますが、その材料が他のものと一致しません — 除去するか、一緒に実行することを確認してください。"
@@ -37518,6 +37615,9 @@ msgstr "受け取った人と同じ人が受け入れ品を検査する場合に
 msgid "Warning"
 msgstr "警告"
 
+msgid "Warnings"
+msgstr "警告"
+
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "受注明細の約束日に間に合わない場合に警告し、間に合う最も早い日付を提案します。"
 
@@ -38044,6 +38144,9 @@ msgstr "出荷方法に基づき、品物の到着を見込む日です。参考
 
 msgid "When your fiscal and tax years start"
 msgstr "会計年度および税務年度の開始時期"
+
+msgid "Where"
+msgstr "条件"
 
 msgid "Where a tax code applies: a customer's or supplier's Tax tab suggests the codes of its country and state, and a code with no state fits the whole country."
 msgstr "税コードの適用先：得意先または仕入先の「税」タブには、その国と州の税コードが提示されます。州が指定されていない税コードは国全体に適用されます。"

@@ -1,0 +1,395 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import type { MethodFlowCorrection } from "../../items.utils";
+import type { FlowInput, FlowOperation } from "./flow-input";
+import { type FlowEdge, layoutMethodFlow } from "./flow-layout";
+import type { RowKey } from "./state/model";
+
+const op = (
+  name: string,
+  overrides: Partial<FlowOperation> = {}
+): FlowOperation => ({
+  key: `operation:${name}` as RowKey,
+  id: name,
+  number: 0,
+  operationOrder: "After Previous",
+  operationType: "Process",
+  description: name,
+  processId: null,
+  workCenterId: "wc",
+  operationSupplierProcessId: null,
+  procedureId: null,
+  steps: [],
+  parameterCount: 0,
+  toolCount: 0,
+  parts: [],
+  change: { isNew: false, edited: false, moved: false },
+  ...overrides
+});
+
+const listStep = (name: string) => ({
+  key: `step:${name}` as RowKey,
+  id: name,
+  name,
+  type: "List" as const,
+  listValues: ["OK", "Loose", "Tight"]
+});
+
+const correction = (
+  id: string,
+  overrides: Partial<MethodFlowCorrection> = {}
+): MethodFlowCorrection => ({
+  id,
+  name: id,
+  returnTo: "Re-inspect",
+  maxAttempts: null,
+  operations: [
+    {
+      key: `${id}-1`,
+      order: 1,
+      operationOrder: "After Previous",
+      operationType: "Process",
+      description: "Fix",
+      processId: null,
+      workCenterId: null,
+      operationSupplierProcessId: null,
+      steps: [],
+      toolCount: 0
+    }
+  ],
+  materials: [],
+  triggers: [],
+  ...overrides
+});
+
+const layout = (overrides: Partial<FlowInput>) =>
+  layoutMethodFlow({
+    operations: [],
+    unassignedParts: [],
+    corrections: [],
+    rework: [],
+    deleted: [],
+    ...overrides
+  });
+
+const placeOf = (result: ReturnType<typeof layout>, id: string) => {
+  const node = result.nodes.find((n) => n.id === id);
+  return node && { column: node.column, lane: node.lane, slot: node.slot };
+};
+
+const edgesOf = (result: ReturnType<typeof layout>, kind: FlowEdge["kind"]) =>
+  result.edges
+    .filter((e) => e.kind === kind)
+    .map(({ source, target, label }) => ({ source, target, label }));
+
+// Op 20 checks the torque: Loose goes to Re-torque, Tight to Sand.
+const torque = () => {
+  const step = listStep("torque");
+  return {
+    operations: [op("op10"), op("op20", { steps: [step] }), op("op30")],
+    step
+  };
+};
+
+describe("layoutMethodFlow", () => {
+  it("places a single operation in column 0 and links it to done", () => {
+    const result = layout({ operations: [op("op10")] });
+    expect(placeOf(result, "op:operation:op10")).toEqual({
+      column: 0,
+      lane: 0,
+      slot: 0
+    });
+    expect(placeOf(result, "end:done")).toEqual({
+      column: 1,
+      lane: 0,
+      slot: 0
+    });
+    expect(edgesOf(result, "main")).toEqual([
+      { source: "op:operation:op10", target: "end:done", label: null }
+    ]);
+  });
+
+  it("stacks a With Previous operation in the column before it and adds a join point", () => {
+    const result = layout({
+      operations: [
+        op("op10"),
+        op("op20"),
+        op("op30", { operationOrder: "With Previous" })
+      ]
+    });
+    expect(placeOf(result, "op:operation:op20")).toEqual({
+      column: 1,
+      lane: 0,
+      slot: 0
+    });
+    expect(placeOf(result, "op:operation:op30")).toEqual({
+      column: 1,
+      lane: 0,
+      slot: 1
+    });
+    expect(placeOf(result, "join:main:0")).toEqual({
+      column: 0.75,
+      lane: 0,
+      slot: 0
+    });
+    expect(edgesOf(result, "main")).toEqual([
+      { source: "op:operation:op10", target: "join:main:0", label: null },
+      { source: "join:main:0", target: "op:operation:op20", label: null },
+      { source: "join:main:0", target: "op:operation:op30", label: null },
+      { source: "op:operation:op20", target: "join:main:1", label: null },
+      { source: "op:operation:op30", target: "join:main:1", label: null },
+      { source: "join:main:1", target: "end:done", label: null }
+    ]);
+  });
+
+  it("starts a new column when the first operation is With Previous", () => {
+    const result = layout({
+      operations: [op("op10", { operationOrder: "With Previous" }), op("op20")]
+    });
+    expect(placeOf(result, "op:operation:op10")?.column).toBe(0);
+    expect(placeOf(result, "op:operation:op20")?.column).toBe(1);
+    expect(result.nodes.some((n) => n.kind === "join")).toBe(false);
+  });
+
+  it("draws a decision point with one result edge per trigger and an other edge", () => {
+    const { operations, step } = torque();
+    const result = layout({
+      operations,
+      corrections: [
+        correction("retorque", {
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null }
+          ]
+        }),
+        correction("sand", {
+          triggers: [
+            { stepId: step.id, listValue: "Tight", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(placeOf(result, "decision:step:torque")).toEqual({
+      column: 1.5,
+      lane: 0,
+      slot: 0
+    });
+    expect(edgesOf(result, "result")).toEqual([
+      {
+        source: "decision:step:torque",
+        target: "cop:retorque:retorque-1",
+        label: { result: "list", value: "Loose" }
+      },
+      {
+        source: "decision:step:torque",
+        target: "cop:sand:sand-1",
+        label: { result: "list", value: "Tight" }
+      }
+    ]);
+    expect(edgesOf(result, "other")).toEqual([
+      {
+        source: "decision:step:torque",
+        target: "op:operation:op30",
+        label: { other: true }
+      }
+    ]);
+    expect(placeOf(result, "cop:retorque:retorque-1")).toEqual({
+      column: 1,
+      lane: 1,
+      slot: 0
+    });
+    expect(placeOf(result, "cop:sand:sand-1")?.lane).toBe(2);
+  });
+
+  it("returns a Re-inspect correction to each triggering operation with its limit", () => {
+    const { operations, step } = torque();
+    const result = layout({
+      operations,
+      corrections: [
+        correction("retorque", {
+          maxAttempts: 3,
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(edgesOf(result, "return")).toEqual([
+      {
+        source: "cop:retorque:retorque-1",
+        target: "op:operation:op20",
+        label: { reinspect: 3 }
+      }
+    ]);
+  });
+
+  it("returns a Continue correction to the next column, or to done after the last", () => {
+    const step = listStep("torque");
+    const measured = { ...step, key: "step:gauge" as RowKey, id: "gauge" };
+    const result = layout({
+      operations: [
+        op("op10", { steps: [step] }),
+        op("op20", { steps: [measured] })
+      ],
+      corrections: [
+        correction("sand", {
+          returnTo: "Continue",
+          triggers: [
+            {
+              stepId: "torque",
+              listValue: "Tight",
+              measurementCondition: null
+            },
+            {
+              stepId: "gauge",
+              listValue: null,
+              measurementCondition: "Above Maximum"
+            }
+          ]
+        })
+      ]
+    });
+    expect(edgesOf(result, "return")).toEqual([
+      {
+        source: "cop:sand:sand-1",
+        target: "op:operation:op20",
+        label: { continue: true }
+      },
+      {
+        source: "cop:sand:sand-1",
+        target: "end:done",
+        label: { continue: true }
+      }
+    ]);
+    expect(
+      edgesOf(result, "result").find((e) => e.source === "decision:step:gauge")
+        ?.label
+    ).toEqual({ result: "above" });
+  });
+
+  it("exits past the attempt limit to Scrap or a quality issue", () => {
+    const { operations, step } = torque();
+    const result = layout({
+      operations,
+      corrections: [
+        correction("retorque", {
+          maxAttempts: 2,
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(placeOf(result, "end:scrap:retorque")).toEqual({
+      column: 2,
+      lane: 1,
+      slot: 0
+    });
+    expect(edgesOf(result, "exit")).toEqual([
+      {
+        source: "decision:step:torque",
+        target: "end:scrap:retorque",
+        label: { attempts: 2 }
+      }
+    ]);
+  });
+
+  it("places a correction with no trigger at the end with no edge in", () => {
+    const result = layout({
+      operations: [op("op10"), op("op20")],
+      corrections: [correction("spare")]
+    });
+    expect(placeOf(result, "cop:spare:spare-1")).toEqual({
+      column: 2,
+      lane: 1,
+      slot: 0
+    });
+    expect(result.edges.some((e) => e.target === "cop:spare:spare-1")).toBe(
+      false
+    );
+  });
+
+  it("adds a reject exit to every Inspection operation", () => {
+    const result = layout({
+      operations: [op("op10"), op("op20", { operationType: "Inspection" })]
+    });
+    expect(placeOf(result, "end:reject:operation:op20")).toEqual({
+      column: 1,
+      lane: -1,
+      slot: 0
+    });
+    expect(edgesOf(result, "reject")).toEqual([
+      {
+        source: "op:operation:op20",
+        target: "end:reject:operation:op20",
+        label: { reject: true }
+      }
+    ]);
+  });
+
+  it("moves a job's rework operations into a lane with a quantity edge", () => {
+    const result = layout({
+      operations: [op("op10"), op("op20"), op("rw1"), op("rw2")],
+      corrections: [correction("retorque")],
+      rework: [
+        {
+          id: "run",
+          triggeredAtOperationId: "op20",
+          targetOperationId: "op20",
+          correctionId: "retorque",
+          quantity: 2,
+          reason: "Loose nut",
+          operationIds: ["rw1", "rw2"]
+        }
+      ]
+    });
+    expect(placeOf(result, "op:operation:rw1")).toEqual({
+      column: 1,
+      lane: 2,
+      slot: 0
+    });
+    expect(placeOf(result, "op:operation:rw2")).toEqual({
+      column: 2,
+      lane: 2,
+      slot: 0
+    });
+    expect(result.nodes.find((n) => n.id === "lane:rework:run")).toMatchObject({
+      label: { correction: "retorque" }
+    });
+    expect(edgesOf(result, "rework")).toEqual([
+      {
+        source: "op:operation:op20",
+        target: "op:operation:rw1",
+        label: { quantity: 2 }
+      }
+    ]);
+    expect(placeOf(result, "end:done")?.column).toBe(2);
+  });
+
+  it("places a deleted operation as a ghost beside the operation before it", () => {
+    const result = layout({
+      operations: [op("op10", { number: 10 }), op("op30", { number: 30 })],
+      deleted: [op("op20", { number: 20 })]
+    });
+    expect(
+      result.nodes.find((n) => n.id === "ghost:operation:op20")
+    ).toMatchObject({
+      kind: "operation",
+      ghost: true,
+      column: 0,
+      lane: 0,
+      slot: 1
+    });
+    expect(
+      result.edges.some(
+        (e) => e.source.startsWith("ghost:") || e.target.startsWith("ghost:")
+      )
+    ).toBe(false);
+  });
+
+  it("draws an empty method as no nodes", () => {
+    expect(layout({})).toEqual({ nodes: [], edges: [] });
+  });
+});

@@ -50,6 +50,7 @@ import {
   type RowSelection,
   useValueText
 } from "./ChangeStory";
+import { ChangesAndFlow } from "./MethodFlow";
 import {
   fieldSpec,
   type ReviewContext,
@@ -311,12 +312,14 @@ function RequestBody({
                 <Trans>Preview on the shop floor</Trans>
               </Button>
             </div>
-            <ChangeStoryView
-              groups={groups}
-              rootType={root.type}
-              mode={canDecide ? "approve" : "submit"}
-              selection={selection}
-            />
+            <ChangesAndFlow>
+              <ChangeStoryView
+                groups={groups}
+                rootType={root.type}
+                mode={canDecide ? "approve" : "submit"}
+                selection={selection}
+              />
+            </ChangesAndFlow>
           </>
         )}
         <ShopFloorPreview
