@@ -240,14 +240,21 @@ test.describe("inventory.receipt", () => {
       });
     const header = "Item #,Serial No.,Expiry";
 
-    await receipt.importSerials(csvOf(header, rows(1, 600)));
+    await receipt.chooseSerialFile(csvOf(header, rows(1, 600)));
+    const dialog = carbon.ui.in("dialog");
+    await dialog.press("Preview", { saves: true });
+    await dialog.press("Apply to draft", { saves: true });
+    // Rendering hundreds of boxes can outlast the success toast.
+    // Verify the staged draft itself before choosing the second file.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect
+      .poll(() => shownSerials(page))
+      .toEqual(Array.from({ length: 600 }, (_, at) => serial(at + 1)));
     await receipt.chooseSerialFile(csvOf(header, rows(601, 1100)));
-    await carbon.ui.in("dialog").press("Preview", { saves: true });
-    await carbon.ui
-      .in("dialog")
-      .sees("600 already entered + 500 new = 1100 to receive");
-    await carbon.ui.in("dialog").press("Apply to draft", { saves: true });
-    await carbon.ui.sees("Serial numbers applied to the receipt.");
+    await dialog.press("Preview", { saves: true });
+    await dialog.sees("600 already entered + 500 new = 1100 to receive");
+    await dialog.press("Apply to draft", { saves: true });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     // Every box, past the API's 1,000-row page, before anything navigates
     // and again after a reload.
