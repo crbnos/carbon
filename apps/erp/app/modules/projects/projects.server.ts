@@ -145,10 +145,10 @@ const logger = getLogger("erp", "projects");
 // --- Projects ----------------------------------------------------------------
 
 /**
- * Get a project.
+ * Get one project by id, with all its fields.
  *
  * @remarks
- * Gets one project of the company, with every column.
+ * Reads the project of the company named by `projectId`.
  *
  * @mcp read
  */
@@ -168,12 +168,11 @@ export const getProject = defineServiceFn({
 });
 
 /**
- * Get the projects the project switcher lists.
+ * List the active projects as short id, identifier and name rows.
  *
  * @remarks
- * The projects the project workspace's switcher lists: id, identifier and
- * name of the active Standard projects that are not templates, by
- * identifier, at most 200.
+ * Returns the active projects that are not templates, ordered by identifier,
+ * at most 200.
  *
  * @mcp read
  */
@@ -192,10 +191,10 @@ export const getProjectSwitcherOptions = defineServiceFn({
 });
 
 /**
- * Get the company's projects.
+ * List the company's active projects, with filters and paging.
  *
  * @remarks
- * Lists the active projects of the company.
+ * Deactivated projects are left out.
  *
  * @param search - Matches the name, identifier or description.
  * @param status - Only projects in these statuses.
@@ -537,7 +536,8 @@ export const updateProjectStatus = defineServiceFn({
  * Deactivate a project.
  *
  * @remarks
- * Deactivates a project. The row stays so its history still resolves.
+ * Marks the project inactive. It drops out of the project lists, but the row
+ * stays so its history still resolves.
  *
  * @mcp destructive
  */
@@ -665,11 +665,11 @@ export const updateProjectControlSettings = defineServiceFn({
 // --- Members -----------------------------------------------------------------
 
 /**
- * Get a project's members.
+ * List the employees who are members of a project.
  *
  * @remarks
- * Lists the members of a project: the employees who may charge time to it
- * when it restricts charging.
+ * Members are the employees who may charge time to the project when it
+ * restricts charging.
  *
  * @mcp read
  */
@@ -733,6 +733,10 @@ export const addProjectMember = defineServiceFn({
 /**
  * Remove an employee from a project's members.
  *
+ * @remarks
+ * Takes the employee off the project's member list and returns `projectId`
+ * and `userId`.
+ *
  * @param userId - The employee's user id.
  *
  * @mcp destructive
@@ -756,12 +760,13 @@ export const removeProjectMember = defineServiceFn({
 // --- Charge numbers ----------------------------------------------------------
 
 /**
- * Get the charge numbers a user can charge.
+ * List the charge numbers that time and costs can be charged to.
  *
  * @remarks
- * Lists what a user can charge: each Released project, and each chargeable
- * element of a Released project whose state is Unstarted or Started. When
- * the company requires an element, the project-only rows are left out.
+ * Company-wide, not per user and not filtered by project membership. Lists
+ * each Released project, and each chargeable element of a Released project
+ * whose state is Unstarted or Started. When the company requires an element,
+ * the project-only rows are left out.
  *
  * @mcp read
  */
@@ -779,11 +784,10 @@ export const getChargeNumbers = defineServiceFn({
 // --- States (Settings → Projects) --------------------------------------------
 
 /**
- * Get the company's project states.
+ * List the company's project states in board order.
  *
  * @remarks
- * Lists the company's project states in board order. States are
- * company-wide: every project uses them.
+ * States are company-wide: every project uses them.
  *
  * @mcp read
  */
@@ -883,10 +887,10 @@ export const setProjectStateDefault = defineServiceFn({
 // --- Labels (Settings → Projects) --------------------------------------------
 
 /**
- * Get the company's project labels.
+ * List the company's project labels.
  *
  * @remarks
- * Lists the company's project labels. Labels are company-wide.
+ * Labels are company-wide: every project uses them.
  *
  * @mcp read
  */
@@ -962,10 +966,7 @@ export const deleteProjectLabel = defineServiceFn({
 // --- Milestones --------------------------------------------------------------
 
 /**
- * Get a project's milestones.
- *
- * @remarks
- * Lists the milestones of a project by date.
+ * List a project's milestones, ordered by date.
  *
  * @mcp read
  */
@@ -1139,11 +1140,10 @@ export const getProjectLedger = defineServiceFn({
 });
 
 /**
- * Get the budget and estimate of every element of a project.
+ * List every element of a project with its budget and estimate at completion.
  *
  * @remarks
- * Lists every element of a project with its budget and estimate at
- * completion, for the Costs tab. Pages through the rows.
+ * Pages through the rows.
  *
  * @mcp read
  */
@@ -1260,8 +1260,7 @@ export const getRdComponents = defineServiceFn({
  *
  * @remarks
  * The research and experimental cost of the tax year per business component,
- * split by work country, with a last row of totals. The same figures as the
- * report page.
+ * split by work country, with a last row of totals.
  *
  * @param taxYear - The calendar year in which the tax year starts. Left out,
  * the tax year that holds today.
@@ -1293,7 +1292,7 @@ export const getRdSection174AReport = defineServiceFn({
  *
  * @remarks
  * The qualified research expenses per business component, the officer wages
- * and the employee estimate. The same figures as the report page.
+ * and the employee estimate.
  *
  * @param taxYear - The calendar year in which the tax year starts. Left out,
  * the tax year that holds today.
@@ -1334,10 +1333,11 @@ export const getRdForm6765GReport = defineServiceFn({
 });
 
 /**
- * Get the accounting periods the labor distribution report offers.
+ * List the accounting periods that `getLaborDistribution` takes, newest first.
  *
  * @remarks
- * Newest first. It needs the report's permissions, not View on an accounting page.
+ * It needs the labor distribution report's permissions, not View on an
+ * accounting page.
  *
  * @mcp read
  */
@@ -2224,11 +2224,11 @@ export const getProjectElements = defineServiceFn({
 });
 
 /**
- * Get the descriptions of a project's elements.
+ * List the descriptions of every element of a project.
  *
  * @remarks
- * The descriptions of every element of a project, for the Reader. The list
- * query leaves them out, because a description can be large.
+ * `getProjectElements` leaves descriptions out, because a description can be
+ * large.
  *
  * @mcp read
  */
@@ -4245,7 +4245,7 @@ export const getLaborCategories = defineServiceFn({
 });
 
 /**
- * Get one labor category.
+ * Get one labor category by id, with all its fields.
  *
  * @mcp read
  */
@@ -4261,7 +4261,7 @@ export const getLaborCategory = defineServiceFn({
 });
 
 /**
- * List the active labor categories of the company, for a picker.
+ * List the active labor categories as id, name and R&D activity role.
  *
  * @mcp read
  */
@@ -4927,7 +4927,7 @@ export const getPendingReviewEntries = defineServiceFn({
  * Count the Submitted timesheet entries of the company.
  *
  * @remarks
- * The items waiting in Projects → Approvals.
+ * These are the entries waiting for approval.
  *
  * @mcp read
  */
@@ -5039,8 +5039,7 @@ export const sendMissingTimeReminders = defineServiceFn({
  * Take an employee out of the Missing Time report, or back in.
  *
  * @remarks
- * Sets `timesheetRequired` on the employee's job record, as Exclude and
- * Include on Projects → Reports → Missing Time do. An employee with it off
+ * Sets `timesheetRequired` on the employee's job record. An employee with it off
  * gets no missing time notice and is not counted by the close check.
  * Refuses an employee with no job record.
  *
@@ -5343,7 +5342,7 @@ export const getPlanningGroups = defineServiceFn({
 });
 
 /**
- * Get a planning group.
+ * Get one planning group by id.
  *
  * @mcp read
  */
@@ -5385,8 +5384,7 @@ export const getPlanningGroupsList = defineServiceFn({
  * Get the member projects of a planning group.
  *
  * @remarks
- * Membership is shown on the group, so no project can hoard the group's
- * stock out of sight.
+ * Lists the projects that belong to the planning group.
  *
  * @mcp read
  */

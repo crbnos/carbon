@@ -177,7 +177,7 @@ const billingAddressInput = z.object({
   email: z.string().email().nullable().optional()
 });
 /**
- * Update the accounting settings.
+ * Change the accounting settings: money display, tax depreciation and lease policy.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether money shows its
@@ -286,7 +286,7 @@ export const writeMissingJournals = defineServiceFn({
 });
 
 /**
- * Update the inventory settings.
+ * Change the inventory settings: kanban labels, shelf life, picking and receipts.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: what a kanban card prints
@@ -336,7 +336,7 @@ export const updateInventorySettings = defineServiceFn({
 });
 
 /**
- * Update the invoicing settings.
+ * Change the invoicing settings: recurring invoices, receivables email and billing address.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: what happens to a recurring
@@ -400,7 +400,7 @@ export const updateInvoicingSettings = defineServiceFn({
 });
 
 /**
- * Update the items settings.
+ * Change the item settings: material ids, revision control and backflush.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether material ids are
@@ -437,7 +437,7 @@ export const updateItemsSettings = defineServiceFn({
 });
 
 /**
- * Update the production settings.
+ * Change the production settings: notifications, timers, serial numbers and picking lists.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified when an
@@ -548,20 +548,22 @@ export const updateProductionSettings = defineServiceFn({
 });
 
 /**
- * Update the purchasing settings.
+ * Change the purchasing settings: billing address, approvals, price updates and part numbers.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether documents print the
  * centralized payables billing address, that address itself (a null field
  * clears it), whether a supplier needs a contact with an email before its
- * documents issue, whether every supplier contact needs an email, whether the
- * RFQ and supplier quote send dialogs start with every part file ticked,
- * whether approving a purchase order needs the approver's
- * signature on file, when a purchase updates the item's price (on invoice post
- * or on order finalize), whether a receipt updates the supplier lead time,
- * whether supplier readable ids show, who is notified about supplier quotes,
- * the default CC on supplier emails, and which part numbers new purchase
- * order lines print (a supplier's own choice overrides it).
+ * documents issue, whether every supplier contact needs an email, whether
+ * the RFQ and supplier quote send dialogs start with every part file ticked,
+ * whether approving a purchase order needs the approver's signature on file,
+ * whether a purchase order needs a promised date before it can be finalized
+ * (`requirePromisedDateToFinalizePurchaseOrder`), when a purchase updates
+ * the item's price (on invoice post or on order finalize), whether a receipt
+ * updates the supplier lead time, whether supplier readable ids show, who is
+ * notified about supplier quotes, the default CC on supplier emails, and
+ * which part numbers new purchase order lines print (a supplier's own choice
+ * overrides it).
  *
  * @mcp
  */
@@ -618,7 +620,7 @@ export const updatePurchasingSettings = defineServiceFn({
 });
 
 /**
- * Update the quality settings.
+ * Change the quality settings and one location's goods-in storage units.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether an inspection needs a
@@ -726,7 +728,7 @@ export const updateQualitySettings = defineServiceFn({
 });
 
 /**
- * Update the resources settings.
+ * Change who is notified about suggestions and dispatches.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified about a new
@@ -778,7 +780,7 @@ export const updateResourcesSettings = defineServiceFn({
 });
 
 /**
- * Update the sales settings.
+ * Change the sales settings: customer rules, digital quotes, markup and part numbers.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether a customer needs a
@@ -881,7 +883,7 @@ export const updatePeopleSettings = defineServiceFn({
 });
 
 /**
- * Update the time settings.
+ * Change the timecard settings: controls, entry window and certification texts.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether timecards are on, the
@@ -936,7 +938,7 @@ export const updateTimeSettings = defineServiceFn({
 });
 
 /**
- * Update the service settings.
+ * Set the service labor cost rate and the default bill rate.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: the labor cost per hour, which
@@ -967,7 +969,7 @@ export const updateServiceSettings = defineServiceFn({
 });
 
 /**
- * Update the sequence settings.
+ * Choose ISO or US week numbering for document, serial and batch numbers.
  *
  * @remarks
  * How the `%{ww}` token counts weeks in document, serial and batch numbers:
@@ -999,7 +1001,7 @@ export const updateSequenceSettings = defineServiceFn({
 });
 
 /**
- * Update the project settings.
+ * Change whether timesheets need approval and project charges need an element.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether timesheets need
@@ -1088,7 +1090,7 @@ export const updateSecuritySettings = defineServiceFn({
 const employeeOrNone = z.string().min(1).nullable();
 
 /**
- * Update the planning settings.
+ * Change the planning settings: action owners, tolerance, horizon and MRP schedule.
  *
  * @remarks
  * Writes the fields sent and leaves the rest. The planning action owner
@@ -1252,19 +1254,23 @@ export const updatePlanningSettings = defineServiceFn({
   }
 });
 /**
- * What a base currency change of a company would do.
+ * Preview what changing a company's base currency would touch, and what blocks it.
  *
  * @remarks
  * The base currency can change until the company records its first
- * transaction. `blockers` lists why it cannot change now (empty when it can):
- * `ledger-has-amounts`, `has-documents`, `has-stock-or-costs`,
- * `has-fixed-assets`, `group-has-data` (a parent whose group holds data) or
- * `accounting-integration`. A change converts nothing: the counts are the
- * stored amounts that keep their numbers and are read in the new currency,
- * and the customers, suppliers and supplier parts set to the current base,
- * which move to the new one unless `keepRecordCurrencies` is sent.
+ * transaction. Returns `baseCurrencyCode` (the current base) and `blockers`,
+ * the reasons it cannot change now (empty when it can): `ledger-has-
+ * amounts`, `has-documents`, `has-stock-or-costs`, `has-fixed-assets`,
+ * `group-has-data` (a parent whose group holds data) or `accounting-
+ * integration`. A change converts nothing. The counts are the stored amounts
+ * that keep their numbers and are read in the new currency (`itemCosts`,
+ * `itemPrices`, `workCenterRates`, `approvalRules`), and the records set to
+ * the current base that move to the new one in `updateCompanyDetails`,
+ * unless it keeps them (`customers`, `suppliers`, `supplierParts`,
+ * `bankAccounts`). Changes nothing.
  *
  * @param companyId - A company of the caller's group; the caller's own when omitted.
+ *
  * @mcp
  */
 export const getBaseCurrencyChange = defineServiceFn({
@@ -1290,7 +1296,7 @@ export const getBaseCurrencyChange = defineServiceFn({
 });
 
 /**
- * Update the company's details.
+ * Change the company's name, address, time zone, base currency and contact details.
  *
  * @remarks
  * Writes the company's name, address, time zone, base currency, tax and
@@ -1298,14 +1304,17 @@ export const getBaseCurrencyChange = defineServiceFn({
  * until the company records its first transaction (see
  * `getBaseCurrencyChange`); a change is refused with its reasons after that.
  * A change converts nothing: stored amounts keep their numbers. In the same
- * transaction it deletes every exchange-rate override (denominated in the old
- * base), makes the new base active in the group's currencies, moves the item
- * price ladders to it and, unless `keepRecordCurrencies`, moves the
- * customers, suppliers, supplier parts and bank accounts set to the old base.
- * The company's cached time zone is dropped, so a new one applies at once.
+ * transaction it deletes every exchange-rate override (denominated in the
+ * old base), makes the new base active in the group's currencies, moves the
+ * item price ladders and the rental rates to it and, unless
+ * `keepRecordCurrencies`, moves the customers, suppliers, supplier parts and
+ * bank accounts set to the old base. When the company is the top company of
+ * its group, it also clears the group's historical exchange rates. The
+ * company's cached time zone is dropped, so a new one applies at once.
  *
  * @param baseCurrencyCode - The new base currency; omit it to keep the current one.
  * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base.
+ *
  * @mcp
  */
 export const updateCompanyDetails = defineServiceFn({
@@ -1776,7 +1785,7 @@ export const removeLabelTemplate = defineServiceFn({
 });
 
 /**
- * Delete a printer route.
+ * Delete a printer route and clear it from every printer assignment.
  *
  * @remarks
  * Deletes the company's printer route and its API key, then clears it from
@@ -2023,7 +2032,7 @@ export const reprintPrintJob = defineServiceFn({
 });
 
 /**
- * Delete a print job.
+ * Delete a print job from the print queue history.
  *
  * @remarks
  * Deletes the company's print job from the print queue history.
@@ -2373,7 +2382,7 @@ export const saveDocumentSection = defineServiceFn({
 });
 
 /**
- * Delete a shared document section.
+ * Delete a shared document section; templates using it render without it.
  *
  * @remarks
  * Templates refer to their header and footer sections without a foreign
@@ -2489,7 +2498,7 @@ export const revokeApiKey = defineServiceFn({
 });
 
 /**
- * Disconnect an integration.
+ * Disconnect an integration and run its uninstall step.
  *
  * @remarks
  * Marks the company's integration inactive, runs the integration's own
@@ -2623,7 +2632,7 @@ export const disconnectIntegrationConnection = defineServiceFn({
 });
 
 /**
- * Turn audit logging on.
+ * Start recording changes to the company's audited tables.
  *
  * @remarks
  * Records every change to the company's audited tables from now on. Audit
@@ -2651,7 +2660,7 @@ export const enableCompanyAuditLog = defineServiceFn({
 });
 
 /**
- * Turn audit logging off.
+ * Stop recording changes to the company's audited tables.
  *
  * @remarks
  * Stops recording changes; the log written so far is kept. A controlled
@@ -3566,7 +3575,11 @@ export const saveOeeDeviceMapping = defineServiceFn({
   }
 });
 /**
- * Get accounts payable billing address
+ * Get the company's centralized accounts payable billing address.
+ *
+ * @remarks
+ * Returns the address that purchasing documents print when the purchasing
+ * setting for it is on. Null when none is stored.
  *
  * @mcp read
  */
@@ -3585,7 +3598,11 @@ export const getAccountsPayableBillingAddress = defineServiceFn({
 });
 
 /**
- * Get accounts receivable billing address
+ * Get the company's centralized accounts receivable billing address.
+ *
+ * @remarks
+ * Returns the address that invoicing documents print when the invoicing
+ * setting for it is on. Null when none is stored.
  *
  * @mcp read
  */
@@ -3604,7 +3621,12 @@ export const getAccountsReceivableBillingAddress = defineServiceFn({
 });
 
 /**
- * Get api keys
+ * List the company's API keys with the permissions each grants.
+ *
+ * @remarks
+ * Changes nothing. Sorted by creation date.
+ *
+ * @param search - Part of the key's name.
  *
  * @mcp
  */
@@ -3648,7 +3670,7 @@ export const getCompanies = defineServiceFn({
 });
 
 /**
- * The companies a user can enter in the ERP
+ * List the companies the caller can enter in the ERP as an employee.
  *
  * @mcp read
  */
@@ -3664,7 +3686,10 @@ export const getEmployeeCompanies = defineServiceFn({
 });
 
 /**
- * Get industries
+ * List the industries a company can choose from.
+ *
+ * @remarks
+ * Active industries in sort order, each with its name, description and icon.
  *
  * @mcp read
  */
@@ -3677,7 +3702,7 @@ export const getIndustries = defineServiceFn({
 });
 
 /**
- * Get company
+ * Get the caller's company record, with logo URLs.
  *
  * @mcp read
  */
@@ -3693,7 +3718,10 @@ export const getCompany = defineServiceFn({
 });
 
 /**
- * Get company settings
+ * Get every company-wide setting of the caller's company.
+ *
+ * @remarks
+ * One row with the values the `update*Settings` operations write.
  *
  * @mcp read
  */
@@ -3709,7 +3737,7 @@ export const getCompanySettings = defineServiceFn({
 });
 
 /**
- * Get config
+ * Get the API URL and public key that webhooks call.
  *
  * @mcp read
  */
@@ -3722,7 +3750,14 @@ export const getConfig = defineServiceFn({
 });
 
 /**
- * Get current sequence
+ * Preview a sequence's current number without advancing it.
+ *
+ * @remarks
+ * Returns the counter's current value, padded to the sequence's size and
+ * wrapped in its prefix and suffix, with date tokens filled in on the
+ * company's calendar. Compare `getNextSequence`, which advances it.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp read
  */
@@ -3742,7 +3777,9 @@ export const getCurrentSequence = defineServiceFn({
 });
 
 /**
- * Get custom field
+ * Get one custom field definition.
+ *
+ * @param id - The custom field. See settings_getCustomFields.
  *
  * @mcp read
  */
@@ -3758,7 +3795,13 @@ export const getCustomField = defineServiceFn({
 });
 
 /**
- * Get custom fields
+ * Get a table's custom field definitions.
+ *
+ * @remarks
+ * Returns the table with its fields: each field's id, name, data type, list
+ * options, tags, whether it is required, and whether it is active.
+ *
+ * @param table - A table with custom fields, such as part, customer or salesOrder. See settings_getCustomFieldsTables.
  *
  * @mcp read
  */
@@ -3889,7 +3932,10 @@ export const updateCustomField = defineServiceFn({
 /**
  * Delete a custom field definition.
  *
- * @param id - The custom field. See settings_getCustomField.
+ * @remarks
+ * Removes the field with `id`. Refused when no field has that id.
+ *
+ * @param id - The custom field. See settings_getCustomFields.
  *
  * @mcp destructive
  */
@@ -3917,7 +3963,9 @@ export const deleteCustomField = defineServiceFn({
 });
 
 /**
- * Get custom fields tables
+ * List the tables that take custom fields, each with its fields.
+ *
+ * @param search - Part of the table's name.
  *
  * @mcp read
  */
@@ -3945,7 +3993,9 @@ export const getCustomFieldsTables = defineServiceFn({
 });
 
 /**
- * Get integration
+ * Get one integration the company has set up.
+ *
+ * @param id - The integration's id.
  *
  * @mcp read
  */
@@ -3965,7 +4015,10 @@ export const getIntegration = defineServiceFn({
 });
 
 /**
- * Get kanban output setting
+ * Get what a kanban card prints and its label size.
+ *
+ * @remarks
+ * Returns `kanbanOutput` and `kanbanLabelSize` from the inventory settings.
  *
  * @mcp read
  */
@@ -3984,7 +4037,15 @@ export const getKanbanOutputSetting = defineServiceFn({
 });
 
 /**
- * Takes the next number of a sequence, which advances it
+ * Take the next number of a sequence, advancing it.
+ *
+ * @remarks
+ * Consumes the number: the counter goes up by its step and the formatted
+ * number is returned, with prefix, suffix and date tokens filled in. Refused
+ * when the company has no sequence for `table`. To preview without
+ * consuming, use `getCurrentSequence`.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp
  */
@@ -4004,7 +4065,7 @@ export const getNextSequence = defineServiceFn({
 });
 
 /**
- * Get plans
+ * List the subscription plans.
  *
  * @mcp read
  */
@@ -4017,7 +4078,12 @@ export const getPlans = defineServiceFn({
 });
 
 /**
- * Get sequence
+ * Get one number sequence of the company.
+ *
+ * @remarks
+ * Returns its prefix, suffix, next number, step and size.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp read
  */
@@ -4037,7 +4103,9 @@ export const getSequence = defineServiceFn({
 });
 
 /**
- * Get sequences
+ * List the company's number sequences, sorted by name.
+ *
+ * @param search - Part of the sequence's name.
  *
  * @mcp read
  */
@@ -4065,7 +4133,9 @@ export const getSequences = defineServiceFn({
 });
 
 /**
- * Get sequences list
+ * List the ids of the sequences for one table.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp read
  */
@@ -4085,7 +4155,9 @@ export const getSequencesList = defineServiceFn({
 });
 
 /**
- * Get item serial sequences
+ * List the serial number sequences of items, sorted by item id.
+ *
+ * @param search - Part of the item's readable id or name.
  *
  * @mcp read
  */
@@ -4113,7 +4185,9 @@ export const getItemSerialSequences = defineServiceFn({
 });
 
 /**
- * Get item serial sequence
+ * Get one item serial number sequence.
+ *
+ * @param id - The serial sequence. See settings_getItemSerialSequences.
  *
  * @mcp read
  */
@@ -4133,7 +4207,7 @@ export const getItemSerialSequence = defineServiceFn({
 });
 
 /**
- * Create a item serial sequence
+ * Give an item a serial number sequence.
  *
  * @remarks
  * Gives an item its serial number sequence, as Settings → Serial Numbers →
@@ -4187,7 +4261,7 @@ export const createItemSerialSequence = defineServiceFn({
 });
 
 /**
- * Update a item serial sequence
+ * Change an item's serial number sequence.
  *
  * @remarks
  * Changes an item's serial number sequence, as its edit form in Settings →
@@ -4244,7 +4318,13 @@ export const updateItemSerialSequence = defineServiceFn({
 });
 
 /**
- * Delete item serial sequence
+ * Delete an item's serial number sequence.
+ *
+ * @remarks
+ * Removes the serial sequence with `id`. Refused when no sequence has that
+ * id.
+ *
+ * @param id - The serial sequence. See settings_getItemSerialSequences.
  *
  * @mcp destructive
  */
@@ -4264,7 +4344,11 @@ export const deleteItemSerialSequence = defineServiceFn({
 });
 
 /**
- * Get subsidiaries
+ * List the companies in the caller's company group.
+ *
+ * @remarks
+ * Each row has the company's name, base currency, country, parent company,
+ * whether it is an elimination entity, and whether it is active.
  *
  * @mcp read
  */
@@ -4280,7 +4364,7 @@ export const getSubsidiaries = defineServiceFn({
 });
 
 /**
- * Get subsidiary
+ * Get the caller's company record exactly as stored.
  *
  * @mcp read
  */
@@ -4296,7 +4380,7 @@ export const getSubsidiary = defineServiceFn({
 });
 
 /**
- * Get terms
+ * Get the company's purchasing terms and sales terms.
  *
  * @mcp read
  */
@@ -4312,7 +4396,13 @@ export const getTerms = defineServiceFn({
 });
 
 /**
- * Get document template
+ * Get the company's saved layout row for one document type, or null.
+ *
+ * @remarks
+ * Returns the stored blocks, theme and settings. Null when the company never
+ * saved one.
+ *
+ * @param documentType - The document, such as purchaseOrder, salesOrder, quote or packingSlip.
  *
  * @mcp read
  */
@@ -4334,7 +4424,14 @@ export const getDocumentTemplate = defineServiceFn({
 });
 
 /**
- * Load a stored document template as a `DocumentTemplate | null` ready to pass to a PDF (which runs it through `resolveTemplate`)
+ * Get the layout a document type prints with, or null.
+ *
+ * @remarks
+ * Returns the company's saved blocks, theme and settings for the document,
+ * ready for its PDF. Null when none is saved, and the document then prints
+ * with the built-in layout.
+ *
+ * @param documentType - The document, such as purchaseOrder, salesOrder, quote or packingSlip.
  *
  * @mcp read
  */
@@ -4365,7 +4462,11 @@ export const getDocumentTemplateConfig = defineServiceFn({
 });
 
 /**
- * Get document sections
+ * List the company's shared document sections, sorted by name.
+ *
+ * @remarks
+ * Sections are rich text placed in a document's header, body or footer.
+ * Built-in sections that the company never changed are not listed.
  *
  * @mcp read
  */
@@ -4381,7 +4482,14 @@ export const getDocumentSections = defineServiceFn({
 });
 
 /**
- * Fetch the given section ids and return them keyed by id for rendering
+ * Look up document sections by id, keyed by id.
+ *
+ * @remarks
+ * Returns each section's name, placement, content and config. A built-in
+ * section comes from the product; a section the company saved under the same
+ * id replaces it. Ids that match neither are left out. Changes nothing.
+ *
+ * @param ids - Section ids.
  *
  * @mcp
  */
@@ -4398,7 +4506,9 @@ export const resolveSections = defineServiceFn({
 });
 
 /**
- * Get webhook
+ * Get one webhook.
+ *
+ * @param id - The webhook. See settings_getWebhooks.
  *
  * @mcp read
  */
@@ -4414,7 +4524,9 @@ export const getWebhook = defineServiceFn({
 });
 
 /**
- * Get webhooks
+ * List the company's webhooks, oldest first.
+ *
+ * @param search - Part of the webhook's name.
  *
  * @mcp read
  */
@@ -4442,7 +4554,7 @@ export const getWebhooks = defineServiceFn({
 });
 
 /**
- * Get webhook tables
+ * List the tables a webhook can watch, with their module.
  *
  * @mcp read
  */
@@ -4455,7 +4567,16 @@ export const getWebhookTables = defineServiceFn({
 });
 
 /**
- * Update sequence
+ * Change a number sequence's prefix, suffix, counter, step or size.
+ *
+ * @remarks
+ * Updates the company's sequence for `table` with the fields sent in
+ * `sequence`; a field left out is not changed. `next` is the counter's
+ * current value, not the next number issued: the next number is `next` plus
+ * `step`. Numbers already issued keep their values.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
+ * @param sequence - The fields to set: prefix, suffix, next, step and size.
  *
  * @mcp
  */
