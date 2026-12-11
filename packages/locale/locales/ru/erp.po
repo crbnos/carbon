@@ -18494,6 +18494,9 @@ msgstr "Датчик станка"
 msgid "machine state changes"
 msgstr "изменения состояния станка"
 
+msgid "Machine Status"
+msgstr "Статус станка"
+
 msgid "Machine time"
 msgstr "Машинное время"
 

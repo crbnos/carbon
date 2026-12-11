@@ -155,7 +155,7 @@ const WorkCentersTable = memo(
         },
         {
           id: "status",
-          header: t`Status`,
+          header: t`Machine Status`,
           cell: ({ row }) => {
             const occupants = row.original.occupants;
             if (occupants.length === 0) {

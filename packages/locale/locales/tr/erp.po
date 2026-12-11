@@ -18494,6 +18494,9 @@ msgstr "Makine sensörü"
 msgid "machine state changes"
 msgstr "Makine durum değişiklikleri"
 
+msgid "Machine Status"
+msgstr "Makine durumu"
+
 msgid "Machine time"
 msgstr "Makine süresi"
 

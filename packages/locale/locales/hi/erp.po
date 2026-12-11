@@ -18494,6 +18494,9 @@ msgstr "मशीन सेंसर"
 msgid "machine state changes"
 msgstr "मशीन स्थिति परिवर्तन"
 
+msgid "Machine Status"
+msgstr "मशीन स्थिति"
+
 msgid "Machine time"
 msgstr "मशीन समय"
 

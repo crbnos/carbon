@@ -18494,6 +18494,9 @@ msgstr "Capteur machine"
 msgid "machine state changes"
 msgstr "changements d'état de machine"
 
+msgid "Machine Status"
+msgstr "Statut machine"
+
 msgid "Machine time"
 msgstr "Temps machine"
 

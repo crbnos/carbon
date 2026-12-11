@@ -18494,6 +18494,9 @@ msgstr "기계 센서"
 msgid "machine state changes"
 msgstr "기계 상태 변경"
 
+msgid "Machine Status"
+msgstr "기계 상태"
+
 msgid "Machine time"
 msgstr "기계 시간"
 
