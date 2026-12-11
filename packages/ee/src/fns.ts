@@ -76,8 +76,6 @@ export function defineIntegration<
         return false;
       }
 
-      // An OAuth integration needs the deployment's client id, unless a company
-      // can connect it through its own app (`connectStep`).
       if (options.oauth && !options.connectStep) {
         return !!options.oauth.clientId;
       }
