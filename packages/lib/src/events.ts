@@ -1196,6 +1196,8 @@ export type Events = {
        * via Stripe when that is the effective mode, else by email.
        */
       resend?: boolean;
+      /** The person's locale for an emailed resend; absent = en-US. */
+      locale?: string;
     };
   };
 

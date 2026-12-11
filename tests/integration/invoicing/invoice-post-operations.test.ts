@@ -456,6 +456,44 @@ test("an invoice already emailed is refused a second send", async ({
   expect(emailEvents(company, invoiceId)).toEqual([]);
 });
 
+// Send with no contact is a Stripe source's Send: invoice automation retries
+// the way the source sends, so the invoice is not queued for an email here.
+test("a send with no contact retries through invoice automation, in the person's locale", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    locale: "de-DE"
+  });
+
+  expect(sent.error).toBeNull();
+  expect(emailEvents(company, invoiceId)).toEqual([]);
+  expect(
+    receivedEvents({ invoiceId, companyId: company.companyId })
+      .filter((event) => event.name === "carbon/invoice.automate")
+      .map(({ data }) => data)
+  ).toEqual([
+    {
+      companyId: company.companyId,
+      invoiceId,
+      resend: true,
+      locale: "de-DE"
+    }
+  ]);
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    sentAt: null,
+    sendQueuedAt: null
+  });
+});
+
 test("a purchase invoice whose post fails goes back to Draft with the posting's refusal", async ({
   client,
   company

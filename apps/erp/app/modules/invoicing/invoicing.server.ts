@@ -675,7 +675,12 @@ export const sendSalesInvoice = defineServiceFn({
     }
 
     try {
-      await trigger("invoice-automate", { companyId, invoiceId, resend: true });
+      await trigger("invoice-automate", {
+        companyId,
+        invoiceId,
+        resend: true,
+        locale
+      });
     } catch (err) {
       return ctx.error("internal", "Failed to send invoice", err);
     }

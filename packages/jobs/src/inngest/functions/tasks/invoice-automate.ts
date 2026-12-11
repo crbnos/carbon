@@ -84,7 +84,8 @@ export const invoiceAutomateFunction = inngest.createFunction(
         client,
         db: getJobDatabaseClient(),
         companyId,
-        invoiceId
+        invoiceId,
+        locale: event.data.locale
       })
     );
     return { mode, posted, emailed };
