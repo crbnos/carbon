@@ -3444,7 +3444,7 @@ msgid "Add Invoice"
 msgstr "添加发票"
 
 msgid "Add it to your app's redirect URLs."
-msgstr ""
+msgstr "将其添加到应用的重定向 URL。"
 
 msgid "Add Item"
 msgstr "添加项目"
@@ -7046,7 +7046,7 @@ msgid "Carbon-only · the customer sees this text, locked."
 msgstr "仅限Carbon · 客户可以看到此文本，已锁定。"
 
 msgid "Carbon's {integrationName} app"
-msgstr ""
+msgstr "Carbon 的 {integrationName} 应用"
 
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbon 的默认无密码登录:一个通过电子邮件发送的一次性链接,打开时会自动登录您,无需记住或泄露任何密码。"
@@ -7061,7 +7061,7 @@ msgid "Carbon's production order — one job builds a quantity of one item from 
 msgstr "Carbon的生产订单 — 一个工单从其自身复制的方法和工艺路线构建一个物料的数量。"
 
 msgid "Carbon's Ramp app isn't available here"
-msgstr ""
+msgstr "此处无法使用 Carbon 的 Ramp 应用"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbon的车间应用程序，操作员可在其中执行工序、报告数量、领料并对已下达工单实时计工时。"
@@ -7548,7 +7548,7 @@ msgid "Choose Move on the stock to send somewhere else, or Fill on a storage uni
 msgstr "如需将库存发往其他位置，请对该库存选择“移动”；如存储单元需要补货，请选择“填充”。"
 
 msgid "Choose Production or Sandbox, then connect again."
-msgstr ""
+msgstr "选择生产或沙盒环境，然后重新连接。"
 
 msgid "Choose Return To for {unitName}"
 msgstr "为 {unitName} 选择返还至"
@@ -7620,7 +7620,7 @@ msgid "Chosen when you connected and fixed for this install. To change it, unins
 msgstr "在连接时选择并为此安装固定。要更改它，请卸载并以不同模式重新连接。"
 
 msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr ""
+msgstr "连接时选定，并在本次安装中固定。如需更改，请卸载后重新连接。"
 
 msgid "Chosen while the project is Draft"
 msgstr "在项目为草稿时选择"
@@ -7722,10 +7722,10 @@ msgid "Click to rename"
 msgstr "单击以重命名"
 
 msgid "Client ID"
-msgstr ""
+msgstr "客户端 ID"
 
 msgid "Client secret"
-msgstr ""
+msgstr "客户端密钥"
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8417,7 +8417,7 @@ msgid "Connect {appName}"
 msgstr "连接 {appName}"
 
 msgid "Connect {integrationName}"
-msgstr ""
+msgstr "连接 {integrationName}"
 
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "将 Carbon 连接到您的会计、项目管理和 CAD 工具等更多应用。"
@@ -8955,7 +8955,7 @@ msgid "Copy quote unique identifier"
 msgstr "复制报价单唯一标识符"
 
 msgid "Copy redirect URL"
-msgstr ""
+msgstr "复制重定向 URL"
 
 msgid "Copy return number"
 msgstr "复制退货编号"
@@ -9346,7 +9346,7 @@ msgid "Couldn't start the authorization."
 msgstr "无法启动授权。"
 
 msgid "Couldn't start the Ramp connection"
-msgstr ""
+msgstr "无法启动 Ramp 连接"
 
 msgid "Count"
 msgstr "数量"
@@ -13127,7 +13127,7 @@ msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is r
 msgstr "请输入 {lotSize} 批次中通过的数量。接受数量可以上架。其余部分保持冻结，直到其 NCR 关闭。"
 
 msgid "Enter its client ID and client secret, then connect again."
-msgstr ""
+msgstr "输入其客户端 ID 和客户端密钥，然后重新连接。"
 
 msgid "Enter number…"
 msgstr "输入数字…"
@@ -13227,7 +13227,7 @@ msgid "Entry window (days)"
 msgstr "输入窗口（天）"
 
 msgid "Environment"
-msgstr ""
+msgstr "环境"
 
 msgid "Environmental"
 msgstr "条目已更新"
@@ -14592,7 +14592,7 @@ msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "当批量与标准不符时的固定成本摊销差异"
 
 msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr ""
+msgstr "在本次安装中固定。如需更改环境或应用，请卸载后重新连接。"
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "一旦会计期间已过账或已关闭即被固定。删除所有未结期间以更改它。"
@@ -17007,7 +17007,7 @@ msgid "It also reverses its receipts {receipts}: the stock they brought in is re
 msgstr "它还会冲销其收货 {receipts}：移除这些收货带入的库存，并冲销其过账。如果此后该库存已被使用，则拒绝操作。"
 
 msgid "It connects to Ramp production only. Use your own Ramp app."
-msgstr ""
+msgstr "仅连接 Ramp 生产环境。请使用您自己的 Ramp 应用。"
 
 msgid "It could not start. Try again."
 msgstr "无法启动。请重试。"
@@ -17175,7 +17175,7 @@ msgid "Its design may change before the change notice is released."
 msgstr "在变更通知下达前，其设计可能会改变。"
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
-msgstr ""
+msgstr "其 Ramp 应用已被替换或未保存。请重新连接 Ramp。"
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "其收入返还到每一行剩余待确认的部分。"
@@ -21330,7 +21330,7 @@ msgid "No Quote Reasons"
 msgstr "不报价原因"
 
 msgid "No Ramp environment chosen"
-msgstr ""
+msgstr "未选择 Ramp 环境"
 
 msgid "No rate"
 msgstr "无汇率"
@@ -26141,7 +26141,7 @@ msgid "Red is short-staffed, green is covered, amber is more people than the wor
 msgstr "红色表示人手不足，绿色表示已覆盖，琥珀色表示人数超过工作需要。"
 
 msgid "Redirect URL"
-msgstr ""
+msgstr "重定向 URL"
 
 msgid "Redirecting to verification page..."
 msgstr "正在重定向到验证页面..."
@@ -30817,7 +30817,7 @@ msgid "Store a fixed number of days on this item. Expiry start date is set on ea
 msgstr "在此物料上存储固定天数。在收到每个生产批次或序列号时设置有效期开始日期。"
 
 msgid "Stored encrypted."
-msgstr ""
+msgstr "已加密存储。"
 
 msgid "Straight line"
 msgstr "直线法"
@@ -34938,7 +34938,7 @@ msgid "Try again"
 msgstr "重试"
 
 msgid "Try connecting again."
-msgstr ""
+msgstr "请重试连接。"
 
 msgid "Try this first"
 msgstr "请先尝试此操作"
@@ -37554,10 +37554,10 @@ msgid "Your organization requires an authenticator app."
 msgstr "您的组织需要身份验证器应用。"
 
 msgid "Your own {integrationName} app"
-msgstr ""
+msgstr "您自己的 {integrationName} 应用"
 
 msgid "Your own {integrationName} app ({ownClientId})"
-msgstr ""
+msgstr "您自己的 {integrationName} 应用（{ownClientId}）"
 
 msgid "Your own answer"
 msgstr "您自己的答案"
@@ -37578,7 +37578,7 @@ msgid "Your Project Team"
 msgstr "您的项目团队"
 
 msgid "Your Ramp app is missing"
-msgstr ""
+msgstr "缺少您的 Ramp 应用"
 
 msgid "Your rate"
 msgstr "自定义汇率"

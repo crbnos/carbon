@@ -3444,7 +3444,7 @@ msgid "Add Invoice"
 msgstr "請求書を追加"
 
 msgid "Add it to your app's redirect URLs."
-msgstr ""
+msgstr "アプリのリダイレクトURLに追加してください。"
 
 msgid "Add Item"
 msgstr "アイテムを追加"
@@ -7046,7 +7046,7 @@ msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon専用 · 得意先がこのテキストを確認します。ロックされます。"
 
 msgid "Carbon's {integrationName} app"
-msgstr ""
+msgstr "Carbon の {integrationName} アプリ"
 
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbonのデフォルトのパスワードレスサインイン：メール送信された一度限りのリンクをクリックするだけでサインイン。パスワードを覚えたり漏らしたりする心配がありません。"
@@ -7061,7 +7061,7 @@ msgid "Carbon's production order — one job builds a quantity of one item from 
 msgstr "Carbonの生産指示 — 1つの製造指図は、自身のコピーされた製法と工順から1つの品目の数量を製造します。"
 
 msgid "Carbon's Ramp app isn't available here"
-msgstr ""
+msgstr "このサイトでは Carbon の Ramp アプリは利用できません"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbonの生産現場アプリ：作業者が工程を実行し、数量を報告し、材料を出庫し、リリース済の製造指図に対してリアルタイムで時間を記録します。"
@@ -7548,7 +7548,7 @@ msgid "Choose Move on the stock to send somewhere else, or Fill on a storage uni
 msgstr "別の場所へ送る在庫では「移動」を、在庫が必要な保管ユニットでは「補充」を選択してください。"
 
 msgid "Choose Production or Sandbox, then connect again."
-msgstr ""
+msgstr "本番環境またはサンドボックスを選択してから、もう一度接続してください。"
 
 msgid "Choose Return To for {unitName}"
 msgstr "{unitName}の返却先を選択"
@@ -7620,7 +7620,7 @@ msgid "Chosen when you connected and fixed for this install. To change it, unins
 msgstr "接続時に選択され、このインストール用に固定されています。変更するには、アンインストールして別のモードで再接続してください。"
 
 msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr ""
+msgstr "接続時に選択され、このインストールでは固定されています。変更するには、アンインストールしてから再接続してください。"
 
 msgid "Chosen while the project is Draft"
 msgstr "プロジェクトが下書き中に選択"
@@ -7722,10 +7722,10 @@ msgid "Click to rename"
 msgstr "クリックして名前を変更"
 
 msgid "Client ID"
-msgstr ""
+msgstr "クライアント ID"
 
 msgid "Client secret"
-msgstr ""
+msgstr "クライアントシークレット"
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8417,7 +8417,7 @@ msgid "Connect {appName}"
 msgstr "{appName} に接続"
 
 msgid "Connect {integrationName}"
-msgstr ""
+msgstr "{integrationName} に接続"
 
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Carbonを会計、プロジェクト管理、CADツールなど、さまざまなツールに接続できます。"
@@ -8955,7 +8955,7 @@ msgid "Copy quote unique identifier"
 msgstr "見積の一意識別子をコピー"
 
 msgid "Copy redirect URL"
-msgstr ""
+msgstr "リダイレクト URL をコピー"
 
 msgid "Copy return number"
 msgstr "返品番号をコピー"
@@ -9346,7 +9346,7 @@ msgid "Couldn't start the authorization."
 msgstr "認可を開始できませんでした。"
 
 msgid "Couldn't start the Ramp connection"
-msgstr ""
+msgstr "Ramp の接続を開始できませんでした"
 
 msgid "Count"
 msgstr "数"
@@ -13127,7 +13127,7 @@ msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is r
 msgstr "{lotSize} のロットのうち合格した数量を入力してください。承諾数量は格納できます。残りは NCR がクローズされるまで保留されます。"
 
 msgid "Enter its client ID and client secret, then connect again."
-msgstr ""
+msgstr "そのクライアント ID とクライアントシークレットを入力し、もう一度接続してください。"
 
 msgid "Enter number…"
 msgstr "数字を入力..."
@@ -13227,7 +13227,7 @@ msgid "Entry window (days)"
 msgstr "エントリウィンドウ（日）"
 
 msgid "Environment"
-msgstr ""
+msgstr "環境"
 
 msgid "Environmental"
 msgstr "エントリを更新"
@@ -14592,7 +14592,7 @@ msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "バッチサイズが標準と異なる場合の固定原価配賦差異"
 
 msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr ""
+msgstr "このインストールでは固定されています。環境またはアプリを変更するには、アンインストールしてから再接続してください。"
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "会計期間に転記またはクローズされた後は固定されます。変更するにはすべてのオープン期間を削除してください。"
@@ -17007,7 +17007,7 @@ msgid "It also reverses its receipts {receipts}: the stock they brought in is re
 msgstr "また、入荷 {receipts} も取り消します。入荷した在庫は除去され、それらの転記は反対仕訳されます。その後にその在庫が使用されている場合は拒否されます。"
 
 msgid "It connects to Ramp production only. Use your own Ramp app."
-msgstr ""
+msgstr "Ramp の本番環境にのみ接続します。お使いの Ramp アプリを使用してください。"
 
 msgid "It could not start. Try again."
 msgstr "開始できませんでした。もう一度試してください。"
@@ -17175,7 +17175,7 @@ msgid "Its design may change before the change notice is released."
 msgstr "変更通知のリリース前に、そのデザインが変わる可能性があります。"
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
-msgstr ""
+msgstr "その Ramp アプリは置き換えられたか、保存されていません。Ramp にもう一度接続してください。"
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "その売上高は各明細が計上待ちしている金額に戻ります。"
@@ -21330,7 +21330,7 @@ msgid "No Quote Reasons"
 msgstr "見積辞退理由"
 
 msgid "No Ramp environment chosen"
-msgstr ""
+msgstr "Ramp の環境が選択されていません"
 
 msgid "No rate"
 msgstr "レートなし"
@@ -26141,7 +26141,7 @@ msgid "Red is short-staffed, green is covered, amber is more people than the wor
 msgstr "赤は人手不足、緑は充足、琥珀色は必要人数以上の人員です。"
 
 msgid "Redirect URL"
-msgstr ""
+msgstr "リダイレクト URL"
 
 msgid "Redirecting to verification page..."
 msgstr "検証ページにリダイレクト中..."
@@ -30817,7 +30817,7 @@ msgid "Store a fixed number of days on this item. Expiry start date is set on ea
 msgstr "このアイテムの使用期限を固定日数で管理します。各バッチまたはシリアルの使用期限開始日は、受け取られたときに設定されます。"
 
 msgid "Stored encrypted."
-msgstr ""
+msgstr "暗号化して保存されています。"
 
 msgid "Straight line"
 msgstr "定額法"
@@ -34938,7 +34938,7 @@ msgid "Try again"
 msgstr "もう一度お試しください"
 
 msgid "Try connecting again."
-msgstr ""
+msgstr "もう一度接続してみてください。"
 
 msgid "Try this first"
 msgstr "まずこちらをお試しください"
@@ -37553,10 +37553,10 @@ msgid "Your organization requires an authenticator app."
 msgstr "組織が認証アプリを要求しています。"
 
 msgid "Your own {integrationName} app"
-msgstr ""
+msgstr "お使いの {integrationName} アプリ"
 
 msgid "Your own {integrationName} app ({ownClientId})"
-msgstr ""
+msgstr "お使いの {integrationName} アプリ ({ownClientId})"
 
 msgid "Your own answer"
 msgstr "独自の回答"
@@ -37577,7 +37577,7 @@ msgid "Your Project Team"
 msgstr "あなたのプロジェクトチーム"
 
 msgid "Your Ramp app is missing"
-msgstr ""
+msgstr "Ramp アプリが見つかりません"
 
 msgid "Your rate"
 msgstr "カスタムレート"
