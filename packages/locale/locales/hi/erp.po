@@ -1584,6 +1584,7 @@ msgstr "+{more} और"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} ऑर्डर पर"
+
 msgid "<0/> and above"
 msgstr "<0/> और अधिक"
 

@@ -1584,6 +1584,7 @@ msgstr "+{more} więcej"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} w zamówieniu"
+
 msgid "<0/> and above"
 msgstr "<0/> i więcej"
 
