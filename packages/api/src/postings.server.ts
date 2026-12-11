@@ -128,7 +128,12 @@ export type PostingContract = {
     output: unknown;
   };
   "post-purchase-invoice": {
-    input: { invoiceId: string; postingDate?: string };
+    input: {
+      invoiceId: string;
+      postingDate?: string;
+      /** today: when the requested date cannot be used, post today instead of refusing. */
+      ifDateRefused?: "today";
+    };
     output: unknown;
   };
   "post-receipt": { input: { receiptId: string }; output: unknown };

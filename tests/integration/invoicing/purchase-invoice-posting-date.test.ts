@@ -42,6 +42,25 @@ async function draftExpenseInvoice(
   return { invoiceId, periodId };
 }
 
+/** Turns the invoice's line into one that receives a part into stock. */
+const receiveStock = (company: Company, invoiceId: string) =>
+  seed(company, (trx) =>
+    trx
+      .updateTable("purchaseInvoiceLine")
+      .set({
+        invoiceLineType: "Part",
+        itemId: company.partId,
+        accountId: null,
+        locationId: company.locationId,
+        inventoryUnitOfMeasureCode: "EA",
+        purchaseUnitOfMeasureCode: "EA",
+        conversionFactor: 1
+      })
+      .where("invoiceId", "=", invoiceId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+
 /** The invoice header and what its post wrote. */
 async function posted(company: Company, invoiceId: string) {
   const { db, companyId } = company;
@@ -157,21 +176,7 @@ test("the date check and the post refuse a past date for a line that receives st
   as
 }) => {
   const { invoiceId } = await draftExpenseInvoice(company);
-  await seed(company, (trx) =>
-    trx
-      .updateTable("purchaseInvoiceLine")
-      .set({
-        invoiceLineType: "Part",
-        itemId: company.partId,
-        accountId: null,
-        locationId: company.locationId,
-        inventoryUnitOfMeasureCode: "EA",
-        purchaseUnitOfMeasureCode: "EA"
-      })
-      .where("invoiceId", "=", invoiceId)
-      .where("companyId", "=", company.companyId)
-      .execute()
-  );
+  await receiveStock(company, invoiceId);
   const caller = as.apiKey(finance);
   const input = { invoiceId, postingDate: issued };
   const before = await posted(company, invoiceId);
@@ -202,5 +207,108 @@ test("a locked period refuses the date before claiming the draft", async ({
     postingDate: issued
   });
   expect(result.error?.message).toMatch(/is locked/);
+  expect(await posted(company, invoiceId)).toEqual(before);
+});
+
+// A caller that cannot stop for a refused date (the Ramp bill sync, the post
+// dialog's first offer) asks for today instead, and is told why.
+const today = { ifDateRefused: "today" } as const;
+
+test("with the fallback, a date before the cutover posts today and names the date as refused", async ({
+  company,
+  as
+}) => {
+  const { invoiceId } = await draftExpenseInvoice(company);
+  const result = await postPurchaseInvoice(as.apiKey(finance), {
+    invoiceId,
+    postingDate: "2026-10-31",
+    ...today
+  });
+  expect(unwrap(result)).toEqual({
+    invoiceId,
+    receiptId: null,
+    postingDate: company.today,
+    refusedDate: {
+      rule: "date",
+      reason: expect.stringMatching(/before the accounting cutover/)
+    }
+  });
+  expect((await posted(company, invoiceId)).invoice).toEqual({
+    status: "Open",
+    postingDate: company.today,
+    dateIssued: issued
+  });
+});
+
+test("with the fallback, an invoice that receives stock posts today and names the line as refusing", async ({
+  company,
+  as
+}) => {
+  const { invoiceId } = await draftExpenseInvoice(company);
+  await receiveStock(company, invoiceId);
+  const result = await postPurchaseInvoice(as.apiKey(finance), {
+    invoiceId,
+    postingDate: issued,
+    ...today
+  });
+  expect(unwrap(result)).toEqual({
+    invoiceId,
+    receiptId: null,
+    postingDate: company.today,
+    refusedDate: {
+      rule: "line",
+      reason: expect.stringMatching(/receives or revalues stock/)
+    }
+  });
+  expect((await posted(company, invoiceId)).invoice).toEqual({
+    status: "Open",
+    postingDate: company.today,
+    dateIssued: issued
+  });
+});
+
+test("with the fallback, a caller without Edit on Journal Entries posts today and is told which permission is missing", async ({
+  company,
+  as
+}) => {
+  const { invoiceId } = await draftExpenseInvoice(company);
+  const result = await postPurchaseInvoice(
+    as.apiKey({ "invoicing.purchaseInvoices": "all" }),
+    { invoiceId, postingDate: issued, ...today }
+  );
+  expect(unwrap(result)).toEqual({
+    invoiceId,
+    receiptId: null,
+    postingDate: company.today,
+    refusedDate: {
+      rule: "permission",
+      reason: expect.stringMatching(/Edit on Journal Entries/)
+    }
+  });
+  expect((await posted(company, invoiceId)).invoice).toEqual({
+    status: "Open",
+    postingDate: company.today,
+    dateIssued: issued
+  });
+});
+
+test("the date check with the fallback answers today and the refusal, and posts nothing", async ({
+  company,
+  as
+}) => {
+  const { invoiceId } = await draftExpenseInvoice(company);
+  const before = await posted(company, invoiceId);
+  const result = await checkPurchaseInvoicePostingDate(as.apiKey(finance), {
+    invoiceId,
+    postingDate: "2026-10-31",
+    ...today
+  });
+  expect(unwrap(result)).toEqual({
+    postingDate: company.today,
+    refusedDate: {
+      rule: "date",
+      reason: expect.stringMatching(/before the accounting cutover/)
+    }
+  });
   expect(await posted(company, invoiceId)).toEqual(before);
 });

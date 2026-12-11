@@ -3,11 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  observedPost,
-  postsTodayInstead,
-  rampBillPostingDate
-} from "./ramp-sync-bill";
+import { observedPost, rampBillPostingDate } from "./ramp-sync-bill";
 
 // Staging, posting and confirming are in the ERP's database tests
 // (ramp-sync-bill.test.ts).
@@ -84,30 +80,5 @@ describe("rampBillPostingDate", () => {
     ]
   ])("gives %s", (_case, bill, date) => {
     expect(rampBillPostingDate(bill)).toBe(date);
-  });
-});
-
-// A failed post says nothing about the date: posting it today would book the
-// bill in the wrong period for good.
-describe("postsTodayInstead", () => {
-  it.each([
-    [
-      "posts today when the post refused the date",
-      { status: "Draft", refused: true },
-      true
-    ],
-    [
-      "keeps the bill's date when the post failed",
-      { status: "Draft", refused: false },
-      false
-    ],
-    [
-      "keeps the bill's date when the invoice is still Pending",
-      { status: "Pending", refused: true },
-      false
-    ],
-    ["keeps the bill's date when the invoice could not be read", {}, false]
-  ])("%s", (_case, dated, answer) => {
-    expect(postsTodayInstead(dated)).toBe(answer);
   });
 });

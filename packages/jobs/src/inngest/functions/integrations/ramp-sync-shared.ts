@@ -99,7 +99,7 @@ export async function recordRampSyncFailures(
     await clearRampSyncOperations(ctx, {
       ...args,
       entityIds: args.failures.map((failure) => failure.id),
-      statuses: ["Pending", "Failed"]
+      statuses: ["Warning", "Pending", "Failed"]
     });
   }
   for (const failure of args.failures) {

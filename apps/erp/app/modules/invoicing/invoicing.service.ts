@@ -19115,12 +19115,20 @@ export const postPurchaseInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   invoiceId: z.string(),
   skipReceiptPost: z.boolean().optional(),
-  postingDate: backdatedPostingDateInput
+  postingDate: backdatedPostingDateInput,
+  /** today: when the requested date cannot be used, post today instead of refusing. */
+  ifDateRefused: z.enum(["today"]).optional()
 });
 
 export const postPurchaseInvoicePermission = {
   "invoicing.purchaseInvoices": "Edit"
 } satisfies PermissionRule<z.output<typeof postPurchaseInvoiceInput>>;
+
+/** The part of an invoice line the past-date rule reads. */
+type PurchaseDateLine = {
+  invoiceLineType: Enums["payableLineType"];
+  projectId: string | null;
+};
 
 /**
  * What keeps a purchase invoice on today's date once accounting is enabled.
@@ -19129,10 +19137,7 @@ export const postPurchaseInvoicePermission = {
  * service and G/L lines may post on the day the supplier issued the invoice.
  */
 function pastDatedPurchaseInvoiceRefusal(
-  lines: {
-    invoiceLineType: Enums["payableLineType"];
-    projectId: string | null;
-  }[]
+  lines: PurchaseDateLine[]
 ): string | null {
   if (lines.some((line) => line.invoiceLineType === "Fixed Asset")) {
     return "An invoice that buys a fixed asset posts today.";
@@ -19155,51 +19160,113 @@ function pastDatedPurchaseInvoiceRefusal(
   return null;
 }
 
+/** Why a purchase invoice does not post on the date asked for. */
+export type RefusedPurchasePostingDate = {
+  reason: string;
+  /** date: the date itself (malformed, after today, before the cutover, a
+   *  locked or closed period). line: a line that keeps today's date.
+   *  permission: the caller lacks Edit on Journal Entries. disabled:
+   *  accounting is not enabled. */
+  rule: "date" | "line" | "permission" | "disabled";
+};
+
 /**
- * Checks a posting date for a purchase invoice without posting: the date
- * rules (`pastInvoicePostingDate`), the period, and the lines that keep an
- * invoice on today's date. Posting checks them again and holds the selected
+ * The past date a purchase invoice posts on once accounting is enabled, or
+ * null when it posts today: the one answer the post and the date check share.
+ * A past date passes the date rules (`pastInvoicePostingDate`), an open
+ * period, and the lines (`pastDatedPurchaseInvoiceRefusal`). Today's own date
+ * needs its period open. Before accounting is enabled no date but today is
+ * accepted: the post decides an opening invoice itself (`backdatedPostingDate`).
+ *
+ * @param args.lines - Called only when a past date passed every other rule.
+ * @returns With `ifDateRefused`, `refused` in place of a throw: the invoice
+ *   posts today, whose period must be open.
+ * @throws InvalidInputError, ForbiddenError for a refused date, without
+ *   `ifDateRefused`; InvalidInputError when today's period is locked or closed.
+ */
+export async function resolvePurchasePostingDate(
+  ctx: Pick<ServiceContext, "can" | "company">,
+  db: Kysely<DB>,
+  args: {
+    requested: string | null | undefined;
+    today: string;
+    cutoverDate: string | null;
+    lines: () => PurchaseDateLine[] | Promise<PurchaseDateLine[]>;
+    ifDateRefused?: "today";
+  }
+): Promise<{ pastDate: string | null; refused?: RefusedPurchasePostingDate }> {
+  const { requested, today, cutoverDate, ifDateRefused } = args;
+  const companyId = ctx.company.id;
+  const postingStatus = postingStatusFor(cutoverDate);
+  const enabled = postingStatus === "Posted";
+  if (!requested || requested === today) {
+    if (requested && enabled) {
+      await refuseClosedPostingPeriod(db, companyId, today);
+    }
+    return { pastDate: null };
+  }
+  let rule: RefusedPurchasePostingDate["rule"] = enabled ? "date" : "disabled";
+  try {
+    if (!enabled) {
+      throw new InvalidInputError(
+        "Accounting is not enabled, so an invoice posts on today's date here."
+      );
+    }
+    const pastDate = await pastInvoicePostingDate(ctx, db, {
+      requested,
+      today,
+      postingStatus,
+      cutoverDate
+    });
+    if (pastDate) await refuseClosedPostingPeriod(db, companyId, pastDate);
+    rule = "line";
+    const refusal = pastDatedPurchaseInvoiceRefusal(await args.lines());
+    if (refusal) throw new InvalidInputError(refusal);
+    return { pastDate };
+  } catch (error) {
+    const isRefusal =
+      error instanceof InvalidInputError || error instanceof ForbiddenError;
+    if (!ifDateRefused || !isRefusal) throw error;
+    if (error instanceof ForbiddenError) rule = "permission";
+    if (enabled) await refuseClosedPostingPeriod(db, companyId, today);
+    return { pastDate: null, refused: { reason: error.message, rule } };
+  }
+}
+
+/**
+ * The day a purchase invoice would post on, without posting
+ * (`resolvePurchasePostingDate`). Posting checks again and holds the selected
  * period open until commit.
  *
+ * @returns `refusedDate` when `ifDateRefused` moved the post to today.
  * @throws InvalidInputError, ForbiddenError as the post would refuse.
  */
 export async function previewPurchaseInvoicePostingDate(
   ctx: ServiceContext,
-  args: { invoiceId: string; postingDate: string }
+  args: { invoiceId: string; postingDate: string; ifDateRefused?: "today" }
 ) {
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const today = datetime
     .today(await getCompanyTimeZone(db, companyId))
     .toString();
-  const postingStatus = await journalPostingStatus(db, companyId);
-  if (args.postingDate === today) {
-    if (postingStatus === "Posted") {
-      await refuseClosedPostingPeriod(db, companyId, today);
-    }
-    return { postingDate: today };
-  }
-  if (postingStatus !== "Posted") {
-    throw new InvalidInputError(
-      "Accounting is not enabled, so an invoice posts on today's date here."
-    );
-  }
-  const postingDate = await pastInvoicePostingDate(ctx, db, {
+  const { pastDate, refused } = await resolvePurchasePostingDate(ctx, db, {
     requested: args.postingDate,
     today,
-    postingStatus
+    cutoverDate: await readAccountingCutoverDate(db, companyId),
+    ifDateRefused: args.ifDateRefused,
+    lines: () =>
+      db
+        .selectFrom("purchaseInvoiceLine")
+        .select(["invoiceLineType", "projectId"])
+        .where("companyId", "=", companyId)
+        .where("invoiceId", "=", args.invoiceId)
+        .execute()
   });
-  if (!postingDate) return { postingDate: today };
-  await refuseClosedPostingPeriod(db, companyId, postingDate);
-  const lines = await db
-    .selectFrom("purchaseInvoiceLine")
-    .select(["invoiceLineType", "projectId"])
-    .where("companyId", "=", companyId)
-    .where("invoiceId", "=", args.invoiceId)
-    .execute();
-  const refusal = pastDatedPurchaseInvoiceRefusal(lines);
-  if (refusal) throw new InvalidInputError(refusal);
-  return { postingDate };
+  return {
+    postingDate: pastDate ?? today,
+    ...(refused ? { refusedDate: refused } : {})
+  };
 }
 
 /** Posts or voids a purchase invoice: receipts, cost, ledger and journal rows. */
@@ -19211,7 +19278,8 @@ export async function postPurchaseInvoice(
     type,
     invoiceId,
     skipReceiptPost,
-    postingDate: requestedPostingDate
+    postingDate: requestedPostingDate,
+    ifDateRefused
   } = postPurchaseInvoiceInput.parse(raw);
 
   const db = ctx.asSystem.pg;
@@ -19236,7 +19304,8 @@ export async function postPurchaseInvoice(
     // accounting cutover, Posted after it. Read here to decide whether to
     // resolve a period, and again inside each transaction, where FOR SHARE
     // holds the status until commit.
-    const postingStatus = await journalPostingStatus(db, companyId);
+    const cutoverDate = await readAccountingCutoverDate(db, companyId);
+    const postingStatus = postingStatusFor(cutoverDate);
 
     if (type === "void") {
       // The client is service-role: authorization proved the caller may
@@ -20022,32 +20091,6 @@ export async function postPurchaseInvoice(
     if (companyRecord.error) throw new Error("Failed to fetch company");
     const companyGroupId = companyRecord.data.companyGroupId;
 
-    // Before accounting is enabled a past date loads an opening invoice
-    // (`backdatedPostingDate`). After it, a past date is the day the supplier
-    // issued the invoice: it books in that day's open period.
-    const backdatedTo =
-      postingStatus === "Posted"
-        ? null
-        : backdatedPostingDate(ctx, {
-            requested: requestedPostingDate,
-            today,
-            postingStatus
-          });
-    const pastDate =
-      postingStatus === "Posted"
-        ? await pastInvoicePostingDate(ctx, db, {
-            requested: requestedPostingDate,
-            today,
-            postingStatus
-          })
-        : null;
-    const postingDate = backdatedTo ?? pastDate ?? today;
-    const requestedPeriodDate =
-      postingStatus === "Posted" ? requestedPostingDate : undefined;
-    if (requestedPeriodDate) {
-      await refuseClosedPostingPeriod(db, companyId, requestedPeriodDate);
-    }
-
     const [
       purchaseInvoice,
       purchaseInvoiceLines,
@@ -20092,19 +20135,43 @@ export async function postPurchaseInvoice(
       throw new Error("Failed to fetch purchaseInvoice");
     if (!purchaseInvoice.data)
       throw new NotFoundError("Purchase invoice not found");
+    if (purchaseInvoiceLines.error)
+      throw new Error("Failed to fetch receipt lines");
+
+    // Before accounting is enabled a past date loads an opening invoice
+    // (`backdatedPostingDate`), unless the caller would rather post today.
+    // After it, a past date is the day the supplier issued the invoice: it
+    // books in that day's open period.
+    const opening = postingStatus !== "Posted" && !ifDateRefused;
+    const backdatedTo = opening
+      ? backdatedPostingDate(ctx, {
+          requested: requestedPostingDate,
+          today,
+          postingStatus
+        })
+      : null;
+    const dateLines = purchaseInvoiceLines.data;
+    const { pastDate, refused: refusedDate } = opening
+      ? { pastDate: null, refused: undefined }
+      : await resolvePurchasePostingDate(ctx, db, {
+          requested: requestedPostingDate,
+          today,
+          cutoverDate,
+          ifDateRefused,
+          lines: () => dateLines
+        });
+    const postingDate = backdatedTo ?? pastDate ?? today;
+    // A date the caller chose and the post keeps: its period is held open
+    // until commit.
+    const requestedPeriodDate =
+      postingStatus === "Posted" && !refusedDate
+        ? requestedPostingDate
+        : undefined;
     // The supplier's own date is kept; an invoice with none takes the past
     // date it posts on.
     const dateIssued = backdatedTo
       ? backdatedIssueDate(purchaseInvoice.data.dateIssued, backdatedTo)
       : (purchaseInvoice.data.dateIssued ?? pastDate);
-    if (purchaseInvoiceLines.error)
-      throw new Error("Failed to fetch receipt lines");
-    if (pastDate) {
-      const refusal = pastDatedPurchaseInvoiceRefusal(
-        purchaseInvoiceLines.data
-      );
-      if (refusal) throw new InvalidInputError(refusal);
-    }
 
     // Funds are released only against approved, released purchase orders
     // whose totals are within their approved amounts. Here, not in the
@@ -21069,21 +21136,6 @@ export async function postPurchaseInvoice(
       });
     }
 
-    // The line rule above decides from the lines; this holds it to what the
-    // post would in fact write.
-    if (
-      pastDate &&
-      (receiptLineInserts.length > 0 ||
-        itemLedgerInserts.length > 0 ||
-        costLedgerInserts.length > 0 ||
-        fixedAssetWrites.staged ||
-        posting.projectDrafts.length > 0)
-    ) {
-      throw new InvalidInputError(
-        "An invoice that receives stock, buys a fixed asset or charges a project posts today."
-      );
-    }
-
     // A Provisional journal has no accounting period.
     // Hold an explicitly chosen date's period open until commit.
     const currentPeriodId =
@@ -21695,7 +21747,9 @@ export async function postPurchaseInvoice(
 
     return {
       success: true,
-      receiptIds: createdReceiptIds
+      receiptIds: createdReceiptIds,
+      postingDate,
+      refusedDate
     };
   } catch (err) {
     // A failed VOID leaves the invoice Posted: its rows still stand. Only

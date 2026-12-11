@@ -945,13 +945,15 @@ export const purchaseInvoiceRoundingValidator = z.object({
   targetTotal: zfd.numeric(z.number({ error: "Amount to match is required" }))
 });
 
-/** Posting a pre-cutover purchase invoice to the GL: the journal's date and,
- *  when part of it is already in the opening balance, the offset account. */
+/** Posting a purchase invoice: the day it posts on, and whether its receipt
+ *  waits for serial or batch numbers. */
 export const purchaseInvoicePostValidator = z.object({
   postingDate: z.iso.date({ message: "Choose a posting date" }),
   skipReceiptPost: zfd.checkbox({ trueValue: "true" })
 });
 
+/** Posting a pre-cutover purchase invoice to the GL: the journal's date and,
+ *  when part of it is already in the opening balance, the offset account. */
 export const purchaseInvoicePostToLedgerValidator = z.object({
   postingDate: z.string().min(1, { message: "Posting date is required" }),
   openingOffsetAccountId: zfd.text(z.string().optional())

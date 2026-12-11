@@ -1134,17 +1134,20 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  * accounting cutover in an open period, and an invoice with nothing that
  * keeps today's date (stock it receives or revalues, a fixed asset, a lease
  * or a project). A refusal is returned as an error with its reason. On
- * success, returns the posting date. The post makes every check again.
+ * success, returns `postingDate`, the day the post would take. The post makes
+ * every check again.
  *
  * @param invoiceId - The purchase invoice id.
  * @param postingDate - The date to check, YYYY-MM-DD.
+ * @param ifDateRefused - `today`: a refused past date is not an error. The answer is today's date with `refusedDate`: its `reason` and its `rule` (`date`, `line`, `permission` or `disabled`).
  *
  * @mcp read
  */
 export const checkPurchaseInvoicePostingDate = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
-    postingDate: z.iso.date()
+    postingDate: z.iso.date(),
+    ifDateRefused: z.enum(["today"]).optional()
   }),
   permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
@@ -1171,9 +1174,11 @@ export const checkPurchaseInvoicePostingDate = defineServiceFn({
  * are updated next. A failed post returns the invoice to Draft; a failed
  * price update is logged and leaves the posted invoice Open. After the post it
  * may queue a Ramp payment-request push (when the post made a Ready request)
- * and fires the purchase-invoice-posted workflow.
+ * and fires the purchase-invoice-posted workflow. Returns `postingDate`, the
+ * day it posted on.
  *
- * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. That invoice may not receive or revalue stock, buy a fixed asset, pay a lease or charge a project; those post today. The invoice keeps its date issued (this date when it has none) and due date. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset, and the invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. That invoice may not receive or revalue stock, buy a fixed asset, pay a lease or charge a project; those post today. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset. Either way the invoice keeps its due date and its date issued (this date when it has none; before accounting is enabled, also when this date is later).
+ * @param ifDateRefused - `today`: when `postingDate` cannot be used, post today instead of refusing. The result's `refusedDate` gives the `reason` and the `rule` (`date`, `line`, `permission` or `disabled`). Before accounting is enabled a past date then posts today and loads no open invoice.
  *
  * @mcp
  */
@@ -1181,11 +1186,12 @@ export const postPurchaseInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
     skipReceiptPost: z.boolean().default(false),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput,
+    ifDateRefused: z.enum(["today"]).optional()
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, skipReceiptPost, postingDate }) {
+  async run(ctx, { invoiceId, skipReceiptPost, postingDate, ifDateRefused }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1217,25 +1223,6 @@ export const postPurchaseInvoice = defineServiceFn({
       { kind: "supplier", id: invoiceSupplier.data.supplierId }
     );
     if (contactRequired) return ctx.error("rule", contactRequired);
-
-    // A date the post would refuse is refused before the claim. The post
-    // checks it again. Before accounting is enabled the opening-invoice rules
-    // of the post decide a past date.
-    if (
-      postingDate &&
-      (await journalPostingStatus(ctx.asSystem.pg, companyId)) === "Posted"
-    ) {
-      const dateCheck = await run(
-        ctx,
-        "check-purchase-invoice-posting-date",
-        () =>
-          service.previewPurchaseInvoicePostingDate(ctx, {
-            invoiceId,
-            postingDate
-          })
-      );
-      if (dateCheck instanceof CarbonError) return dateCheck;
-    }
 
     // The funds gate (approved, released orders within their approved
     // amounts) runs in the posting itself, so Ramp's bill sync and every
@@ -1284,6 +1271,8 @@ export const postPurchaseInvoice = defineServiceFn({
     };
 
     let receiptIds: string[] | undefined;
+    let postedOn: string | undefined;
+    let refusedDate: service.RefusedPurchasePostingDate | undefined;
     try {
       const posted = await invokePosting(
         ctx,
@@ -1291,7 +1280,8 @@ export const postPurchaseInvoice = defineServiceFn({
         {
           invoiceId,
           skipReceiptPost,
-          postingDate
+          postingDate,
+          ifDateRefused
         },
         service.postPurchaseInvoice
       );
@@ -1312,6 +1302,8 @@ export const postPurchaseInvoice = defineServiceFn({
         );
       }
       receiptIds = posted.data?.receiptIds;
+      postedOn = posted.data?.postingDate;
+      refusedDate = posted.data?.refusedDate;
 
       const settings = await getCompanySettings(
         ctx.asSystem.supabase,
@@ -1363,7 +1355,9 @@ export const postPurchaseInvoice = defineServiceFn({
 
     return {
       invoiceId,
-      receiptId: (skipReceiptPost && receiptIds?.[0]) || null
+      receiptId: (skipReceiptPost && receiptIds?.[0]) || null,
+      postingDate: postedOn,
+      ...(refusedDate ? { refusedDate } : {})
     };
   }
 });

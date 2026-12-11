@@ -115,7 +115,8 @@ export function missingRampScopes(
   granted: readonly string[] | undefined
 ): string[] {
   if (!granted?.length) return [];
+  const have = new Set(granted);
   const required: readonly string[] =
     mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES;
-  return required.filter((scope) => !granted.includes(scope));
+  return required.filter((scope) => !have.has(scope));
 }

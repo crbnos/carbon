@@ -798,6 +798,22 @@ describe("Ramp bills in Sync Activity", () => {
     });
   });
 
+  // Before the cutover a past date would load an opening invoice, which is
+  // not what a synced bill is.
+  test("a bill before accounting is enabled posts today and leaves no note", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+
+    expect(await dated(t)).toEqual({
+      invoice: { postingDate: t.today, dateIssued: "2026-09-10" },
+      notes: []
+    });
+  });
+
   test("a bill dated before the cutover posts today and says why", async ({
     db,
     client

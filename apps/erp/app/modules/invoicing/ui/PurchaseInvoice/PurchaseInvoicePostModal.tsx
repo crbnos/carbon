@@ -78,7 +78,6 @@ const PurchaseInvoicePostBody = ({
   dateIssued,
   linesToReceive
 }: Omit<PurchaseInvoicePostModalProps, "isOpen">) => {
-  const { t } = useLingui();
   const [items] = useItems();
   const navigate = useNavigate();
   const hasLinesToReceive = linesToReceive.length > 0;
@@ -99,23 +98,7 @@ const PurchaseInvoicePostBody = ({
     });
   }, [linesToReceive, items]);
 
-  // The invoice date is offered first. When the server refuses it (stock,
-  // an asset, a locked period), the post takes today and says why; a date
-  // the user picked is theirs to change.
-  const today = useCompanyToday();
-  const invoiceDate = dateIssued && dateIssued <= today ? dateIssued : today;
-  const [picked, setPicked] = useState<string | null>(null);
-  const candidate = picked ?? invoiceDate;
-  const dateCheck = useLoaderQuery<typeof checkPostingDate>(
-    path.to.api.purchaseInvoicePostingDate(invoiceId, candidate),
-    { refetchOnMount: "always" }
-  );
-  const dateError =
-    dateCheck.data?.error?.message ??
-    (dateCheck.isError ? t`The preview could not be loaded.` : null);
-  const postsToday = picked === null && !!dateError && invoiceDate !== today;
-  const postingDate = postsToday ? today : candidate;
-  const dateBlocked = dateCheck.isFetching || (!!dateError && !postsToday);
+  const date = usePostingDate(invoiceId, dateIssued);
 
   // A failed post is toasted by useAction.
   const fetcher = useAction<typeof postAction>({
@@ -131,7 +114,7 @@ const PurchaseInvoicePostBody = ({
       method="post"
       action={path.to.purchaseInvoicePost(invoiceId)}
       validator={purchaseInvoicePostValidator}
-      defaultValues={{ postingDate }}
+      defaultValues={{ postingDate: date.postingDate }}
       fetcher={fetcher}
     >
       <ModalHeader>
@@ -149,94 +132,13 @@ const PurchaseInvoicePostBody = ({
           </p>
         )}
         {hasLinesToReceive ? (
-          <div className="gap-4 w-full flex flex-col">
-            {hasTrackedItems ? (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  Are you sure you want to post this invoice? A receipt will be
-                  created for:
-                </p>
-                <Alert variant="destructive">
-                  <LuTriangleAlert className="h-4 w-4" />
-                  <AlertTitle>
-                    <Trans>Serial or Batch Tracking Required</Trans>
-                  </AlertTitle>
-                  <AlertDescription>
-                    Some items require serial or batch tracking. The receipt
-                    will be created but not posted. You will be redirected to
-                    the receipt to enter tracking information.
-                  </AlertDescription>
-                </Alert>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Are you sure you want to post this invoice? A receipt will be
-                automatically created and posted for:
-              </p>
-            )}
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>
-                    <Trans>Item</Trans>
-                  </Th>
-                  <Th className="text-right">Quantity</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {linesToReceive.map((line) => (
-                  <Tr key={line.itemId} className="text-sm">
-                    <Td>
-                      <VStack spacing={0}>
-                        <span>
-                          {getItemReadableId(items, line.itemId) ?? ""}
-                        </span>
-                        {distinctItemText(
-                          getItemReadableId(items, line.itemId) ?? "",
-                          line.description
-                        ) && (
-                          <span className="text-xs text-muted-foreground">
-                            {line.description}
-                          </span>
-                        )}
-                      </VStack>
-                    </Td>
-                    <Td className="text-right">{line.quantity}</Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+          <LinesToReceive lines={linesToReceive} tracked={hasTrackedItems} />
         ) : (
           <p className="text-sm text-muted-foreground">
             Are you sure you want to post this invoice?
           </p>
         )}
-        <div className="mt-4 flex w-full flex-col gap-4">
-          <DatePicker
-            name="postingDate"
-            label={t`Posting Date`}
-            value={postingDate}
-            maxValue={parseDate(today)}
-            isRequired
-            onChange={setPicked}
-          />
-          {postsToday && (
-            <p role="status" className="text-sm text-muted-foreground">
-              <Trans>This invoice posts today, not on its invoice date:</Trans>{" "}
-              {dateError}
-            </p>
-          )}
-          {dateError && !postsToday && (
-            <Alert variant="destructive" className="w-full">
-              <LuTriangleAlert className="h-4 w-4" />
-              <AlertTitle>
-                <Trans>Can't post on this date</Trans>
-              </AlertTitle>
-              <AlertDescription>{dateError}</AlertDescription>
-            </Alert>
-          )}
-        </div>
+        <PostingDateField date={date} />
       </ModalBody>
       <ModalFooter>
         <HStack>
@@ -245,7 +147,7 @@ const PurchaseInvoicePostBody = ({
           </Button>
           {hasTrackedItems && <Hidden name="skipReceiptPost" value="true" />}
           <Button
-            isDisabled={fetcher.state !== "idle" || dateBlocked}
+            isDisabled={fetcher.state !== "idle" || date.blocked}
             isLoading={fetcher.state !== "idle"}
             data-testid={getTestId("action", "submit")}
             type="submit"
@@ -259,6 +161,144 @@ const PurchaseInvoicePostBody = ({
         </HStack>
       </ModalFooter>
     </ValidatedForm>
+  );
+};
+
+/**
+ * The posting date the dialog offers, as the server answers it. The invoice
+ * date comes first, and the server moves it to today when it cannot be used
+ * (stock, an asset, a locked period). A date the user picked is checked as it
+ * is: a refusal is theirs to fix. No answer blocks the post.
+ */
+function usePostingDate(invoiceId: string, dateIssued: string | null) {
+  const { t } = useLingui();
+  const today = useCompanyToday();
+  const invoiceDate = dateIssued && dateIssued <= today ? dateIssued : today;
+  const [picked, setPicked] = useState<string | null>(null);
+  const candidate = picked ?? invoiceDate;
+  const check = useLoaderQuery<typeof checkPostingDate>(
+    path.to.api.purchaseInvoicePostingDate(
+      invoiceId,
+      candidate,
+      picked === null ? "today" : undefined
+    ),
+    { refetchOnMount: "always" }
+  );
+  const answer = check.isFetching ? undefined : check.data?.data;
+  const refused = answer?.refusedDate;
+  return {
+    today,
+    postingDate: answer?.postingDate ?? candidate,
+    setPicked,
+    error:
+      check.data?.error?.message ??
+      (check.isError ? t`The preview could not be loaded.` : null),
+    // Accounting being off is nothing to act on; a missing permission is.
+    todayReason: refused && refused.rule !== "disabled" ? refused.reason : null,
+    blocked: !answer
+  };
+}
+
+const PostingDateField = ({
+  date
+}: {
+  date: ReturnType<typeof usePostingDate>;
+}) => {
+  const { t } = useLingui();
+  return (
+    <div className="mt-4 flex w-full flex-col gap-4">
+      <DatePicker
+        name="postingDate"
+        label={t`Posting Date`}
+        value={date.postingDate}
+        maxValue={parseDate(date.today)}
+        isRequired
+        onChange={date.setPicked}
+      />
+      {date.todayReason && (
+        <p role="status" className="text-sm text-muted-foreground">
+          <Trans>This invoice posts today, not on its invoice date:</Trans>{" "}
+          {date.todayReason}
+        </p>
+      )}
+      {date.error && (
+        <Alert variant="destructive" className="w-full">
+          <LuTriangleAlert className="h-4 w-4" />
+          <AlertTitle>
+            <Trans>Can't post on this date</Trans>
+          </AlertTitle>
+          <AlertDescription>{date.error}</AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+};
+
+const LinesToReceive = ({
+  lines,
+  tracked
+}: {
+  lines: PurchaseInvoicePostModalProps["linesToReceive"];
+  tracked: boolean;
+}) => {
+  const [items] = useItems();
+  return (
+    <div className="gap-4 w-full flex flex-col">
+      {tracked ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to post this invoice? A receipt will be
+            created for:
+          </p>
+          <Alert variant="destructive">
+            <LuTriangleAlert className="h-4 w-4" />
+            <AlertTitle>
+              <Trans>Serial or Batch Tracking Required</Trans>
+            </AlertTitle>
+            <AlertDescription>
+              Some items require serial or batch tracking. The receipt will be
+              created but not posted. You will be redirected to the receipt to
+              enter tracking information.
+            </AlertDescription>
+          </Alert>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Are you sure you want to post this invoice? A receipt will be
+          automatically created and posted for:
+        </p>
+      )}
+      <Table>
+        <Thead>
+          <Tr>
+            <Th>
+              <Trans>Item</Trans>
+            </Th>
+            <Th className="text-right">Quantity</Th>
+          </Tr>
+        </Thead>
+        <Tbody>
+          {lines.map((line) => {
+            const readableId = getItemReadableId(items, line.itemId) ?? "";
+            return (
+              <Tr key={line.itemId} className="text-sm">
+                <Td>
+                  <VStack spacing={0}>
+                    <span>{readableId}</span>
+                    {distinctItemText(readableId, line.description) && (
+                      <span className="text-xs text-muted-foreground">
+                        {line.description}
+                      </span>
+                    )}
+                  </VStack>
+                </Td>
+                <Td className="text-right">{line.quantity}</Td>
+              </Tr>
+            );
+          })}
+        </Tbody>
+      </Table>
+    </div>
   );
 };
 

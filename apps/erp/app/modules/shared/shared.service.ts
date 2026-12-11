@@ -17477,6 +17477,8 @@ export async function pastInvoicePostingDate(
     requested: string | null | undefined;
     today: string;
     postingStatus: AutomaticJournalStatus;
+    /** The cutover the caller already read; left out, it is read here. */
+    cutoverDate?: string | null;
   }
 ): Promise<string | null> {
   const { requested, today, postingStatus } = args;
@@ -17495,7 +17497,8 @@ export async function pastInvoicePostingDate(
       "Accounting is not enabled. An invoice posts on today's date."
     );
   }
-  const cutoverDate = await readAccountingCutoverDate(db, ctx.company.id);
+  const cutoverDate =
+    args.cutoverDate ?? (await readAccountingCutoverDate(db, ctx.company.id));
   if (isBeforeCutover(requested, cutoverDate)) {
     throw new InvalidInputError(
       `The posting date cannot be before the accounting cutover (${cutoverDate}).`
