@@ -23,6 +23,7 @@ import {
 } from "./describe-format";
 import {
   formatMcpResult,
+  isRecord,
   MCP_DEFAULT_LIMIT,
   MCP_MAX_CHARS,
   MCP_MAX_ROWS,
@@ -62,18 +63,38 @@ const LEGACY_CALL_TOOL = "call_tool";
 const LEGACY_CALL_TOOL_NOTICE =
   "call_tool is deprecated and will be removed: call a READ operation with call_read_tool and a WRITE one with call_write_tool. Reconnect the Carbon MCP server to load them.";
 
-/** Whether the request is a `tools/call` of the legacy call tool. */
-async function callsLegacyCallTool(request: Request): Promise<boolean> {
-  if (request.method.toUpperCase() !== "POST") return false;
-  try {
-    const message = await request.clone().json();
-    return (
-      message?.method === "tools/call" &&
-      message.params?.name === LEGACY_CALL_TOOL
-    );
-  } catch {
-    return false;
+/** The SDK's default `maxRequestBodySize`: a larger body is left to it, to refuse. */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The POST body as JSON, read once and handed to the SDK as `parsedBody`.
+ * Undefined when there is none, it is over the SDK's limit, or it is not
+ * JSON: the SDK then reads the request itself and answers it.
+ */
+async function parseBody(request: Request): Promise<unknown> {
+  if (request.method.toUpperCase() !== "POST") return undefined;
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+    return undefined;
   }
+  const text = await request.clone().text();
+  if (text.length > MAX_BODY_BYTES) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the message, or any message of a batch, calls the legacy call tool. */
+function callsLegacyCallTool(body: unknown): boolean {
+  const messages = Array.isArray(body) ? body : [body];
+  return messages.some(
+    (message) =>
+      isRecord(message) &&
+      message.method === "tools/call" &&
+      isRecord(message.params) &&
+      message.params.name === LEGACY_CALL_TOOL
+  );
 }
 
 type ToolResult = {
@@ -106,23 +127,24 @@ export async function serveMcpRequest<Ctx extends McpContext>(
   deps: McpServerDeps<Ctx>
 ): Promise<Response> {
   await requireEntitlement(ctx.client, ctx.companyId, "MCP");
-  const legacyCallTool = await callsLegacyCallTool(request);
+  const parsedBody = await parseBody(request);
+  const legacyCallTool = callsLegacyCallTool(parsedBody);
   const factory = () => buildMcpServer(ctx, today, deps, legacyCallTool);
 
-  if (await isLegacyRequest(request)) {
+  if (await isLegacyRequest(request, parsedBody)) {
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true
     });
     await factory().connect(transport);
-    return transport.handleRequest(request);
+    return transport.handleRequest(request, { parsedBody });
   }
 
   return createMcpHandler(factory, {
     legacy: "reject",
     maxSubscriptions: 0,
     onerror: (error) => logger.warning("MCP request refused", { error })
-  }).fetch(request);
+  }).fetch(request, { parsedBody });
 }
 
 function buildMcpServer<Ctx extends McpContext>(

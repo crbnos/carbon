@@ -7898,7 +7898,8 @@ export async function updateJournalEntry(
 /**
  * The result of deleting a Draft-only record. A delete that removed nothing
  * is refused, never reported as done: a record in another status is named by
- * its status, a missing one fails as not applied.
+ * its status; a missing one, or a Draft the caller may not delete, fails as
+ * not applied.
  */
 async function draftDeleted(
   noun: string,
@@ -7909,7 +7910,7 @@ async function draftDeleted(
     return { data: null, error: deleted.error };
   }
   const current = await readStatus();
-  if (current.data) {
+  if (current.data && current.data.status !== "Draft") {
     return {
       data: null,
       error: ruleError(

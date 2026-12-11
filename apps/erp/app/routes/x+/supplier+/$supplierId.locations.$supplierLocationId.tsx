@@ -17,7 +17,6 @@ import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { supplierLocationValidator } from "~/modules/purchasing/purchasing.models";
-import { updateSupplierLocation } from "~/modules/purchasing/purchasing.service";
 import SupplierLocationForm from "~/modules/purchasing/ui/Supplier/SupplierLocationForm";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
@@ -49,7 +48,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, {
+  const { api } = await authorize(request, {
     "purchasing.suppliers": "Edit"
   });
 
@@ -71,7 +70,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (addressId === undefined)
     throw badRequest("addressId is undefined in form data");
 
-  const update = await updateSupplierLocation(client, {
+  const update = await api.purchasing.updateSupplierLocation({
     addressId,
     name,
     address,

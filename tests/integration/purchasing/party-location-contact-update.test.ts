@@ -2,110 +2,54 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A location's name and a contact's location are their own fields. An API
-// caller that sends them without custom fields must still have them saved,
-// not get a success for a change that was dropped.
+// A location's name and a contact's location are their own fields: an API
+// caller that sends them without custom fields still has them saved. A
+// supplier update reaches only a supplier's address, a customer update only
+// a customer's: neither permission may rewrite the other's records.
 
 import { type Company, seed } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   updateSupplierContact,
   updateSupplierLocation
-} from "~/modules/purchasing/purchasing.service";
-import { updateCustomerLocation } from "~/modules/sales/sales.service";
+} from "~/modules/purchasing/purchasing.server";
+import {
+  updateCustomerContact,
+  updateCustomerLocation
+} from "~/modules/sales/sales.server";
 
-async function address(company: Company, key: string) {
-  const id = `${company.prefix}-address-${key}`;
-  await seed(company, (trx) =>
-    trx
+const SUPPLIERS = { "purchasing.suppliers": "all" } as const;
+const CUSTOMERS = { "sales.customers": "all" } as const;
+
+async function location(company: Company, party: "supplier" | "customer") {
+  const addressId = `${company.prefix}-address-${party}`;
+  const id = `${company.prefix}-${party}-location`;
+  await seed(company, async (trx) => {
+    await trx
       .insertInto("address")
-      .values({ id, companyId: company.companyId, city: "Leeds" })
-      .execute()
-  );
-  return id;
-}
-
-async function supplierLocation(company: Company, key: string) {
-  const addressId = await address(company, key);
-  const id = `${company.prefix}-supplier-location-${key}`;
-  await seed(company, (trx) =>
-    trx
-      .insertInto("supplierLocation")
-      .values({
-        id,
-        addressId,
-        name: "Old name",
-        supplierId: company.supplierId,
-        companyId: company.companyId
-      })
-      .execute()
-  );
+      .values({ id: addressId, companyId: company.companyId, city: "Leeds" })
+      .execute();
+    const row = {
+      id,
+      addressId,
+      name: "Old name",
+      companyId: company.companyId
+    };
+    await (party === "supplier"
+      ? trx
+          .insertInto("supplierLocation")
+          .values({ ...row, supplierId: company.supplierId })
+          .execute()
+      : trx
+          .insertInto("customerLocation")
+          .values({ ...row, customerId: company.customerId })
+          .execute());
+  });
   return { id, addressId };
 }
 
-test("a supplier location's name is saved without custom fields", async ({
-  company,
-  client
-}) => {
-  const { id, addressId } = await supplierLocation(company, "rename");
-
-  const result = await updateSupplierLocation(client, {
-    addressId,
-    name: "New name",
-    address: { city: "York" }
-  });
-
-  expect(result.error).toBeNull();
-  expect(
-    await company.db
-      .selectFrom("supplierLocation")
-      .select("name")
-      .where("id", "=", id)
-      .executeTakeFirst()
-  ).toEqual({ name: "New name" });
-});
-
-test("a customer location's name is saved without custom fields", async ({
-  company,
-  client
-}) => {
-  const addressId = await address(company, "customer");
-  const id = `${company.prefix}-customer-location`;
-  await seed(company, (trx) =>
-    trx
-      .insertInto("customerLocation")
-      .values({
-        id,
-        addressId,
-        name: "Old name",
-        customerId: company.customerId,
-        companyId: company.companyId
-      })
-      .execute()
-  );
-
-  const result = await updateCustomerLocation(client, {
-    addressId,
-    name: "New name",
-    address: { city: "York" }
-  });
-
-  expect(result.error).toBeNull();
-  expect(
-    await company.db
-      .selectFrom("customerLocation")
-      .select("name")
-      .where("id", "=", id)
-      .executeTakeFirst()
-  ).toEqual({ name: "New name" });
-});
-
-test("a supplier contact's location is saved without custom fields", async ({
-  company,
-  client
-}) => {
-  const { id: locationId } = await supplierLocation(company, "contact");
-  const contactId = `${company.prefix}-contact`;
+async function contact(company: Company, party: "supplier" | "customer") {
+  const contactId = `${company.prefix}-${party}-contact`;
   await seed(company, async (trx) => {
     await trx
       .insertInto("contact")
@@ -116,29 +60,135 @@ test("a supplier contact's location is saved without custom fields", async ({
         email: "pat@example.com"
       })
       .execute();
-    await trx
-      .insertInto("supplierContact")
-      .values({
-        contactId,
-        supplierId: company.supplierId,
-        companyId: company.companyId
-      })
-      .execute();
+    await (party === "supplier"
+      ? trx
+          .insertInto("supplierContact")
+          .values({
+            contactId,
+            supplierId: company.supplierId,
+            companyId: company.companyId
+          })
+          .execute()
+      : trx
+          .insertInto("customerContact")
+          .values({
+            contactId,
+            customerId: company.customerId,
+            companyId: company.companyId
+          })
+          .execute());
+  });
+  return contactId;
+}
+
+const locationName = (
+  company: Company,
+  table: "supplierLocation" | "customerLocation",
+  id: string
+) =>
+  company.db
+    .selectFrom(table)
+    .select("name")
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+const city = (company: Company, addressId: string) =>
+  company.db
+    .selectFrom("address")
+    .select("city")
+    .where("id", "=", addressId)
+    .executeTakeFirst();
+
+test("a supplier location's name and address are saved without custom fields", async ({
+  company,
+  as
+}) => {
+  const { id, addressId } = await location(company, "supplier");
+
+  const result = await updateSupplierLocation(as.employee(SUPPLIERS), {
+    addressId,
+    name: "New name",
+    address: { city: "York" }
   });
 
-  const result = await updateSupplierContact(client, {
-    contactId,
-    companyId: company.companyId,
-    contact: { firstName: "Pat", email: "pat@example.com" },
-    supplierLocationId: locationId
+  expect(result).toEqual({ data: { id: addressId }, error: null });
+  expect(await locationName(company, "supplierLocation", id)).toEqual({
+    name: "New name"
   });
-
-  expect(result.error).toBeNull();
-  expect(
-    await company.db
-      .selectFrom("supplierContact")
-      .select("supplierLocationId")
-      .where("contactId", "=", contactId)
-      .executeTakeFirst()
-  ).toEqual({ supplierLocationId: locationId });
+  expect(await city(company, addressId)).toEqual({ city: "York" });
 });
+
+test("a customer location's name and address are saved without custom fields", async ({
+  company,
+  as
+}) => {
+  const { id, addressId } = await location(company, "customer");
+
+  const result = await updateCustomerLocation(as.employee(CUSTOMERS), {
+    addressId,
+    name: "New name",
+    address: { city: "York" }
+  });
+
+  expect(result).toEqual({ data: { id: addressId }, error: null });
+  expect(await locationName(company, "customerLocation", id)).toEqual({
+    name: "New name"
+  });
+  expect(await city(company, addressId)).toEqual({ city: "York" });
+});
+
+test("a supplier location update cannot change a customer's address", async ({
+  company,
+  as
+}) => {
+  const { id, addressId } = await location(company, "customer");
+
+  const result = await updateSupplierLocation(as.employee(SUPPLIERS), {
+    addressId,
+    name: "Hijacked",
+    address: { city: "York" }
+  });
+
+  expect(result.error).toMatchObject({ category: "notFound" });
+  expect(await locationName(company, "customerLocation", id)).toEqual({
+    name: "Old name"
+  });
+  expect(await city(company, addressId)).toEqual({ city: "Leeds" });
+});
+
+test.for(["supplier", "customer"] as const)(
+  "a %s contact's location is saved without custom fields",
+  async (party, { company, as }) => {
+    const { id: locationId } = await location(company, party);
+    const contactId = await contact(company, party);
+    const person = { firstName: "Pat", email: "pat@example.com" };
+
+    const result =
+      party === "supplier"
+        ? await updateSupplierContact(as.employee(SUPPLIERS), {
+            contactId,
+            contact: person,
+            supplierLocationId: locationId
+          })
+        : await updateCustomerContact(as.employee(CUSTOMERS), {
+            contactId,
+            contact: person,
+            customerLocationId: locationId
+          });
+
+    expect(result).toEqual({ data: { id: contactId }, error: null });
+    const link =
+      party === "supplier"
+        ? await company.db
+            .selectFrom("supplierContact")
+            .select("supplierLocationId as locationId")
+            .where("contactId", "=", contactId)
+            .executeTakeFirst()
+        : await company.db
+            .selectFrom("customerContact")
+            .select("customerLocationId as locationId")
+            .where("contactId", "=", contactId)
+            .executeTakeFirst();
+    expect(link).toEqual({ locationId });
+  }
+);

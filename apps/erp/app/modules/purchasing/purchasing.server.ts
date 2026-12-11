@@ -6851,12 +6851,27 @@ export const updateSupplierContact = defineServiceFn({
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.supplierContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        supplierLocationId: input.supplierLocationId,
+        customFields: input.customFields as never
+      })
+    );
+    return (
+      settled.data ??
+      ctx.error("notFound", "No supplier contact has this contact id")
     );
   }
 });
@@ -6887,12 +6902,18 @@ export const updateSupplierLocation = defineServiceFn({
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        customFields: input.customFields as never
+      })
+    );
+    return (
+      settled.data ??
+      ctx.error("notFound", "No supplier location has this address id")
     );
   }
 });

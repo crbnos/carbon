@@ -8811,12 +8811,27 @@ export const updateCustomerContact = defineServiceFn({
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateCustomerContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.customerContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateCustomerContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        customerLocationId: input.customerLocationId,
+        customFields: input.customFields as never
+      })
+    );
+    return (
+      settled.data ??
+      ctx.error("notFound", "No customer contact has this contact id")
     );
   }
 });
@@ -8841,16 +8856,39 @@ export const updateCustomerLocation = defineServiceFn({
       countryCode: z.string().optional(),
       postalCode: z.string().optional()
     }),
+    taxCodeId: z
+      .string()
+      .nullable()
+      .describe("Left out, the tax code is kept; null clears it.")
+      .optional(),
     customFields: z.unknown().optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateCustomerLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    // The write runs as the system: the tax code must be this company's.
+    if (input.taxCodeId) {
+      const taxCode = await ctx.asCaller.supabase
+        .from("taxCode")
+        .select("id")
+        .eq("id", input.taxCodeId)
+        .eq("companyId", companyId)
+        .maybeSingle();
+      if (taxCode.error) return unwrap(ctx, taxCode);
+      if (!taxCode.data) return ctx.error("notFound", "Tax code not found");
+    }
+    const settled = await ctx.transaction((tx) =>
+      service.updateCustomerLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        taxCodeId: input.taxCodeId,
+        customFields: input.customFields as never
+      })
+    );
+    return (
+      settled.data ??
+      ctx.error("notFound", "No customer location has this address id")
     );
   }
 });

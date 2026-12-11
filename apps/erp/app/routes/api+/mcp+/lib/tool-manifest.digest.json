@@ -1697,7 +1697,7 @@
     {"name":"sales_updateCustomer","classification":"WRITE","schema":"13e7a2de21d8","response":"3797626bd17e","permission":"sales.customers:create+update+view","paginates":false},
     {"name":"sales_updateCustomerBankAccount","classification":"WRITE","schema":"d5db973779e2","response":"3797626bd17e","permission":"accounting.bankAccounts:create+update+view","paginates":false},
     {"name":"sales_updateCustomerContact","classification":"WRITE","schema":"d7ff55b81b2f","response":"3797626bd17e","permission":"sales.customers:create+update+view","paginates":false},
-    {"name":"sales_updateCustomerLocation","classification":"WRITE","schema":"1e99368f3b58","response":"3797626bd17e","permission":"sales.customers:create+update+view","paginates":false},
+    {"name":"sales_updateCustomerLocation","classification":"WRITE","schema":"2dc05a813710","response":"3797626bd17e","permission":"sales.customers:create+update+view","paginates":false},
     {"name":"sales_updateCustomerPayment","classification":"WRITE","schema":"efab16ccd8bd","response":"bcde375ebd4c","permission":"sales.customers:create+update+view","paginates":false},
     {"name":"sales_updateCustomerShipping","classification":"WRITE","schema":"2dd8829cbe25","response":"bcde375ebd4c","permission":"sales.customers:create+update+view","paginates":false},
     {"name":"sales_updateCustomerStatus","classification":"WRITE","schema":"5f33d2e54917","response":"8394fbabd845","permission":"sales.statuses:create+update+view","paginates":false},
