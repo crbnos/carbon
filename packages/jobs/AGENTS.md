@@ -32,7 +32,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Sending an event from app code: `trigger`, `batchTrigger` (`packages/lib/src/trigger.ts`).
 - The queue drain and its fan-out by handler type: `src/inngest/functions/events/queue.ts`.
 - One workflow run: `src/workflows/engine/execute.ts`, then `getOwnerClient`.
-- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`).
+- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`). A person's send (Post with Email, or the invoice's Send) runs the `sales-invoice-email` function (`src/inngest/functions/tasks/sales-invoice-email.ts`), which calls `emailPostedInvoice`.
 - Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/` (`packages/jobs/src/table-jobs/handlers.ts`).
 
 ## Domain terms

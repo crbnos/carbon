@@ -63,6 +63,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - accounting — the accounting page writes two default accounts and the lease policy; the cutover is the accounting module's.
 - resources — a location's staffing rule, planning owner and goods-in storage units are saved from settings pages, on the location's own row.
 - production — a staffing change re-plans the location.
+- sales — a rental agreement's invoice edit (document edit type `rentalAgreementInvoice`, in `DOCUMENT_EDIT_RECORDS`) prints with the sales invoice template. `copyRentalAgreementInvoiceEdit` copies it onto each invoice the agreement drafts.
 - users — employee types and their permissions; console mode writes the Console Operator type through `@carbon/ee`.
 - every document module — reads `getCompanySettings` and `getNextSequence`, and supplies the readers `buildPreviewProps` calls.
 
