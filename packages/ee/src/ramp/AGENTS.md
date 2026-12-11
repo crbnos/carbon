@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 ```
 
 - The webhook route: the Ramp block of `tests/integration/integrations/webhooks.test.ts`.
-- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`, run with the integration tests.
+- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone.
 - A charge void before the cutover: `tests/integration/accounting/activate-accounting/pre-cutover-voids.test.ts`.
 
 ## Rules no test proves yet
@@ -39,7 +39,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 ## Domain terms
 
 - Coding lives in Ramp — a person codes a transaction in Ramp against the accounts Carbon pushed. With Xero, QuickBooks and Rillet, Carbon codes.
-- Environment — `production` or `sandbox` on `credentials` (absent is production), chosen before consent with the app (`resolveRampOAuthApp`). A switch clears `RAMP_ENVIRONMENT_STATE`.
+- Environment — `credentials.environment`: `sandbox`, or production when absent. Fixed while installed.
 - Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system and pulls only bill payments. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
 - `rampOwnsCodingSurface` — the gate on every `accounting:write` call. Ramp has no token revocation endpoint, so a push-only install may still hold that scope from an earlier grant.
 - Request bill — since 2026-11-23 every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left only for invoices already mapped. A paid amount unlike the request's is recorded, and written to Sync Activity as a Warning.

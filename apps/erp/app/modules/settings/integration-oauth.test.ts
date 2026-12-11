@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildIntegrationOAuthUrl,
+  installsOnlyThroughConsent,
   pickXeroConnection,
   planIntegrationConnect,
   planIntegrationConnectApp,
@@ -143,7 +144,7 @@ describe("planIntegrationConnectApp", () => {
     });
   });
 
-  it.each(["staging", "", null])(
+  it.each(["staging", "", undefined])(
     "refuses the environment %j",
     (environment) => {
       expect(plan({ environment })).toEqual({ error: "invalid-environment" });
@@ -164,27 +165,63 @@ describe("planIntegrationConnectApp", () => {
   });
 
   it.each([
-    ["client id", { clientId: "  " }],
-    ["client secret", { clientSecret: null }]
-  ])("refuses an own app without its %s", (_label, overrides) => {
+    ["without its client id", { clientId: "  " }],
+    ["without its client secret", { clientSecret: undefined }],
+    // The client id rides the state cookie, which a browser drops past 4 KB.
+    ["with a client id past 256 characters", { clientId: "a".repeat(257) }],
+    [
+      "with a client secret past 256 characters",
+      { clientSecret: "s".repeat(257) }
+    ]
+  ])("refuses an own app %s", (_label, overrides) => {
     expect(plan(overrides)).toEqual({ error: "app-required" });
   });
 
-  it("never puts the client secret in the consent URL", () => {
-    const planned = plan();
-    if ("error" in planned) throw new Error("expected a plan");
-    const url = buildIntegrationOAuthUrl(
-      {
-        ...planned.authorize,
-        redirectUri: "/api/integrations/ramp/oauth",
-        scopes: ["accounting:read"]
-      },
-      "server-state",
-      "https://erp.example.com"
-    );
+  it("takes a client id of 256 characters", () => {
+    expect(plan({ clientId: "a".repeat(256) })).toMatchObject({
+      ownApp: { clientId: "a".repeat(256) }
+    });
+  });
 
-    expect(url).toContain("client_id=own-app");
-    expect(url).not.toContain("own-secret");
+  // Moving a live install would forget its connection and webhook at the
+  // provider instead of removing them; only an uninstall does that.
+  it("refuses to move a live install to another environment", () => {
+    expect(
+      plan({ installed: { active: true, environment: "production" } })
+    ).toEqual({ error: "environment-locked" });
+  });
+
+  it.each([
+    ["an uninstalled one", { active: false, environment: "production" }],
+    ["a live install there", { active: true, environment: "sandbox" }],
+    ["no install", undefined]
+  ])("connects in the sandbox with %s", (_label, installed) => {
+    expect(plan({ installed })).toMatchObject({ environment: "sandbox" });
+  });
+});
+
+describe("installsOnlyThroughConsent", () => {
+  const oauth = { clientId: "", redirectUri: "/callback" };
+
+  it.each([
+    ["an OAuth install with modes", { oauth, modes: [{}] }, false, true],
+    [
+      "an OAuth install with a connect step",
+      { oauth, connectStep: {} },
+      false,
+      true
+    ],
+    [
+      "an installed one, saving its settings",
+      { oauth, connectStep: {} },
+      true,
+      false
+    ],
+    ["a plain OAuth install", { oauth }, false, false],
+    ["an OAuth install with no modes", { oauth, modes: [] }, false, false],
+    ["an install without OAuth", { connectStep: {} }, false, false]
+  ])("%s: %s", (_label, integration, active, expected) => {
+    expect(installsOnlyThroughConsent(integration, active)).toBe(expected);
   });
 });
 

@@ -6,6 +6,7 @@ import type { Database, Json } from "@carbon/database";
 import {
   type Kysely,
   type KyselyDatabase,
+  type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -14,7 +15,16 @@ import {
   type IntegrationStatePatch,
   patchIntegrationState
 } from "../../integrations/secrets";
-import { rampEnvironmentOf } from "../hosts";
+import {
+  lockIntegrationState,
+  patchIntegrationStateIn
+} from "../../integrations/state-transaction";
+import {
+  planRampEnvironmentMove,
+  type RampEnvironment,
+  rampEnvironmentOf,
+  storedRampEnvironment
+} from "../hosts";
 import type { RampCredentials, RampCursors } from "./models";
 
 const RAMP = "ramp";
@@ -78,39 +88,93 @@ export async function patchRampSettings(
   });
 }
 
-/**
- * OAuth owns its token set, the environment and the app it was issued by. A
- * connect through the deployment's app removes any own app a previous connect
- * left, and every connect removes the pending app it consumed.
- */
-export async function patchRampOAuthCredentials(
-  serviceRole: SupabaseClient<Database>,
-  companyId: string,
-  args: {
-    credentials: Extract<RampCredentials, { type: "oauth2" }>;
-    updatedBy: string;
-    /**
-     * The install mode, read off the SIGNED OAuth state. Owned by this patch
-     * because it is settled at connect time and never again — it decides which
-     * scopes were requested, so a later settings save must not be able to move it.
-     */
-    syncMode?: string;
-    /** What the token response actually granted (RFC 6749 §3.3). */
-    grantedScopes?: string[];
-    /**
-     * Which system holds Ramp's accounting connection. UNDEFINED means unknown,
-     * not absent — Carbon may be unable to read it at all (see the open question
-     * in `.ai/plans/implemented/2026-09-23-spend-push-only-mode.md`).
-     */
-    accountingConnectionProvider?: string;
-    /**
-     * The connection moved to another Ramp environment: remove the state that
-     * names the old environment's objects (`RAMP_ENVIRONMENT_STATE`).
-     */
-    environmentChanged?: boolean;
+/** What a connect saves: the token set, the environment and the app. */
+export type RampOAuthConnection = {
+  credentials: Extract<RampCredentials, { type: "oauth2" }>;
+  updatedBy: string;
+  /**
+   * The install mode, read off the SIGNED OAuth state. Owned by this save
+   * because it is settled at connect time and never again — it decides which
+   * scopes were requested, so a later settings save must not be able to move it.
+   */
+  syncMode?: string;
+  /** What the token response actually granted (RFC 6749 §3.3). */
+  grantedScopes?: string[];
+  /**
+   * Which system holds Ramp's accounting connection. UNDEFINED means unknown,
+   * not absent — Carbon may be unable to read it at all (see the open question
+   * in `.ai/plans/implemented/2026-09-23-spend-push-only-mode.md`).
+   */
+  accountingConnectionProvider?: string;
+};
+
+/** Refused: the live install is in another environment (`planRampEnvironmentMove`). */
+export class RampEnvironmentLockedError extends Error {
+  readonly environment: RampEnvironment;
+
+  constructor(environment: RampEnvironment) {
+    super(
+      `Ramp is connected to ${environment}; uninstall it to connect another environment`
+    );
+    this.name = "RampEnvironmentLockedError";
+    this.environment = environment;
   }
-) {
-  const { credentials } = args;
+}
+
+/**
+ * Save a connect's grant. A connect through the deployment's app removes any
+ * own app a previous connect left, and every connect removes the pending app.
+ * When the grant is in another environment than the stored connection, the
+ * state naming the old environment's objects goes in the same transaction:
+ * the save and the clean-up commit together or not at all. Under the row's
+ * patch lock, so a concurrent connect sees this one's environment.
+ *
+ * @throws RampEnvironmentLockedError when an active install is in another
+ * environment; the database error otherwise, the one-active-per-role
+ * trigger's unique violation included. Nothing is changed either way.
+ */
+export async function saveRampOAuthConnection(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  connection: RampOAuthConnection
+): Promise<void> {
+  const environment = rampEnvironmentOf(connection.credentials.environment);
+  await withTransaction(db, async (trx) => {
+    await lockIntegrationState(trx, companyId, RAMP);
+    const stored = await trx
+      .selectFrom("companyIntegration")
+      .select(["active", "metadata"])
+      .where("id", "=", RAMP)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    const move = planRampEnvironmentMove(
+      stored && {
+        active: stored.active === true,
+        environment: storedRampEnvironment(stored.metadata)
+      },
+      environment
+    );
+    if (move === "locked") {
+      throw new RampEnvironmentLockedError(
+        storedRampEnvironment(stored?.metadata)
+      );
+    }
+    if (move === "moved") await deleteRampEnvironmentRows(trx, companyId);
+    await patchIntegrationStateIn(
+      trx,
+      companyId,
+      RAMP,
+      rampOAuthPatch(connection, move === "moved")
+    );
+  });
+}
+
+/** `environmentChanged` adds the old environment's state to the removals. */
+function rampOAuthPatch(
+  connection: RampOAuthConnection,
+  environmentChanged: boolean
+): IntegrationStatePatch {
+  const { credentials } = connection;
   const secrets: Record<string, Json | undefined> = {
     "credentials.accessToken": credentials.accessToken
   };
@@ -118,10 +182,13 @@ export async function patchRampOAuthCredentials(
     "credentials.type": credentials.type,
     "credentials.environment": rampEnvironmentOf(credentials.environment)
   };
-  if (args.syncMode) metadata.syncMode = args.syncMode;
-  if (args.grantedScopes) metadata.grantedScopes = args.grantedScopes;
-  if (args.accountingConnectionProvider) {
-    metadata.accountingConnectionProvider = args.accountingConnectionProvider;
+  if (connection.syncMode) metadata.syncMode = connection.syncMode;
+  if (connection.grantedScopes) {
+    metadata.grantedScopes = connection.grantedScopes;
+  }
+  if (connection.accountingConnectionProvider) {
+    metadata.accountingConnectionProvider =
+      connection.accountingConnectionProvider;
   }
 
   const removeMetadata = [...PENDING_APP_REMOVAL.removeMetadata];
@@ -143,21 +210,21 @@ export async function patchRampOAuthCredentials(
   } else {
     removeSecrets.push("credentials.refreshToken");
   }
-  if (args.environmentChanged) {
+  if (environmentChanged) {
     // A key this connect writes (`accountingConnectionProvider`) is set again
-    // by the patch below: removals apply first.
+    // by the patch: removals apply first.
     removeMetadata.push(...RAMP_ENVIRONMENT_STATE.metadata);
     removeSecrets.push(...RAMP_ENVIRONMENT_STATE.secrets);
   }
 
-  return patchRampState(serviceRole, companyId, {
+  return {
     metadata,
     secrets,
     removeMetadata,
     removeSecrets,
     active: true,
-    updatedBy: args.updatedBy
-  });
+    updatedBy: connection.updatedBy
+  };
 }
 
 /** Refresh does not own or replace the refresh token. */
@@ -233,8 +300,8 @@ export async function patchRampCursor(
 /**
  * What names one Ramp environment's objects. Ids from one environment do not
  * exist in the other, so a connect that moves the company to the other
- * environment removes these (`patchRampOAuthCredentials`,
- * `clearRampEnvironmentRows`). A reconnect in the same environment keeps them.
+ * environment removes these (`saveRampOAuthConnection`). A reconnect in the
+ * same environment keeps them.
  *
  * Kept on a switch: the mappings of what Carbon imported (`charge`,
  * `cardBillPayment`, `bill`, `reimbursement`, `payment`, `merchant`). Ramp ids
@@ -242,7 +309,7 @@ export async function patchRampCursor(
  * are the only guard against importing the same item twice if the company
  * switches back. Carbon's own documents are never touched.
  */
-export const RAMP_ENVIRONMENT_STATE = {
+const RAMP_ENVIRONMENT_STATE = {
   metadata: [
     "connectionId",
     "webhookId",
@@ -273,35 +340,38 @@ export const RAMP_ENVIRONMENT_STATE = {
 
 /**
  * Delete the rows that name the old environment's objects: the mappings in
- * `RAMP_ENVIRONMENT_STATE` and the inbound Sync Activity rows, which name Ramp
- * items that can never sync in the new environment. One transaction.
+ * `RAMP_ENVIRONMENT_STATE` and every inbound Sync Activity row, whatever its
+ * status, since each names a Ramp item that can never sync in the new one.
  */
-export async function clearRampEnvironmentRows(
-  db: Kysely<KyselyDatabase>,
-  companyId: string
-): Promise<void> {
-  await withTransaction(db, async (trx) => {
-    await trx
-      .deleteFrom("externalIntegrationMapping")
-      .where("companyId", "=", companyId)
-      .where("integration", "=", RAMP)
-      .where("entityType", "in", [...RAMP_ENVIRONMENT_STATE.mappingEntityTypes])
-      .execute();
-    await trx
-      .deleteFrom("accountingSyncOperation")
-      .where("companyId", "=", companyId)
-      .where("integration", "=", RAMP)
-      .where("direction", "=", "pull-from-accounting")
-      .execute();
-  });
+async function deleteRampEnvironmentRows(trx: KyselyTx, companyId: string) {
+  await trx
+    .deleteFrom("externalIntegrationMapping")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", RAMP)
+    .where("entityType", "in", [...RAMP_ENVIRONMENT_STATE.mappingEntityTypes])
+    .execute();
+  await trx
+    .deleteFrom("accountingSyncOperation")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", RAMP)
+    .where("direction", "=", "pull-from-accounting")
+    .execute();
 }
 
+/**
+ * Forget what an uninstall took down at Ramp, and a pending app of a connect
+ * that never came back, so a later install starts from Ramp's actual state.
+ */
 export async function clearRampConnectionState(
   serviceRole: SupabaseClient<Database>,
   companyId: string
 ) {
   return patchRampState(serviceRole, companyId, {
-    removeMetadata: ["connectionId", "webhookId"],
-    removeSecrets: ["webhookSecret"]
+    removeMetadata: [
+      "connectionId",
+      "webhookId",
+      ...PENDING_APP_REMOVAL.removeMetadata
+    ],
+    removeSecrets: ["webhookSecret", ...PENDING_APP_REMOVAL.removeSecrets]
   });
 }

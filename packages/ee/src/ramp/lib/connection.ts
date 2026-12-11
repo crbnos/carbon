@@ -12,6 +12,7 @@ import {
 import { resolveIntegrationSecrets } from "../../integrations/secrets";
 import {
   isRampEnvironment,
+  RAMP_CARBON_APP_ENVIRONMENT,
   type RampEnvironment,
   rampEnvironmentOf
 } from "../hosts";
@@ -95,31 +96,6 @@ export async function readStoredRampMetadata(
 }
 
 /**
- * The environment of the company's stored Ramp connection, active or not:
- * what its environment-bound state names. Production when none is stored, as
- * every connection was before the choice existed.
- *
- * @throws the read's error, so a caller never mistakes a failed read for
- * "production".
- */
-export async function readStoredRampEnvironment(
-  serviceRole: SupabaseClient<Database>,
-  companyId: string
-): Promise<RampEnvironment> {
-  const { data, error } = await serviceRole
-    .from("companyIntegration")
-    .select("metadata")
-    .eq("id", RAMP)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (error) throw error;
-  const credentials = (
-    data?.metadata as { credentials?: { environment?: unknown } } | null
-  )?.credentials;
-  return rampEnvironmentOf(credentials?.environment);
-}
-
-/**
  * Advance a single Ramp sync cursor (`metadata.cursors.<key>`) without reading
  * or replacing any sibling state.
  */
@@ -152,7 +128,7 @@ export async function clearRampConnectionMetadata(
 /**
  * The Ramp app a connection exchanges and refreshes its tokens with: the
  * company's own app when the credentials carry its client id, otherwise the
- * deployment's (`RAMP_CLIENT_ID`), which is registered in production only.
+ * deployment's (`RAMP_CLIENT_ID`), registered in one environment only.
  * Undefined when the connection has no usable app, so a refresh fails with a
  * reconnect message instead of calling the wrong environment.
  */
@@ -168,7 +144,8 @@ export function resolveRampOAuthApp(
         }
       : undefined;
   }
-  return rampEnvironmentOf(credentials.environment) === "production"
+  return rampEnvironmentOf(credentials.environment) ===
+    RAMP_CARBON_APP_ENVIRONMENT
     ? deploymentApp
     : undefined;
 }
@@ -245,10 +222,10 @@ export async function getRampIntegration(
  * Exchange an OAuth authorization code (the Connect-flow callback) for oauth2
  * credentials, at the chosen environment's token host and with the app the
  * consent was given to: the company's own app when `ownApp` is passed,
- * otherwise the deployment's, which serves production only. The credentials
- * carry the environment and the own app, so every later call and refresh uses
- * them. The caller stores them via the atomic Ramp OAuth patch (which vaults the
- * tokens and the own app's secret) and then runs `rampOnInstall`.
+ * otherwise the deployment's (`resolveRampOAuthApp`). The credentials carry the
+ * environment and the own app, so every later call and refresh uses them. The
+ * caller stores them with `saveRampOAuthConnection` (which vaults the tokens
+ * and the own app's secret) and then runs `rampOnInstall`.
  *
  * @throws Error when no app can serve the environment, or when Ramp refuses
  * the exchange.
@@ -271,8 +248,10 @@ export async function exchangeRampOAuthCode(
   grantedScopes?: string[];
 }> {
   const { environment, ownApp } = connection;
-  const app =
-    ownApp ?? (environment === "production" ? deploymentRampApp() : undefined);
+  const app = resolveRampOAuthApp(
+    { type: "oauth2", accessToken: "", environment, ...ownApp },
+    deploymentRampApp()
+  );
   if (!app) {
     throw new Error(
       `No Ramp app for a ${environment} connection: set RAMP_CLIENT_ID / RAMP_CLIENT_SECRET for production, or connect with your own Ramp app`
@@ -318,11 +297,11 @@ export function planRampCallbackApp(
   if (!isRampEnvironment(environment)) return { error: "invalid-environment" };
 
   if (!state.clientId) {
-    // The deployment's app is registered in production only.
-    return environment === "production"
+    return environment === RAMP_CARBON_APP_ENVIRONMENT
       ? { environment }
       : { error: "app-missing" };
   }
+  if (!state.pendingAppId) return { error: "app-missing" };
 
   const matched = matchPendingOAuthApp(pending, {
     id: state.pendingAppId,

@@ -138,6 +138,7 @@ import {
   getOeeDevicesTabData,
   getProviderDimensionTargets,
   getProviderTaxRateOptions,
+  installsOnlyThroughConsent,
   invalidateIntegrationHealthCache,
   isIntegrationInstallWithheld,
   TAX_RATE_MAPPING_PROVIDERS,
@@ -1417,21 +1418,9 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  // An OAuth integration whose connect asks for a mode or an environment is
-  // installed only by its consent (`api+/integrations.$id.connect`). Saving
-  // its settings first would mark it installed with no connection.
-  if (
-    existing.data?.active !== true &&
-    "oauth" in integration &&
-    ((integration as { modes?: unknown[] }).modes?.length ||
-      (integration as { connectStep?: unknown }).connectStep)
-  ) {
+  if (installsOnlyThroughConsent(integration, existing.data?.active === true)) {
     throw redirect(
-      path.to.integrations,
-      await flash(
-        request,
-        error(null, `Connect ${integration.name} from Integrations`)
-      )
+      `${path.to.integrations}?integration=${integrationId}&error=connect-required`
     );
   }
 

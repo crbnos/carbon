@@ -65,6 +65,15 @@ export const purchasePriceUpdateTimingTypes = [
   "Purchase Order Finalize"
 ] as const;
 
+/** The connect step's form, posted to `api+/integrations.$id.connect`. */
+export const integrationConnectValidator = zfd.formData({
+  mode: zfd.text(z.string().optional()),
+  environment: zfd.text(z.string().optional()),
+  app: zfd.text(z.string().optional()),
+  clientId: zfd.text(z.string().optional()),
+  clientSecret: zfd.text(z.string().optional())
+});
+
 export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),

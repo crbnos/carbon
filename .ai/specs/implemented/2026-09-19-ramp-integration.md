@@ -100,18 +100,29 @@ settings UI exposes only OAuth Connect.
   rejects expiry, replay, or an integration/user/company mismatch with `invalid-state`.
   `planRampCallbackApp` then takes the environment and app from the state. It refuses an own app
   whose pending entry is missing or does not match (`app-missing`). `exchangeRampOAuthCode`
-  exchanges the code at that environment with that app. `patchRampOAuthCredentials` stores the
+  exchanges the code at that environment with that app. `saveRampOAuthConnection` stores the
   tokens, `credentials.environment` and the own app, and removes `pendingApp`. Then
   `rampOnInstall` runs. Nothing about the live connection changes before the exchange succeeds.
+  A callback that fails after the state check removes the pending app it staged.
   Callback redirects use stable reasons: `invalid-state`, `denied`, `invalid-response`,
-  `app-missing`, `token-exchange`, `save-failed`, `install-failed`.
+  `invalid-environment`, `app-missing`, `app-unreadable`, `token-exchange`,
+  `environment-locked`, `role-conflict`, `save-failed`, `seat-conflict`, `install-failed`.
 - **Hosts.** Production authorize `app.ramp.com`, token exchange and API `api.ramp.com`.
   Sandbox authorize `demo.ramp.com`, token exchange and API `demo-api.ramp.com`. `rampHosts`
   picks them from the stored `credentials.environment`. A record without one reads as production.
-- **Environment switch.** Ids from one environment do not exist in the other. A callback in
-  another environment than the stored one removes `RAMP_ENVIRONMENT_STATE`: the connection,
-  webhook, entity and cursor keys, and the outbound and master-data mappings. The mappings of
-  imported documents stay, so a switch back does not import them twice.
+- **Environment switch.** Ids from one environment do not exist in the other. An active
+  install stays in its environment. The connect route and the callback refuse a connect in the
+  other one with `environment-locked`. Only an uninstall removes Carbon's accounting connection
+  and webhook at Ramp. After an uninstall, a callback in the other environment removes
+  `RAMP_ENVIRONMENT_STATE` in one transaction with the save:
+  1. The connection, webhook, entity, cursor, `accountingConnectionProvider` and `grantedScopes`
+     keys.
+  2. The outbound and master-data mappings.
+  3. Every inbound Sync Activity row, whatever its status.
+
+  The transaction takes the integration-state patch lock before it reads the stored environment.
+  A second connect waits, then reads the first one's environment. The mappings of imported
+  documents stay, so a switch back does not import them twice.
 - **Token refresh.** `RampClient.getAccessToken` runs the `refresh_token` grant inside a
   sixty-second margin. Ramp does **not** rotate refresh tokens, so `onTokensRefreshed`
   (`patchRampRefreshedTokens`) persists only the new access token + expiry.

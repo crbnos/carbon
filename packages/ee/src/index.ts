@@ -53,7 +53,6 @@ export type {
   OAuthConfig,
   OAuthConnectStep,
   OAuthConnectTarget,
-  OAuthEnvironment,
   QuickInstallConnector
 } from "./types";
 

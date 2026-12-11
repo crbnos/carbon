@@ -30,19 +30,56 @@ const RAMP_HOSTS: Record<RampEnvironment, RampHosts> = {
   }
 };
 
+/** The one environment the deployment's own Ramp app is registered in. */
+export const RAMP_CARBON_APP_ENVIRONMENT: RampEnvironment = "production";
+
 export function isRampEnvironment(value: unknown): value is RampEnvironment {
   return RAMP_ENVIRONMENTS.includes(value as RampEnvironment);
 }
 
 /**
- * The environment a stored connection was made in. A connection stored before
- * the choice existed has none, and was made in production.
+ * The environment of a connection. A connection stored before the choice
+ * existed names none, and was made in production.
  */
-export function rampEnvironmentOf(stored: unknown): RampEnvironment {
-  return stored === "sandbox" ? "sandbox" : "production";
+export function rampEnvironmentOf(
+  environment: RampEnvironment | undefined
+): RampEnvironment {
+  return environment ?? "production";
 }
 
-/** The Ramp hosts of a stored environment. */
-export function rampHosts(environment: unknown): RampHosts {
+/**
+ * The environment stored in a company's raw Ramp metadata, before it is
+ * parsed. Only the connect writes it, always as an environment.
+ */
+export function storedRampEnvironment(metadata: unknown): RampEnvironment {
+  const credentials =
+    metadata && typeof metadata === "object"
+      ? (metadata as { credentials?: unknown }).credentials
+      : undefined;
+  const environment =
+    credentials && typeof credentials === "object"
+      ? (credentials as { environment?: unknown }).environment
+      : undefined;
+  return isRampEnvironment(environment) ? environment : "production";
+}
+
+/**
+ * What a new grant in `next` does to the company's stored connection: keep
+ * its environment's ids, move to the other environment (its ids are cleared),
+ * or refuse. A live install moves only after an uninstall, which takes down
+ * Carbon's accounting connection and webhook at Ramp; a connect would just
+ * forget them and leave them live there.
+ */
+export function planRampEnvironmentMove(
+  stored: { active: boolean; environment: RampEnvironment } | undefined,
+  next: RampEnvironment
+): "unchanged" | "moved" | "locked" {
+  const current = stored?.environment ?? "production";
+  if (current === next) return "unchanged";
+  return stored?.active ? "locked" : "moved";
+}
+
+/** The Ramp hosts of a connection's environment. */
+export function rampHosts(environment: RampEnvironment | undefined): RampHosts {
   return RAMP_HOSTS[rampEnvironmentOf(environment)];
 }

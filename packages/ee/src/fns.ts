@@ -30,7 +30,7 @@ const withServerOnly = () => {
  * const MyIntegration = defineIntegration({
  *   name: "My Integration",
  *   id: "my-integration",
- *   active: true, // must be true AND clientId must be set for OAuth integrations
+ *   active: true, // and, for OAuth without a `connectStep`, clientId set
  *   category: "Tools",
  *   logo: MyLogo,
  *   description: "...",
@@ -39,7 +39,7 @@ const withServerOnly = () => {
  *   settings: [],
  *   schema: z.object({}),
  *   oauth: {
- *     clientId: SOME_CLIENT_ID, // if empty/undefined, integration will be inactive
+ *     clientId: SOME_CLIENT_ID, // empty: inactive, unless it has a `connectStep`
  *     ...
  *   },
  *   onInstall: async (companyId) => { ... },

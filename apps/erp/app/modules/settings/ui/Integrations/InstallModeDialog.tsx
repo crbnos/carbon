@@ -30,6 +30,10 @@ import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { LuCheck } from "react-icons/lu";
+import {
+  connectEnvironmentLabel,
+  OWN_APP_FIELD_MAX_LENGTH
+} from "~/modules/settings/settings.utils";
 import { path } from "~/utils/path";
 
 export type InstallMode = {
@@ -240,7 +244,7 @@ function ConnectAppStep({
   onBack?: () => void;
   onClose: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { step, hasCarbonApp, redirectUri } = connectStep;
   const [environment, setEnvironment] = useState(step.environments[0]?.id);
   const [appChoice, setAppChoice] = useState<AppChoice>("carbon");
@@ -288,7 +292,7 @@ function ConnectAppStep({
             onChange={setEnvironment}
             options={step.environments.map((option) => ({
               value: option.id,
-              title: option.label
+              title: connectEnvironmentLabel(i18n, option)
             }))}
             direction="row"
             autoFocus
@@ -312,7 +316,11 @@ function ConnectAppStep({
                   <Trans>Your own {integrationName} app</Trans>
                 </span>
               )}
-              <FormControl id={`${fieldId}-client-id`} isRequired>
+              <FormControl
+                id={`${fieldId}-client-id`}
+                isRequired
+                data-testid={getTestId("field", "clientId")}
+              >
                 <FormLabel>
                   <Trans>Client ID</Trans>
                 </FormLabel>
@@ -321,10 +329,15 @@ function ConnectAppStep({
                   name="clientId"
                   value={clientId}
                   onChange={(event) => setClientId(event.target.value)}
+                  maxLength={OWN_APP_FIELD_MAX_LENGTH}
                   autoComplete="off"
                 />
               </FormControl>
-              <FormControl id={`${fieldId}-client-secret`} isRequired>
+              <FormControl
+                id={`${fieldId}-client-secret`}
+                isRequired
+                data-testid={getTestId("field", "clientSecret")}
+              >
                 <FormLabel>
                   <Trans>Client secret</Trans>
                 </FormLabel>
@@ -334,13 +347,19 @@ function ConnectAppStep({
                   name="clientSecret"
                   value={clientSecret}
                   onChange={(event) => setClientSecret(event.target.value)}
-                  autoComplete="off"
+                  maxLength={OWN_APP_FIELD_MAX_LENGTH}
+                  // Chrome ignores "off" on a password field and would fill
+                  // the Carbon login here, or save this secret as it.
+                  autoComplete="new-password"
                 />
                 <FormHelperText>
                   <Trans>Stored encrypted.</Trans>
                 </FormHelperText>
               </FormControl>
-              <FormControl id={`${fieldId}-redirect-url`}>
+              <FormControl
+                id={`${fieldId}-redirect-url`}
+                data-testid={getTestId("field", "redirectUrl")}
+              >
                 <FormLabel>
                   <Trans>Redirect URL</Trans>
                 </FormLabel>

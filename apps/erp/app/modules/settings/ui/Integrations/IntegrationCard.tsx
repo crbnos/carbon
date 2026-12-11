@@ -26,6 +26,8 @@ import { LuLock } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import {
+  connectEnvironmentBadge,
+  connectEnvironmentLabel,
   getIntegrationError,
   isOAuthPopupResult
 } from "~/modules/settings/settings.utils";
@@ -91,16 +93,12 @@ export function IntegrationCard({
   // working card. The role conflict is surfaced here so a customer never meets
   // the database's one-per-role refusal as a failed install, and it names the
   // incumbent, so the next step is obvious.
-  const { comingSoon, conflictsWith, modes, needsModeChoice, connectStep } =
+  const { comingSoon, conflictsWith, modes, needsInstallDialog, connectStep } =
     useInstallGate(integration, !!installed);
-  // Only a non-default environment gets a badge: the first is what every
-  // connection without the choice is.
-  const connectedEnvironment =
-    connectStep && installed?.environment
-      ? connectStep.step.environments.find(
-          (e, index) => index > 0 && e.id === installed.environment
-        )
-      : undefined;
+  const connectedEnvironment = connectEnvironmentBadge(
+    connectStep?.step,
+    installed?.environment
+  );
 
   // An OAuth callback that ran inside the popup `onClientInstall` opened posts
   // its outcome here and closes the popup (see oauth-popup.server.ts).
@@ -143,7 +141,9 @@ export function IntegrationCard({
           installed ? (
             <div className="flex flex-shrink-0 items-center gap-2">
               {connectedEnvironment && (
-                <Badge variant="orange">{connectedEnvironment.label}</Badge>
+                <Badge variant="orange">
+                  {connectEnvironmentLabel(i18n, connectedEnvironment)}
+                </Badge>
               )}
               <Badge variant="green">
                 <Trans>Installed</Trans>
@@ -218,7 +218,7 @@ export function IntegrationCard({
               <InstallButton
                 integration={integration}
                 isDisabled={comingSoon || !!conflictsWith}
-                onInstall={needsModeChoice ? modeDialog.onOpen : undefined}
+                onInstall={needsInstallDialog ? modeDialog.onOpen : undefined}
               />
             )}
           </>

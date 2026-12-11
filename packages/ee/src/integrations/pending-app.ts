@@ -3,12 +3,21 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import {
+  type Kysely,
+  type KyselyDatabase,
+  withTransaction
+} from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   getPath,
   patchIntegrationState,
   resolveIntegrationSecrets
 } from "./secrets";
+import {
+  lockIntegrationState,
+  patchIntegrationStateIn
+} from "./state-transaction";
 
 /**
  * A company's own OAuth app, entered in the connect step and held until its
@@ -31,7 +40,7 @@ export type PendingOAuthApp = {
 const PENDING_APP = "pendingApp";
 
 /** The secret's vault path. */
-export const PENDING_APP_SECRET = `${PENDING_APP}.clientSecret`;
+const PENDING_APP_SECRET = `${PENDING_APP}.clientSecret`;
 
 /** What removing the pending app takes out of the metadata and the vault. */
 export const PENDING_APP_REMOVAL = {
@@ -109,12 +118,40 @@ export async function readPendingOAuthApp(
  */
 export function matchPendingOAuthApp(
   pending: PendingOAuthApp | null,
-  expected: { id?: string; environment: string; clientId: string }
+  expected: { id: string; environment: string; clientId: string }
 ): PendingOAuthApp | null {
-  if (!pending || !expected.id) return null;
+  if (!pending) return null;
   return pending.id === expected.id &&
     pending.environment === expected.environment &&
     pending.clientId === expected.clientId
     ? pending
     : null;
+}
+
+/**
+ * Remove the staged app of a connect that ended without a connection, so its
+ * secret does not wait in the vault for the next connect. Only when it is
+ * still the app `id` names: a later connect's app stays. Under the patch's
+ * lock, so that connect cannot stage in between the read and the removal.
+ */
+export async function discardPendingOAuthApp(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  integrationId: string,
+  id: string
+): Promise<void> {
+  await withTransaction(db, async (trx) => {
+    await lockIntegrationState(trx, companyId, integrationId);
+    const row = await trx
+      .selectFrom("companyIntegration")
+      .select("metadata")
+      .where("id", "=", integrationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (getPath(row?.metadata, `${PENDING_APP}.id`) !== id) return;
+    await patchIntegrationStateIn(trx, companyId, integrationId, {
+      removeMetadata: PENDING_APP_REMOVAL.removeMetadata,
+      removeSecrets: PENDING_APP_REMOVAL.removeSecrets
+    });
+  });
 }

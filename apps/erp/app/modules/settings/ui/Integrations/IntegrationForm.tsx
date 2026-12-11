@@ -59,6 +59,10 @@ import { useParams } from "react-router";
 import { Processes } from "~/components/Form";
 import { MethodIcon, TrackingTypeIcon } from "~/components/Icons";
 import { usePermissions, useUser } from "~/hooks";
+import {
+  connectEnvironmentBadge,
+  connectEnvironmentLabel
+} from "~/modules/settings/settings.utils";
 import { path } from "~/utils/path";
 import { InstallButton } from "./InstallButton";
 import { useInstallGate } from "./useInstallGate";
@@ -653,7 +657,7 @@ export function IntegrationForm({
   actionStates,
   onActionStarted
 }: IntegrationFormProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const permissions = usePermissions();
   const isDisabled = !permissions.has({ "settings.integrations": "Edit" });
   const {
@@ -735,17 +739,15 @@ export function IntegrationForm({
       return undefined;
     }
     const target = descriptor.resolveConnectTarget(metadata);
-    const index = descriptor.connectStep.environments.findIndex(
+    const environment = descriptor.connectStep.environments.find(
       (e) => e.id === target.environment
-    );
+    ) ?? { id: target.environment, label: target.environment };
     return {
       ...target,
-      environmentLabel:
-        descriptor.connectStep.environments[index]?.label ?? target.environment,
-      // The first environment is the default; only another one gets a badge.
-      isDefaultEnvironment: index <= 0
+      environmentLabel: connectEnvironmentLabel(i18n, environment),
+      badge: connectEnvironmentBadge(descriptor.connectStep, target.environment)
     };
-  }, [integration, metadata]);
+  }, [integration, metadata, i18n]);
 
   // `integration` is a union of concrete descriptors and some members simply have
   // no `setupInstructions`, so the property cannot be read off the union. This
@@ -852,7 +854,7 @@ export function IntegrationForm({
     integration?.settings.length === 0 &&
     !installGate.comingSoon &&
     !installGate.conflictsWith &&
-    !installGate.needsModeChoice;
+    !installGate.needsInstallDialog;
 
   if (!integrationId) {
     throw new Error("Integration ID is required");
@@ -984,11 +986,9 @@ export function IntegrationForm({
                 {integration.name}
               </Heading>
             </DrawerTitle>
-            {installed &&
-              connectTarget &&
-              !connectTarget.isDefaultEnvironment && (
-                <Badge variant="orange">{connectTarget.environmentLabel}</Badge>
-              )}
+            {installed && connectTarget?.badge && (
+              <Badge variant="orange">{connectTarget.environmentLabel}</Badge>
+            )}
             {installed && <Badge variant="green">Installed</Badge>}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1163,7 +1163,7 @@ export function IntegrationForm({
                   isDisabled ||
                   installGate.comingSoon ||
                   !!installGate.conflictsWith ||
-                  installGate.needsModeChoice
+                  installGate.needsInstallDialog
                 }
               >
                 <Trans>Install</Trans>
