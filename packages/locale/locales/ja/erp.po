@@ -1584,6 +1584,7 @@ msgstr "+{more}件"
 
 msgid "+{quantity} on order"
 msgstr "発注残 +{quantity}"
+
 msgid "<0/> and above"
 msgstr "<0/> 以上"
 
