@@ -1585,6 +1585,9 @@ msgstr "+{more} еще"
 msgid "+{quantity} on order"
 msgstr "+{quantity} заказано"
 
+msgid "<0/> and above"
+msgstr "<0/> и более"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Добавить поставщика деталей</0> для этой номенклатуры, чтобы установить основного поставщика."
 
@@ -4683,8 +4686,8 @@ msgstr "Приближение к лимиту {PO_EMAIL_ATTACHMENT_LIMIT_MB} М
 msgid "Approval Date"
 msgstr "Дата утверждения"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "Утверждение требуется для сумм, равных этой сумме или выше, вплоть до минимума следующего правила"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "Утверждение требуется от этой суммы и ниже минимума следующего активного правила"
 
 msgid "Approval Rejected"
 msgstr "Утверждение отклонено"
@@ -4737,6 +4740,9 @@ msgstr "Утверждено"
 
 msgid "Approved <0/> by <1/>"
 msgstr "Утверждено <0/> пользователем <1/>"
+
+msgid "Approved At"
+msgstr "Дата утверждения"
 
 msgid "Approved By"
 msgstr "Одобрено"
@@ -13345,6 +13351,9 @@ msgstr "Предполагаемое количество брака приме�
 msgid "Estimated time"
 msgstr "Примерное время"
 
+msgid "Estimated Value"
+msgstr "Расчётная стоимость"
+
 msgid "Estimated versus actual time by job"
 msgstr "Плановое и фактическое время по производственным заказам"
 
@@ -15009,8 +15018,8 @@ msgstr "Главная книга и закрытие месяца"
 msgid "Generate"
 msgstr "Генерировать"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Создайте новый 4-значный PIN. Текущий PIN оператора перестанет работать немедленно."
+msgid "Generate a new 4-digit PIN. Their current PIN stops working immediately."
+msgstr "Создайте новый 4-значный PIN. Текущий PIN перестанет работать немедленно."
 
 msgid "Generate and send customer invoices"
 msgstr "Создавать и отправлять счета-фактуры покупателей"
@@ -19305,6 +19314,9 @@ msgstr "Минимальный заказ:"
 msgid "Minimum Reserve Quantity"
 msgstr "Минимальное количество резерва"
 
+msgid "Minimum Scrap Value"
+msgstr "Минимальная стоимость брака"
+
 msgid "Minute"
 msgstr "Минута"
 
@@ -21734,6 +21746,9 @@ msgstr "Не настроено"
 msgid "Not Configured"
 msgstr "Не настроено"
 
+msgid "Not confirmed"
+msgstr "Не подтверждено"
+
 msgid "Not delivered"
 msgstr "Не доставлено"
 
@@ -22051,6 +22066,9 @@ msgstr "из {0}ч"
 
 msgid "of {budgetText}"
 msgstr "из {budgetText}"
+
+msgid "of any value"
+msgstr "любого значения"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Из финансируемой стоимости от 75% до 85%"
@@ -23065,9 +23083,6 @@ msgstr "Кооперация"
 
 msgid "Outstanding"
 msgstr "Неоплаченные"
-
-msgid "over <0/>"
-msgstr "свыше <0/>"
 
 msgid "Over estimate first"
 msgstr "Превышение сметы сначала"
@@ -26983,6 +26998,9 @@ msgstr "Требовать подпись для утверждения зака
 msgid "Require a Supplier Contact and Location"
 msgstr "Требовать контактное лицо и площадку поставщика"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Требовать PIN утверждающего в цеху, прежде чем регистрировать брак с оценочной стоимостью материала не ниже порога"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Требовать назначенного оператора перед размещением планировщиком работ на площадке. Когда включено, рабочие центры без персонала не получают работу, а операция без назначенного оператора отображается как невозможная для планирования. Круглосуточные (24×7) рабочие центры освобождены от этого требования."
 
@@ -28439,6 +28457,9 @@ msgstr "Брак / Себестоимость качества"
 msgid "scrap +{scrap}"
 msgstr "брак +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "Утверждения брака"
+
 msgid "Scrap Percent"
 msgstr "Процент брака"
 
@@ -28474,6 +28495,9 @@ msgstr "Отправить единицу в брак"
 
 msgid "Scrap Unit"
 msgstr "Единица брака"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Брак, оценочная стоимость материала которого не ниже этого значения и ниже минимума следующего активного правила, требует PIN утверждающего на планшете. 0 означает любой брак; это не позволяет утверждающим этого правила утверждать более высокие уровни."
 
 msgid "Scrapped"
 msgstr "Списано"
@@ -29573,8 +29597,8 @@ msgstr "Поделиться предложением"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Поделитесь этим PIN с {name}, чтобы они смогли войти на терминалы MES."
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "Поделитесь этим PIN с оператором, чтобы он смог войти на терминалы MES."
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "Поделитесь этим PIN с сотрудником. Он вводит его в MES, чтобы войти или утвердить брак."
 
 msgid "Shared"
 msgstr "Общий доступ"

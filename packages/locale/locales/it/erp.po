@@ -1585,6 +1585,9 @@ msgstr "+{more} altri"
 msgid "+{quantity} on order"
 msgstr "+{quantity} in ordine"
 
+msgid "<0/> and above"
+msgstr "<0/> e oltre"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Aggiungi un componente fornitore</0> per questo articolo per impostare un fornitore preferenziale."
 
@@ -4683,8 +4686,8 @@ msgstr "Avvicinandosi al limite di {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB."
 msgid "Approval Date"
 msgstr "Data di approvazione"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "L'approvazione è richiesta a questo importo o superiore, fino al minimo della regola successiva"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "L'approvazione è richiesta da questo importo in su e al di sotto del minimo della regola attiva successiva"
 
 msgid "Approval Rejected"
 msgstr "Approvazione rifiutata"
@@ -4737,6 +4740,9 @@ msgstr "Approvato"
 
 msgid "Approved <0/> by <1/>"
 msgstr "Approvato <0/> da <1/>"
+
+msgid "Approved At"
+msgstr "Approvato il"
 
 msgid "Approved By"
 msgstr "Approvato da"
@@ -13345,6 +13351,9 @@ msgstr "Quantità di scarto stimata applicata a ogni lavoro nel lotto."
 msgid "Estimated time"
 msgstr "Tempo stimato"
 
+msgid "Estimated Value"
+msgstr "Valore stimato"
+
 msgid "Estimated versus actual time by job"
 msgstr "Tempo stimato rispetto a quello effettivo per ordine di produzione"
 
@@ -15009,8 +15018,8 @@ msgstr "Contabilità generale e chiusura di fine mese"
 msgid "Generate"
 msgstr "Genera"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Genera un nuovo PIN a 4 cifre. Il PIN corrente dell'operatore smette di funzionare immediatamente."
+msgid "Generate a new 4-digit PIN. Their current PIN stops working immediately."
+msgstr "Genera un nuovo PIN a 4 cifre. Il suo PIN corrente smette di funzionare immediatamente."
 
 msgid "Generate and send customer invoices"
 msgstr "Genera e invia fatture ai clienti"
@@ -19305,6 +19314,9 @@ msgstr "Ordine Minimo:"
 msgid "Minimum Reserve Quantity"
 msgstr "Quantità Minima di Riserva"
 
+msgid "Minimum Scrap Value"
+msgstr "Valore minimo di scarto"
+
 msgid "Minute"
 msgstr "Minuto"
 
@@ -21734,6 +21746,9 @@ msgstr "Non configurato"
 msgid "Not Configured"
 msgstr "Non Configurato"
 
+msgid "Not confirmed"
+msgstr "Non confermato"
+
 msgid "Not delivered"
 msgstr "Non consegnato"
 
@@ -22051,6 +22066,9 @@ msgstr "di {0}h"
 
 msgid "of {budgetText}"
 msgstr "di {budgetText}"
+
+msgid "of any value"
+msgstr "di qualsiasi valore"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Del costo finanziato, dal 75% all'85%"
@@ -23065,9 +23083,6 @@ msgstr "Conto lavoro"
 
 msgid "Outstanding"
 msgstr "In sospeso"
-
-msgid "over <0/>"
-msgstr "oltre <0/>"
 
 msgid "Over estimate first"
 msgstr "Sovrastima prima"
@@ -26983,6 +26998,9 @@ msgstr "Richiedi una firma per approvare gli ordini di acquisto"
 msgid "Require a Supplier Contact and Location"
 msgstr "Richiedi un contatto fornitore e un'ubicazione"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Richiedere il PIN di un approvatore in reparto prima di registrare uno scarto pari o superiore a un valore stimato del materiale"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Richiedi un operatore assegnato prima che lo scheduler assegni il lavoro a un'ubicazione. Quando attivato, i centri di lavoro non staffati non ricevono lavoro e un'operazione senza copertura di manodopera appare come non programmabile. I centri di lavoro lights-out (24×7) sono esentati."
 
@@ -28439,6 +28457,9 @@ msgstr "Scarto / Costo della Qualità"
 msgid "scrap +{scrap}"
 msgstr "scarto +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "Approvazioni scarti"
+
 msgid "Scrap Percent"
 msgstr "Percentuale di Scarto"
 
@@ -28474,6 +28495,9 @@ msgstr "Scartare l'unità"
 
 msgid "Scrap Unit"
 msgstr "Unità da scartare"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Lo scarto il cui valore stimato del materiale è pari o superiore a questo, e inferiore al minimo della regola attiva successiva, richiede il PIN di un approvatore sul tablet. 0 indica ogni scarto; non consente agli approvatori di questa regola di approvare i livelli superiori."
 
 msgid "Scrapped"
 msgstr "Scartato"
@@ -29573,8 +29597,8 @@ msgstr "Condividi Preventivo"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Condividi questo PIN con {name} affinché possano accedere ai terminali MES."
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "Condividi questo PIN con l'operatore affinché possa accedere ai terminali MES."
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "Condividi questo PIN con la persona. Lo inserisce nel MES per accedere o per approvare gli scarti."
 
 msgid "Shared"
 msgstr "Condiviso"

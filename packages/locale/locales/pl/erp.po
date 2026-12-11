@@ -1585,6 +1585,9 @@ msgstr "+{more} więcej"
 msgid "+{quantity} on order"
 msgstr "+{quantity} w zamówieniu"
 
+msgid "<0/> and above"
+msgstr "<0/> i więcej"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Dodaj część dostawcy</0> do tego artykułu, aby ustawić preferowanego dostawcę."
 
@@ -4683,8 +4686,8 @@ msgstr "Zbliżanie się do limitu {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB."
 msgid "Approval Date"
 msgstr "Data zatwierdzenia"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "Zatwierdzenie jest wymagane przy tej kwocie lub wyższej, aż do minimum następnej reguły"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "Zatwierdzenie jest wymagane od tej kwoty wzwyż i poniżej minimum następnej aktywnej reguły"
 
 msgid "Approval Rejected"
 msgstr "Zatwierdzenie odrzucone"
@@ -4737,6 +4740,9 @@ msgstr "Zatwierdzono"
 
 msgid "Approved <0/> by <1/>"
 msgstr "Zatwierdzono <0/> przez <1/>"
+
+msgid "Approved At"
+msgstr "Zatwierdzono dnia"
 
 msgid "Approved By"
 msgstr "Zatwierdzone przez"
@@ -13345,6 +13351,9 @@ msgstr "Szacunkowa ilość braków stosowana do każdego zlecenia produkcyjnego 
 msgid "Estimated time"
 msgstr "Szacowany czas"
 
+msgid "Estimated Value"
+msgstr "Szacowana wartość"
+
 msgid "Estimated versus actual time by job"
 msgstr "Czas szacowany i rzeczywisty wg zlecenia produkcyjnego"
 
@@ -15009,8 +15018,8 @@ msgstr "Księga główna i zamknięcie na koniec miesiąca"
 msgid "Generate"
 msgstr "Generuj"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Wygeneruj nowy 4-cyfrowy PIN. Obecny PIN operatora przestaje działać natychmiast."
+msgid "Generate a new 4-digit PIN. Their current PIN stops working immediately."
+msgstr "Wygeneruj nowy 4-cyfrowy PIN. Obecny PIN przestaje działać natychmiast."
 
 msgid "Generate and send customer invoices"
 msgstr "Generuj i wysyłaj faktury dla klientów"
@@ -19305,6 +19314,9 @@ msgstr "Minimalne zamówienie:"
 msgid "Minimum Reserve Quantity"
 msgstr "Minimalna ilość rezerwy"
 
+msgid "Minimum Scrap Value"
+msgstr "Minimalna wartość braków"
+
 msgid "Minute"
 msgstr "Minuta"
 
@@ -21734,6 +21746,9 @@ msgstr "Nie skonfigurowano"
 msgid "Not Configured"
 msgstr "Nie skonfigurowane"
 
+msgid "Not confirmed"
+msgstr "Niepotwierdzono"
+
 msgid "Not delivered"
 msgstr "Nie dostarczone"
 
@@ -22051,6 +22066,9 @@ msgstr "z {0}h"
 
 msgid "of {budgetText}"
 msgstr "z {budgetText}"
+
+msgid "of any value"
+msgstr "o dowolnej wartości"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Z sfinansowanego kosztu od 75% do 85%"
@@ -23065,9 +23083,6 @@ msgstr "Kooperacja"
 
 msgid "Outstanding"
 msgstr "Do zapłaty"
-
-msgid "over <0/>"
-msgstr "powyżej <0/>"
 
 msgid "Over estimate first"
 msgstr "Zawyż szacunek najpierw"
@@ -26983,6 +26998,9 @@ msgstr "Wymagaj podpisu do zatwierdzenia zamówień zakupu"
 msgid "Require a Supplier Contact and Location"
 msgstr "Wymagaj kontaktu dostawcy i lokalizacji"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Wymagaj PIN-u zatwierdzającego na hali przed zarejestrowaniem złomu o szacowanej wartości materiału równej lub wyższej od progu"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Wymagaj przypisanego operatora, zanim harmonogram umieści pracę w lokalizacji. Gdy włączone, stanowiska robocze bez obsady nie otrzymują pracy, a operacja bez pokrycia obsługą personelu wyświetla się jako nieplanowalna. Stanowiska robocze bez oświetlenia (24×7) są zwolnione."
 
@@ -28439,6 +28457,9 @@ msgstr "Braki / Koszt jakości"
 msgid "scrap +{scrap}"
 msgstr "braki +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "Zatwierdzenia braków"
+
 msgid "Scrap Percent"
 msgstr "Procent braków"
 
@@ -28474,6 +28495,9 @@ msgstr "Złomuj sztukę"
 
 msgid "Scrap Unit"
 msgstr "Braki jednostki"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Złom, którego szacowana wartość materiału jest równa lub wyższa od tej wartości i niższa od minimum następnej aktywnej reguły, wymaga PIN-u zatwierdzającego na tablecie. 0 oznacza każdy złom; nie pozwala to zatwierdzającym tej reguły zatwierdzać wyższych poziomów."
 
 msgid "Scrapped"
 msgstr "Złomowany"
@@ -29573,8 +29597,8 @@ msgstr "Udostępnij Ofertę"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Udostępnij ten PIN użytkownikowi {name}, aby mógł zalogować się na terminalach MES."
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "Udostępnij ten PIN operatorowi, aby mógł zalogować się na terminalach MES."
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "Udostępnij ten PIN tej osobie. Wpisuje go w MES, aby się zalogować lub zatwierdzić braki."
 
 msgid "Shared"
 msgstr "Udostępnione"

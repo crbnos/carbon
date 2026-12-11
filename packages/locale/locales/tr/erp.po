@@ -1585,6 +1585,9 @@ msgstr "+{more} daha"
 msgid "+{quantity} on order"
 msgstr "+{quantity} sipariş edildi"
 
+msgid "<0/> and above"
+msgstr "<0/> ve üzeri"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Bu ürün için bir tedarikçi parçası ekleyin</0> tercih edilen tedarikçi ayarlamak için."
 
@@ -4683,8 +4686,8 @@ msgstr "Yaklaşan {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB sınırı."
 msgid "Approval Date"
 msgstr "Onay Tarihi"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "Onay, bu tutar veya daha yüksek bir tutarda ve sonraki kuralın minimumuna kadar gereklidir"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "Bu tutar ve üzerinde, bir sonraki etkin kuralın en düşük tutarının altında onay gerekir"
 
 msgid "Approval Rejected"
 msgstr "Onay Reddedildi"
@@ -4737,6 +4740,9 @@ msgstr "Onaylandı"
 
 msgid "Approved <0/> by <1/>"
 msgstr "Onaylandı <0/> tarafından <1/>"
+
+msgid "Approved At"
+msgstr "Onaylanma Tarihi"
 
 msgid "Approved By"
 msgstr "Onaylayan"
@@ -13345,6 +13351,9 @@ msgstr "Toplu parti içindeki her iş emrine uygulanan tahmini fire miktarı."
 msgid "Estimated time"
 msgstr "Tahmini zaman"
 
+msgid "Estimated Value"
+msgstr "Tahmini Değer"
+
 msgid "Estimated versus actual time by job"
 msgstr "İş emrine göre tahmini ve gerçek süre"
 
@@ -15009,8 +15018,8 @@ msgstr "Büyük defter ve dönem sonu kapanışı"
 msgid "Generate"
 msgstr "Oluştur"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Yeni bir 4 haneli PIN oluştur. Operatörün mevcut PIN'i hemen çalışmayı durdurur."
+msgid "Generate a new 4-digit PIN. Their current PIN stops working immediately."
+msgstr "Yeni bir 4 haneli PIN oluştur. Mevcut PIN'i hemen çalışmayı durdurur."
 
 msgid "Generate and send customer invoices"
 msgstr "Müşteri faturalarını oluştur ve gönder"
@@ -19305,6 +19314,9 @@ msgstr "Minimum Siparişi:"
 msgid "Minimum Reserve Quantity"
 msgstr "Minimum Rezerv Miktarı"
 
+msgid "Minimum Scrap Value"
+msgstr "Minimum Fire Değeri"
+
 msgid "Minute"
 msgstr "Dakika"
 
@@ -21734,6 +21746,9 @@ msgstr "Yapılandırılmadı"
 msgid "Not Configured"
 msgstr "Yapılandırılmadı"
 
+msgid "Not confirmed"
+msgstr "Teyit edilmedi"
+
 msgid "Not delivered"
 msgstr "Teslim Edilmedi"
 
@@ -22051,6 +22066,9 @@ msgstr "başında {0}s"
 
 msgid "of {budgetText}"
 msgstr "{budgetText} içinde"
+
+msgid "of any value"
+msgstr "herhangi bir değerde"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Finanse edilen maliyetin %75'inden %85'ine kadarı"
@@ -23065,9 +23083,6 @@ msgstr "Fason işlem"
 
 msgid "Outstanding"
 msgstr "Ödenmemiş"
-
-msgid "over <0/>"
-msgstr "<0/> üzeri"
 
 msgid "Over estimate first"
 msgstr "Önce Tahminini Aşma"
@@ -26983,6 +26998,9 @@ msgstr "Satın alma siparişlerini onaylamak için İmza Gerekli"
 msgid "Require a Supplier Contact and Location"
 msgstr "Tedarikçi İlgili Kişisi ve Lokasyonu İste"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Tahmini malzeme değerine eşit veya üzerindeki hurda kaydedilmeden önce atölyede bir onaylayıcının PIN'ini iste"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Çizelgeleme sistemi bir lokasyon'da iş yerleştirmeden önce atanmış bir operatör gerekli kılın. Etkinleştirildiğinde, personel olmayan iş merkezleri iş almaz ve uygun personel olmayan bir operasyon zamanlanmaz olarak görünür. Tam otomasyonlu (24×7) iş merkezleri muaftır."
 
@@ -28439,6 +28457,9 @@ msgstr "Fire / Kalite Maliyeti"
 msgid "scrap +{scrap}"
 msgstr "fire +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "Fire Onayları"
+
 msgid "Scrap Percent"
 msgstr "Fire Oranı"
 
@@ -28474,6 +28495,9 @@ msgstr "Adeti fire edin"
 
 msgid "Scrap Unit"
 msgstr "Fire Adet"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Tahmini malzeme değeri bu değere eşit veya üzerinde ve bir sonraki etkin kuralın en düşük değerinin altında olan hurda, tablette bir onaylayıcının PIN'ini gerektirir. 0 her hurda anlamına gelir; bu kuralın onaylayıcılarının daha yüksek kademeleri onaylamasına izin vermez."
 
 msgid "Scrapped"
 msgstr "Çıkartıldı"
@@ -29573,8 +29597,8 @@ msgstr "Teklifi Paylaş"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Bu PIN'i {name} ile paylaş, böylece MES terminal'lerine PIN ile giriş yapabilir."
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "Bu PIN'i operatörle paylaş, böylece MES terminal'lerine PIN ile giriş yapabilir."
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "Bu PIN'i kişiyle paylaş. MES'te PIN ile giriş yapmak veya fireyi onaylamak için girer."
 
 msgid "Shared"
 msgstr "Paylaşılan"
