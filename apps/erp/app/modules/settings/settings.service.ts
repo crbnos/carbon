@@ -434,9 +434,13 @@ export async function getApiKeys(
   companyId: string,
   args?: GenericQueryFilters & { search: string | null }
 ) {
+  // Every column but `keyHash`: the hash never leaves the server.
   let query = client
     .from("apiKey")
-    .select("*, permission(module, page, level)", { count: listCount(args) })
+    .select(
+      "id, companyId, name, keyPreview, scopes, rateLimit, rateLimitWindow, expiresAt, lastUsedAt, createdAt, createdBy, updatedBy, permission(module, page, level)",
+      { count: listCount(args) }
+    )
     .eq("companyId", companyId);
 
   if (args?.search) {
