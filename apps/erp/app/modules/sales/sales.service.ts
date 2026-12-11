@@ -223,7 +223,7 @@ import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
 import {
-  copyRentalAgreementInvoiceEdit,
+  copyDocumentEdit,
   getCompany,
   getCompanySettings
 } from "~/modules/settings/settings.service";
@@ -372,6 +372,7 @@ import {
   priceListOverrideScopes,
   priceOverrideScopeError,
   QUOTE_BASE_PRICE_SOURCES,
+  rentalInvoiceValueEdits,
   resolvePreservedQuoteLinePriceFields,
   saveIsCurrent,
   toMatchedRule,
@@ -18448,12 +18449,12 @@ async function insertRentalInvoice(
     .execute();
 
   // In the drafting transaction, before any post, PDF or email reads it.
-  await copyRentalAgreementInvoiceEdit(trx, {
+  await copyDocumentEdit(trx, {
     companyId,
-    rentalAgreementId: agreement.id,
-    invoiceId: invoice.id,
+    from: { documentType: "rentalAgreementInvoice", documentId: agreement.id },
+    to: { documentType: "salesInvoice", documentId: invoice.id },
     userId,
-    lines: insertedLines
+    valueEdits: (edits) => rentalInvoiceValueEdits(edits, insertedLines)
   });
 
   return invoice.id;
