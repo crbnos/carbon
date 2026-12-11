@@ -10,6 +10,7 @@ import { SpendProviderID } from "../accounting/core/models";
 import { ensureProviderSubscriptions } from "../accounting/core/subscriptions";
 import { resolveCapabilities } from "../sync/capabilities";
 import { applyPartyContactRequirements } from "../sync/party-contact";
+import type { IntegrationHealthcheckResult } from "../types";
 import {
   extractConnections,
   isCarbonConnection,
@@ -18,7 +19,11 @@ import {
   resolveConnectedProviderName
 } from "./lib/connection-status";
 import { extractEntityIds, planRampConvergence } from "./lib/convergence";
-import { rampOwnsCodingSurface, resolveRampModeProfile } from "./lib/modes";
+import {
+  rampOwnsCodingSurface,
+  resolveRampMode,
+  resolveRampModeProfile
+} from "./lib/modes";
 import {
   clearRampConnectionMetadata,
   ensureRampConnection,
@@ -29,6 +34,7 @@ import {
   pushProjects
 } from "./lib/service";
 import { patchRampAccountingConnectionProvider } from "./lib/state";
+import { missingRampScopes } from "./scopes";
 
 const logger = getLogger("ee", "ramp");
 
@@ -333,7 +339,7 @@ export async function rampOnUninstall(companyId: string): Promise<void> {
 export async function rampHealthcheck(
   companyId: string,
   _metadata: Record<string, unknown>
-): Promise<boolean> {
+): Promise<boolean | IntegrationHealthcheckResult> {
   // Build the client via getRampIntegration so it carries the OAuth app creds
   // and token-refresh. The health framework's passed metadata builds a client
   // with no `oauthApp`, which cannot refresh an expired oauth2 access token and
@@ -343,6 +349,19 @@ export async function rampHealthcheck(
     companyId
   );
   if (!integration) return false;
+
+  // A scope the mode needs and the grant lacks fails one family on every run
+  // (403 DEVELOPER_7100) while the connection itself still answers.
+  const missing = missingRampScopes(
+    resolveRampMode(integration.metadata),
+    integration.metadata.grantedScopes
+  );
+  if (missing.length > 0) {
+    return {
+      healthy: false,
+      reason: `Reconnect Ramp to grant: ${missing.join(", ")}`
+    };
+  }
 
   // A connected Ramp with no card liability account is not functional:
   // convergeRamp returns early (no chart-of-accounts push, no sync) and the

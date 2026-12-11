@@ -16100,6 +16100,9 @@ msgstr "Em andamento"
 msgid "In Progress"
 msgstr "Em Andamento"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "No Ramp, abra a fatura e copie o link da barra de endereço do navegador."
+
 msgid "In Review"
 msgstr "Em Revisão"
 
@@ -18149,6 +18152,9 @@ msgstr "vínculo fora da empresa"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Vincule este cliente Carbon a um deles ou crie um cliente Stripe separado."
 
+msgid "Link to Ramp bill"
+msgstr "Vincular à fatura do Ramp"
+
 msgid "Link to sales order line"
 msgstr "Vincular à linha do pedido de venda"
 
@@ -18180,6 +18186,9 @@ msgstr "Registro Vinculado"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Vinculado a uma seção compartilhada. Edite-a na biblioteca para atualizá-la em todos os lugares."
+
+msgid "Linked to Ramp bill"
+msgstr "Vinculado à fatura do Ramp"
 
 msgid "Links"
 msgstr "Links"
@@ -25619,6 +25628,9 @@ msgstr "Ramp permite apenas um. Desconecte o outro sistema no Ramp ou conecte o 
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "O Ramp autorizou a conexão, mas não foi possível salvá-la. Tente conectar novamente."
+
+msgid "Ramp bill link or ID"
+msgstr "Link ou ID da fatura do Ramp"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "O Ramp foi conectado, mas a configuração não foi concluída"
@@ -33207,6 +33219,9 @@ msgstr "A cotação será copiada com um sufixo de revisão"
 msgid "The Ramp connection expired"
 msgstr "A conexão com o Ramp está vencida"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "O link ainda não foi aceito pela sincronização com o Ramp. Desvincule-o se ele indicar a fatura errada e, em seguida, vincule a correta."
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "A taxa se aplica deste período até o final do ano"
 
@@ -33901,6 +33916,9 @@ msgstr "Este convite para se juntar a {0} está vencido. Você pode solicitar um
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Esta fatura não possui uma data de vencimento utilizável — escolha uma para Stripe."
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "Esta fatura será contabilizada hoje, e não na data da fatura:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Esta fatura usa uma taxa de câmbio de 1 para {currencyCode}, mas a taxa de hoje é {currentRate}"
@@ -35365,6 +35383,9 @@ msgstr "Registros ilimitados"
 msgid "Unlink"
 msgstr "Desvinculação"
 
+msgid "Unlink from Ramp bill"
+msgstr "Desvincular da fatura do Ramp"
+
 msgid "Unlink job from sales order?"
 msgstr "Desvincular ordem de produção do pedido de venda?"
 
@@ -35373,6 +35394,9 @@ msgstr "Desvincular a devolução do pedido de compra?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "Desvincular a RMA do pedido de venda?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Desvinculado da fatura do Ramp"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35799,6 +35823,9 @@ msgstr "Usar o custo calculado para {0}"
 
 msgid "Use the record's value"
 msgstr "Usar o valor do registro"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "Use isto quando a fatura foi lançada no Carbon e a mesma fatura está no Ramp. Na próxima sincronização, o Carbon confere a fatura do Ramp com esta fatura e a marca como sincronizada no Ramp, sem contabilizar nada. O pagamento feito pelo Ramp então paga esta fatura."
 
 msgid "Used by"
 msgstr "Usado por"

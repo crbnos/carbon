@@ -286,7 +286,7 @@ The setup wizard is `x+/accounting+/activation.tsx` with one route per step (`ac
 The company has no cutover date. Manual journals, reversals, depreciation runs and disposals, revenue recognition and lease runs, intercompany matching and eliminations, and period lock and close all wait for the setup.
 
 ### "The posting date cannot be after today." / "Accounting is enabled. A document posts on today's date."
-After accounting setup, only an eligible [sales order invoice](/docs/reference/invoices#posting) can post on a past date. Omit `postingDate` to post today.
+After accounting setup, only an eligible [sales order invoice or purchase invoice](/docs/reference/invoices#posting) can post on a past date. Omit `postingDate` to post today.
 
 ### "Posting on a past date needs Edit on Journal Entries."
 The caller needs Edit on Journal Entries in addition to permission to post the invoice or memo.

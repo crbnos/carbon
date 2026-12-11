@@ -16100,6 +16100,9 @@ msgstr "진행 중"
 msgid "In Progress"
 msgstr "진행 중"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "Ramp에서 청구서를 열고 브라우저 주소창의 링크를 복사하세요."
+
 msgid "In Review"
 msgstr "검토 중"
 
@@ -18149,6 +18152,9 @@ msgstr "회사 외부 링크"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "이 Carbon 고객을 그 중 하나에 연결하거나 별도의 Stripe 고객을 생성합니다."
 
+msgid "Link to Ramp bill"
+msgstr "Ramp 청구서 연결"
+
 msgid "Link to sales order line"
 msgstr "수주 라인으로 링크"
 
@@ -18180,6 +18186,9 @@ msgstr "연결된 레코드"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "공유 섹션에 연결되어 있습니다. 라이브러리에서 편집하면 모든 곳에 업데이트됩니다."
+
+msgid "Linked to Ramp bill"
+msgstr "Ramp 청구서에 연결됨"
 
 msgid "Links"
 msgstr "링크"
@@ -25619,6 +25628,9 @@ msgstr "Ramp은 하나만 허용합니다. Ramp에서 다른 시스템을 연결
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp에서 연결을 승인했지만 저장하지 못했습니다. 다시 연결해 보세요."
+
+msgid "Ramp bill link or ID"
+msgstr "Ramp 청구서 링크 또는 ID"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp가 연결되었지만 설정이 완료되지 않았습니다"
@@ -33207,6 +33219,9 @@ msgstr "견적이 리비전 접미사와 함께 복사됩니다"
 msgid "The Ramp connection expired"
 msgstr "Ramp 연결 만료됨"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "Ramp 동기화가 아직 이 링크를 수락하지 않았습니다. 잘못된 청구서를 가리키면 연결을 해제한 뒤 올바른 청구서를 연결하세요."
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "요금은 이 기간부터 연말까지 적용됩니다."
 
@@ -33901,6 +33916,9 @@ msgstr "이 {0}에 가입하라는 초대가 만료되었습니다. 새 초대�
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "이 송장에는 사용 가능한 마감일이 없습니다 — Stripe를 위해 하나를 선택하세요."
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "이 송장은 송장 날짜가 아닌 오늘 날짜로 전기됩니다:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "이 송장은 {currencyCode}에 대해 환율 1을 사용하고 있지만, 오늘 환율은 {currentRate}입니다"
@@ -35365,6 +35383,9 @@ msgstr "무제한 레코드"
 msgid "Unlink"
 msgstr "연결 해제"
 
+msgid "Unlink from Ramp bill"
+msgstr "Ramp 청구서 연결 해제"
+
 msgid "Unlink job from sales order?"
 msgstr "작업 지시를 수주에서 분리하시겠습니까?"
 
@@ -35373,6 +35394,9 @@ msgstr "발주서에서 반품 연결을 해제하시겠습니까?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "수주에서 RMA 연결을 해제하시겠습니까?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Ramp 청구서 연결이 해제됨"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35799,6 +35823,9 @@ msgstr "{0}에 계산된 원가 사용"
 
 msgid "Use the record's value"
 msgstr "레코드 값 사용"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "송장을 Carbon에 입력했고 같은 청구서가 Ramp에도 있을 때 사용하세요. 다음 동기화 때 Carbon은 해당 청구서를 이 송장과 대조하고, 아무것도 전기하지 않은 채 Ramp에서 동기화됨으로 표시합니다. 이후 Ramp에서 하는 지불이 이 송장을 결제합니다."
 
 msgid "Used by"
 msgstr "사용처"

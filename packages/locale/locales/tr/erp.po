@@ -16100,6 +16100,9 @@ msgstr "Devam ediyor"
 msgid "In Progress"
 msgstr "Devam Ediyor"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "Ramp'te faturayı açın ve tarayıcınızın adres çubuğundaki bağlantıyı kopyalayın."
+
 msgid "In Review"
 msgstr "İncelemede"
 
@@ -18149,6 +18152,9 @@ msgstr "şirket dışı bağlantı"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Bu Carbon müşterisini bunlardan birine bağlayın veya ayrı bir Stripe müşterisi oluşturun."
 
+msgid "Link to Ramp bill"
+msgstr "Ramp faturasına bağlantı"
+
 msgid "Link to sales order line"
 msgstr "Satış siparişi satırına bağla"
 
@@ -18180,6 +18186,9 @@ msgstr "Bağlantılı Kayıt"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Ortak bir bölüme bağlı. Her yerde güncellemek için kitaplıkta düzenleyin."
+
+msgid "Linked to Ramp bill"
+msgstr "Ramp faturasına bağlandı"
 
 msgid "Links"
 msgstr "Bağlantılar"
@@ -25619,6 +25628,9 @@ msgstr "Ramp yalnızca birine izin verir. Diğer sistemi Ramp'ta bağlantısın�
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp bağlantıyı yetkilendirdi ancak kaydetme başarısız oldu. Yeniden bağlanmayı deneyin."
+
+msgid "Ramp bill link or ID"
+msgstr "Ramp fatura bağlantısı veya ID"
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp bağlandı ancak kurulum tamamlanmadı"
@@ -33207,6 +33219,9 @@ msgstr "Teklif revizyon ekiyle kopyalanacaktır"
 msgid "The Ramp connection expired"
 msgstr "Ramp bağlantısının süresi doldu"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "Ramp senkronizasyonu bu bağlantıyı henüz kabul etmedi. Yanlış faturayı gösteriyorsa bağlantıyı kaldırın, ardından doğru faturayı bağlayın."
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "Oran bu dönemden yıl sonuna kadar geçerlidir"
 
@@ -33901,6 +33916,9 @@ msgstr "{0} grubuna katılma davetinizin süresi doldu. Yeni bir davet talebinde
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Bu faturanın kullanılabilir bir son tarihi yok — Stripe için birini seçin."
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "Bu fatura, fatura tarihinde değil bugün muhasebeleştirilir:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Bu fatura {currencyCode} için 1 kur kullanıyor, ancak bugünkü kur ise {currentRate}"
@@ -35365,6 +35383,9 @@ msgstr "Sınırsız kayıt"
 msgid "Unlink"
 msgstr "Bağlantısını Kes"
 
+msgid "Unlink from Ramp bill"
+msgstr "Ramp faturasıyla bağlantıyı kaldır"
+
 msgid "Unlink job from sales order?"
 msgstr "İş emrini satış siparişinden ayır?"
 
@@ -35373,6 +35394,9 @@ msgstr "İade satın alma siparişinden ayrılsın mı?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "RMA satış siparişinden ayrılsın mı?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Ramp faturasıyla bağlantı kaldırıldı"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35799,6 +35823,9 @@ msgstr "{0} için hesaplanan maliyeti kullan"
 
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "Fatura Carbon'da girilmişse ve aynı fatura Ramp'te de bulunuyorsa bunu kullanın. Bir sonraki senkronizasyonda Carbon, Ramp'teki faturayı bu faturayla karşılaştırır ve hiçbir şeyi muhasebeleştirmeden Ramp'te senkronize olarak işaretler. Bundan sonra Ramp'teki ödeme bu faturayı öder."
 
 msgid "Used by"
 msgstr "Tarafından kullanılan"

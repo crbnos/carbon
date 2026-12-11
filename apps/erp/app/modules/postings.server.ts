@@ -102,7 +102,9 @@ export const postings: Postings = {
       invoicing.postPurchaseInvoice,
       {
         as: postingPermissions["post-purchase-invoice"],
-        schema: invoicing.postPurchaseInvoiceInput
+        schema: invoicing.postPurchaseInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-receipt": (handles, input) =>
