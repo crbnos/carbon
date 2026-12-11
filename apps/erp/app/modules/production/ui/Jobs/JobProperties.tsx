@@ -310,6 +310,7 @@ const JobProperties = () => {
               name="itemId"
               inline
               isReadOnly
+              includeInactive
               type={subAssembly.itemType as MethodItemType}
             />
           ) : (
