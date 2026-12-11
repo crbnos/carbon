@@ -26,10 +26,10 @@ const EmployeeAvatar = ({
 
   if (employeeId === "system") {
     return (
-      <HStack className="truncate no-underline hover:no-underline">
+      <HStack className="min-w-0 no-underline hover:no-underline">
         <Avatar size={size ?? "xs"} path={undefined} />
         {withName && (
-          <span>
+          <span className="min-w-0 truncate">
             <Trans>System</Trans>
           </span>
         )}
@@ -44,14 +44,14 @@ const EmployeeAvatar = ({
   }
 
   return (
-    <HStack className="truncate no-underline hover:no-underline">
+    <HStack className="min-w-0 no-underline hover:no-underline">
       <Avatar
         size={size ?? "xs"}
         path={person.avatarUrl ?? undefined}
         name={person?.name ?? ""}
         decorative={withName}
       />
-      {withName && <span>{person.name}</span>}
+      {withName && <span className="min-w-0 truncate">{person.name}</span>}
     </HStack>
   );
 };

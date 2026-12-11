@@ -503,7 +503,12 @@ function TaxCodeMappingRowForm({
         {staleNote("purchase")}
       </div>
       <div className="w-[60px] shrink-0">
-        <Submit size="sm" variant="secondary" isDisabled={!canUpdate}>
+        <Submit
+          size="sm"
+          variant="secondary"
+          isDisabled={!canUpdate}
+          hideShortcutKey
+        >
           <Trans>Save</Trans>
         </Submit>
       </div>

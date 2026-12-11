@@ -76,11 +76,11 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         header: t`Name`,
         cell: ({ row }) => (
           <Hyperlink to={path.to.issue(row.original.id!)}>
-            <div className="flex flex-col gap-0">
-              <span className="text-sm font-medium">
+            <div className="flex min-w-0 flex-col gap-0">
+              <span className="truncate text-sm font-medium">
                 {row.original.nonConformanceId}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {row.original.name}
               </span>
             </div>

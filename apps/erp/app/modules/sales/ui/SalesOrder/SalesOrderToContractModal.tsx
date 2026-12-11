@@ -319,7 +319,10 @@ const SalesOrderToContractBody = ({
                           isChecked={!!choice}
                           onCheckedChange={() => toggle(lineId)}
                         />
-                        <VStack spacing={0} className="min-w-0 items-start">
+                        <VStack
+                          spacing={0}
+                          className="min-w-0 items-start [&>*]:max-w-full"
+                        >
                           <span className="text-sm font-medium truncate">
                             {line.itemReadableId}
                           </span>

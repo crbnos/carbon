@@ -61,17 +61,24 @@ export function RelatedDocument({
       <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&>svg]:size-4">
         {icon}
       </span>
-      <span className="flex flex-1 min-w-0 flex-col">
-        <span className="w-full truncate whitespace-nowrap text-sm font-medium">
-          {title}
+      {/* The status wraps under the title when both don't fit, so the id shows whole. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 grow flex-col">
+          <span className="w-full truncate whitespace-nowrap text-sm font-medium">
+            {title}
+          </span>
+          {description && (
+            <span className="w-full truncate text-xs text-muted-foreground">
+              {description}
+            </span>
+          )}
         </span>
-        {description && (
-          <span className="w-full truncate text-xs text-muted-foreground">
-            {description}
+        {status && (
+          <span className="min-w-0 max-w-full truncate [&>*]:max-w-full">
+            {status}
           </span>
         )}
       </span>
-      {status && <span className="shrink-0">{status}</span>}
       <TrailingIcon className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity" />
     </>
   );

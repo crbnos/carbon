@@ -110,7 +110,7 @@ const JournalEntriesTable = memo(
               </div>
 
               <div className="flex flex-col max-w-[300px] truncate">
-                <div className="text-sm line-clamp-1">
+                <div className="text-sm truncate">
                   {row.original.description || "—"}
                 </div>
                 <div className="text-xs text-muted-foreground">

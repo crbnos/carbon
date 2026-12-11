@@ -85,11 +85,11 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         header: t`ID`,
         cell: ({ row }) => (
           <Hyperlink to={path.to.gauge(row.original.id!)}>
-            <div className="flex flex-col gap-0">
-              <span className="text-sm font-medium">
+            <div className="flex min-w-0 flex-col gap-0">
+              <span className="truncate text-sm font-medium">
                 {row.original.gaugeId}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {row.original.description}
               </span>
             </div>

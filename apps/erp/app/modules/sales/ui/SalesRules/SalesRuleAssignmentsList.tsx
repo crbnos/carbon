@@ -20,7 +20,6 @@ import {
   Combobox,
   HStack,
   IconButton,
-  Status,
   Table,
   Tbody,
   Td,
@@ -28,10 +27,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import {
-  SALES_RULE_SURFACES,
-  type SalesRuleSurface
-} from "@carbon/utils/rules";
+import type { SalesRuleSurface } from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuLibrary, LuPlus, LuShieldCheck, LuTrash } from "react-icons/lu";
@@ -48,12 +44,6 @@ import {
 import { usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { path } from "~/utils/path";
-
-const SALES_RULE_SURFACE_LABELS: Record<SalesRuleSurface, string> = {
-  quoteLine: "Quote line",
-  salesOrderLine: "Sales order line",
-  salesInvoiceLine: "Sales invoice line"
-};
 
 type AssignedSalesRule = {
   ruleId: string;
@@ -247,20 +237,11 @@ export default function SalesRuleAssignmentsList({
     <Table>
       <Thead>
         <Tr>
-          <Th>
+          <Th className="w-full">
             <Trans>Name</Trans>
           </Th>
           <Th>
             <Trans>Severity</Trans>
-          </Th>
-          <Th>
-            <Trans>Surfaces</Trans>
-          </Th>
-          <Th>
-            <Trans>Status</Trans>
-          </Th>
-          <Th>
-            <Trans>Message</Trans>
           </Th>
           <Th />
         </Tr>
@@ -268,18 +249,17 @@ export default function SalesRuleAssignmentsList({
       <Tbody>
         {assignments.map((a) => {
           const isBroadcast = a.inheritedFromId === "__all__";
-          const surfaces =
-            a.salesRule.surfaces && a.salesRule.surfaces.length > 0
-              ? a.salesRule.surfaces
-              : [...SALES_RULE_SURFACES];
           return (
             <Tr key={a.ruleId}>
-              <Td className="whitespace-nowrap">
+              <Td className="w-full max-w-0">
                 <HStack className="gap-2 items-center flex-wrap">
-                  <Hyperlink to={path.to.salesRule(a.ruleId)}>
-                    <HStack className="gap-2 items-center">
+                  <Hyperlink
+                    to={path.to.salesRule(a.ruleId)}
+                    className="min-w-0"
+                  >
+                    <HStack className="min-w-0 gap-2 items-center">
                       <LuShieldCheck className="text-muted-foreground shrink-0" />
-                      <span>{a.salesRule.name}</span>
+                      <span className="truncate">{a.salesRule.name}</span>
                     </HStack>
                   </Hyperlink>
                   {isBroadcast && (
@@ -302,31 +282,6 @@ export default function SalesRuleAssignmentsList({
                     <Trans>Warning</Trans>
                   </Badge>
                 )}
-              </Td>
-              <Td>
-                <div className="flex items-center gap-1">
-                  {surfaces.map((s) => (
-                    <Badge key={s} variant="secondary">
-                      {SALES_RULE_SURFACE_LABELS[s]}
-                    </Badge>
-                  ))}
-                </div>
-              </Td>
-              <Td>
-                {a.salesRule.active ? (
-                  <Status color="green">
-                    <Trans>Active</Trans>
-                  </Status>
-                ) : (
-                  <Status color="gray">
-                    <Trans>Inactive</Trans>
-                  </Status>
-                )}
-              </Td>
-              <Td className="w-full max-w-0">
-                <p className="text-muted-foreground truncate max-w-xl">
-                  {a.salesRule.message}
-                </p>
               </Td>
               <Td className="text-right">
                 <Form

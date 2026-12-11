@@ -130,7 +130,7 @@ export default function ContractLineBilling({
   return (
     <VStack spacing={4} className="w-full p-2">
       <HStack className="w-full justify-between">
-        <VStack spacing={0} className="min-w-0">
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
           <h2 className="truncate text-lg font-semibold">{title}</h2>
           <span className="text-sm text-muted-foreground">
             {billingLabels[line.billingMethod]}

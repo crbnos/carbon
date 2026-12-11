@@ -706,12 +706,13 @@ export default function ServiceJobRoute() {
               {workSites[job.workSite]}
             </WorkRecordChip>
             <WorkRecordChip
+              className="shrink-0"
               icon={<ServicePriorityIcon priority={job.priority} />}
             >
               {job.priority}
             </WorkRecordChip>
             {job.dueDate && (
-              <WorkRecordChip icon={<LuCalendarClock />}>
+              <WorkRecordChip className="shrink-0" icon={<LuCalendarClock />}>
                 <DateTime value={job.dueDate} variant="date" />
               </WorkRecordChip>
             )}

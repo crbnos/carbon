@@ -94,10 +94,10 @@ const RiskRegistersTable = memo((props: RiskRegistersTableProps) => {
         header: t`Title`,
         cell: ({ row }) => (
           <Hyperlink to={row.original.id!} className="font-medium">
-            <div className="flex flex-col gap-1">
-              <span>{row.original.title}</span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="truncate">{row.original.title}</span>
               {row.original.itemId && (
-                <span className="text-muted-foreground text-xs">
+                <span className="truncate text-muted-foreground text-xs">
                   {getItemReadableId(items, row.original.itemId)}
                 </span>
               )}

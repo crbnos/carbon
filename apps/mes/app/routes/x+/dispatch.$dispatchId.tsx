@@ -454,11 +454,14 @@ export default function MaintenanceDetailRoute() {
             <WorkRecordChip icon={<LuInbox />}>
               {dispatch.source}
             </WorkRecordChip>
-            <WorkRecordChip icon={getPriorityIcon(priority)}>
+            <WorkRecordChip
+              className="shrink-0"
+              icon={getPriorityIcon(priority)}
+            >
               {priority}
             </WorkRecordChip>
             {dispatch.plannedStartTime && (
-              <WorkRecordChip icon={<LuCalendarClock />}>
+              <WorkRecordChip className="shrink-0" icon={<LuCalendarClock />}>
                 <DateTime value={dispatch.plannedStartTime} variant="date" />
               </WorkRecordChip>
             )}

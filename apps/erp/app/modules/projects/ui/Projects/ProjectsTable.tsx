@@ -88,7 +88,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         accessorKey: "name",
         header: t`Name`,
         cell: ({ row }) => (
-          <span className="line-clamp-1">{row.original.name}</span>
+          <span className="block truncate">{row.original.name}</span>
         ),
         meta: {
           mobile: "P3",

@@ -258,7 +258,7 @@ function SecuritySettingsForm({
                     <span className="flex items-center justify-center size-9 rounded-lg bg-muted shrink-0">
                       <LuFingerprint className="size-4 text-muted-foreground" />
                     </span>
-                    <VStack spacing={0} className="min-w-0">
+                    <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                       <p className="text-sm font-medium truncate">
                         {pk.credentialName}
                       </p>
@@ -342,7 +342,7 @@ function SecuritySettingsForm({
                   <span className="flex items-center justify-center size-9 rounded-lg bg-muted shrink-0">
                     <LuShieldCheck className="size-4 text-muted-foreground" />
                   </span>
-                  <VStack spacing={0} className="min-w-0">
+                  <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                     <p className="text-sm font-medium truncate">
                       {factor.friendlyName ?? t`Authenticator app`}
                     </p>

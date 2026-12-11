@@ -224,9 +224,10 @@ const Gantt = ({
   // The min is px-derived too, so it stays below the default on wide monitors
   // (a fixed 20% floor would otherwise clamp the 360px default up).
   const panelGroupWidth = useElementWidth(panelGroupRef);
+  // Capped at half: a narrow first measure must not leave the timeline a sliver.
   const treeDefaultSize =
     panelGroupWidth > 0
-      ? Math.min(90, Math.max(10, (TREE_DEFAULT_WIDTH / panelGroupWidth) * 100))
+      ? Math.min(50, Math.max(10, (TREE_DEFAULT_WIDTH / panelGroupWidth) * 100))
       : undefined;
   const treeMinSize =
     panelGroupWidth > 0

@@ -152,7 +152,7 @@ const OutboundTable = memo(
               return <span className="text-muted-foreground">—</span>;
             }
             return (
-              <VStack spacing={0} className="min-w-0">
+              <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                 <HStack spacing={1}>
                   <span className="font-medium truncate">
                     {place || row.original.shipToName}
@@ -224,7 +224,7 @@ const OutboundTable = memo(
           header: t`Part`,
           cell: ({ row }) => (
             <VStack spacing={0} className="min-w-0">
-              <span className="truncate">
+              <span className="truncate max-w-full">
                 {row.original.itemReadableIdWithRevision}
               </span>
               {distinctItemText(

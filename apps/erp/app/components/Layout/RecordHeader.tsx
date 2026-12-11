@@ -323,8 +323,16 @@ export function RecordHeader({
     title
   ) : (
     // The page's one h1: the phone hero takes over while this row is hidden.
-    <Heading as="h1" size="h4" className="flex items-center gap-2">
-      {title}
+    <Heading
+      as="h1"
+      size="h4"
+      className="flex min-w-0 max-w-80 items-center gap-2"
+    >
+      {typeof title === "string" ? (
+        <span className="truncate">{title}</span>
+      ) : (
+        title
+      )}
     </Heading>
   );
 
@@ -370,7 +378,8 @@ export function RecordHeader({
           onToggleProperties ? "pr-2" : "pr-4"
         )}
       >
-        <HStack className="min-w-0">
+        {/* Holds its content width (title capped), so it never runs under the actions. */}
+        <HStack>
           {onToggleExplorer ? (
             <IconButton
               aria-label={t`Toggle Explorer`}
@@ -380,7 +389,9 @@ export function RecordHeader({
             />
           ) : null}
           {isPhone && titleInHero ? null : titleTo ? (
-            <Link to={titleTo}>{heading}</Link>
+            <Link to={titleTo} className="min-w-0">
+              {heading}
+            </Link>
           ) : (
             heading
           )}
@@ -397,10 +408,13 @@ export function RecordHeader({
           ) : null}
           {toolsPlacement === "end" ? copy : null}
         </HStack>
-        <HStack>
-          {aside}
-          {actions}
-          {toolsPlacement === "end" ? menuButton : null}
+        <HStack className="min-w-0">
+          {/* When the row is full the actions scroll; Toggle Properties stays put. */}
+          <HStack className="-m-1 min-w-0 overflow-x-auto scrollbar-hide p-1 empty:hidden">
+            {aside}
+            {actions}
+            {toolsPlacement === "end" ? menuButton : null}
+          </HStack>
           {onToggleProperties ? (
             <IconButton
               aria-label={t`Toggle Properties`}

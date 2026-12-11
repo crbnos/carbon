@@ -897,7 +897,7 @@ const InventoryCountLines = ({
         primaryAction={primaryAction}
         headerActions={
           scanField || quickFilters ? (
-            <HStack spacing={2}>
+            <HStack spacing={2} className="flex-wrap gap-y-2">
               {scanField}
               {quickFilters}
             </HStack>

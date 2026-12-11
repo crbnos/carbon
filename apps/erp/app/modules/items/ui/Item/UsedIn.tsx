@@ -389,7 +389,7 @@ export function RevisionsItem({
                   <Hyperlink
                     to={getUseInLink(child, node.key, "")}
                     className={cn(
-                      "pr-6 flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap",
+                      "pr-6 flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap [&>span:first-child]:flex [&>span:first-child]:items-center [&>span:first-child]:gap-1",
                       isActive && "bg-accent"
                     )}
                   >
@@ -529,8 +529,8 @@ export function UsedInItem({
               className={cn("size-4", isExpanded && "rotate-90")}
             />
           </div>
-          <div className="flex flex-grow items-center justify-between gap-2">
-            <span>{node.name}</span>
+          <div className="flex min-w-0 flex-grow items-center justify-between gap-2">
+            <span className="truncate">{node.name}</span>
             {filteredChildren.length > 0 && (
               <Count count={filteredChildren.length} />
             )}
@@ -555,9 +555,10 @@ export function UsedInItem({
                 <RowLink
                   key={index}
                   to={getUseInLink(child, node.key, itemReadableIdWithRevision)}
-                  // Hyperlink wraps its children in a span; min-w-0 lets that span
-                  // shrink so the id truncates instead of pushing "Open" out of view.
-                  className="flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap [&>span]:min-w-0"
+                  // Hyperlink wraps its children in a span: keep it a shrinking flex row
+                  // so the id truncates, and float the hover "Open" pill over the row's
+                  // end instead of letting it take the id's width.
+                  className="relative flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap [&>span]:min-w-0 [&>span:first-child]:flex [&>span:first-child]:items-center [&>span:first-child]:gap-1 [&>[aria-hidden=true]]:absolute [&>[aria-hidden=true]]:right-1"
                 >
                   <LevelLine isSelected={false} className="mr-2 shrink-0" />
                   {child.methodType === "Shipment" ? (
