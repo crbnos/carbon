@@ -35,6 +35,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 - Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
 - Picking lists: `generatePickingList` (`inventory.server.ts`).
 - Delivering a material request from a bin, closing, dismissing or cancelling it: `resolveMaterialRequest`, `dismissMaterialRequest`, `cancelMaterialRequest` (`inventory.server.ts`). The delivery is the `resolveMaterialRequest` posting in `issueMaterial` (`inventory.service.ts`). A serial or batch part is delivered as scanned lots (`trackedEntities`), consumed into the request's unit by `deliverMaterialRequestLots`.
+- Reading material requests back (what the line asks for, and which parts the BOM lacks): `getMaterialRequests` lists the `materialRequests` view; `getMaterialRequestSummary` counts by the part being built and the item asked for, in `get_material_request_summary`. A request with an item and no `jobMaterialId` is off the BOM. Tests: `tests/integration/inventory/material-request-reads.test.ts`.
 
 ## Domain terms
 

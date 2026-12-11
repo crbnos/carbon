@@ -25,8 +25,9 @@ export const listSelectCoversColumns = defineCheck({
   reads: {
     sources: (root) => {
       const ui = "apps/erp/app/modules";
-      // Each `*_LIST_COLUMNS` constant and the table that renders its rows.
-      const LIST_TABLES: Record<string, string> = {
+      // Each `*_LIST_COLUMNS` constant and the table that renders its rows;
+      // null for a list published to the API only, with no table to export.
+      const LIST_TABLES: Record<string, string | null> = {
         PARTS_LIST_COLUMNS: `${ui}/items/ui/Parts/PartsTable.tsx`,
         MATERIALS_LIST_COLUMNS: `${ui}/items/ui/Materials/MaterialsTable.tsx`,
         TOOLS_LIST_COLUMNS: `${ui}/items/ui/Tools/ToolsTable.tsx`,
@@ -39,7 +40,8 @@ export const listSelectCoversColumns = defineCheck({
         SALES_INVOICES_LIST_COLUMNS: `${ui}/invoicing/ui/SalesInvoice/SalesInvoicesTable.tsx`,
         CUSTOMERS_LIST_COLUMNS: `${ui}/sales/ui/Customers/CustomersTable.tsx`,
         SUPPLIERS_LIST_COLUMNS: `${ui}/purchasing/ui/Supplier/SuppliersTable.tsx`,
-        CONTRACTS_LIST_COLUMNS: `${ui}/sales/ui/Contracts/ContractsTable.tsx`
+        CONTRACTS_LIST_COLUMNS: `${ui}/sales/ui/Contracts/ContractsTable.tsx`,
+        MATERIAL_REQUESTS_LIST_COLUMNS: null
       };
       return {
         listTables: LIST_TABLES,
@@ -49,7 +51,12 @@ export const listSelectCoversColumns = defineCheck({
             ({ name }) => `${ui}/${name}/${name}.service.ts`
           )
         ),
-        tables: readIfPresent(root, Object.values(LIST_TABLES))
+        tables: readIfPresent(
+          root,
+          Object.values(LIST_TABLES).filter(
+            (table): table is string => table !== null
+          )
+        )
       };
     }
   },
@@ -110,6 +117,8 @@ export const listSelectCoversColumns = defineCheck({
           // (`location.name`), not flat accessors.
           if (constant === "FIXED_ASSETS_LIST_COLUMNS") continue;
           const tablePath = listTables[constant];
+          // An API-only list has no accessorKeys: its cursor is all there is.
+          if (tablePath === null) continue;
           const table = tablePath ? tableByFile.get(tablePath) : undefined;
           if (!table) {
             out.push({

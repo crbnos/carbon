@@ -6788,6 +6788,9 @@ msgstr "Невозможно отключить единственный акт�
 msgid "Can't download this file"
 msgstr "Невозможно скачать этот файл"
 
+msgid "Can't post on this date"
+msgstr "Нельзя провести этой датой"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Невозможно загрузить файл с именем {0}"
@@ -33973,9 +33976,6 @@ msgstr "Этот PIN больше не будет показан."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Этот PIN больше не будет показан. Если он потеряется, сбросьте его из списка операторов."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Этот PIN больше не будет показан. Он вам понадобится для выхода из режима консоли на терминалах MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Предпросмотр приостановлен, потому что текст меняет числовое значение."

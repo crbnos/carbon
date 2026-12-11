@@ -6788,6 +6788,9 @@ msgstr "Die einzige aktive Pause kann nicht deaktiviert werden. Fügen Sie statt
 msgid "Can't download this file"
 msgstr "Diese Datei kann nicht heruntergeladen werden"
 
+msgid "Can't post on this date"
+msgstr "An diesem Datum kann nicht gebucht werden"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Datei mit dem Namen {0} kann nicht hochgeladen werden"
@@ -33973,9 +33976,6 @@ msgstr "Diese PIN wird nicht mehr angezeigt."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Diese PIN wird nicht mehr angezeigt. Wenn Sie sie vergessen haben, setzen Sie sie in der Operatorliste zurück."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Diese PIN wird nicht mehr angezeigt. Sie benötigen sie, um den Konsolenmodus auf MES-Terminals zu beenden."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Diese Vorschau ist pausiert, weil ein Text einen Wert verändert."

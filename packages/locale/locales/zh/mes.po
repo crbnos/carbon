@@ -1296,6 +1296,9 @@ msgstr "生产批次中的每个工单都遵循这些步骤。同时为所有工
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "每件都有一个结果：{passes} 个已通过，{fails} 个不合格。批次随着每件分配到其结果而关闭。"
 
+msgid "Exit console mode"
+msgstr "退出控制台模式"
+
 msgid "Expand characteristics table"
 msgstr "展开特性表格"
 

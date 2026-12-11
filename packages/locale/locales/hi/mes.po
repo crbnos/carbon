@@ -1296,6 +1296,9 @@ msgstr "बैच में हर जॉब इन चरणों का प�
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "प्रत्येक इकाई का निर्णय है: {passes} उत्तीर्ण और {fails} असफल। लॉट बंद हो जाता है जब प्रत्येक इकाई को अपने परिणाम के अनुसार भेजा जाता है।"
 
+msgid "Exit console mode"
+msgstr "कंसोल मोड से बाहर निकलें"
+
 msgid "Expand characteristics table"
 msgstr "विशेषताएं तालिका विस्तृत करें"
 

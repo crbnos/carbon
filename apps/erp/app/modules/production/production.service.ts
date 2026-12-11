@@ -2024,7 +2024,9 @@ export async function getJobMakeMethodById(
 ) {
   return client
     .from("jobMakeMethod")
-    .select("*, ...item(itemType:type, methodRevision:revision)")
+    .select(
+      "*, ...item(itemType:type, methodRevision:revision, thumbnailPath, modelUpload(id, thumbnailPath))"
+    )
     .eq("id", jobMakeMethodId)
     .eq("companyId", companyId)
     .single();
