@@ -272,8 +272,8 @@ describe("batchScrapApprovalReuse", () => {
     ).toEqual({ scrapRequestId: "a" });
   });
 
-  // Beside a second approval of the quantity, the one phase 1 used cannot
-  // be told apart.
+  // Nothing to confirm, or no way to tell which approval of the quantity
+  // phase 1 used.
   it.each([
     ["the approval is already posted", [approval("a", 2, true)]],
     [
