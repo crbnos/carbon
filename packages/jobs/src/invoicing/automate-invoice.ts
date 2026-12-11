@@ -478,15 +478,16 @@ async function renderInvoicePdf(args: {
   companyId: string;
   companyGroupId: string;
   invoiceId: string;
+  locale: string;
 }): Promise<{ document: SalesInvoiceDocument; pdf: Buffer }> {
-  const { client, companyId, companyGroupId, invoiceId } = args;
+  const { client, companyId, companyGroupId, invoiceId, locale } = args;
   const document = await loadSalesInvoiceDocument({
     client,
     taxClient: client,
     companyId,
     companyGroupId,
     invoiceId,
-    locale: "en-US"
+    locale
   });
   const pdf = await renderSalesInvoicePdf(document.pdfProps);
   return { document, pdf };
@@ -505,6 +506,7 @@ async function fileInvoicePdf(args: {
   companyGroupId: string;
   invoiceId: string;
   opportunityId: string | null;
+  locale: string;
 }) {
   const { client, companyId, companyGroupId, invoiceId, opportunityId } = args;
 
@@ -512,7 +514,8 @@ async function fileInvoicePdf(args: {
     client,
     companyId,
     companyGroupId,
-    invoiceId
+    invoiceId,
+    locale: args.locale
   });
 
   const path = `${companyId}/${
@@ -629,7 +632,9 @@ export async function attachPostedInvoicePdf(args: {
       companyId,
       companyGroupId: company.data.companyGroupId,
       invoiceId,
-      opportunityId: invoice.data.opportunityId
+      opportunityId: invoice.data.opportunityId,
+      // An unattended run has no person's locale.
+      locale: "en-US"
     });
     return { attached: true };
   } catch (error) {
@@ -658,6 +663,8 @@ export async function attachPostedInvoicePdf(args: {
  *   the default CC and the receivables mailbox.
  * @param args.file - False when the invoice's post already filed its PDF:
  *   the PDF is rendered for the attachment only.
+ * @param args.locale - The person's locale for the PDF and email; an
+ *   unattended run has none and formats in en-US.
  */
 export async function emailPostedInvoice(args: {
   client: Client;
@@ -668,6 +675,7 @@ export async function emailPostedInvoice(args: {
   recipient?: { customerContactId: string; cc: string[] };
   /** False when the invoice's post already filed its PDF. Default true. */
   file?: boolean;
+  locale?: string;
 }): Promise<EmailOutcome> {
   return waitForSalesInvoiceSendLock(args.db, args, () =>
     emailLockedInvoice(args)
@@ -681,8 +689,10 @@ async function emailLockedInvoice(args: {
   invoiceId: string;
   recipient?: { customerContactId: string; cc: string[] };
   file?: boolean;
+  locale?: string;
 }): Promise<EmailOutcome> {
   const { client, companyId, invoiceId } = args;
+  const locale = args.locale ?? "en-US";
 
   const invoice = await client
     .from("salesInvoice")
@@ -742,14 +752,16 @@ async function emailLockedInvoice(args: {
             client,
             companyId,
             companyGroupId: company.data.companyGroupId,
-            invoiceId
+            invoiceId,
+            locale
           })
         : await fileInvoicePdf({
             client,
             companyId,
             companyGroupId: company.data.companyGroupId,
             invoiceId,
-            opportunityId: invoice.data.opportunityId
+            opportunityId: invoice.data.opportunityId,
+            locale
           });
 
     const receivablesEmail = settings.data?.accountsReceivableEmail || null;
@@ -764,7 +776,7 @@ async function emailLockedInvoice(args: {
 
     const template = SalesInvoiceEmail({
       ...document.email,
-      locale: "en-US",
+      locale,
       recipient: {
         email: recipient.email,
         firstName: recipient.firstName ?? undefined,

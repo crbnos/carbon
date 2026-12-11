@@ -7125,9 +7125,11 @@ export async function queueSalesInvoiceEmail(
     invoiceId: string;
     customerContactId: string;
     cc: string[];
+    /** Formats the emailed PDF and email. */
+    locale: string;
   }
 ): Promise<string | null> {
-  const { companyId, invoiceId, customerContactId, cc } = args;
+  const { companyId, invoiceId, customerContactId, cc, locale } = args;
   const queued = await client
     .from("salesInvoice")
     .update({ sendQueuedAt: datetime.timestamp(), sendError: null })
@@ -7150,7 +7152,8 @@ export async function queueSalesInvoiceEmail(
       companyId,
       invoiceId,
       customerContactId,
-      cc
+      cc,
+      locale
     });
   } catch (err) {
     logger.error("Failed to start the sales invoice email", {
@@ -7359,7 +7362,8 @@ async function fileAndSendPostedSalesInvoice(
       companyId,
       invoiceId,
       customerContactId: args.customerContact,
-      cc: args.cc ?? []
+      cc: args.cc ?? [],
+      locale
     });
   }
 

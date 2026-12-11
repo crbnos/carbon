@@ -335,7 +335,7 @@ const emailEvents = (company: Company, invoiceId: string) =>
   );
 
 // "Emailed" means the mail server took it: the post only hands the send on.
-test("an Email post queues the send: the invoice reads Sending, not Emailed, and the email job gets the chosen contact and CC", async ({
+test("an Email post queues the send: the invoice reads Sending, not Emailed, and the email job gets the chosen contact, CC and the person's locale", async ({
   client,
   company
 }) => {
@@ -346,7 +346,8 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
     invoiceId,
     notification: "Email",
     customerContact,
-    cc: ["cc@buyer.com"]
+    cc: ["cc@buyer.com"],
+    locale: "de-DE"
   });
 
   expect(posted.error).toBeNull();
@@ -361,7 +362,8 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
       companyId: company.companyId,
       invoiceId,
       customerContactId: customerContact,
-      cc: ["cc@buyer.com"]
+      cc: ["cc@buyer.com"],
+      locale: "de-DE"
     }
   ]);
 });
@@ -389,7 +391,7 @@ test("a send the job runner refuses reads Not sent", async ({
   });
 });
 
-test("a posted invoice never sent is sent to the chosen contact and CC", async ({
+test("a posted invoice never sent is sent to the chosen contact and CC, in the person's locale", async ({
   client,
   company
 }) => {
@@ -404,7 +406,8 @@ test("a posted invoice never sent is sent to the chosen contact and CC", async (
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     customerContact,
-    cc: ["cc@buyer.com"]
+    cc: ["cc@buyer.com"],
+    locale: "fr-FR"
   });
 
   expect(sent.error).toBeNull();
@@ -418,7 +421,8 @@ test("a posted invoice never sent is sent to the chosen contact and CC", async (
       companyId: company.companyId,
       invoiceId,
       customerContactId: customerContact,
-      cc: ["cc@buyer.com"]
+      cc: ["cc@buyer.com"],
+      locale: "fr-FR"
     }
   ]);
 });

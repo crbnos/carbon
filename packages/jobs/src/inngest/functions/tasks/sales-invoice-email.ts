@@ -37,7 +37,7 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
   },
   { event: "carbon/sales-invoice.email" },
   async ({ event, step }) => {
-    const { companyId, invoiceId, customerContactId, cc } = event.data;
+    const { companyId, invoiceId, customerContactId, cc, locale } = event.data;
     const emailed = await step.run("email", () =>
       emailPostedInvoice({
         client: getCarbonServiceRole(),
@@ -45,7 +45,8 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
         companyId,
         invoiceId,
         recipient: { customerContactId, cc },
-        file: false
+        file: false,
+        locale
       })
     );
     return { emailed };

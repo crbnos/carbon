@@ -612,6 +612,7 @@ export const voidSalesInvoice = defineServiceFn({
  *
  * @param customerContact - The customer contact to email. It must have an email address.
  * @param cc - Who else gets a copy, instead of the default CC.
+ * @param locale - Formats the emailed PDF and email, as Post's does.
  *
  * @mcp
  */
@@ -619,11 +620,12 @@ export const sendSalesInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
     customerContact: z.string().optional(),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    locale: z.string().default("en-US")
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, customerContact, cc }) {
+  async run(ctx, { invoiceId, customerContact, cc, locale }) {
     const companyId = ctx.company.id;
     const invoice = await ctx.asCaller.supabase
       .from("salesInvoice")
@@ -664,7 +666,8 @@ export const sendSalesInvoice = defineServiceFn({
           companyId,
           invoiceId,
           customerContactId: customerContact,
-          cc: cc ?? []
+          cc: cc ?? [],
+          locale
         }
       );
       if (warning) return ctx.error("rule", warning);

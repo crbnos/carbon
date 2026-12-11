@@ -1208,6 +1208,8 @@ export type Events = {
       customerContactId: string;
       /** Exactly the CC the person chose. */
       cc: string[];
+      /** The person's locale: the PDF and email are formatted in it. */
+      locale: string;
     };
   };
 };
