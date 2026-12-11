@@ -32522,7 +32522,7 @@ msgid "The eight-disciplines quality method, modeled with the nonconformance wor
 msgstr "Metoda jakości ośmiu dyscyplin, modelowana z zadaniami przepływu pracy niezgodności zamiast hardkodowanymi."
 
 msgid "The email did not go out"
-msgstr ""
+msgstr "Wiadomość e-mail nie została wysłana"
 
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Pracownik odpowiedzialny za to miejsce powstawania kosztów — gdy są włączone zatwierdzeń zamówień zakupu, jest osobą zatwierdzającą wydatki zaksięgowane na niego."

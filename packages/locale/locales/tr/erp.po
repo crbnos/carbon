@@ -32522,7 +32522,7 @@ msgid "The eight-disciplines quality method, modeled with the nonconformance wor
 msgstr "Sekiz disiplin kalite yöntemi, uygunsuzluk iş akışının görevleriyle modellenmiş olup sabit kodlanmamıştır."
 
 msgid "The email did not go out"
-msgstr ""
+msgstr "E-posta gönderilmedi"
 
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Bu maliyet merkezi için sorumlu çalışan — satın alma siparişi onayları açık olduğunda, ona karşı kaydedilen harcamaların onaylayanı olur."
