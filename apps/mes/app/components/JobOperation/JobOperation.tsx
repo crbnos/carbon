@@ -1191,7 +1191,10 @@ export const JobOperation = ({
         {renderJobMenu({ className: "max-md:hidden", align: "start" })}
       </HStack>
 
-      <HStack className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink">
+      <HStack
+        spacing={0}
+        className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink"
+      >
         {scope === "batch" && batchFacts
           ? batchFacts.customers.length > 0 && (
               <HStack className="min-w-0 justify-start space-x-2 max-md:order-3">

@@ -73,6 +73,7 @@ const EnumerableGroup = ({
         key={item.label}
         value={item.label}
         onClick={item.onClick}
+        title={item.label}
         className={cn(clickable && "cursor-pointer", chipClassName)}
       />
     );
@@ -83,7 +84,7 @@ const EnumerableGroup = ({
         key={item.label}
         to={item.to}
         onClick={(e) => e.stopPropagation()}
-        className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {renderBadge({ ...item, to: undefined, onClick: undefined }, true)}
       </Link>
@@ -92,14 +93,14 @@ const EnumerableGroup = ({
     );
 
   return (
-    <span className="flex items-center gap-2 whitespace-nowrap">
+    <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
       {visible.map(renderChip)}
       {overflow.length > 0 && (
         <Popover>
           <PopoverTrigger
             aria-label={t`Show ${overflow.length} more`}
             onClick={(e) => e.stopPropagation()}
-            className="inline-flex min-h-[1.5rem] items-center rounded-md border bg-secondary px-2 text-[0.75rem] font-bold tabular-nums text-secondary-foreground outline-none transition-colors hover:bg-secondary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="inline-flex min-h-[1.5rem] shrink-0 items-center rounded-md border bg-secondary px-2 text-[0.75rem] font-bold tabular-nums text-secondary-foreground outline-none transition-colors hover:bg-secondary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             +{overflow.length}
           </PopoverTrigger>

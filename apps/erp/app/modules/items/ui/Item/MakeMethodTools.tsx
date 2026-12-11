@@ -393,7 +393,8 @@ const MakeMethodTools = ({
       ) : null}
       <Menubar className={cn(versionInSlot && "max-md:hidden")}>
         <HStack className="w-full justify-between">
-          <HStack spacing={0}>
+          {/* The actions wrap so the version and its status stay in view. */}
+          <HStack spacing={0} className="md:min-w-0 md:flex-wrap">
             <RecordAction slot="overflow">
               <MenubarItem
                 className="rounded-md"

@@ -50,15 +50,18 @@ const MetricCard = ({
     <Card className={cn(!isLinkTile && className, "@container max-md:h-full")}>
       <CardHeader className="flex-row items-center gap-2">
         {icon && (
-          <span className="flex-shrink-0 text-muted-foreground">{icon}</span>
+          // A narrow tile gives the icon's room to the title, so a long word fits whole.
+          <span className="flex-shrink-0 text-muted-foreground @max-[13rem]:hidden">
+            {icon}
+          </span>
         )}
         {/* Up to two lines, never cut off, so similar labels ("AR Outstanding",
             "AR Overdue") stay distinguishable beside a View button; always two
             lines tall, so values line up across a row of tiles. A one-line label
             is centred in that space, level with the icon. The box sets the
             title's own font size and leading so `2lh` is two of its lines. */}
-        <div className="flex flex-1 min-w-0 min-h-[2lh] items-center text-base leading-none max-md:text-[0.8125rem]">
-          <CardTitle className="min-w-0 max-md:text-[0.8125rem]">
+        <div className="flex flex-1 min-w-0 min-h-[2lh] items-center text-base leading-none max-md:text-[0.8125rem] @max-[13rem]:text-sm">
+          <CardTitle className="min-w-0 break-words hyphens-auto max-md:text-[0.8125rem] @max-[13rem]:text-sm">
             {title}
           </CardTitle>
         </div>

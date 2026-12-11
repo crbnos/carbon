@@ -448,7 +448,14 @@ const PivotTree = memo(
                       )}
                       onClick={() => cycleSort(columnKey, "desc")}
                     >
-                      <span className="truncate">{columnLabel(columnKey)}</span>
+                      <span
+                        className={cn(
+                          "truncate",
+                          columnKey === UNASSIGNED_COLUMN_KEY && "pr-0.5"
+                        )}
+                      >
+                        {columnLabel(columnKey)}
+                      </span>
                       {renderSortIndicator(columnKey)}
                     </button>
                   </div>
@@ -663,7 +670,8 @@ const PivotTree = memo(
                     <span
                       className={cn(
                         "truncate",
-                        row.isUnassigned && "italic text-muted-foreground"
+                        row.isUnassigned &&
+                          "italic pr-0.5 text-muted-foreground"
                       )}
                     >
                       {row.label}

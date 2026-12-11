@@ -143,7 +143,10 @@ export function WorkRecordShell({
           </Heading>
           {renderMenu({ align: "start" })}
         </HStack>
-        <HStack className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink">
+        <HStack
+          spacing={0}
+          className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink"
+        >
           {chips}
         </HStack>
       </div>
@@ -158,13 +161,16 @@ export function WorkRecordShell({
 /** One fact in the strip under the top bar: an icon and a short text. */
 export function WorkRecordChip({
   icon,
-  children
+  children,
+  className
 }: {
   icon?: ReactNode;
   children: ReactNode;
+  /** `shrink-0` keeps a short fact (priority, date) whole when the strip is full. */
+  className?: string;
 }) {
   return (
-    <HStack className="min-w-0 justify-start space-x-2">
+    <HStack className={cn("min-w-0 justify-start space-x-2", className)}>
       {icon && (
         <span className="flex shrink-0 text-muted-foreground">{icon}</span>
       )}

@@ -163,7 +163,7 @@ const CreatableMultiSelect = forwardRef<
                     {selectedLabelText}
                   </TruncatedTooltipText>
                 ) : (
-                  <span className="!text-muted-foreground">
+                  <span className="block min-w-0 flex-1 truncate text-left !text-muted-foreground">
                     {placeholder ?? t`Search...`}
                   </span>
                 )}

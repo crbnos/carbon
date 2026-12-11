@@ -187,9 +187,14 @@ const Item = ({
       return {
         value: item.id,
         label: item.supersessionMode ? (
-          <span className="flex items-center gap-1.5">
-            {item.readableIdWithRevision}
-            <ItemLifecycleBadge mode={item.supersessionMode} />
+          // The badge wraps to a hidden second row when the ID needs the room.
+          <span className="flex max-h-6 min-w-0 flex-wrap items-center gap-x-1.5 overflow-hidden">
+            <span className="min-w-0 truncate leading-6">
+              {item.readableIdWithRevision}
+            </span>
+            <span className="flex shrink-0">
+              <ItemLifecycleBadge mode={item.supersessionMode} />
+            </span>
           </span>
         ) : (
           item.readableIdWithRevision

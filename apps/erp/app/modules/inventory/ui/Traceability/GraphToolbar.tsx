@@ -172,9 +172,10 @@ function GraphControlsChip({
 
   return (
     <HStack
-      spacing={1}
+      spacing={0}
       className={cn(
-        "absolute top-3 right-3 z-30 px-1.5 py-1",
+        // The width cap keeps it clear of the view chip; it wraps instead.
+        "absolute top-3 right-3 z-30 gap-1 px-1.5 py-1 md:max-w-[calc(100%-12rem)] md:flex-wrap md:justify-end",
         PANEL,
         // Phones: drops under the view chip and scrolls sideways.
         // A hit area overflowing the buttons would make it scroll vertically

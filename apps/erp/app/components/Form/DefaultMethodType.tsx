@@ -19,17 +19,19 @@ const DefaultMethodType = ({
   const options = getValidMethodTypes(replenishmentSystem).map((t) => ({
     value: t,
     label: (
-      <span className="flex items-center gap-2">
+      <span className="flex min-w-0 items-center gap-2 [&>svg]:shrink-0">
         <MethodIcon type={t} />
-        {t === "Purchase to Order" ? (
-          <Trans>Purchase to Order</Trans>
-        ) : t === "Pull from Inventory" ? (
-          <Trans>Pull from Inventory</Trans>
-        ) : t === "Make to Order" ? (
-          <Trans>Make to Order</Trans>
-        ) : (
-          t
-        )}
+        <span className="min-w-0 truncate">
+          {t === "Purchase to Order" ? (
+            <Trans>Purchase to Order</Trans>
+          ) : t === "Pull from Inventory" ? (
+            <Trans>Pull from Inventory</Trans>
+          ) : t === "Make to Order" ? (
+            <Trans>Make to Order</Trans>
+          ) : (
+            t
+          )}
+        </span>
       </span>
     )
   }));
