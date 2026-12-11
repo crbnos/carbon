@@ -46,9 +46,11 @@ import type { InfiniteOptions } from "~/components/Table";
 import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { salesInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
+import { salesInvoiceSendState } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoiceListItem } from "~/modules/invoicing/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
+import SalesInvoiceStateBadge from "./SalesInvoiceStateBadge";
 import SalesInvoiceStatus from "./SalesInvoiceStatus";
 
 type SalesInvoicesTableProps = {
@@ -157,19 +159,29 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
         header: t`Status`,
         cell: ({ row }) => {
           const invoice = row.original;
-          // A held draft, or a posted invoice whose email failed: the reason
-          // is the badge's tooltip. Filter on it with "Needs Review".
-          const reviewReason =
-            invoice.status === "Draft"
-              ? invoice.automationHoldReason
-              : invoice.sendError;
+          // A held draft needs review; a posted invoice shows whether it went
+          // out, as its page does. Held drafts and failed sends filter under
+          // "Needs Review".
+          const sendState = salesInvoiceSendState(invoice);
           return (
             <span className="flex items-center gap-1">
               <SalesInvoiceStatus status={invoice.status} />
-              {invoice.needsReview && (
-                <Status color="orange" tooltip={reviewReason ?? undefined}>
+              {invoice.status === "Draft" && invoice.automationHoldReason && (
+                <Status color="orange" tooltip={invoice.automationHoldReason}>
                   <Trans>Needs Review</Trans>
                 </Status>
+              )}
+              {sendState && sendState !== "Unsent" && (
+                <SalesInvoiceStateBadge
+                  state={sendState}
+                  tooltip={
+                    sendState === "Not sent"
+                      ? invoice.sendError
+                      : sendState === "Emailed"
+                        ? invoice.sentTo
+                        : null
+                  }
+                />
               )}
             </span>
           );
