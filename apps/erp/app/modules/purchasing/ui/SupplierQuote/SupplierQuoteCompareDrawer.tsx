@@ -731,7 +731,7 @@ const LineSelectionView = ({
                   on a flex item resolves against the row's full width and
                   ignores the thumbnail beside it, pushing the description past
                   the card edge. min-w-0 is what lets truncate bite. */}
-              <VStack spacing={0} className="flex-1 min-w-0">
+              <VStack spacing={0} className="flex-1 min-w-0 [&>*]:max-w-full">
                 <Heading className="min-w-0">{line.itemReadableId}</Heading>
                 {distinctItemText(line.itemReadableId, line.description) && (
                   <TruncatedTooltipText

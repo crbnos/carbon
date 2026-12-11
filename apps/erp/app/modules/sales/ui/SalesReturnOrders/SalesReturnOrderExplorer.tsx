@@ -434,7 +434,7 @@ function SalesReturnOrderLineItem({
               thumbnailPath={line.item?.thumbnailPath}
               type="Part"
             />
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="font-semibold line-clamp-1">
                 {line.item?.readableIdWithRevision}
               </span>

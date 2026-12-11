@@ -926,7 +926,7 @@ function BackupRow({ file }: { file: CompanyBackupSummary }) {
         file.status === "pending" || isDeleting ? "opacity-70" : ""
       }`}
     >
-      <VStack spacing={0} className="min-w-0">
+      <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
         <span className="text-sm font-medium truncate">{name}</span>
         <span className="text-xs text-muted-foreground">
           {file.status === "pending" ? (
