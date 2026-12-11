@@ -12,14 +12,85 @@ import {
   ModalTitle,
   useDisclosure
 } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
+import { plural } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCheckCheck } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
 import { useApprovePurchaseOrders } from "./useApprovePurchaseOrders";
 
+type ApprovePurchaseOrdersDialogProps = {
+  open: boolean;
+  /** How many orders, or null for every matching row (count unknown). */
+  count: number | null;
+  /** The orders' readable ids, when known. */
+  readableIds?: string[];
+  onClose: () => void;
+  onConfirm: () => void;
+};
+
+/** The confirmation before a bulk approval. */
+export const ApprovePurchaseOrdersDialog = ({
+  open,
+  count,
+  readableIds,
+  onClose,
+  onConfirm
+}: ApprovePurchaseOrdersDialogProps) => {
+  const { t } = useLingui();
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            {count === null
+              ? t`Approve every matching purchase order`
+              : t`${plural(count, {
+                  one: "Approve # purchase order",
+                  other: "Approve # purchase orders"
+                })}`}
+          </ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <p className="text-sm text-muted-foreground mb-2">
+            <Trans>
+              Each order you can approve is released and its PDF stored. The
+              rest are skipped. Suppliers are not emailed.
+            </Trans>
+          </p>
+          {readableIds && readableIds.length > 0 && (
+            <p className="text-sm font-mono">{readableIds.join(", ")}</p>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+          >
+            <Trans>Approve</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+};
+
 type ApprovePurchaseOrdersButtonProps = {
-  /** Orders waiting for the user's approval. */
-  purchaseOrders: { id: string; purchaseOrderId: string }[];
+  /** Orders waiting for the user's approval, with the request they saw. */
+  purchaseOrders: {
+    id: string;
+    purchaseOrderId: string;
+    approvalRequestId: string;
+  }[];
 };
 
 /** Approves every listed order after one confirmation. */
@@ -49,44 +120,22 @@ const ApprovePurchaseOrdersButton = ({
       >
         <Trans>Approve all ({count})</Trans>
       </Button>
-      <Modal
+      <ApprovePurchaseOrdersDialog
         open={dialog.isOpen}
-        onOpenChange={(open) => {
-          if (!open) dialog.onClose();
-        }}
-      >
-        <ModalContent>
-          <ModalHeader>
-            <ModalTitle>
-              <Trans>Approve {count} purchase orders</Trans>
-            </ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <p className="text-sm text-muted-foreground mb-2">
-              <Trans>
-                Each order is released and its PDF stored. Suppliers are not
-                emailed.
-              </Trans>
-            </p>
-            <p className="text-sm font-mono">
-              {purchaseOrders.map((po) => po.purchaseOrderId).join(", ")}
-            </p>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={dialog.onClose}>
-              <Trans>Cancel</Trans>
-            </Button>
-            <Button
-              onClick={() => {
-                approve(purchaseOrders.map((po) => po.id));
-                dialog.onClose();
-              }}
-            >
-              <Trans>Approve</Trans>
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+        count={count}
+        readableIds={purchaseOrders.map((po) => po.purchaseOrderId)}
+        onClose={dialog.onClose}
+        onConfirm={() =>
+          approve(
+            purchaseOrders.map((po) => po.id),
+            {
+              approvalRequestIds: purchaseOrders.map(
+                (po) => po.approvalRequestId
+              )
+            }
+          )
+        }
+      />
     </>
   );
 };

@@ -10928,8 +10928,15 @@ export async function decidePendingPurchaseOrderRequest(
     );
   }
 
+  // The decision is committed: a failed follow-up is logged, never reported
+  // as a failed decision (a retry would skip the order and never release it).
   if (decision === "Approved") {
-    await releaseApprovedPurchaseOrder(ctx, input);
+    await releaseApprovedPurchaseOrder(ctx, input).catch((e) =>
+      logger.error("Failed to release a purchase order after approval", {
+        purchaseOrderId,
+        error: e
+      })
+    );
   }
   // The rejection stands; the order is Rejected with the edit's values, and
   // someone has to correct the lines or reopen it.
@@ -10939,6 +10946,22 @@ export async function decidePendingPurchaseOrderRequest(
       : null;
   return { purchaseOrderId, decision, warning };
 }
+/** Whether approval request `id` of the context's company is still pending.
+ *  A failed read answers true, so the caller reports a failure rather than a
+ *  skip. */
+export async function isPendingApprovalRequest(
+  ctx: ServiceContext,
+  id: string
+): Promise<boolean> {
+  const request = await ctx.asSystem.supabase
+    .from("approvalRequest")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  return request.error ? true : request.data?.status === "Pending";
+}
+
 // ── Purchasing planning ─────────────────────────────────────────────────────
 
 /** Sums forecasts that land on the same (item, location, period). */

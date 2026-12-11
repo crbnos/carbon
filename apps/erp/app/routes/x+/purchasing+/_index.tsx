@@ -177,15 +177,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companyId
   );
 
-  // Extract purchase order IDs that need approval and user can approve
-  const approvalPoIds =
-    pendingApprovals.data
-      ?.filter(
-        (approval: ApprovalRequest) =>
-          approval.documentType === "purchaseOrder" && approval.documentId
-      )
-      .map((approval: ApprovalRequest) => approval.documentId!)
-      .filter((id): id is string => !!id) ?? [];
+  // The pending request of each purchase order the user can approve: the
+  // latest one, as the requests come newest first.
+  const approvalRequestIdByPoId = new Map<string, string>();
+  for (const approval of pendingApprovals.data ?? []) {
+    if (
+      approval.documentType === "purchaseOrder" &&
+      approval.documentId &&
+      !approvalRequestIdByPoId.has(approval.documentId)
+    ) {
+      approvalRequestIdByPoId.set(approval.documentId, approval.id);
+    }
+  }
+  const approvalPoIds = [...approvalRequestIdByPoId.keys()];
 
   // Extract supplier IDs that need approval and user can approve
   const approvalSupplierIds =
@@ -328,7 +332,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
     openPurchaseOrders: openPurchaseOrders,
     openSupplierQuotes: openSupplierQuotes,
     openPurchaseInvoices: openPurchaseInvoices,
-    purchaseOrdersNeedingApproval: purchaseOrdersNeedingApproval,
+    purchaseOrdersNeedingApproval: {
+      ...purchaseOrdersNeedingApproval,
+      // The request the user sees, so a bulk approval skips an order that
+      // was resubmitted since.
+      data: (purchaseOrdersNeedingApproval.data ?? []).flatMap((po) => {
+        const approvalRequestId = approvalRequestIdByPoId.get(po.id);
+        return approvalRequestId ? [{ ...po, approvalRequestId }] : [];
+      })
+    },
     suppliersNeedingApproval: suppliersNeedingApproval,
     forceDeletesNeedingApproval: forceDeletesNeedingApproval,
     documentForceDeletesNeedingApproval: {

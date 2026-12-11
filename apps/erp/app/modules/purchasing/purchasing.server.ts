@@ -3801,11 +3801,12 @@ export const decidePurchaseOrderApproval = defineServiceFn({
  *
  * @remarks
  * Each order is decided on its own as `decidePurchaseOrderApproval` decides
- * it, without emailing the supplier. An order with no pending request, or
- * one above the caller's approval tier, is skipped; an order the approval
- * refuses (a missing promised date or signature) is failed with the reason.
- * Approving the same orders again skips the ones already approved, so a
- * retried call is safe.
+ * it, without emailing the supplier. An order with no pending request, one
+ * above the caller's approval tier, one decided by someone else meanwhile, or
+ * (with `approvalRequestIds`) one whose pending request is not among those the
+ * caller saw, is skipped; an order the approval refuses (a missing promised
+ * date or signature) is failed with the reason. Approving the same orders
+ * again skips the ones already approved, so a retried call is safe.
  *
  * @returns `approved`, the orders approved, `skipped`, and `failed`, each
  * with its readable id and the reason.
@@ -3815,15 +3816,20 @@ export const decidePurchaseOrderApproval = defineServiceFn({
 export const approvePurchaseOrders = defineServiceFn({
   input: z.object({
     purchaseOrderIds: z.array(z.string()).min(1).max(100),
+    /** The pending requests the caller decided on. An order whose latest
+     *  pending request is not one of them was resubmitted since, and is
+     *  skipped. Absent: the latest pending request of each order. */
+    approvalRequestIds: z.array(z.string()).optional(),
     /** The PDFs' locale (BCP 47); en-US when absent. */
     locale: z.string().optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
 
-  async run(ctx, { purchaseOrderIds, locale }) {
+  async run(ctx, { purchaseOrderIds, approvalRequestIds, locale }) {
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const ids = [...new Set(purchaseOrderIds)];
+    const seen = approvalRequestIds ? new Set(approvalRequestIds) : null;
 
     const [orders, requests] = await Promise.all([
       system
@@ -3867,7 +3873,7 @@ export const approvePurchaseOrders = defineServiceFn({
     for (const order of orders.data) {
       const readableId = order.purchaseOrderId ?? order.id;
       const request = pending.get(order.id);
-      if (!request) {
+      if (!request || (seen && !seen.has(request.id))) {
         skipped.push({ purchaseOrderId: order.id, readableId });
         continue;
       }
@@ -3883,7 +3889,11 @@ export const approvePurchaseOrders = defineServiceFn({
         );
       if (!(decided instanceof CarbonError)) {
         approved.push(order.id);
-      } else if (decided.category === "forbidden") {
+      } else if (
+        decided.category === "forbidden" ||
+        !(await service.isPendingApprovalRequest(ctx, request.id))
+      ) {
+        // Above the caller's tier, or decided by someone else meanwhile.
         skipped.push({ purchaseOrderId: order.id, readableId });
       } else {
         failed.push({

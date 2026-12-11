@@ -269,6 +269,10 @@ msgstr "{0, plural, one {Aggregato di # componente aziendale} other {Aggregato d
 msgid "{0, plural, one {All matching rows selected (about #)} other {All matching rows selected (about #)}}"
 msgstr "{0, plural, one {Tutte le righe corrispondenti selezionate (circa #)} other {Tutte le righe corrispondenti selezionate (circa #)}}"
 
+#. placeholder {0}: approved.length
+msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
+msgstr ""
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
 msgstr "{0, plural, one {Completa o annulla l'# ordine di produzione che ha sostenuto costi prima che Carbon li registrasse.} other {Completa o annulla gli # ordini di produzione che hanno sostenuto costi prima che Carbon li registrasse.}}"
@@ -276,6 +280,10 @@ msgstr "{0, plural, one {Completa o annulla l'# ordine di produzione che ha sost
 #. placeholder {0}: counts.copied ?? 0
 msgid "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 msgstr "{0, plural, one {Copiato # assegnazione} other {Copiate # assegnazioni}}"
+
+#. placeholder {0}: failed.length
+msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -308,6 +316,10 @@ msgstr "{0, plural, one {Tariffe su # centro di lavoro} other {Tariffe su # cent
 #. placeholder {0}: removal.count
 msgid "{0, plural, one {Removing this path will also disconnect # connection.} other {Removing this path will also disconnect # connections.}}"
 msgstr "{0, plural, one {Rimuovere questo percorso disconnetterà anche # connessione.} other {Rimuovere questo percorso disconnetterà anche # connessioni.}}"
+
+#. placeholder {0}: skipped.length
+msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
+msgstr ""
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -992,6 +1004,9 @@ msgstr "{count, plural, one {circa # riga} other {circa # righe}}"
 
 msgid "{count, plural, one {All # matching row selected} other {All # matching rows selected}}"
 msgstr "{count, plural, one {# riga corrispondente selezionata} other {Tutte le # righe corrispondenti selezionate}}"
+
+msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
+msgstr ""
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {Sciogli # lotto di produzione} other {Sciogli # lotti di produzione}}"
@@ -4760,9 +4775,6 @@ msgstr "Approva {0}"
 msgid "Approve {changeOrderId}"
 msgstr "Approva {changeOrderId}"
 
-msgid "Approve {count} purchase orders"
-msgstr ""
-
 msgid "Approve {displayName}"
 msgstr "Approva {displayName}"
 
@@ -4778,6 +4790,9 @@ msgstr "Approva ed elimina"
 msgid "Approve and Delete"
 msgstr "Approva e Elimina"
 
+msgid "Approve every matching purchase order"
+msgstr ""
+
 msgid "Approve Purchase Orders"
 msgstr ""
 
@@ -4786,17 +4801,6 @@ msgstr "Approva Richiesta"
 
 msgid "Approved"
 msgstr "Approvato"
-
-msgid "Approved {approvedCount} purchase orders"
-msgstr ""
-
-#. placeholder {0}: failed.length
-msgid "Approved {approvedCount}. Could not approve {0}:\n"
-"{reasons}"
-msgstr ""
-
-msgid "Approved {approvedCount}. Skipped {skippedCount} you cannot approve or that no longer need approval."
-msgstr ""
 
 msgid "Approved <0/> by <1/>"
 msgstr "Approvato <0/> da <1/>"
@@ -12236,7 +12240,7 @@ msgstr "Ogni mese l'esecuzione della locazione registra gli interessi e l'ammort
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "Ogni Materiale non utilizzato dell'Operazione ritorna non appena l'Operazione è completata."
 
-msgid "Each order is released and its PDF stored. Suppliers are not emailed."
+msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
 msgstr ""
 
 msgid "Each payment is due on the first day of its period."
@@ -21423,6 +21427,9 @@ msgstr "Nessun trasferimento di stock del progetto ancora"
 
 msgid "No projects yet"
 msgstr "Nessun progetto ancora"
+
+msgid "No purchase orders were approved: none of them are waiting for your approval."
+msgstr ""
 
 msgid "No purchases in this period"
 msgstr "Nessun acquisto in questo periodo"

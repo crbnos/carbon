@@ -7,6 +7,8 @@
 // Approving several purchase orders at once decides each as a single approval
 // does, and skips what the caller may not, or no longer needs to, approve.
 
+import { seed } from "@tests/helpers/company";
+import { testId } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
 
@@ -71,4 +73,62 @@ test("ignores another company's order", async ({ db }) => {
 
   expect(result.data).toEqual({ approved: [], skipped: [], failed: [] });
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
+});
+
+test("skips an order resubmitted since the caller saw it", async ({ db }) => {
+  const f = await createBuyer(db, {
+    status: "Needs Approval",
+    approver: "system",
+    pendingRequest: true
+  });
+  const result = await approvePurchaseOrders(f.contextAs("system"), {
+    purchaseOrderIds: [f.ids.order],
+    approvalRequestIds: ["an-earlier-request"]
+  });
+
+  expect(result.data).toEqual({
+    approved: [],
+    skipped: [{ purchaseOrderId: f.ids.order, readableId: "PO-T" }],
+    failed: []
+  });
+  expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
+});
+
+test("fails an order the approval refuses, with the reason", async ({ db }) => {
+  // An approver with no signature, where the company requires one.
+  const approver = testId();
+  await db
+    .insertInto("user")
+    .values({ id: approver, email: `${approver}@example.com` })
+    .execute();
+  const f = await createBuyer(db, {
+    status: "Needs Approval",
+    approver,
+    pendingRequest: true
+  });
+  await seed(f, (trx) =>
+    trx
+      .updateTable("companySettings")
+      .set({ requirePurchaseOrderApprovalSignature: true })
+      .where("id", "=", f.companyId)
+      .execute()
+  );
+
+  const result = await approvePurchaseOrders(f.contextAs(approver), {
+    purchaseOrderIds: [f.ids.order]
+  });
+
+  expect(result.data).toEqual({
+    approved: [],
+    skipped: [],
+    failed: [
+      {
+        purchaseOrderId: f.ids.order,
+        readableId: "PO-T",
+        message:
+          "Add your signature in Account → Profile before you approve purchase orders"
+      }
+    ]
+  });
+  expect((await f.order())?.status).toBe("Needs Approval");
 });

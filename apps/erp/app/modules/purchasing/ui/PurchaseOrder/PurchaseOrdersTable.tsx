@@ -73,6 +73,7 @@ import type { PurchaseOrderListItem } from "~/modules/purchasing/types";
 import type { loader as finalizeDefaultsLoader } from "~/routes/api+/purchasing.purchase-order.$id.finalize";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
+import { ApprovePurchaseOrdersDialog } from "./ApprovePurchaseOrdersButton";
 import PurchaseOrderFinalizeModal from "./PurchaseOrderFinalizeModal";
 import PurchasingStatus from "./PurchasingStatus";
 import { useApprovePurchaseOrders } from "./useApprovePurchaseOrders";
@@ -485,6 +486,15 @@ const PurchaseOrdersTable = memo(
     );
 
     const { approve } = useApprovePurchaseOrders();
+    // The bulk approval waiting for its confirmation. Kept after the dialog
+    // closes, so it does not change while it animates out.
+    const approvalDialog = useDisclosure();
+    const openApprovalDialog = approvalDialog.onOpen;
+    const [pendingApproval, setPendingApproval] = useState<{
+      ids: string[];
+      readableIds: string[];
+      scope?: BulkActionScope;
+    } | null>(null);
 
     const renderActions = useCallback(
       (selectedRows: typeof data, scope?: BulkActionScope) => {
@@ -501,12 +511,18 @@ const PurchaseOrdersTable = memo(
                   (!scope?.allMatching &&
                     selectedRows.some((row) => row.status !== "Needs Approval"))
                 }
-                onClick={() =>
-                  approve(
-                    selectedRows.flatMap((row) => (row.id ? [row.id] : [])),
+                onClick={() => {
+                  setPendingApproval({
+                    ids: selectedRows.flatMap((row) =>
+                      row.id ? [row.id] : []
+                    ),
+                    readableIds: selectedRows.flatMap((row) =>
+                      row.purchaseOrderId ? [row.purchaseOrderId] : []
+                    ),
                     scope
-                  )
-                }
+                  });
+                  openApprovalDialog();
+                }}
               >
                 <MenuIcon icon={<LuCheck />} />
                 <Trans>Approve Purchase Orders</Trans>
@@ -533,7 +549,7 @@ const PurchaseOrdersTable = memo(
           </DropdownMenuContent>
         );
       },
-      [approve, onBulkUpdate, permissions]
+      [onBulkUpdate, openApprovalDialog, permissions]
     );
 
     const renderContextMenu = useCallback(
@@ -655,6 +671,26 @@ const PurchaseOrdersTable = memo(
           table="purchaseOrder"
           withSavedView
           withSelectableRows
+        />
+
+        <ApprovePurchaseOrdersDialog
+          open={approvalDialog.isOpen && pendingApproval !== null}
+          count={
+            pendingApproval?.scope?.allMatching
+              ? null
+              : (pendingApproval?.ids.length ?? 0)
+          }
+          readableIds={
+            pendingApproval?.scope?.allMatching
+              ? undefined
+              : pendingApproval?.readableIds
+          }
+          onClose={approvalDialog.onClose}
+          onConfirm={() => {
+            if (pendingApproval) {
+              approve(pendingApproval.ids, { scope: pendingApproval.scope });
+            }
+          }}
         />
 
         {finalizeOrderId && (

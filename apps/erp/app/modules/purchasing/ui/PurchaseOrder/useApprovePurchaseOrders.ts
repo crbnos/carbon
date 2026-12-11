@@ -4,6 +4,7 @@
 
 import { useAction } from "@carbon/query";
 import { toast } from "@carbon/react";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useRef } from "react";
 import type { BulkActionScope } from "~/components/Table";
@@ -24,6 +25,9 @@ type ApproveResult = {
   message?: string;
 };
 
+/** The most failed orders a toast names; the rest are counted. */
+const MAX_NAMED_FAILURES = 3;
+
 /**
  * Approves the pending approval requests of several purchase orders and
  * toasts what happened. The server decides each order (tier, promised date,
@@ -36,21 +40,35 @@ export function useApprovePurchaseOrders() {
     onSuccess: (result) => {
       if (showStart(result) || !result.data) return;
       const { approved, skipped, failed } = result.data;
-      const approvedCount = approved.length;
-      const skippedCount = skipped.length;
+      const approvedText = t`${plural(approved.length, {
+        one: "Approved # purchase order.",
+        other: "Approved # purchase orders."
+      })}`;
       if (failed.length > 0) {
-        const reasons = failed
+        const named = failed
+          .slice(0, MAX_NAMED_FAILURES)
           .map((row) => `${row.readableId}: ${row.message}`)
-          .join("\n");
+          .join("; ");
+        const more = failed.length - MAX_NAMED_FAILURES;
+        const failedText = t`${plural(failed.length, {
+          one: "Could not approve # purchase order:",
+          other: "Could not approve # purchase orders:"
+        })}`;
         toast.error(
-          t`Approved ${approvedCount}. Could not approve ${failed.length}:\n${reasons}`
+          `${approvedText} ${failedText} ${named}${more > 0 ? ` (+${more})` : ""}`
         );
-      } else if (skippedCount > 0) {
-        toast.success(
-          t`Approved ${approvedCount}. Skipped ${skippedCount} you cannot approve or that no longer need approval.`
+      } else if (approved.length === 0) {
+        toast.error(
+          t`No purchase orders were approved: none of them are waiting for your approval.`
         );
+      } else if (skipped.length > 0) {
+        const skippedText = t`${plural(skipped.length, {
+          one: "Skipped # you cannot approve or that no longer needs approval.",
+          other: "Skipped # you cannot approve or that no longer need approval."
+        })}`;
+        toast.success(`${approvedText} ${skippedText}`);
       } else {
-        toast.success(t`Approved ${approvedCount} purchase orders`);
+        toast.success(approvedText);
       }
     },
     onError: (result) => {
@@ -61,18 +79,29 @@ export function useApprovePurchaseOrders() {
 
   const submitRef = useRef(fetcher.submit);
   submitRef.current = fetcher.submit;
-  const approve = useCallback((ids: string[], scope?: BulkActionScope) => {
-    const formData = appendBulkSelection(new FormData(), {
-      scope,
-      idsField: "ids",
-      ids
-    });
-    formData.append("field", "approve");
-    submitRef.current(formData, {
-      method: "post",
-      action: path.to.bulkUpdatePurchaseOrder
-    });
-  }, []);
+  /** `approvalRequestIds`: the pending requests the user saw, so an order
+   *  resubmitted since is skipped. */
+  const approve = useCallback(
+    (
+      ids: string[],
+      options: { scope?: BulkActionScope; approvalRequestIds?: string[] } = {}
+    ) => {
+      const formData = appendBulkSelection(new FormData(), {
+        scope: options.scope,
+        idsField: "ids",
+        ids
+      });
+      formData.append("field", "approve");
+      for (const id of options.approvalRequestIds ?? []) {
+        formData.append("approvalRequestIds", id);
+      }
+      submitRef.current(formData, {
+        method: "post",
+        action: path.to.bulkUpdatePurchaseOrder
+      });
+    },
+    []
+  );
 
   return { approve, isPending: fetcher.isPending };
 }
