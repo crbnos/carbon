@@ -92,7 +92,7 @@ What happens next follows the contract's **"Invoicing"** property, or the compan
 - **Post and email**: posted and emailed to the **"Invoice Contact"** with the PDF attached.
 - **Post and send via Stripe**: posted and sent through your connected Stripe account with a payment link. The billing customer must be linked to a Stripe customer; when it is not, **"Confirm"** offers an existing Stripe customer with the same email or a new one, and needs permission to create invoices.
 
-An invoice that credits a contract change or re-bills a voided invoice is held for review instead, and so is one with a sales-rule violation or a posting error. Held invoices carry a yellow **Needs Review** badge in the **Sales Invoices** list, which can be filtered on **Needs Review**, and the contract's salesperson (or its creator) gets a daily summary.
+An invoice that credits a contract change or re-bills a voided invoice is held for review instead, and so is one with a sales-rule violation or a posting error. Held invoices carry a yellow **Needs Review** badge in the **Sales Invoices** list, which can be filtered on **Needs Review**, and the contract's salesperson (or its creator) gets a daily summary. On the contract, each drafted invoice shows its state beside its number: **"Draft"**, **"Needs Review"**, **"Posted"**, **"Sending…"**, **"Emailed"**, **"Sent via Stripe"**, **"Not sent"** or **"Voided"**.
 
 Voiding a posted contract invoice returns its periods to the schedule, and the next run bills them again on a held invoice. Deleting a draft contract invoice releases its periods too. Each drafted invoice carries the contract's **"Ship To"** address as its own ship-to.
 
@@ -214,7 +214,7 @@ Revert Cancellation works only while today is on or before the cancelled end dat
 Automation hold reasons on a drafted contract invoice (`automationHoldReason`). Review and post it by hand. Under *Draft Only* nothing is held, since nothing is automated.
 
 ### "Stripe is not connected" / "No Stripe customer is linked"
-`sendError` stamped by the *Post and Send via Stripe* send; the invoice stays posted and carries the Needs Review badge.
+`sendError` stamped by the *Post and Send via Stripe* send; the invoice stays posted and reads **"Not sent"**. Its **"Send"** retries through Stripe.
 
 ### "Contract invoices need the Deferred Revenue account mapped in the accounting defaults" / "Contract invoices need the Contract Assets account mapped in the accounting defaults" / "Contract invoices need the Sales account mapped in the accounting defaults"
 `post-sales-invoice` posts a line with `customerContractLineId` to the line's position, not to Sales or a Service deferral. The three account defaults must be active leaves of the right class ("… account is invalid; expected an active CLASS leaf in this company group" otherwise).
