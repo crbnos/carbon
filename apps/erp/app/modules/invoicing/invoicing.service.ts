@@ -19304,6 +19304,12 @@ async function loadPurchaseDateLines(
     const postingDateByJournalId = new Map(
       journals.data.map((journal) => [journal.id, journal.postingDate])
     );
+    const purchaseOrderLineById = new Map(
+      purchaseOrderLines.map((purchaseOrderLine) => [
+        purchaseOrderLine.id,
+        purchaseOrderLine
+      ])
+    );
     for (const line of ordered) {
       const amounts = amountsByLineId.get(line.id);
       if (!amounts) continue;
@@ -19311,10 +19317,7 @@ async function loadPurchaseDateLines(
         line.id,
         clearReceipts(amounts, {
           ...inventoryQuantities(
-            purchaseOrderLines.find(
-              (purchaseOrderLine) =>
-                purchaseOrderLine.id === line.purchaseOrderLineId
-            )
+            purchaseOrderLineById.get(line.purchaseOrderLineId ?? "")
           ),
           receiptGroups: receiptGroups(
             receiptLinesOf(line),
