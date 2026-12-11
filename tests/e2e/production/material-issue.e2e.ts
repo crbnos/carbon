@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { faker, unique } from "@carbon/testing/helpers";
-import { type Carbon, test } from "../test.ts";
+import { type Carbon, expect, test } from "../test.ts";
 
 test.describe("production.material-issue", () => {
   test("a part issued in the MES with no storage unit of its own comes from the one that holds it", async ({
@@ -50,6 +50,7 @@ test.describe("production.material-issue", () => {
   });
 
   test("issuing part of a lot says how much of it remains", async ({
+    page,
     ui,
     carbon
   }) => {
@@ -70,7 +71,35 @@ test.describe("production.material-issue", () => {
     // Brought to the operation first: 2 of the lot.
     await (await carbon.pickingList.create({ job })).pickLot(batch);
 
-    await operation.issueLot(material, 0.5);
+    await operation.start();
+    // A slow pick can switch the dialog from Scan to Select while the
+    // operator is typing. Hold the real response at that boundary.
+    const pickedLots = (url: URL) =>
+      url.pathname.replace(/\.data$/, "") === "/api/picked-allocation";
+    const releasePick = Promise.withResolvers<void>();
+    await page.route(pickedLots, async (route) => {
+      await releasePick.promise;
+      await route.continue();
+    });
+    const dialog = page.getByRole("dialog");
+    const quantity = dialog.getByRole("textbox", { name: "Quantity 1" });
+    try {
+      await Promise.all([
+        page.waitForRequest((request) => pickedLots(new URL(request.url()))),
+        page
+          .getByRole("button", { name: `Issue ${material.readableId}` })
+          .click()
+      ]);
+      await expect(quantity).toBeDisabled();
+    } finally {
+      releasePick.resolve();
+    }
+    await expect(dialog.getByRole("tab", { name: "Select" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    await ui.in("dialog").type("Quantity 1", 0.5);
+    await ui.in("dialog").press("Issue");
 
     await ui.sees(`Issued 0.5 of ${batch} — 1.5 remains`);
     await material.assert.holds(shelf, batch, "3.5");

@@ -107,17 +107,6 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await dialog.press("Issue", { saves: true });
   }
 
-  /** Issues `quantity` of a batch material from the lot brought to it,
-   *  which its dialog offers first. */
-  async issueLot(part: { readableId: string }, quantity: number) {
-    await this.openInMes();
-    await this.ui.press(`Issue ${part.readableId}`);
-    await this.ui.in("dialog").type("Quantity 1", quantity);
-    // What it says of the lot shows for a moment only: the test reads it
-    // as soon as the press lands.
-    await this.ui.in("dialog").press("Issue");
-  }
-
   /** Logs `quantity` good parts. */
   async logCompleted(quantity: number) {
     await this.openInMes();

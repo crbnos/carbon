@@ -590,7 +590,7 @@ function IssueMaterialBody({
       : pickedAllocation.length
         ? pickedAllocation
         : canSeedSuggestion
-          ? suggestedAllocation
+          ? (suggestedAllocation ?? [])
           : [];
   // The lots filled in, netted against what is still available. The picked
   // allocation is NOT netted by consumption (pickingListLineTrackedEntity
@@ -637,6 +637,15 @@ function IssueMaterialBody({
         ? "select"
         : "scan");
   const isScanning = activeTab === "scan";
+  // An incoming allocation can replace Scan (and its uncommitted number
+  // field) with Select. Scanning a label still takes ownership immediately.
+  const waitingForBatchPrefill =
+    chosenTab === null &&
+    ((shouldLoadPickedAllocation && !pickedAllocationResolved) ||
+      (shouldSuggestAllocation &&
+        !pickedAllocation.length &&
+        !suggestedAllocation) ||
+      (lotsLoading && seedAllocation.length > 0));
 
   // The rows each tab fills in, under what the operator set (`shownRows`):
   // the lots filled in; else a sole usable lot, which is unambiguous when one
@@ -2049,6 +2058,7 @@ function IssueMaterialBody({
                             <div className="w-24">
                               <NumberField
                                 id={`quantity-${index}`}
+                                isDisabled={waitingForBatchPrefill}
                                 aria-label={t`Quantity ${index + 1}`}
                                 value={batch.quantity}
                                 formatOptions={INPUT_FORMAT.quantity}
@@ -2435,7 +2445,7 @@ function useSuggestedAllocation(args?: {
     // oxlint-disable-next-line react/exhaustive-deps -- keyed on args identity
   }, [key]);
 
-  return { data: fetcher.data?.data ?? [] };
+  return { data: fetcher.data?.data };
 }
 
 // Hook for the lots a picking list already picked for this job material. Loads
