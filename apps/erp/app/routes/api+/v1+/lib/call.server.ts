@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The ONE server-side entry point for running a Carbon API operation outside HTTP:
-// MCP call_tool, the in-app agent, and the workflow dispatcher all call this. It
+// the MCP call tools, the in-app agent, and the workflow dispatcher all call this. It
 // runs the operation through the real oRPC procedure (its service function's gate
 // included) via server-side call(), and folds the outcome into a { success, … }
 // envelope.

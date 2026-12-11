@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import type { MachineOccupant } from "@carbon/lib/production/occupancy";
 import { occupantFromRow } from "@carbon/lib/production/occupancy";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { maintenanceDispatchStatuses } from "~/modules/resources/resources.models";
 import {
   ABILITIES_PAGING,
   CONTRACTORS_PAGING,
@@ -91,7 +92,10 @@ export const maintenanceDispatchesList = {
   > => {
     const args = {
       search: params.get("search"),
-      status: params.get("status") ?? undefined,
+      // An unknown status filters nothing, as before it was applied.
+      status: maintenanceDispatchStatuses.find(
+        (status) => status === params.get("status")
+      ),
       limit,
       cursor,
       exactCount,

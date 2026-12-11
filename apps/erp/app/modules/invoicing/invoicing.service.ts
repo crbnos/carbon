@@ -8118,16 +8118,22 @@ export async function linkStripeCustomerForBilling({
       companyId
     );
     if (contact.data && !contact.data.contact?.email) {
-      const update = await updateCustomerContact(serviceRole, {
+      const updated = await updateCustomerContact(db, companyId, {
         contactId: contact.data.contactId,
-        companyId,
         contact: {
           firstName: contact.data.contact?.firstName ?? "",
           lastName: contact.data.contact?.lastName ?? "",
           email: contactEmail
         }
+      }).catch((error: unknown) => {
+        logger.error("Billing contact email not saved", {
+          companyId,
+          contactId: contact.data.contactId,
+          error
+        });
+        return null;
       });
-      if (update.error) {
+      if (!updated) {
         return { ok: false, message: "the contact email could not be saved" };
       }
     }

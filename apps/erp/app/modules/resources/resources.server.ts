@@ -35,6 +35,7 @@ import {
   isValidTrainingGuideKey,
   locationValidator,
   maintenanceDispatchEventValidator,
+  maintenanceDispatchStatuses,
   maintenanceDispatchValidator,
   maintenanceFailureModeType,
   maintenanceScheduleValidator,
@@ -113,7 +114,7 @@ export const createAbility = defineServiceFn({
 });
 
 /**
- * Deactivate an ability.
+ * Deactivate an ability so its process no longer requires it.
  *
  * @remarks
  * A soft delete: requirement tables still reference the ability. Deactivating
@@ -240,7 +241,11 @@ export const removeEmployeeAbility = defineServiceFn({
 // ---------------------------------------------------------------------------
 
 /**
- * Create a location.
+ * Create a location and return its id.
+ *
+ * @remarks
+ * Saves the location's name, address and time zone. A new location without
+ * `planningTimeFenceDays` has no time fence (0).
  *
  * @mcp
  */
@@ -263,11 +268,13 @@ export const createLocation = defineServiceFn({
 });
 
 /**
- * Update a location.
+ * Change a location's name, address, time zone or time fence.
  *
  * @remarks
- * The location's timezone may change, so its cached timezone is dropped, and
- * a new timezone re-plans the schedule: shifts are local times.
+ * Changes the location with `id`; refused when none has that id. A
+ * `planningTimeFenceDays` left out keeps the stored fence. The location's
+ * timezone may change, so its cached timezone is dropped, and a new timezone
+ * re-plans the schedule: shifts are local times.
  *
  * @mcp
  */
@@ -332,7 +339,7 @@ const processInput = processValidator.safeExtend({
 });
 
 /**
- * Create a process.
+ * Create a process and link its work centers.
  *
  * @remarks
  * Saves the process and links its work centers. When `requiresAbility` is on,
@@ -410,7 +417,7 @@ export const createProcess = defineServiceFn({
 });
 
 /**
- * Update a process.
+ * Save a process and replace its work centers.
  *
  * @remarks
  * Saves the process and replaces its work centers. Turning `requiresAbility`
@@ -543,7 +550,7 @@ const workCenterInput = workCenterValidator.safeExtend({
 });
 
 /**
- * Create a work center.
+ * Create a work center with its processes and shifts.
  *
  * @remarks
  * Saves the work center with its processes and shifts, then tells the
@@ -583,7 +590,7 @@ export const createWorkCenter = defineServiceFn({
 });
 
 /**
- * Update a work center.
+ * Change a work center and replace its processes and shifts.
  *
  * @remarks
  * Saves the work center and replaces its processes and shifts, then tells
@@ -623,7 +630,7 @@ export const updateWorkCenter = defineServiceFn({
 });
 
 /**
- * Reactivate a work center.
+ * Put a deactivated work center back on the schedule.
  *
  * @remarks
  * Its hours return to the schedule, so the scheduler is told.
@@ -658,7 +665,7 @@ export const reactivateWorkCenter = defineServiceFn({
 });
 
 /**
- * Deactivate a work center.
+ * Take a work center off the schedule without deleting it.
  *
  * @remarks
  * A soft delete (`active: false`): job operations and schedules still
@@ -694,7 +701,7 @@ export const deactivateWorkCenter = defineServiceFn({
 });
 
 /**
- * Delete a work center.
+ * Delete a work center that nothing references.
  *
  * @remarks
  * Refused while anything references it: operations on a method, quote or
@@ -755,7 +762,7 @@ export const getWorkCenterReferences = defineServiceFn({
 // ---------------------------------------------------------------------------
 
 /**
- * Create a preventive maintenance schedule.
+ * Create a preventive maintenance schedule and generate its dispatches.
  *
  * @remarks
  * Then generates its dispatches and next due date now, so it shows on the
@@ -793,7 +800,7 @@ export const createMaintenanceSchedule = defineServiceFn({
 });
 
 /**
- * Update a preventive maintenance schedule.
+ * Change a preventive maintenance schedule and regenerate its dispatches.
  *
  * @remarks
  * Then generates its dispatches again, so a change of frequency, active or
@@ -835,7 +842,7 @@ export const updateMaintenanceSchedule = defineServiceFn({
 // Maintenance dispatches
 // ---------------------------------------------------------------------------
 /**
- * Create a maintenance dispatch.
+ * Create a maintenance dispatch under the next dispatch number.
  *
  * @remarks
  * Takes the next dispatch number. `content` is the notes document as JSON. A
@@ -1960,7 +1967,13 @@ export const uncompleteTrainingAssignment = defineServiceFn({
   }
 });
 /**
- * Delete contractor
+ * Delete a contractor.
+ *
+ * @remarks
+ * Removes the contractor with `contractorId`. Refused when no contractor has
+ * that id.
+ *
+ * @param contractorId - The contractor, which is the supplier contact's id. See resources_getContractors.
  *
  * @mcp destructive
  */
@@ -1979,7 +1992,11 @@ export const deleteContractor = defineServiceFn({
 });
 
 /**
- * Delete failure mode
+ * Delete a maintenance failure mode.
+ *
+ * @remarks
+ * Removes the failure mode with `failureModeId`. Refused when none has that
+ * id.
  *
  * @mcp destructive
  */
@@ -1998,7 +2015,10 @@ export const deleteFailureMode = defineServiceFn({
 });
 
 /**
- * Delete location
+ * Delete a location.
+ *
+ * @remarks
+ * Removes the location with `locationId`. Refused when none has that id.
  *
  * @mcp destructive
  */
@@ -2056,7 +2076,10 @@ export const deleteMaintenanceDispatch = defineServiceFn({
 });
 
 /**
- * Delete maintenance schedule
+ * Delete a preventive maintenance schedule.
+ *
+ * @remarks
+ * Removes the schedule with `scheduleId`. Refused when none has that id.
  *
  * @mcp destructive
  */
@@ -2075,7 +2098,12 @@ export const deleteMaintenanceSchedule = defineServiceFn({
 });
 
 /**
- * Delete partner
+ * Delete a partner.
+ *
+ * @remarks
+ * Removes the partner with `partnerId`. Refused when none has that id.
+ *
+ * @param partnerId - The partner, which is the supplier location's id. See resources_getPartners.
  *
  * @mcp destructive
  */
@@ -2094,7 +2122,11 @@ export const deletePartner = defineServiceFn({
 });
 
 /**
- * Activate process
+ * Reactivate a deactivated process.
+ *
+ * @remarks
+ * Sets the process active. Nothing else changes. Refused when no process has
+ * that id.
  *
  * @mcp
  */
@@ -2113,7 +2145,11 @@ export const activateProcess = defineServiceFn({
 });
 
 /**
- * Process deactivate
+ * Deactivate a process without deleting it.
+ *
+ * @remarks
+ * Sets the process inactive. Nothing else changes. Refused when no process
+ * has that id.
  *
  * @mcp
  */
@@ -2132,7 +2168,7 @@ export const processDeactivate = defineServiceFn({
 });
 
 /**
- * Delete process
+ * Delete a process that nothing references.
  *
  * @remarks
  * Refused while anything references it: operations on a method, quote or
@@ -2180,7 +2216,11 @@ export const getProcessReferences = defineServiceFn({
 });
 
 /**
- * Delete shift
+ * Deactivate a shift.
+ *
+ * @remarks
+ * A soft delete: sets the shift inactive and leaves its rows in place.
+ * Refused when no shift has that id.
  *
  * @mcp destructive
  */
@@ -2196,7 +2236,10 @@ export const deleteShift = defineServiceFn({
 });
 
 /**
- * Delete suggestion
+ * Delete a suggestion.
+ *
+ * @remarks
+ * Removes the suggestion with `suggestionId`. Refused when none has that id.
  *
  * @mcp destructive
  */
@@ -2215,7 +2258,10 @@ export const deleteSuggestion = defineServiceFn({
 });
 
 /**
- * Delete training
+ * Delete a training.
+ *
+ * @remarks
+ * Removes the training with `trainingId`. Refused when none has that id.
  *
  * @mcp destructive
  */
@@ -2234,7 +2280,10 @@ export const deleteTraining = defineServiceFn({
 });
 
 /**
- * Delete training assignment
+ * Delete a training assignment.
+ *
+ * @remarks
+ * Removes the assignment with `assignmentId`. Refused when none has that id.
  *
  * @mcp destructive
  */
@@ -2253,7 +2302,11 @@ export const deleteTrainingAssignment = defineServiceFn({
 });
 
 /**
- * Delete training question
+ * Delete a question of a training.
+ *
+ * @remarks
+ * Removes the question with `trainingQuestionId`. Refused when the company
+ * has none with that id.
  *
  * @mcp destructive
  */
@@ -2273,7 +2326,13 @@ export const deleteTrainingQuestion = defineServiceFn({
 });
 
 /**
- * Get abilities
+ * List the active abilities with each employee qualified for them.
+ *
+ * @remarks
+ * Each ability carries its qualified employees and their expiry dates.
+ * Sorted by name.
+ *
+ * @param search - Part of the ability's name, which is its process's name.
  *
  * @mcp read
  */
@@ -2301,7 +2360,7 @@ export const getAbilities = defineServiceFn({
 });
 
 /**
- * Get abilities list
+ * List the id and name of every active ability, sorted by name.
  *
  * @mcp read
  */
@@ -2317,7 +2376,13 @@ export const getAbilitiesList = defineServiceFn({
 });
 
 /**
- * Get ability
+ * Get one active ability with its employee qualifications.
+ *
+ * @remarks
+ * Each qualification has the employee, the last training date and the
+ * expiry.
+ *
+ * @param abilityId - The ability. See resources_getAbilities.
  *
  * @mcp read
  */
@@ -2333,7 +2398,9 @@ export const getAbility = defineServiceFn({
 });
 
 /**
- * Get contractor
+ * Get one contractor by its supplier contact id.
+ *
+ * @param contractorId - The contractor, which is the supplier contact's id. See resources_getContractors.
  *
  * @mcp read
  */
@@ -2352,7 +2419,9 @@ export const getContractor = defineServiceFn({
 });
 
 /**
- * Get contractors
+ * List the active contractors, sorted by last name.
+ *
+ * @param search - Part of the contractor's name or email.
  *
  * @mcp read
  */
@@ -2380,7 +2449,13 @@ export const getContractors = defineServiceFn({
 });
 
 /**
- * Get employee abilities
+ * List an employee's ability qualifications.
+ *
+ * @remarks
+ * Each row has the dates and the ability's curve, shadow weeks and process
+ * name.
+ *
+ * @param employeeId - The employee's user id.
  *
  * @mcp read
  */
@@ -2400,7 +2475,9 @@ export const getEmployeeAbilities = defineServiceFn({
 });
 
 /**
- * Get employee ability
+ * Get one employee ability qualification.
+ *
+ * @param employeeAbilityId - The qualification's id, not the ability's. See resources_getEmployeeAbilities.
  *
  * @mcp read
  */
@@ -2419,7 +2496,7 @@ export const getEmployeeAbility = defineServiceFn({
 });
 
 /**
- * Get failure mode
+ * Get one maintenance failure mode.
  *
  * @mcp read
  */
@@ -2438,7 +2515,9 @@ export const getFailureMode = defineServiceFn({
 });
 
 /**
- * Get failure modes
+ * List the maintenance failure modes, sorted by name.
+ *
+ * @param search - Part of the failure mode's name.
  *
  * @mcp read
  */
@@ -2466,7 +2545,7 @@ export const getFailureModes = defineServiceFn({
 });
 
 /**
- * Get failure modes list
+ * List the id and name of every failure mode, sorted by name.
  *
  * @mcp read
  */
@@ -2482,7 +2561,7 @@ export const getFailureModesList = defineServiceFn({
 });
 
 /**
- * Get location
+ * Get one location with its address and time zone.
  *
  * @mcp read
  */
@@ -2501,7 +2580,9 @@ export const getLocation = defineServiceFn({
 });
 
 /**
- * Get locations
+ * List the company's locations, sorted by name.
+ *
+ * @param search - Part of the location's name.
  *
  * @mcp read
  */
@@ -2529,7 +2610,7 @@ export const getLocations = defineServiceFn({
 });
 
 /**
- * Get locations list
+ * List the id, name and time zone of every location.
  *
  * @mcp read
  */
@@ -2545,7 +2626,7 @@ export const getLocationsList = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch
+ * Get one maintenance dispatch with its assignee, failure modes, schedule and procedure.
  *
  * @mcp read
  */
@@ -2564,7 +2645,7 @@ export const getMaintenanceDispatch = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch comments
+ * List the comments on a maintenance dispatch, newest first.
  *
  * @mcp read
  */
@@ -2583,7 +2664,11 @@ export const getMaintenanceDispatchComments = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch events
+ * List the timecards of a maintenance dispatch, newest first.
+ *
+ * @remarks
+ * Each timecard has its start and end, duration, notes, employee and work
+ * center.
  *
  * @mcp read
  */
@@ -2602,7 +2687,10 @@ export const getMaintenanceDispatchEvents = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch items
+ * List the spare parts issued to a maintenance dispatch.
+ *
+ * @remarks
+ * Each part has its quantity, unit cost and total cost.
  *
  * @mcp read
  */
@@ -2621,7 +2709,11 @@ export const getMaintenanceDispatchItems = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatches by location
+ * List the maintenance dispatches at one location, newest first.
+ *
+ * @param locationId - The location. See resources_getLocations.
+ * @param search - Part of the dispatch number.
+ * @param status - Keep only the dispatches in this status.
  *
  * @mcp read
  */
@@ -2635,7 +2727,7 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0),
     search: z.string().nullable().optional(),
-    status: z.string().optional()
+    status: z.enum(maintenanceDispatchStatuses).optional()
   }),
   permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
@@ -2652,7 +2744,7 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
 });
 
 /**
- * Get maintenance schedule
+ * Get one preventive maintenance schedule with its work center.
  *
  * @mcp read
  */
@@ -2671,7 +2763,11 @@ export const getMaintenanceSchedule = defineServiceFn({
 });
 
 /**
- * Get maintenance schedules by location
+ * List the preventive maintenance schedules at one location, sorted by name.
+ *
+ * @param locationId - The location. See resources_getLocations.
+ * @param search - Part of the schedule's name.
+ * @param active - True lists active schedules only, false inactive ones only; left out, both.
  *
  * @mcp read
  */
@@ -2702,7 +2798,12 @@ export const getMaintenanceSchedulesByLocation = defineServiceFn({
 });
 
 /**
- * Get outstanding trainings for user
+ * List an employee's pending and overdue trainings, overdue first.
+ *
+ * @remarks
+ * Leaves out external assignments, which an admin completes.
+ *
+ * @param employeeId - The employee's user id.
  *
  * @mcp read
  */
@@ -2722,7 +2823,12 @@ export const getOutstandingTrainingsForUser = defineServiceFn({
 });
 
 /**
- * Get training assignment status for employee
+ * List an employee's status on every training assignment.
+ *
+ * @remarks
+ * Overdue first, then Pending, Not Required and Completed.
+ *
+ * @param employeeId - The employee's user id.
  *
  * @mcp read
  */
@@ -2742,7 +2848,10 @@ export const getTrainingAssignmentStatusForEmployee = defineServiceFn({
 });
 
 /**
- * Get partner
+ * Get one partner for an ability.
+ *
+ * @param partnerId - The supplier location's id. See resources_getPartners.
+ * @param abilityId - The ability. See resources_getAbilities.
  *
  * @mcp read
  */
@@ -2762,7 +2871,9 @@ export const getPartner = defineServiceFn({
 });
 
 /**
- * Get partner by supplier id
+ * Get one partner by its supplier location.
+ *
+ * @param partnerId - The supplier location's id. See resources_getPartners.
  *
  * @mcp read
  */
@@ -2781,7 +2892,9 @@ export const getPartnerBySupplierId = defineServiceFn({
 });
 
 /**
- * Get partners
+ * List the active partners, sorted by supplier name.
+ *
+ * @param search - Part of the supplier's name.
  *
  * @mcp read
  */
@@ -2809,7 +2922,7 @@ export const getPartners = defineServiceFn({
 });
 
 /**
- * Get process
+ * Get one process.
  *
  * @mcp read
  */
@@ -2825,7 +2938,9 @@ export const getProcess = defineServiceFn({
 });
 
 /**
- * Get processes
+ * List the company's processes, sorted by name.
+ *
+ * @param search - Part of the process's name.
  *
  * @mcp read
  */
@@ -2853,7 +2968,12 @@ export const getProcesses = defineServiceFn({
 });
 
 /**
- * Get processes list
+ * List the id, name, type and active flag of every process.
+ *
+ * @remarks
+ * Active processes only unless `includeInactive` is true. Sorted by name.
+ *
+ * @param includeInactive - True also lists inactive processes.
  *
  * @mcp read
  */
@@ -2871,7 +2991,7 @@ export const getProcessesList = defineServiceFn({
 });
 
 /**
- * Get suggestion
+ * Get one suggestion.
  *
  * @mcp read
  */
@@ -2890,7 +3010,9 @@ export const getSuggestion = defineServiceFn({
 });
 
 /**
- * Get suggestions
+ * List the suggestions, newest first.
+ *
+ * @param search - Part of the suggestion's text.
  *
  * @mcp read
  */
@@ -2918,7 +3040,9 @@ export const getSuggestions = defineServiceFn({
 });
 
 /**
- * Get training
+ * Get one training with its questions.
+ *
+ * @param id - The training. See resources_getTrainings.
  *
  * @mcp read
  */
@@ -2934,7 +3058,7 @@ export const getTraining = defineServiceFn({
 });
 
 /**
- * Get training assignment
+ * Get one training assignment with its training.
  *
  * @mcp read
  */
@@ -2953,7 +3077,11 @@ export const getTrainingAssignment = defineServiceFn({
 });
 
 /**
- * Get training assignment for completion
+ * Get a training assignment with the training's content and questions.
+ *
+ * @remarks
+ * Returns the assignment with the training's content, guide, video and
+ * questions.
  *
  * @mcp read
  */
@@ -2972,7 +3100,9 @@ export const getTrainingAssignmentForCompletion = defineServiceFn({
 });
 
 /**
- * Get training assignments
+ * List the training assignments, with each training's name and frequency.
+ *
+ * @param trainingId - Only the assignments of this training.
  *
  * @mcp read
  */
@@ -2992,7 +3122,16 @@ export const getTrainingAssignments = defineServiceFn({
 });
 
 /**
- * Get training assignment status
+ * List each employee's status on each training assignment.
+ *
+ * @remarks
+ * Status is Completed, Pending, Overdue or Not Required. Sorted by employee
+ * name unless sorted otherwise.
+ *
+ * @param trainingId - Only this training.
+ * @param trainingAssignmentId - Only this assignment.
+ * @param status - Only rows with this status.
+ * @param search - Part of the training's or employee's name.
  *
  * @mcp read
  */
@@ -3019,7 +3158,11 @@ export const getTrainingAssignmentStatus = defineServiceFn({
 });
 
 /**
- * Get training assignment summary
+ * Get completion counts for each training assignment.
+ *
+ * @remarks
+ * Each row has the assigned, completed, pending and overdue counts and the
+ * completion percentage of one assignment.
  *
  * @mcp read
  */
@@ -3038,7 +3181,9 @@ export const getTrainingAssignmentSummary = defineServiceFn({
 });
 
 /**
- * Get trainings
+ * List the trainings, sorted by name.
+ *
+ * @param search - Part of the training's name.
  *
  * @mcp read
  */
@@ -3066,7 +3211,7 @@ export const getTrainings = defineServiceFn({
 });
 
 /**
- * Get trainings list
+ * List the id, name and status of every active training.
  *
  * @mcp read
  */
@@ -3082,7 +3227,13 @@ export const getTrainingsList = defineServiceFn({
 });
 
 /**
- * Get work center
+ * Get one active work center with its shifts.
+ *
+ * @remarks
+ * Includes its processes, `alwaysOn` flag and the ids of its operating
+ * shifts.
+ *
+ * @param id - The work center. See resources_getWorkCenters.
  *
  * @mcp read
  */
@@ -3098,7 +3249,9 @@ export const getWorkCenter = defineServiceFn({
 });
 
 /**
- * Get work centers
+ * List the work centers, sorted by name.
+ *
+ * @param search - Part of the work center's name.
  *
  * @mcp read
  */
@@ -3126,7 +3279,13 @@ export const getWorkCenters = defineServiceFn({
 });
 
 /**
- * Get work centers by location
+ * List the active work centers at one location, with blocking status.
+ *
+ * @remarks
+ * Each work center says whether a maintenance dispatch currently blocks it
+ * (`isBlocked`) and which one.
+ *
+ * @param locationId - The location. See resources_getLocations.
  *
  * @mcp read
  */
@@ -3145,7 +3304,7 @@ export const getWorkCentersByLocation = defineServiceFn({
 });
 
 /**
- * Get work centers list
+ * List every active work center, sorted by name.
  *
  * @mcp read
  */
@@ -3161,7 +3320,11 @@ export const getWorkCentersList = defineServiceFn({
 });
 
 /**
- * Get work centers list with blocking status
+ * List every active work center, with whether maintenance blocks it.
+ *
+ * @remarks
+ * Each row says whether a maintenance dispatch currently blocks the work
+ * center and which one.
  *
  * @mcp read
  */
@@ -3180,7 +3343,11 @@ export const getWorkCentersListWithBlockingStatus = defineServiceFn({
 });
 
 /**
- * Processes that do not yet have an ability
+ * List the active processes that do not have an ability yet.
+ *
+ * @remarks
+ * Leaves out Outside Processing, which runs at a supplier and needs no
+ * operator ability.
  *
  * @mcp read
  */
@@ -3199,7 +3366,15 @@ export const getProcessesWithoutAbility = defineServiceFn({
 });
 
 /**
- * Update ability
+ * Change how often an ability must be renewed.
+ *
+ * @remarks
+ * Sets `recertifyEveryDays` on the ability with `id`. The name is not
+ * stored: it comes from the ability's process. Refused when no ability has
+ * that id.
+ *
+ * @param id - The ability. See resources_getAbilities.
+ * @param ability - The fields to change: recertifyEveryDays (days between renewals; null for none).
  *
  * @mcp
  */
@@ -3225,7 +3400,10 @@ export const updateAbility = defineServiceFn({
 });
 
 /**
- * Update suggestion emoji
+ * Set the emoji on a suggestion.
+ *
+ * @remarks
+ * Refused when no suggestion has that id.
  *
  * @mcp
  */
@@ -3245,7 +3423,13 @@ export const updateSuggestionEmoji = defineServiceFn({
 });
 
 /**
- * Update training question order
+ * Set the sort order of training questions.
+ *
+ * @remarks
+ * Sets `sortOrder` on each question listed, one update per question and not
+ * in one transaction. Questions not listed keep theirs.
+ *
+ * @param updates - The questions to move, each with its id and new sort order.
  *
  * @mcp
  */
@@ -3266,10 +3450,12 @@ export const updateTrainingQuestionOrder = defineServiceFn({
 });
 
 /**
- * Create a contractor
+ * Create a contractor from a supplier contact.
  *
  * @remarks
- * Upsert contractor
+ * Creates a contractor under `id`, which is the supplier contact's id, with
+ * its `hoursPerWeek` and optional `abilities`. Only inserts: an id that
+ * already exists is an error.
  *
  * @mcp destructive
  */
@@ -3278,15 +3464,13 @@ export const createContractor = defineServiceFn({
     id: z
       .string()
       .describe(
-        "Updates the existing record with this key; creates one when there is none."
+        "The new contractor's id, which is the supplier contact's id. Refused if a contractor already has it."
       ),
     hoursPerWeek: z.number().optional(),
     abilities: z
       .array(z.string())
       .optional()
-      .describe(
-        "Replaces the contractor's abilities when sent; left out, they are kept."
-      ),
+      .describe("The abilities to give the contractor, by ability id."),
     customFields: z.unknown().optional()
   }),
   permission: { "resources.abilities": "Create" },
@@ -3302,10 +3486,12 @@ export const createContractor = defineServiceFn({
 });
 
 /**
- * Update a contractor
+ * Change a contractor's hours and abilities.
  *
  * @remarks
- * Upsert contractor
+ * Changes the contractor with `id`; refused when none has that id. When
+ * `abilities` is sent it replaces the contractor's abilities (the old ones
+ * are deleted and these are inserted); left out, they are kept.
  *
  * @mcp destructive
  */
@@ -3313,9 +3499,7 @@ export const updateContractor = defineServiceFn({
   input: z.looseObject({
     id: z
       .string()
-      .describe(
-        "Updates the existing record with this key; creates one when there is none."
-      ),
+      .describe("The contractor to change; refused if it does not exist."),
     hoursPerWeek: z.number().optional(),
     abilities: z
       .array(z.string())
@@ -3338,10 +3522,10 @@ export const updateContractor = defineServiceFn({
 });
 
 /**
- * Create a failure mode
+ * Create a maintenance failure mode.
  *
  * @remarks
- * The failure mode form's create: a name and a type.
+ * Saves a name and a type (Maintenance, Quality, Operations or Other).
  *
  * @mcp
  */
@@ -3364,10 +3548,10 @@ export const createFailureMode = defineServiceFn({
 });
 
 /**
- * Update a failure mode
+ * Change a maintenance failure mode's name and type.
  *
  * @remarks
- * The failure mode form's save: its name and type.
+ * Changes the failure mode with `id`; refused when none has that id.
  *
  * @mcp
  */
@@ -3391,7 +3575,7 @@ export const updateFailureMode = defineServiceFn({
 });
 
 /**
- * Create a maintenance dispatch comment
+ * Add a comment to a maintenance dispatch.
  *
  * @remarks
  * Refused when the dispatch is Completed or Cancelled.
@@ -3424,7 +3608,7 @@ export const createMaintenanceDispatchComment = defineServiceFn({
 });
 
 /**
- * Add a spare part to a maintenance dispatch, issued from inventory.
+ * Issue an untracked spare part from stock to a maintenance dispatch.
  *
  * @remarks
  * The same as `issueMaintenancePart` with a `quantity`: refused when the
@@ -3460,10 +3644,12 @@ export const createMaintenanceDispatchItem = defineServiceFn({
 });
 
 /**
- * Create a partner
+ * Create a partner from a supplier location.
  *
  * @remarks
- * Upsert partner
+ * Creates a partner under `id`, which is the supplier location's id.
+ * `hoursPerWeek` is required. Only inserts: an id that already exists is an
+ * error.
  *
  * @mcp
  */
@@ -3473,7 +3659,7 @@ export const createPartner = defineServiceFn({
       .string()
       .min(1)
       .describe(
-        "Updates the existing record with this key; creates one when there is none."
+        "The new partner's id, which is the supplier location's id. Refused if a partner already has it."
       ),
     hoursPerWeek: z.number().min(0),
     customFields: z.unknown().optional()
@@ -3491,10 +3677,11 @@ export const createPartner = defineServiceFn({
 });
 
 /**
- * Update a partner
+ * Change a partner's weekly hours.
  *
  * @remarks
- * Upsert partner
+ * Changes the partner with `id`; refused when none has that id.
+ * `hoursPerWeek` is required.
  *
  * @mcp
  */
@@ -3504,9 +3691,7 @@ export const updatePartner = defineServiceFn({
       id: z
         .string()
         .min(1)
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        ),
+        .describe("The partner to change; refused if it does not exist."),
       hoursPerWeek: z.number().min(0),
       customFields: z.unknown().optional()
     })
@@ -3524,10 +3709,12 @@ export const updatePartner = defineServiceFn({
 });
 
 /**
- * Create a training
+ * Create a training.
  *
  * @remarks
- * Upsert training
+ * Saves a training with its `name`, its written `content` (the editor's
+ * document) and the ability it grants on completion (`grantsAbilityId`).
+ * Returns the new id.
  *
  * @mcp
  */
@@ -3535,29 +3722,28 @@ export const createTraining = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     content: optionalTiptapDoc,
-    grantsAbilityId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    grantsAbilityId: z.string().optional()
   }),
   permission: { "resources.training": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a training
+ * Change a training's name, content and granted ability.
  *
  * @remarks
- * Upsert training
+ * Changes the training with `id`; refused when none has that id.
  *
  * @mcp
  */
@@ -3569,7 +3755,7 @@ export const updateTraining = defineServiceFn({
       grantsAbilityId: z.string().optional(),
       id: z
         .string()
-        .describe("Send to update that record; omit to create a new one.")
+        .describe("The training to change; refused if it does not exist.")
         .optional()
     })
     .required({ id: true }),
@@ -3586,10 +3772,14 @@ export const updateTraining = defineServiceFn({
 });
 
 /**
- * Create a training question
+ * Add a question to a training.
  *
  * @remarks
- * Upsert training question
+ * Adds a question to `trainingId`. `type` decides which fields apply:
+ * `options` and `correctAnswers` for MultipleChoice and MultipleAnswers,
+ * `correctBoolean` for TrueFalse, `matchingPairs` (a JSON string) for
+ * MatchingPairs, and `correctNumber` with `tolerance` for Numerical. Returns
+ * the new id.
  *
  * @mcp
  */
@@ -3611,29 +3801,29 @@ export const createTrainingQuestion = defineServiceFn({
     correctBoolean: z.union([z.boolean(), z.string()]).optional(),
     matchingPairs: z.string().optional(),
     correctNumber: z.number().optional(),
-    tolerance: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    tolerance: z.number().min(0).optional()
   }),
   permission: { "resources.training": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a training question
+ * Change a question of a training.
  *
  * @remarks
- * Upsert training question
+ * Changes the question with `id`; refused when none has that id. The fields
+ * are those of `createTrainingQuestion`.
  *
  * @mcp
  */
@@ -3659,7 +3849,9 @@ export const updateTrainingQuestion = defineServiceFn({
       tolerance: z.number().min(0).optional(),
       id: z
         .string()
-        .describe("Send to update that record; omit to create a new one.")
+        .describe(
+          "The training question to change; refused if it does not exist."
+        )
         .optional()
     })
     .required({ id: true }),

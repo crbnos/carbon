@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-11T15:39:32.993Z",
+  "exportedAt": "2026-12-11T15:43:55.013Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -532,7 +532,8 @@
         "stepOrderPolicy",
         "requirePauseReason",
         "requireNextJob",
-        "operationIdleTimeoutMinutes"
+        "operationIdleTimeoutMinutes",
+        "planningWeekStartDay"
       ]
     },
     {

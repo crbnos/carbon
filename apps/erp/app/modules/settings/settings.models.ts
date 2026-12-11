@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { Constants, type Database } from "@carbon/database";
 import { weekNumberings } from "@carbon/database/sequence-tokens";
 import { serialNumberTimings } from "@carbon/database/serial-number-timing";
 import { stepOrderPolicies } from "@carbon/database/step-order-policy";
@@ -338,6 +338,12 @@ export const serviceSettingsValidator = z.object({
 });
 
 export const mrpScheduleTypes = ["Every 3 Hours", "Daily"] as const;
+
+export const weekStartDays = Constants.public.Enums.weekStartDay;
+
+export const planningWeekStartDayValidator = z.object({
+  planningWeekStartDay: z.enum(weekStartDays)
+});
 
 /**
  * "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs

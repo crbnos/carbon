@@ -28,14 +28,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);
   const search = searchParams.get("search");
-  const uid = searchParams.get("uid");
   const { sorts, filters } = getGenericQueryFilters(searchParams);
 
   // The list is a tree (`arrayToTree`), and a page cut can split a group from
   // its parent, so it loads once: the first SINGLE_LOAD_LIMIT groups.
   const groups = await api.users.getGroups({
     search,
-    uid,
     limit: SINGLE_LOAD_LIMIT,
     offset: 0,
     sorts,

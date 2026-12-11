@@ -123759,6 +123759,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
           },
           {
@@ -124148,6 +124151,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
           },
           {
@@ -124489,6 +124495,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
@@ -205401,6 +205410,7 @@ export default {
         "holdUnitsWithOpenIssues",
         "pickMadePartsOnRelease",
         "planReorderPointItemsFromStock",
+        "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
         "requireNextJob"
@@ -205974,6 +205984,12 @@ export default {
         operationIdleTimeoutMinutes: {
           format: "integer",
           type: "integer"
+        },
+        planningWeekStartDay: {
+          default: "Sunday",
+          enum: ["Sunday", "Monday"],
+          format: 'public."weekStartDay"',
+          type: "string"
         },
         stepOrderPolicy: {
           default: "Off",
@@ -273103,6 +273119,12 @@ export default {
     },
     "rowFilter.companySettings.operationIdleTimeoutMinutes": {
       name: "operationIdleTimeoutMinutes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planningWeekStartDay": {
+      name: "planningWeekStartDay",
       required: false,
       in: "query",
       type: "string"

@@ -1111,7 +1111,12 @@ export const certifyItarUser = defineServiceFn({
   }
 });
 /**
- * The ITAR gate: does a valid, unexpired entity Rider acceptance exist for this company, and a valid user attestation for this user
+ * Say whether the company and the caller hold a valid ITAR certification.
+ *
+ * @remarks
+ * Returns `entityCertified` (the company has an unexpired entity Rider
+ * acceptance) and `userCertified` (the caller has an unexpired user
+ * attestation). A person needs both to enter a controlled environment.
  *
  * @mcp read
  */
@@ -1128,7 +1133,11 @@ export const getItarCertificationStatus = defineServiceFn({
 });
 
 /**
- * The company's latest entity Rider acceptance, or null when nobody has accepted one yet
+ * Get the company's latest ITAR entity Rider acceptance, or null.
+ *
+ * @remarks
+ * Returns who accepted it, when, and its document version and expiry, even
+ * when expired. Null when nobody has accepted one.
  *
  * @mcp read
  */
@@ -1147,7 +1156,11 @@ export const getItarEntityCertification = defineServiceFn({
 });
 
 /**
- * Compliance report source: every active employee with their latest ITAR certification (version / date / expiry)
+ * List every active employee with their latest ITAR user certification.
+ *
+ * @remarks
+ * Each row has the document version, the date certified and the expiry, all
+ * null for an employee who never certified.
  *
  * @mcp read
  */
@@ -1166,7 +1179,13 @@ export const getItarCertificationReport = defineServiceFn({
 });
 
 /**
- * Delete group
+ * Delete a group.
+ *
+ * @remarks
+ * Removes the group with `groupId`. Refused when no group has that id or the
+ * caller cannot delete it.
+ *
+ * @param groupId - The group. See users_getGroups.
  *
  * @mcp destructive
  */
@@ -1182,7 +1201,12 @@ export const deleteGroup = defineServiceFn({
 });
 
 /**
- * Get customers
+ * List the customer portal accounts, with each user and their customer.
+ *
+ * @remarks
+ * Sorted by last name.
+ *
+ * @param search - Part of the user's full name.
  *
  * @mcp read
  */
@@ -1210,7 +1234,9 @@ export const getCustomers = defineServiceFn({
 });
 
 /**
- * Get employee
+ * Get one employee's record, with name, email and status.
+ *
+ * @param id - The employee's user id.
  *
  * @mcp read
  */
@@ -1230,7 +1256,10 @@ export const getEmployee = defineServiceFn({
 });
 
 /**
- * Get unrevoked invite emails
+ * List the email addresses of invites that are pending.
+ *
+ * @remarks
+ * An invite is pending when it was neither accepted nor revoked.
  *
  * @mcp read
  */
@@ -1249,7 +1278,7 @@ export const getUnrevokedInviteEmails = defineServiceFn({
 });
 
 /**
- * User ids in this company with a verified authenticator
+ * List the ids of this company's users who have a verified authenticator.
  *
  * @mcp read
  */
@@ -1268,7 +1297,13 @@ export const getUsersWithVerifiedMfa = defineServiceFn({
 });
 
 /**
- * Get employees
+ * List employees with their type, status and contact details.
+ *
+ * @remarks
+ * Active and Invited employees by default; a `status` filter (Active,
+ * Invited or Inactive) replaces that default. Sorted by last name.
+ *
+ * @param search - Part of the employee's name.
  *
  * @mcp read
  */
@@ -1296,7 +1331,13 @@ export const getEmployees = defineServiceFn({
 });
 
 /**
- * Gets console operators — users with @console.internal emails
+ * List the shop floor console operators.
+ *
+ * @remarks
+ * Console operators are the employees whose email ends in
+ * `@console.internal`. Sorted by last name.
+ *
+ * @param search - Part of the operator's name.
  *
  * @mcp read
  */
@@ -1324,7 +1365,9 @@ export const getConsoleOperators = defineServiceFn({
 });
 
 /**
- * Get employee type
+ * Get one employee type.
+ *
+ * @param employeeTypeId - The employee type. See users_getEmployeeTypes.
  *
  * @mcp read
  */
@@ -1343,7 +1386,9 @@ export const getEmployeeType = defineServiceFn({
 });
 
 /**
- * Get employee types
+ * List the company's employee types, sorted by name.
+ *
+ * @param search - Part of the type's name.
  *
  * @mcp read
  */
@@ -1372,7 +1417,11 @@ export const getEmployeeTypes = defineServiceFn({
 });
 
 /**
- * Get invitable
+ * List active employees of other companies who are not in this one.
+ *
+ * @remarks
+ * Active means the person's account is active; companies the person is
+ * already in are excluded.
  *
  * @mcp read
  */
@@ -1388,7 +1437,10 @@ export const getInvitable = defineServiceFn({
 });
 
 /**
- * Get modules
+ * List the module names a permission grant can hold.
+ *
+ * @remarks
+ * Only modules that have pages, sorted by name.
  *
  * @mcp read
  */
@@ -1401,7 +1453,9 @@ export const getModules = defineServiceFn({
 });
 
 /**
- * Get group
+ * Get a group's id and name.
+ *
+ * @param groupId - The group. See users_getGroups.
  *
  * @mcp read
  */
@@ -1417,7 +1471,12 @@ export const getGroup = defineServiceFn({
 });
 
 /**
- * Get group members
+ * List the direct members of a group, users and groups.
+ *
+ * @remarks
+ * Each row names the member and carries `memberUserId` or `memberGroupId`.
+ *
+ * @param groupId - The group. See users_getGroups.
  *
  * @mcp read
  */
@@ -1436,7 +1495,13 @@ export const getGroupMembers = defineServiceFn({
 });
 
 /**
- * Get groups
+ * List the company's groups, with their members.
+ *
+ * @remarks
+ * Groups that are not a person's own identity group. A group whose name
+ * matches also brings its child groups.
+ *
+ * @param search - Part of the group's name.
  *
  * @mcp read
  */
@@ -1448,8 +1513,7 @@ export const getGroups = defineServiceFn({
       .describe("Rows per page. Left out, the read is not paged.")
       .optional(),
     offset: z.number().int().default(0),
-    search: z.string().nullable().optional(),
-    uid: z.string().nullable().optional()
+    search: z.string().nullable().optional()
   }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1465,7 +1529,13 @@ export const getGroups = defineServiceFn({
 });
 
 /**
- * Get group emails
+ * List the email addresses of the active users in groups.
+ *
+ * @remarks
+ * Returns the addresses of every user who belongs to any of the groups,
+ * directly or through a member group. Empty when none is given.
+ *
+ * @param groupIds - The groups. See users_getGroups.
  *
  * @mcp read
  */
@@ -1481,7 +1551,17 @@ export const getGroupEmails = defineServiceFn({
 });
 
 /**
- * Get user select groups
+ * List groups for a people picker, with user and group counts.
+ *
+ * @remarks
+ * Without `search` it lists the top-level groups only. With `search` it
+ * lists matching groups at any depth. Each row carries the counts of its
+ * active users and its member groups.
+ *
+ * @param type - employee, customer or supplier; left out, all groups.
+ * @param search - Part of the group's name.
+ * @param limit - Rows per page.
+ * @param offset - Rows to skip.
  *
  * @mcp read
  */
@@ -1506,7 +1586,9 @@ export const getUserSelectGroups = defineServiceFn({
 });
 
 /**
- * Get user select group members
+ * List the users and groups inside one group, for a people picker.
+ *
+ * @param groupId - The group. See users_getUserSelectGroups.
  *
  * @mcp read
  */
@@ -1526,7 +1608,16 @@ export const getUserSelectGroupMembers = defineServiceFn({
 });
 
 /**
- * Search users for select
+ * Search the active users a people picker can reach by name.
+ *
+ * @remarks
+ * Finds users who are members of this company's groups, at most 100 rows,
+ * repeating a user once per group. The user type decides which groups count.
+ *
+ * @param q - Part of the user's full name.
+ * @param type - employee, customer or supplier; left out, employees.
+ * @param excludeSelf - True leaves the caller out.
+ * @param allowedIds - Only these user ids.
  *
  * @mcp read
  */
@@ -1551,7 +1642,14 @@ export const searchUsersForSelect = defineServiceFn({
 });
 
 /**
- * Resolve user select ids
+ * Look up the users and groups behind a list of ids.
+ *
+ * @remarks
+ * Returns the name, email and avatar of each user id, and the name of each
+ * group id that is the company's. Ids that match neither are left out.
+ * Changes nothing.
+ *
+ * @param ids - User ids and group ids.
  *
  * @mcp
  */
@@ -1568,7 +1666,12 @@ export const resolveUserSelectIds = defineServiceFn({
 });
 
 /**
- * Get suppliers
+ * List the supplier portal accounts, with each user and their supplier.
+ *
+ * @remarks
+ * Sorted by last name.
+ *
+ * @param search - Part of the user's full name.
  *
  * @mcp read
  */
@@ -1810,7 +1913,11 @@ export const setOwnFlag = defineServiceFn({
 });
 
 /**
- * Get notification preferences
+ * List the caller's notification switches for this company.
+ *
+ * @remarks
+ * Each row is a topic, a channel (email or slack) and whether it is on.
+ * Account-level topics apply across companies.
  *
  * @mcp read
  */
@@ -1830,7 +1937,15 @@ export const getNotificationPreferences = defineServiceFn({
 });
 
 /**
- * Upsert notification preference
+ * Turn one notification topic on or off for a channel, for the caller.
+ *
+ * @remarks
+ * Saves the caller's setting for `topic` on `channel`, replacing the earlier
+ * one.
+ *
+ * @param topic - The notification topic. See users_getNotificationPreferences.
+ * @param channel - email or slack.
+ * @param enabled - True turns it on.
  *
  * @mcp
  */
@@ -1853,7 +1968,9 @@ export const upsertNotificationPreference = defineServiceFn({
 });
 
 /**
- * Get account
+ * Get one user's account record.
+ *
+ * @param id - The user's id.
  *
  * @mcp read
  */
@@ -1869,7 +1986,7 @@ export const getAccount = defineServiceFn({
 });
 
 /**
- * Return the connected user's own profile (id, email, name)
+ * Get the caller's own id, email, name and avatar.
  *
  * @mcp read
  */
@@ -1885,7 +2002,11 @@ export const getCurrentUser = defineServiceFn({
 });
 
 /**
- * Get all attribute categories
+ * List the attribute categories with the caller's own values.
+ *
+ * @remarks
+ * Each category lists its attributes, their data type and list options, and
+ * the caller's value for each.
  *
  * @mcp read
  */
@@ -1905,7 +2026,13 @@ export const getAllAttributeCategories = defineServiceFn({
 });
 
 /**
- * Get attribute category with values
+ * Get one attribute category with the caller's own values.
+ *
+ * @remarks
+ * Lists its attributes, their data type and list options, and the caller's
+ * value for each.
+ *
+ * @param categoryId - The attribute category.
  *
  * @mcp read
  */
@@ -1926,7 +2053,13 @@ export const getAttributeCategoryWithValues = defineServiceFn({
 });
 
 /**
- * Update public account
+ * Change a user's first name, last name, about text and phone.
+ *
+ * @remarks
+ * Saves the fields on the user with `id`. Refused when the caller cannot
+ * change that account.
+ *
+ * @param id - The user to change.
  *
  * @mcp
  */

@@ -11272,6 +11272,9 @@ msgstr "Talep tahmini = Açık satış siparişlerinden, açık iş emirlerinden
 msgid "Demand Forecasts"
 msgstr "Talep Tahminleri"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Talep tahminleri, yedi gününün altısını paylaştığı yeni haftaya taşınır."
+
 msgid "Demand projection"
 msgstr "Talep Tahmini"
 
@@ -24158,6 +24161,15 @@ msgstr "Planlama zaman sınırı (gün)"
 msgid "Planning time fence days"
 msgstr "Planlama zaman sınırı (gün)"
 
+msgid "Planning Week"
+msgstr "Planlama Haftası"
+
+msgid "Planning week start updated"
+msgstr "Planlama haftası başlangıcı güncellendi"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Planlama haftası başlangıcı güncellendi, ancak MRP çalıştırılmadı. Bir planlama sayfasında Yeniden Hesapla'yı seçin."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Önerilen yenileme miktarı üzerinde planlamanın alt sınırı; bir tedarikçinin MOQ'sından farklı olan, tedarikçi parçası kaydında bulunan."
 
@@ -32452,6 +32464,9 @@ msgstr "Bu operasyonun işi programa uygun tutmak için bitirmesi gereken tarih.
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "Bu RFQ'yu müşteriden aldığınız tarih. Varsayılan olarak bugün ayarlanır."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "MRP, Malzeme Planlama, Üretim Planlama, Talep Tahminleri ve planlama satın alma siparişlerinin haftalarının başladığı gün. Takvim haftalarıyla birlikte Pazartesi, ISO 8601 haftalarını verir."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "Müşteriye teklif gönderme son tarihi."
 
@@ -36556,6 +36571,9 @@ msgstr "Haftalar Ayarlar → Şirket bölümünde numaralandırılır."
 
 msgid "Weeks Open"
 msgstr "Açık Haftalar"
+
+msgid "Weeks start on"
+msgstr "Haftalar şu gün başlar"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Haftalar Pazartesi günü başlar. 1. hafta, yılın ilk Perşembe gününü içeren haftadır; böylece bir hafta asla bölünmez: 1 Ocak 2027 Cuma günü 2026'nın 53. haftasındadır."

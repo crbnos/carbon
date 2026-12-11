@@ -8784,6 +8784,7 @@ export type Database = {
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
           pickMadePartsOnRelease: boolean;
+          planningWeekStartDay: Database["public"]["Enums"]["weekStartDay"];
           planReorderPointItemsFromStock: boolean;
           plmReleaseControl: string;
           postAppliedBurden: boolean;
@@ -8897,6 +8898,7 @@ export type Database = {
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planningWeekStartDay?: Database["public"]["Enums"]["weekStartDay"];
           planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
@@ -9009,6 +9011,7 @@ export type Database = {
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planningWeekStartDay?: Database["public"]["Enums"]["weekStartDay"];
           planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
@@ -118869,6 +118872,7 @@ export type Database = {
         | "To Receive"
         | "Completed"
         | "Cancelled";
+      weekStartDay: "Sunday" | "Monday";
     };
     CompositeTypes: {
       [_ in never]: never;

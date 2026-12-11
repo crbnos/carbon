@@ -81,7 +81,7 @@ The check reads the method of the line (`salesOrderLine.methodType`):
 
 ### 4. ATP: free stock by week, with look-ahead
 
-The check uses weekly periods, as MRP does. A week starts on Sunday (`startOfWeek(today, "en-US")`). Week 0 is the current week. The last week is the week of the fence date.
+The check uses weekly periods, as MRP does. A week starts on the company's planning week start day, Sunday by default (`startOfPlanningWeek`). Week 0 is the current week. The last week is the week of the fence date.
 
 The check reads live data in 5 queries for all the items of the request:
 
@@ -144,7 +144,7 @@ If a later save passes the check, the server clears the 2 override columns. A co
 | Where the level lives | `companySettings` default + `itemPlanning` override per item and location, NULL = inherit | Copies `defaultPlanningHorizonDays` / `itemPlanning.planningHorizonDays`; the line has a location |
 | The fence | The cumulative lead time through the BOM; no separate fence setting | The user decided; SAP RLT and Oracle infinite fence; no setup; no clash with `planningTimeFenceDays` |
 | Meaning of a make item's `leadTime` | Its own build time; components add to it | Glossary `item-manufacturing-lead-time` defines it so |
-| Days or weeks for ATP | Weeks, Sunday start, as MRP | The user decided; the check and MRP agree |
+| Days or weeks for ATP | Weeks on the planning week start day, as MRP | The user decided; the check and MRP agree |
 | ATP method | Cumulative with look-ahead | D365, NetSuite, APICS; protects later promises (research pattern 6) |
 | ATP data | Live open lines, not the stored MRP output | Stored output lags up to 3 hours and holds the line's old quantity, which the check cannot remove per line |
 | CTP answer | End of queue (`queued`) | A promise must hold without a change to other jobs |

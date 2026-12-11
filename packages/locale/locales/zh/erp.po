@@ -11272,6 +11272,9 @@ msgstr "需求预测 = 来自未结销售订单、启用工单和生产预测的
 msgid "Demand Forecasts"
 msgstr "需求预测"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "需求预测会移动到与其七天中有六天重叠的新周。"
+
 msgid "Demand projection"
 msgstr "需求预测"
 
@@ -24158,6 +24161,15 @@ msgstr "计划时界（天）"
 msgid "Planning time fence days"
 msgstr "计划时界（天）"
 
+msgid "Planning Week"
+msgstr "计划周"
+
+msgid "Planning week start updated"
+msgstr "计划周起始日已更新"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "计划周起始日已更新，但 MRP 未运行。请在计划页面上点击“重新计算”。"
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "计划对建议补货数量的下限；不同于供应商的最小订购量 (MOQ)，该值位于供应商-物料记录上。"
 
@@ -32452,6 +32464,9 @@ msgstr "此操作必须完成的日期以保持工作按计划进行。固定它
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "您从客户收到此询价单的日期。默认为今天。"
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "MRP、物料规划、生产计划、需求预测和计划采购订单的周从这一天开始。星期一加日历周即为 ISO 8601 周。"
+
 msgid "The deadline to send your quote to the customer."
 msgstr "向客户发送报价的截止日期。"
 
@@ -36556,6 +36571,9 @@ msgstr "周编号在“设置”→“公司”中设置。"
 
 msgid "Weeks Open"
 msgstr "未结周数"
+
+msgid "Weeks start on"
+msgstr "每周起始日"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "周从周一开始。第1周是包含当年第一个周四的那一周，因此一周不会被拆分：2027年1月1日（周五）属于2026年第53周。"
