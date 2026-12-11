@@ -32521,6 +32521,9 @@ msgstr "Les premières heures, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "La méthode de qualité en huit disciplines, modélisée avec les tâches du flux de travail de non-conformité plutôt que codée en dur."
 
+msgid "The email did not go out"
+msgstr ""
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "L'employé responsable de ce centre de coûts — lorsque les approbations de bons de commande sont activées, c'est l'approbateur des dépenses enregistrées contre lui."
 

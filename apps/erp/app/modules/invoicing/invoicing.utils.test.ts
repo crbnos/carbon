@@ -589,11 +589,12 @@ describe("salesInvoiceState", () => {
   });
   const SENT_AT = "2026-12-02T09:00:00Z";
   const QUEUED_AT = "2026-12-02T08:00:00Z";
+  const AS_OF = "2026-12-02T08:05:00Z";
 
-  const decide = (fields: SalesInvoiceSendFields) => ({
-    state: salesInvoiceState(fields),
-    sendState: salesInvoiceSendState(fields),
-    canSend: canSendSalesInvoice(fields)
+  const decide = (fields: SalesInvoiceSendFields, asOf = AS_OF) => ({
+    state: salesInvoiceState(fields, asOf),
+    sendState: salesInvoiceSendState(fields, asOf),
+    canSend: canSendSalesInvoice(fields, asOf)
   });
 
   it("a Draft is Draft, with no send state, and cannot be sent", () => {
@@ -638,6 +639,18 @@ describe("salesInvoiceState", () => {
       sendState: "Sending",
       canSend: false
     });
+  });
+
+  it("a queued send stays Sending up to the timeout", () => {
+    expect(
+      decide(invoice({ sendQueuedAt: QUEUED_AT }), "2026-12-02T08:15:00Z")
+    ).toEqual({ state: "Sending", sendState: "Sending", canSend: false });
+  });
+
+  it("a queued send nothing ended within the timeout is Not sent and can be sent again", () => {
+    expect(
+      decide(invoice({ sendQueuedAt: QUEUED_AT }), "2026-12-02T08:16:00Z")
+    ).toEqual({ state: "Not sent", sendState: "Not sent", canSend: true });
   });
 
   it("a failed send is Not sent and can be sent again", () => {

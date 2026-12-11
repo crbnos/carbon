@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { SalesInvoiceState } from "~/modules/invoicing/invoicing.utils";
 
 /** An invoice's state (`salesInvoiceState`) as one colored badge. */
@@ -14,6 +14,7 @@ export default function SalesInvoiceStateBadge({
   state: SalesInvoiceState;
   tooltip?: string | null;
 }) {
+  const { t } = useLingui();
   switch (state) {
     case "Draft":
       return (
@@ -52,8 +53,9 @@ export default function SalesInvoiceStateBadge({
         </Status>
       );
     case "Not sent":
+      // A send that timed out recorded no error of its own.
       return (
-        <Status color="red" tooltip={tooltip}>
+        <Status color="red" tooltip={tooltip ?? t`The email did not go out`}>
           <Trans>Not sent</Trans>
         </Status>
       );
