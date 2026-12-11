@@ -9607,6 +9607,151 @@ function sumBilledLineCharges<Row extends { lineId: string | null }>(
 }
 
 /**
+ * The rep fields a new sales invoice line keeps (`salesInvoiceLine.salesPerson*`).
+ * A null `salesPersonCapturedAt` means never captured; captured with a null
+ * id means deliberately blank.
+ */
+export type SalesInvoiceLineSalesPerson = {
+  salesPersonId: string | null;
+  salesPersonName: string | null;
+  salesPersonCapturedAt: string;
+};
+
+/**
+ * Capture the rep of a sales order for the invoice lines made from it: the
+ * order's `salesPersonId` and that person's name as an employee of this
+ * company, read now. Call it inside the transaction that inserts the lines,
+ * so a later edit of the order or a rename does not change who sold them.
+ * An order with no rep is captured as deliberately blank.
+ *
+ * @throws NotFoundError when the order is not this company's.
+ */
+export async function captureSalesOrderSalesPerson(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; salesOrderId: string; capturedAt: string }
+): Promise<SalesInvoiceLineSalesPerson> {
+  const row = await db
+    .selectFrom("salesOrder")
+    .leftJoin("employee", (join) =>
+      join
+        .onRef("employee.id", "=", "salesOrder.salesPersonId")
+        .onRef("employee.companyId", "=", "salesOrder.companyId")
+    )
+    .leftJoin("user", "user.id", "employee.id")
+    .select(["salesOrder.salesPersonId", "user.fullName"])
+    .where("salesOrder.id", "=", args.salesOrderId)
+    .where("salesOrder.companyId", "=", args.companyId)
+    .executeTakeFirst();
+  if (!row) throw new NotFoundError("Sales order not found");
+  const salesPersonId = row.salesPersonId || null;
+  return {
+    salesPersonId,
+    // A rep who is not this company's employee keeps the id but no name:
+    // the accounting sync holds the line rather than guess a name.
+    salesPersonName: salesPersonId ? row.fullName?.trim() || null : null,
+    salesPersonCapturedAt: args.capturedAt
+  };
+}
+
+/**
+ * Capture the rep, once, on every line of a sales invoice that was never
+ * captured (lines made before capture existed, or by a caller that does not
+ * set it): the rep of the line's sales order (through its source order line
+ * when it has one), else deliberately blank. Lines
+ * already captured, blank ones included, are never changed. Run it inside
+ * the posting transaction so a failed post captures nothing.
+ *
+ * @returns the number of lines captured.
+ */
+export async function captureUncapturedSalesInvoiceLineSalesPersons(
+  trx: Kysely<KyselyDatabase>,
+  args: { companyId: string; invoiceId: string; capturedAt: string }
+): Promise<number> {
+  const uncaptured = await trx
+    .selectFrom("salesInvoiceLine")
+    // The preserved source line names the order when it is set: a line can
+    // keep its order line without the order id.
+    .leftJoin("salesOrderLine", (join) =>
+      join
+        .onRef("salesOrderLine.id", "=", "salesInvoiceLine.salesOrderLineId")
+        .onRef("salesOrderLine.companyId", "=", "salesInvoiceLine.companyId")
+    )
+    .leftJoin("salesOrder", (join) =>
+      join
+        .on((eb) =>
+          eb(
+            "salesOrder.id",
+            "=",
+            eb.fn.coalesce(
+              "salesOrderLine.salesOrderId",
+              "salesInvoiceLine.salesOrderId"
+            )
+          )
+        )
+        .onRef("salesOrder.companyId", "=", "salesInvoiceLine.companyId")
+    )
+    .leftJoin("employee", (join) =>
+      join
+        .onRef("employee.id", "=", "salesOrder.salesPersonId")
+        .onRef("employee.companyId", "=", "salesInvoiceLine.companyId")
+    )
+    .leftJoin("user", "user.id", "employee.id")
+    .select([
+      "salesInvoiceLine.id",
+      "salesOrder.salesPersonId",
+      "user.fullName"
+    ])
+    .where("salesInvoiceLine.invoiceId", "=", args.invoiceId)
+    .where("salesInvoiceLine.companyId", "=", args.companyId)
+    .where("salesInvoiceLine.salesPersonCapturedAt", "is", null)
+    .execute();
+
+  // One UPDATE per distinct rep on the invoice, not per line.
+  const groups = new Map<
+    string,
+    {
+      salesPersonId: string | null;
+      salesPersonName: string | null;
+      ids: string[];
+    }
+  >();
+  for (const line of uncaptured) {
+    const salesPersonId = line.salesPersonId || null;
+    const salesPersonName = salesPersonId
+      ? line.fullName?.trim() || null
+      : null;
+    const key = `${salesPersonId ?? ""}\u0000${salesPersonName ?? ""}`;
+    const group = groups.get(key) ?? {
+      salesPersonId,
+      salesPersonName,
+      ids: []
+    };
+    group.ids.push(line.id);
+    groups.set(key, group);
+  }
+
+  let captured = 0;
+  for (const group of groups.values()) {
+    const updated = await trx
+      .updateTable("salesInvoiceLine")
+      .set({
+        salesPersonId: group.salesPersonId,
+        salesPersonName: group.salesPersonName,
+        salesPersonCapturedAt: args.capturedAt
+      })
+      .where("id", "in", group.ids)
+      .where("invoiceId", "=", args.invoiceId)
+      .where("companyId", "=", args.companyId)
+      // A line another writer captured since the read keeps its capture.
+      .where("salesPersonCapturedAt", "is", null)
+      .returning("id")
+      .execute();
+    captured += updated.length;
+  }
+  return captured;
+}
+
+/**
  * What a sales order's non-voided invoices already bill of its flat charges:
  * the order's shipping, and each line's add-ons and shipping. Locks the order
  * row first, so two conversions of one order run one after the other and the
@@ -10670,6 +10815,12 @@ export async function convertDocument(
           })
           .execute();
 
+        const salesPerson = await captureSalesOrderSalesPerson(trx, {
+          companyId,
+          salesOrderId: order.id,
+          capturedAt: datetime.timestamp()
+        });
+
         const salesInvoiceLines = uninvoicedLines?.reduce<
           Database["public"]["Tables"]["salesInvoiceLine"]["Insert"][]
         >((acc, line) => {
@@ -10717,6 +10868,7 @@ export async function convertDocument(
               serviceStartDate: line.serviceStartDate ?? null,
               serviceEndDate: line.serviceEndDate ?? null,
               sortOrder: line.sortOrder ?? 1,
+              ...salesPerson,
               companyId,
               createdBy: userId
             });
@@ -11368,6 +11520,12 @@ export async function convertDocument(
           })
           .execute();
 
+        const salesPerson = await captureSalesOrderSalesPerson(trx, {
+          companyId,
+          salesOrderId: order.id,
+          capturedAt: datetime.timestamp()
+        });
+
         const salesInvoiceLines = uninvoicedLines?.reduce<
           Database["public"]["Tables"]["salesInvoiceLine"]["Insert"][]
         >((acc, line) => {
@@ -11416,6 +11574,7 @@ export async function convertDocument(
               serviceStartDate: line.serviceStartDate ?? null,
               serviceEndDate: line.serviceEndDate ?? null,
               sortOrder: line.sortOrder ?? 1,
+              ...salesPerson,
               companyId,
               createdBy: userId
             });

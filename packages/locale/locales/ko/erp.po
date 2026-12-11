@@ -7565,6 +7565,9 @@ msgstr "새 상위 항목 선택"
 msgid "Choose the posted payment that paid this request."
 msgstr "이 요청을 지급한 전기된 지불을 선택하세요."
 
+msgid "Choose the Rillet field that records who sold each invoice line. Each merchandise item gets the value named after the line's rep. Carbon never creates values: an invoice whose rep has no active value, or more than one, waits in Sync Activity until you fix it in Rillet and retry. Leave it empty to send invoices without a rep."
+msgstr ""
+
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "이 계약이 청구하는 서비스를 선택하세요. 각 서비스는 그리드에서 가격을 책정할 수 있는 반복 라인으로 추가됩니다."
 
@@ -9275,6 +9278,9 @@ msgstr "행을 더 불러오지 못했습니다"
 
 msgid "Couldn't load related documents. Refresh before creating a new one to avoid duplicates."
 msgstr "관련 문서를 로드할 수 없습니다. 새 문서를 생성하기 전에 새로고침하여 복제를 피하십시오."
+
+msgid "Couldn't load Rillet's fields. Check the connection and reload."
+msgstr ""
 
 msgid "Couldn't load the choices for this field."
 msgstr "이 필드의 선택 항목을 로드할 수 없습니다."
@@ -21335,6 +21341,9 @@ msgstr "검색과 일치하는 반품 가능한 라인이 없습니다."
 msgid "No revenue to recognize for this period."
 msgstr "이 기간에 인식할 매출이 없습니다."
 
+msgid "No Rillet field applies to revenue as a single-value pick list. Create one in Rillet first."
+msgstr ""
+
 msgid "No risks"
 msgstr "리스크 없음"
 
@@ -28011,6 +28020,12 @@ msgstr "수주, 작업 지시 자재, 상위 품목의 소요량은 재고를 �
 msgid "Sales Person"
 msgstr "영업 담당자"
 
+msgid "Sales rep"
+msgstr ""
+
+msgid "Sales rep field"
+msgstr ""
+
 msgid "Sales Return"
 msgstr "판매 반품"
 
@@ -28089,6 +28104,9 @@ msgstr "샘플링 표준"
 
 msgid "Sampling standard updated"
 msgstr "샘플링 보통 검사가 업데이트되었습니다"
+
+msgid "Sandbox"
+msgstr ""
 
 msgid "Satisfied by"
 msgstr "충족 대상"
@@ -32192,6 +32210,15 @@ msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "계정과목표는 그룹의 모든 회사에서 공유됩니다. 이러한 회사들은 다른 계정으로 이동되는 문서 또는 전표를 가지고 있습니다."
 
+msgid "The chosen field does not apply to revenue."
+msgstr ""
+
+msgid "The chosen field is no longer in Rillet."
+msgstr ""
+
+msgid "The chosen field is not a single-value pick list."
+msgstr ""
+
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "선택한 서비스 라인이 새 초안 계약으로 이동하며, 이 계약은 일정에 따라 송장을 발행합니다. 주문은 이들을 송장 발행됨으로 계산합니다."
 
@@ -32453,6 +32480,9 @@ msgstr "이 간접비 지출 라인이 계상되는 비용 계정입니다. 간�
 
 msgid "The export could not start. Try again."
 msgstr "내보내기를 시작하지 못했습니다. 다시 시도하세요."
+
+msgid "The field was chosen for another Rillet environment or subsidiary. Choose it again for this connection."
+msgstr ""
 
 msgid "The file could not be read"
 msgstr "파일을 읽을 수 없습니다"
@@ -33212,6 +33242,9 @@ msgstr "동일한 개인이 검사할 수 있습니다"
 
 msgid "The SAML metadata URL published by your identity provider"
 msgstr "신원 공급자가 게시한 SAML 메타데이터 URL"
+
+msgid "The saved choice cannot be read. Choose the field again."
+msgstr ""
 
 msgid "The schedule could not be updated after the release"
 msgstr "릴리스 후 일정을 업데이트할 수 없었습니다."
@@ -35530,6 +35563,9 @@ msgstr "성공적으로 업데이트되었습니다"
 
 msgid "Updated task status"
 msgstr "작업 상태 업데이트됨"
+
+msgid "Updated the sales rep field"
+msgstr ""
 
 msgid "Updating…"
 msgstr "업데이트 중…"

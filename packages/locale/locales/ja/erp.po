@@ -7565,6 +7565,9 @@ msgstr "新しい親を選択"
 msgid "Choose the posted payment that paid this request."
 msgstr "この依頼を支払った転記済の支払を選択してください。"
 
+msgid "Choose the Rillet field that records who sold each invoice line. Each merchandise item gets the value named after the line's rep. Carbon never creates values: an invoice whose rep has no active value, or more than one, waits in Sync Activity until you fix it in Rillet and retry. Leave it empty to send invoices without a rep."
+msgstr ""
+
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "このコントラクトが請求する外注サービスを選択してください。各サービスは、グリッドで価格設定できる繰り返し明細として追加されます。"
 
@@ -9275,6 +9278,9 @@ msgstr "これ以上の行を読み込めませんでした"
 
 msgid "Couldn't load related documents. Refresh before creating a new one to avoid duplicates."
 msgstr "関連ドキュメントを読み込めませんでした。新しいものを作成する前に更新して、重複を回避してください。"
+
+msgid "Couldn't load Rillet's fields. Check the connection and reload."
+msgstr ""
 
 msgid "Couldn't load the choices for this field."
 msgstr "このフィールドの選択肢を読み込めませんでした。"
@@ -21335,6 +21341,9 @@ msgstr "検索条件に一致する返品対象の明細がありません。"
 msgid "No revenue to recognize for this period."
 msgstr "この期間に認識する売上高はありません。"
 
+msgid "No Rillet field applies to revenue as a single-value pick list. Create one in Rillet first."
+msgstr ""
+
 msgid "No risks"
 msgstr "リスクなし"
 
@@ -28011,6 +28020,12 @@ msgstr "受注、指図材料および親品目の所要量は在庫を減らし
 msgid "Sales Person"
 msgstr "営業担当者"
 
+msgid "Sales rep"
+msgstr ""
+
+msgid "Sales rep field"
+msgstr ""
+
 msgid "Sales Return"
 msgstr "販売返品"
 
@@ -28089,6 +28104,9 @@ msgstr "抜取検査基準"
 
 msgid "Sampling standard updated"
 msgstr "抜取検査水準が更新されました"
+
+msgid "Sandbox"
+msgstr ""
 
 msgid "Satisfied by"
 msgstr "～により満たされる"
@@ -32192,6 +32210,15 @@ msgstr "変更とその理由はタイムシートの履歴に保持されます
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "勘定科目表はグループ内のすべての会社で共有されています。これらの会社には別のアカウントに移動するドキュメントまたは仕訳があります。"
 
+msgid "The chosen field does not apply to revenue."
+msgstr ""
+
+msgid "The chosen field is no longer in Rillet."
+msgstr ""
+
+msgid "The chosen field is not a single-value pick list."
+msgstr ""
+
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "選択された外注サービス明細は新しい下書き契約に移動され、そのスケジュール通りに請求されます。注文はそれらを請求済として計算します。"
 
@@ -32453,6 +32480,9 @@ msgstr "この間接支出明細が転記される費用勘定。間接明細に
 
 msgid "The export could not start. Try again."
 msgstr "エクスポートを開始できませんでした。もう一度お試しください。"
+
+msgid "The field was chosen for another Rillet environment or subsidiary. Choose it again for this connection."
+msgstr ""
 
 msgid "The file could not be read"
 msgstr "ファイルが読み込めませんでした。"
@@ -33212,6 +33242,9 @@ msgstr "同じ個人が検査できます"
 
 msgid "The SAML metadata URL published by your identity provider"
 msgstr "あなたのアイデンティティプロバイダーによって公開されたSAMLメタデータURL"
+
+msgid "The saved choice cannot be read. Choose the field again."
+msgstr ""
 
 msgid "The schedule could not be updated after the release"
 msgstr "リリース後、スケジュールを更新できませんでした。"
@@ -35530,6 +35563,9 @@ msgstr "正常に更新されました"
 
 msgid "Updated task status"
 msgstr "タスクステータスが更新されました"
+
+msgid "Updated the sales rep field"
+msgstr ""
 
 msgid "Updating…"
 msgstr "更新中…"

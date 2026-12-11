@@ -121893,6 +121893,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonCapturedAt"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -122117,6 +122126,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonCapturedAt"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -122293,6 +122311,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.salesPersonCapturedAt"
           },
           {
             $ref: "#/parameters/body.salesInvoiceLine"
@@ -204558,6 +204585,24 @@ export default {
           enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
           format: 'public."partNumberDisplay"',
           type: "string"
+        },
+        salesPersonId: {
+          description:
+            "The rep this line was billed for (a snapshot of the sales order's salesPersonId when the line was created). NULL with salesPersonCapturedAt set: deliberately blank.",
+          format: "text",
+          type: "string"
+        },
+        salesPersonName: {
+          description:
+            "The rep's display name when captured; matched to the rep value in the accounting provider.",
+          format: "text",
+          type: "string"
+        },
+        salesPersonCapturedAt: {
+          description:
+            "When the rep was captured. NULL: never captured (a line from before capture existed).",
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -271498,6 +271543,30 @@ export default {
     },
     "rowFilter.salesInvoiceLine.partNumberDisplay": {
       name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLine.salesPersonId": {
+      name: "salesPersonId",
+      description:
+        "The rep this line was billed for (a snapshot of the sales order's salesPersonId when the line was created). NULL with salesPersonCapturedAt set: deliberately blank.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLine.salesPersonName": {
+      name: "salesPersonName",
+      description:
+        "The rep's display name when captured; matched to the rep value in the accounting provider.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLine.salesPersonCapturedAt": {
+      name: "salesPersonCapturedAt",
+      description:
+        "When the rep was captured. NULL: never captured (a line from before capture existed).",
       required: false,
       in: "query",
       type: "string"

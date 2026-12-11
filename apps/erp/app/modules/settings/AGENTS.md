@@ -25,6 +25,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Marking an integration installed never overwrites its stored settings (`markIntegrationInstalled`).
 - Clearing an item group's planning owner deletes the row (`upsertItemPostingGroupResponsibility`).
 - Writing the missing journals needs Edit on settings and on journal entries (`writeMissingJournals`).
+- The Rillet sales rep field must apply to revenue as a single-value pick list in the current Rillet organization; clearing it opts the company out. The save writes only that key, under the row lock, and is refused if the connection changed since the Field was checked (`updateSalesRepField` → `saveSalesRepFieldSelection`). Every other write of the row keeps the stored choice (trigger `keep_company_integration_sales_rep_field`).
 
 ## Where to start reading
 
@@ -47,6 +48,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Responsible employee — who owns an MRP action. The ladder is item, item group at a location, location, company default.
 - Logo — `company` stores a storage path, not a URL. Readers add the prefix.
 - Withheld integration — an internal-only integration a customer cannot install yet.
+- Sales rep field — the one Rillet Field finance chooses for the rep on each invoice item, stored at `companyIntegration.metadata.settings.salesRepField` with the Rillet environment and subsidiary it was chosen on. It is not a dimension slot: `postingSync.dimensionSlots` (`updateDimensionSync`) is never read by the Rillet syncers. Reads: `getRilletSalesRepFieldSettings`; resolution: `@carbon/ee/accounting` `resolveSalesRepField`. Each invoice line's rep is captured when it is billed: `captureSalesOrderSalesPerson` (`shared.service`).
 
 ## Never
 

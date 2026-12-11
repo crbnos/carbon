@@ -7565,6 +7565,9 @@ msgstr "Wybierz nowy element nadrzędny"
 msgid "Choose the posted payment that paid this request."
 msgstr "Wybierz zaksięgowaną płatność, która opłaciła ten wniosek."
 
+msgid "Choose the Rillet field that records who sold each invoice line. Each merchandise item gets the value named after the line's rep. Carbon never creates values: an invoice whose rep has no active value, or more than one, waits in Sync Activity until you fix it in Rillet and retry. Leave it empty to send invoices without a rep."
+msgstr ""
+
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Wybierz Usługi, które ta umowa będzie fakturować. Każda jest dodawana jako cykliczna Pozycja, którą możesz wycenić w tabeli."
 
@@ -9275,6 +9278,9 @@ msgstr "Nie udało się wczytać kolejnych wierszy"
 
 msgid "Couldn't load related documents. Refresh before creating a new one to avoid duplicates."
 msgstr "Nie można załadować powiązanych dokumentów. Odśwież przed utworzeniem nowego, aby uniknąć duplikatów."
+
+msgid "Couldn't load Rillet's fields. Check the connection and reload."
+msgstr ""
 
 msgid "Couldn't load the choices for this field."
 msgstr "Nie można było załadować opcji dla tego pola."
@@ -21335,6 +21341,9 @@ msgstr "Żadne pozycje do zwrotu nie pasują do Twojego wyszukiwania"
 msgid "No revenue to recognize for this period."
 msgstr "Brak przychodów ze sprzedaży do ujęcia za ten okres."
 
+msgid "No Rillet field applies to revenue as a single-value pick list. Create one in Rillet first."
+msgstr ""
+
 msgid "No risks"
 msgstr "Brak ryzyk"
 
@@ -28011,6 +28020,12 @@ msgstr "Zamówienia sprzedaży, materiały zleceń i zapotrzebowanie artykułów
 msgid "Sales Person"
 msgstr "Pracownik sprzedaży"
 
+msgid "Sales rep"
+msgstr ""
+
+msgid "Sales rep field"
+msgstr ""
+
 msgid "Sales Return"
 msgstr "Zwrot ze sprzedaży"
 
@@ -28089,6 +28104,9 @@ msgstr "Normalna kontrola wyrywkowa"
 
 msgid "Sampling standard updated"
 msgstr "Standard kontroli wyrywkowej zaktualizowany"
+
+msgid "Sandbox"
+msgstr ""
 
 msgid "Satisfied by"
 msgstr "Spełnione przez"
@@ -32192,6 +32210,15 @@ msgstr "Zmiana i jej przyczyna są przechowywane w historii arkusza czasu."
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "Plan kont jest wspólny dla wszystkich firm w grupie. Te firmy mają dokumenty lub dowody księgowe przeniesione na inne konto."
 
+msgid "The chosen field does not apply to revenue."
+msgstr ""
+
+msgid "The chosen field is no longer in Rillet."
+msgstr ""
+
+msgid "The chosen field is not a single-value pick list."
+msgstr ""
+
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "Wybrane pozycje usług przenoszą się do nowej wersji roboczej umowy, która wystawia im faktury zgodnie z harmonogramem. Zamówienie uważa je za zafakturowane."
 
@@ -32453,6 +32480,9 @@ msgstr "Konto wydatków, na które ta linia wydatków pośrednich jest księgowa
 
 msgid "The export could not start. Try again."
 msgstr "Nie udało się rozpocząć eksportu. Spróbuj ponownie."
+
+msgid "The field was chosen for another Rillet environment or subsidiary. Choose it again for this connection."
+msgstr ""
 
 msgid "The file could not be read"
 msgstr "Nie można było odczytać pliku"
@@ -33212,6 +33242,9 @@ msgstr "Ta sama osoba może inspekcjonować"
 
 msgid "The SAML metadata URL published by your identity provider"
 msgstr "Adres URL metadanych SAML opublikowany przez dostawcę tożsamości"
+
+msgid "The saved choice cannot be read. Choose the field again."
+msgstr ""
 
 msgid "The schedule could not be updated after the release"
 msgstr "Nie można było zaktualizować harmonogramu po zwolnieniu"
@@ -35530,6 +35563,9 @@ msgstr "Pomyślnie zaktualizowano"
 
 msgid "Updated task status"
 msgstr "Zaktualizowany status zadania"
+
+msgid "Updated the sales rep field"
+msgstr ""
 
 msgid "Updating…"
 msgstr "Aktualizowanie…"

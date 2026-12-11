@@ -129,6 +129,14 @@ import {
 import {
   buildRilletFieldTarget,
   buildXeroTrackingTarget,
+  checkSalesRepField,
+  readSalesRepFieldSelection,
+  resolveSalesRepField,
+  type RilletConnectionScope,
+  type RilletSalesRepFieldSelection,
+  rilletConnectionScope,
+  SALES_REP_FIELD_SETTINGS_KEY,
+  type SalesRepFieldIssueCode,
   getAccountingIntegration,
   getProviderIntegration,
   isAccountingSyncEnabled,
@@ -4056,6 +4064,89 @@ export type DimensionTargetWithValues = {
   values: { id: string; name: string }[];
 };
 
+/** What the Rillet "Sales rep" settings show. */
+export type RilletSalesRepFieldSettings = {
+  connection: RilletConnectionScope;
+  selection: RilletSalesRepFieldSelection | null;
+  /** Something is stored but is not a valid selection. */
+  selectionInvalid: boolean;
+  /** Rillet's Field list could not be read. */
+  fieldsError: boolean;
+  fields: Array<{
+    id: string;
+    name: string;
+    /** Empty: the Field can carry the rep on an invoice item. */
+    issues: SalesRepFieldIssueCode[];
+    activeValueCount: number;
+  }>;
+  /** Why invoices are held right now; empty when none is held for the Field. */
+  issues: SalesRepFieldIssueCode[];
+};
+
+/**
+ * Rillet's Fields and the company's sales rep Field choice, for the settings
+ * drawer and the save. Reads Rillet (GET /fields) and never writes to it. A
+ * Rillet failure degrades to `fieldsError` so the drawer still opens.
+ *
+ * @throws when the company has no Rillet integration.
+ */
+export async function getRilletSalesRepFieldSettings(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<RilletSalesRepFieldSettings> {
+  const raw = await getIntegration(client, ProviderID.RILLET, companyId);
+  if (raw.error) throw raw.error;
+  const rawMetadata = (raw.data?.metadata ?? {}) as Record<string, unknown>;
+  const stored = readSalesRepFieldSelection(
+    rawMetadata.settings as Record<string, unknown> | undefined
+  );
+
+  const accountingIntegration = await getAccountingIntegration(
+    client,
+    companyId,
+    ProviderID.RILLET
+  );
+  const provider = getProviderIntegration(
+    client,
+    companyId,
+    ProviderID.RILLET,
+    accountingIntegration.metadata
+  ) as RilletProvider;
+  const connection = rilletConnectionScope(provider.config.credentials);
+
+  let fields: Awaited<ReturnType<RilletProvider["listFields"]>> | null = null;
+  try {
+    fields = await provider.listFields();
+  } catch (error) {
+    integrationInstallLogger.error("Failed to list Rillet fields", {
+      companyId,
+      error
+    });
+  }
+
+  const status = resolveSalesRepField({
+    selection: stored,
+    connection,
+    fields,
+    lines: []
+  });
+  return {
+    connection,
+    selection: stored === "invalid" ? null : stored,
+    selectionInvalid: stored === "invalid",
+    fieldsError: fields === null,
+    fields: (fields ?? []).map((field) => ({
+      id: field.id,
+      name: field.name,
+      issues: checkSalesRepField(field),
+      activeValueCount: (field.values ?? []).filter(
+        (value) => !value.deactivated
+      ).length
+    })),
+    issues: status.status === "blocked" ? status.issues : []
+  };
+}
+
 /**
  * Provider journal-dimension targets with their selectable values, for
  * the Dimensions tab and the slot-save validation. Guarded on the
@@ -4507,6 +4598,74 @@ export async function integrationSettings(
     metadata,
     settings: (metadata.settings as Record<string, unknown> | undefined) ?? {}
   };
+}
+
+/**
+ * Set or clear `settings.salesRepField` of the company's Rillet integration,
+ * and nothing else in its metadata, so a concurrent change to another setting
+ * (sync on or off, posting sync) survives. It is the only writer of that key:
+ * a database trigger keeps the stored choice through every other write. Takes the integration's patch lock
+ * and the row lock; a selection is saved only while the stored credentials
+ * still name the connection finance chose the Field on.
+ */
+export async function saveSalesRepFieldSelection(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    integrationId: string;
+    selection: RilletSalesRepFieldSelection | null;
+    userId: string;
+  }
+): Promise<"saved" | "notFound" | "connectionChanged"> {
+  const { companyId, integrationId, selection, userId } = args;
+  return db.transaction().execute(async (trx) => {
+    // The key upsert_company_integration_patch locks.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${companyId}\x1f${integrationId}`}, 0))`.execute(
+      trx
+    );
+    const locked = await trx
+      .selectFrom("companyIntegration")
+      .select("metadata")
+      .where("companyId", "=", companyId)
+      .where("id", "=", integrationId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!locked) return "notFound";
+    // The one writer the row's keep_company_integration_sales_rep_field
+    // trigger lets change the choice; every other write keeps it.
+    await sql`SELECT set_config('carbon.sales_rep_field_write', 'on', true)`.execute(
+      trx
+    );
+    if (selection) {
+      const stored = rilletConnectionScope(
+        (locked.metadata as { credentials?: unknown } | null)?.credentials
+      );
+      if (
+        stored.environment !== selection.connection.environment ||
+        stored.subsidiaryId !== selection.connection.subsidiaryId
+      ) {
+        return "connectionChanged";
+      }
+    }
+    const metadata = selection
+      ? sql<string>`(
+          COALESCE(metadata::jsonb, '{}'::jsonb)
+          || jsonb_build_object(
+            'settings',
+            COALESCE(metadata::jsonb -> 'settings', '{}'::jsonb)
+            || jsonb_build_object(${SALES_REP_FIELD_SETTINGS_KEY}::text, ${JSON.stringify(selection)}::jsonb)
+          )
+        )::json`
+      : sql<string>`(metadata::jsonb #- ARRAY['settings', ${SALES_REP_FIELD_SETTINGS_KEY}::text])::json`;
+    const updated = await trx
+      .updateTable("companyIntegration")
+      .set({ metadata, updatedBy: userId, updatedAt: sql`now()` })
+      .where("companyId", "=", companyId)
+      .where("id", "=", integrationId)
+      .returning("id")
+      .executeTakeFirst();
+    return updated ? "saved" : "notFound";
+  });
 }
 
 /** Write an integration's merged metadata and drop its cached health. */

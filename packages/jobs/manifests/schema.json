@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261210211628",
+  "schemaVersion": "20261210232754",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-10T21:45:16.824Z",
+  "exportedAt": "2026-12-10T23:29:56.783Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -8434,7 +8434,10 @@
         "serviceJobId",
         "taxCodeId",
         "taxesShipping",
-        "partNumberDisplay"
+        "partNumberDisplay",
+        "salesPersonId",
+        "salesPersonName",
+        "salesPersonCapturedAt"
       ]
     },
     {
