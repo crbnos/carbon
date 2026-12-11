@@ -35,7 +35,7 @@ cd tests && pnpm exec vitest list integration/integrations
 - What posts to the provider's ledger: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
 - An integration's server hooks: `getIntegrationServerHooks` (`packages/ee/src/hooks.server.ts`).
 - Ramp state: `packages/ee/src/ramp/lib/state.ts`.
-- Scrap approval (the `scrap` approval type, tiered by estimated material value, signed by an approver's console PIN): `hasScrapApprovalRules`, `describeScrap`, `authorizeScrapApprover`, `recordScrapApprovals` (`packages/ee/src/approvals/scrap.server.ts`); a check that must fail closed uses `companyHasFeatureOrThrow` (`plan.server.ts`).
+- Scrap approval (the `scrap` approval type, tiered by estimated material value, signed by an approver's console PIN): `hasScrapApprovalRules`, `describeScrap`, `authorizeScrapApprover`, `recordScrapApprovals` (`packages/ee/src/approvals/scrap.server.ts`), called by the ERP's `approveErpScrap` (`apps/erp/app/modules/production/production.service.ts`) and the MES's `postScrapWithApproval` (`apps/mes/app/services/scrap-approval.server.ts`); a check that must fail closed uses `companyHasFeatureOrThrow` (`plan.server.ts`).
 
 ## Domain terms
 
