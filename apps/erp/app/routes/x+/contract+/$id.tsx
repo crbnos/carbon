@@ -249,7 +249,9 @@ export async function loader({
     salesInvoiceIds.length > 0
       ? client
           .from("salesInvoice")
-          .select("id, invoiceId, status, automationHoldReason")
+          .select(
+            "id, invoiceId, status, postingDate, automationHoldReason, sentAt, sentTo, sendError, sendQueuedAt"
+          )
           .eq("companyId", companyId)
           .in("id", salesInvoiceIds)
       : Promise.resolve({ data: [], error: null }),

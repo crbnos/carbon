@@ -16,9 +16,6 @@ import {
   Td,
   Th,
   Thead,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Tr,
   VStack
 } from "@carbon/react";
@@ -28,6 +25,7 @@ import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
 import { useRouteData } from "~/hooks";
+import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
 import ContractInvoiceGrid from "./ContractInvoiceGrid";
 import type {
@@ -216,30 +214,7 @@ const ContractInvoices = ({
                           <ContractInvoiceStatus status={invoice.status} />
                         </Td>
                         <Td>
-                          {link ? (
-                            <HStack spacing={2}>
-                              <Hyperlink
-                                to={path.to.salesInvoiceDetails(link.id)}
-                              >
-                                {link.invoiceId}
-                              </Hyperlink>
-                              {link.status === "Draft" &&
-                                link.automationHoldReason && (
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Badge variant="orange">
-                                        <Trans>Needs Review</Trans>
-                                      </Badge>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      {link.automationHoldReason}
-                                    </TooltipContent>
-                                  </Tooltip>
-                                )}
-                            </HStack>
-                          ) : (
-                            "—"
-                          )}
+                          {link ? <SalesInvoiceLink invoice={link} /> : "—"}
                         </Td>
                       </Tr>
                       {isOpen &&

@@ -63,7 +63,12 @@ export type ContractInvoiceLinks = Record<
     id: string;
     invoiceId: string;
     status: Enums["salesInvoiceStatus"];
+    postingDate: string | null;
     automationHoldReason: string | null;
+    sentAt: string | null;
+    sentTo: string | null;
+    sendError: string | null;
+    sendQueuedAt: string | null;
   }
 >;
 

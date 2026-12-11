@@ -20,8 +20,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
+import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
-import RentalInvoiceLink from "./RentalInvoiceLink";
 import RentalStatus from "./RentalStatus";
 import type {
   RentalAgreement,
@@ -142,7 +142,7 @@ const RentalBillingPeriods = ({
                     </Td>
                     <Td>
                       {invoice ? (
-                        <RentalInvoiceLink invoice={invoice} />
+                        <SalesInvoiceLink invoice={invoice} />
                       ) : period.memo ? (
                         // An early return is credited on a credit memo.
                         <HStack spacing={2}>

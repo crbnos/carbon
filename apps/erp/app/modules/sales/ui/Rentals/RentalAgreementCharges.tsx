@@ -32,9 +32,9 @@ import {
   usePermissions,
   useBaseCurrency
 } from "~/hooks";
+import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
 import RentalAgreementChargeForm from "./RentalAgreementChargeForm";
-import RentalInvoiceLink from "./RentalInvoiceLink";
 import type {
   RentalAgreement,
   RentalAgreementCharge,
@@ -163,7 +163,7 @@ const RentalAgreementCharges = ({
                       </Td>
                       <Td>
                         {invoice ? (
-                          <RentalInvoiceLink invoice={invoice} />
+                          <SalesInvoiceLink invoice={invoice} />
                         ) : charge.salesInvoiceLineId ? (
                           <Trans>Invoiced</Trans>
                         ) : (

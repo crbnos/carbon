@@ -5,16 +5,21 @@
 import { HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { Hyperlink } from "~/components";
-import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
-import SalesInvoiceStateBadge from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStateBadge";
+import {
+  type SalesInvoiceSendFields,
+  salesInvoiceState
+} from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
-import type { RentalInvoiceLinks } from "./types";
+import SalesInvoiceStateBadge from "./SalesInvoiceStateBadge";
 
-/** The invoice that billed a period or charge, with where it stands. */
-export default function RentalInvoiceLink({
+/**
+ * A link to the invoice a recurring source drafted (a rental period or
+ * charge, a contract's planned invoice), with where it stands.
+ */
+export default function SalesInvoiceLink({
   invoice
 }: {
-  invoice: RentalInvoiceLinks[string];
+  invoice: SalesInvoiceSendFields & { id: string; invoiceId: string | null };
 }) {
   const { t } = useLingui();
   const state = salesInvoiceState(invoice);
