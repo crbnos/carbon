@@ -19,6 +19,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Checkbox,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -176,6 +177,8 @@ const initialMethodMaterial: Omit<Material, "makeMethodId" | "order"> & {
   sourcingType: "Specified" as const,
   description: "",
   quantity: 1,
+  kit: false,
+  isSerialSource: false,
   unitOfMeasureCode: "EA",
   storageUnitIds: {}
 };
@@ -707,6 +710,7 @@ function MaterialForm({
     methodOperationStepIds?: string[];
     quantity: number;
     kit: boolean;
+    isSerialSource: boolean;
     storageUnitIds: Record<string, string>;
     requiresBatchTracking: boolean;
     requiresSerialTracking: boolean;
@@ -727,6 +731,7 @@ function MaterialForm({
     ).map((s) => s.methodOperationStepId),
     quantity: item.data.quantity ?? 1,
     kit: item.data.kit ?? false,
+    isSerialSource: item.data.isSerialSource ?? false,
     storageUnitIds: item.data.storageUnitIds ?? {},
     requiresBatchTracking: item.data.item?.itemTrackingType === "Batch",
     requiresSerialTracking: item.data.item?.itemTrackingType === "Serial",
@@ -761,9 +766,10 @@ function MaterialForm({
     setItemData((d) => ({
       ...d,
       methodType: item.data.methodType ?? "Pull from Inventory",
-      sourcingType: item.data.sourcingType ?? "Specified"
+      sourcingType: item.data.sourcingType ?? "Specified",
+      isSerialSource: item.data.isSerialSource ?? false
     }));
-  }, [item.data.methodType, item.data.sourcingType]);
+  }, [item.data.methodType, item.data.sourcingType, item.data.isSerialSource]);
 
   // An unsaved row lives only in temporaryItems: write each change there so a
   // closed draft (Add Item, another row opened) reopens with what was typed.
@@ -791,6 +797,7 @@ function MaterialForm({
       description: "",
       unitOfMeasureCode: "EA",
       kit: false,
+      isSerialSource: false,
       storageUnitIds: {},
       methodOperationId: undefined,
       requiresBatchTracking: false,
@@ -909,6 +916,10 @@ function MaterialForm({
         <Hidden name="order" />
         <Hidden name="kit" value={itemData.kit.toString()} />
         <Hidden
+          name="isSerialSource"
+          value={itemData.isSerialSource.toString()}
+        />
+        <Hidden
           name="storageUnitIds"
           value={JSON.stringify(itemData.storageUnitIds)}
         />
@@ -1006,6 +1017,36 @@ function MaterialForm({
           }
         />
       </div>
+      {!item.data.methodCorrectionId && (
+        <div className="flex items-start gap-2.5">
+          <Checkbox
+            id={`serial-source-${item.id}`}
+            isChecked={itemData.isSerialSource}
+            disabled={isReadOnly}
+            onCheckedChange={(checked) => {
+              const next = checked === true;
+              setItemData((d) => ({ ...d, isSerialSource: next }));
+              saveDraft({ isSerialSource: next });
+            }}
+          />
+          <div className="flex flex-col gap-0.5">
+            <Label
+              htmlFor={`serial-source-${item.id}`}
+              className="cursor-pointer font-normal"
+            >
+              <Trans>
+                Use this component’s serial number for the finished unit
+              </Trans>
+            </Label>
+            <span className="text-xs text-muted-foreground">
+              <Trans>
+                When this component is issued, the finished unit takes its
+                serial number.
+              </Trans>
+            </span>
+          </div>
+        </div>
+      )}
       {showSourcing && (
         <div className="border border-border rounded-md shadow-sm p-4 flex flex-col gap-4 w-full">
           <HStack
@@ -1424,6 +1465,7 @@ function makeItem(
         trackingType={material.item?.itemTrackingType}
         methodType={material.methodType}
         isKit={material.kit}
+        isSerialSource={material.isSerialSource}
         sourcingType={
           replenishmentSystem === "Buy and Make"
             ? material.sourcingType

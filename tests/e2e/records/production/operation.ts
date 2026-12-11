@@ -96,15 +96,15 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await this.ui.save(issued, { quantity });
   }
 
-  /** Issues `quantity` of a batch material from the lot brought to it,
-   *  which its dialog offers first. */
-  async issueLot(part: { readableId: string }, quantity: number) {
+  /** Issues the unit of a serial material numbered `serial`, picked by its
+   *  number: a scan reads the unit's label, which a test has not got. */
+  async issueSerial(part: { readableId: string }, serial: string) {
     await this.openInMes();
     await this.ui.press(`Issue ${part.readableId}`);
-    await this.ui.in("dialog").type("Quantity 1", quantity);
-    // What it says of the lot shows for a moment only: the test reads it
-    // as soon as the press lands.
-    await this.ui.in("dialog").press("Issue");
+    const dialog = this.ui.in("dialog");
+    await dialog.press("Select");
+    await dialog.choose("Serial number 1", serial);
+    await dialog.press("Issue", { saves: true });
   }
 
   /** Logs `quantity` good parts. */
@@ -112,6 +112,15 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await this.openInMes();
     await this.ui.action("operation.logCompleted").tap();
     await this.ui.save(completed, { quantity });
+  }
+
+  /** Logs the serial unit in work complete, once its dialog names it
+   *  `serial`. A serial unit is one, so the quantity is fixed. */
+  async logUnitCompleted(serial: string) {
+    await this.openInMes();
+    await this.ui.action("operation.logCompleted").tap();
+    await this.ui.in("dialog").sees(`Log completed for ${serial}`);
+    await this.ui.form("operation.quantity").submit();
   }
 
   /** Adds a step named `name` to it, with `image` as its one slide and

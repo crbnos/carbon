@@ -11211,6 +11211,9 @@ msgstr "配送日"
 msgid "Delivered quantity"
 msgstr "納品数量"
 
+msgid "Delivered tracked entity ids"
+msgstr "納品済み追跡対象ID"
+
 msgid "Deliveries"
 msgstr "納品"
 
@@ -25915,6 +25918,9 @@ msgstr "受け取る"
 msgid "Receive {0} to Inventory"
 msgstr "{0}を在庫に受け取る"
 
+msgid "Receive {serial}"
+msgstr "{serial} を受け取る"
+
 msgid "Receive against a PO and update inventory"
 msgstr "POに対して受け取り、在庫を更新"
 
@@ -29256,6 +29262,9 @@ msgstr "シリアル番号は、シリアルまたはバッチ追跡アイテム
 msgid "Serial numbers received"
 msgstr "受け入れたシリアル番号"
 
+msgid "Serial numbers to receive"
+msgstr "受け取るシリアル番号"
+
 msgid "Serial numbers to return"
 msgstr "返品するシリアル番号"
 
@@ -29264,6 +29273,12 @@ msgstr "シリアルまたはバッチ追跡が必要です"
 
 msgid "Serial Quantities"
 msgstr "シリアル数量"
+
+msgid "Serial source"
+msgstr "シリアル番号の元"
+
+msgid "Serial source method pending"
+msgstr "シリアルの元の製法が待機中"
 
 msgid "Serial tracking"
 msgstr "シリアルトラッキング"
@@ -35824,6 +35839,9 @@ msgstr "{0}の計算原価を使用"
 msgid "Use the record's value"
 msgstr "レコードの値を使用"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "この部品のシリアル番号を完成品ユニットに使用する"
+
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "請求書が Carbon に入力済みで、同じ請求書が Ramp にもある場合に使用します。次回の同期時に Carbon はその請求書とこの請求書を照合し、何も転記せずに Ramp 上で同期済みとマークします。その後、Ramp の支払いでこの請求書が支払われます。"
 
@@ -36934,6 +36952,9 @@ msgstr "単位が生成されるとき"
 
 msgid "When the work under the contract starts and ends."
 msgstr "契約に基づく作業の開始日と終了日。"
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "この部品を出庫すると、完成品ユニットにそのシリアル番号が付きます。"
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "この測定器が校正の対象日となる日時。期限を過ぎるとOut-of-Calibrationと表示されます。"

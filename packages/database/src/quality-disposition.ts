@@ -15,11 +15,12 @@ import {
 } from "./lifecycle/index.ts";
 import { EPSILON, round } from "./precision.ts";
 import {
-  assertReceiptNotVoided,
+  assertInspectionPairings,
   engineErrResult,
   INSPECTION_CLOSED_STATUSES,
   type InspectionSource,
   isInspectionClosed,
+  lockInspectionSource,
   type Result
 } from "./quality-core.ts";
 import {
@@ -62,6 +63,17 @@ export type InspectionDispositionInput = {
   serialAcceptance?: {
     acceptedUnitIds: string[];
     failedUnitIds: string[];
+    pairings?: Record<string, string>;
+  };
+  // Every unit the decision posts with the pairing the screen showed for it
+  // (none for an unfitted unit). Checked again under the lot lock: a refit
+  // after the caller's own check leaves the lot open for a retry. A completed
+  // unit must still hold its fitted component; a scrapped or reworked one
+  // only has to be as the screen showed it, fitted or not.
+  observedPairings?: {
+    completingUnitIds: string[];
+    leavingUnitIds: string[];
+    pairings: Record<string, string>;
   };
 };
 
@@ -196,7 +208,7 @@ export async function dispositionInspection(
           `This disposition is only available for ${allowedSources.join(" and ")} inspections`
         );
       }
-      await assertReceiptNotVoided(trx, args.companyId, source, "noKeyUpdate");
+      await lockInspectionSource(trx, args.companyId, source, "noKeyUpdate");
 
       const inspection = await trx
         .selectFrom("inspection")
@@ -311,6 +323,37 @@ export async function dispositionInspection(
       ) {
         throw new Error(
           "The sample verdicts changed. Reload the lot and review the units before accepting it."
+        );
+      }
+      if (acceptance) {
+        await assertInspectionPairings(
+          trx,
+          args.companyId,
+          inspection,
+          acceptance.acceptedUnitIds,
+          { expected: acceptance.pairings, inspectionId: inspection.id }
+        );
+      }
+      if (args.observedPairings) {
+        const { completingUnitIds, leavingUnitIds, pairings } =
+          args.observedPairings;
+        await assertInspectionPairings(
+          trx,
+          args.companyId,
+          inspection,
+          completingUnitIds,
+          { expected: pairings, inspectionId: inspection.id }
+        );
+        await assertInspectionPairings(
+          trx,
+          args.companyId,
+          inspection,
+          leavingUnitIds,
+          {
+            expected: pairings,
+            identifyOnly: true,
+            inspectionId: inspection.id
+          }
         );
       }
       const allLotIds = lotEntities.map((e) => e.id);
@@ -765,7 +808,7 @@ export async function dispositionInspection(
               ? {
                   notes: args.notes || args.reason?.trim() || null,
                   dispositionedBy: args.dispositionedBy,
-                  dispositionedAt: nowIso
+                  dispositionedAt: sql<string>`statement_timestamp()`
                 }
               : {}),
             ...(wasOpen &&

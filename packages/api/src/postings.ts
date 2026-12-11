@@ -69,6 +69,7 @@ export const issueInput = z.discriminatedUnion("type", [
     trackedEntityId: z.string(),
     quantity: z.number(),
     jobOperationId: z.string(),
+    pairingId: z.string().optional(),
     notes: z.string().optional(),
     laborProductionEventId: z.string().optional(),
     machineProductionEventId: z.string().optional(),
@@ -82,6 +83,8 @@ export const issueInput = z.discriminatedUnion("type", [
     quantity: z.number().positive(),
     scrapReasonId: z.string(),
     trackedEntityId: z.string().optional(),
+    pairingId: z.string().optional(),
+    inspectionId: z.string().optional(),
     notes: z.string().optional(),
     laborProductionEventId: z.string().optional(),
     machineProductionEventId: z.string().optional(),
@@ -121,11 +124,13 @@ export const issueInput = z.discriminatedUnion("type", [
     materialRequestId: z.string(),
     storageUnitId: z.string().optional(),
     quantity: z.number().positive().optional(),
+    attemptId: z.string().min(1).optional(),
     trackedEntities: z
       .array(
         z.object({
           trackedEntityId: z.string(),
-          quantity: z.number().positive()
+          quantity: z.number().positive(),
+          expectedSerial: z.string().optional()
         })
       )
       .min(1)
@@ -137,6 +142,7 @@ export const issueInput = z.discriminatedUnion("type", [
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
     scrapReasonId: z.string(),
+    pairingId: z.string().optional(),
     makeReplacement: z.boolean().optional()
   }),
   // Scrap untracked parts at an operation (a material's own part, or parts
@@ -153,7 +159,8 @@ export const issueInput = z.discriminatedUnion("type", [
           z.object({
             materialId: z.string(),
             trackedEntityId: z.string(),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            pairingId: z.string().optional()
           }),
           z.object({
             materialId: z.string(),
@@ -192,10 +199,13 @@ export const issueInput = z.discriminatedUnion("type", [
     jobOperationId: z.string().optional(),
     itemId: z.string().optional(),
     parentTrackedEntityId: z.string(),
+    attemptId: z.string().min(1).optional(),
+    scanCode: z.string().optional(),
     children: z.array(
       z.object({
         trackedEntityId: z.string(),
-        quantity: z.number()
+        quantity: z.number(),
+        expectedSerial: z.string().optional()
       })
     ),
     // Assembly view: the step + 1-based unit the operator was on, stamped onto the
@@ -219,12 +229,16 @@ export const issueInput = z.discriminatedUnion("type", [
     type: z.literal("trackedEntityToNewUnit"),
     jobOperationId: z.string(),
     materialId: z.string(),
-    trackedEntityId: z.string()
+    trackedEntityId: z.string(),
+    attemptId: z.string().min(1).optional(),
+    expectedSerial: z.string().optional(),
+    scanCode: z.string().optional()
   }),
   z.object({
     type: z.literal("unconsumeTrackedEntities"),
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
+    pairingId: z.string().optional(),
     children: z.array(
       z.object({
         trackedEntityId: z.string(),
@@ -543,7 +557,10 @@ export const triggerReworkInput = z.object({
   reason: z.string().min(1),
   quantity: z.number().positive(),
   trackedEntityIds: z.array(z.string()).optional(),
-  inspectionId: z.string().optional()
+  inspectionId: z.string().optional(),
+  // The active pack-out pairing the operator saw on each unit (absent: none).
+  // When sent, a unit whose pairing has changed since is refused.
+  observedPairings: z.record(z.string(), z.string()).optional()
 });
 
 /**
@@ -566,7 +583,10 @@ export const triggerCorrectionInput = z.object({
   reason: z.string().min(1),
   quantity: z.number().positive(),
   trackedEntityIds: z.array(z.string()).optional(),
-  inspectionId: z.string().optional()
+  inspectionId: z.string().optional(),
+  // The active pack-out pairing the operator saw on each unit (absent: none).
+  // When sent, a unit whose pairing has changed since is refused.
+  observedPairings: z.record(z.string(), z.string()).optional()
 });
 
 /**

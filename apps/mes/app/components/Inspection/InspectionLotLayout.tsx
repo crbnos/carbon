@@ -50,6 +50,7 @@ export function InspectionLotHeader({
   badge,
   children
 }: {
+  pairings?: Record<string, string>;
   inspection: InspectionLot;
   lot: InspectionLotState;
   itemLabel: string | null | undefined;
@@ -123,6 +124,7 @@ export function InspectionLotMetaBar({
   badges,
   children
 }: {
+  pairings?: Record<string, string>;
   inspection: InspectionLot;
   lot: InspectionLotState;
   documentName: string | null;
@@ -183,6 +185,7 @@ function clampPdfPaneHeight(
  * alone. On phones both scroll with the page.
  */
 export function InspectionLotBody({
+  pairings,
   inspection,
   lot,
   metaBar,
@@ -197,6 +200,7 @@ export function InspectionLotBody({
   pdfUrl,
   model
 }: {
+  pairings?: Record<string, string>;
   inspection: InspectionLot;
   lot: InspectionLotState;
   metaBar: ReactNode;
@@ -253,6 +257,7 @@ export function InspectionLotBody({
 
   const matrix = (toolbarActions?: ReactNode) => (
     <InspectionMeasurementMatrix
+      pairings={pairings}
       parameters={inspection.inspectionDocumentId ? parameters : undefined}
       workInstruction={workInstruction}
       inspectionId={inspection.id}

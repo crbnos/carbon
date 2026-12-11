@@ -102,7 +102,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     balloons,
     receipt,
     issues,
-    parameters
+    parameters,
+    pairingRows
   ] = await Promise.all([
     api.quality.getInspectionSamplingPlans({ inspectionId: id }),
     api.quality.getInspectionMeasurements({ inspectionId: id }),
@@ -147,7 +148,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           insp.inspectionDocumentId,
           companyId
         )
-      : Promise.resolve({ data: null, error: null })
+      : Promise.resolve({ data: null, error: null }),
+    insp.sourceDocument === "Job Operation"
+      ? getDatabaseClient()
+          .selectFrom("inspectionSample as sample")
+          .innerJoin("jobUnitPairing as pair", (join) =>
+            join
+              .onRef("pair.companyId", "=", "sample.companyId")
+              .onRef("pair.outputId", "=", "sample.trackedEntityId")
+          )
+          .select(["pair.id", "pair.outputId"])
+          .where("sample.companyId", "=", companyId)
+          .where("sample.inspectionId", "=", id)
+          .where("pair.releasedAt", "is", null)
+          .execute()
+      : []
   ]);
 
   const doc = document.data as {
@@ -159,6 +174,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return data({
     inspection: insp,
+    pairings: Object.fromEntries(
+      pairingRows.map((row) => [row.outputId, row.id])
+    ),
     sourceDocumentReadableId: insp.sourceDocumentReadableId ?? null,
     receiverId: receipt.data?.createdBy ?? null,
     receiptVoided: receipt.data?.status === "Voided",
@@ -202,6 +220,7 @@ export default function InspectionExecutionRoute() {
 
   return (
     <InspectionView
+      pairings={loaderData.pairings}
       inspection={loaderData.inspection as InspectionRow}
       sourceDocumentReadableId={loaderData.sourceDocumentReadableId}
       receiverId={loaderData.receiverId}

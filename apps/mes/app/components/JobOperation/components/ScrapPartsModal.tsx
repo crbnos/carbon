@@ -195,7 +195,8 @@ function useScrapTicket(
       ? {
           materialId: u.entity.materialId,
           trackedEntityId: u.entity.trackedEntityId,
-          quantity: countOf(u.key)
+          quantity: countOf(u.key),
+          ...(u.entity.pairingId ? { pairingId: u.entity.pairingId } : {})
         }
       : {
           materialId:

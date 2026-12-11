@@ -888,6 +888,11 @@ export const manifest = {
   }),
   jobMakeMethod: company({ read: "employee" }),
   jobMaterial: company({ read: "employee" }),
+  // Source/output pairs and receipt confirmations are written with the posting.
+  jobReceiptConfirmation: policies({
+    select: inCompany("companyId", "employee")
+  }),
+  jobUnitPairing: policies({ select: inCompany("companyId", "employee") }),
   // Written only by the scrapJobPart posting (system connection).
   jobMaterialScrap: company({ create: false, update: false, delete: false }),
   jobMaterialStep: policies({

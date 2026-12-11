@@ -11211,6 +11211,9 @@ msgstr "Geliefert am"
 msgid "Delivered quantity"
 msgstr "Gelieferte Menge"
 
+msgid "Delivered tracked entity ids"
+msgstr "Gelieferte IDs verfolgter Einheiten"
+
 msgid "Deliveries"
 msgstr "Lieferungen"
 
@@ -25915,6 +25918,9 @@ msgstr "Empfangen"
 msgid "Receive {0} to Inventory"
 msgstr "Empfangen Sie {0} im Bestand"
 
+msgid "Receive {serial}"
+msgstr "{serial} empfangen"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Gegen eine Bestellung empfangen und Bestand aktualisieren"
 
@@ -29256,6 +29262,9 @@ msgstr "Seriennummern werden nur für Artikel mit Serien- oder Chargenverfolgung
 msgid "Serial numbers received"
 msgstr "Eingelagerte Seriennummern"
 
+msgid "Serial numbers to receive"
+msgstr "Seriennummern zum Empfangen"
+
 msgid "Serial numbers to return"
 msgstr "Seriennummern zur Rückgabe"
 
@@ -29264,6 +29273,12 @@ msgstr "Serien- oder Chargenverfolgung erforderlich"
 
 msgid "Serial Quantities"
 msgstr "Serienmengen"
+
+msgid "Serial source"
+msgstr "Seriennummernquelle"
+
+msgid "Serial source method pending"
+msgstr "Methode der Seriennummernquelle ausstehend"
 
 msgid "Serial tracking"
 msgstr "Seriennummernverfolgung"
@@ -35824,6 +35839,9 @@ msgstr "Berechnete Kosten für {0} verwenden"
 msgid "Use the record's value"
 msgstr "Wert des Datensatzes verwenden"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Seriennummer dieser Komponente für die fertige Einheit verwenden"
+
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Verwenden Sie dies, wenn die Rechnung in Carbon erfasst wurde und dieselbe Rechnung auch in Ramp vorhanden ist. Beim nächsten Abgleich prüft Carbon die Ramp-Rechnung gegen diese Rechnung und markiert sie in Ramp als abgeglichen, ohne etwas zu buchen. Die Zahlung in Ramp bezahlt dann diese Rechnung."
 
@@ -36934,6 +36952,9 @@ msgstr "Wenn die Einheit hergestellt wird"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Wenn die Arbeit unter dem Vertrag beginnt und endet."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Wird diese Komponente entnommen, übernimmt die fertige Einheit ihre Seriennummer."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Wenn dieses Prüfmittel zur Kalibrierung fällig wird; sobald es überfällig ist, wird es als „Außer Kalibrierung\" angezeigt."

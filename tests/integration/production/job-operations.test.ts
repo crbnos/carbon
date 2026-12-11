@@ -244,7 +244,12 @@ describe("completing a job", () => {
     );
 
     expect(result).toEqual({
-      data: { jobId, warning: expect.any(String) },
+      data: {
+        jobId,
+        completed: true,
+        confirmationId: null,
+        warning: expect.any(String)
+      },
       error: null
     });
     expect(await jobOf(company, jobId)).toMatchObject({

@@ -62,6 +62,9 @@ export function LotDelivery({
   const requested = request.quantity ?? null;
   const unit = request.item?.unitOfMeasureCode ?? "";
   const [scanned, setScanned] = useState<ScannedLot[]>([]);
+  // One delivery attempt per open dialog: pressing Deliver again after a lost
+  // response repeats it, and the server answers with what it already did.
+  const [attemptId] = useState(() => crypto.randomUUID());
   // A lot split across bins is drawn from where it holds the most, as the
   // posting draws it: the first row is that one.
   const lotById = useMemo(() => {
@@ -133,6 +136,22 @@ export function LotDelivery({
             fetcher={fetcher}
             className="w-full"
           >
+            <Hidden name="attemptId" value={attemptId} />
+            <Hidden
+              name="lotSerials"
+              value={JSON.stringify(
+                Object.fromEntries(
+                  scanned.flatMap((taken) => {
+                    const readableId = lotById.get(
+                      taken.trackedEntityId
+                    )?.readableId;
+                    return readableId
+                      ? [[taken.trackedEntityId, readableId]]
+                      : [];
+                  })
+                )
+              )}
+            />
             <ul aria-label={t`Taken`} className="flex w-full flex-col gap-2">
               {scanned.map((taken) => {
                 const lot = lotById.get(taken.trackedEntityId);

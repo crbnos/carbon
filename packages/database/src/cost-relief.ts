@@ -45,7 +45,8 @@ export function isCostLayer(eb: CostLedgerExpression) {
     eb("quantity", ">", 0),
     eb.or([
       eb("documentType", "is", null),
-      eb("documentType", "!=", "Job Consumption")
+      eb("documentType", "!=", "Job Consumption"),
+      eb("trackedEntityId", "is not", null)
     ])
   ]);
 }
@@ -116,6 +117,8 @@ export type ReliefResult = {
   layersConsumed: { layerId: string; quantity: number; unitCost: number }[];
   /** The new remaining quantity of every layer and child drawn on. */
   remaining: Map<string, number>;
+  /** Cost specifically relieved from unit-bound layers belonging to leaving tracked entities. */
+  identified: Map<string, { cost: number; quantity: number }>;
 };
 
 /**
@@ -132,6 +135,7 @@ export function relieveLayers(
   relief: Relief,
   fallbackUnitCost: number
 ): ReliefResult {
+  const leaving = new Set(relief.trackedEntityIds);
   const ordered = orderLayersForConsumption(
     method === "LIFO" ? [...layers].reverse() : [...layers],
     relief.trackedEntityIds
@@ -140,12 +144,14 @@ export function relieveLayers(
   let totalCost = 0;
   const layersConsumed: ReliefResult["layersConsumed"] = [];
   const remaining = new Map<string, number>();
+  const identified = new Map<string, { cost: number; quantity: number }>();
   for (const layer of ordered) {
     if (toRelieve <= EPSILON) break;
     if (layer.remainingQuantity <= EPSILON) continue;
     const unitCost = layer.quantity > 0 ? layer.cost / layer.quantity : 0;
     const take = Math.min(toRelieve, layer.remainingQuantity);
-    totalCost += take * unitCost;
+    let layerCost = take * unitCost;
+    totalCost += layerCost;
     toRelieve -= take;
     layersConsumed.push({ layerId: layer.id, quantity: take, unitCost });
     remaining.set(layer.id, layer.remainingQuantity - take);
@@ -162,13 +168,26 @@ export function relieveLayers(
       if (child.remainingQuantity <= EPSILON) continue;
       const bump = child.quantity > 0 ? child.cost / child.quantity : 0;
       const apply = Math.min(child.remainingQuantity, unapplied);
-      totalCost += apply * bump;
+      const childCost = apply * bump;
+      layerCost += childCost;
+      totalCost += childCost;
       if (!stamped) unapplied -= apply;
       remaining.set(child.id, child.remainingQuantity - apply);
     }
+
+    if (layer.trackedEntityId !== null && leaving.has(layer.trackedEntityId)) {
+      const prev = identified.get(layer.trackedEntityId) ?? {
+        cost: 0,
+        quantity: 0
+      };
+      identified.set(layer.trackedEntityId, {
+        cost: prev.cost + layerCost,
+        quantity: prev.quantity + take
+      });
+    }
   }
   if (toRelieve > EPSILON) totalCost += toRelieve * fallbackUnitCost;
-  return { totalCost, layersConsumed, remaining };
+  return { totalCost, layersConsumed, remaining, identified };
 }
 
 /**

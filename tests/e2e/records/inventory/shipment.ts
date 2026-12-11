@@ -37,6 +37,16 @@ export class Shipment extends TestRecord<{ id: string }> {
     await this.ui.type(`Batch number for ${part.readableId}`, batch);
   }
 
+  /** Ships the line of a serial part as the units numbered `serials`. */
+  async shipSerials(part: { readableId: string }, serials: string[]) {
+    await this.app.goto(this.page);
+    for (const [index, serial] of serials.entries())
+      await this.ui.type(
+        `Serial number ${index + 1} for ${part.readableId}`,
+        serial
+      );
+  }
+
   /** Makes a draft invoice of what was shipped. */
   async invoice() {
     await this.app.goto(this.page);

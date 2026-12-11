@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261211153805",
+  "schemaVersion": "20261211180200",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-11T15:43:55.013Z",
+  "exportedAt": "2026-12-11T19:51:04.745Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -529,11 +529,11 @@
         "lastMrpRunStartedAt",
         "pickMadePartsOnRelease",
         "planReorderPointItemsFromStock",
+        "operationIdleTimeoutMinutes",
+        "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob",
-        "operationIdleTimeoutMinutes",
-        "planningWeekStartDay"
+        "requireNextJob"
       ]
     },
     {
@@ -4254,6 +4254,23 @@
       ]
     },
     {
+      "name": "jobReceiptConfirmation",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "confirmationHash",
+        "isFinal",
+        "receivedUnitIds",
+        "cleanupCompletedAt",
+        "createdAt",
+        "createdBy",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    {
       "name": "location",
       "rows": 0,
       "columns": [
@@ -6051,7 +6068,8 @@
         "kit",
         "storageUnitIds",
         "sourcingType",
-        "methodCorrectionId"
+        "methodCorrectionId",
+        "isSerialSource"
       ]
     },
     {
@@ -7029,7 +7047,8 @@
         "receiveToProjectStock",
         "planningGroupId",
         "customerContractLineId",
-        "createdByMrp"
+        "createdByMrp",
+        "serialSourceMethodPending"
       ]
     },
     {
@@ -7146,7 +7165,31 @@
         "kit",
         "itemScrapPercentage",
         "substitutedFromItemId",
-        "substitutionFactor"
+        "substitutionFactor",
+        "isSerialSource"
+      ]
+    },
+    {
+      "name": "jobUnitPairing",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "jobMaterialId",
+        "sourceId",
+        "outputId",
+        "serial",
+        "assignedSerial",
+        "releasedAt",
+        "attemptId",
+        "attemptPayload",
+        "bookedIssueCost",
+        "bookedCostLedgerId",
+        "createdAt",
+        "createdBy",
+        "updatedAt",
+        "updatedBy"
       ]
     },
     {
@@ -7239,7 +7282,8 @@
         "storageUnitId",
         "deliveredQuantity",
         "dismissedReason",
-        "parentTrackedEntityId"
+        "parentTrackedEntityId",
+        "deliveredTrackedEntityIds"
       ]
     },
     {
@@ -8035,7 +8079,8 @@
         "tags",
         "kit",
         "storageUnitId",
-        "unitCostSource"
+        "unitCostSource",
+        "isSerialSource"
       ]
     },
     {

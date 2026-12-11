@@ -93,13 +93,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
       parentTrackedEntityId: parentId!,
       type: "scrapTrackedEntity",
       scrapReasonId: validation.data.scrapReasonId,
+      ...(validation.data.pairingId
+        ? { pairingId: validation.data.pairingId }
+        : {}),
       makeReplacement: validation.data.makeReplacement
     }
   );
 
   if (issued.error) {
     return data(
-      { success: false, message: "Failed to scrap entity" },
+      {
+        success: false,
+        message: issued.error.message || "Failed to scrap entity"
+      },
       { status: 400 }
     );
   }

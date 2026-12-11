@@ -1102,7 +1102,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
     customerContractLineId: { kind: "primitive", of: "string" },
-    createdByMrp: { kind: "primitive", of: "boolean" }
+    createdByMrp: { kind: "primitive", of: "boolean" },
+    serialSourceMethodPending: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },
@@ -1191,7 +1192,11 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     storageUnitId: { kind: "primitive", of: "string" },
     deliveredQuantity: { kind: "primitive", of: "number" },
     dismissedReason: { kind: "primitive", of: "string" },
-    parentTrackedEntityId: { kind: "primitive", of: "string" }
+    parentTrackedEntityId: { kind: "primitive", of: "string" },
+    deliveredTrackedEntityIds: {
+      kind: "list",
+      of: { kind: "primitive", of: "string" }
+    }
   },
   nonConformance: {
     id: { kind: "primitive", of: "string" },

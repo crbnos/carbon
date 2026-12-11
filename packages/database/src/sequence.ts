@@ -265,6 +265,13 @@ export async function assignSerialNumberIfMissing(
     return null;
   }
 
+  // A job that inherits component serials spends zero numbers from the
+  // destination itemSerialSequence on first touch or start.
+  const jobId = typeof attributes?.Job === "string" ? attributes.Job : null;
+  if (jobId && (await jobRequiresSerialPairing(trx, jobId, args.companyId))) {
+    return null;
+  }
+
   const [readableId] = await getNextSerialNumbers(trx, {
     itemId: entity.itemId,
     companyId: args.companyId,
@@ -295,6 +302,12 @@ export async function getSpawnSerialNumber(
   trx: Transaction<KyselyDatabase>,
   args: { itemId: string; companyId: string; jobId: string | null | undefined }
 ): Promise<string | null> {
+  if (
+    args.jobId &&
+    (await jobRequiresSerialPairing(trx, args.jobId, args.companyId))
+  ) {
+    return null;
+  }
   const timing = await getSerialNumberTiming(trx, args.companyId, args.itemId);
   if (timing === "production") return null;
   const [serial] = await getNextSerialNumbers(trx, {
@@ -311,6 +324,17 @@ export async function getSpawnSerialNumber(
  * interpolates the token to nothing, as it would at job creation for a job with
  * no location.
  */
+async function jobRequiresSerialPairing(
+  trx: Transaction<KyselyDatabase> | Kysely<KyselyDatabase>,
+  jobId: string,
+  companyId: string
+): Promise<boolean> {
+  const result = await sql<{ required: boolean }>`
+    SELECT public.job_requires_serial_pairing(${jobId}, ${companyId}) AS required
+  `.execute(trx);
+  return Boolean(result.rows[0]?.required);
+}
+
 async function getJobLocation(
   trx: Transaction<KyselyDatabase>,
   jobId: unknown,

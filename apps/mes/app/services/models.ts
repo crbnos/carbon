@@ -274,10 +274,13 @@ export const issueTrackedEntityValidator = z.object({
   // so parentTrackedEntityId is not sent.
   batchId: z.string().optional(),
   parentTrackedEntityId: z.string().optional(),
+  attemptId: z.string().min(1).optional(),
+  pairingId: z.string().optional(),
   children: z.array(
     z.object({
       trackedEntityId: z.string(),
-      quantity: z.number()
+      quantity: z.number(),
+      expectedSerial: z.string().optional()
     })
   ),
   // Assembly view only: the step + unit the operator was on when scanning, so the
@@ -294,6 +297,7 @@ export const issueTrackedEntityValidator = z.object({
 
 export const baseQuantityValidator = finishValidator.extend({
   trackedEntityId: zfd.text(z.string().optional()),
+  pairingId: zfd.text(z.string().optional()),
   trackingType: z.enum(["Serial", "Batch", ""]).optional(),
   quantity: zfd.numeric(z.number().positive()),
   notes: zfd.text(z.string().optional())
@@ -320,6 +324,7 @@ export const scrapQuantityValidator = baseQuantityValidator.extend({
  */
 export const scrapTrackedEntityValidator = z.object({
   scrapReasonId: zfd.text(z.string()),
+  pairingId: zfd.text(z.string().optional()),
   makeReplacement: zfd
     .text(z.string().optional())
     .transform((v) => v === "true" || v === "on"),
@@ -489,7 +494,8 @@ export const scrapPartsValidator = z.object({
           z.object({
             materialId: z.string().min(1),
             trackedEntityId: z.string().min(1),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            pairingId: z.string().optional()
           }),
           z.object({
             materialId: z.string().min(1),
@@ -538,6 +544,10 @@ export const materialRequestDeliveryValidator = z
     quantity: zfd.numeric(
       z.number().positive({ message: "Deliver more than zero" }).optional()
     ),
+    /** One per open delivery dialog: a resubmit after a lost response repeats it. */
+    attemptId: zfd.text(z.string().optional()),
+    /** The serial or batch number the feeder saw on each scanned lot, by id. */
+    lotSerials: zfd.json(z.record(z.string(), z.string()).optional()),
     /** The serials or batches scanned for a tracked part, each `id:quantity`. */
     lots: zfd.repeatableOfType(
       zfd.text(
@@ -587,6 +597,8 @@ export const maintenanceDispatchIssueTrackedEntityValidator = z.object({
  * shared engine in @carbon/database/quality consumes these shapes).
  */
 export const inspectionSampleValidator = z.object({
+  expectedPairingId: zfd.text(z.string().optional()),
+  expectedSerial: zfd.text(z.string().optional()),
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Optional: update an existing sample in place (the grid's "Overall result"
   // row re-toggles an anonymous non-serial column). Serial parts upsert by the
@@ -640,6 +652,7 @@ export const inspectionDispositionValidator = z
     // Serial allocation: JSON string[] of tracked entity ids per outcome.
     scrapEntityIds: zfd.text(z.string().optional()),
     reworkEntityIds: zfd.text(z.string().optional()),
+    pairings: zfd.json(z.record(z.string(), z.string()).optional()),
     // Non-serial allocation: quantities out of the failed/remainder count.
     scrapQuantity: zfd.numeric(z.number().min(0).optional()),
     reworkQuantity: zfd.numeric(z.number().min(0).optional()),
@@ -695,12 +708,15 @@ export const inspectionDispositionValidator = z
  */
 export const inspectionCompletePassedValidator = z.object({
   operationId: z.string().min(1, { message: "Operation is required" }),
+  pairings: zfd.json(z.record(z.string(), z.string()).optional()),
   setupProductionEventId: zfd.text(z.string().optional()),
   laborProductionEventId: zfd.text(z.string().optional()),
   machineProductionEventId: zfd.text(z.string().optional())
 });
 
 export const inspectionMeasurementValidator = z.object({
+  expectedPairingId: zfd.text(z.string().optional()),
+  expectedSerial: zfd.text(z.string().optional()),
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Absent = create an anonymous sample (non-serial grid columns).
   sampleId: zfd.text(z.string().optional()),

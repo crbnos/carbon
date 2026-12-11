@@ -11211,6 +11211,9 @@ msgstr "Доставлено"
 msgid "Delivered quantity"
 msgstr "Поставленное количество"
 
+msgid "Delivered tracked entity ids"
+msgstr "ID отгруженных отслеживаемых объектов"
+
 msgid "Deliveries"
 msgstr "Поставки"
 
@@ -25915,6 +25918,9 @@ msgstr "Получить"
 msgid "Receive {0} to Inventory"
 msgstr "Получить {0} в инвентарь"
 
+msgid "Receive {serial}"
+msgstr "Получить {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Получить товар по заказу и обновить инвентарь"
 
@@ -29256,6 +29262,9 @@ msgstr "Серийные номера генерируются только дл
 msgid "Serial numbers received"
 msgstr "Принятые серийные номера"
 
+msgid "Serial numbers to receive"
+msgstr "Серийные номера для получения"
+
 msgid "Serial numbers to return"
 msgstr "Серийные номера для возврата"
 
@@ -29264,6 +29273,12 @@ msgstr "Требуется отслеживание по серийному но
 
 msgid "Serial Quantities"
 msgstr "Количество по серийным номерам"
+
+msgid "Serial source"
+msgstr "Источник серийного номера"
+
+msgid "Serial source method pending"
+msgstr "Метод источника серийных номеров: в ожидании"
 
 msgid "Serial tracking"
 msgstr "Отслеживание серийных номеров"
@@ -35824,6 +35839,9 @@ msgstr "Использовать расчётную себестоимость �
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Использовать серийный номер этого компонента для готового изделия"
+
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Используйте, когда счет-фактура внесена в Carbon, а тот же счет есть в Ramp. При следующей синхронизации Carbon сверит счет в Ramp с этой счет-фактурой и отметит его как синхронизированный в Ramp, ничего не проводя. Платеж в Ramp затем оплатит эту счет-фактуру."
 
@@ -36934,6 +36952,9 @@ msgstr "Когда единица произведена"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Когда начинается и заканчивается работа по контракту."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "При списании этого компонента в производство готовое изделие получает его серийный номер."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Когда это Средство измерения подлежит Калибровке; после истечения срока оно показывает « Вне калибровки »."

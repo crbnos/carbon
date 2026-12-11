@@ -453,7 +453,7 @@ async function readOperationUnits<T extends { id: string }>(
   args: OperationUnitRead,
   columns: string
 ) {
-  const [entities, scope, outputs, receipts] = await Promise.all([
+  const [entities, scope, outputs, receipts, pairings] = await Promise.all([
     fetchAll<T>(() =>
       client
         .from("trackedEntity")
@@ -497,7 +497,16 @@ async function readOperationUnits<T extends { id: string }>(
             .eq("jobId", args.jobId)
             .order("trackedEntityId")
         )
-      : { data: [], error: null }
+      : { data: [], error: null },
+    fetchAll<{ id: string; outputId: string }>(() =>
+      client
+        .from("jobUnitPairing")
+        .select("id, outputId")
+        .eq("companyId", args.companyId)
+        .eq("jobId", args.jobId)
+        .is("releasedAt", null)
+        .order("id")
+    )
   ]);
 
   if (entities.error) return { data: null, error: entities.error };
@@ -505,18 +514,23 @@ async function readOperationUnits<T extends { id: string }>(
 
   if (outputs.error) return { data: null, error: outputs.error };
   if (receipts.error) return { data: null, error: receipts.error };
+  if (pairings.error) return { data: null, error: pairings.error };
   const scopedIds = new Set(scope.data?.map((row) => row.trackedEntityId));
   const completedIds = new Set(outputs.data?.map((row) => row.trackedEntityId));
   for (const receipt of receipts.data ?? []) {
     completedIds.add(receipt.trackedEntityId);
   }
+  const pairingByOutput = new Map(
+    (pairings.data ?? []).map((row) => [row.outputId, row.id])
+  );
   return {
     data: (entities.data ?? []).map((entity) => ({
       ...entity,
       inOperationScope: scopedIds.size === 0 || scopedIds.has(entity.id),
       completedOperationId: completedIds.has(entity.id)
         ? args.operationId
-        : undefined
+        : undefined,
+      pairingId: pairingByOutput.get(entity.id) ?? null
     })),
     error: null
   };

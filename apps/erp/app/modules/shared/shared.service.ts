@@ -16713,6 +16713,7 @@ export interface COGSResult {
   unitCost: number;
   totalCost: number;
   layersConsumed: CostLayer[];
+  identified?: Map<string, { cost: number; quantity: number }>;
 }
 
 export async function calculateCOGS(
@@ -16855,7 +16856,8 @@ export async function calculateCOGS(
           costLedgerId: layer.layerId,
           quantityConsumed: layer.quantity,
           unitCost: layer.unitCost
-        }))
+        })),
+        identified: relief.identified
       };
     }
 

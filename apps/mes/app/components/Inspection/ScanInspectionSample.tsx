@@ -36,6 +36,7 @@ type Props = {
   inspectionId: string;
   isSerial: boolean;
   remaining: InspectionTrackedEntity[];
+  pairings?: Record<string, string>;
   inspected: number;
   sampleSize: number;
   fails: number;
@@ -67,6 +68,7 @@ function ScanInspectionSampleBody({
   inspectionId,
   isSerial,
   remaining,
+  pairings,
   inspected,
   sampleSize,
   fails,
@@ -96,10 +98,24 @@ function ScanInspectionSampleBody({
     );
   };
 
+  const [viewedPairingId, setViewedPairingId] = useState("");
+  const selectSerial = (value: string) => {
+    const match = findMatch(value);
+    setSerial(value);
+    setSelected(match);
+    setViewedPairingId(match ? (pairings?.[match.id] ?? "") : "");
+  };
+  const current = findMatch(serial);
+  const selectionChanged =
+    selected &&
+    (current?.id !== selected.id ||
+      (pairings?.[selected.id] ?? "") !== viewedPairingId);
   useEffect(() => {
-    setSelected(findMatch(serial));
-    // oxlint-disable-next-line react/exhaustive-deps -- keep findMatch around for future UI without re-introducing unused-variable churn
-  }, [serial, remaining]);
+    if (selectionChanged) {
+      setSerial("");
+      setSelected(null);
+    }
+  }, [selectionChanged]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data && !fetcher.data.error) {
@@ -112,7 +128,7 @@ function ScanInspectionSampleBody({
   const isSubmitting = fetcher.state !== "idle";
   // Serial parts require a scanned/selected tracked entity; other tracking
   // types add a sample column without one.
-  const canRecord = isSerial ? !!selected : true;
+  const canRecord = !isSerial || (!!selected && !selectionChanged);
 
   return (
     <>
@@ -143,6 +159,7 @@ function ScanInspectionSampleBody({
         <ModalBody>
           <Hidden name="inspectionId" value={inspectionId} />
           <Hidden name="trackedEntityId" value={selected?.id ?? ""} />
+          <Hidden name="expectedPairingId" value={viewedPairingId} />
           <Hidden name="status" value="Pending" />
 
           <VStack spacing={4} className="w-full">
@@ -178,7 +195,7 @@ function ScanInspectionSampleBody({
                         aria-invalid={serial && !selected ? true : undefined}
                         placeholder={t`Scan or enter tracked entity ID, serial, or batch`}
                         value={serial}
-                        onChange={(e) => setSerial(e.target.value)}
+                        onChange={(e) => selectSerial(e.target.value)}
                       />
                       <InputRightElement>
                         {serial &&
@@ -238,7 +255,7 @@ function ScanInspectionSampleBody({
                               <Button
                                 size="sm"
                                 variant={isSelected ? "primary" : "secondary"}
-                                onClick={() => setSerial(e.id)}
+                                onClick={() => selectSerial(e.id)}
                               >
                                 {isSelected ? (
                                   <Trans>Selected</Trans>

@@ -11211,6 +11211,9 @@ msgstr "Entregado el"
 msgid "Delivered quantity"
 msgstr "Cantidad entregada"
 
+msgid "Delivered tracked entity ids"
+msgstr "IDs de entidades rastreadas entregados"
+
 msgid "Deliveries"
 msgstr "Entregas"
 
@@ -25915,6 +25918,9 @@ msgstr "Recibir"
 msgid "Receive {0} to Inventory"
 msgstr "Recibir {0} al Inventario"
 
+msgid "Receive {serial}"
+msgstr "Recibir {serial}"
+
 msgid "Receive against a PO and update inventory"
 msgstr "Recibir contra una PO y actualizar inventario"
 
@@ -29256,6 +29262,9 @@ msgstr "Los números de serie se generan solo para artículos con seguimiento de
 msgid "Serial numbers received"
 msgstr "Números de serie recibidos"
 
+msgid "Serial numbers to receive"
+msgstr "Números de serie a recibir"
+
 msgid "Serial numbers to return"
 msgstr "Números de serie a devolver"
 
@@ -29264,6 +29273,12 @@ msgstr "Seguimiento Serial o por Lote Requerido"
 
 msgid "Serial Quantities"
 msgstr "Cantidades por Número de Serie"
+
+msgid "Serial source"
+msgstr "Origen del número de serie"
+
+msgid "Serial source method pending"
+msgstr "Método de origen de número de serie pendiente"
 
 msgid "Serial tracking"
 msgstr "Seguimiento de números de serie"
@@ -35824,6 +35839,9 @@ msgstr "Usar el costo calculado para {0}"
 msgid "Use the record's value"
 msgstr "Usar el valor del registro"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "Usar el número de serie de este componente para la unidad terminada"
+
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Use esto cuando la factura se haya registrado en Carbon y la misma factura esté en Ramp. En la siguiente sincronización, Carbon compara la factura de Ramp con esta factura y la marca como sincronizada en Ramp sin contabilizar nada. El pago de Ramp pagará entonces esta factura."
 
@@ -36934,6 +36952,9 @@ msgstr "Cuando se produce la unidad"
 
 msgid "When the work under the contract starts and ends."
 msgstr "Cuándo comienza y termina el trabajo bajo el contrato."
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "Cuando se da salida a este componente, la unidad terminada toma su número de serie."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "Cuándo este instrumento de medición se vence para calibración; una vez vencido se lee como Fuera de calibración."

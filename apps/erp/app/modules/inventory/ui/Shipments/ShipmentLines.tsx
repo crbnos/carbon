@@ -44,7 +44,7 @@ import {
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LuCheck,
   LuCircleAlert,
@@ -67,7 +67,11 @@ import type {
   getBatchNumbersForItem,
   getSerialNumbersForItem
 } from "~/modules/inventory/inventory.service";
-import { isShippableEntityStatus } from "~/modules/inventory/inventory.utils";
+import {
+  findShipmentSerial,
+  isShippableEntityStatus,
+  shipmentSerialLabels
+} from "~/modules/inventory/inventory.utils";
 import type {
   ItemTracking,
   RentalShipmentLine,
@@ -1198,30 +1202,38 @@ function SerialForm({
   const [items] = useItems();
   const itemReadableId = getItemReadableId(items, line.itemId) ?? "";
   const [errors, setErrors] = useState<Record<number, string>>({});
+  const isStockShipment = shipment?.sourceDocument === "Sales Order";
   const { data: serialNumbersData } = useSerialNumbers(
     line.itemId!,
-    isReadOnly
+    isReadOnly,
+    isStockShipment
+  );
+  const serialLabels = useMemo(
+    () => shipmentSerialLabels(serialNumbersData?.data ?? []),
+    [serialNumbersData?.data]
   );
   // Numbers left before the item's serials arrived are checked, and saved,
   // once they do: they are not "not found".
-  const unchecked = useRef<{ index: number; id: string }[]>([]);
+  const unchecked = useRef<
+    { index: number; id: string; trackedEntityId?: string }[]
+  >([]);
 
   // Check for duplicates within the current form
   const validateSerialNumber = useCallback(
-    (serialNumberId: string, currentIndex: number) => {
-      if (!serialNumberId) return null;
+    (
+      serialNumberId: string,
+      currentIndex: number,
+      explicitTrackedEntityId?: string
+    ) => {
+      if (!serialNumberId && !explicitTrackedEntityId) return null;
 
-      // Check for duplicates within the form (resolve both sides to entity id)
-      const resolvedCurrent = resolveTrackedEntity(
-        serialNumberId,
-        serialNumbersData?.data ?? []
-      );
+      const entities = serialNumbersData?.data ?? [];
+      const resolvedCurrent = explicitTrackedEntityId
+        ? entities.find((e) => e.id === explicitTrackedEntityId)
+        : findShipmentSerial(serialNumberId, entities);
       const isDuplicate = serialNumbers.some((sn, idx) => {
         if (idx === currentIndex || !sn.id) return false;
-        const resolvedOther = resolveTrackedEntity(
-          sn.id,
-          serialNumbersData?.data ?? []
-        );
+        const resolvedOther = findShipmentSerial(sn.id, entities);
         return (
           sn.id === serialNumberId ||
           (resolvedCurrent &&
@@ -1234,20 +1246,12 @@ function SerialForm({
         return "Duplicate serial number";
       }
 
-      // Check if serial number is available (by id or readableId)
-      const serialNumber = resolveTrackedEntity(
-        serialNumberId,
-        serialNumbersData?.data ?? []
-      );
-
-      if (!serialNumber) {
+      if (!resolvedCurrent) {
         return "Serial number not found";
       }
 
-      // @ts-expect-error TS2339 - TODO: fix type
-      if (!isShippable(shipment, serialNumber.status)) {
-        // @ts-expect-error TS2339 - TODO: fix type
-        return `Serial number is ${serialNumber.status}`;
+      if (!isShippable(shipment, resolvedCurrent.status)) {
+        return `Serial number is ${resolvedCurrent.status}`;
       }
 
       return null;
@@ -1256,8 +1260,13 @@ function SerialForm({
   );
 
   const updateSerialNumber = useCallback(
-    async (serialNumber: { index: number; id: string }) => {
-      if (!shipment?.id || !serialNumber.id) return;
+    async (serialNumber: {
+      index: number;
+      id: string;
+      trackedEntityId?: string;
+    }) => {
+      if (!shipment?.id || (!serialNumber.id && !serialNumber.trackedEntityId))
+        return;
       if (!serialNumbersData?.data) {
         unchecked.current = [
           ...unchecked.current.filter(
@@ -1268,7 +1277,11 @@ function SerialForm({
         return;
       }
 
-      const error = validateSerialNumber(serialNumber.id, serialNumber.index);
+      const error = validateSerialNumber(
+        serialNumber.id,
+        serialNumber.index,
+        serialNumber.trackedEntityId
+      );
       if (error) {
         setErrors((prev) => ({ ...prev, [serialNumber.index]: error }));
 
@@ -1282,11 +1295,13 @@ function SerialForm({
         return;
       }
 
-      // Resolve scanned value to actual tracked entity id
-      const resolvedEntity = resolveTrackedEntity(
-        serialNumber.id.trim(),
-        serialNumbersData?.data ?? []
-      );
+      // Preserve exact literal labels; prefer explicit physical ID when chosen
+      // from the available tracking numbers menu.
+      const resolvedEntity = serialNumber.trackedEntityId
+        ? serialNumbersData.data.find(
+            (e) => e.id === serialNumber.trackedEntityId
+          )
+        : findShipmentSerial(serialNumber.id, serialNumbersData.data);
 
       const formData = new FormData();
       formData.append("trackingType", "serial");
@@ -1296,7 +1311,7 @@ function SerialForm({
       formData.append("index", serialNumber.index.toString());
       formData.append(
         "trackedEntityId",
-        resolvedEntity?.id ?? serialNumber.id.trim()
+        resolvedEntity?.id ?? serialNumber.trackedEntityId ?? serialNumber.id
       );
 
       try {
@@ -1386,7 +1401,7 @@ function SerialForm({
       isShippable(shipment, entity.status) &&
       !serialNumbers.some((assigned) => {
         if (!assigned.id) return false;
-        const resolved = resolveTrackedEntity(
+        const resolved = findShipmentSerial(
           assigned.id,
           serialNumbersData?.data ?? []
         );
@@ -1426,14 +1441,12 @@ function SerialForm({
         {serialNumbers.map((serialNumber, index) => {
           // Check if the serial number is valid and in the list
           const resolvedSerial = serialNumber.id
-            ? resolveTrackedEntity(
-                serialNumber.id,
-                serialNumbersData?.data ?? []
-              )
+            ? findShipmentSerial(serialNumber.id, serialNumbersData?.data ?? [])
             : null;
-          const isSerialNumberValid =
-            // @ts-expect-error TS2339 - TODO: fix type
-            isShippable(shipment, resolvedSerial?.status);
+          const isSerialNumberValid = isShippable(
+            shipment,
+            resolvedSerial?.status
+          );
 
           return (
             <div
@@ -1506,6 +1519,7 @@ function SerialForm({
                         {unassignedSerialNumbers.map((entity) => {
                           const number = (entity.readableId ??
                             entity.id) as string;
+                          const label = serialLabels.get(entity.id) ?? number;
                           return (
                             <DropdownMenuItem
                               key={entity.id}
@@ -1519,10 +1533,14 @@ function SerialForm({
                                   delete next[index];
                                   return next;
                                 });
-                                updateSerialNumber({ index, id: number });
+                                updateSerialNumber({
+                                  index,
+                                  id: number,
+                                  trackedEntityId: entity.id
+                                });
                               }}
                             >
-                              {number}
+                              {label}
                             </DropdownMenuItem>
                           );
                         })}
@@ -1687,10 +1705,16 @@ function resolveTrackedEntity(
 
 export default ShipmentLines;
 
-export function useSerialNumbers(itemId?: string, isReadOnly = false) {
+export function useSerialNumbers(
+  itemId?: string,
+  isReadOnly = false,
+  stockShipment = false
+) {
   const serialNumbersFetcher = useLoaderQuery<
     Awaited<ReturnType<typeof getSerialNumbersForItem>>
-  >(itemId ? path.to.api.serialNumbers(itemId, isReadOnly) : null);
+  >(
+    itemId ? path.to.api.serialNumbers(itemId, isReadOnly, stockShipment) : null
+  );
 
   return { data: serialNumbersFetcher.data };
 }

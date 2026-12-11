@@ -3223,6 +3223,13 @@ export const JobOperation = ({
             trackedEntities.find((entity) => entity.id === trackedEntityId)
               ?.readableId ?? undefined
           }
+          pairingId={
+            (
+              trackedEntities.find(
+                (entity) => entity.id === trackedEntityId
+              ) as { pairingId?: string | null } | undefined
+            )?.pairingId ?? undefined
+          }
           returnFocusRef={actionsSheetOpenerRef}
           onClose={scrapModal.onClose}
         />
@@ -3246,6 +3253,10 @@ export const JobOperation = ({
                   setupProductionEvent={setupProductionEvent}
                   trackedEntityId={trackedEntityId}
                   trackedEntityReadableId={heldUnit?.readableId ?? undefined}
+                  pairingId={
+                    (heldUnit as { pairingId?: string | null } | undefined)
+                      ?.pairingId ?? undefined
+                  }
                   isFirstOpenOperation={isFirstOpenOperation}
                   requireTrackedMaterialsIssued={requireTrackedMaterialsIssued}
                   returnFocusRef={actionsSheetOpenerRef}

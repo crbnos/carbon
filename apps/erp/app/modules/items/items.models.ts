@@ -495,6 +495,9 @@ export const methodMaterialValidator = z.object({
     error: "Item type is required"
   }),
   kit: zfd.text(z.string().optional()).transform((value) => value === "true"),
+  isSerialSource: zfd
+    .text(z.string().optional())
+    .transform((value) => value === "true"),
   methodType: z.enum(methodType, {
     error: "Method type is required"
   }),

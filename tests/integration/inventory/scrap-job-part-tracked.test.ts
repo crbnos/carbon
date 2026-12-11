@@ -16,11 +16,18 @@ import {
   USER
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
+import { createBin } from "@tests/helpers/picking";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
+import {
+  issueMaterial as issue,
+  postInventoryAdjustment
+} from "~/modules/inventory/inventory.service";
+import {
+  invokePosting,
+  type PostingHandles
+} from "~/modules/shared/shared.service";
 
 describe("scrap tracked job parts", () => {
   let f: Company;
@@ -157,10 +164,11 @@ describe("scrap tracked job parts", () => {
   const consume = (
     materialId: string,
     unitId: string,
-    children: { trackedEntityId: string; quantity: number }[]
+    children: { trackedEntityId: string; quantity: number }[],
+    db: PostingHandles["db"] = f.db
   ) =>
     invokePosting(
-      handlesOf(f.ctx),
+      { ...handlesOf(f.ctx), db },
       "issue",
       {
         type: "trackedEntitiesToOperation",
@@ -385,6 +393,287 @@ describe("scrap tracked job parts", () => {
     expect(await issued(job.trackedMaterialId)).toBe(1);
     expect(await scrapToAccount(job.jobId)).toBe(20);
   });
+
+  for (const givenBack of [
+    "never",
+    "after",
+    "overlapping",
+    "reissued"
+  ] as const) {
+    test(`part of a used batch scrapped at the operation is unscrapped into the bin its issue took it from, at the issue's cost${
+      {
+        never: "",
+        after: ", after the rest was given back",
+        overlapping:
+          ", when the rest was given back in a transaction begun before the scrap",
+        reissued:
+          ", when the rest was given back and issued again at another cost in a transaction begun before the scrap"
+      }[givenBack]
+    }`, async ({ connect }) => {
+      const key = `flux-${givenBack}`;
+      const itemId = `${f.prefix}-${key}`;
+      const lot = `${f.prefix}-${key.toUpperCase()}-1`;
+      await seed(f, async (trx) => {
+        await trx
+          .insertInto("item")
+          .values({
+            id: itemId,
+            readableId: `${f.prefix}-${key.toUpperCase()}`,
+            name: "Flux",
+            type: "Part",
+            itemTrackingType: "Batch",
+            replenishmentSystem: "Buy",
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .execute();
+        await trx
+          .updateTable("itemCost")
+          .set({ unitCost: 10 })
+          .where("itemId", "=", itemId)
+          .where("companyId", "=", f.companyId)
+          .execute();
+      });
+      const bin = await createBin(f, `${key}-shelf`);
+      const adjust = (
+        input: Omit<
+          Parameters<typeof postInventoryAdjustment>[1],
+          "itemId" | "companyId" | "userId"
+        >
+      ) =>
+        invokePosting(
+          handlesOf(f.ctx),
+          "post-inventory-adjustment",
+          { itemId, ...input },
+          postInventoryAdjustment
+        );
+      expect(
+        (
+          await adjust({
+            adjustmentType: "Positive Adjmt.",
+            locationId: f.locationId,
+            storageUnitId: bin,
+            quantity: 5,
+            readableId: lot
+          })
+        ).error
+      ).toBeNull();
+      const stocked = await f.db
+        .selectFrom("trackedEntity")
+        .select("id")
+        .where("readableId", "=", lot)
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow();
+      const job = await jobWithTracked(key, itemId, []);
+      expect(
+        (
+          await consume(job.trackedMaterialId, job.unitId, [
+            { trackedEntityId: stocked.id, quantity: 3 }
+          ])
+        ).error
+      ).toBeNull();
+      const used = await f.db
+        .selectFrom("trackedEntity")
+        .select("id")
+        .where("itemId", "=", itemId)
+        .where("status", "=", "Consumed")
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow();
+      const scrapTwo = () =>
+        scrap(
+          job.operationId,
+          [
+            {
+              materialId: job.trackedMaterialId,
+              trackedEntityId: used.id,
+              quantity: 2
+            }
+          ],
+          `${f.prefix}-${key}`
+        );
+      const giveBackRest = (db: PostingHandles["db"]) =>
+        invokePosting(
+          { ...handlesOf(f.ctx), db },
+          "issue",
+          {
+            type: "unconsumeTrackedEntities",
+            materialId: job.trackedMaterialId,
+            parentTrackedEntityId: job.unitId,
+            children: [{ trackedEntityId: used.id, quantity: 1 }]
+          },
+          issue
+        );
+      if (givenBack === "overlapping" || givenBack === "reissued") {
+        // The return's transaction begins, the scrap commits on another
+        // connection, then the return posts: its rows carry the time its
+        // transaction began, before the split.
+        const returner = await connect();
+        try {
+          await sql`begin`.execute(returner);
+          await sql`select 1`.execute(returner);
+          expect((await scrapTwo()).error).toBeNull();
+          expect((await giveBackRest(returner)).error).toBeNull();
+          if (givenBack === "reissued") {
+            // Issued again after the split, though its rows date from
+            // before it: a later issue than the one the split came from.
+            await seed(f, (trx) =>
+              trx
+                .updateTable("itemCost")
+                .set({ unitCost: 15 })
+                .where("itemId", "=", itemId)
+                .where("companyId", "=", f.companyId)
+                .execute()
+            );
+            expect(
+              (
+                await consume(
+                  job.trackedMaterialId,
+                  job.unitId,
+                  [{ trackedEntityId: used.id, quantity: 1 }],
+                  returner
+                )
+              ).error
+            ).toBeNull();
+          }
+        } finally {
+          await sql`rollback`.execute(returner);
+        }
+      } else {
+        expect((await scrapTwo()).error).toBeNull();
+      }
+      const scrapped = await f.db
+        .selectFrom("trackedEntity")
+        .select("id")
+        .where("itemId", "=", itemId)
+        .where("status", "=", "Scrapped")
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow();
+      if (givenBack === "after") {
+        // The good one comes off the job first: the lot it was split from now
+        // has a later movement than its issue.
+        expect((await giveBackRest(f.db)).error).toBeNull();
+      }
+      const { returnBeforeSplit, splitNamesIssue } = (
+        await sql<{
+          returnBeforeSplit: boolean | null;
+          splitNamesIssue: boolean | null;
+        }>`
+          SELECT (
+            SELECT split.attributes->>'Issue Movement'
+            FROM "trackedActivity" split
+            JOIN "trackedActivityOutput" output
+              ON output."trackedActivityId" = split.id
+             AND output."companyId" = split."companyId"
+            WHERE split."companyId" = ${f.companyId} AND split.type = 'Split'
+              AND output."trackedEntityId" = ${scrapped.id}
+          ) = (
+            SELECT issued.id FROM "itemLedger" issued
+            WHERE issued."companyId" = ${f.companyId}
+              AND issued."trackedEntityId" = ${used.id}
+              AND issued."entryType" = 'Consumption' AND issued.quantity < 0
+            ORDER BY issued."entryNumber" LIMIT 1
+          ) AS "splitNamesIssue",
+          (
+            SELECT max(back."createdAt") FROM "itemLedger" back
+            WHERE back."companyId" = ${f.companyId}
+              AND back."trackedEntityId" = ${used.id} AND back.quantity > 0
+              AND back."entryNumber" > (
+                SELECT min(issued."entryNumber") FROM "itemLedger" issued
+                WHERE issued."companyId" = ${f.companyId}
+                  AND issued."trackedEntityId" = ${used.id}
+                  AND issued."entryType" = 'Consumption'
+                  AND issued.quantity < 0
+              )
+          ) < (
+            SELECT split."createdAt"
+            FROM "trackedActivity" split
+            JOIN "trackedActivityOutput" output
+              ON output."trackedActivityId" = split.id
+             AND output."companyId" = split."companyId"
+            WHERE split."companyId" = ${f.companyId} AND split.type = 'Split'
+              AND output."trackedEntityId" = ${scrapped.id}
+          ) AS "returnBeforeSplit"
+        `.execute(f.db)
+      ).rows[0]!;
+      // The part costs more today than when the batch was issued.
+      await seed(f, (trx) =>
+        trx
+          .updateTable("itemCost")
+          .set({ unitCost: 22 })
+          .where("itemId", "=", itemId)
+          .where("companyId", "=", f.companyId)
+          .execute()
+      );
+
+      expect(
+        (
+          await adjust({
+            adjustmentType: "Unscrap",
+            trackedEntityId: scrapped.id,
+            quantity: 2
+          })
+        ).error
+      ).toBeNull();
+
+      const restored = await f.db
+        .selectFrom("itemLedger as l")
+        .innerJoin("costLedger as c", (join) =>
+          join
+            .onRef("c.documentId", "=", "l.id")
+            .onRef("c.companyId", "=", "l.companyId")
+        )
+        .select(["l.locationId", "l.storageUnitId", "l.quantity", "c.cost"])
+        .where("l.companyId", "=", f.companyId)
+        .where("l.trackedEntityId", "=", scrapped.id)
+        .where("l.quantity", ">", 0)
+        .execute();
+      const pieces = await f.db
+        .selectFrom("trackedEntity")
+        .select(["status", "quantity"])
+        .where("itemId", "=", itemId)
+        .where("companyId", "=", f.companyId)
+        .orderBy("status")
+        .orderBy("quantity", "desc")
+        .execute();
+      // Two of the three issued at $10 come back to the shelf at $20; the
+      // third stays used on the job, or was given back.
+      expect({
+        restored: restored.map((row) => ({
+          ...row,
+          quantity: Number(row.quantity),
+          cost: Number(row.cost)
+        })),
+        pieces: pieces.map((p) => [p.status, Number(p.quantity)]),
+        returnBeforeSplit,
+        // The split names the issue its child came from, so a later issue
+        // of the lot cannot stand in for it, whatever its rows' time.
+        splitNamesIssue
+      }).toEqual({
+        restored: [
+          {
+            locationId: f.locationId,
+            storageUnitId: bin,
+            quantity: 2,
+            cost: 20
+          }
+        ],
+        pieces: [
+          ["Available", 2],
+          ["Available", 2],
+          givenBack === "never" || givenBack === "reissued"
+            ? ["Consumed", 1]
+            : ["Available", 1]
+        ],
+        returnBeforeSplit: {
+          never: null,
+          after: false,
+          overlapping: true,
+          reissued: true
+        }[givenBack],
+        splitNamesIssue: true
+      });
+    });
+  }
 
   /**
    * A kit serial with a tube serial inside, pulled into a unit on a job. The

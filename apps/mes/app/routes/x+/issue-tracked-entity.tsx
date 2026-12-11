@@ -33,6 +33,7 @@ export async function action({ request }: ActionFunctionArgs) {
     jobOperationId,
     batchId,
     parentTrackedEntityId,
+    attemptId,
     jobOperationStepId,
     unitNumber,
     overrideExpired,
@@ -97,6 +98,7 @@ export async function action({ request }: ActionFunctionArgs) {
           jobOperationId,
           itemId,
           parentTrackedEntityId: parentId!,
+          ...(attemptId ? { attemptId } : {}),
           children,
           jobOperationStepId,
           unitNumber,
@@ -111,11 +113,20 @@ export async function action({ request }: ActionFunctionArgs) {
     const message = issued.error.message || "Failed to issue material";
     // The requirement is already filled: the dialog asks before issuing more.
     const overIssue = issued.error.body.overIssue === true;
-    return data({ success: false, message, overIssue }, { status: 400 });
+    const status =
+      issued.error.status >= 400 && issued.error.status < 500
+        ? issued.error.status
+        : 400;
+    return data({ success: false, message, overIssue }, { status });
   }
 
   const splitEntities = issued.data?.splitEntities || [];
   const warning = issued.data?.warning as string | undefined;
+  const issuedTrackedEntityId = issued.data?.trackedEntityId as
+    | string
+    | undefined;
+  const readableId = issued.data?.readableId as string | null | undefined;
+  const pairingId = issued.data?.pairingId as string | undefined;
 
   // No label print on issue: the split child is CONSUMED (it departed into the
   // job) and consumed portions get no label; the surviving lineside entity
@@ -123,8 +134,16 @@ export async function action({ request }: ActionFunctionArgs) {
 
   return {
     success: true,
-    message: "Material issued successfully",
+    message:
+      pairingId && readableId
+        ? `Issued — finished unit serial: ${readableId}`
+        : "Material issued successfully",
     splitEntities,
-    warning
+    warning,
+    ...(issuedTrackedEntityId
+      ? { trackedEntityId: issuedTrackedEntityId }
+      : {}),
+    ...(readableId !== undefined ? { readableId } : {}),
+    ...(pairingId ? { pairingId } : {})
   };
 }

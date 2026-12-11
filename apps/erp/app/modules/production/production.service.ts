@@ -116,6 +116,12 @@ import {
   getNextSerialNumbers,
   resolveSerialNumberTiming
 } from "@carbon/database/sequence";
+import {
+  jobHasTerminalOutsideProcessing,
+  methodHasTerminalOutsideProcessing,
+  serialSourceMaterialError,
+  TERMINAL_OUTSIDE_PROCESSING_ERROR
+} from "@carbon/database/serial-source";
 import { getStrictBackflushSettings } from "@carbon/database/strict-backflush";
 import {
   buildConsumeFirstHops,
@@ -571,10 +577,23 @@ export async function convertSalesOrderLinesToJobs(
           locationId: locationId!
         });
 
+        // Held from its insert until its method is on it: the copied bill of
+        // material, not this earlier read of the method, says whether it is
+        // pack-out, so an edit in between cannot let it be received as
+        // ordinary. A marked method rolls the job back when the copy fails.
+        const intendedSerialSource = await sourceMethodHasSerialSource(db, {
+          companyId,
+          methodSource: quoteId && !reconfigured ? "quoteLine" : "item",
+          itemId: data.itemId,
+          quoteId: quoteId ?? null,
+          quoteLineId: line.id
+        });
+
         const createJob = await client
           .from("job")
           .insert({
             ...data,
+            serialSourceMethodPending: true,
             jobId: nextSequence.data,
             priority,
             companyId,
@@ -623,6 +642,11 @@ export async function convertSalesOrderLinesToJobs(
           );
 
           if (upsertMethod.error) {
+            await settleFailedMethodCopy(db, {
+              jobId: createJob.data.id,
+              companyId,
+              intendedSerialSource
+            });
             errors.push(
               `Failed to create method for job ${nextSequence.data} (Line item ${line.itemReadableId}): ${upsertMethod.error.message || "unknown error"}`
             );
@@ -643,6 +667,11 @@ export async function convertSalesOrderLinesToJobs(
           );
 
           if (upsertMethod.error) {
+            await settleFailedMethodCopy(db, {
+              jobId: createJob.data.id,
+              companyId,
+              intendedSerialSource
+            });
             errors.push(
               `Failed to create method for job ${nextSequence.data} (Line item ${line.itemReadableId}): ${upsertMethod.error.message || "unknown error"}`
             );
@@ -4244,6 +4273,8 @@ export type JobReleaseReadiness = {
     nothingToMake: boolean;
     // A Make to Asset job that cannot complete to its asset.
     makeToAssetError: string | null;
+    // A serial-source pack-out job whose BOM or routing is invalid.
+    serialSourceError: string | null;
     missingAssemblies: { makeMethodId: string; description: string }[];
     // Outside operations release cannot put on a PO: the process has no
     // supplier, or several and none chosen on the operation.
@@ -4352,12 +4383,19 @@ export async function getJobReleaseReadiness(
   if (jobIds.length === 0)
     return { data: { jobs: [], suppliers: [] }, error: null };
 
-  const [jobs, roots, materials, operations] = await Promise.all([
+  const [
+    jobs,
+    roots,
+    materials,
+    operations,
+    serialSourceMaterials,
+    operationDeps
+  ] = await Promise.all([
     fetchAllByIds(jobIds, (batch) =>
       client
         .from("job")
         .select(
-          "id, jobId, status, quantity, scrapQuantity, salesOrderLineId, fixedAssetClassId, fixedAssetId, item!job_itemId_fkey(itemTrackingType, itemReplenishment(manufacturingBlocked))"
+          "id, jobId, itemId, status, quantity, scrapQuantity, salesOrderLineId, fixedAssetClassId, fixedAssetId, consumeToProject, serialSourceMethodPending, item!job_itemId_fkey(itemTrackingType, itemReplenishment(manufacturingBlocked))"
         )
         .in("id", batch)
         .eq("companyId", companyId)
@@ -4386,15 +4424,39 @@ export async function getJobReleaseReadiness(
       client
         .from("jobOperation")
         .select(
-          "id, jobId, jobMakeMethodId, operationType, operationSupplierProcessId, processId, description"
+          "id, jobId, jobMakeMethodId, operationType, operationSupplierProcessId, processId, description, reworkId, status"
         )
         .in("jobId", batch)
         .eq("companyId", companyId)
         .order("id")
+    ),
+    fetchAllByIds(jobIds, (batch) =>
+      client
+        .from("jobMaterial")
+        .select(
+          "id, jobId, jobMakeMethodId, itemId, quantity, methodType, unitOfMeasureCode, isSerialSource, item:itemId(itemTrackingType, sourcingType, unitOfMeasureCode)"
+        )
+        .in("jobId", batch)
+        .eq("companyId", companyId)
+        .eq("isSerialSource", true)
+        .order("id")
+    ),
+    fetchAllByIds(jobIds, (batch) =>
+      client
+        .from("jobOperationDependency")
+        .select("jobId, operationId, dependsOnId")
+        .in("jobId", batch)
+        .eq("companyId", companyId)
+        .order("operationId")
     )
   ]);
   const failed =
-    jobs.error ?? roots.error ?? materials.error ?? operations.error;
+    jobs.error ??
+    roots.error ??
+    materials.error ??
+    operations.error ??
+    serialSourceMaterials.error ??
+    operationDeps.error;
   if (failed) return { data: null, error: failed };
 
   const withoutStorageUnit = await getMaterialsWithoutStorageUnit(
@@ -4509,6 +4571,11 @@ export async function getJobReleaseReadiness(
 
   const materialsByJob = groupBy(materials.data ?? [], (m) => m.jobId ?? "");
   const operationsByJob = groupBy(operations.data ?? [], (op) => op.jobId);
+  const serialSourcesByJob = groupBy(
+    serialSourceMaterials.data ?? [],
+    (m) => m.jobId ?? ""
+  );
+  const depsByJob = groupBy(operationDeps.data ?? [], (d) => d.jobId);
   const rootByJob = new Map((roots.data ?? []).map((r) => [r.jobId, r.id]));
   const descriptionByMakeMethod = new Map(
     (materials.data ?? []).map((m) => [
@@ -4516,6 +4583,53 @@ export async function getJobReleaseReadiness(
       m.description || m.itemReadableId || ""
     ])
   );
+
+  const computeSerialSourceError = (
+    job: NonNullable<typeof jobs.data>[number]
+  ): string | null => {
+    // Whatever was added to the job since, its marked method is not on it.
+    if (job.serialSourceMethodPending) {
+      return "its bill of material is not on it: use Get Method on the job, with the bill of material, before releasing it";
+    }
+    const rootId = rootByJob.get(job.id);
+    const marked = (serialSourcesByJob[job.id] ?? []).filter(
+      (m) => m.jobMakeMethodId === rootId
+    );
+    if (marked.length === 0) return null;
+    if (marked.length > 1) {
+      return "Only one component per job method can be marked as the serial source.";
+    }
+    const row = marked[0]!;
+    const comp = row.item as {
+      itemTrackingType?: string | null;
+      sourcingType?: string | null;
+      unitOfMeasureCode?: string | null;
+    } | null;
+    const rootOps = (operationsByJob[job.id] ?? []).filter(
+      (op) => op.jobMakeMethodId === rootId
+    );
+    const effectiveQuantity =
+      comp?.unitOfMeasureCode &&
+      row.unitOfMeasureCode &&
+      row.unitOfMeasureCode !== comp.unitOfMeasureCode
+        ? NaN
+        : Number(row.quantity);
+    return serialSourceMaterialError({
+      parentItemId: job.itemId,
+      parentItemTrackingType: job.item?.itemTrackingType ?? null,
+      componentItemId: row.itemId,
+      componentItemTrackingType: comp?.itemTrackingType ?? null,
+      sourcingType: comp?.sourcingType ?? null,
+      methodType: row.methodType,
+      effectiveQuantity,
+      isConsumeToProject: Boolean(job.consumeToProject),
+      hasFixedAssetTarget: Boolean(job.fixedAssetClassId || job.fixedAssetId),
+      hasTerminalOutsideProcessing: jobHasTerminalOutsideProcessing(
+        rootOps,
+        depsByJob[job.id] ?? []
+      )
+    });
+  };
 
   return {
     data: {
@@ -4532,6 +4646,7 @@ export async function getJobReleaseReadiness(
           ...job,
           itemTrackingType: job.item?.itemTrackingType
         }),
+        serialSourceError: computeSerialSourceError(job),
         missingAssemblies: makeMethodsMissingOperations(
           rootByJob.get(job.id) ?? null,
           materialsByJob[job.id] ?? [],
@@ -5070,6 +5185,442 @@ export async function upsertProductionQuantity(
  * parses that object textually and turns a JSDoc block above a property into a
  * property name of its own, which then ships in the public tool schema.
  */
+async function sourceMethodHasSerialSource(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    methodSource: "item" | "quoteLine";
+    itemId: string;
+    quoteId: string | null;
+    quoteLineId: string | null;
+  }
+): Promise<boolean> {
+  if (args.methodSource === "quoteLine" && args.quoteId && args.quoteLineId) {
+    const row = await db
+      .selectFrom("quoteMakeMethod as qmm")
+      .innerJoin("quoteMaterial as qm", (join) =>
+        join
+          .onRef("qm.quoteMakeMethodId", "=", "qmm.id")
+          .onRef("qm.companyId", "=", "qmm.companyId")
+      )
+      .select("qm.id")
+      .where("qmm.companyId", "=", args.companyId)
+      .where("qmm.quoteId", "=", args.quoteId)
+      .where("qmm.quoteLineId", "=", args.quoteLineId)
+      .where("qmm.parentMaterialId", "is", null)
+      .where("qm.isSerialSource", "=", true)
+      .limit(1)
+      .executeTakeFirst();
+    return Boolean(row);
+  }
+  // The revision Get Method copies (itemToJob): the Active one, else the
+  // newest that is not archived. A marked Draft the copy would refuse still
+  // holds the job, instead of letting it be numbered as ordinary.
+  const row = await db
+    .selectFrom("activeMakeMethods as mm")
+    .innerJoin("methodMaterial as m", (join) =>
+      join
+        .onRef("m.makeMethodId", "=", "mm.id")
+        .onRef("m.companyId", "=", "mm.companyId")
+    )
+    .select("m.id")
+    .where("mm.companyId", "=", args.companyId)
+    .where("mm.itemId", "=", args.itemId)
+    .where("m.isSerialSource", "=", true)
+    .where("m.methodCorrectionId", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
+/**
+ * Settle a job whose method copy failed while it was being made: a job made
+ * from a marked method is rolled back, and any other stays held until a copy
+ * of its bill of material succeeds (Get Method).
+ */
+async function settleFailedMethodCopy(
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; intendedSerialSource: boolean }
+): Promise<void> {
+  // A failed copy does not say the job is ordinary: its method may have been
+  // marked since it was read, or its bill of material copied before its
+  // numbering failed. Either way only the next Get Method can settle it.
+  if (args.intendedSerialSource) {
+    await rollbackFailedMarkedJob(db, args.jobId, args.companyId);
+  }
+}
+
+async function rollbackFailedMarkedJob(
+  db: Kysely<KyselyDatabase>,
+  jobId: string,
+  companyId: string
+): Promise<void> {
+  // Roll back the half-created draft job so an intended marked job whose method
+  // copy failed never sits as an unguarded draft or spends destination serials.
+  await db
+    .deleteFrom("job")
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .execute();
+}
+
+export async function validateJobMaterialSerialSourceChange(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    jobId: string;
+    jobMakeMethodId: string;
+    itemId: string;
+    methodType: string;
+    quantity: number;
+    unitOfMeasureCode?: string | null;
+  }
+): Promise<string | null> {
+  const [job, rootMethod, materialItem, ops, deps] = await Promise.all([
+    db
+      .selectFrom("job")
+      .select([
+        "itemId",
+        "consumeToProject",
+        "fixedAssetClassId",
+        "fixedAssetId"
+      ])
+      .where("id", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("jobMakeMethod")
+      .select(["id", "parentMaterialId", "requiresSerialTracking"])
+      .where("id", "=", args.jobMakeMethodId)
+      .where("jobId", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("item")
+      .select(["id", "itemTrackingType", "sourcingType", "unitOfMeasureCode"])
+      .where("id", "=", args.itemId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("jobOperation")
+      .select(["id", "operationType", "reworkId", "status"])
+      .where("jobId", "=", args.jobId)
+      .where("jobMakeMethodId", "=", args.jobMakeMethodId)
+      .where("companyId", "=", args.companyId)
+      .execute(),
+    db
+      .selectFrom("jobOperationDependency")
+      .select(["operationId", "dependsOnId"])
+      .where("jobId", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .execute()
+  ]);
+  if (!job || !rootMethod) return "Job make method not found";
+  if (rootMethod.parentMaterialId !== null) {
+    return "Serial source can only be set on a root job method material.";
+  }
+  const outputItem = await db
+    .selectFrom("item")
+    .select(["id", "itemTrackingType"])
+    .where("id", "=", job.itemId)
+    .where("companyId", "=", args.companyId)
+    .executeTakeFirst();
+  const uom = args.unitOfMeasureCode ?? materialItem?.unitOfMeasureCode;
+  const effectiveQuantity =
+    materialItem?.unitOfMeasureCode &&
+    uom &&
+    uom !== materialItem.unitOfMeasureCode
+      ? NaN
+      : Number(args.quantity);
+  return serialSourceMaterialError({
+    parentItemId: job.itemId,
+    parentItemTrackingType:
+      outputItem?.itemTrackingType ??
+      (rootMethod.requiresSerialTracking ? "Serial" : null),
+    componentItemId: args.itemId,
+    componentItemTrackingType: materialItem?.itemTrackingType ?? null,
+    sourcingType: materialItem?.sourcingType ?? null,
+    methodType: args.methodType,
+    effectiveQuantity,
+    isConsumeToProject: Boolean(job.consumeToProject),
+    hasFixedAssetTarget: Boolean(job.fixedAssetClassId || job.fixedAssetId),
+    hasTerminalOutsideProcessing: jobHasTerminalOutsideProcessing(ops, deps)
+  });
+}
+
+export async function hasActiveJobMaterialPairings(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  materialIds: string[]
+): Promise<boolean> {
+  if (materialIds.length === 0) return false;
+  const row = await db
+    .selectFrom("jobUnitPairing")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("jobMaterialId", "in", materialIds)
+    .where("releasedAt", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
+export async function checkJobOperationSerialSource(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    jobId: string;
+    jobMakeMethodId?: string;
+    change:
+      | { type: "upsert"; id?: string; order: number; operationType: string }
+      | { type: "delete"; ids: string[] }
+      | { type: "reorder"; orders: Array<{ id: string; sortOrder: number }> };
+  }
+): Promise<string | null> {
+  const rootMethod = await db
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", args.jobId)
+    .where("companyId", "=", args.companyId)
+    .where("parentMaterialId", "is", null)
+    .executeTakeFirst();
+  if (!rootMethod) return null;
+  if (args.jobMakeMethodId && args.jobMakeMethodId !== rootMethod.id) {
+    return null;
+  }
+  const marked = await db
+    .selectFrom("jobMaterial")
+    .select("id")
+    .where("jobMakeMethodId", "=", rootMethod.id)
+    .where("companyId", "=", args.companyId)
+    .where("isSerialSource", "=", true)
+    .limit(1)
+    .executeTakeFirst();
+  if (!marked) return null;
+
+  const [existing, deps] = await Promise.all([
+    db
+      .selectFrom("jobOperation")
+      .select([
+        "id",
+        "order",
+        "operationOrder",
+        "operationType",
+        "reworkId",
+        "status"
+      ])
+      .where("jobMakeMethodId", "=", rootMethod.id)
+      .where("companyId", "=", args.companyId)
+      .execute(),
+    db
+      .selectFrom("jobOperationDependency")
+      .select(["operationId", "dependsOnId"])
+      .where("jobId", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .execute()
+  ]);
+
+  let projected: Array<{
+    id: string;
+    order: number;
+    operationOrder: string | null;
+    operationType: string;
+    reworkId: string | null;
+    status: string | null;
+  }> = existing.map((o) => ({
+    id: o.id,
+    order: Number(o.order),
+    operationOrder: o.operationOrder,
+    operationType: o.operationType,
+    reworkId: o.reworkId,
+    status: o.status
+  }));
+
+  const change = args.change;
+  if (change.type === "upsert") {
+    const idx = change.id ? projected.findIndex((o) => o.id === change.id) : -1;
+    const prev = idx >= 0 ? projected[idx] : undefined;
+    const nextRow = {
+      id: change.id ?? "__new__",
+      order: change.order,
+      operationOrder: prev?.operationOrder ?? "After Previous",
+      operationType: change.operationType,
+      reworkId: prev?.reworkId ?? null,
+      status: prev?.status ?? "Todo"
+    };
+    if (idx >= 0) projected[idx] = nextRow;
+    else projected.push(nextRow);
+  } else if (change.type === "delete") {
+    const drop = new Set(change.ids);
+    projected = projected.filter((o) => !drop.has(o.id));
+  } else if (change.type === "reorder") {
+    const map = new Map(change.orders.map((o) => [o.id, o.sortOrder]));
+    projected = projected.map((o) =>
+      map.has(o.id) ? { ...o, order: map.get(o.id)! } : o
+    );
+  }
+
+  const hasTerminalOp =
+    change.type === "reorder" || deps.length === 0
+      ? methodHasTerminalOutsideProcessing(
+          projected.filter((o) => o.status !== "Canceled")
+        )
+      : jobHasTerminalOutsideProcessing(projected, deps);
+
+  return hasTerminalOp ? TERMINAL_OUTSIDE_PROCESSING_ERROR : null;
+}
+
+async function loadMethodSerialSourceIds(
+  db: Kysely<KyselyDatabase>,
+  table: "methodMaterial" | "quoteMaterial" | "jobMaterial",
+  _parentColumn: "makeMethodId" | "quoteMakeMethodId" | "jobMakeMethodId",
+  parentId: string,
+  companyId: string
+): Promise<Set<string>> {
+  if (table === "methodMaterial") {
+    const rows = await db
+      .selectFrom("methodMaterial")
+      .select("id")
+      .where("makeMethodId", "=", parentId)
+      .where("companyId", "=", companyId)
+      .where("isSerialSource", "=", true)
+      .where("methodCorrectionId", "is", null)
+      .execute();
+    return new Set(rows.map((r) => r.id));
+  }
+  if (table === "quoteMaterial") {
+    const rows = await db
+      .selectFrom("quoteMaterial")
+      .select("id")
+      .where("quoteMakeMethodId", "=", parentId)
+      .where("companyId", "=", companyId)
+      .where("isSerialSource", "=", true)
+      .execute();
+    return new Set(rows.map((r) => r.id));
+  }
+  const rows = await db
+    .selectFrom("jobMaterial")
+    .select("id")
+    .where("jobMakeMethodId", "=", parentId)
+    .where("companyId", "=", companyId)
+    .where("isSerialSource", "=", true)
+    .execute();
+  return new Set(rows.map((r) => r.id));
+}
+
+async function validateCopiedJobSerialSource(
+  trx: Kysely<KyselyDatabase>,
+  args: {
+    jobId: string;
+    companyId: string;
+    /** The copy took the source's materials and one of them was marked. */
+    sourceHadSerialSource: boolean;
+  }
+): Promise<void> {
+  const rootMethod = await trx
+    .selectFrom("jobMakeMethod")
+    .select(["id", "requiresSerialTracking"])
+    .where("jobId", "=", args.jobId)
+    .where("companyId", "=", args.companyId)
+    .where("parentMaterialId", "is", null)
+    .executeTakeFirst();
+  if (!rootMethod) return;
+
+  const marked = await trx
+    .selectFrom("jobMaterial as jm")
+    .leftJoin("item as comp", (join) =>
+      join
+        .onRef("comp.id", "=", "jm.itemId")
+        .onRef("comp.companyId", "=", "jm.companyId")
+    )
+    .select([
+      "jm.id",
+      "jm.itemId",
+      "jm.quantity",
+      "jm.methodType",
+      "jm.unitOfMeasureCode",
+      "jm.requiresSerialTracking",
+      "comp.itemTrackingType as componentTrackingType",
+      "comp.sourcingType as componentSourcingType",
+      "comp.unitOfMeasureCode as componentUnitOfMeasureCode"
+    ])
+    .where("jm.jobId", "=", args.jobId)
+    .where("jm.jobMakeMethodId", "=", rootMethod.id)
+    .where("jm.companyId", "=", args.companyId)
+    .where("jm.isSerialSource", "=", true)
+    .execute();
+
+  if (!args.sourceHadSerialSource && marked.length === 0) return;
+
+  if (marked.length === 0) {
+    throw new InvalidInputError(
+      "The configured BOM dropped the marked serial source component."
+    );
+  }
+  if (marked.length > 1) {
+    throw new InvalidInputError(
+      "Only one component per job method can be marked as the serial source."
+    );
+  }
+
+  const [job, ops, deps] = await Promise.all([
+    trx
+      .selectFrom("job as j")
+      .innerJoin("item as parent", (join) =>
+        join
+          .onRef("parent.id", "=", "j.itemId")
+          .onRef("parent.companyId", "=", "j.companyId")
+      )
+      .select([
+        "j.itemId",
+        "j.consumeToProject",
+        "j.fixedAssetClassId",
+        "j.fixedAssetId",
+        "parent.itemTrackingType as parentTrackingType"
+      ])
+      .where("j.id", "=", args.jobId)
+      .where("j.companyId", "=", args.companyId)
+      .executeTakeFirstOrThrow(),
+    trx
+      .selectFrom("jobOperation")
+      .select(["id", "operationType", "reworkId", "status"])
+      .where("jobId", "=", args.jobId)
+      .where("jobMakeMethodId", "=", rootMethod.id)
+      .where("companyId", "=", args.companyId)
+      .execute(),
+    trx
+      .selectFrom("jobOperationDependency")
+      .select(["operationId", "dependsOnId"])
+      .where("jobId", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .execute()
+  ]);
+
+  const row = marked[0]!;
+  const effectiveQuantity =
+    row.componentUnitOfMeasureCode &&
+    row.unitOfMeasureCode &&
+    row.unitOfMeasureCode !== row.componentUnitOfMeasureCode
+      ? NaN
+      : Number(row.quantity);
+
+  const refusal = serialSourceMaterialError({
+    parentItemId: job.itemId,
+    parentItemTrackingType: job.parentTrackingType,
+    componentItemId: row.itemId,
+    componentItemTrackingType: row.componentTrackingType,
+    sourcingType: row.componentSourcingType,
+    methodType: row.methodType,
+    effectiveQuantity,
+    isConsumeToProject: Boolean(job.consumeToProject),
+    hasFixedAssetTarget: Boolean(job.fixedAssetClassId || job.fixedAssetId),
+    hasTerminalOutsideProcessing: jobHasTerminalOutsideProcessing(ops, deps)
+  });
+  if (refusal) {
+    throw new InvalidInputError(refusal);
+  }
+}
+
 export async function insertJob(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -5113,6 +5664,8 @@ export async function insertJob(
     createdByMrp?: boolean;
     methodSource?: "item" | "quoteLine";
     source?: JobSource;
+    /** With `skipMethod`: the caller copies the method itself next. */
+    methodCopyFollows?: boolean;
   }
 ): Promise<{
   data: { id: string; jobId: string } | null;
@@ -5204,10 +5757,29 @@ export async function insertJob(
 
   const scrapQuantity = scrapAllowance(input.quantity, scrapPercentage);
 
+  const methodSource =
+    options?.methodSource ??
+    (input.quoteId && input.quoteLineId ? "quoteLine" : "item");
+  // A job whose method is copied as it is made is held from its insert until
+  // the copy: the copied bill of material, not this earlier read of the
+  // method, says whether it is pack-out, so an edit in between can neither
+  // let it be received as ordinary nor spend the finished part's serial
+  // numbers. A job made from a marked method is held whatever follows.
+  const methodCopyFollows =
+    !options?.skipMethod || options?.methodCopyFollows === true;
+  const intendedSerialSource = await sourceMethodHasSerialSource(db, {
+    companyId: input.companyId,
+    methodSource,
+    itemId: input.itemId,
+    quoteId: input.quoteId ?? null,
+    quoteLineId: input.quoteLineId ?? null
+  });
+
   const job = await client
     .from("job")
     .insert({
       jobId,
+      serialSourceMethodPending: intendedSerialSource || methodCopyFollows,
       itemId: input.itemId,
       quantity: input.quantity,
       scrapQuantity,
@@ -5267,10 +5839,6 @@ export async function insertJob(
   });
 
   if (!options?.skipMethod) {
-    const methodSource =
-      options?.methodSource ??
-      (input.quoteId && input.quoteLineId ? "quoteLine" : "item");
-
     if (methodSource === "quoteLine" && input.quoteId && input.quoteLineId) {
       const { error } = await invokePosting(
         { client, db, companyId: input.companyId, userId: input.createdBy },
@@ -5286,6 +5854,23 @@ export async function insertJob(
       );
       if (error) {
         logger.error("Failed to copy method from quote line", { error });
+        await settleFailedMethodCopy(db, {
+          jobId: createdJobId,
+          companyId: input.companyId,
+          intendedSerialSource
+        });
+        if (intendedSerialSource) {
+          return {
+            data: null,
+            error: {
+              message: error.message,
+              details: "",
+              hint: "",
+              code: "P0001",
+              name: "PostgrestError"
+            } as PostgrestError
+          };
+        }
       }
     } else {
       const { error } = await invokePosting(
@@ -5302,17 +5887,39 @@ export async function insertJob(
       );
       if (error) {
         logger.error("Failed to copy method from item", { error });
+        await settleFailedMethodCopy(db, {
+          jobId: createdJobId,
+          companyId: input.companyId,
+          intendedSerialSource
+        });
+        if (intendedSerialSource) {
+          return {
+            data: null,
+            error: {
+              message: error.message,
+              details: "",
+              hint: "",
+              code: "P0001",
+              name: "PostgrestError"
+            } as PostgrestError
+          };
+        }
       }
     }
   }
 
   // Assign configured serial numbers to the job's tracked entities (best-effort).
-  await assignJobSerialNumbers(client, db, {
-    jobId: createdJobId,
-    itemId: input.itemId,
-    companyId: input.companyId,
-    userId: input.createdBy
-  });
+  // A caller that copies the method itself numbers after the copy
+  // (numberJobAfterMethodCopy): until the method is on the job, a pack-out
+  // job looks ordinary and would spend the finished part's serial numbers.
+  if (!options?.skipMethod) {
+    await assignJobSerialNumbers(client, db, {
+      jobId: createdJobId,
+      itemId: input.itemId,
+      companyId: input.companyId,
+      userId: input.createdBy
+    });
+  }
 
   if (!options?.skipRecalculate) {
     await invokePosting(
@@ -5328,6 +5935,44 @@ export async function insertJob(
   }
 
   return { data: { id: createdJobId, jobId }, error: null };
+}
+
+/**
+ * Number a job created with `skipMethod` once its caller has copied the method.
+ *
+ * @remarks
+ * When the copy failed, the job is numbered only if it is not held: a job
+ * made with `methodCopyFollows`, or from a method that marked a serial source,
+ * stays held (`serialSourceMethodPending`) until a copy of its bill of
+ * material succeeds, whatever the item's method says now. A pack-out job takes
+ * its serials from its components.
+ */
+export async function numberJobAfterMethodCopy(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  args: {
+    jobId: string;
+    itemId: string;
+    companyId: string;
+    userId: string;
+    methodCopied: boolean;
+  }
+): Promise<boolean> {
+  if (!args.methodCopied) {
+    const job = await db
+      .selectFrom("job")
+      .select("serialSourceMethodPending")
+      .where("id", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst();
+    if (job?.serialSourceMethodPending) return true;
+  }
+  return assignJobSerialNumbers(client, db, {
+    jobId: args.jobId,
+    itemId: args.itemId,
+    companyId: args.companyId,
+    userId: args.userId
+  });
 }
 
 /**
@@ -5351,6 +5996,8 @@ export async function assignJobSerialNumbers(
     companyId: string;
     userId: string;
     at?: "jobCreation" | "jobRelease";
+    /** Clear the job's method hold with the numbering (Get Method). */
+    releaseHold?: boolean;
   }
 ): Promise<boolean> {
   const [serialSequence, item] = await Promise.all([
@@ -5391,11 +6038,17 @@ export async function assignJobSerialNumbers(
     !serialSequence.data &&
     item.data?.itemTrackingType === "Batch" &&
     (args.at ?? "jobCreation") === "jobCreation";
-  if (!serialSequence.data && !companyBatchNumber) return true;
+  if (!serialSequence.data && !companyBatchNumber && !args.releaseHold) {
+    return true;
+  }
   const { error } = await invokePosting(
     { client, db, companyId: args.companyId, userId: args.userId },
     "assign-serial-numbers",
-    { jobId: args.jobId, at: args.at ?? "jobCreation" },
+    {
+      jobId: args.jobId,
+      at: args.at ?? "jobCreation",
+      releaseHold: args.releaseHold ?? false
+    },
     assignSerialNumbers,
     { as: assignSerialNumbersPermission }
   );
@@ -16317,7 +16970,7 @@ async function methodReplacementBlocker(
     if (checksMaterials) await replacedMaterials().forUpdate().execute();
   }
 
-  const [events, quantities, invoiceLines, pickLines, issued] =
+  const [events, quantities, invoiceLines, pickLines, issued, activePairings] =
     await Promise.all([
       checksOperations
         ? db
@@ -16364,6 +17017,16 @@ async function methodReplacementBlocker(
             .where("quantityIssued", ">", 0)
             .limit(1)
             .execute()
+        : [],
+      checksMaterials
+        ? db
+            .selectFrom("jobUnitPairing")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("jobId", "in", scope.jobIds)
+            .where("releasedAt", "is", null)
+            .limit(1)
+            .execute()
         : []
     ]);
 
@@ -16375,6 +17038,9 @@ async function methodReplacementBlocker(
   }
   if (pickLines.length > 0) {
     return "This job has a picking list, so its bill of material cannot be replaced";
+  }
+  if (activePairings.length > 0) {
+    return "Serial pairings are active on this job, so its bill of material cannot be replaced";
   }
   if (issued.length > 0) {
     return "Material has been issued to this job, so its bill of material cannot be replaced";
@@ -17048,7 +17714,11 @@ async function nextCompanyBatchNumber(
 export const assignSerialNumbersInput = z.object({
   jobId: z.string(),
   // The moment calling: it numbers only when the item's timing names it.
-  at: z.enum(["jobCreation", "jobRelease"]).default("jobCreation")
+  at: z.enum(["jobCreation", "jobRelease"]).default("jobCreation"),
+  // Get Method on a held job: the hold is cleared in the same transaction as
+  // the numbering, so it stands until the numbers are spent, and stays when
+  // they cannot be.
+  releaseHold: z.boolean().default(false)
 });
 
 /**
@@ -17074,7 +17744,7 @@ export async function assignSerialNumbers(
   ctx: ServiceContext,
   raw: z.input<typeof assignSerialNumbersInput>
 ) {
-  const { jobId, at } = assignSerialNumbersInput.parse(raw);
+  const { jobId, at, releaseHold } = assignSerialNumbersInput.parse(raw);
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
 
@@ -17087,6 +17757,23 @@ export async function assignSerialNumbers(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!job) throw new NotFoundError(`Job ${jobId} not found`);
+    if (releaseHold) {
+      await trx
+        .updateTable("job")
+        .set({ serialSourceMethodPending: false })
+        .where("id", "=", jobId)
+        .where("companyId", "=", companyId)
+        .where("serialSourceMethodPending", "=", true)
+        .execute();
+    }
+
+    // 1b. A job that inherits component serials spends zero destination sequence numbers.
+    const pairedCheck = await sql<{ required: boolean }>`
+      SELECT public.job_requires_serial_pairing(${jobId}, ${companyId}) AS required
+    `.execute(trx);
+    if (pairedCheck.rows[0]?.required) {
+      return { assigned: 0 };
+    }
 
     // 2. Only serial/batch tracked items carry serial numbers
     const item = await trx
@@ -19766,6 +20453,13 @@ export async function getMethod(
       );
 
       const methodTrees = await getMethodTree(db, makeMethodId);
+      const serialSourceMaterialIds = await loadMethodSerialSourceIds(
+        db,
+        "methodMaterial",
+        "makeMethodId",
+        makeMethodId,
+        companyId
+      );
       const configurationRules = isConfigured
         ? await selectRows(db, "configurationRule", { itemId, companyId })
         : [];
@@ -20700,6 +21394,9 @@ export async function getMethod(
                 itemId,
                 itemType,
                 kit: methodType === "Make to Order" && child.data.kit,
+                isSerialSource:
+                  parentJobMakeMethodId === jobMakeMethod.id &&
+                  serialSourceMaterialIds.has(child.data.methodMaterialId),
                 methodType,
                 order: child.data.order,
                 description,
@@ -20988,6 +21685,12 @@ export async function getMethod(
           projectId: job.projectId,
           asOfDate: jobBuildDate(job)
         });
+        await validateCopiedJobSerialSource(trx, {
+          jobId,
+          companyId,
+          sourceHadSerialSource:
+            parts.billOfMaterial && serialSourceMaterialIds.size > 0
+        });
       });
 
       break;
@@ -21075,6 +21778,14 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree) throw new NotFoundError("Method tree not found");
+      const serialSourceMaterialIds = await loadMethodSerialSourceIds(
+        db,
+        "methodMaterial",
+        "makeMethodId",
+        makeMethod.data.id,
+        companyId
+      );
+      const isRootJobMakeMethod = !jobMakeMethod.data.parentMaterialId;
 
       // Loaded ONCE per request, before the transaction — as itemToJob does.
       // This read pages the company's whole itemSupersession table, and it used
@@ -21507,6 +22218,11 @@ export async function getMethod(
                 ),
                 itemId,
                 kit: methodType === "Make to Order" && child.data.kit,
+                isSerialSource:
+                  isRootJobMakeMethod &&
+                  jobMakeMethod.data !== null &&
+                  parentJobMakeMethodId === jobMakeMethod.data.id &&
+                  serialSourceMaterialIds.has(child.data.methodMaterialId),
                 itemType: supersession?.itemType ?? child.data.itemType,
                 methodType,
                 order: child.data.order,
@@ -21749,6 +22465,14 @@ export async function getMethod(
           projectId: job.data?.projectId,
           asOfDate: jobBuildDate(job.data)
         });
+        if (isRootJobMakeMethod) {
+          await validateCopiedJobSerialSource(trx, {
+            jobId: jobMakeMethod.data.jobId,
+            companyId,
+            sourceHadSerialSource:
+              parts.billOfMaterial && serialSourceMaterialIds.size > 0
+          });
+        }
       });
       break;
     }
@@ -21864,6 +22588,14 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree) throw new NotFoundError("Method tree not found");
+      const serialSourceQuoteMethodMaterialIds =
+        await loadMethodSerialSourceIds(
+          db,
+          "methodMaterial",
+          "makeMethodId",
+          makeMethod.data.id,
+          companyId
+        );
 
       const getLaborAndOverheadRates = getRatesFromWorkCenters(
         workCenters?.data
@@ -22386,6 +23118,11 @@ export async function getMethod(
                 itemId,
                 itemType,
                 kit: child.data.kit,
+                isSerialSource:
+                  parentQuoteMakeMethodId === quoteMakeMethod.data?.id &&
+                  serialSourceQuoteMethodMaterialIds.has(
+                    child.data.methodMaterialId
+                  ),
                 methodType,
                 description,
                 quantity,
@@ -22616,6 +23353,14 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree) throw new NotFoundError("Method tree not found");
+      const serialSourceQuoteMakeMethodMaterialIds =
+        await loadMethodSerialSourceIds(
+          db,
+          "methodMaterial",
+          "makeMethodId",
+          makeMethod.data.id,
+          companyId
+        );
 
       const getLaborAndOverheadRates = getRatesFromWorkCenters(
         workCenters?.data
@@ -22892,6 +23637,12 @@ export async function getMethod(
               itemId: child.data.itemId,
               itemType: child.data.itemType,
               kit: child.data.kit,
+              isSerialSource:
+                !quoteMakeMethod.data?.parentMaterialId &&
+                parentQuoteMakeMethodId === quoteMakeMethod.data?.id &&
+                serialSourceQuoteMakeMethodMaterialIds.has(
+                  child.data.methodMaterialId
+                ),
               methodType: child.data.methodType,
               order: child.data.order,
               description: child.data.description,
@@ -23108,6 +23859,14 @@ export async function getMethod(
       if (sourceJob.error) {
         throw new Error("Failed to get source job");
       }
+      // A held source job's bill of material is not on it yet: copying what
+      // it has would settle the target's hold from a method nobody copied.
+      if (parts.billOfMaterial && sourceJob.data.serialSourceMethodPending) {
+        throw new ServerFnError(
+          "The source job's bill of material is not on it yet: use Get Method on that job first, or copy only its bill of process.",
+          409
+        );
+      }
       if (targetJobMakeMethod.error || !targetJobMakeMethod.data) {
         throw new Error("Failed to get job make method");
       }
@@ -23130,6 +23889,13 @@ export async function getMethod(
       }
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) throw new NotFoundError("Method tree not found");
+      const serialSourceJobMaterialIds = await loadMethodSerialSourceIds(
+        db,
+        "jobMaterial",
+        "jobMakeMethodId",
+        sourceJobMakeMethod.data.id,
+        companyId
+      );
 
       // A process-only copy of a multi-level job cannot work: the sub-assembly
       // make methods only come into existence on the bill-of-material path, so
@@ -23403,6 +24169,9 @@ export async function getMethod(
                 itemId,
                 itemType: supersession?.itemType ?? child.data.itemType,
                 kit: child.data.kit,
+                isSerialSource:
+                  child.data.jobMakeMethodId === sourceJobMakeMethod.data.id &&
+                  serialSourceJobMaterialIds.has(child.id),
                 methodType: child.data.methodType,
                 order: child.data.order,
                 description:
@@ -23791,6 +24560,12 @@ export async function getMethod(
           projectId: targetJob.data?.projectId,
           asOfDate: jobBuildDate(targetJob.data)
         });
+        await validateCopiedJobSerialSource(trx, {
+          jobId: targetJobId,
+          companyId,
+          sourceHadSerialSource:
+            parts.billOfMaterial && serialSourceJobMaterialIds.size > 0
+        });
       });
 
       break;
@@ -24097,6 +24872,36 @@ export async function getMethod(
           companyId,
           userId
         });
+
+        // Validate that copying BOM/BOP did not combine a serial source with
+        // terminal Outside Processing on the target method.
+        const targetSerialSource = await trx
+          .selectFrom("methodMaterial")
+          .select("id")
+          .where("makeMethodId", "=", targetMakeMethod.data.id)
+          .where("companyId", "=", companyId)
+          .where("isSerialSource", "=", true)
+          .where("methodCorrectionId", "is", null)
+          .limit(1)
+          .executeTakeFirst();
+        if (targetSerialSource) {
+          const targetOps = await trx
+            .selectFrom("methodOperation")
+            .select([
+              "id",
+              "order",
+              "operationOrder",
+              "operationType",
+              "methodCorrectionId"
+            ])
+            .where("makeMethodId", "=", targetMakeMethod.data.id)
+            .where("companyId", "=", companyId)
+            .where("methodCorrectionId", "is", null)
+            .execute();
+          if (methodHasTerminalOutsideProcessing(targetOps)) {
+            throw new InvalidInputError(TERMINAL_OUTSIDE_PROCESSING_ERROR);
+          }
+        }
       });
       break;
     }
@@ -24347,6 +25152,13 @@ export async function getMethod(
 
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
       if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
+      const serialSourceQuoteToJobIds = await loadMethodSerialSourceIds(
+        db,
+        "quoteMaterial",
+        "quoteMakeMethodId",
+        quoteMakeMethod.data.id,
+        companyId
+      );
 
       // Loaded ONCE per request, before the transaction — as itemToJob does.
       // This read pages the company's whole itemSupersession table, and it used
@@ -24596,6 +25408,9 @@ export async function getMethod(
                 requiresSerialTracking:
                   supersession?.requiresSerialTracking ??
                   child.data.itemTrackingType === "Serial",
+                isSerialSource:
+                  child.data.quoteMakeMethodId === quoteMakeMethod.data.id &&
+                  serialSourceQuoteToJobIds.has(child.id),
                 unitOfMeasureCode: child.data.unitOfMeasureCode,
                 companyId,
                 createdBy: userId,
@@ -24868,6 +25683,12 @@ export async function getMethod(
           projectId: job.data?.projectId,
           asOfDate: jobBuildDate(job.data)
         });
+        await validateCopiedJobSerialSource(trx, {
+          jobId,
+          companyId,
+          sourceHadSerialSource:
+            parts.billOfMaterial && serialSourceQuoteToJobIds.size > 0
+        });
       });
 
       break;
@@ -24963,6 +25784,13 @@ export async function getMethod(
       ) {
         throw new Error("Failed to source quote data");
       }
+      const serialSourceQuoteLineIds = await loadMethodSerialSourceIds(
+        db,
+        "quoteMaterial",
+        "quoteMakeMethodId",
+        sourceQuoteMakeMethod.data.id,
+        companyId
+      );
 
       const [quoteMethodTrees] = await inOrder([
         () => getQuoteMethodTree(db, sourceQuoteMakeMethod.data.id)
@@ -25046,6 +25874,10 @@ export async function getMethod(
                 quoteLineId: targetQuoteLineId,
                 itemId: child.data.itemId,
                 kit: child.data.kit,
+                isSerialSource:
+                  child.data.quoteMakeMethodId ===
+                    sourceQuoteMakeMethod.data.id &&
+                  serialSourceQuoteLineIds.has(child.id),
                 itemType: child.data.itemType,
                 methodType: child.data.methodType,
                 order: child.data.order,
@@ -25605,6 +26437,15 @@ export async function getMethod(
           const quoteMaterialIdToQuoteMaterialId: Record<string, string> = {};
           const quoteMakeMethodIdToQuoteMakeMethodId: Record<string, string> =
             {};
+          const serialSourceQuoteCopyIds = new Set(
+            (sourceQuoteMaterials.data ?? [])
+              .filter(
+                (m) =>
+                  m.quoteMakeMethodId === sourceQuoteMakeMethod.data.id &&
+                  m.isSerialSource
+              )
+              .map((m) => m.id)
+          );
 
           await traverseQuoteMethod(
             quoteMethodTree,
@@ -25634,6 +26475,10 @@ export async function getMethod(
                   quoteLineId: newLineId,
                   itemId: child.data.itemId,
                   kit: child.data.kit,
+                  isSerialSource:
+                    child.data.quoteMakeMethodId ===
+                      sourceQuoteMakeMethod.data.id &&
+                    serialSourceQuoteCopyIds.has(child.id),
                   itemType: child.data.itemType,
                   methodType: child.data.methodType,
                   order: child.data.order,
@@ -25852,6 +26697,41 @@ export async function getMethod(
     }
     default:
       throw new Error(`Invalid type  ${type}`);
+  }
+
+  // The job has its bill of material now: its lines say whether it is
+  // pack-out. A held job is numbered as its creation would have numbered it,
+  // and its hold is cleared with that numbering: until the numbers are spent
+  // it is not released, and when they cannot be it stays held for the next
+  // Get Method. A copy without the bill of material settles nothing, so the
+  // job stays held and its serial counter is not touched. A pack-out job is
+  // still not numbered, and a job numbered already spends nothing.
+  if (
+    parts.billOfMaterial &&
+    (type === "itemToJob" || type === "jobToJob" || type === "quoteLineToJob")
+  ) {
+    const held = await db
+      .selectFrom("job")
+      .select("itemId")
+      .where("id", "=", targetId)
+      .where("companyId", "=", companyId)
+      .where("serialSourceMethodPending", "=", true)
+      .executeTakeFirst();
+    if (held?.itemId) {
+      const numbered = await assignJobSerialNumbers(ctx.asSystem.supabase, db, {
+        jobId: targetId,
+        itemId: held.itemId,
+        companyId,
+        userId,
+        releaseHold: true
+      });
+      if (!numbered) {
+        throw new ServerFnError(
+          "The method was copied, but the job's serial numbers could not be assigned. Use Get Method on the job again.",
+          409
+        );
+      }
+    }
   }
 
   return { success: true };
@@ -29040,6 +29920,50 @@ const updateJobQuantities = async (
 };
 const triggerReworkLogger = getLogger("erp", "production", "trigger-rework");
 
+/**
+ * Refuses units whose active pack-out pairing differs from the one the
+ * operator saw. It takes the job lock the pack-out issue and its undo take, so
+ * a refit that commits first is seen here.
+ *
+ * @throws InvalidInputError when a unit's pairing changed since it was shown.
+ */
+async function assertObservedPairings(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    jobId: string;
+    trackedEntityIds: string[];
+    observedPairings: Record<string, string> | undefined;
+  }
+) {
+  if (!args.observedPairings || args.trackedEntityIds.length === 0) return;
+  const { rows } = await sql<{ id: string }>`
+    SELECT j.id FROM job j
+    WHERE j.id = ${args.jobId} AND j."companyId" = ${args.companyId}
+      AND job_requires_serial_pairing(j.id, j."companyId")
+    FOR UPDATE OF j
+  `.execute(trx);
+  if (rows.length === 0) return;
+  const active = await trx
+    .selectFrom("jobUnitPairing")
+    .select(["id", "outputId"])
+    .where("companyId", "=", args.companyId)
+    .where("jobId", "=", args.jobId)
+    .where("releasedAt", "is", null)
+    .where("outputId", "in", args.trackedEntityIds)
+    .execute();
+  const activeByOutput = new Map(active.map((row) => [row.outputId, row.id]));
+  const changed = args.trackedEntityIds.some(
+    (id) =>
+      (activeByOutput.get(id) ?? null) !== (args.observedPairings?.[id] ?? null)
+  );
+  if (changed) {
+    throw new InvalidInputError(
+      "A packed component has changed. Reopen the inspection and confirm the units."
+    );
+  }
+}
+
 interface TriggerReworkRequest {
   jobId: string;
   triggeredAtJobOperationId: string;
@@ -29544,6 +30468,13 @@ export async function triggerRework(
   });
 
   const result = await db.transaction().execute(async (trx) => {
+    // Job lock first, as the pack-out issue takes it before the units.
+    await assertObservedPairings(trx, {
+      companyId: body.companyId,
+      jobId: body.jobId,
+      trackedEntityIds: body.trackedEntityIds ?? [],
+      observedPairings: parsed.observedPairings
+    });
     await assertUnitsOfMakeMethod(trx, {
       jobId: body.jobId,
       trackedEntityIds: body.trackedEntityIds ?? [],
@@ -29749,6 +30680,12 @@ export async function triggerCorrection(
   }
 
   const result = await db.transaction().execute(async (trx) => {
+    await assertObservedPairings(trx, {
+      companyId,
+      jobId: input.jobId,
+      trackedEntityIds,
+      observedPairings: input.observedPairings
+    });
     await assertUnitsOfMakeMethod(trx, {
       jobId: input.jobId,
       trackedEntityIds,
@@ -33682,6 +34619,7 @@ export async function createPlannedJobs(
         },
         {
           skipMethod: true,
+          methodCopyFollows: true,
           skipRecalculate: true,
           source: "mrp",
           createdByMrp
@@ -33793,6 +34731,14 @@ export async function createPlannedJobs(
         `${job.readableId} was created, but its method or requirements could not be completed. Open it and use Get Method.`
       );
     }
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    await numberJobAfterMethodCopy(client, db, {
+      jobId: job.id,
+      itemId: job.itemId,
+      companyId,
+      userId,
+      methodCopied: !method.error
+    });
   }
   const processedItems = new Set(createdJobs.map((job) => job.itemId)).size;
   for (const reason of errors)

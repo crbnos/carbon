@@ -185,10 +185,17 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     quantity: number;
     /** The storage unit, at the user's location, it is taken from. */
     storageUnit?: string;
+    /** Its serial number becomes the serial number of the unit made. */
+    serialSource?: boolean;
   }) {
     const { ui } = this;
     await this.app.goto(`/x/part/${this.made.id}/details`);
     await ui.press("Add Item");
+    if (input.serialSource) {
+      await ui.press(
+        "Use this component’s serial number for the finished unit"
+      );
+    }
     if (input.storageUnit) {
       // A new line opens with its source shown. Picking the part fills
       // the line from it, but not where it is taken from.

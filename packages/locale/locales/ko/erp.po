@@ -11211,6 +11211,9 @@ msgstr "배송일"
 msgid "Delivered quantity"
 msgstr "납품 수량"
 
+msgid "Delivered tracked entity ids"
+msgstr "납품된 추적 대상 ID"
+
 msgid "Deliveries"
 msgstr "배송"
 
@@ -25915,6 +25918,9 @@ msgstr "입고"
 msgid "Receive {0} to Inventory"
 msgstr "{0}을(를) 재고로 입고"
 
+msgid "Receive {serial}"
+msgstr "{serial} 입고"
+
 msgid "Receive against a PO and update inventory"
 msgstr "구매주문에 대해 입고하고 재고를 업데이트"
 
@@ -29256,6 +29262,9 @@ msgstr "시리얼 번호는 시리얼 또는 배치 추적 항목에만 생성�
 msgid "Serial numbers received"
 msgstr "입고된 시리얼 번호"
 
+msgid "Serial numbers to receive"
+msgstr "입고할 시리얼 번호"
+
 msgid "Serial numbers to return"
 msgstr "반품할 시리얼 번호"
 
@@ -29264,6 +29273,12 @@ msgstr "일련번호 또는 배치 추적 필요"
 
 msgid "Serial Quantities"
 msgstr "일련번호 수량"
+
+msgid "Serial source"
+msgstr "시리얼 번호 출처"
+
+msgid "Serial source method pending"
+msgstr "일련번호 소스 방법 대기 중"
 
 msgid "Serial tracking"
 msgstr "일련번호 추적"
@@ -35824,6 +35839,9 @@ msgstr "{0}에 계산된 원가 사용"
 msgid "Use the record's value"
 msgstr "레코드 값 사용"
 
+msgid "Use this component’s serial number for the finished unit"
+msgstr "이 부품의 시리얼 번호를 완성 유닛에 사용"
+
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "송장을 Carbon에 입력했고 같은 청구서가 Ramp에도 있을 때 사용하세요. 다음 동기화 때 Carbon은 해당 청구서를 이 송장과 대조하고, 아무것도 전기하지 않은 채 Ramp에서 동기화됨으로 표시합니다. 이후 Ramp에서 하는 지불이 이 송장을 결제합니다."
 
@@ -36934,6 +36952,9 @@ msgstr "개가 생산될 때"
 
 msgid "When the work under the contract starts and ends."
 msgstr "계약 범위의 작업 시작 및 종료 시점"
+
+msgid "When this component is issued, the finished unit takes its serial number."
+msgstr "이 부품을 출고하면 완성 유닛이 해당 시리얼 번호를 갖습니다."
 
 msgid "When this gauge becomes due for calibration; once past due it reads Out-of-Calibration."
 msgstr "이 계측기의 교정이 만료될 때; 만료되면 Out-of-Calibration으로 표시됩니다."
