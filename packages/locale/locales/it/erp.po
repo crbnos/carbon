@@ -6788,6 +6788,9 @@ msgstr "Impossibile disabilitare l'unica pausa Attiva. Aggiungi un'altra pausa o
 msgid "Can't download this file"
 msgstr "Impossibile scaricare questo file"
 
+msgid "Can't post on this date"
+msgstr "Impossibile registrare in questa data"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Impossibile caricare un file denominato {0}"

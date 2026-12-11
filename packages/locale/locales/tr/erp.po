@@ -6788,6 +6788,9 @@ msgstr "Yalnızca aktif olan aralığı devre dışı bırakamazsınız. Başka 
 msgid "Can't download this file"
 msgstr "Bu dosya indirilemiyor"
 
+msgid "Can't post on this date"
+msgstr "Bu tarihte kayıt yapılamaz"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0} adlı bir dosya yüklenemiyor"

@@ -51,6 +51,7 @@ import {
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
+  type AccessRequirement,
   type AnyOfGate,
   admits,
   ITEM_TYPE_PAGES,
@@ -2369,6 +2370,7 @@ type PostingOptions<I> = {
   as?: PostingRule<I>;
   schema?: PostingSchema;
   defaultStatus?: number;
+  callerGrants?: true;
 };
 /** Handles that carry the caller's client must name the permission to check. */
 type PostingOptionsFor<H, I> = H extends { client: SupabaseClient<Database> }
@@ -2377,6 +2379,7 @@ type PostingOptionsFor<H, I> = H extends { client: SupabaseClient<Database> }
         as: PostingRule<I>;
         schema?: PostingSchema;
         defaultStatus?: number;
+        callerGrants?: true;
       }
     ]
   : [options?: PostingOptions<I>];
@@ -2410,6 +2413,9 @@ const POSTING_DEFAULTS: Partial<
  *   input is parsed first and the rule reads it as the body will. The body
  *   then runs as the system
  *   on the user's behalf, over that same `db` (a transaction stays one).
+ *   With `callerGrants`, the body's own `ctx.can` checks (a past posting
+ *   date's Edit on Journal Entries) answer for that caller as well: a
+ *   permission only the body can decide it needs is still the caller's.
  * - From handles without a client, the body runs as the system.
  */
 export function invokePosting<I, R>(
@@ -2478,7 +2484,7 @@ async function runPosting<I, R>(
   name: string,
   input: I,
   run: PostingBody<I, R>,
-  { as, schema, defaultStatus }: PostingOptions<I>
+  { as, schema, defaultStatus, callerGrants }: PostingOptions<I>
 ): Promise<PostingResult<R>> {
   const posting = POSTING_DEFAULTS[name];
   const status = defaultStatus ?? posting?.defaultStatus;
@@ -2496,17 +2502,19 @@ async function runPosting<I, R>(
     { actor },
     name,
     async (span) => {
+      let callerCan: ((required: AccessRequirement) => boolean) | null = null;
       if (handles.client && as) {
         const parsed = (schema ? schema.parse(input) : input) as I;
         const caller = postingCredential(handles.client, handles.userId);
         span.setAttribute("carbon.function.actor", caller.type);
-        await authorizePostingCaller(
+        const admitsCaller = await admitPostingCaller(
           handles,
           caller,
           typeof as === "function" ? as(parsed) : resolvePermissions(as, parsed)
         );
+        if (callerGrants) callerCan = admitsCaller;
       }
-      const ctx = createServiceContext({
+      const system = createServiceContext({
         actor,
         company: await postingCompany(handles, posting?.groupless === true),
         origin: NO_ORIGIN,
@@ -2515,10 +2523,30 @@ async function runPosting<I, R>(
         pg: () => handles.db,
         kv: () => redis
       });
-      return run(ctx, input);
+      return run(
+        callerCan ? withCallerGrants(system, callerCan) : system,
+        input
+      );
     },
     status
   );
+}
+
+/**
+ * `ctx`, whose `can` admits only what the caller also holds. The body's top
+ * level reads it; a context it derives (`inside`, `transaction`) is the
+ * system's again.
+ */
+function withCallerGrants(
+  ctx: ServiceContext,
+  callerCan: (required: AccessRequirement) => boolean
+): ServiceContext {
+  return Object.create(ctx, {
+    can: {
+      value: (required: AccessRequirement) =>
+        ctx.can(required) && callerCan(required)
+    }
+  });
 }
 
 async function postingCompany(
@@ -17414,6 +17442,120 @@ export function voidPostingDate(args: {
   return (postingStatus === "Provisional" && documentPostingDate) || today;
 }
 
+/**
+ * The past date a sales invoice asked to post on once
+ * accounting is enabled, or null when it posts today. The date may not be
+ * after today or before the accounting cutover, and needs Edit on Journal
+ * Entries. Before accounting is enabled an invoice keeps the opening rules
+ * of `backdatedPostingDate`.
+ *
+ * @throws InvalidInputError for a malformed, future or pre-cutover date, or
+ *   before accounting is enabled.
+ * @throws ForbiddenError without Edit on Journal Entries.
+ */
+export async function pastSalesPostingDate(
+  ctx: Pick<ServiceContext, "can" | "company">,
+  db: Kysely<DB>,
+  args: {
+    requested: string | null | undefined;
+    today: string;
+    postingStatus: AutomaticJournalStatus;
+  }
+): Promise<string | null> {
+  const { requested, today, postingStatus } = args;
+  if (!requested || requested === today) return null;
+  let date: CalendarDate;
+  try {
+    date = parseDate(requested);
+  } catch {
+    throw new InvalidInputError("Use a posting date in YYYY-MM-DD form.");
+  }
+  if (date.compare(parseDate(today)) > 0) {
+    throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES.afterToday);
+  }
+  if (postingStatus !== "Posted") {
+    throw new InvalidInputError(
+      "Accounting is not enabled. An order invoice posts on today's date."
+    );
+  }
+  const cutoverDate = await readAccountingCutoverDate(db, ctx.company.id);
+  if (isBeforeCutover(requested, cutoverDate)) {
+    throw new InvalidInputError(
+      `The posting date cannot be before the accounting cutover (${cutoverDate}).`
+    );
+  }
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenError(
+      "Posting on a past date needs Edit on Journal Entries."
+    );
+  }
+  return date.toString();
+}
+
+/**
+ * Refuses a posting date whose accounting period is Locked or Closed,
+ * without locking or creating the period: a preview, and the post's early
+ * refusal. The post resolves the period again in its transaction
+ * (`confirmInvoicePostingPeriod`), which is what holds.
+ *
+ * @throws InvalidInputError when the period is Locked or Closed.
+ */
+export async function refuseClosedPostingPeriod(
+  db: Kysely<DB>,
+  companyId: string,
+  postingDate: string
+): Promise<void> {
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select(["closeStatus", "closedAt"])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", postingDate)
+    .where("endDate", ">=", postingDate)
+    .orderBy("startDate")
+    .orderBy("id")
+    .executeTakeFirst();
+  if (!period) return;
+  const closed = period.closeStatus === "Closed" || period.closedAt !== null;
+  if (closed || period.closeStatus === "Locked") {
+    throw new InvalidInputError(
+      closed
+        ? `The accounting period of ${postingDate} is closed. Reopen it, or post on a date in an open period.`
+        : `The accounting period of ${postingDate} is locked. Unlock it, or post on a date in an open period.`
+    );
+  }
+}
+
+/**
+ * The period of a chosen posting date, resolved inside the posting transaction
+ * with a share of it held until commit: a close or lock that landed after the
+ * date was first checked refuses the post instead of slipping it in, and a
+ * close that starts now waits for the post. A missing period is created, as a
+ * post on today's date does.
+ *
+ * @throws InvalidInputError when the period is Locked or Closed.
+ */
+export async function confirmInvoicePostingPeriod(
+  trx: Kysely<DB>,
+  companyId: string,
+  postingDate: string
+): Promise<string> {
+  try {
+    return (
+      await resolveAccountingPeriod(trx, companyId, postingDate, "current")
+    ).id;
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      /^Accounting period is (locked|closed)\./.test(err.message)
+    ) {
+      throw new InvalidInputError(
+        `The accounting period of ${postingDate} is locked or closed. Reopen it, or post on a date in an open period.`
+      );
+    }
+    throw err;
+  }
+}
+
 /** Pass the same business day used by the caller's journal and ledger rows. */
 export async function getCurrentAccountingPeriod(
   companyId: string,
@@ -20192,6 +20334,15 @@ function bearerSubject(authorization: string | undefined): string | undefined {
 
 /** Refuses a caller who does not pass `required` in the company (`admits`). */
 export async function authorizePostingCaller(
+  handles: Pick<PostingHandles, "db" | "companyId" | "userId">,
+  caller: PostingCredential,
+  resolved: Requirement | RowsToRead
+): Promise<void> {
+  await admitPostingCaller(handles, caller, resolved);
+}
+
+/** `authorizePostingCaller`, returning what else the caller holds. */
+async function admitPostingCaller(
   {
     db,
     companyId,
@@ -20199,8 +20350,8 @@ export async function authorizePostingCaller(
   }: Pick<PostingHandles, "db" | "companyId" | "userId">,
   caller: PostingCredential,
   resolved: Requirement | RowsToRead
-): Promise<void> {
-  if (caller.type === "system") return;
+): Promise<(required: AccessRequirement) => boolean> {
+  if (caller.type === "system") return () => true;
   if (resolved === "system") {
     throw new ForbiddenError("Only server-side callers may run this");
   }
@@ -20217,25 +20368,22 @@ export async function authorizePostingCaller(
     if (!key || key.companyId !== companyId) {
       throw new ForbiddenError(refusal?.message ?? "Invalid API key");
     }
-    if (
-      !admits(
-        { type: "apiKey", permissions: key.permissions },
-        companyId,
-        required
-      )
-    ) {
+    const actor = { type: "apiKey" as const, permissions: key.permissions };
+    if (!admits(actor, companyId, required)) {
       throw new ForbiddenError("API key lacks required permissions");
     }
-    return;
+    return (other) => admits(actor, companyId, other);
   }
   const { role, permissions } = await readClaimsFresh(
     caller.client,
     userId,
     companyId
   );
-  if (!admits(userActor({ role, permissions }), companyId, required)) {
+  const actor = userActor({ role, permissions });
+  if (!admits(actor, companyId, required)) {
     throw new ForbiddenError();
   }
+  return (other) => admits(actor, companyId, other);
 }
 
 // ---------------------------------------------------------------------------

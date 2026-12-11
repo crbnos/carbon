@@ -6788,6 +6788,9 @@ msgstr "无法禁用唯一的启用休息时间。请添加另一个休息时间
 msgid "Can't download this file"
 msgstr "无法下载此文件"
 
+msgid "Can't post on this date"
+msgstr "无法在此日期过账"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "无法上传名为 {0} 的文件"

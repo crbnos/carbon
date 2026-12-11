@@ -6788,6 +6788,9 @@ msgstr "Невозможно отключить единственный акт�
 msgid "Can't download this file"
 msgstr "Невозможно скачать этот файл"
 
+msgid "Can't post on this date"
+msgstr "Нельзя провести этой датой"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Невозможно загрузить файл с именем {0}"

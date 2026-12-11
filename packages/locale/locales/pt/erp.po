@@ -6788,6 +6788,9 @@ msgstr "Não é possível desabilitar o único intervalo ativo. Adicione outro i
 msgid "Can't download this file"
 msgstr "Não é possível baixar este arquivo"
 
+msgid "Can't post on this date"
+msgstr "Não é possível lançar nesta data"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Não é possível enviar arquivo nomeado {0}"

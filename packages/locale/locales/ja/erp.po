@@ -6788,6 +6788,9 @@ msgstr "唯一の有効な休止を無効にすることはできません。別
 msgid "Can't download this file"
 msgstr "このファイルをダウンロードできません"
 
+msgid "Can't post on this date"
+msgstr "この日付では計上できません"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "名前が {0} のファイルはアップロードできません"

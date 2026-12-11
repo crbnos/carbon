@@ -6788,6 +6788,9 @@ msgstr "Die einzige aktive Pause kann nicht deaktiviert werden. Fügen Sie statt
 msgid "Can't download this file"
 msgstr "Diese Datei kann nicht heruntergeladen werden"
 
+msgid "Can't post on this date"
+msgstr "An diesem Datum kann nicht gebucht werden"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Datei mit dem Namen {0} kann nicht hochgeladen werden"
