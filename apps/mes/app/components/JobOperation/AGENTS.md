@@ -21,7 +21,6 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 ## Rules no test proves yet
 
 - Under an ability Block every production write refuses, and pausing a running timer still works (`abilityBlockRefusal`, called by each write route).
-- The server refuses a completion while a tracked material is not scanned in (`getRequiredScanShortfall`, `getBatchRequiredScanShortfall`); only the pure rule is tested.
 - A batch timer's End posts no cost; the batch completion posts it (`postEndedProductionEvents`).
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
@@ -31,12 +30,12 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
-- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`).
+- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`). Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
 - What delivering a material request does (issue to its line, add an extra part, only bring it, or close it): `materialRequestDelivery` (`packages/database/src/material-request.ts`), decided on the server: the ERP posting follows it, and the MES loaders send its answer as `delivery`, so a screen only shows it. Its tests list the rules. A serial or batch request names the unit the operator has open (`parentTrackedEntityId`, set by `apps/mes/app/routes/x+/material-request.new.tsx` through `resolveWorkUnit`; none on a batched run): the feeder scans its lots (`LotDelivery.tsx`) and delivering consumes them into that unit, so the station scans nothing. A request with no unit stays bring. The dialogs live at page level (`apps/mes/app/components/MaterialRequest/MaterialRequestActions.tsx`), so one stays open and says what happened when realtime closes its request.
-- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`apps/mes/app/components/JobOperation/hooks/useWorkUnit.ts`) on the screen.
+- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
-- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard` (`apps/mes/app/services/line-feed.ts`), `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
+- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard`, `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
 
 ## Domain terms
 

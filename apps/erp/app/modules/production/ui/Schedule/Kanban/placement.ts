@@ -2,10 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { compareQueueCards } from "@carbon/lib/production/queue-order";
+
 export type PrioritizedItem = {
   id: string;
   columnId: string;
   priority: number;
+  /** A batch card's smallest member id: its place among equal priorities. */
+  sortId?: string;
 };
 
 export type LogicalSlot = {
@@ -38,15 +42,12 @@ export function comparePriorityThenId<T extends PrioritizedItem>(
   a: T,
   b: T
 ): number {
-  const aPriority = Number.isFinite(a.priority)
-    ? a.priority
-    : Number.POSITIVE_INFINITY;
-  const bPriority = Number.isFinite(b.priority)
-    ? b.priority
-    : Number.POSITIVE_INFINITY;
-
-  if (aPriority !== bPriority) return aPriority - bPriority;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const priority = (item: T) =>
+    Number.isFinite(item.priority) ? item.priority : Number.POSITIVE_INFINITY;
+  return compareQueueCards(
+    { priority: priority(a), sortId: a.sortId ?? a.id },
+    { priority: priority(b), sortId: b.sortId ?? b.id }
+  );
 }
 
 export function getItemsInColumn<T extends PrioritizedItem>(

@@ -14,7 +14,9 @@ import { path } from "~/utils/path";
 
 export const handle: Handle = {
   breadcrumb: msg`Work Centers`,
-  to: path.to.workCenters
+  to: path.to.workCenters,
+  // Busy / Free follows open Machine time; "workCenter" is not a table-topic realtime table.
+  realtime: ["productionEvent"]
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {

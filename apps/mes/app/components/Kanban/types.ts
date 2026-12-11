@@ -12,7 +12,15 @@ export const columnValidator = z.object({
   type: z.array(z.string()),
   isBlocked: z.boolean().optional(),
   blockingDispatchId: z.string().optional(),
-  blockingDispatchReadableId: z.string().optional()
+  blockingDispatchReadableId: z.string().optional(),
+  occupant: z
+    .object({
+      jobReadableId: z.string().nullable(),
+      employeeName: z.string().nullable(),
+      isSensor: z.boolean()
+    })
+    .nullable()
+    .optional()
 });
 
 export type Column = z.infer<typeof columnValidator>;
@@ -91,11 +99,16 @@ const itemValidator = z.object({
   batchId: z.string().nullable().optional(),
   batchReadableId: z.string().nullable().optional(),
   batchSize: z.number().optional(),
+  // A batch card's smallest member id: its place among equal priorities.
+  sortId: z.string().optional(),
   // The member jobs' readable ids, in collapse order — shown on the collapsed
   // batch card so it names every job in the batch, not just the first member.
   batchJobReadableIds: z.array(z.string()).optional(),
   hasConflict: z.boolean().optional(),
-  conflictReason: z.string().optional()
+  conflictReason: z.string().optional(),
+  startDate: z.string().optional(), // 2024-05-28, the operation's placed start day
+  isNextUp: z.boolean().optional(),
+  locked: z.boolean().optional() // requireNextJob: opens, but Start is blocked
 });
 
 export type Item = z.infer<typeof itemValidator>;

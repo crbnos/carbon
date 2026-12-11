@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { queueCardKey } from "@carbon/lib/production/queue-order";
 import { getLogger } from "@carbon/logger";
 import { useChangedRows } from "@carbon/query";
 import {
@@ -499,7 +500,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         batchStatus: batch.status as BatchItem["batchStatus"],
         columnId: batch.workCenterId ?? members[0].columnId,
         columnType: members[0].columnType,
-        priority: Math.min(...members.map((m) => m.priority)),
+        ...queueCardKey(members),
         title: batch.readableId,
         members
       } satisfies BatchItem

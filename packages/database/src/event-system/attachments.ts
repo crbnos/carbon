@@ -212,6 +212,8 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  // The shop floor's next-job gate: un-releasing a batch moves the queue on.
+  jobOperationBatch: { statement: ["broadcast_table_changes"] },
   jobOperationDependency: {
     after: ["sync_set_initial_dependency_status"],
     events: true

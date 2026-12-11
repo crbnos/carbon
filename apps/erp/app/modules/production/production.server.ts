@@ -13,6 +13,7 @@ import {
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -668,10 +669,12 @@ export const releaseJobs = defineServiceFn({
  * both call it, so neither can skip a step. In order:
  *   1. set the job Cancelled and clear its assignee, only while it is in
  *      `fromStatuses` (by default any status a job can be cancelled from),
- *   2. return the picked material the job did not consume,
- *   3. cancel its lines on every open picking list.
- * A refused cancel changes nothing. The job stays Cancelled when step 2 or 3
- * fails; that failure is returned as `warning`.
+ *   2. end the job's running timers (a batch timer, shared with other jobs,
+ *      keeps running),
+ *   3. return the picked material the job did not consume,
+ *   4. cancel its lines on every open picking list.
+ * A refused cancel changes nothing. The job stays Cancelled when step 2, 3
+ * or 4 fails; every such failure is named in the one `warning`.
  *
  * Returns `notFound` for a job that is not this company's, and `conflict`
  * when the job is not in `fromStatuses`.
@@ -721,6 +724,39 @@ export const cancelJob = defineServiceFn({
       );
     }
 
+    const warnings: string[] = [];
+    const cancelWarning = (reasons: string[]) =>
+      reasons.length > 0
+        ? `The job is cancelled, but ${reasons.join(" and ")}.`
+        : null;
+    try {
+      const ended = await service.endOpenProductionEventsForJob(
+        ctx.asSystem.pg,
+        { jobId, companyId, userId }
+      );
+      // Batch timers are not ended here, so every ended event posts.
+      const unposted: string[] = [];
+      for (const event of ended) {
+        const reason = await service.postEndedEvent(ctx, event.id);
+        if (reason) unposted.push(reason);
+      }
+      if (unposted.length > 0) {
+        logger.error("Posting stopped timers failed after a cancel", {
+          companyId,
+          jobId,
+          reasons: unposted
+        });
+        warnings.push("the cost of its stopped timers was not posted");
+      }
+    } catch (error) {
+      logger.error("Ending running timers failed after a cancel", {
+        companyId,
+        jobId,
+        error
+      });
+      warnings.push("its running timers were not stopped");
+    }
+
     const sweep = await service.returnPickedRemaindersForJob(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
@@ -732,11 +768,8 @@ export const cancelJob = defineServiceFn({
         jobId,
         error: sweep.error
       });
-      return {
-        jobId,
-        warning:
-          "The job is cancelled, but its picked material was not returned to stock."
-      };
+      warnings.push("its picked material was not returned to stock");
+      return { jobId, warning: cancelWarning(warnings) };
     }
 
     const picks = await cancelOpenPickingListsForJob(ctx.asSystem.pg, {
@@ -750,14 +783,10 @@ export const cancelJob = defineServiceFn({
         jobId,
         error: picks.error
       });
-      return {
-        jobId,
-        warning:
-          "The job is cancelled, but its open picking lists were not cancelled."
-      };
+      warnings.push("its open picking lists were not cancelled");
     }
 
-    return { jobId, warning: null };
+    return { jobId, warning: cancelWarning(warnings) };
   }
 });
 /**
@@ -1546,7 +1575,9 @@ export const moveScheduleJob = defineServiceFn({
  * Refused when the operation's job is locked (Completed, Closed or
  * Cancelled). An event sent with an `endTime` is posted to the GL right away
  * (`post-production-event`); when that is skipped or fails the event is still
- * saved and the reason is returned as `postingError`.
+ * saved and the reason is returned as `postingError`. On a work center set to
+ * one job at a time, an entry that leaves Machine time open is refused while
+ * another job's machine time runs there; a closed entry is always allowed.
  *
  * @mcp
  */
@@ -1571,6 +1602,17 @@ export const createProductionEvent = defineServiceFn({
     if (!operation.data) return ctx.error("notFound", "Operation not found");
     if (isJobLocked(operation.data.job?.status)) {
       return ctx.error("rule", JOB_LOCKED_MESSAGE);
+    }
+
+    if (event.type === "Machine" && event.workCenterId && !event.endTime) {
+      const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        event: { ...event, workCenterId: event.workCenterId }
+      });
+      if ("busy" in written) return ctx.error("conflict", written.busy);
+      if ("notFound" in written) return ctx.error("notFound", written.notFound);
+      return { id: written.id, postingError: null };
     }
 
     const insert = await service.upsertProductionEvent(ctx.asCaller.supabase, {
@@ -1604,7 +1646,9 @@ export const createProductionEvent = defineServiceFn({
  * An event that now has an `endTime` is posted to the GL again
  * (`post-production-event` posts the difference from what it posted before);
  * when that is skipped or fails the update still stands and the reason is
- * returned as `postingError`.
+ * returned as `postingError`. On a work center set to one job at a time, an
+ * entry that leaves Machine time open is refused while another job's machine
+ * time runs there; a closed entry is always allowed.
  *
  * @mcp
  */
@@ -1613,6 +1657,18 @@ export const updateProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
+    if (event.type === "Machine" && event.workCenterId && !event.endTime) {
+      const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        id,
+        event: { ...event, workCenterId: event.workCenterId }
+      });
+      if ("busy" in written) return ctx.error("conflict", written.busy);
+      if ("notFound" in written) return ctx.error("notFound", written.notFound);
+      return { id, postingError: null };
+    }
+
     const update = await service.upsertProductionEvent(ctx.asCaller.supabase, {
       id,
       ...event,
@@ -1650,8 +1706,12 @@ const TIMER_NEEDS_SIGN_IN =
  * caller's own sign-in (the MCP connector or a session). Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
  * floor, a work center that does not run the operation's process, a work
- * center blocked for maintenance, a missing required ability, and a unit the
- * operation cannot run. A Machine timer on a work center ends
+ * center blocked for maintenance, a missing required ability, a unit the
+ * operation cannot run, and a Machine start on a work center set to one job
+ * at a time while another job's machine time runs there. Refused when the
+ * company's step order is Block and an earlier step of the operation is not
+ * Done or Canceled; under Warn it starts and returns the unfinished steps as
+ * `warning`. A Machine timer on a work center ends
  * the work center's other Machine time; those events are posted to the GL, and
  * a posting that is skipped or fails is returned in `postingErrors`.
  *
@@ -1659,7 +1719,7 @@ const TIMER_NEEDS_SIGN_IN =
  * @param type - The kind of time: `Setup`, `Labor` or `Machine`.
  * @param workCenterId - The work center the time runs on. Defaults to the operation's work center; another must run the operation's process.
  * @param trackedEntityId - The serial unit to run the timer on. A unit not open at the operation is dropped; on the first operation the timer then runs on the next open unit.
- * @returns `id`, the started event, and `unitId`, the unit it runs on.
+ * @returns `id`, the started event, `unitId`, the unit it runs on, and `warning`, set when it started before earlier steps finished.
  *
  * @mcp
  */
@@ -1683,7 +1743,9 @@ export const startOperationTimer = defineServiceFn({
       jobOperationId: input.jobOperationId,
       type: input.type,
       workCenterId: input.workCenterId,
-      trackedEntityId: input.trackedEntityId
+      trackedEntityId: input.trackedEntityId,
+      // The API never asks: under Warn it starts and returns the warning.
+      allowOutOfOrder: true
     });
     if (!started.ok) {
       return ctx.error(
@@ -1692,7 +1754,12 @@ export const startOperationTimer = defineServiceFn({
         started.cause
       );
     }
-    return { id: started.eventId, unitId: started.unitId, postingErrors };
+    return {
+      id: started.eventId,
+      unitId: started.unitId,
+      postingErrors,
+      warning: started.warning
+    };
   }
 });
 
@@ -1705,19 +1772,27 @@ export const startOperationTimer = defineServiceFn({
  * Machine event on the work center. Needs the caller's own sign-in (the MCP
  * connector or a session); an API key is refused. Refused when the event has
  * already ended, and for a Setup or Labor event of another operator (Machine
- * time is the machine's: anyone may end it). Each event it ended is posted to the GL, and a posting that is
- * skipped or fails is returned in `postingErrors`.
+ * time is the machine's: anyone may end it). Refused without `pauseReasonId`
+ * when the company requires a pause reason and has at least one. Each event
+ * it ended is posted to the GL, and a posting that is skipped or fails is
+ * returned in `postingErrors`.
  *
  * @param productionEventId - The running event, as `production_startOperationTimer` returned it.
+ * @param pauseReasonId - Why the timer is paused, from production_getPauseReasonsList. Required when the company requires a pause reason and has at least one.
+ * @param notes - A note on the pause, kept on the event.
  * @returns `id`, the event, and `endedEventIds`, every event the End ended.
  *
  * @mcp
  */
 export const endOperationTimer = defineServiceFn({
-  input: z.object({ productionEventId: z.string().min(1) }),
+  input: z.object({
+    productionEventId: z.string().min(1),
+    pauseReasonId: z.string().optional(),
+    notes: z.string().optional()
+  }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { productionEventId }) {
+  async run(ctx, { productionEventId, pauseReasonId, notes }) {
     if (ctx.actor.type !== "user") {
       return ctx.error("forbidden", TIMER_NEEDS_SIGN_IN);
     }
@@ -1725,7 +1800,9 @@ export const endOperationTimer = defineServiceFn({
     const ended = await timer.endOperationTimer(deps, {
       companyId: ctx.company.id,
       userId: ctx.actor.userId,
-      eventId: productionEventId
+      eventId: productionEventId,
+      pauseReasonId,
+      notes
     });
     if (!ended.ok) {
       return ctx.error(
@@ -3400,6 +3477,8 @@ export const setJobOperationStatus = defineServiceFn({
  * last operation. Then its ended production events are posted to the GL and
  * the picked material it did not consume is returned; a failure there is
  * returned as `warning`. A failed backflush leaves the quantity recorded.
+ * Refused, before anything is recorded, when the company requires tracked
+ * materials issued and the operation's serial or batch materials are short.
  *
  * @mcp
  */
@@ -3435,6 +3514,18 @@ export const completeOperation = defineServiceFn({
         "rule",
         "This operation's item is serial or batch tracked: complete it per tracked entity at the MES station"
       );
+    }
+
+    const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
+      companyId,
+      jobOperationId: operationId,
+      parentIsSerial: false,
+      quantity
+    });
+    if (scans.message) {
+      return scans.error
+        ? ctx.error("internal", scans.message, scans.error)
+        : ctx.error("rule", scans.message);
     }
 
     // Strict backflush: refuse before the quantity is recorded.
@@ -6844,6 +6935,29 @@ export const getActiveProductionEvents = defineServiceFn({
 });
 
 /**
+ * Delete a pause reason
+ *
+ * @remarks
+ * A reason production events already name cannot be deleted.
+ *
+ * @mcp destructive
+ */
+export const deletePauseReason = defineServiceFn({
+  input: z.looseObject({ pauseReasonId: z.string() }),
+  permission: { "production.pauseReasons": "Full" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.deletePauseReason(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.pauseReasonId
+      )
+    );
+  }
+});
+
+/**
  * Delete a scrap reason from the list used when recording scrap.
  *
  * @remarks
@@ -8081,6 +8195,70 @@ export const getProductionDataByOperations = defineServiceFn({
     return await service.getProductionDataByOperations(
       ctx.asCaller.supabase,
       payload(ctx, input.jobOperationIds).build() as never
+    );
+  }
+});
+
+/**
+ * Get pause reasons list
+ *
+ * @mcp read
+ */
+export const getPauseReasonsList = defineServiceFn({
+  input: z.record(z.string(), z.unknown()),
+  permission: "employee",
+  async run(ctx) {
+    return unwrap(
+      ctx,
+      await service.getPauseReasonsList(ctx.asCaller.supabase, ctx.company.id)
+    );
+  }
+});
+
+/**
+ * Get pause reason
+ *
+ * @mcp read
+ */
+export const getPauseReason = defineServiceFn({
+  input: z.looseObject({ pauseReasonId: z.string() }),
+  permission: { "production.pauseReasons": "View" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getPauseReason(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.pauseReasonId
+      )
+    );
+  }
+});
+
+/**
+ * Get pause reasons
+ *
+ * @mcp read
+ */
+export const getPauseReasons = defineServiceFn({
+  input: z.looseObject({
+    limit: z
+      .number()
+      .int()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().default(0),
+    search: z.string().nullable().optional()
+  }),
+  permission: { "production.pauseReasons": "View" },
+  async run(ctx, input) {
+    return paged(
+      ctx,
+      await service.getPauseReasons(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        payload(ctx, input).build() as never
+      )
     );
   }
 });
@@ -9487,6 +9665,54 @@ export const updateProcedureParameter = defineServiceFn({
     return unwrap(
       ctx,
       await service.upsertProcedureParameter(
+        ctx.asCaller.supabase,
+        payload(ctx, input).forUpdate() as never
+      )
+    );
+  }
+});
+
+/**
+ * Create a pause reason
+ *
+ * @remarks
+ * A reason an operator can give when they pause a timer.
+ *
+ * @mcp
+ */
+export const createPauseReason = defineServiceFn({
+  input: z.looseObject({
+    name: z.string().min(1),
+    customFields: z.unknown().optional()
+  }),
+  permission: { "production.pauseReasons": "Create" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.upsertPauseReason(
+        ctx.asCaller.supabase,
+        payload(ctx, input).forCreate() as never
+      )
+    );
+  }
+});
+
+/**
+ * Update a pause reason
+ *
+ * @mcp
+ */
+export const updatePauseReason = defineServiceFn({
+  input: z.looseObject({
+    id: z.string(),
+    name: z.string().min(1),
+    customFields: z.unknown().optional()
+  }),
+  permission: { "production.pauseReasons": "Edit" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.upsertPauseReason(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate() as never
       )

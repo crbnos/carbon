@@ -306,6 +306,7 @@ export const path = {
     },
     scrapParts: (operationId: string) =>
       generatePath(`${x}/scrap-parts/${operationId}`),
+    pauseReasons: `${api}/pause-reasons`,
     scrapReasons: `${api}/scrap-reasons`,
     service: `${x}/service`,
     serviceJob: (id: string) => generatePath(`${x}/service/${id}`),

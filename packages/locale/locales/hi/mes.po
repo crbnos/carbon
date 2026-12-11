@@ -244,6 +244,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} और {moreParts} अन्य"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{nextJob}, {workCenterName} पर अगला है। पहले वह जॉब शुरू करें, या क्रम बदलने के लिए सुपरवाइज़र से कहें।"
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} में से {numerator}"
 
@@ -494,6 +497,12 @@ msgstr "इकाइयों को आवंटित करें"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
+msgid "another job"
+msgstr "कोई दूसरा जॉब"
+
+msgid "another operator"
+msgstr "कोई दूसरा ऑपरेटर"
+
 msgid "Any part"
 msgstr "कोई भी पार्ट"
 
@@ -701,6 +710,9 @@ msgstr "केवल लाएँ"
 
 msgid "Build kit"
 msgstr "किट बनाएँ"
+
+msgid "Busy"
+msgstr "व्यस्त"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "लेकिन चिंता न करें। आप नया जादुई लिंक अनुरोध करने के लिए भूल गए पासवर्ड प्रवाह का उपयोग कर सकते हैं।"
@@ -1054,6 +1066,9 @@ msgstr "तारीख"
 msgid "Date range"
 msgstr "तिथि सीमा"
 
+msgid "Dates"
+msgstr "तारीखें"
+
 msgid "Deadline"
 msgstr "समय सीमा"
 
@@ -1234,6 +1249,9 @@ msgstr "प्रत्येक जॉब का आउटपुट इसक�
 
 msgid "Earlier photos"
 msgstr "पिछली फ़ोटो"
+
+msgid "Earlier steps are not finished"
+msgstr "पिछले चरण पूरे नहीं हुए हैं"
 
 msgid "Edit"
 msgstr "संपादित करें"
@@ -1458,6 +1476,9 @@ msgstr "किट पूर्ण करें"
 msgid "Finish setting up your account"
 msgstr "अपना खाता सेट अप करना पूर्ण करें"
 
+msgid "Finish these first: {steps}"
+msgstr "पहले ये पूरे करें: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "सामग्री बिना चुने समाप्त करें?"
 
@@ -1485,6 +1506,9 @@ msgstr "फ़्लो चार्ट दृश्य"
 
 msgid "Forgot to Clock Out?"
 msgstr "कार्य समाप्त करना भूल गए?"
+
+msgid "Free"
+msgstr "खाली"
 
 msgid "Gauge"
 msgstr "गेज"
@@ -1911,8 +1935,17 @@ msgstr "निम्न · {kitsReady} तैयार"
 msgid "Machine"
 msgstr "मशीन"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "मशीन {job} के साथ व्यस्त है, मशीन सेंसर से चल रही है"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "मशीन {job} के साथ व्यस्त है, {name} ने शुरू किया"
+
 msgid "Machine down for maintenance now?"
 msgstr "मशीन अब रखरखाव के लिए बंद है?"
+
+msgid "Machine sensor"
+msgstr "मशीन सेंसर"
 
 msgid "Machine, timer running"
 msgstr "मशीन, टाइमर चल रहा है"
@@ -2088,6 +2121,9 @@ msgstr "अगला"
 
 msgid "Next step"
 msgstr "अगला चरण"
+
+msgid "Next up"
+msgstr "अगला"
 
 msgid "Next up at your station"
 msgstr "आपके स्टेशन पर अगला"
@@ -2372,6 +2408,9 @@ msgstr "सामान्य"
 msgid "Not a material on this job."
 msgstr "इस जॉब में यह सामग्री नहीं है।"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "पूरे नहीं हुए: {steps}। पुष्टि करने के बाद आप अब भी शुरू कर सकते हैं।"
+
 msgid "Not in this operation"
 msgstr "इस ऑपरेशन में नहीं"
 
@@ -2383,6 +2422,9 @@ msgstr "निर्धारित नहीं"
 
 msgid "Not set"
 msgstr "सेट नहीं"
+
+msgid "Not the next job. Start is blocked."
+msgstr "यह अगला जॉब नहीं है। शुरू करना रोका गया है।"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "उपयोग योग्य स्टॉक नहीं। MRP और योजना इसे नहीं गिनते, और पिकिंग इसमें से नहीं लेती।"
@@ -2585,6 +2627,9 @@ msgstr "आउटपुट लॉट"
 msgid "Overall result"
 msgstr "समग्र परिणाम"
 
+msgid "Overdue"
+msgstr "अतिदेय"
+
 msgid "Overdue PMs?"
 msgstr "अतिदेय PMs?"
 
@@ -2635,10 +2680,6 @@ msgstr "पासकी अक्षम हैं"
 msgid "Pause"
 msgstr "रोकें"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} टाइमर रोकें"
-
 msgid "Pause {workType}"
 msgstr "{workType} रोकें"
 
@@ -2647,6 +2688,9 @@ msgstr "{workTypeLabel} टाइमर रोकें"
 
 msgid "Pause maintenance"
 msgstr "रखरखाव रोकें"
+
+msgid "Pause reason"
+msgstr "रोकने का कारण"
 
 msgid "Pending"
 msgstr "लंबित"
@@ -3608,10 +3652,6 @@ msgstr "शुरू करें"
 msgid "Start {0}"
 msgstr "{0} शुरू करें"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} टाइमर शुरू करें"
-
 msgid "Start {workType}"
 msgstr "{workType} शुरू करें"
 
@@ -3620,6 +3660,12 @@ msgstr "{workTypeLabel} टाइमर शुरू करें"
 
 msgid "Start a correction?"
 msgstr "सुधार शुरू करें?"
+
+msgid "Start anyway"
+msgstr "फिर भी शुरू करें"
+
+msgid "Start before earlier steps are finished?"
+msgstr "पिछले चरण पूरे होने से पहले शुरू करें?"
 
 msgid "Start clock"
 msgstr "घड़ी शुरू करें"
@@ -3916,6 +3962,9 @@ msgstr "बिल ऑफ मेटेरियल पर सीरियल य�
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "इन आइटम के पास अभी भी चुनने के लिए सामग्री है। अभी समाप्त करने से सूची को आंशिक के रूप में चिह्नित किया जाता है।"
 
+msgid "These steps are not finished yet:"
+msgstr "ये चरण अभी पूरे नहीं हुए हैं:"
+
 msgid "This batch has no work instructions."
 msgstr "इस बैच के पास कोई कार्य निर्देश नहीं है।"
 
@@ -3933,6 +3982,9 @@ msgstr "इस निरीक्षण योजना में कोई क�
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "यह पास / फ़ेल जाँच है। P या F दबाएँ।"
+
+msgid "This isn't the next job"
+msgstr "यह अगला जॉब नहीं है"
 
 msgid "This job"
 msgstr "यह जॉब"
@@ -4327,6 +4379,9 @@ msgstr "पूरा बैच"
 
 msgid "Why"
 msgstr "क्यों"
+
+msgid "Why are you pausing?"
+msgstr "आप ऑपरेशन क्यों रोक रहे हैं?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "इसकी ज़रूरत क्यों नहीं है? अब ज़रूरी नहीं, डुप्लिकेट है…"

@@ -242,8 +242,21 @@ export const productionEventValidator = z.object({
   // Assembly clocking is single-phase: when set, starting this work type ends
   // any other open work type for the operator on this operation (so Setup and
   // Labor can never run at once). Omitted by the operation view.
-  exclusive: zfd.text(z.string().optional())
+  exclusive: zfd.text(z.string().optional()),
+  // Set after the operator confirms a Start before earlier steps finished (step order Warn).
+  allowOutOfOrder: zfd.text(z.string().optional()),
+  // A Pause: why, from the company's pause reasons, and an optional note.
+  pauseReasonId: zfd.text(z.string().optional()),
+  notes: zfd.text(z.string().optional())
 });
+
+/** The Pause dialog's form: a reason is required there. */
+export const pauseValidator = productionEventValidator.extend({
+  pauseReasonId: z.string().min(1, { message: "Choose a pause reason" })
+});
+
+/** A Start refused under step order Warn: the dialog lists the steps and resubmits. */
+export type OutOfOrderRefusal = { outOfOrder: string[]; message: string };
 
 export const finishValidator = z.object({
   jobOperationId: z.string(),

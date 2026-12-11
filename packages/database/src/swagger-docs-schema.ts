@@ -88013,6 +88013,84 @@ export default {
         tags: ["agentThread"]
       }
     },
+    "/workCenterOccupancy": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.productionEventId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobOperationBatchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.operationDescription"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.employeeName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.isSensor"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.startTime"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/workCenterOccupancy"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["workCenterOccupancy"]
+      }
+    },
     "/projectChangeRequest": {
       get: {
         parameters: [
@@ -107486,6 +107564,168 @@ export default {
         tags: ["customerItemPriceOverrideBreak"]
       }
     },
+    "/pauseReason": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.customFields"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/pauseReason"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["pauseReason"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.pauseReason"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["pauseReason"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.customFields"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["pauseReason"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.customFields"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.pauseReason"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["pauseReason"]
+      }
+    },
     "/projectMilestone": {
       get: {
         parameters: [
@@ -115452,6 +115692,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionEvent.jobOperationBatchId"
           },
           {
+            $ref: "#/parameters/rowFilter.productionEvent.pauseReasonId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -115559,6 +115802,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionEvent.jobOperationBatchId"
           },
           {
+            $ref: "#/parameters/rowFilter.productionEvent.pauseReasonId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -115618,6 +115864,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.productionEvent.jobOperationBatchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionEvent.pauseReasonId"
           },
           {
             $ref: "#/parameters/body.productionEvent"
@@ -116439,6 +116688,9 @@ export default {
             $ref: "#/parameters/rowFilter.workCenter.minimumBatchQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.workCenter.oneJobAtATime"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -116561,6 +116813,9 @@ export default {
             $ref: "#/parameters/rowFilter.workCenter.minimumBatchQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.workCenter.oneJobAtATime"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -116635,6 +116890,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.workCenter.minimumBatchQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenter.oneJobAtATime"
           },
           {
             $ref: "#/parameters/body.workCenter"
@@ -123504,6 +123762,15 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requirePauseReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -123887,6 +124154,15 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requirePauseReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -124222,6 +124498,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requirePauseReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -187719,6 +188004,70 @@ export default {
       },
       type: "object"
     },
+    workCenterOccupancy: {
+      properties: {
+        workCenterId: {
+          description:
+            "Note:\nThis is a Foreign Key to `workCenter.id`.<fk table='workCenter' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        productionEventId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationBatchId: {
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobReadableId: {
+          format: "text",
+          type: "string"
+        },
+        operationDescription: {
+          format: "text",
+          type: "string"
+        },
+        employeeId: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        employeeName: {
+          format: "text",
+          type: "string"
+        },
+        isSensor: {
+          format: "boolean",
+          type: "boolean"
+        },
+        startTime: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     projectChangeRequest: {
       required: [
         "id",
@@ -197067,6 +197416,52 @@ export default {
       },
       type: "object"
     },
+    pauseReason: {
+      required: ["id", "name", "companyId", "createdBy", "createdAt"],
+      properties: {
+        id: {
+          default: "public.id('psr'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        customFields: {
+          format: "jsonb"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     projectMilestone: {
       required: [
         "id",
@@ -201404,6 +201799,10 @@ export default {
         jobOperationBatchId: {
           format: "text",
           type: "string"
+        },
+        pauseReasonId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -201737,7 +202136,8 @@ export default {
         "createdAt",
         "machineRate",
         "overheadRate",
-        "alwaysOn"
+        "alwaysOn",
+        "oneJobAtATime"
       ],
       properties: {
         id: {
@@ -201863,6 +202263,11 @@ export default {
             "Advisory minimum pieces to justify a batch run; NULL means no minimum.",
           format: "numeric",
           type: "number"
+        },
+        oneJobAtATime: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -205005,7 +205410,10 @@ export default {
         "holdUnitsWithOpenIssues",
         "pickMadePartsOnRelease",
         "planReorderPointItemsFromStock",
-        "planningWeekStartDay"
+        "planningWeekStartDay",
+        "stepOrderPolicy",
+        "requirePauseReason",
+        "requireNextJob"
       ],
       properties: {
         id: {
@@ -205582,6 +205990,21 @@ export default {
           enum: ["Sunday", "Monday"],
           format: 'public."weekStartDay"',
           type: "string"
+        },
+        stepOrderPolicy: {
+          default: "Off",
+          format: "text",
+          type: "string"
+        },
+        requirePauseReason: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        requireNextJob: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -252595,6 +253018,87 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.workCenterOccupancy": {
+      name: "workCenterOccupancy",
+      description: "workCenterOccupancy",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/workCenterOccupancy"
+      }
+    },
+    "rowFilter.workCenterOccupancy.workCenterId": {
+      name: "workCenterId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.productionEventId": {
+      name: "productionEventId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobOperationId": {
+      name: "jobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobOperationBatchId": {
+      name: "jobOperationBatchId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobReadableId": {
+      name: "jobReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.operationDescription": {
+      name: "operationDescription",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.employeeId": {
+      name: "employeeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.employeeName": {
+      name: "employeeName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.isSensor": {
+      name: "isSensor",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.startTime": {
+      name: "startTime",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.projectChangeRequest": {
       name: "projectChangeRequest",
       description: "projectChangeRequest",
@@ -263159,6 +263663,63 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.pauseReason": {
+      name: "pauseReason",
+      description: "pauseReason",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/pauseReason"
+      }
+    },
+    "rowFilter.pauseReason.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.customFields": {
+      name: "customFields",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.projectMilestone": {
       name: "projectMilestone",
       description: "projectMilestone",
@@ -268031,6 +268592,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.productionEvent.pauseReasonId": {
+      name: "pauseReasonId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.periodCloseTaskDefinition": {
       name: "periodCloseTaskDefinition",
       description: "periodCloseTaskDefinition",
@@ -268505,6 +269072,12 @@ export default {
       name: "minimumBatchQuantity",
       description:
         "Advisory minimum pieces to justify a batch run; NULL means no minimum.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenter.oneJobAtATime": {
+      name: "oneJobAtATime",
       required: false,
       in: "query",
       type: "string"
@@ -272552,6 +273125,24 @@ export default {
     },
     "rowFilter.companySettings.planningWeekStartDay": {
       name: "planningWeekStartDay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.stepOrderPolicy": {
+      name: "stepOrderPolicy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.requirePauseReason": {
+      name: "requirePauseReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.requireNextJob": {
+      name: "requireNextJob",
       required: false,
       in: "query",
       type: "string"

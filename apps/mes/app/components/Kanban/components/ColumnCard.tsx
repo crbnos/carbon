@@ -146,8 +146,8 @@ export function ColumnCard({
         <div className="flex flex-grow items-start space-x-2">
           {!column.isBlocked && (
             <PulsingDot
-              inactive={!column.active}
-              label={column.active ? t`Active` : t`Inactive`}
+              inactive={!column.occupant}
+              label={column.occupant ? t`Busy` : t`Free`}
               className="mt-2"
             />
           )}
@@ -174,13 +174,22 @@ export function ColumnCard({
                   </p>
                 </TooltipContent>
               </Tooltip>
+            ) : column.occupant ? (
+              <span className="text-xs font-normal truncate">
+                <Trans>Busy</Trans> ·{" "}
+                {column.occupant.jobReadableId ?? t`another job`} ·{" "}
+                {column.occupant.isSensor
+                  ? t`Machine sensor`
+                  : (column.occupant.employeeName ?? t`another operator`)}
+              </span>
             ) : totalDuration > 0 ? (
               <span className="text-muted-foreground text-xs">
+                <Trans>Free</Trans> ·{" "}
                 {formatDurationMilliseconds(totalDuration)}
               </span>
             ) : (
               <span className="text-muted-foreground text-xs">
-                <Trans>No scheduled time</Trans>
+                <Trans>Free</Trans> · <Trans>No scheduled time</Trans>
               </span>
             )}
           </div>

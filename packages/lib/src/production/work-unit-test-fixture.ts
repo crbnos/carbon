@@ -24,10 +24,11 @@ function valueAt(row: Row, column: string): unknown {
   return row[column];
 }
 
-/** A client over `tables`; `rpcs` answers `client.rpc(name)`. */
+/** A client over `tables`; `rpcs` answers `client.rpc(name)`; a read of a `failing` table returns an error. */
 export function fakeClient(
   tables: Record<string, Row[]> = {},
-  rpcs: Record<string, unknown> = {}
+  rpcs: Record<string, unknown> = {},
+  failing: string[] = []
 ) {
   const calls: Call[] = [];
   const posts: { name: string; input: Row }[] = [];
@@ -120,6 +121,9 @@ export function fakeClient(
       return builder;
     };
     builder.then = (resolve: (value: unknown) => void) => {
+      if (failing.includes(table)) {
+        return resolve({ data: null, error: { message: `${table} failed` } });
+      }
       if (patch) rows = rows.map((row) => ({ ...row, ...patch }));
       if (shape === "many") {
         const page = rows.slice(window[0], window[1] + 1);

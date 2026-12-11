@@ -166,4 +166,63 @@ describe("completeOperation", () => {
     expect(result.error?.category).toBe("rule");
     expect((await operation(f, job.operationId)).produced).toBe(0);
   });
+
+  /** A Ready job whose material is batch tracked and not issued, with the
+   *  company's required-scan setting as given. */
+  async function unscannedBatchMaterialJob(f: Company, required: boolean) {
+    const job = await readyJob(f, "1", 2);
+    await seed(f, async (trx) => {
+      await trx
+        .updateTable("companySettings")
+        .set({ requireTrackedMaterialsIssued: required })
+        .where("id", "=", f.companyId)
+        .execute();
+      await trx
+        .updateTable("jobMaterial")
+        .set({
+          requiresBatchTracking: true,
+          quantity: 2,
+          quantityIssued: 0,
+          jobOperationId: job.operationId
+        })
+        .where("id", "=", job.materialId)
+        .execute();
+    });
+    return job;
+  }
+
+  test("refuses, recording nothing, while a tracked material is not issued and the company requires it", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await unscannedBatchMaterialJob(f, true);
+
+    const result = await completeOperation(contextFor(f), {
+      operationId: job.operationId,
+      quantity: 1
+    });
+
+    expect(result.error?.message).toMatch(/^Scan in these parts first:/);
+    expect(await operation(f, job.operationId)).toEqual({
+      status: "Ready",
+      produced: 0
+    });
+  });
+
+  test("completes when the company does not require tracked materials issued", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await unscannedBatchMaterialJob(f, false);
+
+    const result = await completeOperation(contextFor(f), {
+      operationId: job.operationId,
+      quantity: 1
+    });
+
+    expect(result.error).toBeNull();
+    expect((await operation(f, job.operationId)).produced).toBe(1);
+  });
 });

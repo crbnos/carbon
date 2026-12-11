@@ -244,6 +244,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 외 {moreParts}개"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{workCenterName}의 다음 작업 지시는 {nextJob}입니다. 먼저 해당 작업 지시를 시작하거나 관리자에게 순서 변경을 요청하세요."
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} 중 {numerator}"
 
@@ -494,6 +497,12 @@ msgstr "단위 할당"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하거나 대신 파일을 선택하세요."
 
+msgid "another job"
+msgstr "다른 작업 지시"
+
+msgid "another operator"
+msgstr "다른 작업자"
+
 msgid "Any part"
 msgstr "모든 부품"
 
@@ -701,6 +710,9 @@ msgstr "가져오기만"
 
 msgid "Build kit"
 msgstr "키트 조립"
+
+msgid "Busy"
+msgstr "사용 중"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "걱정하지 마세요. 비밀번호 찾기를 통해 새 매직 링크를 요청할 수 있습니다."
@@ -1054,6 +1066,9 @@ msgstr "날짜"
 msgid "Date range"
 msgstr "날짜 범위"
 
+msgid "Dates"
+msgstr "날짜"
+
 msgid "Deadline"
 msgstr "마감일"
 
@@ -1234,6 +1249,9 @@ msgstr "각 작업 지시의 산출물은 각자의 로트입니다 — 각 작�
 
 msgid "Earlier photos"
 msgstr "이전 사진"
+
+msgid "Earlier steps are not finished"
+msgstr "이전 단계가 완료되지 않았습니다"
 
 msgid "Edit"
 msgstr "편집"
@@ -1458,6 +1476,9 @@ msgstr "키트 완료 처리"
 msgid "Finish setting up your account"
 msgstr "계정 설정을 완료하세요"
 
+msgid "Finish these first: {steps}"
+msgstr "먼저 완료하세요: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "미선택 재료가 있는 상태로 완료하시겠습니까?"
 
@@ -1485,6 +1506,9 @@ msgstr "흐름도 보기"
 
 msgid "Forgot to Clock Out?"
 msgstr "작업 종료를 잊었나요?"
+
+msgid "Free"
+msgstr "사용 가능"
 
 msgid "Gauge"
 msgstr "계측기"
@@ -1911,8 +1935,17 @@ msgstr "낮음 · {kitsReady} 준비됨"
 msgid "Machine"
 msgstr "기계"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "기계 센서 기준으로 {job} 작업 지시가 실행 중이라 기계를 사용할 수 없습니다"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "{name}님이 시작한 {job} 작업 지시로 기계를 사용할 수 없습니다"
+
 msgid "Machine down for maintenance now?"
 msgstr "기계가 지금 유지보수 중인가요?"
+
+msgid "Machine sensor"
+msgstr "기계 센서"
 
 msgid "Machine, timer running"
 msgstr "기계, 타이머 실행 중"
@@ -2088,6 +2121,9 @@ msgstr "다음"
 
 msgid "Next step"
 msgstr "다음 단계"
+
+msgid "Next up"
+msgstr "다음 차례"
 
 msgid "Next up at your station"
 msgstr "내 스테이션의 다음 작업"
@@ -2372,6 +2408,9 @@ msgstr "보통 검사"
 msgid "Not a material on this job."
 msgstr "이 작업 지시에 포함되지 않은 품목입니다."
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "미완료: {steps}. 확인 후 시작할 수 있습니다."
+
 msgid "Not in this operation"
 msgstr "이 공정에 없음"
 
@@ -2383,6 +2422,9 @@ msgstr "예약되지 않음"
 
 msgid "Not set"
 msgstr "설정되지 않음"
+
+msgid "Not the next job. Start is blocked."
+msgstr "다음 작업 지시가 아닙니다. 시작할 수 없습니다."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "사용 가능한 재고가 아닙니다. MRP와 계획에서 계산하지 않으며 피킹에서도 가져가지 않습니다."
@@ -2585,6 +2627,9 @@ msgstr "출력 로트"
 msgid "Overall result"
 msgstr "전체 결과"
 
+msgid "Overdue"
+msgstr "기한 초과"
+
 msgid "Overdue PMs?"
 msgstr "기한 초과된 PM이 있나요?"
 
@@ -2635,10 +2680,6 @@ msgstr "패스키가 비활성화됨"
 msgid "Pause"
 msgstr "일시 중지"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} 타이머 일시 중지"
-
 msgid "Pause {workType}"
 msgstr "{workType} 일시 중지"
 
@@ -2647,6 +2688,9 @@ msgstr "{workTypeLabel} 타이머 일시 중지"
 
 msgid "Pause maintenance"
 msgstr "유지보수 일시 중지"
+
+msgid "Pause reason"
+msgstr "일시 중지 사유"
 
 msgid "Pending"
 msgstr "대기 중"
@@ -3608,10 +3652,6 @@ msgstr "시작"
 msgid "Start {0}"
 msgstr "{0} 시작"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} 타이머 시작"
-
 msgid "Start {workType}"
 msgstr "{workType} 시작"
 
@@ -3620,6 +3660,12 @@ msgstr "{workTypeLabel} 타이머 시작"
 
 msgid "Start a correction?"
 msgstr "보정을 시작하시겠습니까?"
+
+msgid "Start anyway"
+msgstr "그래도 시작"
+
+msgid "Start before earlier steps are finished?"
+msgstr "이전 단계가 완료되기 전에 시작하시겠습니까?"
 
 msgid "Start clock"
 msgstr "시간 기록 시작"
@@ -3916,6 +3962,9 @@ msgstr "부품표(BOM)에 완전히 발행되지 않은 시리얼 또는 배치 
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "이 항목들은 아직 선택할 재료가 있습니다. 지금 완료하면 목록이 부분으로 표시됩니다."
 
+msgid "These steps are not finished yet:"
+msgstr "아직 완료되지 않은 단계:"
+
 msgid "This batch has no work instructions."
 msgstr "이 배치는 작업 표준서가 없습니다."
 
@@ -3933,6 +3982,9 @@ msgstr "이 검사 계획에는 작업 표준서가 없습니다."
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "합격 / 불합격 검사입니다. P 또는 F를 누르세요."
+
+msgid "This isn't the next job"
+msgstr "다음 작업 지시가 아닙니다"
 
 msgid "This job"
 msgstr "이 작업 지시"
@@ -4327,6 +4379,9 @@ msgstr "전체 배치"
 
 msgid "Why"
 msgstr "사유"
+
+msgid "Why are you pausing?"
+msgstr "일시 중지하는 이유는 무엇입니까?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "왜 필요하지 않나요? 더 이상 필요하지 않음, 중복…"
