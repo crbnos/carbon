@@ -21,6 +21,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS "purchaseRequisition_materialRequestId_key"
   ON "purchaseRequisition" ("materialRequestId", "companyId")
   WHERE "materialRequestId" IS NOT NULL AND "status" = 'Open';
 
+-- The foreign key's own lookup: a material request's delete finds every
+-- requisition that names it, closed ones too, which the index above skips.
+CREATE INDEX IF NOT EXISTS "purchaseRequisition_materialRequestId_idx"
+  ON "purchaseRequisition" ("materialRequestId")
+  WHERE "materialRequestId" IS NOT NULL;
+
 NOTIFY pgrst, 'reload schema';
 
 RESET lock_timeout;

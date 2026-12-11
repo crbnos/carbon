@@ -34,10 +34,11 @@ export type PurchaseRequest =
  * was asked for (one when no quantity was), needed today at the request's
  * location, for its job, with the part's preferred supplier.
  *
- * One statement, so nothing is read and then written on a stale answer. The
- * unique index on a request's live requisition settles two feeders asking at
- * once and makes a retry safe: the loser inserts nothing and is told the
- * requisition that is already there.
+ * One statement, so nothing is read and then written on a stale answer: it
+ * holds the request's row against a close until it commits. The unique index
+ * on a request's live requisition settles two feeders asking at once and
+ * makes a retry safe: the loser inserts nothing and is told the requisition
+ * that is already there.
  */
 export async function requestPurchaseForMaterialRequest(
   db: Kysely<KyselyDatabase>,
@@ -93,8 +94,18 @@ export async function requestPurchaseForMaterialRequest(
         .where("mr.companyId", "=", companyId)
         .where("mr.status", "=", "Open")
         .where("mr.itemId", "is not", null)
+        // A delivery, dismissal or cancellation that lands meanwhile waits
+        // for this, or this sees the request closed and inserts nothing.
+        .forShare("mr")
     )
-    .onConflict((oc) => oc.doNothing())
+    // Only the one-live-requisition index: any other conflict is an error.
+    .onConflict((oc) =>
+      oc
+        .columns(["materialRequestId", "companyId"])
+        .where("materialRequestId", "is not", null)
+        .where("status", "=", "Open")
+        .doNothing()
+    )
     .returning("id")
     .executeTakeFirst();
   if (inserted) return { ok: true, id: inserted.id, created: true };
