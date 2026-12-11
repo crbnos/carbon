@@ -35,6 +35,10 @@ import PurchaseReturnOrderPDF from "./PurchaseReturnOrderPDF";
 import PurchasingRfqPDF from "./PurchasingRfqPDF";
 import QuotePDF from "./QuotePDF";
 import SalesInvoicePDF from "./SalesInvoicePDF";
+import {
+  type SalesInvoiceEmailSummary,
+  salesInvoiceEmailSummary
+} from "./salesInvoiceSummary";
 import { SAMPLE_SALES_ORDER } from "./salesOrder.samples";
 import SalesOrderPDF from "./SalesOrderPDF";
 import { SAMPLE_SALES_RETURN_ORDER } from "./salesReturnOrder.samples";
@@ -66,6 +70,7 @@ export type {
   JobTravelerMaterial,
   ProjectReaderSection,
   PurchaseOrderApproval,
+  SalesInvoiceEmailSummary,
   ServiceJobEstimate,
   ServiceJobEstimateLine
 };
@@ -100,6 +105,7 @@ export {
   SAMPLE_SALES_RETURN_ORDER,
   SAMPLE_TRACKING_LABEL,
   SalesInvoicePDF,
+  salesInvoiceEmailSummary,
   SalesOrderPDF,
   SalesReturnOrderPDF,
   ServiceJobEstimatePDF,
