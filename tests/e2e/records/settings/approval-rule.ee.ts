@@ -38,6 +38,17 @@ export async function requirePurchaseOrderApproval(
   await ui.save(newRule, { lowerBoundAmount: amount, enabled: true });
 }
 
+/** Makes scrap of any value wait at the tablet for an approver's console
+ *  PIN, which any employee with a PIN gives. Its card reads "Scrap of any
+ *  value". */
+export async function requireScrapApproval({ app, ui }: RecordContext) {
+  await app.goto("/x/settings/approval-rules/new?type=scrap");
+  const rule = ui.form("approvalRule");
+  await rule.press("Who Can Approve");
+  await rule.press("All Employees");
+  await ui.save(newRule, { lowerBoundAmount: 0, enabled: true });
+}
+
 /** Deletes the rule whose card's heading reads `rule` ("Purchase Order $1.00M
  *  and above"), as its card's menu does. */
 export async function deleteApprovalRule(

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   expect,
   faker,
   form,
@@ -13,7 +14,8 @@ import {
 } from "@carbon/testing/helpers";
 import type {
   issueValidator,
-  nonScrapQuantityValidator
+  nonScrapQuantityValidator,
+  scrapQuantityValidator
 } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
 import type { operationStepValidator } from "~/modules/shared/shared.models";
@@ -25,6 +27,8 @@ const newStep =
 const issued = form<TestFormInput<typeof issueValidator>>("operation.issue");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
+const scrapped =
+  form<TestFormInput<typeof scrapQuantityValidator>>("operation.quantity");
 
 /** A file as a person picks it from their computer. */
 type File = { name: string; mimeType: string; buffer: Buffer };
@@ -112,6 +116,15 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await this.openInMes();
     await this.ui.action("operation.logCompleted").tap();
     await this.ui.save(completed, { quantity });
+  }
+
+  /** Logs `quantity` scrapped, for any of the company's scrap reasons. Under a
+   *  scrap approval rule the dialog stays open, asking for an approver. */
+  async logScrapped(quantity: number) {
+    await this.openInMes();
+    await this.ui.press("More actions");
+    await this.ui.press("Scrap");
+    await this.ui.save(scrapped, { quantity, scrapReasonId: any });
   }
 
   /** Adds a step named `name` to it, with `image` as its one slide and
