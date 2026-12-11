@@ -91,9 +91,11 @@ interface EditorProp {
    * instead of relying solely on the floating bubble menu. Intended for
    * full-screen editors (procedures, training, quality documents); leave off
    * for card-contained editors like notes. The toolbar exposes the same
-   * options as the bubble menu — no new capabilities.
+   * options as the bubble menu — no new capabilities. `"only"` pins the
+   * toolbar and drops the bubble, for a field where a second copy of the same
+   * buttons over the selection would cover the text being edited.
    */
-  toolbar?: boolean;
+  toolbar?: boolean | "only";
   /** The body's placeholder; "Press '/' for commands" when unset. */
   placeholder?: string;
   toolbarClassName?: string;
@@ -382,26 +384,28 @@ const Editor = ({
           </EditorCommandList>
         </EditorCommand>
 
-        <EditorBubble
-          tippyOptions={{
-            placement: "top"
-          }}
-          className="flex w-fit max-w-[90vw] overflow-hidden rounded-md border border-muted bg-card shadow-xl p-2"
-        >
-          <Separator orientation="vertical" />
-          <Suspense fallback={null}>
-            <NodeSelector open={openNode} onOpenChange={setOpenNode} />
-          </Suspense>
-          <Separator orientation="vertical" />
+        {toolbar !== "only" && (
+          <EditorBubble
+            tippyOptions={{
+              placement: "top"
+            }}
+            className="flex w-fit max-w-[90vw] overflow-hidden rounded-md border border-muted bg-card shadow-xl p-2"
+          >
+            <Separator orientation="vertical" />
+            <Suspense fallback={null}>
+              <NodeSelector open={openNode} onOpenChange={setOpenNode} />
+            </Suspense>
+            <Separator orientation="vertical" />
 
-          <LinkSelector open={openLink} onOpenChange={setOpenLink} />
-          <Separator orientation="vertical" />
-          <Suspense fallback={null}>
-            <TextButtons />
-          </Suspense>
-          <Separator orientation="vertical" />
-          <ColorSelector open={openColor} onOpenChange={setOpenColor} />
-        </EditorBubble>
+            <LinkSelector open={openLink} onOpenChange={setOpenLink} />
+            <Separator orientation="vertical" />
+            <Suspense fallback={null}>
+              <TextButtons />
+            </Suspense>
+            <Separator orientation="vertical" />
+            <ColorSelector open={openColor} onOpenChange={setOpenColor} />
+          </EditorBubble>
+        )}
       </EditorContent>
     </EditorRoot>
   );

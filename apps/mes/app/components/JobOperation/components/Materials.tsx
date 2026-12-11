@@ -106,6 +106,18 @@ function MaterialThumbnail({
   );
 }
 
+/** How a material is issued, if at all. A hint: the server decides. */
+export function issueOf(material: JobMaterial): MaterialRow["issue"] {
+  if (material.requiresBatchTracking || material.requiresSerialTracking) {
+    return "scan";
+  }
+  return material.methodType !== "Make to Order" &&
+    material.requiresBatchTracking === false &&
+    material.requiresSerialTracking === false
+    ? "direct"
+    : null;
+}
+
 function toMaterialGroups({
   materials,
   operationId,
@@ -127,17 +139,6 @@ function toMaterialGroups({
       m
     ]);
   }
-
-  const issueOf = (material: JobMaterial): MaterialRow["issue"] => {
-    if (material.requiresBatchTracking || material.requiresSerialTracking) {
-      return "scan";
-    }
-    return material.methodType !== "Make to Order" &&
-      material.requiresBatchTracking === false &&
-      material.requiresSerialTracking === false
-      ? "direct"
-      : null;
-  };
 
   return baseMaterials.map((material) => {
     const isRelatedToOperation = material.jobOperationId === operationId;
@@ -180,9 +181,11 @@ function isTracked(material: JobMaterial) {
   return material.requiresBatchTracking || material.requiresSerialTracking;
 }
 
-// A hint only: the server lists what can actually be scrapped (the part
-// itself when untracked, or the parts inside a kit).
-function canScrapParts(material: JobMaterial) {
+/**
+ * A hint only: the server lists what can actually be scrapped (the part
+ * itself when untracked, or the parts inside a kit).
+ */
+export function canScrapParts(material: JobMaterial) {
   return material.methodType === "Pull from Inventory";
 }
 

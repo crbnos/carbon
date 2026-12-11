@@ -7,6 +7,69 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant tall (@media (min-height: 769px));
+/* The MES operator screen's breakpoints (`@carbon/shop-floor/ui`): the
+   viewport's, or inside an `operator-screen-frame` (the ERP's shop floor
+   preview draws the screen in a device frame) the frame's width. */
+@custom-variant op-sm {
+  &:where(:not(.operator-screen-frame *)) {
+    @media (width >= 40rem) {
+      @slot;
+    }
+  }
+  @container operator-screen (width >= 40rem) {
+    @slot;
+  }
+}
+@custom-variant op-xl {
+  &:where(:not(.operator-screen-frame *)) {
+    @media (width >= 80rem) {
+      @slot;
+    }
+  }
+  @container operator-screen (width >= 80rem) {
+    @slot;
+  }
+}
+@custom-variant op-md {
+  &:where(:not(.operator-screen-frame *)) {
+    @media (width >= 48rem) {
+      @slot;
+    }
+  }
+  @container operator-screen (width >= 48rem) {
+    @slot;
+  }
+}
+@custom-variant op-max-md {
+  &:where(:not(.operator-screen-frame *)) {
+    @media (width < 48rem) {
+      @slot;
+    }
+  }
+  @container operator-screen (width < 48rem) {
+    @slot;
+  }
+}
+@custom-variant op-lg {
+  &:where(:not(.operator-screen-frame *)) {
+    @media (width >= 64rem) {
+      @slot;
+    }
+  }
+  @container operator-screen (width >= 64rem) {
+    @slot;
+  }
+}
+@custom-variant op-max-lg {
+  &:where(:not(.operator-screen-frame *)) {
+    @media (width < 64rem) {
+      @slot;
+    }
+  }
+  @container operator-screen (width < 64rem) {
+    @slot;
+  }
+}
 /* Hover applies where a pointer can hover and at >=768px (byte-identical to
    the old plain `&:hover` on desktop), so phones drop sticky tap highlights. */
 @custom-variant hover {

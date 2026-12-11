@@ -84,7 +84,7 @@ export function StepRow({
   const {
     state: { records, recordIndex, userId, disabled, pendingStepIds },
     actions: { onRecord, onComplete, onDelete },
-    meta: { resolveImageUrl, renderMentions }
+    meta: { resolveImageUrl, renderMentions, renderMention }
   } = useInstructions();
   const { name, description, type } = step;
   const limits = useMeasurementLimits(step);
@@ -241,6 +241,7 @@ export function StepRow({
         showDescription={disclosure.isOpen && hasDescription}
         resolveImageUrl={resolveImageUrl}
         renderMentions={renderMentions}
+        renderMention={renderMention}
       />
     </div>
   );

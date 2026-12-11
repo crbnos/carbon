@@ -130,8 +130,8 @@ msgstr "{0} 登録済"
 msgid "{0} running"
 msgstr "{0} 実行中"
 
-#. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
+#. placeholder {0}: running.workType
+#. placeholder {1}: running.elapsed
 msgid "{0} running: {1}"
 msgstr "{0} 実行中: {1}"
 
@@ -183,6 +183,12 @@ msgstr "{days, plural, other {目標より#日遅れ}}"
 
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
+
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} 完了"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} 件完了"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} 件不合格"
@@ -245,12 +251,18 @@ msgstr "{open} 件オープン"
 msgid "{parts} parts · {total} to scrap"
 msgstr "部品 {parts} 件 · スクラップ合計 {total}"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {このステップを完了するには部品を#個スキャンしてください} other {このステップを完了するには部品を#個スキャンしてください}}"
+
 msgid "{quantity} on this operation"
 msgstr "この工程に {quantity}"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0}件の製造指図"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} 件未完了"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 件廃棄"
@@ -453,6 +465,9 @@ msgstr "すべてスクラップ"
 msgid "All steps"
 msgstr "全ステップ"
 
+msgid "All steps done"
+msgstr "すべてのステップが完了"
+
 msgid "All work centers"
 msgstr "すべての作業区"
 
@@ -461,6 +476,12 @@ msgstr "不合格ユニットを割り当てる"
 
 msgid "Allocate units"
 msgstr "ユニットを割り当てる"
+
+msgid "Animated assembly step"
+msgstr "アニメーション付きの組立ステップ"
+
+msgid "Annotation {number}"
+msgstr "注釈 {number}"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
@@ -509,6 +530,9 @@ msgstr "スーパーバイザーにプロフィールに{processName}スキル�
 
 msgid "Asked"
 msgstr "依頼済み"
+
+msgid "Assembly reference"
+msgstr "組立の参照"
 
 msgid "Assembly steps"
 msgstr "組立ステップ"
@@ -619,6 +643,9 @@ msgstr "大きいまたは小さいテキスト。レイアウトは変わりま
 
 msgid "Billable"
 msgstr "請求可能"
+
+msgid "Bin"
+msgstr "ビン"
 
 msgid "Blend the background into the selected items color."
 msgstr "背景を選択項目の色になじませます。"
@@ -775,6 +802,9 @@ msgstr "既定ステーションをクリア"
 msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
 
+msgid "Click to issue or scrap"
+msgstr "クリックして出庫またはスクラップ"
+
 msgid "Clock In"
 msgstr "作業開始"
 
@@ -886,6 +916,9 @@ msgstr "消費済み"
 
 msgid "Consumed expired"
 msgstr "消費期限切れ"
+
+msgid "Containment"
+msgstr "封じ込め"
 
 msgid "Continue"
 msgstr "続行"
@@ -1045,6 +1078,9 @@ msgstr "破棄"
 
 msgid "Dismiss"
 msgstr "閉じる"
+
+msgid "Dismiss annotation"
+msgstr "注釈を閉じる"
 
 msgid "Dispatch not found"
 msgstr "保全指示が見つかりません"
@@ -1397,15 +1433,11 @@ msgstr "工程に戻るか、修正を実行してください"
 msgid "Go to onboarding"
 msgstr "オンボーディングに移動"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1}"
-msgstr "ステップ {0} へ移動: {1}"
+msgid "Go to step {number}: {name}"
+msgstr "ステップ{number}へ移動: {name}"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1} (done)"
-msgstr "ステップ {0} へ移動: {1}（完了）"
+msgid "Go to step {number}: {name} (done)"
+msgstr "ステップ{number}へ移動: {name}（完了）"
 
 msgid "goes to {feeds}"
 msgstr "{feeds} へ供給"
@@ -1436,6 +1468,9 @@ msgstr "説明を非表示"
 
 msgid "Hide drawing"
 msgstr "図面を非表示"
+
+msgid "Hide pins"
+msgstr "ピンを非表示"
 
 msgid "Hours"
 msgstr "時間"
@@ -1850,6 +1885,9 @@ msgstr "完了としてマーク"
 msgid "Mark as Done Anyways"
 msgstr "それでも完了としてマーク"
 
+msgid "Mark done"
+msgstr "完了にする"
+
 msgid "Mark Short"
 msgstr "短い数量をマーク"
 
@@ -1883,6 +1921,9 @@ msgstr "レコードの最大数に達しました"
 msgid "Message"
 msgstr "メッセージ"
 
+msgid "Method"
+msgstr "製法"
+
 msgid "Method version:"
 msgstr "製法バージョン："
 
@@ -1897,6 +1938,9 @@ msgstr "モード"
 
 msgid "Model"
 msgstr "モデル"
+
+msgid "Model unavailable"
+msgstr "モデルを表示できません"
 
 msgid "More"
 msgstr "もっと"
@@ -1982,6 +2026,9 @@ msgstr "次へ"
 msgid "Next step"
 msgstr "次のステップ"
 
+msgid "Next unit"
+msgstr "次の個"
+
 msgid "Next up at your station"
 msgstr "この工程で次に行うこと"
 
@@ -2029,6 +2076,9 @@ msgstr "認証テキストが設定されていません。管理者に設定 �
 
 msgid "No color"
 msgstr "色なし"
+
+msgid "No completed steps yet"
+msgstr "完了したステップはまだありません"
 
 msgid "No correction"
 msgstr "修正なし"
@@ -2090,6 +2140,9 @@ msgstr "一致する時刻がありません"
 
 msgid "No materials"
 msgstr "材料なし"
+
+msgid "No materials assigned"
+msgstr "材料が割り当てられていません"
 
 msgid "No materials on this batch."
 msgstr "このバッチに材料がありません。"
@@ -2193,6 +2246,9 @@ msgstr "この拠点にはステーションがありません"
 msgid "No stations match"
 msgstr "一致するステーションはありません"
 
+msgid "No steps defined for this operation."
+msgstr "この工程にはステップが定義されていません。"
+
 msgid "No stock"
 msgstr "在庫なし"
 
@@ -2244,8 +2300,14 @@ msgstr "棚にありません"
 msgid "Normal"
 msgstr "通常検査"
 
+msgid "Not a material on this job."
+msgstr "この製造指図の材料ではありません。"
+
 msgid "Not in this operation"
 msgstr "この工程にはありません"
+
+msgid "Not issued"
+msgstr "未出庫"
 
 msgid "Not on the list: describe it below"
 msgstr "リストにない場合は、下に内容を記入してください"
@@ -2255,6 +2317,9 @@ msgstr "スケジュール未設定"
 
 msgid "Not set"
 msgstr "未設定"
+
+msgid "Not started yet"
+msgstr "まだ開始されていません"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "使用可能な在庫ではありません。MRPと計画には含まれず、ピッキングでも引き当てられません。"
@@ -2340,6 +2405,9 @@ msgstr "1回のピッキングがバッチ全体をカバーし、各製造指�
 msgid "Only {0} available"
 msgstr "{0} のみ利用可能"
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "これを記録した作業者のみが取り消せます"
+
 msgid "Oops. You shouldn't see this page. Eventually it will be a landing page."
 msgstr "このページは表示されないはずです。最終的にはランディングページになります。"
 
@@ -2373,6 +2441,9 @@ msgstr "品目の画像を開く"
 msgid "Open Jobs"
 msgstr "オープン製造指図"
 
+msgid "Open NCRs"
+msgstr "オープンのNCR"
+
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
 msgstr "写真を開く: {0}"
@@ -2380,10 +2451,8 @@ msgstr "写真を開く: {0}"
 msgid "Open photo: {label}"
 msgstr "写真を開く：{label}"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-msgid "Open sub-assembly {0}: {1}"
-msgstr "サブアセンブリ {0} を開く: {1}"
+msgid "Open sub-assembly {number}: {title}"
+msgstr "サブ組立品 {number} を開く: {title}"
 
 msgid "Open the operation to pick the unit"
 msgstr "工程を開いて個を選択してください"
@@ -2445,6 +2514,9 @@ msgstr "欠品"
 msgid "Out of calibration"
 msgstr "校正対象外"
 
+msgid "Out of spec"
+msgstr "規格外"
+
 msgid "Out of stock"
 msgstr "在庫切れ"
 
@@ -2468,6 +2540,9 @@ msgstr "一部"
 
 msgid "Partial Disposition"
 msgstr "一部処置"
+
+msgid "Partially issued"
+msgstr "一部出庫済み"
 
 msgid "Parts"
 msgstr "部品"
@@ -2503,10 +2578,6 @@ msgstr "パスキーが無効です"
 
 msgid "Pause"
 msgstr "一時停止"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} タイマーを一時停止"
 
 msgid "Pause {workType}"
 msgstr "{workType} を一時停止"
@@ -2659,6 +2730,9 @@ msgstr "予防保全"
 
 msgid "Previous step"
 msgstr "前のステップ"
+
+msgid "Previous unit"
+msgstr "前の個"
 
 msgid "Previous week"
 msgstr "先週"
@@ -2929,6 +3003,9 @@ msgstr "必要数: {quantityToPick}{unitSuffix}"
 msgid "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
 msgstr "必要数: {quantityToPick}{unitSuffix}, ピッキング済: {quantityPicked}{unitSuffix}"
 
+msgid "Requires Scan"
+msgstr "スキャンが必要"
+
 msgid "Resolution"
 msgstr "解決策"
 
@@ -2968,6 +3045,9 @@ msgstr "実行中"
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId
 msgid "Running on <0>{0}</0>"
 msgstr "<0>{0}</0>で実行中"
+
+msgid "S/N"
+msgstr "S/N"
 
 msgid "Sales"
 msgstr "販売"
@@ -3330,11 +3410,20 @@ msgstr "短いピック {itemName}"
 msgid "Short: {available} of {needed}"
 msgstr "不足: {needed}のうち{available}"
 
+msgid "Show all"
+msgstr "すべて表示"
+
+msgid "Show completed"
+msgstr "完了を表示"
+
 msgid "Show description"
 msgstr "説明を表示"
 
 msgid "Show drawing"
 msgstr "図面を表示"
+
+msgid "Show incomplete"
+msgstr "未完了を表示"
 
 msgid "Show keyboard shortcuts"
 msgstr "キーボードショートカットを表示"
@@ -3345,6 +3434,9 @@ msgstr "凡例を表示"
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
 msgstr "さらに表示（非表示 {0} 件）"
+
+msgid "Show pins"
+msgstr "ピンを表示"
 
 msgid "Shuffle"
 msgstr "シャッフル"
@@ -3400,8 +3492,14 @@ msgstr "<0/>から"
 msgid "Size"
 msgstr "サイズ"
 
+msgid "Skip"
+msgstr "スキップ"
+
 msgid "Slack"
 msgstr "Slack"
+
+msgid "Slide {number}"
+msgstr "スライド {number}"
 
 msgid "Small"
 msgstr "小"
@@ -3434,10 +3532,6 @@ msgstr "開始"
 #. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "{0}を開始"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} タイマーを開始"
 
 msgid "Start {workType}"
 msgstr "{workType} を開始"
@@ -3497,6 +3591,9 @@ msgstr "ステータス一覧"
 msgid "Stay on this page"
 msgstr "このページに留まる"
 
+msgid "Step {number}"
+msgstr "ステップ {number}"
+
 msgid "step {stepNumber}: {name}"
 msgstr "ステップ {stepNumber}: {name}"
 
@@ -3527,17 +3624,13 @@ msgstr "スタイルデフォルト"
 msgid "Sub-Assembly"
 msgstr "サブアセンブリ"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {0}: subAssemblyNumber(openSubAssemblyId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-#. placeholder {1}: subAssemblyTitle(openSubAssemblyId)
-msgid "Sub-Assembly {0} · {1}"
-msgstr "サブアセンブリ {0} · {1}"
-
 #. placeholder {0}: subAssemblyNumber(playbackInfo.headerId)
 #. placeholder {1}: subAssemblyTitle( playbackInfo.headerId )
 msgid "Sub-Assembly {0} · {1} — shown on its own"
 msgstr "サブアセンブリ {0} · {1} — 単独で表示"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "サブアセンブリ {number} · {title}"
 
 msgid "Subassembly"
 msgstr "サブアセンブリ"
@@ -3933,6 +4026,15 @@ msgstr "未払出のシリアル/バッチ材料"
 msgid "Unit"
 msgstr "個"
 
+msgid "Unit {number}"
+msgstr "個 {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "個 {position} / {count}"
+
+msgid "Units"
+msgstr "個"
+
 msgid "Unknown"
 msgstr "不明"
 
@@ -3941,6 +4043,9 @@ msgstr "不明な測定器"
 
 msgid "Unknown part"
 msgstr "不明な部品"
+
+msgid "Unknown tool"
+msgstr "不明な工具"
 
 msgid "Unlock"
 msgstr "ロック解除"
@@ -4058,6 +4163,9 @@ msgstr "キット {kit} 経由（工程 {op} で払出）"
 
 msgid "View"
 msgstr "表示"
+
+msgid "View image full screen"
+msgstr "画像を全画面で表示"
 
 msgid "View maintenance dispatch"
 msgstr "保全指示を表示"

@@ -28,7 +28,7 @@ export type Device = keyof typeof DEVICES;
 /** What the sample operator recorded for a step: a Measurement's number, or the text of the other types. */
 export type SampleRecord = StepRecord & { value?: string };
 
-export type WorkType = "Setup" | "Labor";
+export type WorkType = "Setup" | "Labor" | "Machine";
 
 /** One timer per work type: the time banked by earlier runs, and the `performance.now()` it last started at. */
 export type SampleLabor = {
@@ -38,9 +38,9 @@ export type SampleLabor = {
 };
 
 export const IDLE_LABOR: SampleLabor = {
-  workType: "Setup",
+  workType: "Labor",
   since: null,
-  banked: { Setup: 0, Labor: 0 }
+  banked: { Setup: 0, Labor: 0, Machine: 0 }
 };
 
 /** Starts the chosen timer, or stops it and banks its time. */

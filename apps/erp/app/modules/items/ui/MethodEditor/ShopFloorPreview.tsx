@@ -8,8 +8,6 @@ import {
   Button,
   cn,
   Input,
-  type JSONContent,
-  Label,
   Modal,
   ModalBody,
   ModalContent,
@@ -23,30 +21,45 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Tabs,
+  Separator,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   ToggleGroup,
   ToggleGroupItem,
-  useInterval
+  toast
 } from "@carbon/react";
-import { Editor } from "@carbon/react/Editor";
 import {
   type InstructionParameter,
   type InstructionStep,
+  materialForItem,
   measurementInRange,
   type StepType
 } from "@carbon/shop-floor";
 import {
+  Dock,
+  DockActions,
+  DockBody,
+  DockFacts,
+  DockStart,
   type InstructionsConfig,
   InstructionsProvider,
+  MentionCard,
+  MentionCardFigures,
+  MentionCardNote,
+  type MentionTarget,
   OPERATOR_SCREEN_CONTAINER,
+  OperationContext,
+  OperationFact,
   OperationInstructions,
+  OperatorScreen,
+  OperatorScreenHeader,
+  OperatorScreenTabs,
+  PauseButton,
+  PlayButton,
   StepRow,
-  useMeasurementLimits
+  useMeasurementLimits,
+  WorkTypeToggle
 } from "@carbon/shop-floor/ui";
-import { formatClock } from "@carbon/utils/duration";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type FormEvent,
@@ -57,25 +70,26 @@ import {
   useRef,
   useState
 } from "react";
-import { FaPause, FaPlay } from "react-icons/fa";
 import {
   LuCalendarClock,
-  LuChevronDown,
   LuChevronLeft,
-  LuChevronRight,
   LuCircleCheck,
   LuClipboardCheck,
-  LuPlus,
   LuRotateCcw,
   LuSmartphone,
   LuSquareUser,
-  LuTablet
+  LuTablet,
+  LuTruck
 } from "react-icons/lu";
-import { useImageUpload } from "~/hooks/useImageUpload";
+import { MethodItemTypeIcon } from "~/components/Icons";
 import { useResizeObserver } from "~/hooks/useResizeObserver";
-import { procedureStepType } from "~/modules/shared/shared.models";
-import { valuesEqual } from "~/modules/shared/shared.utils";
+import { useItems } from "~/stores";
 import { getPrivateUrl } from "~/utils/path";
+import {
+  type AssemblyRecordProps,
+  SampleAssemblyRun
+} from "./ShopFloorPreview.assembly";
+import { SampleInspectionRun } from "./ShopFloorPreview.inspection";
 import {
   DEVICES,
   type Device,
@@ -86,6 +100,7 @@ import {
   toggleLabor,
   type WorkType
 } from "./ShopFloorPreview.sample";
+import { useElapsed } from "./ShopFloorPreview.timer";
 import {
   useChildren,
   useLabels,
@@ -100,27 +115,24 @@ import {
   type RowKey,
   rowValues
 } from "./state/model";
+import { type Typing, useTyping } from "./state/typing";
 
 /**
  * The operator's screen for one operation, drawn by `@carbon/shop-floor` as
- * the MES draws it, on a sample job beside a compact editor of the operation.
- * What the user records on it is kept until the sheet closes, never saved.
+ * the MES draws it, on a sample job. In the method editor it takes the list's
+ * pane (`ShopFloorPane`) and the editor beside it edits what it shows; a
+ * change request under review opens it read only (`ShopFloorPreview`). What
+ * the user records on it is kept until it closes, never saved.
  */
 export function ShopFloorPreview({
   open,
   onOpenChange,
-  operation,
-  changed,
-  readOnly = false
+  changed
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The operation to show first; null shows the method's first. */
-  operation: RowKey | null;
-  /** Operations a change request changes: marked in the switcher. */
+  /** Operations a change request changes: marked in the switcher, the first shown first. */
   changed?: ReadonlySet<RowKey>;
-  /** No editor beside the screen: a request under review is not edited here. */
-  readOnly?: boolean;
 }) {
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
@@ -128,22 +140,70 @@ export function ShopFloorPreview({
         size="xxxlarge"
         className="h-[calc(100dvh-2rem)] max-h-none max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
-        <PreviewBody
-          operation={operation}
-          changed={changed}
-          readOnly={readOnly}
-        />
+        <ReviewPreview changed={changed} />
       </ModalContent>
     </Modal>
   );
 }
 
-/** Text being typed on the left, shown on the screen before it commits on blur. */
-type Typing = { key: RowKey; field: string; value: unknown };
+function ReviewPreview({
+  changed
+}: {
+  changed: ReadonlySet<RowKey> | undefined;
+}) {
+  const [picked, setPicked] = useState<RowKey | null>(null);
+  return (
+    <PreviewStage
+      operation={picked}
+      onOperation={setPicked}
+      changed={changed}
+      title={
+        <ModalTitle>
+          <Trans>Shop floor preview</Trans>
+        </ModalTitle>
+      }
+      // Room for the modal's close button.
+      className="py-3 pr-16 pl-6"
+    />
+  );
+}
+
+/**
+ * The preview in the method editor's list pane. It shows the selected row's
+ * operation; picking another selects it, so the editor beside it follows.
+ */
+export function ShopFloorPane({
+  operation,
+  onOperation,
+  toolbar
+}: {
+  operation: RowKey | null;
+  onOperation: (operation: RowKey) => void;
+  /** The pane's own buttons, first in its toolbar. */
+  toolbar?: ReactNode;
+}) {
+  return (
+    <PreviewStage
+      operation={operation}
+      onOperation={onOperation}
+      toolbar={toolbar}
+      title={
+        <h2 className="text-sm font-semibold whitespace-nowrap">
+          <Trans>Shop floor preview</Trans>
+        </h2>
+      }
+      className="px-3 py-2"
+    />
+  );
+}
 
 type OperatorOperation = {
   description: string;
   workCenter: string | null;
+  /** Planned times: a timer type shows when its time is above 0. */
+  setupTime: number;
+  laborTime: number;
+  machineTime: number;
   workInstruction: Json | null;
   steps: InstructionStep[];
   parameters: InstructionParameter[];
@@ -176,6 +236,9 @@ function readOperation(
   return {
     description: text(op.description),
     workCenter: workCenters[text(op.workCenterId)] ?? null,
+    setupTime: Number(op.setupTime ?? 0) || 0,
+    laborTime: Number(op.laborTime ?? 0) || 0,
+    machineTime: Number(op.machineTime ?? 0) || 0,
     workInstruction: json(op.workInstruction),
     // The row key is the id: a step added here has no database id yet.
     steps: children(opKey, "step").map((key, index) => {
@@ -212,44 +275,61 @@ function readOperation(
   };
 }
 
-function PreviewBody({
+/** The toolbar (operation, device, start again) over the device frame. */
+function PreviewStage({
   operation,
+  onOperation,
   changed,
-  readOnly
+  title,
+  toolbar,
+  className
 }: {
   operation: RowKey | null;
-  changed: ReadonlySet<RowKey> | undefined;
-  readOnly: boolean;
+  onOperation: (operation: RowKey) => void;
+  changed?: ReadonlySet<RowKey>;
+  title: ReactNode;
+  toolbar?: ReactNode;
+  className?: string;
 }) {
   const { t } = useLingui();
   const operations = useChildren(null, "operation");
-  const [picked, setPicked] = useState<RowKey | null>(null);
   const [device, setDevice] = useState<Device>("tablet");
   // Each run is a fresh sample job: its key drops what was recorded.
   const [run, setRun] = useState(0);
-  const [typing, setTyping] = useState<Typing | null>(null);
+  const typing = useTyping();
 
   const opKey =
-    [picked, operation].find((key) => key && operations.includes(key)) ??
+    (operation && operations.includes(operation) ? operation : null) ??
     operations.find((key) => changed?.has(key)) ??
     operations[0] ??
     null;
+  // With unsaved edits: the screen follows a type changed in the editor.
+  const operationType = useMethodEditor((s) => {
+    const row = opKey ? s.model.rows.get(opKey) : undefined;
+    return row
+      ? text(rowValues(row, s.model.edits.get(opKey!)).operationType)
+      : "";
+  });
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b py-3 pl-6 pr-16">
-        <ModalTitle>
-          <Trans>Shop floor preview</Trans>
-        </ModalTitle>
-        <Badge variant="yellow">
+    <div className="@container flex h-full min-h-0 flex-col">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 border-b border-border",
+          className
+        )}
+      >
+        {toolbar}
+        {title}
+        <Badge variant="yellow" className="hidden @min-[44rem]:inline-flex">
           <Trans>Sample job · nothing is recorded</Trans>
         </Badge>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {operations.length > 0 && (
             <OperationSwitcher
               operations={operations}
               value={opKey}
-              onChange={setPicked}
+              onChange={onOperation}
               changed={changed}
             />
           )}
@@ -271,24 +351,32 @@ function PreviewBody({
           <Button
             variant="secondary"
             leftIcon={<LuRotateCcw />}
+            aria-label={t`Start the sample job again`}
             onClick={() => setRun((n) => n + 1)}
           >
-            <Trans>Start the sample job again</Trans>
+            <span className="hidden @min-[52rem]:inline">
+              <Trans>Start again</Trans>
+            </span>
           </Button>
         </div>
       </div>
       {opKey ? (
-        <div
-          className={cn(
-            "grid min-h-0 flex-1",
-            readOnly
-              ? "grid-cols-1"
-              : "grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]"
-          )}
-        >
-          {!readOnly && <OperationEditor opKey={opKey} onType={setTyping} />}
+        <div className="grid min-h-0 flex-1">
           <DeviceStage device={device}>
-            <SampleRun key={run} opKey={opKey} typing={typing} />
+            {operationType === "Outside Processing" ? (
+              <AtTheSupplier />
+            ) : operationType === "Inspection" ? (
+              <SampleInspectionRun key={run} opKey={opKey} typing={typing} />
+            ) : operationType === "Assembly" ? (
+              <SampleAssemblyRun
+                key={run}
+                opKey={opKey}
+                typing={typing}
+                renderRecord={renderRecord}
+              />
+            ) : (
+              <SampleRun key={run} opKey={opKey} typing={typing} />
+            )}
           </DeviceStage>
         </div>
       ) : (
@@ -354,251 +442,6 @@ function OperationOption({
 }
 
 /* ----------------------------------------------------------------------------
- * The editor: the same store as the inspector, so both show the same edits.
- * -------------------------------------------------------------------------- */
-
-type OnType = (typing: Typing | null) => void;
-
-/** Sets a field when it differs from what the row shows, so a blur with nothing changed adds no undo step. */
-function useCommit(onType: OnType) {
-  const setFields = useMethodEditor((s) => s.setFields);
-  return useCallback(
-    (key: RowKey, field: string, current: unknown, value: unknown) => {
-      onType(null);
-      if (!valuesEqual(current, value)) setFields(key, { [field]: value });
-    },
-    [onType, setFields]
-  );
-}
-
-function OperationEditor({ opKey, onType }: { opKey: RowKey; onType: OnType }) {
-  const { t } = useLingui();
-  const steps = useChildren(opKey, "step");
-  const create = useMethodEditor((s) => s.create);
-  const row = useRow(opKey);
-  const commit = useCommit(onType);
-  if (!row) return null;
-
-  return (
-    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto border-r p-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-      <InstructionEditor
-        label={t`Work instruction`}
-        value={row.values.workInstruction}
-        onType={(value) =>
-          onType({ key: opKey, field: "workInstruction", value })
-        }
-        onCommit={(value) =>
-          commit(opKey, "workInstruction", row.values.workInstruction, value)
-        }
-      />
-      <div className="flex flex-col gap-2">
-        <Label>
-          <Trans>Steps</Trans>
-        </Label>
-        <ol className="flex flex-col gap-2">
-          {steps.map((key, index) => (
-            <StepEditor
-              key={key}
-              stepKey={key}
-              number={index + 1}
-              onType={onType}
-            />
-          ))}
-        </ol>
-        <Button
-          variant="secondary"
-          leftIcon={<LuPlus />}
-          className="self-start"
-          onClick={() =>
-            create({
-              entity: "step",
-              parent: opKey,
-              fields: { name: t`Step ${steps.length + 1}`, type: "Task" }
-            })
-          }
-        >
-          <Trans>Add step</Trans>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function StepEditor({
-  stepKey,
-  number,
-  onType
-}: {
-  stepKey: RowKey;
-  number: number;
-  onType: OnType;
-}) {
-  const { t } = useLingui();
-  const row = useRow(stepKey);
-  const setFields = useMethodEditor((s) => s.setFields);
-  // Undo and redo move it, so the uncontrolled inputs show the values they set.
-  const resetKey = useMethodEditor((s) => s.resetKey);
-  const commit = useCommit(onType);
-  const [showInstruction, setShowInstruction] = useState(false);
-  if (!row) return null;
-  const { values } = row;
-  const name = text(values.name);
-  const type = (values.type as StepType | null) ?? "Task";
-  const limit = (field: "minValue" | "maxValue", label: string) => (
-    <NumberField
-      aria-label={label}
-      defaultValue={numberOrNull(values[field]) ?? undefined}
-      onChange={(value) =>
-        commit(
-          stepKey,
-          field,
-          values[field],
-          Number.isNaN(value) ? null : value
-        )
-      }
-    >
-      <NumberInput size="sm" placeholder={label} className="tabular-nums" />
-    </NumberField>
-  );
-
-  return (
-    <li key={resetKey} className="flex flex-col gap-2 rounded-lg border p-3">
-      <div className="flex items-center gap-2">
-        <span className="w-5 shrink-0 text-xs tabular-nums text-muted-foreground">
-          {number}
-        </span>
-        <Input
-          size="sm"
-          aria-label={t`Name of step ${number}`}
-          defaultValue={name}
-          className="min-w-0 flex-1"
-          onChange={(e) =>
-            onType({ key: stepKey, field: "name", value: e.target.value })
-          }
-          onBlur={(e) => {
-            const next = e.target.value.trim();
-            // A step needs a name: an emptied field keeps the one it had.
-            if (next) commit(stepKey, "name", name, next);
-            else {
-              onType(null);
-              e.target.value = name;
-            }
-          }}
-        />
-        <Select
-          value={type}
-          onValueChange={(next) => setFields(stepKey, { type: next })}
-        >
-          <SelectTrigger
-            size="sm"
-            className="w-32 shrink-0"
-            aria-label={t`Type of step ${number}`}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {procedureStepType.map((value) => (
-              <SelectItem key={value} value={value}>
-                {value}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {type === "Measurement" && (
-        <div className="grid grid-cols-[1fr_1fr_5rem] gap-2 pl-7">
-          {limit("minValue", t`Minimum`)}
-          {limit("maxValue", t`Maximum`)}
-          <Input
-            size="sm"
-            aria-label={t`Unit of step ${number}`}
-            placeholder={t`Unit`}
-            defaultValue={text(values.unitOfMeasureCode)}
-            className="min-w-0"
-            onBlur={(e) =>
-              commit(
-                stepKey,
-                "unitOfMeasureCode",
-                values.unitOfMeasureCode,
-                e.target.value.trim() || null
-              )
-            }
-          />
-        </div>
-      )}
-      <button
-        type="button"
-        aria-expanded={showInstruction}
-        onClick={() => setShowInstruction((open) => !open)}
-        className="ml-7 flex items-center gap-1 self-start rounded-md py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-      >
-        {showInstruction ? (
-          <LuChevronDown aria-hidden />
-        ) : (
-          <LuChevronRight aria-hidden />
-        )}
-        <Trans>Instruction</Trans>
-      </button>
-      {showInstruction && (
-        <div className="pl-7">
-          <InstructionEditor
-            label={t`Instruction of step ${number}`}
-            value={values.description}
-            onType={(value) =>
-              onType({ key: stepKey, field: "description", value })
-            }
-            onCommit={(value) =>
-              commit(stepKey, "description", values.description, value)
-            }
-          />
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** A rich-text instruction: the screen follows each keystroke, the store takes it when focus leaves. */
-function InstructionEditor({
-  label,
-  value,
-  onType,
-  onCommit
-}: {
-  label: string;
-  value: unknown;
-  onType: (value: JSONContent) => void;
-  onCommit: (value: JSONContent) => void;
-}) {
-  const onUpload = useImageUpload("parts");
-  const resetKey = useMethodEditor((s) => s.resetKey);
-  const typed = useRef<JSONContent | null>(null);
-  return (
-    <div
-      className="flex flex-col gap-2"
-      onBlur={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null))
-          return;
-        if (typed.current) onCommit(typed.current);
-        typed.current = null;
-      }}
-    >
-      <Label>{label}</Label>
-      <Editor
-        key={resetKey}
-        label={label}
-        initialValue={(json(value) ?? {}) as JSONContent}
-        onUpload={onUpload}
-        onChange={(content) => {
-          typed.current = content;
-          onType(content);
-        }}
-        className="min-h-24 rounded-lg border border-border px-3 py-2"
-      />
-    </div>
-  );
-}
-
-/* ----------------------------------------------------------------------------
  * The device: a frame at the device's own size, scaled to fit the stage.
  * -------------------------------------------------------------------------- */
 
@@ -647,11 +490,12 @@ function DeviceStage({
               transform: `scale(${scale})`
             }}
           >
-            {/* The operator layout measures this, not the viewport. */}
+            {/* The operator layout measures this, not the viewport. The
+                dock's width is the MES's own. */}
             <div
               className={cn(
                 OPERATOR_SCREEN_CONTAINER,
-                "h-full w-full overflow-hidden rounded-[1.25rem] bg-card text-foreground"
+                "h-full w-full overflow-hidden rounded-[1.25rem] bg-card text-foreground [--controls-width:220px]"
               )}
             >
               {children}
@@ -663,16 +507,27 @@ function DeviceStage({
   );
 }
 
+/** What the MES does with subcontracted work: it never reaches the floor. */
+function AtTheSupplier() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+      <LuTruck aria-hidden className="size-8 text-muted-foreground" />
+      <p className="text-base font-medium">
+        <Trans>Outside processing runs at the supplier</Trans>
+      </p>
+      <p className="max-w-sm text-sm text-muted-foreground text-pretty">
+        <Trans>
+          Operators never see this operation on the shop floor: it is not on
+          their schedule, and it cannot be started.
+        </Trans>
+      </p>
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------------------------
  * The sample job: what the operator did, kept for this run only.
  * -------------------------------------------------------------------------- */
-
-/** Milliseconds since `since` (a `performance.now()` instant), ticking each second while it runs. */
-function useElapsed(since: number | null): number {
-  const [now, setNow] = useState(() => performance.now());
-  useInterval(() => setNow(performance.now()), since === null ? null : 1000);
-  return since === null ? 0 : Math.max(0, now - since);
-}
 
 const NO_RECORDS: ReadonlyMap<string, SampleRecord> = new Map();
 
@@ -685,7 +540,6 @@ function SampleRun({
 }) {
   const { t } = useLingui();
   const model = useMethodEditor((s) => s.model);
-  const opNumber = useOperationNumber(opKey);
   const version = useMethodEditor((s) => s.version);
   const labels = useLabels();
   const itemId = useMethodEditor((s) => s.head.root.itemId);
@@ -700,6 +554,7 @@ function SampleRun({
   const [tab, setTab] = useState("procedure");
   const [records, setRecords] = useState(NO_RECORDS);
   const [labor, setLabor] = useState<SampleLabor>(IDLE_LABOR);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const [recording, setRecording] = useState<InstructionStep | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
   const running = useElapsed(labor.since);
@@ -715,6 +570,11 @@ function SampleRun({
     []
   );
 
+  const renderMention = useCallback(
+    (target: MentionTarget) => <PreviewMention target={target} opKey={opKey} />,
+    [opKey]
+  );
+
   const config = useMemo<InstructionsConfig>(
     () => ({
       records,
@@ -728,18 +588,39 @@ function SampleRun({
         setRecord(step.id, { createdBy: SAMPLE_JOB.operator.id }),
       onDelete: (step) => setRecord(step.id, null),
       resolveImageUrl: getPrivateUrl,
-      renderMentions: (ids) => (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {ids.map((id) => (
-            <Badge key={id} variant="outline">
-              {labels.items[id]?.name ?? id}
-            </Badge>
-          ))}
-        </div>
-      )
+      renderMention
     }),
-    [records, setRecord, labels]
+    [records, setRecord, renderMention]
   );
+
+  const workTypeLabels: Record<WorkType, string> = {
+    Setup: t`Setup`,
+    Labor: t`Labor`,
+    Machine: t`Machine`
+  };
+  // The operation's own times decide which timers it has, as on the MES.
+  const durations = {
+    setupDuration: operation.setupTime,
+    laborDuration: operation.laborTime,
+    machineDuration: operation.machineTime
+  };
+  const durationOf: Record<WorkType, number> = {
+    Setup: operation.setupTime,
+    Labor: operation.laborTime,
+    Machine: operation.machineTime
+  };
+  const available = (["Labor", "Setup", "Machine"] as const).filter(
+    (type) => durationOf[type] > 0
+  );
+  const workType = available.includes(labor.workType)
+    ? labor.workType
+    : (available[0] ?? labor.workType);
+  const isRunning = labor.since !== null;
+  const elapsed = labor.banked[workType] + (isRunning ? running : 0);
+  const toggle = () =>
+    setLabor((prev) => toggleLabor({ ...prev, workType }, performance.now()));
+  const notInPreview = () =>
+    toast.info(t`The operator's other actions are not in the preview.`);
 
   const item = labels.items[itemId];
   const done = operation.steps.filter((step) => records.has(step.id)).length;
@@ -747,65 +628,69 @@ function SampleRun({
   const { quantity } = SAMPLE_JOB;
 
   return (
-    <Tabs
-      value={tab}
-      onValueChange={setTab}
-      className="grid h-full min-h-0 w-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] [grid-template-areas:'header'_'context'_'main'_'dock'] @min-[64rem]/operator-screen:grid-cols-[minmax(0,1fr)_auto] @min-[64rem]/operator-screen:grid-rows-[auto_auto_minmax(0,1fr)] @min-[64rem]/operator-screen:[grid-template-areas:'header_header'_'context_context'_'main_dock']"
-    >
-      <header className="[grid-area:header] flex flex-wrap items-center gap-2 border-b px-2 py-1.5">
-        {/* The MES chrome, inert: the preview has nowhere to go back to. */}
-        <Button
-          variant="ghost"
-          leftIcon={<LuChevronLeft />}
-          className="pl-2"
-          isDisabled
+    <OperatorScreen value={tab} onValueChange={setTab} className="h-full">
+      <div className="[grid-area:header] flex min-w-0 flex-col">
+        <OperatorScreenHeader
+          leading={
+            // The MES chrome, inert: the preview has nowhere to go back to.
+            <Button
+              variant="ghost"
+              leftIcon={<LuChevronLeft />}
+              className="pl-2"
+              isDisabled
+            >
+              <Trans>Schedule</Trans>
+            </Button>
+          }
         >
-          <Trans>Schedule</Trans>
-        </Button>
-        <span className="text-base font-semibold">{SAMPLE_JOB.readableId}</span>
-        <TabsList
-          aria-label={t`Operation sections`}
-          className="ml-auto @max-[48rem]/operator-screen:w-full @max-[48rem]/operator-screen:[&>*]:flex-1"
-        >
-          <TabsTrigger value="details">
-            <Trans>Details</Trans>
-          </TabsTrigger>
-          <TabsTrigger value="model">
-            <Trans>Model</Trans>
-          </TabsTrigger>
-          <TabsTrigger value="procedure">
-            <Trans>Instructions</Trans>
-          </TabsTrigger>
-          <TabsTrigger value="chat">
-            <Trans>Notes</Trans>
-          </TabsTrigger>
-        </TabsList>
-      </header>
+          <OperatorScreenTabs modelDisabled />
+        </OperatorScreenHeader>
+      </div>
 
-      <div className="[grid-area:context] flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm">
-        <span className="font-medium">
-          {item?.readableIdWithRevision ?? SAMPLE_JOB.item}
-        </span>
-        <Fact icon={<LuSquareUser />}>{SAMPLE_JOB.customer}</Fact>
-        <Fact icon={<LuClipboardCheck />}>
-          {operation.description
-            ? t`Op ${opNumber} · ${operation.description}`
-            : t`Op ${opNumber}`}
-        </Fact>
-        <Fact
+      <OperationContext
+        className="[grid-area:context]"
+        leading={
+          <span className="shrink-0 font-semibold op-max-md:hidden">
+            {SAMPLE_JOB.readableId}
+          </span>
+        }
+      >
+        <OperationFact
+          icon={<LuSquareUser className="text-muted-foreground" />}
+          label={t`Customer:`}
+          className="op-max-md:order-3"
+        >
+          {SAMPLE_JOB.customer}
+        </OperationFact>
+        {operation.description && (
+          <OperationFact
+            icon={<LuClipboardCheck className="text-muted-foreground" />}
+            className="op-max-md:order-4"
+          >
+            {operation.description}
+          </OperationFact>
+        )}
+        <OperationFact
           icon={
             <span
               className={cn(
                 "size-2 rounded-full",
-                labor.since === null ? "bg-blue-500" : "bg-emerald-500"
+                isRunning ? "bg-emerald-500" : "bg-blue-500"
               )}
             />
           }
+          className="shrink-0 op-max-md:order-1"
         >
-          {labor.since === null ? t`Ready` : t`In Progress`}
-        </Fact>
-        <Fact icon={<LuCalendarClock />}>{t`Due in 3 days`}</Fact>
-      </div>
+          {isRunning ? t`In Progress` : t`Ready`}
+        </OperationFact>
+        <OperationFact
+          icon={<LuCalendarClock className="text-muted-foreground" />}
+          className="shrink-0 op-max-md:order-2"
+        >
+          {t`Due in 3 days`}
+        </OperationFact>
+      </OperationContext>
+      <Separator className="[grid-area:sep]" />
 
       <TabsContent
         value="details"
@@ -861,10 +746,8 @@ function SampleRun({
       </TabsContent>
       <TabsContent
         value="model"
-        className="[grid-area:main] mt-0 flex h-full min-h-0 items-center justify-center p-6 text-sm text-muted-foreground"
-      >
-        <Trans>The item's 3D model shows here when it has one.</Trans>
-      </TabsContent>
+        className="[grid-area:main] mt-0 h-full min-h-0"
+      />
       <TabsContent
         value="procedure"
         className="[grid-area:main] mt-0 flex h-full min-h-0"
@@ -874,7 +757,6 @@ function SampleRun({
           steps={operation.steps}
           parameters={operation.parameters}
           workInstruction={operation.workInstruction}
-          respondTo="container"
         />
       </TabsContent>
       <TabsContent
@@ -885,15 +767,66 @@ function SampleRun({
       </TabsContent>
 
       <Dock
-        labor={labor}
-        elapsed={
-          labor.banked[labor.workType] + (labor.since === null ? 0 : running)
-        }
-        onWorkType={(workType) => setLabor((prev) => ({ ...prev, workType }))}
-        onToggle={() =>
-          setLabor((prev) => toggleLabor(prev, performance.now()))
-        }
-      />
+        className="[grid-area:dock]"
+        collapsed={dockCollapsed}
+        onCollapsedChange={setDockCollapsed}
+      >
+        <DockBody>
+          <DockFacts
+            workCenter={operation.workCenter}
+            item={item?.readableIdWithRevision ?? SAMPLE_JOB.item}
+          />
+          <WorkTypeToggle
+            active={{
+              setup: isRunning && workType === "Setup",
+              labor: isRunning && workType === "Labor",
+              machine: isRunning && workType === "Machine"
+            }}
+            operation={durations}
+            value={workType}
+            onChange={(next) =>
+              // A running timer keeps its type until it is paused.
+              !isRunning &&
+              setLabor((prev) => ({ ...prev, workType: next as WorkType }))
+            }
+            className="min-w-0 flex-1 op-lg:flex-none op-max-md:basis-full"
+          />
+          <DockStart
+            running={
+              isRunning
+                ? {
+                    workType: workTypeLabels[workType],
+                    elapsed: formatDurationMilliseconds(elapsed, {
+                      style: "short"
+                    })
+                  }
+                : null
+            }
+            idleLabel={t`Start ${workTypeLabels[workType].toLowerCase()}`}
+          >
+            {isRunning ? (
+              <PauseButton
+                type="button"
+                workType={workTypeLabels[workType]}
+                onClick={toggle}
+              />
+            ) : (
+              <PlayButton
+                type="button"
+                workType={workTypeLabels[workType]}
+                onClick={toggle}
+              />
+            )}
+          </DockStart>
+          <DockActions
+            complete="log"
+            // The sample job makes nothing: there is no quantity to log.
+            completeDisabled
+            onComplete={notInPreview}
+            onMore={notInPreview}
+          />
+        </DockBody>
+      </Dock>
 
       {recording && (
         <RecordModal
@@ -907,86 +840,97 @@ function SampleRun({
           }}
         />
       )}
-    </Tabs>
+    </OperatorScreen>
   );
 }
 
-function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <span aria-hidden className="flex shrink-0 text-muted-foreground">
-        {icon}
-      </span>
-      <span className="truncate">{children}</span>
-    </span>
-  );
+type MentionableRow = {
+  itemId: string | null;
+  jobOperationId: RowKey | null;
+  quantity: number;
+  unit: string | null;
+};
+
+/** The method's parts (its own, then each operation's) and tools, with their edits. */
+function mentionableRows(model: MethodModel): MentionableRow[] {
+  const rows: MentionableRow[] = [];
+  const children = (parent: RowKey | null, entity: "material" | "tool") =>
+    model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
+  const add = (key: RowKey, field: "itemId" | "toolId") => {
+    const row = model.rows.get(key);
+    if (!row) return;
+    const v = rowValues(row, model.edits.get(key));
+    rows.push({
+      itemId: text(v[field]) || null,
+      jobOperationId: model.parent.get(key) ?? null,
+      quantity: typeof v.quantity === "number" ? v.quantity : 1,
+      unit: text(v.unitOfMeasureCode) || null
+    });
+  };
+  for (const key of children(null, "material")) add(key, "itemId");
+  for (const op of model.children.get(groupKey(null, "operation")) ??
+    EMPTY_KEYS) {
+    for (const key of children(op, "material")) add(key, "itemId");
+    for (const key of children(op, "tool")) add(key, "toolId");
+  }
+  return rows;
 }
 
-/** The MES dock: the work type, the big start and pause, the timer and Complete. Beside the work from `lg`, below it under. */
-function Dock({
-  labor,
-  elapsed,
-  onWorkType,
-  onToggle
+/**
+ * A part or tool a step or the work instruction mentions, as the MES card
+ * shows it: the method's own row for it, with no stock, issue or scrap.
+ */
+function PreviewMention({
+  target,
+  opKey
 }: {
-  labor: SampleLabor;
-  elapsed: number;
-  onWorkType: (workType: WorkType) => void;
-  onToggle: () => void;
+  target: MentionTarget;
+  opKey: RowKey;
 }) {
   const { t } = useLingui();
-  const isRunning = labor.since !== null;
-  const workTypeLabel = labor.workType === "Setup" ? t`setup` : t`labor`;
+  const labels = useLabels();
+  const [items] = useItems();
+  const model = useMethodEditor((s) => s.model);
+  const version = useMethodEditor((s) => s.version);
+  const rows = useMemo(
+    () => mentionableRows(model),
+    // `model` changes in place; `version` moves with each change.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [model, version]
+  );
+  const label = labels.items[target.itemId];
+  const item = items.find((i) => i.id === target.itemId);
+  const row = materialForItem(rows, target.itemId, opKey);
+
   return (
-    <aside className="[grid-area:dock] flex items-center gap-3 border-t bg-background/95 px-3 py-2 @min-[64rem]/operator-screen:w-52 @min-[64rem]/operator-screen:flex-col @min-[64rem]/operator-screen:border-l @min-[64rem]/operator-screen:border-t-0 @min-[64rem]/operator-screen:py-4">
-      <ToggleGroup
-        type="single"
-        value={labor.workType}
-        aria-label={t`Work type`}
-        disabled={isRunning}
-        onValueChange={(value) => value && onWorkType(value as WorkType)}
-        className="@min-[64rem]/operator-screen:w-full"
-      >
-        <ToggleGroupItem value="Setup" className="flex-1">
-          <Trans>Setup</Trans>
-        </ToggleGroupItem>
-        <ToggleGroupItem value="Labor" className="flex-1">
-          <Trans>Labor</Trans>
-        </ToggleGroupItem>
-      </ToggleGroup>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={
-          isRunning ? t`Pause ${workTypeLabel}` : t`Start ${workTypeLabel}`
-        }
-        className={cn(
-          "flex size-14 shrink-0 items-center justify-center rounded-full border-b-4 text-2xl text-white shadow-lg transition-[background-color,translate] active:translate-y-1 active:border-b-0 motion-reduce:active:translate-y-0 @min-[64rem]/operator-screen:size-24 @min-[64rem]/operator-screen:text-4xl",
-          isRunning
-            ? "border-red-700 bg-red-500 hover:bg-red-600"
-            : "border-emerald-700 bg-emerald-500 hover:bg-emerald-600"
-        )}
-      >
-        {isRunning ? <FaPause aria-hidden /> : <FaPlay aria-hidden />}
-      </button>
-      <div className="flex flex-col @min-[64rem]/operator-screen:items-center">
-        <span className="text-xs text-muted-foreground">
-          {labor.workType === "Setup" ? t`Setup time` : t`Labor time`}
-        </span>
-        <span className="text-lg font-semibold tabular-nums">
-          {formatClock(elapsed)}
-        </span>
-      </div>
-      <Button
-        size="lg"
-        variant="secondary"
-        rightIcon={<LuCircleCheck />}
-        isDisabled
-        className="ml-auto @min-[64rem]/operator-screen:ml-0 @min-[64rem]/operator-screen:mt-auto @min-[64rem]/operator-screen:w-full"
-      >
-        <Trans>Complete</Trans>
-      </Button>
-    </aside>
+    <MentionCard
+      name={label?.name ?? item?.name ?? target.label ?? ""}
+      number={label?.readableIdWithRevision ?? item?.readableIdWithRevision}
+      type={item?.type}
+      tracking={
+        item?.itemTrackingType === "Serial"
+          ? "Serial"
+          : item?.itemTrackingType === "Batch"
+            ? "Batch"
+            : null
+      }
+      fallbackIcon={
+        <MethodItemTypeIcon
+          type={item?.type ?? "Part"}
+          className="size-16 text-muted-foreground/40"
+        />
+      }
+    >
+      {row ? (
+        <MentionCardFigures
+          required={row.quantity}
+          issued={null}
+          unit={row.unit ?? label?.unitOfMeasureCode}
+        />
+      ) : (
+        <MentionCardNote>{t`Not a part or tool of this method.`}</MentionCardNote>
+      )}
+    </MentionCard>
   );
 }
 
@@ -1033,6 +977,9 @@ function RecordedValue({
 }
 
 /** The record window of a step that takes a value, as the MES asks it. */
+/** The assembly screen records a step's value in the same dialog. */
+const renderRecord = (props: AssemblyRecordProps) => <RecordModal {...props} />;
+
 function RecordModal({
   open,
   step,

@@ -130,8 +130,8 @@ msgstr "{0} पंजीकृत"
 msgid "{0} running"
 msgstr "{0} चल रहा है"
 
-#. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
+#. placeholder {0}: running.workType
+#. placeholder {1}: running.elapsed
 msgid "{0} running: {1}"
 msgstr "{0} चल रहा है: {1}"
 
@@ -183,6 +183,12 @@ msgstr "{days, plural, one {लक्ष्य से # दिन पीछे} 
 
 msgid "{done} of {total}"
 msgstr "{total} में से {done}"
+
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} हो गए"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} पूर्ण"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} विफल"
@@ -245,12 +251,18 @@ msgstr "{open} खुले"
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} पार्ट · {total} स्क्रैप होने हैं"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {इस चरण को पूरा करने के लिए # पार्ट स्कैन करें} other {इस चरण को पूरा करने के लिए # पार्ट्स स्कैन करें}}"
+
 msgid "{quantity} on this operation"
 msgstr "इस ऑपरेशन पर {quantity}"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} जॉब्स"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} अपूर्ण"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} स्क्रैप किए गए"
@@ -453,6 +465,9 @@ msgstr "सभी स्क्रैप"
 msgid "All steps"
 msgstr "सभी चरण"
 
+msgid "All steps done"
+msgstr "सभी चरण हो गए"
+
 msgid "All work centers"
 msgstr "सभी वर्क सेंटर"
 
@@ -461,6 +476,12 @@ msgstr "विफल इकाइयों को आवंटित करे�
 
 msgid "Allocate units"
 msgstr "इकाइयों को आवंटित करें"
+
+msgid "Animated assembly step"
+msgstr "एनिमेटेड असेंबली चरण"
+
+msgid "Annotation {number}"
+msgstr "एनोटेशन {number}"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
@@ -509,6 +530,9 @@ msgstr "एक पर्यवेक्षक से कहें कि वे 
 
 msgid "Asked"
 msgstr "माँगा गया"
+
+msgid "Assembly reference"
+msgstr "असेंबली संदर्भ"
 
 msgid "Assembly steps"
 msgstr "असेंबली चरण"
@@ -619,6 +643,9 @@ msgstr "बड़ा या छोटा पाठ। लेआउट जगह 
 
 msgid "Billable"
 msgstr "बिलयोग्य"
+
+msgid "Bin"
+msgstr "बिन"
 
 msgid "Blend the background into the selected items color."
 msgstr "पृष्ठभूमि को चयनित आइटम के रंग में मिलाएँ।"
@@ -775,6 +802,9 @@ msgstr "स्टेशन डिफ़ॉल्ट को साफ़ कर�
 msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
 
+msgid "Click to issue or scrap"
+msgstr "निर्गम या स्क्रैप के लिए क्लिक करें"
+
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
 
@@ -886,6 +916,9 @@ msgstr "खपत"
 
 msgid "Consumed expired"
 msgstr "खपत की गई समाप्त"
+
+msgid "Containment"
+msgstr "नियंत्रण"
 
 msgid "Continue"
 msgstr "जारी रखें"
@@ -1045,6 +1078,9 @@ msgstr "त्यागें"
 
 msgid "Dismiss"
 msgstr "खारिज करें"
+
+msgid "Dismiss annotation"
+msgstr "एनोटेशन बंद करें"
 
 msgid "Dispatch not found"
 msgstr "रखरखाव कार्य नहीं मिला"
@@ -1397,15 +1433,11 @@ msgstr "ऑपरेशन पर वापस जाएँ, या सुधा
 msgid "Go to onboarding"
 msgstr "ऑनबोर्डिंग पर जाएं"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1}"
-msgstr "चरण {0} पर जाएँ: {1}"
+msgid "Go to step {number}: {name}"
+msgstr "चरण {number} पर जाएं: {name}"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1} (done)"
-msgstr "चरण {0} पर जाएँ: {1} (हो गया)"
+msgid "Go to step {number}: {name} (done)"
+msgstr "चरण {number} पर जाएं: {name} (हो गया)"
 
 msgid "goes to {feeds}"
 msgstr "{feeds} को जाता है"
@@ -1436,6 +1468,9 @@ msgstr "विवरण छिपाएं"
 
 msgid "Hide drawing"
 msgstr "ड्राइंग छिपाएं"
+
+msgid "Hide pins"
+msgstr "पिन छिपाएं"
 
 msgid "Hours"
 msgstr "घंटे"
@@ -1850,6 +1885,9 @@ msgstr "पूर्ण के रूप में चिह्नित कर�
 msgid "Mark as Done Anyways"
 msgstr "फिर भी पूर्ण के रूप में चिह्नित करें"
 
+msgid "Mark done"
+msgstr "हो गया चिह्नित करें"
+
 msgid "Mark Short"
 msgstr "कम चिह्नित करें"
 
@@ -1883,6 +1921,9 @@ msgstr "रिकॉर्ड की अधिकतम संख्या त�
 msgid "Message"
 msgstr "संदेश"
 
+msgid "Method"
+msgstr "विधि"
+
 msgid "Method version:"
 msgstr "विधि संस्करण:"
 
@@ -1897,6 +1938,9 @@ msgstr "मोड"
 
 msgid "Model"
 msgstr "मॉडल"
+
+msgid "Model unavailable"
+msgstr "मॉडल उपलब्ध नहीं"
 
 msgid "More"
 msgstr "अधिक"
@@ -1982,6 +2026,9 @@ msgstr "अगला"
 msgid "Next step"
 msgstr "अगला चरण"
 
+msgid "Next unit"
+msgstr "अगली इकाई"
+
 msgid "Next up at your station"
 msgstr "आपके स्टेशन पर अगला"
 
@@ -2029,6 +2076,9 @@ msgstr "आपके लिए कोई प्रमाणपत्र पा�
 
 msgid "No color"
 msgstr "कोई रंग नहीं"
+
+msgid "No completed steps yet"
+msgstr "अभी कोई चरण पूर्ण नहीं हुआ"
 
 msgid "No correction"
 msgstr "कोई सुधार नहीं"
@@ -2090,6 +2140,9 @@ msgstr "कोई मेल खाता समय नहीं"
 
 msgid "No materials"
 msgstr "कोई सामग्री नहीं"
+
+msgid "No materials assigned"
+msgstr "कोई सामग्री नहीं सौंपी गई"
 
 msgid "No materials on this batch."
 msgstr "इस बैच पर कोई सामग्री नहीं है।"
@@ -2193,6 +2246,9 @@ msgstr "इस स्थान पर कोई स्टेशन नहीं"
 msgid "No stations match"
 msgstr "कोई स्टेशन मेल नहीं खाता"
 
+msgid "No steps defined for this operation."
+msgstr "इस ऑपरेशन के लिए कोई चरण परिभाषित नहीं है।"
+
 msgid "No stock"
 msgstr "कोई स्टॉक नहीं"
 
@@ -2244,8 +2300,14 @@ msgstr "शेल्फ पर कुछ नहीं"
 msgid "Normal"
 msgstr "सामान्य"
 
+msgid "Not a material on this job."
+msgstr "यह इस जॉब की सामग्री नहीं है।"
+
 msgid "Not in this operation"
 msgstr "इस ऑपरेशन में नहीं"
+
+msgid "Not issued"
+msgstr "निर्गम नहीं हुआ"
 
 msgid "Not on the list: describe it below"
 msgstr "सूची में नहीं: नीचे वर्णन करें"
@@ -2255,6 +2317,9 @@ msgstr "निर्धारित नहीं"
 
 msgid "Not set"
 msgstr "सेट नहीं"
+
+msgid "Not started yet"
+msgstr "अभी शुरू नहीं हुआ"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "उपयोग योग्य स्टॉक नहीं। MRP और योजना इसे नहीं गिनते, और पिकिंग इसमें से नहीं लेती।"
@@ -2340,6 +2405,9 @@ msgstr "एक पिकिंग पूरे बैच को कवर कर
 msgid "Only {0} available"
 msgstr "केवल {0} उपलब्ध"
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "इसे केवल दर्ज करने वाला ऑपरेटर ही पूर्ववत कर सकता है"
+
 msgid "Oops. You shouldn't see this page. Eventually it will be a landing page."
 msgstr "अरे। आपको यह पृष्ठ नहीं देखना चाहिए। आखिरकार यह एक लैंडिंग पृष्ठ होगा।"
 
@@ -2373,6 +2441,9 @@ msgstr "आइटम की छवि खोलें"
 msgid "Open Jobs"
 msgstr "खुले जॉब"
 
+msgid "Open NCRs"
+msgstr "खुले NCR"
+
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
 msgstr "फ़ोटो खोलें: {0}"
@@ -2380,10 +2451,8 @@ msgstr "फ़ोटो खोलें: {0}"
 msgid "Open photo: {label}"
 msgstr "फ़ोटो खोलें: {label}"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-msgid "Open sub-assembly {0}: {1}"
-msgstr "सब-असेंबली {0} खोलें: {1}"
+msgid "Open sub-assembly {number}: {title}"
+msgstr "उप-असेंबली {number} खोलें: {title}"
 
 msgid "Open the operation to pick the unit"
 msgstr "इकाई चुनने के लिए ऑपरेशन खोलें"
@@ -2445,6 +2514,9 @@ msgstr "खत्म"
 msgid "Out of calibration"
 msgstr "अंशांकन से बाहर"
 
+msgid "Out of spec"
+msgstr "विनिर्देश से बाहर"
+
 msgid "Out of stock"
 msgstr "स्टॉक खत्म"
 
@@ -2468,6 +2540,9 @@ msgstr "आंशिक"
 
 msgid "Partial Disposition"
 msgstr "आंशिक निपटान"
+
+msgid "Partially issued"
+msgstr "आंशिक निर्गम हुआ"
 
 msgid "Parts"
 msgstr "पार्ट्स"
@@ -2503,10 +2578,6 @@ msgstr "पासकी अक्षम हैं"
 
 msgid "Pause"
 msgstr "रोकें"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} टाइमर रोकें"
 
 msgid "Pause {workType}"
 msgstr "{workType} रोकें"
@@ -2659,6 +2730,9 @@ msgstr "निवारक"
 
 msgid "Previous step"
 msgstr "पिछला चरण"
+
+msgid "Previous unit"
+msgstr "पिछली इकाई"
 
 msgid "Previous week"
 msgstr "पिछला सप्ताह"
@@ -2929,6 +3003,9 @@ msgstr "आवश्यक: {quantityToPick}{unitSuffix}"
 msgid "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
 msgstr "आवश्यक: {quantityToPick}{unitSuffix}, पिक किया गया: {quantityPicked}{unitSuffix}"
 
+msgid "Requires Scan"
+msgstr "स्कैन आवश्यक"
+
 msgid "Resolution"
 msgstr "समाधान"
 
@@ -2968,6 +3045,9 @@ msgstr "चल रहा है"
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId
 msgid "Running on <0>{0}</0>"
 msgstr "<0>{0}</0> पर चल रहा है"
+
+msgid "S/N"
+msgstr "S/N"
 
 msgid "Sales"
 msgstr "बिक्री"
@@ -3330,11 +3410,20 @@ msgstr "Short pick {itemName}"
 msgid "Short: {available} of {needed}"
 msgstr "कमी: {needed} में से {available}"
 
+msgid "Show all"
+msgstr "सभी दिखाएं"
+
+msgid "Show completed"
+msgstr "पूर्ण दिखाएं"
+
 msgid "Show description"
 msgstr "विवरण दिखाएं"
 
 msgid "Show drawing"
 msgstr "ड्राइंग दिखाएं"
+
+msgid "Show incomplete"
+msgstr "अपूर्ण दिखाएं"
 
 msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएं"
@@ -3345,6 +3434,9 @@ msgstr "संकेत दिखाएँ"
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
 msgstr "और दिखाएँ ({0} छिपे हुए)"
+
+msgid "Show pins"
+msgstr "पिन दिखाएं"
 
 msgid "Shuffle"
 msgstr "शफल करें"
@@ -3400,8 +3492,14 @@ msgstr "<0/> के बाद से"
 msgid "Size"
 msgstr "आकार"
 
+msgid "Skip"
+msgstr "छोड़ें"
+
 msgid "Slack"
 msgstr "Slack"
+
+msgid "Slide {number}"
+msgstr "स्लाइड {number}"
 
 msgid "Small"
 msgstr "छोटा"
@@ -3434,10 +3532,6 @@ msgstr "शुरू करें"
 #. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "{0} शुरू करें"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} टाइमर शुरू करें"
 
 msgid "Start {workType}"
 msgstr "{workType} शुरू करें"
@@ -3497,6 +3591,9 @@ msgstr "स्थितियाँ"
 msgid "Stay on this page"
 msgstr "इस पृष्ठ पर रहें"
 
+msgid "Step {number}"
+msgstr "चरण {number}"
+
 msgid "step {stepNumber}: {name}"
 msgstr "चरण {stepNumber}: {name}"
 
@@ -3527,17 +3624,13 @@ msgstr "शैली डिफ़ॉल्ट"
 msgid "Sub-Assembly"
 msgstr "सब-असेंबली"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {0}: subAssemblyNumber(openSubAssemblyId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-#. placeholder {1}: subAssemblyTitle(openSubAssemblyId)
-msgid "Sub-Assembly {0} · {1}"
-msgstr "सब-असेंबली {0} · {1}"
-
 #. placeholder {0}: subAssemblyNumber(playbackInfo.headerId)
 #. placeholder {1}: subAssemblyTitle( playbackInfo.headerId )
 msgid "Sub-Assembly {0} · {1} — shown on its own"
 msgstr "सब-असेंबली {0} · {1} — स्वयं पर दिखाया गया"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "उप-असेंबली {number} · {title}"
 
 msgid "Subassembly"
 msgstr "सब-असेंबली"
@@ -3933,6 +4026,15 @@ msgstr "अजारी सीरीज़/बैच सामग्री"
 msgid "Unit"
 msgstr "इकाई"
 
+msgid "Unit {number}"
+msgstr "इकाई {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "इकाई {position} / {count}"
+
+msgid "Units"
+msgstr "इकाइयाँ"
+
 msgid "Unknown"
 msgstr "अज्ञात"
 
@@ -3941,6 +4043,9 @@ msgstr "अज्ञात गेज"
 
 msgid "Unknown part"
 msgstr "अज्ञात पार्ट"
+
+msgid "Unknown tool"
+msgstr "अज्ञात टूल"
 
 msgid "Unlock"
 msgstr "अनलॉक"
@@ -4058,6 +4163,9 @@ msgstr "किट {kit} के माध्यम से (ऑप {op} पर ज
 
 msgid "View"
 msgstr "देखें"
+
+msgid "View image full screen"
+msgstr "छवि को पूर्ण स्क्रीन पर देखें"
 
 msgid "View maintenance dispatch"
 msgstr "रखरखाव कार्य देखें"

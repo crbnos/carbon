@@ -278,7 +278,107 @@ describe("reviewGroups", () => {
     ];
     const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
     expect(group!.order).toBe("20");
-    expect(group!.rows[0]).toMatchObject({ auto: true, name: "TL-PROBE" });
+    expect(group!.rows[0]).toMatchObject({
+      auto: true,
+      name: "TL-PROBE · Probe"
+    });
+  });
+});
+
+describe("reviewGroups: what a reader needs to see it at a glance", () => {
+  const doc = (text: string) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }]
+  });
+
+  it("diffs a step's instructions word by word", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "step",
+        lineageId: "s1",
+        op: "update",
+        fields: {
+          description: {
+            before: doc("Deburr the edge by hand"),
+            after: doc("Deburr the edge with the file")
+          }
+        }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.rows[0]!.fields[0]!.diff).toEqual([
+      { kind: "same", text: "Deburr the edge " },
+      { kind: "removed", text: "by hand" },
+      { kind: "added", text: "with the file" }
+    ]);
+  });
+
+  it("shows a short value as before and after, not as a diff", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "step",
+        lineageId: "s1",
+        op: "update",
+        fields: { name: { before: "Deburr", after: "Deburr edges" } }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.rows[0]!.fields[0]!.diff).toBeNull();
+  });
+
+  it("says where a reordered step went: its old and new number and the step now after it", () => {
+    const { model, labels } = setup();
+    moveRows(model, ["step:s2"], { after: null });
+    const diff: RevisionChange[] = [
+      {
+        entity: "step",
+        lineageId: "s2",
+        op: "move",
+        fields: { sortOrder: { before: 2, after: 0 } }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.rows[0]).toMatchObject({
+      reordered: true,
+      position: { from: 2, to: 1, above: "Deburr" }
+    });
+  });
+
+  it("names the moved step that carried a tool, and the step a link is on", () => {
+    const { model, labels } = setup();
+    moveRows(model, ["step:s1"], { to: "operation:o20" });
+    const diff: RevisionChange[] = [
+      {
+        entity: "step",
+        lineageId: "s1",
+        op: "move",
+        fields: { operationId: { before: "o10", after: "o20" } }
+      },
+      {
+        entity: "tool",
+        lineageId: "lin_auto",
+        op: "create",
+        auto: true,
+        fields: {
+          operationId: { before: null, after: "op20" },
+          toolId: { before: null, after: "tool-probe" }
+        }
+      },
+      {
+        entity: "toolStep",
+        lineageId: "lin_auto:s1",
+        op: "create",
+        auto: true
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.rows.map((r) => [r.key, r.causedBy, r.stepName])).toEqual([
+      ["step:s1", null, null],
+      ["toolStep:lin_auto:s1", "step:s1", "Deburr"],
+      ["tool:lin_auto", "step:s1", null]
+    ]);
   });
 });
 

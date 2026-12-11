@@ -359,6 +359,101 @@ describe("planMethodChange", () => {
     ]);
   });
 
+  describe("operation numbers", () => {
+    // Operators know an operation by its number: a reorder hands the
+    // operations that were there their own numbers in the new order, so two
+    // operations swap rather than one becoming Op 0 or Op 1.5.
+    const threeOperations = () => {
+      const doc = methodDoc();
+      doc.rows.operation.push({
+        id: "op30",
+        lineageId: "L-op30",
+        order: 3,
+        description: "Pack",
+        makeMethodId: "mm"
+      });
+      return doc;
+    };
+    const moveOperation = (
+      lineageId: string,
+      position: Extract<MethodChange, { op: "move" }>["position"]
+    ): MethodChange => ({
+      op: "move",
+      entity: "operation",
+      lineageId,
+      to: {},
+      position
+    });
+    const numbers = (result: ReturnType<typeof plan>) =>
+      Object.fromEntries(
+        result.rows.operation.updates.map((u) => [u.id, u.data.order])
+      );
+
+    it("two operations swap their numbers", () => {
+      const result = plan([moveOperation("L-op20", { after: null })]);
+      expect(result.refusals).toEqual([]);
+      expect(numbers(result)).toEqual({ op10: 2, op20: 1 });
+      expect(result.changes).toEqual([
+        {
+          entity: "operation",
+          lineageId: "L-op20",
+          op: "move",
+          fields: { order: { before: 2, after: 1 } }
+        },
+        {
+          entity: "operation",
+          lineageId: "L-op10",
+          op: "move",
+          auto: true,
+          fields: { order: { before: 1, after: 2 } }
+        }
+      ]);
+    });
+
+    it("an operation moved to the top takes the first number and the ones it passed shift down one", () => {
+      const result = plan(
+        [moveOperation("L-op30", { after: null })],
+        threeOperations()
+      );
+      expect(numbers(result)).toEqual({ op30: 1, op10: 2, op20: 3 });
+    });
+
+    it("an operation moved down one place swaps with the one below it", () => {
+      const result = plan(
+        [moveOperation("L-op10", { after: { lineageId: "L-op20" } })],
+        threeOperations()
+      );
+      expect(numbers(result)).toEqual({ op10: 2, op20: 1 });
+    });
+
+    it("an operation added beside a moved one takes a number between its new neighbours", () => {
+      const result = plan([
+        moveOperation("L-op20", { after: null }),
+        {
+          op: "create",
+          entity: "operation",
+          ref: "paint",
+          position: { after: { lineageId: "L-op20" } },
+          fields: { description: "Paint", processId: "PAINT" }
+        }
+      ]);
+      expect(numbers(result)).toEqual({ op10: 2, op20: 1 });
+      expect(result.rows.operation.inserts.map((r) => r.order)).toEqual([1.5]);
+      expect(
+        result.changes.find((c) => c.op === "create")?.fields?.order
+      ).toEqual({ before: null, after: 1.5 });
+    });
+
+    it("an operation moved away and back records no move", () => {
+      const result = plan([
+        moveOperation("L-op20", { after: null }),
+        moveOperation("L-op20", { after: { lineageId: "L-op10" } })
+      ]);
+      expect(result.rows.operation.updates).toEqual([]);
+      expect(result.changes).toEqual([]);
+    });
+  });
+
   it("records a reorder as one move of one row", () => {
     const result = plan([
       {
@@ -604,6 +699,58 @@ describe("planMethodChange", () => {
       { id: "p1", data: { methodOperationId: "op20" } }
     ]);
   });
+
+  it("unlinks a tool moved alone from the steps of the operation it left", () => {
+    const result = plan([
+      {
+        op: "move",
+        entity: "tool",
+        lineageId: "L-t1",
+        to: { operation: { lineageId: "L-op20" } }
+      }
+    ]);
+    expect(result.refusals).toEqual([]);
+    expect(result.toolSteps).toEqual({
+      inserts: [],
+      deletes: [{ toolId: "t1", stepId: "s1" }]
+    });
+    expect(result.rows.tool.updates).toEqual([
+      { id: "t1", data: { operationId: "op20" } }
+    ]);
+  });
+
+  // The editor moves a step and the tools it uses as one change: the tool is
+  // the same row, so it keeps its history instead of becoming a copy.
+  const stepWithItsTool: MethodChange[] = [
+    {
+      op: "move",
+      entity: "step",
+      lineageId: "L-s1",
+      to: { operation: { lineageId: "L-op20" } }
+    },
+    {
+      op: "move",
+      entity: "tool",
+      lineageId: "L-t1",
+      to: { operation: { lineageId: "L-op20" } }
+    }
+  ];
+  it.each([
+    ["the step's move first", stepWithItsTool],
+    ["the tool's move first", stepWithItsTool.toReversed()]
+  ])(
+    "a tool moved with its step keeps the step's link, with %s",
+    (_, changes) => {
+      const result = plan(changes);
+      expect(result.refusals).toEqual([]);
+      expect(result.toolSteps).toEqual({ inserts: [], deletes: [] });
+      expect(result.rows.tool).toEqual({
+        inserts: [],
+        updates: [{ id: "t1", data: { operationId: "op20" } }],
+        deletes: []
+      });
+    }
+  );
 
   it("refuses a part linked to a step on another operation", () => {
     const result = plan([

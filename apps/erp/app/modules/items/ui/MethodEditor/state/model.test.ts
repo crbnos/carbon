@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../../items.utils";
 import {
+  afterForDrop,
   buildModel,
   countChanges,
   createRow,
@@ -14,8 +15,10 @@ import {
   type MethodModel,
   moveRows,
   operationNumbers,
+  placeRow,
   redoCommand,
   rowChange,
+  rowsListedUnder,
   linkStep,
   setFields,
   toChangeset,
@@ -322,6 +325,61 @@ describe("toChangeset", () => {
   });
 });
 
+describe("afterForDrop", () => {
+  const steps = ["step:a", "step:b", "step:c"] as const;
+
+  it("places a row before or after another, first or last, among its siblings", () => {
+    expect(
+      afterForDrop(steps, "step:c", { side: "before", of: "step:a" })
+    ).toBe(null);
+    expect(afterForDrop(steps, "step:a", { side: "after", of: "step:b" })).toBe(
+      "step:b"
+    );
+    expect(afterForDrop(steps, "step:c", "first")).toBe(null);
+    expect(afterForDrop(steps, "step:a", "last")).toBe("step:c");
+  });
+
+  it("is false for a drop that leaves the row where it is", () => {
+    expect(afterForDrop(steps, "step:b", { side: "after", of: "step:a" })).toBe(
+      false
+    );
+    expect(
+      afterForDrop(steps, "step:b", { side: "before", of: "step:c" })
+    ).toBe(false);
+    expect(afterForDrop(steps, "step:a", "first")).toBe(false);
+    expect(afterForDrop(steps, "step:c", "last")).toBe(false);
+    expect(afterForDrop(steps, "step:b", { side: "after", of: "step:b" })).toBe(
+      false
+    );
+  });
+
+  it("places a row from another parent anywhere in the new list", () => {
+    expect(afterForDrop(steps, "step:x", "first")).toBe(null);
+    expect(afterForDrop(steps, "step:x", "last")).toBe("step:c");
+    expect(afterForDrop([], "step:x", "last")).toBe(null);
+    expect(
+      afterForDrop(steps, "step:x", { side: "before", of: "step:b" })
+    ).toBe("step:a");
+  });
+
+  it("a drop applied with moveRows is one command that undo takes back", () => {
+    const m = fresh();
+    const list = m.children.get(groupKey("operation:o10", "step"))!;
+    const after = afterForDrop(list, "step:s1", {
+      side: "after",
+      of: "step:s2"
+    });
+    expect(after).toBe("step:s2");
+    const command = run(moveRows(m, ["step:s1"], { after: after as never }));
+    expect(m.children.get(groupKey("operation:o10", "step"))).toEqual([
+      "step:s2",
+      "step:s1"
+    ]);
+    undoCommand(command);
+    expect(changes(m)).toEqual([]);
+  });
+});
+
 describe("loadModel", () => {
   it("a saved draft restores to the same changeset and counts", () => {
     const m = fresh();
@@ -527,8 +585,10 @@ describe("step links", () => {
 });
 
 describe("operationNumbers", () => {
-  // The worked numbers follow orderFor in items.utils.ts: between two
-  // neighbours their midpoint, after the last one more, before the first one less.
+  // The worked numbers follow the server's (renumberOperations in
+  // items.utils.ts): the operations that were saved keep their numbers in
+  // their new order; a new one takes its neighbours' midpoint, one more than
+  // the last or one less than the first.
   const numbers = (m: MethodModel) => Object.fromEntries(operationNumbers(m));
 
   it("numbers saved operations by their saved order", () => {
@@ -569,13 +629,255 @@ describe("operationNumbers", () => {
     });
   });
 
-  it("renumbers a moved operation from its new place, and back when undone", () => {
+  it("swaps the numbers of two operations that swap places, and back when undone", () => {
     const m = fresh();
     const command = run(
       moveRows(m, ["operation:o10"], { after: "operation:o20" })
     );
-    expect(numbers(m)).toEqual({ "operation:o20": 2, "operation:o10": 3 });
+    expect(numbers(m)).toEqual({ "operation:o20": 1, "operation:o10": 2 });
     undoCommand(command);
     expect(numbers(m)).toEqual({ "operation:o10": 1, "operation:o20": 2 });
+  });
+
+  it("numbers a new operation between a moved one and its new neighbour", () => {
+    const m = fresh();
+    run(moveRows(m, ["operation:o20"], { after: null }));
+    run(
+      createRow(
+        m,
+        {
+          entity: "operation",
+          parent: null,
+          after: "operation:o20",
+          fields: {}
+        },
+        "mid"
+      )
+    );
+    expect(numbers(m)).toEqual({
+      "operation:o20": 1,
+      "operation:mid": 1.5,
+      "operation:o10": 2
+    });
+  });
+});
+
+describe("moves that carry links", () => {
+  // s2 uses part m1 (2 of 4) and tool t1, both on o10.
+  const linkedDoc = (): MethodDocument => ({
+    ...doc(),
+    rows: {
+      ...doc().rows,
+      tool: [
+        {
+          id: "t1",
+          lineageId: "t1",
+          operationId: "op10",
+          toolId: "WRENCH",
+          quantity: 1
+        }
+      ]
+    },
+    toolSteps: [{ toolId: "t1", stepId: "s2" }]
+  });
+  const linked = () => {
+    n = 0;
+    return buildModel(linkedDoc());
+  };
+  const carry = { newLineageId: lineage };
+
+  it("a step moved to another operation takes the parts and tools only it uses, in one command", () => {
+    const m = linked();
+    const command = run(
+      moveRows(m, ["step:s2"], { to: "operation:o20" }, carry)
+    );
+    expect(m.parent.get("material:m1")).toBe("operation:o20");
+    // The tool itself moves, so it keeps its history.
+    expect(m.parent.get("tool:t1")).toBe("operation:o20");
+    expect(m.deleted.has("tool:t1")).toBe(false);
+    expect(m.links.get("step:s2")).toEqual(m.baseLinks.get("step:s2"));
+    expect(changes(m)).toEqual([
+      {
+        op: "move",
+        entity: "step",
+        lineageId: "s2",
+        to: { operation: { lineageId: "o20" } },
+        position: { after: null }
+      },
+      {
+        op: "move",
+        entity: "tool",
+        lineageId: "t1",
+        to: { operation: { lineageId: "o20" } }
+      },
+      {
+        op: "move",
+        entity: "material",
+        lineageId: "m1",
+        to: { operation: { lineageId: "o20" } },
+        position: { after: null }
+      }
+    ]);
+
+    undoCommand(command);
+    expect(changes(m)).toEqual([]);
+    expect(m.links.get("step:s2")).toEqual(m.baseLinks.get("step:s2"));
+  });
+
+  it("a tool moved with its step stays linked to it, whichever moves first", () => {
+    const m = linked();
+    run(moveRows(m, ["tool:t1", "step:s2"], { to: "operation:o20" }, carry));
+    expect(m.parent.get("tool:t1")).toBe("operation:o20");
+    expect(m.links.get("step:s2")).toEqual(m.baseLinks.get("step:s2"));
+    expect(m.deleted.has("tool:t1")).toBe(false);
+  });
+
+  it("a moved step links to the new operation's tool of the same item", () => {
+    const m = linked();
+    run(
+      createRow(
+        m,
+        {
+          entity: "tool",
+          parent: "operation:o20",
+          fields: { toolId: "WRENCH", quantity: 1 }
+        },
+        "w20"
+      )
+    );
+    run(moveRows(m, ["step:s2"], { to: "operation:o20" }, carry));
+    expect(m.deleted.has("tool:t1")).toBe(true);
+    expect(
+      m.links.get("step:s2")?.find((l) => l.entity === "toolStep")
+    ).toEqual({ entity: "toolStep", target: "tool:w20", quantity: null });
+  });
+
+  it("a part or tool shared with a step that stays stays, and the moved step's link goes", () => {
+    const m = linked();
+    run(
+      linkStep(m, "step:s1", {
+        entity: "materialStep",
+        target: "material:m1",
+        quantity: 2
+      })
+    );
+    run(
+      linkStep(m, "step:s1", {
+        entity: "toolStep",
+        target: "tool:t1",
+        quantity: null
+      })
+    );
+    run(moveRows(m, ["step:s2"], { to: "operation:o20" }, carry));
+    expect(m.parent.get("material:m1")).toBe("operation:o10");
+    expect(m.deleted.has("tool:t1")).toBe(false);
+    expect(m.links.get("step:s2")).toEqual([
+      { entity: "toolStep", target: "tool:new1", quantity: null }
+    ]);
+    expect(changes(m)).toContainEqual({
+      op: "delete",
+      entity: "materialStep",
+      lineageId: "m1:s2"
+    });
+  });
+
+  it("a step takes the same tool the new operation already has", () => {
+    const m = linked();
+    run(
+      createRow(
+        m,
+        {
+          entity: "tool",
+          parent: "operation:o20",
+          fields: { toolId: "WRENCH", quantity: 1 }
+        },
+        "w"
+      )
+    );
+    run(moveRows(m, ["step:s2"], { to: "operation:o20" }, carry));
+    expect(m.children.get(groupKey("operation:o20", "tool"))).toEqual([
+      "tool:w"
+    ]);
+    expect(m.links.get("step:s2")).toContainEqual({
+      entity: "toolStep",
+      target: "tool:w",
+      quantity: null
+    });
+  });
+
+  it("a draft of a carried move restores to the same changeset", () => {
+    const m = linked();
+    run(moveRows(m, ["step:s2"], { to: "operation:o20" }, carry));
+    const saved = toChangeset(m);
+    const restored = loadModel(linkedDoc(), saved, lineage);
+    expect(toChangeset(restored)).toEqual(saved);
+  });
+
+  it("a part dropped on a step of another operation moves there and links to it, its link quantity kept", () => {
+    const m = linked();
+    run(moveRows(m, ["step:s1"], { to: "operation:o20" }));
+    run(
+      placeRow(m, "material:m1", {
+        to: "operation:o20",
+        step: "step:s1",
+        from: "step:s2",
+        after: false
+      })
+    );
+    expect(m.parent.get("material:m1")).toBe("operation:o20");
+    expect(m.links.get("step:s2")).toEqual([
+      { entity: "toolStep", target: "tool:t1", quantity: null }
+    ]);
+    expect(m.links.get("step:s1")).toEqual([
+      { entity: "materialStep", target: "material:m1", quantity: 2 }
+    ]);
+  });
+
+  it("a part dropped on its operation links to none of its steps", () => {
+    const m = linked();
+    const command = run(
+      placeRow(m, "material:m1", {
+        to: "operation:o10",
+        step: null,
+        from: "step:s2",
+        after: false
+      })
+    );
+    expect(m.links.get("step:s2")).toEqual([
+      { entity: "toolStep", target: "tool:t1", quantity: null }
+    ]);
+    expect(
+      placeRow(m, "material:m1", {
+        to: "operation:o10",
+        step: null,
+        from: null,
+        after: false
+      })
+    ).toBeNull();
+    undoCommand(command);
+    expect(changes(m)).toEqual([]);
+  });
+
+  it("lists a part or tool under the first step that uses it, the rest under the operation", () => {
+    const m = linked();
+    run(
+      createRow(
+        m,
+        { entity: "material", parent: "operation:o10", fields: {} },
+        "loose"
+      )
+    );
+    expect(rowsListedUnder(m, "operation:o10", "step:s2", "material")).toEqual([
+      "material:m1"
+    ]);
+    expect(rowsListedUnder(m, "operation:o10", "step:s2", "tool")).toEqual([
+      "tool:t1"
+    ]);
+    expect(rowsListedUnder(m, "operation:o10", null, "material")).toEqual([
+      "material:loose"
+    ]);
+    expect(rowsListedUnder(m, "operation:o10", "step:s1", "material")).toEqual(
+      []
+    );
   });
 });

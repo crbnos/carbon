@@ -46,6 +46,7 @@ import {
 } from "./InspectorForm";
 import { ItemSearchButton, PART_TYPES, TOOL_TYPES } from "./ItemSearch";
 import { useSelection } from "./selection";
+import { useShopFloorView } from "./selection";
 import {
   useChildren,
   useMethodEditor,
@@ -53,6 +54,7 @@ import {
   useRow
 } from "./state/hooks";
 import type { RowKey } from "./state/model";
+import { useReportTyping } from "./state/typing";
 
 type Picked = { value: string; label: string | ReactNode } | null;
 const id = (picked: Picked) => picked?.value ?? null;
@@ -77,6 +79,7 @@ export function OperationFields({
 }) {
   const { t } = useLingui();
   const { row, set, reload } = useRowForm();
+  const typing = useReportTyping(row.key);
   const addLabel = useAddLabel();
   const itemId = useMethodEditor((s) => s.head.root.itemId);
   const tags = useLoaderQuery<{ data: { name: string }[] | null }>(
@@ -97,7 +100,11 @@ export function OperationFields({
           <Input
             name="description"
             label={t`Description`}
-            onBlur={(e) => set({ description: e.currentTarget.value })}
+            onChange={(e) => typing.type("description", e.currentTarget.value)}
+            onBlur={(e) => {
+              set({ description: e.currentTarget.value });
+              typing.done();
+            }}
           />
         </Field>
         <Field name="processId" label={t`Process`}>
@@ -280,7 +287,7 @@ export function OperationFields({
 
       <PreviewCard
         title={t`See it as an operator`}
-        description={t`Open the shop floor screen for this operation, with sample data.`}
+        description={t`Show the shop floor screen beside the editor, with sample data. It follows what you type.`}
         onPreview={() => onPreview(row.key)}
       />
     </>
@@ -372,6 +379,9 @@ export function PreviewCard({
   description: string;
   onPreview: () => void;
 }) {
+  // The preview is already beside the editor.
+  const [previewing] = useShopFloorView();
+  if (previewing) return null;
   return (
     <section className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
       <div className="min-w-0 flex-1">

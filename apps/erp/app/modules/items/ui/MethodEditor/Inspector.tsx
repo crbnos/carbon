@@ -78,16 +78,22 @@ export function Inspector({ isDisabled, onPreview }: InspectorProps) {
 
 function Panel({
   header,
+  actions,
   children
 }: {
   header: ReactNode;
+  /** Buttons for the shown row, set beside the collapse button at its size. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-card">
       <header className="sticky top-0 z-20 flex items-start gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">{header}</div>
-        <CollapsePaneButton pane="editor" />
+        <div className="flex shrink-0 items-center gap-1">
+          {actions}
+          <CollapsePaneButton pane="editor" />
+        </div>
       </header>
       <div className="flex flex-col gap-6 px-4 py-4">{children}</div>
     </div>
@@ -234,8 +240,9 @@ function RowPanel({
         : undefined;
   return (
     <Panel
-      header={
-        <Header row={row} parent={parent} isDisabled={isDisabled || gone} />
+      header={<Header row={row} parent={parent} />}
+      actions={
+        <RowMenu row={row} parent={parent} isDisabled={isDisabled || gone} />
       }
     >
       {gone ? (
@@ -271,15 +278,7 @@ function RowPanel({
   );
 }
 
-function Header({
-  row,
-  parent,
-  isDisabled
-}: {
-  row: RowView;
-  parent: RowKey | null;
-  isDisabled: boolean;
-}) {
+function Header({ row, parent }: { row: RowView; parent: RowKey | null }) {
   const { t } = useLingui();
   const labels = useLabels();
   const v = row.values;
@@ -318,9 +317,6 @@ function Header({
       <div className="flex min-w-0 items-center gap-2">
         <h2 className="min-w-0 truncate text-base font-medium">{name}</h2>
         <ChangeMark rowKey={row.key} />
-        <span className="ml-auto shrink-0">
-          <RowMenu row={row} parent={parent} isDisabled={isDisabled} />
-        </span>
       </div>
       {row.entity === "material" && item && (
         <span className="truncate text-xs text-muted-foreground">

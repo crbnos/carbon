@@ -5,38 +5,18 @@
 import { INSPECTION_DRAWING_HIDDEN_STORAGE_KEY } from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isUnsampleableEntityStatus } from "../../inspection";
 import type {
+  DrawingBalloonRow,
+  InspectionLot,
   InspectionMeasurement,
-  Inspection as InspectionRow,
+  InspectionModel,
   InspectionSample,
-  InspectionSamplingPlan
-} from "#/services/types";
-import { isUnsampleableEntityStatus } from "#/utils/inspectionOutcome";
-import type { MeasurementSaveResult } from "./InspectionMeasurementMatrix";
+  InspectionSamplingPlan,
+  MeasurementSaveResult
+} from "./types";
 
-/** A lot as both MES lot views receive it: the row and its item. */
-export type InspectionLot = InspectionRow & {
-  item?: {
-    readableId: string | null;
-    name: string | null;
-    type: string | null;
-    itemTrackingType: string | null;
-  } | null;
-};
-
-export type DrawingBalloonRow = {
-  id: string;
-  inspectionFeatureId: string;
-  pageNumber: number;
-  xCoordinate: number;
-  yCoordinate: number;
-  regionX: number;
-  regionY: number;
-  regionWidth: number;
-  regionHeight: number;
-};
-
-export function inspectionStatusVariant(status: InspectionRow["status"]) {
+export function inspectionStatusVariant(status: InspectionLot["status"]) {
   switch (status) {
     case "Passed":
       return "green" as const;
@@ -78,7 +58,7 @@ export function useInspectionLotState<
   // The units the lot may sample.
   lotEntities: TEntity[];
   pdfUrl: string | null;
-  model: { modelUploadId: string; modelPath: string | null } | null;
+  model: InspectionModel | null;
   // The lot is closed (or this operator may not work it): nothing is entered
   // and no verdict is offered.
   isLocked: boolean;
@@ -289,7 +269,7 @@ export function useInspectionLotState<
       }));
   }, [balloons, liveFeatures]);
 
-  const statusLabel: Record<InspectionRow["status"], string> = {
+  const statusLabel: Record<InspectionLot["status"], string> = {
     Pending: t`Pending`,
     "In Progress": t`In Progress`,
     Passed: t`Passed`,
@@ -298,14 +278,14 @@ export function useInspectionLotState<
     Cancelled: t`Cancelled`
   };
   const severityLabel: Record<
-    NonNullable<InspectionRow["severity"]>,
+    NonNullable<InspectionLot["severity"]>,
     string
   > = {
     Normal: t`Normal`,
     Tightened: t`Tightened`,
     Reduced: t`Reduced`
   };
-  const planTypeLabel: Record<InspectionRow["samplingPlanType"], string> = {
+  const planTypeLabel: Record<InspectionLot["samplingPlanType"], string> = {
     All: t`All`,
     First: t`First`,
     Percentage: t`Percentage`,

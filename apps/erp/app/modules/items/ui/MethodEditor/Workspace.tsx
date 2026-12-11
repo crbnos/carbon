@@ -22,17 +22,18 @@ import {
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
-import { LuMonitorPlay, LuRedo2, LuUndo2 } from "react-icons/lu";
+import { LuListTree, LuMonitorPlay, LuRedo2, LuUndo2 } from "react-icons/lu";
 import { useBeforeUnload } from "react-router";
 import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
 import { type AddRowTarget, AddRowPicker } from "./AddRowPicker";
 import { Inspector } from "./Inspector";
 import { INSPECTOR_ID, MethodTree, TreeSlice } from "./MethodTree";
 import { type MethodApproval, ReviewSheet } from "./ReviewSheet";
-import { useSelection } from "./selection";
-import { ShopFloorPreview } from "./ShopFloorPreview";
+import { useSelection, useShopFloorView } from "./selection";
+import { ShopFloorPane } from "./ShopFloorPreview";
 import {
   useChangeCounts,
+  useChildren,
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
@@ -41,6 +42,7 @@ import {
   type MethodEditorPanels,
   MethodEditorPanelsProvider
 } from "./state/panels";
+import { TypingProvider } from "./state/typing";
 import {
   CollapsePaneButton,
   PaneSlice,
@@ -82,7 +84,8 @@ export function Workspace({
   const { primary, select } = useSelection();
   const [adding, setAdding] = useState<AddRowTarget | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
+  const [previewing, setPreviewing] = useShopFloorView();
+  const operations = useChildren(null, "operation");
   const counts = useChangeCounts();
   const changes =
     counts.edited + counts.created + counts.moved + counts.deleted;
@@ -123,105 +126,125 @@ export function Workspace({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-card">
-      {/* One row: the title truncates, and below a wide pane the secondary actions drop their labels. */}
-      <header className="@container flex items-center gap-3 border-b border-border px-4 py-2.5">
-        <div className="flex min-w-0 flex-1 items-baseline gap-x-2">
-          <Heading size="h3" className="min-w-0 truncate whitespace-nowrap">
-            <Trans>{title} · How it is made</Trans>
-          </Heading>
-          <span className="shrink-0">{status}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {actions}
-          <Button
-            variant="secondary"
-            leftIcon={<LuMonitorPlay />}
-            aria-label={t`Shop floor preview`}
-            isDisabled={previewOperation === null}
-            onClick={() => setPreviewing(true)}
-          >
-            <span className="hidden @min-[72rem]:inline">
-              <Trans>Shop floor preview</Trans>
-            </span>
-          </Button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                isDisabled={isDisabled || changes === 0}
-                onClick={() => setReviewing(true)}
-              >
-                {changes === 0 ? (
-                  <Trans>No changes</Trans>
-                ) : (
-                  <Trans>Review and save</Trans>
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <Kbd>⌘</Kbd>
-              <Kbd>↵</Kbd>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </header>
+    <TypingProvider>
+      <div className="flex h-full min-h-0 flex-col bg-card">
+        {/* One row: the title truncates, and below a wide pane the secondary actions drop their labels. */}
+        <header className="@container flex items-center gap-3 border-b border-border px-4 py-2.5">
+          <div className="flex min-w-0 flex-1 items-baseline gap-x-2">
+            <Heading size="h3" className="min-w-0 truncate whitespace-nowrap">
+              <Trans>{title} · How it is made</Trans>
+            </Heading>
+            <span className="shrink-0">{status}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {actions}
+            <Button
+              variant={previewing ? "active" : "secondary"}
+              leftIcon={<LuMonitorPlay />}
+              aria-label={t`Shop floor preview`}
+              aria-pressed={previewing}
+              isDisabled={operations.length === 0}
+              onClick={() => setPreviewing(!previewing)}
+            >
+              <span className="hidden @min-[72rem]:inline">
+                <Trans>Shop floor preview</Trans>
+              </span>
+            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  isDisabled={isDisabled || changes === 0}
+                  onClick={() => setReviewing(true)}
+                >
+                  {changes === 0 ? (
+                    <Trans>No changes</Trans>
+                  ) : (
+                    <Trans>Review and save</Trans>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <Kbd>⌘</Kbd>
+                <Kbd>↵</Kbd>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        </header>
 
-      {isDisabled ? (
-        <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
-          {lockReason ?? t`This method is read only.`}
-        </div>
-      ) : (
-        changes > 0 && <ChangesBar counts={counts} total={changes} />
-      )}
+        {isDisabled ? (
+          <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+            {lockReason ?? t`This method is read only.`}
+          </div>
+        ) : (
+          changes > 0 && <ChangesBar counts={counts} total={changes} />
+        )}
 
-      <div className="min-h-0 flex-1">
-        <WorkspaceSplit
-          focusEditor={primary !== null}
-          list={
-            <MethodTree
-              isDisabled={isDisabled}
-              onAddOperation={() =>
-                setAdding({ entity: "operation", after: undefined })
-              }
-              onAddMaterial={() =>
-                setAdding({ entity: "material", parent: materialParent() })
-              }
-              toolbar={<CollapsePaneButton pane="list" />}
-            />
-          }
-          listSlice={
-            <PaneSlice pane="list">
-              <TreeSlice />
-            </PaneSlice>
-          }
-          editor={
-            <MethodEditorPanelsProvider value={panels}>
-              <Inspector
-                isDisabled={isDisabled}
-                onPreview={() => setPreviewing(true)}
-              />
-            </MethodEditorPanelsProvider>
-          }
-          editorSlice={<PaneSlice pane="editor">{null}</PaneSlice>}
+        <div className="min-h-0 flex-1">
+          <WorkspaceSplit
+            focusEditor={primary !== null}
+            list={
+              previewing ? (
+                <ShopFloorPane
+                  operation={previewOperation}
+                  onOperation={(operation) => select([operation])}
+                  toolbar={
+                    <>
+                      <CollapsePaneButton pane="list" />
+                      <Button
+                        variant="ghost"
+                        leftIcon={<LuListTree />}
+                        onClick={() => setPreviewing(false)}
+                      >
+                        <Trans>Operations</Trans>
+                      </Button>
+                    </>
+                  }
+                />
+              ) : (
+                <MethodTree
+                  isDisabled={isDisabled}
+                  onAddOperation={() =>
+                    setAdding({ entity: "operation", after: undefined })
+                  }
+                  onAddMaterial={() =>
+                    setAdding({ entity: "material", parent: materialParent() })
+                  }
+                  toolbar={<CollapsePaneButton pane="list" />}
+                />
+              )
+            }
+            listSlice={
+              <PaneSlice pane="list">
+                <TreeSlice />
+              </PaneSlice>
+            }
+            editor={
+              <MethodEditorPanelsProvider value={panels}>
+                <Inspector
+                  isDisabled={isDisabled}
+                  onPreview={(operation) => {
+                    if (primary === null) select([operation]);
+                    setPreviewing(true);
+                  }}
+                />
+              </MethodEditorPanelsProvider>
+            }
+            editorSlice={<PaneSlice pane="editor">{null}</PaneSlice>}
+          />
+        </div>
+
+        <AddRowPicker
+          target={adding}
+          onClose={() => setAdding(null)}
+          onAdded={added}
+        />
+        <ReviewSheet
+          open={reviewing}
+          onOpenChange={setReviewing}
+          approval={approval}
         />
       </div>
-
-      <AddRowPicker
-        target={adding}
-        onClose={() => setAdding(null)}
-        onAdded={added}
-      />
-      <ReviewSheet
-        open={reviewing}
-        onOpenChange={setReviewing}
-        approval={approval}
-      />
-      <ShopFloorPreview
-        open={previewing && previewOperation !== null}
-        onOpenChange={setPreviewing}
-        operation={previewOperation}
-      />
-    </div>
+    </TypingProvider>
   );
 }
 

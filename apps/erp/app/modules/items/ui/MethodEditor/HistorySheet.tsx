@@ -4,9 +4,7 @@
 
 import { useLoaderQuery } from "@carbon/query";
 import {
-  Badge,
   Button,
-  cn,
   Drawer,
   DrawerBody,
   DrawerContent,
@@ -28,13 +26,8 @@ import type {
   MethodRevisionSource,
   RevisionChange
 } from "../../items.utils";
-import {
-  type ReviewGroup,
-  type ReviewRow,
-  reviewContext,
-  reviewGroups
-} from "./review-diff";
-import { useValueText } from "./ReviewSheet";
+import { ChangeStoryView } from "./ChangeStory";
+import { reviewContext, reviewGroups } from "./review-diff";
 import { useMethodEditor } from "./state/hooks";
 
 type CommitsPage = { commits: MethodCommitEntry[]; nextBefore: number | null };
@@ -315,160 +308,9 @@ function CommitChanges({ revision }: { revision: number }) {
           <Trans>This commit changed nothing shown here</Trans>
         </p>
       )}
-      {groups.map((group) => (
-        <Group key={group.operation ?? "method"} group={group} />
-      ))}
+      {groups.length > 0 && (
+        <ChangeStoryView groups={groups} rootType={root.type} mode="history" />
+      )}
     </div>
   );
-}
-
-function Group({ group }: { group: ReviewGroup }) {
-  const { order, name } = group;
-  return (
-    <section className="flex flex-col gap-1">
-      <h4 className="text-xs font-medium text-muted-foreground">
-        {order !== null ? (
-          name ? (
-            <Trans>
-              Op {order} · {name}
-            </Trans>
-          ) : (
-            <Trans>Op {order}</Trans>
-          )
-        ) : group.operation ? (
-          <Trans>An operation no longer on the method</Trans>
-        ) : (
-          <Trans>Whole method</Trans>
-        )}
-      </h4>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-        {group.rows.map((row) => (
-          <Change key={row.key} row={row} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Text for a review value: names, numbers with units, Yes or No. */
-function Change({ row }: { row: ReviewRow }) {
-  const { i18n } = useLingui();
-  const valueText = useValueText();
-  const from = row.move ? valueText(row.move.from) : "";
-  const to = row.move ? valueText(row.move.to) : "";
-  return (
-    <li
-      className={cn("px-3 py-2 text-sm", row.auto && "text-muted-foreground")}
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="min-w-0 truncate font-medium">
-          <ChangeTitle row={row} />
-        </span>
-        <ChangeBadge row={row} />
-        {row.move && (
-          <Badge variant="blue">
-            <Trans>
-              Moved from {from} to {to}
-            </Trans>
-          </Badge>
-        )}
-        {row.reordered && !row.move && (
-          <Badge variant="blue">
-            <Trans>New position</Trans>
-          </Badge>
-        )}
-        {row.auto && (
-          <span className="text-xs text-muted-foreground">
-            <Trans>Followed another change</Trans>
-          </span>
-        )}
-      </div>
-      {row.fields.length > 0 && (
-        <dl className="mt-1 grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-0.5">
-          {row.fields.map((field) => {
-            const before = valueText(field.before);
-            const after = valueText(field.after);
-            return (
-              <div key={field.field} className="contents">
-                <dt className="text-muted-foreground">{i18n._(field.label)}</dt>
-                <dd className="min-w-0 truncate">
-                  {row.op === "create" ? (
-                    after
-                  ) : (
-                    <>
-                      <span className="text-muted-foreground line-through">
-                        {before}
-                      </span>{" "}
-                      → {after}
-                    </>
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-    </li>
-  );
-}
-
-function ChangeBadge({ row }: { row: ReviewRow }) {
-  const isLink =
-    row.entity === "toolStep" ||
-    row.entity === "materialStep" ||
-    row.entity === "materialUse";
-  if (row.op === "create")
-    return (
-      <Badge variant="green">
-        {isLink ? <Trans>Linked</Trans> : <Trans>Added</Trans>}
-      </Badge>
-    );
-  if (row.op === "delete")
-    return (
-      <Badge variant="red">
-        {isLink ? <Trans>Unlinked</Trans> : <Trans>Removed</Trans>}
-      </Badge>
-    );
-  return null;
-}
-
-function ChangeTitle({ row }: { row: ReviewRow }) {
-  const name = row.name ?? "—";
-  const step = row.step ?? "—";
-  switch (row.entity) {
-    case "operation":
-      return <Trans>Operation · {name}</Trans>;
-    case "step":
-      return (
-        <Trans>
-          Step {step} · {name}
-        </Trans>
-      );
-    case "tool":
-      return <Trans>Tool · {name}</Trans>;
-    case "material":
-      return <Trans>Part · {name}</Trans>;
-    case "parameter":
-      return <Trans>Parameter · {name}</Trans>;
-    case "slide":
-      return <Trans>Slide · {name}</Trans>;
-    case "toolStep":
-      return (
-        <Trans>
-          Tool {name} on step {step}
-        </Trans>
-      );
-    case "materialStep":
-      return (
-        <Trans>
-          Part {name} on step {step}
-        </Trans>
-      );
-    case "materialUse":
-      return (
-        <Trans>
-          Point of use: {name} at step {step}
-        </Trans>
-      );
-  }
 }

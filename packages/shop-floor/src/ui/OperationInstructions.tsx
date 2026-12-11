@@ -25,7 +25,6 @@ export function OperationInstructions<TStep extends InstructionStep>({
   steps,
   parameters,
   controls,
-  respondTo,
   workInstruction,
   ...config
 }: OperationInstructionsProps<TStep>) {
@@ -36,9 +35,11 @@ export function OperationInstructions<TStep extends InstructionStep>({
           steps={steps}
           parameters={parameters}
           controls={controls}
-          respondTo={respondTo}
         />
-        <WorkInstruction content={workInstruction} />
+        <WorkInstruction
+          content={workInstruction}
+          renderMention={config.renderMention}
+        />
       </div>
     </InstructionsProvider>
   );

@@ -6,36 +6,26 @@ import { round } from "@carbon/database/precision";
 import type { InspectionParameter, JSONContent } from "@carbon/react";
 import {
   Badge,
-  ClientOnly,
   cn,
   IconButton,
-  SidebarTrigger,
-  Spinner,
   useMode,
   usePaneResize,
   useViewport
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuChevronDown, LuChevronUp, LuEye, LuEyeOff } from "react-icons/lu";
-import { useUser } from "#/hooks";
+import { useInspectionScreen } from "./context";
+import InspectionMeasurementMatrix from "./InspectionMeasurementMatrix";
 import type {
   InspectionGauge,
+  InspectionLot,
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan
-} from "#/services/types";
-import InspectionMeasurementMatrix from "./InspectionMeasurementMatrix";
-import type {
-  InspectionLot,
-  InspectionLotState
-} from "./useInspectionLotState";
-
-const InspectionDrawingPane = lazy(() => import("./InspectionDrawingPane"));
-const ModelUploadPreview = lazy(
-  () => import("@carbon/viewer/model-upload-preview")
-);
+} from "./types";
+import type { InspectionLotState } from "./useInspectionLotState";
 
 /**
  * The desktop header of a lot view: the sidebar trigger, the company logo and
@@ -60,19 +50,18 @@ export function InspectionLotHeader({
 }) {
   const { t } = useLingui();
   const { isPhone } = useViewport();
-  const user = useUser();
+  const { company, headerStart } = useInspectionScreen();
   const mode = useMode();
   if (isPhone) return null;
 
-  const companyLogo =
-    mode === "dark" ? user.company.logoDarkIcon : user.company.logoLightIcon;
-  const companyName = user.company.name;
+  const companyLogo = mode === "dark" ? company.logoDark : company.logoLight;
+  const companyName = company.name;
 
   return (
-    <header className="flex h-[52px] shrink-0 items-center bg-card border-b border-border max-md:hidden">
-      <SidebarTrigger className="h-full w-auto shrink-0 rounded-none border-r border-border px-2 hover:bg-accent md:px-4" />
+    <header className="flex h-[52px] shrink-0 items-center bg-card border-b border-border op-max-md:hidden">
+      {headerStart}
       {companyLogo ? (
-        <div className="hidden h-full shrink-0 items-center border-r border-border px-4 sm:flex">
+        <div className="hidden h-full shrink-0 items-center border-r border-border px-4 op-sm:flex">
           <img
             src={companyLogo}
             alt={t`${companyName} logo`}
@@ -81,22 +70,25 @@ export function InspectionLotHeader({
         </div>
       ) : null}
 
-      <div className="flex h-full min-w-0 items-center gap-2 border-r border-border px-3 md:px-5">
+      <div className="flex h-full min-w-0 items-center gap-2 border-r border-border px-3 op-md:px-5">
         {/* The lot number and status never give way to the actions. */}
         <h1 className="shrink-0 text-sm font-semibold">
           {inspection.inspectionId}
         </h1>
-        <Badge variant={lot.statusVariant} className="shrink-0 max-lg:hidden">
+        <Badge
+          variant={lot.statusVariant}
+          className="shrink-0 op-max-lg:hidden"
+        >
           {lot.statusLabel}
         </Badge>
-        <span className="hidden text-muted-foreground xl:inline">·</span>
-        <span className="hidden truncate text-sm text-foreground/90 xl:inline">
+        <span className="hidden text-muted-foreground op-xl:inline">·</span>
+        <span className="hidden truncate text-sm text-foreground/90 op-xl:inline">
           {itemLabel}
         </span>
         {detail ? (
           <>
-            <span className="hidden text-muted-foreground xl:inline">·</span>
-            <span className="hidden truncate text-sm text-foreground/90 xl:inline">
+            <span className="hidden text-muted-foreground op-xl:inline">·</span>
+            <span className="hidden truncate text-sm text-foreground/90 op-xl:inline">
               {detail}
             </span>
           </>
@@ -130,8 +122,8 @@ export function InspectionLotMetaBar({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex h-9 shrink-0 items-center gap-3 overflow-x-auto bg-card border-b border-border px-5 scrollbar-hide max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-1.5">
-      <Badge variant={lot.statusVariant} className="shrink-0 lg:hidden">
+    <div className="flex h-9 shrink-0 items-center gap-3 overflow-x-auto bg-card border-b border-border px-5 scrollbar-hide op-max-md:h-auto op-max-md:flex-wrap op-max-md:gap-x-3 op-max-md:gap-y-1 op-max-md:px-4 op-max-md:py-1.5">
+      <Badge variant={lot.statusVariant} className="shrink-0 op-lg:hidden">
         {lot.statusLabel}
       </Badge>
       {badges}
@@ -148,12 +140,32 @@ export function InspectionLotMetaBar({
         <Trans>Lot</Trans> {inspection.lotSize}
       </span>
       {documentName ? (
-        <span className="truncate text-xs text-muted-foreground max-md:max-w-full">
+        <span className="truncate text-xs text-muted-foreground op-max-md:max-w-full">
           {documentName}
         </span>
       ) : null}
       {children}
     </div>
+  );
+}
+
+/**
+ * The operation's counts at the end of the meta bar, pushed right on a wide
+ * screen and first on a phone.
+ */
+export function InspectionLotProduction({
+  quantities
+}: {
+  quantities: { production: number; scrap: number; rework: number };
+}) {
+  return (
+    <>
+      <div className="flex-1 op-max-md:hidden" />
+      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums op-max-md:order-first">
+        <Trans>Completed</Trans> {quantities.production} · <Trans>Scrap</Trans>{" "}
+        {quantities.scrap} · <Trans>Rework</Trans> {quantities.rework}
+      </span>
+    </>
   );
 }
 
@@ -194,8 +206,7 @@ export function InspectionLotBody({
   recentGaugeIds,
   parameters,
   workInstruction,
-  pdfUrl,
-  model
+  drawing
 }: {
   inspection: InspectionLot;
   lot: InspectionLotState;
@@ -208,11 +219,13 @@ export function InspectionLotBody({
   recentGaugeIds: string[];
   parameters: InspectionParameter[];
   workInstruction: JSONContent | null;
-  pdfUrl: string | null;
-  model: { modelUploadId: string; modelPath: string | null } | null;
+  /**
+   * The drawing over the matrix while `lot.showDrawing`: the host's PDF with
+   * the lot's balloons, or a PMI plan's model, linked to `lot.activeFeatureId`.
+   */
+  drawing?: ReactNode;
 }) {
   const { t } = useLingui();
-  const user = useUser();
   const { showDrawing, hasDrawing, gridBusy, toggleDrawing } = lot;
 
   const [gridExpanded, setGridExpanded] = useState(true);
@@ -276,15 +289,9 @@ export function InspectionLotBody({
     />
   );
 
-  const spinner = (
-    <div className="flex h-full items-center justify-center">
-      <Spinner />
-    </div>
-  );
-
   return (
     // Phones: the meta bar scrolls away with the body.
-    <div className="contents max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col max-md:overflow-y-auto">
+    <div className="contents op-max-md:flex op-max-md:min-h-0 op-max-md:flex-1 op-max-md:flex-col op-max-md:overflow-y-auto">
       {metaBar}
 
       {showDrawing ? (
@@ -305,30 +312,7 @@ export function InspectionLotBody({
                 minWidth: "100%"
               }}
             >
-              <ClientOnly fallback={spinner}>
-                {() => (
-                  <Suspense fallback={spinner}>
-                    {model ? (
-                      <ModelUploadPreview
-                        modelUploadId={model.modelUploadId}
-                        modelPath={model.modelPath}
-                        companyId={user.company.id}
-                        pmiLinks={lot.pmiLinks}
-                        selectedLinkId={lot.activeFeatureId}
-                        onLinkSelect={lot.setActiveFeatureId}
-                        className="h-full rounded-none"
-                      />
-                    ) : (
-                      <InspectionDrawingPane
-                        pdfUrl={pdfUrl!}
-                        balloons={lot.drawingBalloons}
-                        activeFeatureId={lot.activeFeatureId}
-                        onBalloonClick={lot.setActiveFeatureId}
-                      />
-                    )}
-                  </Suspense>
-                )}
-              </ClientOnly>
+              {drawing}
             </div>
 
             {gridExpanded ? (
@@ -395,8 +379,8 @@ export function InspectionLotBody({
         </div>
       ) : (
         // No drawing: the matrix runs edge to edge, no inset card.
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden max-md:flex-none max-md:overflow-visible">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card max-md:flex-initial">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden op-max-md:flex-none op-max-md:overflow-visible">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card op-max-md:flex-initial">
             {matrix(
               hasDrawing ? (
                 <IconButton

@@ -41,6 +41,7 @@ import {
 } from "@carbon/react";
 import { hasStepDescription, measurementInRange } from "@carbon/shop-floor";
 import { useMeasurementLimits } from "@carbon/shop-floor/ui";
+import { PassFailButtons } from "@carbon/shop-floor/ui";
 import {
   isCurrentStepFile,
   parsePhotoCaptures
@@ -55,7 +56,6 @@ import { flushSync } from "react-dom";
 import { LuCamera, LuCircleCheck, LuFile, LuPaperclip } from "react-icons/lu";
 import { useFetchers, useSubmit } from "react-router";
 import { DateTime } from "#/components";
-import { PassFailButtons } from "#/components/Inspection/PassFail";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useUser } from "#/hooks";
 import {

@@ -26,21 +26,7 @@ export type InstructionStepsProps<
   parameters: InstructionParameter[];
   /** Beside the progress: the host's record set or unit controls. */
   controls?: ReactNode;
-  /**
-   * What the `lg` pivot of the side column measures. `viewport` (the MES);
-   * `container`: the nearest `OPERATOR_SCREEN_CONTAINER`, for a screen drawn
-   * inside a device frame narrower or wider than the viewport.
-   */
-  respondTo?: "viewport" | "container";
 };
-
-/** The class a host puts on its operator screen's root for `respondTo="container"`. */
-export const OPERATOR_SCREEN_CONTAINER = "@container/operator-screen";
-
-const SHOWN_FROM_LG = {
-  viewport: "hidden lg:block",
-  container: "hidden @min-[64rem]/operator-screen:block"
-} as const;
 
 const bySortOrder = (a: InstructionStep, b: InstructionStep) =>
   (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
@@ -49,13 +35,13 @@ const byKey = (a: InstructionParameter, b: InstructionParameter) =>
 
 /**
  * The Instructions tab's side column: Steps (progress, then the step rows)
- * and Parameters. From `lg` only; nothing when the operation has neither.
+ * and Parameters. From `lg` only (`op-lg`: the viewport's, or a device
+ * frame's); nothing when the operation has neither.
  */
 export function InstructionSteps<TStep extends InstructionStep>({
   steps,
   parameters,
-  controls,
-  respondTo = "viewport"
+  controls
 }: InstructionStepsProps<TStep>) {
   if (steps.length === 0 && parameters.length === 0) return null;
   const sortedSteps = steps.toSorted(bySortOrder);
@@ -64,8 +50,7 @@ export function InstructionSteps<TStep extends InstructionStep>({
   return (
     <ScrollArea
       className={cn(
-        SHOWN_FROM_LG[respondTo],
-        "w-1/3 border-r shrink-0 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
+        "hidden op-lg:block w-1/3 border-r shrink-0 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
       )}
     >
       <Tabs

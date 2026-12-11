@@ -23,6 +23,7 @@ import {
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
+import { useReportTyping } from "./state/typing";
 
 export const options = (values: readonly string[]) =>
   values.map((value) => ({ value, label: value }));
@@ -236,9 +237,57 @@ function useMentions(): { char: string; items: MentionSuggestion[] }[] {
 }
 
 /**
- * A rich-text field. What is typed stays in the editor and joins the changes
- * when focus leaves it, not on every keystroke.
+ * The method's rich-text editor: the pinned toolbar, pasted or dropped images,
+ * and `@` for the method's tools and parts. What is typed stays in the editor
+ * and goes to `onCommit` when focus leaves it, not on every keystroke.
  */
+export function MethodRichTextEditor({
+  label,
+  placeholder,
+  initialValue,
+  onType,
+  onCommit,
+  className
+}: {
+  label: string;
+  placeholder?: string;
+  initialValue: JSONContent;
+  /** Each keystroke's content, for a view that follows the typing. */
+  onType?: (content: JSONContent) => void;
+  onCommit: (content: JSONContent) => void;
+  className?: string;
+}) {
+  const onUpload = useImageUpload("parts");
+  const mentions = useMentions();
+  const typed = useRef<JSONContent | null>(null);
+  return (
+    <div
+      className="overflow-hidden rounded-lg border border-border"
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null))
+          return;
+        if (typed.current) onCommit(typed.current);
+        typed.current = null;
+      }}
+    >
+      <Editor
+        label={label}
+        toolbar="only"
+        placeholder={placeholder}
+        initialValue={initialValue}
+        onUpload={onUpload}
+        mentions={mentions}
+        onChange={(content) => {
+          typed.current = content;
+          onType?.(content);
+        }}
+        className={cn("min-h-32 px-3 py-2", className)}
+      />
+    </div>
+  );
+}
+
+/** A rich-text field of the selected row, in the method's editor. */
 export function RichTextField({
   name,
   label,
@@ -249,9 +298,7 @@ export function RichTextField({
   placeholder?: string;
 }) {
   const { row, set, isDisabled } = useRowForm();
-  const onUpload = useImageUpload("parts");
-  const mentions = useMentions();
-  const typed = useRef<JSONContent | null>(null);
+  const typing = useReportTyping(row.key);
   const value = row.values[name];
   // Rows written before rich text hold plain text, or nothing.
   const initial: JSONContent =
@@ -269,29 +316,16 @@ export function RichTextField({
           className="prose prose-sm dark:prose-invert"
         />
       ) : (
-        <div
-          className="overflow-hidden rounded-lg border border-border"
-          onBlur={(event) => {
-            if (
-              event.currentTarget.contains(event.relatedTarget as Node | null)
-            )
-              return;
-            if (typed.current) set({ [name]: typed.current });
+        <MethodRichTextEditor
+          label={label}
+          placeholder={placeholder}
+          initialValue={initial}
+          onType={(content) => typing.type(name, content)}
+          onCommit={(content) => {
+            set({ [name]: content });
+            typing.done();
           }}
-        >
-          <Editor
-            label={label}
-            toolbar
-            placeholder={placeholder}
-            initialValue={initial}
-            onUpload={onUpload}
-            mentions={mentions}
-            onChange={(content) => {
-              typed.current = content;
-            }}
-            className="min-h-32 px-3 py-2"
-          />
-        </div>
+        />
       )}
     </Field>
   );

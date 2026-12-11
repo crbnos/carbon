@@ -185,6 +185,8 @@ export const path = {
         ),
       inspectionDocuments: (itemId: string) =>
         generatePath(`${api}/quality/inspection-documents/${itemId}`),
+      inspectionPlan: (inspectionDocumentId: string) =>
+        generatePath(`${api}/quality/inspection-plan/${inspectionDocumentId}`),
       inspectionTrackedEntities: (itemId: string) =>
         generatePath(`${api}/quality/inspection-tracked-entities/${itemId}`),
       integrationConnect: (piece: string) =>

@@ -50,6 +50,7 @@ import {
   useStepLinks
 } from "./state/hooks";
 import { groupKey, type RowKey, rowValues } from "./state/model";
+import { useReportTyping } from "./state/typing";
 
 export function StepFields({
   operation,
@@ -60,6 +61,7 @@ export function StepFields({
 }) {
   const { t } = useLingui();
   const { row, set } = useRowForm();
+  const typing = useReportTyping(row.key);
   const type = row.values.type;
   return (
     <>
@@ -68,7 +70,11 @@ export function StepFields({
           <Input
             name="name"
             label={t`Name`}
-            onBlur={(e) => set({ name: e.currentTarget.value })}
+            onChange={(e) => typing.type("name", e.currentTarget.value)}
+            onBlur={(e) => {
+              set({ name: e.currentTarget.value });
+              typing.done();
+            }}
           />
         </Field>
         <Field name="type" label={t`Type`}>
@@ -160,7 +166,7 @@ export function StepFields({
       {operation && (
         <PreviewCard
           title={t`See this step on the shop floor`}
-          description={t`Open the operator screen for this step's operation, with sample data.`}
+          description={t`Show the shop floor screen for this step's operation beside the editor, with sample data.`}
           onPreview={() => onPreview(operation)}
         />
       )}

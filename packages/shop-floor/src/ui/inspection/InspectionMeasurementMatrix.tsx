@@ -9,7 +9,6 @@ import {
   toleranceLimits,
   valuateMeasurement
 } from "@carbon/database/inspection-verdict";
-import { getLogger } from "@carbon/logger";
 import type {
   InspectionParameter,
   InspectionPlanTab,
@@ -60,33 +59,16 @@ import {
   LuTableProperties,
   LuX
 } from "react-icons/lu";
+import { useInspectionScreen } from "./context";
+import InspectionGaugePicker from "./InspectionGaugePicker";
+import { FAIL_TONE, PASS_TONE } from "./PassFail";
 import type {
   InspectionGauge,
   InspectionMeasurement,
   InspectionSample,
-  InspectionSamplingPlan
-} from "#/services/types";
-import { path } from "#/utils/path";
-import InspectionGaugePicker from "./InspectionGaugePicker";
-import { FAIL_TONE, PASS_TONE } from "./PassFail";
-
-const logger = getLogger("mes", "inspection");
-
-/**
- * A cell save's response payload (the measurement action returns it so the
- * matrix can update without a revalidation roundtrip). Same contract as the
- * ERP quality module's InspectionMeasurementGrid.
- */
-export type MeasurementSaveResult = {
-  sampleId: string;
-  measurementId: string;
-  measurementStatus: "Pending" | "Passed" | "Failed";
-  sampleStatus: "Pending" | "Passed" | "Failed";
-  inspectionFeatureId: string;
-  columnIndex: number;
-  value: number | null;
-  passed: boolean | null;
-};
+  InspectionSamplingPlan,
+  MeasurementSaveResult
+} from "./types";
 
 type Verdict = "Pending" | "Passed" | "Failed";
 
@@ -200,6 +182,7 @@ const InspectionMeasurementMatrix = ({
 }: InspectionMeasurementMatrixProps) => {
   const [tab, setTab] = useState<InspectionPlanTab>("characteristics");
   const { t } = useLingui();
+  const { send } = useInspectionScreen();
 
   // The matrix ignores plan rows whose live feature was deleted from the document.
   const liveFeatures = useMemo(
@@ -478,17 +461,8 @@ const InspectionMeasurementMatrix = ({
       if (payload.value !== undefined) formData.set("value", payload.value);
       if (payload.passed !== undefined) formData.set("passed", payload.passed);
 
-      const response = await fetch(
-        path.to.inspectionMeasurement(inspectionId),
-        { method: "post", body: formData }
-      ).catch((error) => {
-        logger.warning("Failed to send the measurement", {
-          inspectionId,
-          error
-        });
-        return null;
-      });
-      const body = (await response?.json().catch(() => null)) as {
+      const response = await send("measurement", inspectionId, formData);
+      const body = (response?.body ?? null) as {
         data?: {
           sampleId: string;
           measurementId: string;
@@ -517,7 +491,7 @@ const InspectionMeasurementMatrix = ({
         passed: payload.passed !== undefined ? payload.passed === "true" : null
       };
     },
-    [inspectionId, sampleIdRef, t]
+    [inspectionId, sampleIdRef, send, t]
   );
 
   // No-document cell: set the sample's Pass/Fail status directly. Serial
@@ -541,14 +515,8 @@ const InspectionMeasurementMatrix = ({
         : undefined;
       if (trackedEntityId) formData.set("trackedEntityId", trackedEntityId);
 
-      const response = await fetch(path.to.inspectionSample(inspectionId), {
-        method: "post",
-        body: formData
-      }).catch((error) => {
-        logger.warning("Failed to send the sample", { inspectionId, error });
-        return null;
-      });
-      const body = (await response?.json().catch(() => null)) as {
+      const response = await send("sample", inspectionId, formData);
+      const body = (response?.body ?? null) as {
         sampleId?: string;
         error?: { message: string } | null;
       } | null;
@@ -569,7 +537,7 @@ const InspectionMeasurementMatrix = ({
         passed: status === "Passed"
       };
     },
-    [inspectionId, sampleById, sampleIdRef, t]
+    [inspectionId, sampleById, sampleIdRef, send, t]
   );
 
   // Saves of one sample run one at a time: the first save of an anonymous
@@ -956,7 +924,7 @@ const InspectionMeasurementMatrix = ({
   const gaugeFor = useCallback(
     (featureId: string): string | null =>
       featureId in gaugeByFeature
-        ? gaugeByFeature[featureId]
+        ? (gaugeByFeature[featureId] ?? null)
         : serverGaugeFor(featureId),
     [gaugeByFeature, serverGaugeFor]
   );
@@ -1026,18 +994,8 @@ const InspectionMeasurementMatrix = ({
           formData.set("inspectionId", inspectionId);
           formData.set("inspectionFeatureId", featureId);
           formData.set("gaugeId", gaugeId ?? "");
-          const response = await fetch(path.to.inspectionGauge(inspectionId), {
-            method: "post",
-            body: formData
-          }).catch((error) => {
-            logger.warning("Failed to send the gauge", {
-              inspectionId,
-              featureId,
-              error
-            });
-            return null;
-          });
-          const body = (await response?.json().catch(() => null)) as {
+          const response = await send("gauge", inspectionId, formData);
+          const body = (response?.body ?? null) as {
             error?: { message: string } | null;
           } | null;
           return {
@@ -1077,7 +1035,7 @@ const InspectionMeasurementMatrix = ({
         setGaugeByFeature((prev) => ({ ...prev, [featureId]: shown }));
       }
     },
-    [inspectionId, t]
+    [inspectionId, send, t]
   );
 
   const featureCounts = useCallback(
@@ -1345,7 +1303,7 @@ const InspectionMeasurementMatrix = ({
             value={tab}
             onValueChange={setTab}
             characteristicsLabel={characteristicsTitle}
-            className="max-md:w-auto max-md:px-0"
+            className="op-max-md:w-auto op-max-md:px-0"
           />
         ) : (
           <span className="truncate text-sm font-medium text-foreground">
@@ -1422,7 +1380,7 @@ const InspectionMeasurementMatrix = ({
   }
 
   const characteristicHeader = (characteristic: Characteristic) => (
-    <div className="flex items-start gap-3 max-md:gap-2">
+    <div className="flex items-start gap-3 op-max-md:gap-2">
       {characteristic.featureId !== OVERALL_ROW_ID ? (
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-semibold text-foreground tabular-nums">
           {characteristic.label}
@@ -1452,7 +1410,7 @@ const InspectionMeasurementMatrix = ({
     <>
       {toolbar}
       <div
-        className="min-h-0 flex-1 overflow-auto max-md:scroll-fade-x"
+        className="min-h-0 flex-1 overflow-auto op-max-md:scroll-fade-x"
         onKeyDownCapture={onKeyDownCapture}
         onPasteCapture={onPasteCapture}
       >
@@ -1463,7 +1421,7 @@ const InspectionMeasurementMatrix = ({
           >
             <thead className="sticky top-0 z-20">
               <tr>
-                <th className="sticky left-0 z-30 min-w-[96px] max-md:min-w-[64px] border-b border-r border-border bg-card px-3 py-2 text-left font-medium text-muted-foreground">
+                <th className="sticky left-0 z-30 min-w-[96px] op-max-md:min-w-[64px] border-b border-r border-border bg-card px-3 py-2 text-left font-medium text-muted-foreground">
                   {t`Sample`}
                 </th>
                 {characteristics.map((characteristic) => {
@@ -1564,11 +1522,11 @@ const InspectionMeasurementMatrix = ({
           >
             <thead className="sticky top-0 z-20">
               <tr>
-                <th className="sticky left-0 z-30 min-w-[220px] max-md:w-[150px] max-md:min-w-[150px] max-md:max-w-[150px] border-b border-r border-border bg-card px-3 py-2 text-left font-medium text-muted-foreground">
+                <th className="sticky left-0 z-30 min-w-[220px] op-max-md:w-[150px] op-max-md:min-w-[150px] op-max-md:max-w-[150px] border-b border-r border-border bg-card px-3 py-2 text-left font-medium text-muted-foreground">
                   {hasFeatures ? t`Characteristic` : t`Result`}
                 </th>
                 {hasFeatures && (
-                  <th className="min-w-[140px] border-b border-r border-border bg-card px-3 py-2 text-left font-medium text-muted-foreground max-md:hidden">
+                  <th className="min-w-[140px] border-b border-r border-border bg-card px-3 py-2 text-left font-medium text-muted-foreground op-max-md:hidden">
                     {t`Gauge`}
                   </th>
                 )}
@@ -1595,7 +1553,7 @@ const InspectionMeasurementMatrix = ({
                   >
                     <td
                       className={cn(
-                        "sticky left-0 z-10 cursor-pointer border-b border-r border-border bg-card px-3 py-2 align-top max-md:max-w-[150px] max-md:px-2",
+                        "sticky left-0 z-10 cursor-pointer border-b border-r border-border bg-card px-3 py-2 align-top op-max-md:max-w-[150px] op-max-md:px-2",
                         isActive && "bg-accent"
                       )}
                       onClick={() =>
@@ -1629,7 +1587,7 @@ const InspectionMeasurementMatrix = ({
                         // The click must not toggle the active row.
                         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops the gauge picker's clicks from toggling the row; the picker inside is the control
                         <div
-                          className="-mx-2 -mb-2 mt-2 hidden min-w-0 border-t border-border max-md:block [&>*]:min-w-0"
+                          className="-mx-2 -mb-2 mt-2 hidden min-w-0 border-t border-border op-max-md:block [&>*]:min-w-0"
                           onClick={(event) => event.stopPropagation()}
                           onKeyDown={(event) => event.stopPropagation()}
                         >
@@ -1638,7 +1596,7 @@ const InspectionMeasurementMatrix = ({
                       ) : null}
                     </td>
                     {hasFeatures && (
-                      <td className="h-px border-b border-r border-border p-0 align-middle max-md:hidden">
+                      <td className="h-px border-b border-r border-border p-0 align-middle op-max-md:hidden">
                         {renderGauge(characteristic)}
                       </td>
                     )}

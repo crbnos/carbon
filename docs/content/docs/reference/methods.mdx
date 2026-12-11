@@ -54,15 +54,16 @@ With [strict backflush](/docs/reference/strict-backflush) on, a version cannot b
 
 ## Editing a method
 
-**"Edit method"** on the method card of a part, quote line or job opens the method in its own full-width workspace. The operations and their steps and parts are listed on the left. Click a row to change its fields in the panel on the right. Edits are not saved as you type: they collect as unsaved changes, marked **"New"** or **"Moved"** on each row, until you press **"Review and save"**.
+**"Edit method"** on the method card of a part, quote line or job opens the method in its own full-width workspace. The operations are listed on the left. Each step is listed under its operation, and each part and tool under the step that uses it. Parts and tools that no step uses are listed under the operation. Click a row to change its fields in the panel on the right. Edits are not saved as you type: they collect as unsaved changes, marked **"New"** or **"Moved"** on each row, until you press **"Review and save"**.
 
 <Screenshot label="Method workspace on a Draft part version, with the operation list, one selected step in the side panel and the Review and save button" ratio="wide" />
 
 - **Your changes are private until you save.** Carbon keeps them in a draft that only you can see, so closing the browser loses nothing. The changes bar shows **"Draft saved"** once it is stored, and has undo and **"Discard all changes"**.
 - **One save is one entry in History.** **"Review and save"** lists every change by operation, with the value before and after, and asks what changed and why. **"History"** in the header lists each save, newest first, with who saved it and what changed.
-- **A step moves with what it uses.** Select a step and use **"Move to operation"** in the side panel. Its tools and the parts linked to it go with it. A part linked to steps on two operations cannot be split this way, and the review says so.
+- **Drag a row by its grip** (⋮⋮ at the left of the row) to move it. Drag an operation, a step, a part or a tool. Drop a part or a tool on a step to link it to that step. Alt+↑ and Alt+↓ move the selected row. Operations keep their numbers in the new order: drag Op 2 above Op 1 and the two swap numbers. Drag Op 4 to the top and it becomes Op 1, and Op 1 to Op 3 move down one.
+- **A step moves with what it uses.** Drag a step to another operation, or select it and use **"Move to operation"** in the side panel. The parts and tools that only this step uses go with it, and keep their history. A part or tool that another step also uses stays where it is, and the moved step stops using it. If the new operation already has the same tool, the step uses that tool.
 - **"Where used"** switches the list to each part and tool against the operations that use it. Drag a cell to move the part to another operation.
-- **"Shop floor preview"** shows an operation as operators will see it, with sample data you can click through.
+- **"Shop floor preview"** shows the operator screen in place of the list, with sample data you can click through. It shows the operation of the row you select, and it changes as you type in the panel on the right. Click **"Shop floor preview"** again, or **"Operations"**, to go back to the list.
 
 <Callout type="warn" title="Someone else saved while you edited">
 Each save is checked against the method you started from. If another person saved first, the review shows each field you both changed. Choose **"Your value"**, their value, or the value from before either of you changed it, then continue. If they removed a row you changed, **"Drop my changes to removed rows"** clears those changes. Nothing is overwritten without you choosing.

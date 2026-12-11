@@ -9,6 +9,7 @@ import {
   METHOD_ROOT_TABLES,
   type MethodLabels,
   type MethodRefusal,
+  type MethodRowEntity,
   type RevisionChange
 } from "../../items.utils";
 import {
@@ -21,6 +22,7 @@ import {
   rowKey,
   rowValues
 } from "./state/model";
+import { diffWords, type WordPart } from "./word-diff";
 
 // The review's view of the server's preview: the diff, grouped by the
 // operation each change belongs to, with every field labelled and every id
@@ -44,6 +46,17 @@ export type ReviewField = {
   label: MessageDescriptor;
   before: ReviewValue;
   after: ReviewValue;
+  /** Text worth reading word by word: what was struck out and what was written. */
+  diff: WordPart[] | null;
+};
+
+/** Where a row went among its siblings. */
+export type ReviewPosition = {
+  /** 1-based places among the same rows before and after; null when unknown. */
+  from: number | null;
+  to: number | null;
+  /** The row now right after it; null when it is now last. */
+  above: string | null;
 };
 
 export type ReviewRow = {
@@ -56,11 +69,17 @@ export type ReviewRow = {
   name: string | null;
   /** A step's number; a link's step. */
   step: string | null;
+  /** A link's step name. */
+  stepName: string | null;
   move: { from: ReviewValue; to: ReviewValue } | null;
   /** Placed elsewhere among the same siblings. */
   reordered: boolean;
+  /** Where a reordered row went, when the editor knows (not for history). */
+  position: ReviewPosition | null;
   /** Made by the server for another change (a tool that follows its step). */
   auto: boolean;
+  /** The row whose change carried this one along: a step that moved with its tools and parts. */
+  causedBy: string | null;
   fields: ReviewField[];
   refusals: MethodRefusal[];
 };
@@ -319,6 +338,33 @@ export function reviewValue(
   }
 }
 
+/** A short value ("Task", "Hours/Piece") reads best as before → after. */
+const MIN_DIFF_WORDS = 4;
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * PURE. The word diff of a text field: always for rich text, and for plain
+ * text when both sides are set and one is a phrase, not a code or a name.
+ */
+export function textDiff(
+  spec: FieldSpec,
+  before: unknown,
+  after: unknown
+): WordPart[] | null {
+  if (spec.show === "richText") {
+    const a = plainText(before, Number.POSITIVE_INFINITY);
+    const b = plainText(after, Number.POSITIVE_INFINITY);
+    return a || b ? diffWords(a, b) : null;
+  }
+  if (spec.show !== "text") return null;
+  const a = text(before);
+  const b = text(after);
+  if (a === null || b === null) return null;
+  return Math.max(words(a), words(b)) >= MIN_DIFF_WORDS
+    ? diffWords(a, b)
+    : null;
+}
+
 const ENTITY_RANK: Record<ReviewRow["entity"], number> = {
   operation: 0,
   step: 1,
@@ -390,8 +436,13 @@ export function reviewGroups(
         return text(values.description);
       case "step":
         return text(values.name);
-      case "tool":
-        return itemName(values.toolId);
+      case "tool": {
+        const item =
+          typeof values.toolId === "string"
+            ? labels.items[values.toolId]
+            : undefined;
+        return item ? `${item.readableIdWithRevision} · ${item.name}` : null;
+      }
       case "material": {
         const item =
           typeof values.itemId === "string"
@@ -422,7 +473,7 @@ export function reviewGroups(
             target.startsWith("tool:") ? "tool" : "material",
             valuesOf(target) ?? {}
           );
-    return { step, name };
+    return { step, name, target };
   };
 
   const operationOf = (
@@ -447,8 +498,34 @@ export function reviewGroups(
       : null;
   };
 
+  /** Where a row the editor moved now sits; null when it did not move here (a commit in History). */
+  const positionOf = (key: RowKey): ReviewPosition | null => {
+    const row = model.rows.get(key);
+    if (!row || !model.moved.has(key)) return null;
+    const entity = key.slice(0, key.indexOf(":")) as MethodRowEntity;
+    const now =
+      model.children.get(groupKey(model.parent.get(key) ?? null, entity)) ??
+      EMPTY_KEYS;
+    const base =
+      model.baseChildren.get(groupKey(row.baseParent, entity)) ?? EMPTY_KEYS;
+    const at = now.indexOf(key);
+    const was = base.indexOf(key);
+    const next = at >= 0 ? now[at + 1] : undefined;
+    return {
+      from: was < 0 ? null : was + 1,
+      to: at < 0 ? null : at + 1,
+      above: next
+        ? rowName(entity as ReviewRow["entity"], valuesOf(next) ?? {})
+        : null
+    };
+  };
+
   const groups = new Map<RowKey | null, ReviewRow[]>();
   const rows = new Map<string, ReviewRow>();
+  const places = new Map<
+    string,
+    { entity: ReviewRow["entity"]; lineageId: string }
+  >();
   const rowAt = (
     entity: ReviewRow["entity"],
     lineageId: string,
@@ -481,13 +558,17 @@ export function reviewGroups(
         : entity === "step"
           ? stepNumber(rowKey("step", lineageId))
           : null,
+      stepName: link ? text(valuesOf(link.step)?.name) : null,
       move: null,
       reordered: false,
+      position: null,
       auto,
+      causedBy: null,
       fields: [],
       refusals: []
     };
     rows.set(key, row);
+    places.set(key, { entity, lineageId });
     const group = operationOf(entity, lineageId, fields);
     const list = groups.get(group);
     if (list) list.push(row);
@@ -526,6 +607,7 @@ export function reviewGroups(
       row.fields.push({
         field,
         label: spec.label,
+        diff: creating ? null : textDiff(spec, before, after),
         before: creating
           ? { type: "empty" }
           : reviewValue(
@@ -572,7 +654,50 @@ export function reviewGroups(
         };
       } else if (parent) {
         row.move = { from: opValue(parent.before), to: opValue(parent.after) };
-      } else row.reordered = true;
+      } else {
+        row.reordered = true;
+        row.position = positionOf(
+          rowKey(entity as MethodRowEntity, entry.lineageId)
+        );
+      }
+    }
+  }
+
+  // A tool or part that moved, or was made, for a step that moved to its
+  // operation names the step: the story shows it under the step.
+  const movedSteps = new Set<RowKey>();
+  for (const entry of diff)
+    if (
+      entry.entity === "step" &&
+      entry.op === "move" &&
+      entry.fields?.operationId
+    )
+      movedSteps.add(rowKey("step", entry.lineageId));
+  if (movedSteps.size > 0) {
+    for (const [key, row] of rows) {
+      const place = places.get(key)!;
+      if (place.entity === "toolStep" || place.entity === "materialStep") {
+        const { step } = linkParts(place.entity, place.lineageId);
+        if (row.auto && movedSteps.has(step)) row.causedBy = step;
+        continue;
+      }
+      if (place.entity !== "tool" && place.entity !== "material") continue;
+      if (!row.auto && !row.move) continue;
+      const target = rowKey(place.entity, place.lineageId);
+      const linkEntity = place.entity === "tool" ? "toolStep" : "materialStep";
+      const viaDiff = diff.find(
+        (e) =>
+          e.entity === linkEntity &&
+          e.op === "create" &&
+          e.lineageId.split(":")[0] === place.lineageId &&
+          movedSteps.has(linkParts(linkEntity, e.lineageId).step)
+      );
+      const step = viaDiff
+        ? linkParts(linkEntity, viaDiff.lineageId).step
+        : [...movedSteps].find((s) =>
+            (model.links.get(s) ?? []).some((l) => l.target === target)
+          );
+      if (step) row.causedBy = step;
     }
   }
 

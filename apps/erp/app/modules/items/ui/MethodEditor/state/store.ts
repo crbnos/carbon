@@ -24,7 +24,9 @@ import {
   loadModel,
   type MethodModel,
   moveRows,
+  placeRow,
   type RowKey,
+  type RowPlace,
   redoCommand,
   rowKey,
   type StepLink,
@@ -89,11 +91,16 @@ export type MethodEditorState = {
   setFields: (key: RowKey, fields: Record<string, unknown>) => void;
   /** Adds a row with a new lineage; returns its key, or null when its parent cannot hold it. */
   create: (input: CreateInput) => RowKey | null;
-  /** One undo step for all `keys`. `to`: an operation, null for none, undefined to keep the parent. */
+  /**
+   * One undo step for all `keys`. `to`: an operation, null for none, undefined
+   * to keep the parent. A step takes its tools and parts with it (`moveRows`).
+   */
   move: (
     keys: readonly RowKey[],
     to: { to?: RowKey | null; after?: After }
   ) => void;
+  /** One undo step: a part or tool onto an operation, and under one of its steps or none. */
+  place: (key: RowKey, place: RowPlace) => void;
   /** One undo step for all `keys`. */
   remove: (keys: readonly RowKey[]) => void;
   /** One undo step: links a step to a tool or part of its operation, or sets a part link's quantity. */
@@ -285,7 +292,10 @@ export function createMethodEditorStore({
           : null;
       },
       move: (keys, to) => {
-        run(moveRows(get().model, keys, to));
+        run(moveRows(get().model, keys, to, { newLineageId }));
+      },
+      place: (key, place) => {
+        run(placeRow(get().model, key, place));
       },
       remove: (keys) => {
         run(deleteRows(get().model, keys));

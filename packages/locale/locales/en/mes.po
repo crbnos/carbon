@@ -130,8 +130,8 @@ msgstr "{0} registered"
 msgid "{0} running"
 msgstr "{0} running"
 
-#. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
+#. placeholder {0}: running.workType
+#. placeholder {1}: running.elapsed
 msgid "{0} running: {1}"
 msgstr "{0} running: {1}"
 
@@ -183,6 +183,12 @@ msgstr "{days, plural, one {Behind target by # day} other {Behind target by # da
 
 msgid "{done} of {total}"
 msgstr "{done} of {total}"
+
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} done"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} completed"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} failed"
@@ -245,12 +251,18 @@ msgstr "{open} open"
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} parts · {total} to scrap"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+
 msgid "{quantity} on this operation"
 msgstr "{quantity} on this operation"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} jobs"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} incomplete"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} scrapped"
@@ -453,6 +465,9 @@ msgstr "All scrap"
 msgid "All steps"
 msgstr "All steps"
 
+msgid "All steps done"
+msgstr "All steps done"
+
 msgid "All work centers"
 msgstr "All work centers"
 
@@ -461,6 +476,12 @@ msgstr "Allocate failed units"
 
 msgid "Allocate units"
 msgstr "Allocate units"
+
+msgid "Animated assembly step"
+msgstr "Animated assembly step"
+
+msgid "Annotation {number}"
+msgstr "Annotation {number}"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
@@ -509,6 +530,9 @@ msgstr "Ask a supervisor to add the {processName} ability to your profile."
 
 msgid "Asked"
 msgstr "Asked"
+
+msgid "Assembly reference"
+msgstr "Assembly reference"
 
 msgid "Assembly steps"
 msgstr "Assembly steps"
@@ -619,6 +643,9 @@ msgstr "Bigger or smaller text. The layout stays put."
 
 msgid "Billable"
 msgstr "Billable"
+
+msgid "Bin"
+msgstr "Bin"
 
 msgid "Blend the background into the selected items color."
 msgstr "Blend the background into the selected items color."
@@ -775,6 +802,9 @@ msgstr "Clear station default"
 msgid "Click or drop to replace"
 msgstr "Click or drop to replace"
 
+msgid "Click to issue or scrap"
+msgstr "Click to issue or scrap"
+
 msgid "Clock In"
 msgstr "Clock In"
 
@@ -886,6 +916,9 @@ msgstr "Consumed"
 
 msgid "Consumed expired"
 msgstr "Consumed expired"
+
+msgid "Containment"
+msgstr "Containment"
 
 msgid "Continue"
 msgstr "Continue"
@@ -1045,6 +1078,9 @@ msgstr "Discard"
 
 msgid "Dismiss"
 msgstr "Dismiss"
+
+msgid "Dismiss annotation"
+msgstr "Dismiss annotation"
 
 msgid "Dispatch not found"
 msgstr "Dispatch not found"
@@ -1397,15 +1433,11 @@ msgstr "Go back to operation, or run a correction"
 msgid "Go to onboarding"
 msgstr "Go to onboarding"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1}"
-msgstr "Go to step {0}: {1}"
+msgid "Go to step {number}: {name}"
+msgstr "Go to step {number}: {name}"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1} (done)"
-msgstr "Go to step {0}: {1} (done)"
+msgid "Go to step {number}: {name} (done)"
+msgstr "Go to step {number}: {name} (done)"
 
 msgid "goes to {feeds}"
 msgstr "goes to {feeds}"
@@ -1436,6 +1468,9 @@ msgstr "Hide description"
 
 msgid "Hide drawing"
 msgstr "Hide drawing"
+
+msgid "Hide pins"
+msgstr "Hide pins"
 
 msgid "Hours"
 msgstr "Hours"
@@ -1850,6 +1885,9 @@ msgstr "Mark as Done"
 msgid "Mark as Done Anyways"
 msgstr "Mark as Done Anyways"
 
+msgid "Mark done"
+msgstr "Mark done"
+
 msgid "Mark Short"
 msgstr "Mark Short"
 
@@ -1883,6 +1921,9 @@ msgstr "Maximum number of records reached"
 msgid "Message"
 msgstr "Message"
 
+msgid "Method"
+msgstr "Method"
+
 msgid "Method version:"
 msgstr "Method version:"
 
@@ -1897,6 +1938,9 @@ msgstr "Mode"
 
 msgid "Model"
 msgstr "Model"
+
+msgid "Model unavailable"
+msgstr "Model unavailable"
 
 msgid "More"
 msgstr "More"
@@ -1982,6 +2026,9 @@ msgstr "Next"
 msgid "Next step"
 msgstr "Next step"
 
+msgid "Next unit"
+msgstr "Next unit"
+
 msgid "Next up at your station"
 msgstr "Next up at your station"
 
@@ -2029,6 +2076,9 @@ msgstr "No certification text is set for you. Ask an administrator to set it in 
 
 msgid "No color"
 msgstr "No color"
+
+msgid "No completed steps yet"
+msgstr "No completed steps yet"
 
 msgid "No correction"
 msgstr "No correction"
@@ -2090,6 +2140,9 @@ msgstr "No matching time"
 
 msgid "No materials"
 msgstr "No materials"
+
+msgid "No materials assigned"
+msgstr "No materials assigned"
 
 msgid "No materials on this batch."
 msgstr "No materials on this batch."
@@ -2193,6 +2246,9 @@ msgstr "No stations at this location"
 msgid "No stations match"
 msgstr "No stations match"
 
+msgid "No steps defined for this operation."
+msgstr "No steps defined for this operation."
+
 msgid "No stock"
 msgstr "No stock"
 
@@ -2244,8 +2300,14 @@ msgstr "None on the shelf"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not a material on this job."
+msgstr "Not a material on this job."
+
 msgid "Not in this operation"
 msgstr "Not in this operation"
+
+msgid "Not issued"
+msgstr "Not issued"
 
 msgid "Not on the list: describe it below"
 msgstr "Not on the list: describe it below"
@@ -2255,6 +2317,9 @@ msgstr "Not scheduled"
 
 msgid "Not set"
 msgstr "Not set"
+
+msgid "Not started yet"
+msgstr "Not started yet"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Not usable stock. MRP and planning do not count it, and picking does not take from it."
@@ -2340,6 +2405,9 @@ msgstr "One pick covers the whole batch — it is shared out to the jobs automat
 msgid "Only {0} available"
 msgstr "Only {0} available"
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "Only the operator who recorded this can undo it"
+
 msgid "Oops. You shouldn't see this page. Eventually it will be a landing page."
 msgstr "Oops. You shouldn't see this page. Eventually it will be a landing page."
 
@@ -2373,6 +2441,9 @@ msgstr "Open item image"
 msgid "Open Jobs"
 msgstr "Open Jobs"
 
+msgid "Open NCRs"
+msgstr "Open NCRs"
+
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
 msgstr "Open photo: {0}"
@@ -2380,10 +2451,8 @@ msgstr "Open photo: {0}"
 msgid "Open photo: {label}"
 msgstr "Open photo: {label}"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-msgid "Open sub-assembly {0}: {1}"
-msgstr "Open sub-assembly {0}: {1}"
+msgid "Open sub-assembly {number}: {title}"
+msgstr "Open sub-assembly {number}: {title}"
 
 msgid "Open the operation to pick the unit"
 msgstr "Open the operation to pick the unit"
@@ -2445,6 +2514,9 @@ msgstr "Out"
 msgid "Out of calibration"
 msgstr "Out of calibration"
 
+msgid "Out of spec"
+msgstr "Out of spec"
+
 msgid "Out of stock"
 msgstr "Out of stock"
 
@@ -2468,6 +2540,9 @@ msgstr "Partial"
 
 msgid "Partial Disposition"
 msgstr "Partial Disposition"
+
+msgid "Partially issued"
+msgstr "Partially issued"
 
 msgid "Parts"
 msgstr "Parts"
@@ -2503,10 +2578,6 @@ msgstr "Passkeys are disabled"
 
 msgid "Pause"
 msgstr "Pause"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Pause {0} timer"
 
 msgid "Pause {workType}"
 msgstr "Pause {workType}"
@@ -2659,6 +2730,9 @@ msgstr "Preventive"
 
 msgid "Previous step"
 msgstr "Previous step"
+
+msgid "Previous unit"
+msgstr "Previous unit"
 
 msgid "Previous week"
 msgstr "Previous week"
@@ -2929,6 +3003,9 @@ msgstr "Required: {quantityToPick}{unitSuffix}"
 msgid "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
 msgstr "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
 
+msgid "Requires Scan"
+msgstr "Requires Scan"
+
 msgid "Resolution"
 msgstr "Resolution"
 
@@ -2968,6 +3045,9 @@ msgstr "Running"
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId
 msgid "Running on <0>{0}</0>"
 msgstr "Running on <0>{0}</0>"
+
+msgid "S/N"
+msgstr "S/N"
 
 msgid "Sales"
 msgstr "Sales"
@@ -3330,11 +3410,20 @@ msgstr "Short pick {itemName}"
 msgid "Short: {available} of {needed}"
 msgstr "Short: {available} of {needed}"
 
+msgid "Show all"
+msgstr "Show all"
+
+msgid "Show completed"
+msgstr "Show completed"
+
 msgid "Show description"
 msgstr "Show description"
 
 msgid "Show drawing"
 msgstr "Show drawing"
+
+msgid "Show incomplete"
+msgstr "Show incomplete"
 
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
@@ -3345,6 +3434,9 @@ msgstr "Show legend"
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
 msgstr "Show more ({0} hidden)"
+
+msgid "Show pins"
+msgstr "Show pins"
 
 msgid "Shuffle"
 msgstr "Shuffle"
@@ -3400,8 +3492,14 @@ msgstr "since <0/>"
 msgid "Size"
 msgstr "Size"
 
+msgid "Skip"
+msgstr "Skip"
+
 msgid "Slack"
 msgstr "Slack"
+
+msgid "Slide {number}"
+msgstr "Slide {number}"
 
 msgid "Small"
 msgstr "Small"
@@ -3434,10 +3532,6 @@ msgstr "Start"
 #. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "Start {0}"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Start {0} timer"
 
 msgid "Start {workType}"
 msgstr "Start {workType}"
@@ -3497,6 +3591,9 @@ msgstr "Statuses"
 msgid "Stay on this page"
 msgstr "Stay on this page"
 
+msgid "Step {number}"
+msgstr "Step {number}"
+
 msgid "step {stepNumber}: {name}"
 msgstr "step {stepNumber}: {name}"
 
@@ -3527,17 +3624,13 @@ msgstr "Style default"
 msgid "Sub-Assembly"
 msgstr "Sub-Assembly"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {0}: subAssemblyNumber(openSubAssemblyId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-#. placeholder {1}: subAssemblyTitle(openSubAssemblyId)
-msgid "Sub-Assembly {0} · {1}"
-msgstr "Sub-Assembly {0} · {1}"
-
 #. placeholder {0}: subAssemblyNumber(playbackInfo.headerId)
 #. placeholder {1}: subAssemblyTitle( playbackInfo.headerId )
 msgid "Sub-Assembly {0} · {1} — shown on its own"
 msgstr "Sub-Assembly {0} · {1} — shown on its own"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "Sub-Assembly {number} · {title}"
 
 msgid "Subassembly"
 msgstr "Subassembly"
@@ -3933,6 +4026,15 @@ msgstr "Unissued serial/batch materials"
 msgid "Unit"
 msgstr "Unit"
 
+msgid "Unit {number}"
+msgstr "Unit {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "Unit {position} / {count}"
+
+msgid "Units"
+msgstr "Units"
+
 msgid "Unknown"
 msgstr "Unknown"
 
@@ -3941,6 +4043,9 @@ msgstr "Unknown gauge"
 
 msgid "Unknown part"
 msgstr "Unknown part"
+
+msgid "Unknown tool"
+msgstr "Unknown tool"
 
 msgid "Unlock"
 msgstr "Unlock"
@@ -4058,6 +4163,9 @@ msgstr "via Kit {kit} (issued at op {op})"
 
 msgid "View"
 msgstr "View"
+
+msgid "View image full screen"
+msgstr "View image full screen"
 
 msgid "View maintenance dispatch"
 msgstr "View maintenance dispatch"

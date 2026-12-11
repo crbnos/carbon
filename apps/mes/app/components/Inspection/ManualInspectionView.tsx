@@ -22,6 +22,14 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import {
+  type DrawingBalloonRow,
+  type InspectionLot,
+  InspectionLotBody,
+  InspectionLotHeader,
+  InspectionLotMetaBar,
+  useInspectionLotState
+} from "@carbon/shop-floor/ui";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -39,14 +47,9 @@ import type {
 } from "#/services/types";
 import { OriginInput, readOrigin, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
-import {
-  InspectionLotBody,
-  InspectionLotHeader,
-  InspectionLotMetaBar
-} from "./InspectionLotLayout";
+import { InspectionDrawing } from "./InspectionDrawing";
+import { MesInspectionScreen } from "./MesInspectionScreen";
 import ScanInspectionSample from "./ScanInspectionSample";
-import type { DrawingBalloonRow, InspectionLot } from "./useInspectionLotState";
-import { useInspectionLotState } from "./useInspectionLotState";
 
 type ManualInspectionViewProps = {
   inspection: InspectionLot;
@@ -176,181 +179,184 @@ export function ManualInspectionView({
   }, [hasFeatures, liveFeatures, effectiveMeasurements]);
 
   return (
-    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
-      {/* ── HEADER ── */}
-      <MesAppBar
-        title={inspection.inspectionId}
-        subtitle={back.label}
-        back={{ to: back.to }}
-        actions={
-          canAddSample ? (
-            <IconButton
-              aria-label={t`Add Sample`}
-              variant="ghost"
-              size="lg"
-              icon={<LuScan />}
+    <MesInspectionScreen>
+      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+        {/* ── HEADER ── */}
+        <MesAppBar
+          title={inspection.inspectionId}
+          subtitle={back.label}
+          back={{ to: back.to }}
+          actions={
+            canAddSample ? (
+              <IconButton
+                aria-label={t`Add Sample`}
+                variant="ghost"
+                size="lg"
+                icon={<LuScan />}
+                onClick={scannerDisclosure.onOpen}
+              />
+            ) : null
+          }
+        />
+        <InspectionLotHeader
+          inspection={inspection}
+          lot={lot}
+          itemLabel={inspection.itemReadableId ?? inspection.item?.readableId}
+          detail={workCenterName}
+        >
+          {canAddSample ? (
+            <button
+              type="button"
               onClick={scannerDisclosure.onOpen}
-            />
-          ) : null
-        }
-      />
-      <InspectionLotHeader
-        inspection={inspection}
-        lot={lot}
-        itemLabel={inspection.itemReadableId ?? inspection.item?.readableId}
-        detail={workCenterName}
-      >
-        {canAddSample ? (
-          <button
-            type="button"
-            onClick={scannerDisclosure.onOpen}
-            className={cn(
-              "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] md:gap-2 md:px-4",
-              samples.length < inspection.sampleSize && "text-primary"
-            )}
-          >
-            <LuScan className="size-4" />
-            <span className="hidden lg:inline">
-              <Trans>Add Sample</Trans>
-            </span>
-          </button>
-        ) : null}
-
-        <button
-          title={t`Reject`}
-          aria-label={t`Reject`}
-          type="button"
-          onClick={rejectDisclosure.onOpen}
-          disabled={!canReject}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-red-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400 md:gap-2 md:px-4"
-        >
-          <LuX className="size-4" />
-          <span className="hidden lg:inline">
-            <Trans>Reject</Trans>
-          </span>
-        </button>
-        <button
-          title={t`Accept`}
-          aria-label={t`Accept`}
-          type="button"
-          onClick={acceptDisclosure.onOpen}
-          disabled={!canAccept}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 md:gap-2 md:px-4"
-        >
-          <LuCheck className="size-4" />
-          <span className="hidden lg:inline">
-            <Trans>Accept</Trans>
-          </span>
-        </button>
-      </InspectionLotHeader>
-
-      <InspectionLotBody
-        inspection={inspection}
-        lot={lot}
-        isSerial={isSerial}
-        features={features}
-        samples={samples}
-        measurements={measurements}
-        gauges={gauges}
-        recentGaugeIds={recentGaugeIds}
-        parameters={parameters}
-        workInstruction={workInstruction}
-        pdfUrl={pdfUrl}
-        model={model}
-        metaBar={
-          <InspectionLotMetaBar
-            inspection={inspection}
-            lot={lot}
-            documentName={documentName}
-            badges={
-              receiptVoided ? (
-                <Badge variant="red" className="shrink-0">
-                  <Trans>Receipt voided</Trans>
-                </Badge>
-              ) : null
-            }
-          >
-            {inspection.notes ? (
-              <span className="truncate text-xs text-muted-foreground max-md:max-w-full">
-                {inspection.notes}
+              className={cn(
+                "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] md:gap-2 md:px-4",
+                samples.length < inspection.sampleSize && "text-primary"
+              )}
+            >
+              <LuScan className="size-4" />
+              <span className="hidden lg:inline">
+                <Trans>Add Sample</Trans>
               </span>
-            ) : null}
-          </InspectionLotMetaBar>
-        }
-      />
+            </button>
+          ) : null}
 
-      {/* Phones: the verdict as labelled 48px buttons in thumb reach. */}
-      {isPhone && (
-        <div
-          ref={bottomBarRef}
-          data-mes-bottom-bar
-          className="flex shrink-0 gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden [&>button]:min-w-0 [&>button]:flex-1"
-        >
-          <Button
-            size="lg"
-            variant="secondary"
-            leftIcon={<LuX />}
-            isDisabled={!canReject}
+          <button
+            title={t`Reject`}
+            aria-label={t`Reject`}
+            type="button"
             onClick={rejectDisclosure.onOpen}
-            className="h-12 text-red-600 dark:text-red-400"
+            disabled={!canReject}
+            className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-red-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400 md:gap-2 md:px-4"
           >
-            <span className="truncate">
+            <LuX className="size-4" />
+            <span className="hidden lg:inline">
               <Trans>Reject</Trans>
             </span>
-          </Button>
-          <Button
-            size="lg"
-            leftIcon={<LuCheck />}
-            isDisabled={!canAccept}
+          </button>
+          <button
+            title={t`Accept`}
+            aria-label={t`Accept`}
+            type="button"
             onClick={acceptDisclosure.onOpen}
-            className="h-12"
+            disabled={!canAccept}
+            className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 md:gap-2 md:px-4"
           >
-            <span className="truncate">
+            <LuCheck className="size-4" />
+            <span className="hidden lg:inline">
               <Trans>Accept</Trans>
             </span>
-          </Button>
-        </div>
-      )}
+          </button>
+        </InspectionLotHeader>
 
-      {/* ── MODALS ── */}
-      <VerdictModal
-        open={acceptDisclosure.isOpen}
-        decision="Accept"
-        inspectionId={inspection.id}
-        onClose={acceptDisclosure.onClose}
-        description={
-          fails > 0
-            ? t`The inspection will be marked Passed. Its units are released to Available, except the ${fails} that failed a sample, which stay Rejected.`
-            : t`The inspection will be marked Passed and its units released to Available.`
-        }
-      />
+        <InspectionLotBody
+          inspection={inspection}
+          lot={lot}
+          isSerial={isSerial}
+          features={features}
+          samples={samples}
+          measurements={measurements}
+          gauges={gauges}
+          recentGaugeIds={recentGaugeIds}
+          parameters={parameters}
+          workInstruction={workInstruction}
+          drawing={
+            <InspectionDrawing lot={lot} pdfUrl={pdfUrl} model={model} />
+          }
+          metaBar={
+            <InspectionLotMetaBar
+              inspection={inspection}
+              lot={lot}
+              documentName={documentName}
+              badges={
+                receiptVoided ? (
+                  <Badge variant="red" className="shrink-0">
+                    <Trans>Receipt voided</Trans>
+                  </Badge>
+                ) : null
+              }
+            >
+              {inspection.notes ? (
+                <span className="truncate text-xs text-muted-foreground max-md:max-w-full">
+                  {inspection.notes}
+                </span>
+              ) : null}
+            </InspectionLotMetaBar>
+          }
+        />
 
-      <VerdictModal
-        open={rejectDisclosure.isOpen}
-        decision="Reject"
-        inspectionId={inspection.id}
-        onClose={rejectDisclosure.onClose}
-        requireReason={!failedStatistically}
-        failedFeatureLabels={failedFeatureLabels}
-        description={
-          failedStatistically
-            ? t`The inspection failed: ${passes} sample(s) passed and ${fails} failed. All ${inspection.lotSize} unit(s) will be Rejected.`
-            : t`Nothing has failed yet, so say why the units are rejected. All ${inspection.lotSize} unit(s) will be Rejected.`
-        }
-      />
+        {/* Phones: the verdict as labelled 48px buttons in thumb reach. */}
+        {isPhone && (
+          <div
+            ref={bottomBarRef}
+            data-mes-bottom-bar
+            className="flex shrink-0 gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden [&>button]:min-w-0 [&>button]:flex-1"
+          >
+            <Button
+              size="lg"
+              variant="secondary"
+              leftIcon={<LuX />}
+              isDisabled={!canReject}
+              onClick={rejectDisclosure.onOpen}
+              className="h-12 text-red-600 dark:text-red-400"
+            >
+              <span className="truncate">
+                <Trans>Reject</Trans>
+              </span>
+            </Button>
+            <Button
+              size="lg"
+              leftIcon={<LuCheck />}
+              isDisabled={!canAccept}
+              onClick={acceptDisclosure.onOpen}
+              className="h-12"
+            >
+              <span className="truncate">
+                <Trans>Accept</Trans>
+              </span>
+            </Button>
+          </div>
+        )}
 
-      <ScanInspectionSample
-        open={scannerDisclosure.isOpen}
-        inspectionId={inspection.id}
-        isSerial={isSerial}
-        remaining={remaining}
-        inspected={inspected}
-        sampleSize={inspection.sampleSize}
-        fails={fails}
-        acceptanceNumber={inspection.acceptanceNumber}
-        onClose={scannerDisclosure.onClose}
-      />
-    </div>
+        {/* ── MODALS ── */}
+        <VerdictModal
+          open={acceptDisclosure.isOpen}
+          decision="Accept"
+          inspectionId={inspection.id}
+          onClose={acceptDisclosure.onClose}
+          description={
+            fails > 0
+              ? t`The inspection will be marked Passed. Its units are released to Available, except the ${fails} that failed a sample, which stay Rejected.`
+              : t`The inspection will be marked Passed and its units released to Available.`
+          }
+        />
+
+        <VerdictModal
+          open={rejectDisclosure.isOpen}
+          decision="Reject"
+          inspectionId={inspection.id}
+          onClose={rejectDisclosure.onClose}
+          requireReason={!failedStatistically}
+          failedFeatureLabels={failedFeatureLabels}
+          description={
+            failedStatistically
+              ? t`The inspection failed: ${passes} sample(s) passed and ${fails} failed. All ${inspection.lotSize} unit(s) will be Rejected.`
+              : t`Nothing has failed yet, so say why the units are rejected. All ${inspection.lotSize} unit(s) will be Rejected.`
+          }
+        />
+
+        <ScanInspectionSample
+          open={scannerDisclosure.isOpen}
+          inspectionId={inspection.id}
+          isSerial={isSerial}
+          remaining={remaining}
+          inspected={inspected}
+          sampleSize={inspection.sampleSize}
+          fails={fails}
+          acceptanceNumber={inspection.acceptanceNumber}
+          onClose={scannerDisclosure.onClose}
+        />
+      </div>
+    </MesInspectionScreen>
   );
 }
 

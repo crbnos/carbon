@@ -1077,6 +1077,13 @@ export function planMethodChange(
   const recorded = doc.recorded;
   // The operation each step was on before the changeset, for the steps that moved.
   const stepFrom = new Map<string, string>();
+  // Tools moved by a change: their links are settled once every move is in.
+  const toolsMoved = new Set<string>();
+  // The numbers the operations had before the changeset: a reorder hands
+  // them out again in the new order.
+  const operationNumbers = new Map(
+    doc.rows.operation.map((row) => [row.id, Number(row.order)])
+  );
 
   const refuse = (
     code: MethodRefusalCode,
@@ -1694,7 +1701,7 @@ export function planMethodChange(
           };
           if (moved === "step" && !stepFrom.has(id))
             stepFrom.set(id, row.operationId as string);
-          if (moved === "tool") removeLinks((link) => link.toolId === id);
+          if (moved === "tool") toolsMoved.add(id);
           row[column] = target;
         }
       }
@@ -1768,11 +1775,101 @@ export function planMethodChange(
     }
   }
 
+  unlinkMovedTools();
   followMovedSteps();
+  renumberOperations();
   checkPartsOnOperation();
   checkUses();
 
   return { ...diffWorking(), changes: entries, refusals, created };
+
+  /**
+   * Operators know an operation by its number. A move places an operation
+   * between its neighbours; once every move is in, the operations that were
+   * there take their own numbers back in their new order, so two operations
+   * swap and a moved one never becomes Op 0 or Op 1.5. A new operation takes
+   * a number between its new neighbours.
+   */
+  function renumberOperations() {
+    const sequence = [...rows.operation.values()].sort(
+      (a, b) => Number(a.order) - Number(b.order) || a.id.localeCompare(b.id)
+    );
+    const numbers = sequence
+      .filter((row) => operationNumbers.has(row.id))
+      .map((row) => operationNumbers.get(row.id)!)
+      .sort((a, b) => a - b);
+    let next = 0;
+    let previous: number | null = null;
+    for (const row of sequence) {
+      const following = numbers[next] ?? null;
+      const number: number = operationNumbers.has(row.id)
+        ? numbers[next++]!
+        : previous === null
+          ? following === null
+            ? 1
+            : following - 1
+          : following === null
+            ? previous + 1
+            : (previous + following) / 2;
+      previous = number;
+      row.order = number;
+      settleNumber(row.lineageId, operationNumbers.get(row.id) ?? null, number);
+    }
+  }
+
+  /**
+   * One history entry per operation for its number, from the one it had to
+   * the one it ends with; none when they match (moved away and back).
+   */
+  function settleNumber(
+    lineageId: string,
+    original: number | null,
+    after: number
+  ) {
+    const mine = entries.filter(
+      (e) =>
+        e.entity === "operation" && e.lineageId === lineageId && e.fields?.order
+    );
+    if (original === null) {
+      const created = mine.find((e) => e.op === "create");
+      if (created) created.fields!.order = { before: null, after };
+      return;
+    }
+    const moves = mine.filter((e) => e.op === "move");
+    if (moves.length === 0) {
+      if (original !== after)
+        entries.push({
+          entity: "operation",
+          lineageId,
+          op: "move",
+          auto: true,
+          fields: { order: { before: original, after } }
+        });
+      return;
+    }
+    moves.forEach((entry, i) => {
+      if (i === 0 && original !== after)
+        entry.fields!.order = { before: original, after };
+      else delete entry.fields!.order;
+      if (Object.keys(entry.fields!).length === 0)
+        entries.splice(entries.indexOf(entry), 1);
+    });
+  }
+
+  /**
+   * A moved tool keeps its links to steps on its new operation, so a step and
+   * its tool moved in one change stay linked whichever move comes first, and
+   * drops the rest: a tool links only to steps on its own operation.
+   */
+  function unlinkMovedTools() {
+    removeLinks(
+      (link) =>
+        link.toolId !== undefined &&
+        toolsMoved.has(link.toolId) &&
+        rows.step.get(link.stepId)?.operationId !==
+          rows.tool.get(link.toolId)?.operationId
+    );
+  }
 
   /** A moved step takes its tools; a part whose every linked step moved goes with them. */
   function followMovedSteps() {

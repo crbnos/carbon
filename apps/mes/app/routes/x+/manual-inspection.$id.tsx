@@ -13,11 +13,11 @@ import {
 } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
+import type { InspectionLot } from "@carbon/shop-floor/ui";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { ManualInspectionView } from "#/components/Inspection/ManualInspectionView";
-import type { InspectionLot } from "#/components/Inspection/useInspectionLotState";
 import { getDatabaseClient } from "#/services/database.server";
 import {
   getInspection,

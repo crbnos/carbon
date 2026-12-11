@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import { createContext, useContext, useMemo } from "react";
 import type { InstructionStep, StepRecord } from "../types";
+import type { RenderMention } from "./MentionLinks";
 
 /**
  * What a host passes in. `TStep` is the host's own step type: the rows hand
@@ -33,6 +34,8 @@ export type InstructionsConfig<
   resolveImageUrl: (path: string) => string;
   /** The items a step's description @-mentions. Nothing renders without it. */
   renderMentions?: (itemIds: string[]) => ReactNode;
+  /** The card a hovered or pressed `@`-mention opens. Mentions are plain text without it. */
+  renderMention?: RenderMention;
 };
 
 type InstructionsContextValue = {
@@ -41,7 +44,10 @@ type InstructionsContextValue = {
     "records" | "recordIndex" | "userId" | "disabled" | "pendingStepIds"
   >;
   actions: Pick<InstructionsConfig, "onRecord" | "onComplete" | "onDelete">;
-  meta: Pick<InstructionsConfig, "resolveImageUrl" | "renderMentions">;
+  meta: Pick<
+    InstructionsConfig,
+    "resolveImageUrl" | "renderMentions" | "renderMention"
+  >;
 };
 
 const InstructionsContext = createContext<InstructionsContextValue | null>(
@@ -59,7 +65,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
   onComplete,
   onDelete,
   resolveImageUrl,
-  renderMentions
+  renderMentions,
+  renderMention
 }: InstructionsConfig<TStep> & { children: ReactNode }) {
   const value = useMemo<InstructionsContextValue>(
     () => ({
@@ -70,7 +77,7 @@ export function InstructionsProvider<TStep extends InstructionStep>({
         onComplete,
         onDelete
       } as InstructionsContextValue["actions"],
-      meta: { resolveImageUrl, renderMentions }
+      meta: { resolveImageUrl, renderMentions, renderMention }
     }),
     [
       records,
@@ -82,7 +89,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
       onComplete,
       onDelete,
       resolveImageUrl,
-      renderMentions
+      renderMentions,
+      renderMention
     ]
   );
   return (

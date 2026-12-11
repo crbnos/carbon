@@ -19,6 +19,7 @@ import {
   type RowChange,
   type RowKey,
   rowChange,
+  rowsListedUnder,
   type StepLink,
   rowValues
 } from "./model";
@@ -113,4 +114,26 @@ export function useRowIssues(key: RowKey): RowIssues {
 
 export function useChangeCounts(): ChangeCounts {
   return useMethodEditor(useShallow((s) => countChanges(s.model)));
+}
+
+/** An operation's parts or tools listed under one of its steps, or under the operation (`null`). */
+export function useListedRows(
+  operation: RowKey,
+  step: RowKey | null,
+  entity: "material" | "tool"
+): readonly RowKey[] {
+  return useMethodEditor(
+    useShallow((s) => rowsListedUnder(s.model, operation, step, entity))
+  );
+}
+
+/** A part link's own quantity, null for the line's whole quantity or no link. */
+export function useLinkQuantity(step: RowKey | null, target: RowKey) {
+  return useMethodEditor((s) =>
+    step
+      ? ((s.model.links.get(step) ?? EMPTY_LINKS).find(
+          (l) => l.target === target
+        )?.quantity ?? null)
+      : null
+  );
 }

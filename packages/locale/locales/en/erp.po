@@ -31,8 +31,14 @@ msgstr ", {residual}% residual"
 msgid ", {years}yr"
 msgstr ", {years}yr"
 
+msgid ", not running"
+msgstr ", not running"
+
 msgid ", rounded. Show the exact amount"
 msgstr ", rounded. Show the exact amount"
+
+msgid ", running"
+msgstr ", running"
 
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
@@ -737,6 +743,11 @@ msgstr "{0} reports the ledger is held by"
 msgid "{0} rows"
 msgstr "{0} rows"
 
+#. placeholder {0}: running.workType
+#. placeholder {1}: running.elapsed
+msgid "{0} running: {1}"
+msgstr "{0} running: {1}"
+
 #. placeholder {0}: selected.label
 msgid "{0} runs over time"
 msgstr "{0} runs over time"
@@ -946,6 +957,9 @@ msgstr "{categoryLabel} markup for quantity {quantity}"
 msgid "{chainLabel}. Consider pointing this part directly at the final successor."
 msgstr "{chainLabel}. Consider pointing this part directly at the final successor."
 
+msgid "{characteristic}, sample {sample}"
+msgstr "{characteristic}, sample {sample}"
+
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 
@@ -970,6 +984,9 @@ msgstr "{columns} does not match an existing \"{target}\"."
 msgid "{columns} does not match an existing record."
 msgstr "{columns} does not match an existing record."
 
+msgid "{companyName} logo"
+msgstr "{companyName} logo"
+
 msgid "{complete} of {quantity}"
 msgstr "{complete} of {quantity}"
 
@@ -986,6 +1003,9 @@ msgstr "{componentCount, plural, one {# component} other {# components}}"
 msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
 msgstr "{conflicts, plural, one {# conflict} other {# conflicts}}"
 
+msgid "{count, plural, one {# added} other {# added}}"
+msgstr "{count, plural, one {# added} other {# added}}"
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# asset} other {# assets}}"
 
@@ -995,8 +1015,23 @@ msgstr "{count, plural, one {# can't be scheduled: {names}} other {# can't be sc
 msgid "{count, plural, one {# course} other {# courses}}"
 msgstr "{count, plural, one {# course} other {# courses}}"
 
+msgid "{count, plural, one {# edited} other {# edited}}"
+msgstr "{count, plural, one {# edited} other {# edited}}"
+
+msgid "{count, plural, one {# linked} other {# linked}}"
+msgstr "{count, plural, one {# linked} other {# linked}}"
+
 msgid "{count, plural, one {# More After {fenceLabel}} other {# More After {fenceLabel}}}"
 msgstr "{count, plural, one {# More After {fenceLabel}} other {# More After {fenceLabel}}}"
+
+msgid "{count, plural, one {# moved} other {# moved}}"
+msgstr "{count, plural, one {# moved} other {# moved}}"
+
+msgid "{count, plural, one {# removed} other {# removed}}"
+msgstr "{count, plural, one {# removed} other {# removed}}"
+
+msgid "{count, plural, one {# reordered} other {# reordered}}"
+msgstr "{count, plural, one {# reordered} other {# reordered}}"
 
 msgid "{count, plural, one {# row} other {# rows}}"
 msgstr "{count, plural, one {# row} other {# rows}}"
@@ -1004,8 +1039,14 @@ msgstr "{count, plural, one {# row} other {# rows}}"
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# selected} other {# selected}}"
 
+msgid "{count, plural, one {# swapped} other {# swapped}}"
+msgstr "{count, plural, one {# swapped} other {# swapped}}"
+
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
+
+msgid "{count, plural, one {# unlinked} other {# unlinked}}"
+msgstr "{count, plural, one {# unlinked} other {# unlinked}}"
 
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# warning} other {# warnings}}"
@@ -1130,6 +1171,12 @@ msgstr "{done} of {stepCount} steps complete"
 msgid "{done} of {total} phases complete"
 msgstr "{done} of {total} phases complete"
 
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} done"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} completed"
+
 msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
@@ -1247,6 +1294,9 @@ msgstr "{label} · changed"
 
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} is used by documents, journals or default accounts, so it cannot be deleted."
+
+msgid "{label} stays where it was"
+msgstr "{label} stays where it was"
 
 msgid "{leadTime, plural, one {# day} other {# days}}"
 msgstr "{leadTime, plural, one {# day} other {# days}}"
@@ -1433,6 +1483,9 @@ msgstr "{partCount, plural, one {# part} other {# parts}}"
 msgid "{passing} of {total} assets"
 msgstr "{passing} of {total} assets"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+
 msgid "{percent} picked"
 msgstr "{percent} picked"
 
@@ -1502,6 +1555,9 @@ msgstr "{remaining, plural, one {{jobId} is complete. # unit is not delivered} o
 
 msgid "{remaining, plural, one {# phase left} other {# phases left}}"
 msgstr "{remaining, plural, one {# phase left} other {# phases left}}"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} incomplete"
 
 msgid "{removed} planned invoices are removed."
 msgstr "{removed} planned invoices are removed."
@@ -2890,6 +2946,9 @@ msgstr "Absorbed Overhead"
 msgid "Absorption"
 msgstr "Absorption"
 
+msgid "Ac"
+msgstr "Ac"
+
 msgid "Academy"
 msgstr "Academy"
 
@@ -3995,12 +4054,6 @@ msgstr "After Quality releases a unit, reopen the job to receive it."
 msgid "After the correction"
 msgstr "After the correction"
 
-msgid "After you approve"
-msgstr "After you approve"
-
-msgid "After you save"
-msgstr "After you save"
-
 msgid "Afternoon, {name}."
 msgstr "Afternoon, {name}."
 
@@ -4149,6 +4202,9 @@ msgstr "All slotted dimension values are mapped"
 
 msgid "All steps"
 msgstr "All steps"
+
+msgid "All steps done"
+msgstr "All steps done"
 
 msgid "All stock owners"
 msgstr "All stock owners"
@@ -4556,8 +4612,17 @@ msgstr "And {0} more. Resolve these to see the rest."
 msgid "and {remaining} more"
 msgstr "and {remaining} more"
 
+msgid "and <0/> swapped places"
+msgstr "and <0/> swapped places"
+
+msgid "Animated assembly step"
+msgstr "Animated assembly step"
+
 msgid "Anniversary"
 msgstr "Anniversary"
+
+msgid "Annotation {number}"
+msgstr "Annotation {number}"
 
 msgid "Annotation added"
 msgstr "Annotation added"
@@ -4877,8 +4942,8 @@ msgstr "Approve Request"
 msgid "Approve selected ({tickedCount})"
 msgstr "Approve selected ({tickedCount})"
 
-msgid "Approve this row"
-msgstr "Approve this row"
+msgid "Approve this change"
+msgstr "Approve this change"
 
 msgid "Approve ticked rows ({tickedCount})"
 msgstr "Approve ticked rows ({tickedCount})"
@@ -4921,6 +4986,9 @@ msgstr "AQL"
 
 msgid "AQL (Z1.4 / ISO 2859-1)"
 msgstr "AQL (Z1.4 / ISO 2859-1)"
+
+msgid "AQL {aql} · Lvl {level} · {severity}"
+msgstr "AQL {aql} · Lvl {level} · {severity}"
 
 msgid "AR"
 msgstr "AR"
@@ -5561,6 +5629,12 @@ msgstr "Assembly Instruction"
 
 msgid "Assembly Instructions"
 msgstr "Assembly Instructions"
+
+msgid "Assembly reference"
+msgstr "Assembly reference"
+
+msgid "Assembly view"
+msgstr "Assembly view"
 
 msgid "Assembly:"
 msgstr "Assembly:"
@@ -6457,6 +6531,9 @@ msgstr "Bills the work charged to this element and the elements below it"
 msgid "Bills until it is cancelled"
 msgstr "Bills until it is cancelled"
 
+msgid "Bin"
+msgstr "Bin"
+
 msgid "BinderyPress template ID"
 msgstr "BinderyPress template ID"
 
@@ -7240,6 +7317,9 @@ msgstr "Card Holder"
 msgid "Cards"
 msgstr "Cards"
 
+msgid "Carried along with this step"
+msgstr "Carried along with this step"
+
 msgid "Carrier"
 msgstr "Carrier"
 
@@ -7706,6 +7786,9 @@ msgstr "Choose a tax year"
 msgid "Choose a template"
 msgstr "Choose a template"
 
+msgid "Choose a tool"
+msgstr "Choose a tool"
+
 msgid "Choose a value for each conflict, then continue."
 msgstr "Choose a value for each conflict, then continue."
 
@@ -8043,6 +8126,9 @@ msgstr "Collapse Machine"
 msgid "Collapse navigation"
 msgstr "Collapse navigation"
 
+msgid "Collapse panel"
+msgstr "Collapse panel"
+
 msgid "Collapse row"
 msgstr "Collapse row"
 
@@ -8278,6 +8364,9 @@ msgstr "complete"
 msgid "Complete"
 msgstr "Complete"
 
+msgid "Complete ({count} passed)"
+msgstr "Complete ({count} passed)"
+
 #. placeholder {0}: job?.serviceJobId
 msgid "Complete {0}"
 msgstr "Complete {0}"
@@ -8295,6 +8384,12 @@ msgstr "Complete All"
 
 msgid "Complete all quantities on kanban complete scan"
 msgstr "Complete all quantities on kanban complete scan"
+
+msgid "Complete batch"
+msgstr "Complete batch"
+
+msgid "Complete Batch"
+msgstr "Complete Batch"
 
 msgid "Complete Event"
 msgstr "Complete Event"
@@ -10407,6 +10502,9 @@ msgstr "Customer work. Costs hold in Project WIP until revenue is earned"
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Customer Write-Off (Bad Debt)"
 
+msgid "Customer:"
+msgstr "Customer:"
+
 msgid "customers"
 msgstr "customers"
 
@@ -11831,6 +11929,9 @@ msgstr "Discovery"
 
 msgid "Dismiss"
 msgstr "Dismiss"
+
+msgid "Dismiss annotation"
+msgstr "Dismiss annotation"
 
 msgid "Dismissed"
 msgstr "Dismissed"
@@ -13904,6 +14005,9 @@ msgstr "Expand line"
 msgid "Expand Machine"
 msgstr "Expand Machine"
 
+msgid "Expand panel"
+msgstr "Expand panel"
+
 msgid "Expand Recurring Event?"
 msgstr "Expand Recurring Event?"
 
@@ -14139,6 +14243,9 @@ msgstr "Factor"
 
 msgid "Fail"
 msgstr "Fail"
+
+msgid "Fail (out of tolerance)"
+msgstr "Fail (out of tolerance)"
 
 msgid "Failed"
 msgstr "Failed"
@@ -14639,6 +14746,9 @@ msgstr "Filter by…"
 msgid "Filter manufacturing and used in"
 msgstr "Filter manufacturing and used in"
 
+msgid "Filter steps"
+msgstr "Filter steps"
+
 msgid "Filter the list to {limit} rows or fewer"
 msgstr "Filter the list to {limit} rows or fewer"
 
@@ -14737,6 +14847,9 @@ msgstr "Fire on quote lines, sales order lines and sales invoice lines."
 
 msgid "Firm"
 msgstr "Firm"
+
+msgid "First"
+msgstr "First"
 
 msgid "First {count}"
 msgstr "First {count}"
@@ -14867,6 +14980,9 @@ msgstr "Fixture"
 msgid "Fixture ID"
 msgstr "Fixture ID"
 
+msgid "Flag issue"
+msgstr "Flag issue"
+
 msgid "Flags"
 msgstr "Flags"
 
@@ -14899,9 +15015,6 @@ msgstr "FLSA Status"
 
 msgid "Focus on {label}"
 msgstr "Focus on {label}"
-
-msgid "Followed another change"
-msgstr "Followed another change"
 
 msgid "Follows"
 msgstr "Follows"
@@ -15065,6 +15178,9 @@ msgstr "From / To"
 msgid "From <0/>"
 msgstr "From <0/>"
 
+msgid "from <0/> to <1/>"
+msgstr "from <0/> to <1/>"
+
 msgid "From <0/> to <1/>"
 msgstr "From <0/> to <1/>"
 
@@ -15097,6 +15213,9 @@ msgstr "From Period"
 
 msgid "From previous week"
 msgstr "From previous week"
+
+msgid "from step {from} to step {to}"
+msgstr "from step {from} to step {to}"
 
 msgid "From stock no job or order has claimed"
 msgstr "From stock no job or order has claimed"
@@ -15520,6 +15639,12 @@ msgstr "Go to module"
 msgid "Go to revenue recognition runs"
 msgstr "Go to revenue recognition runs"
 
+msgid "Go to step {number}: {name}"
+msgstr "Go to step {number}: {name}"
+
+msgid "Go to step {number}: {name} (done)"
+msgstr "Go to step {number}: {name} (done)"
+
 msgid "Go to that week"
 msgstr "Go to that week"
 
@@ -15775,6 +15900,9 @@ msgstr "Hide menu"
 msgid "Hide monthly revenue"
 msgstr "Hide monthly revenue"
 
+msgid "Hide pins"
+msgstr "Hide pins"
+
 msgid "Hide raw"
 msgstr "Hide raw"
 
@@ -15804,6 +15932,9 @@ msgstr "High"
 
 msgid "Highest allowed"
 msgstr "Highest allowed"
+
+msgid "highlighted"
+msgstr "highlighted"
 
 msgid "Hints in the first row"
 msgstr "Hints in the first row"
@@ -16233,9 +16364,6 @@ msgstr "If depreciation has already run, the next run catches up the months a St
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "If it can't wait for the next call, the leads on both sides decide."
 
-msgid "If it is approved"
-msgstr "If it is approved"
-
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "If it's blocking or a date is at risk, it gets an owner and is tracked."
 
@@ -16663,6 +16791,9 @@ msgstr "Inspect First N"
 msgid "Inspect Item"
 msgstr "Inspect Item"
 
+msgid "inspected"
+msgstr "inspected"
+
 msgid "Inspected by"
 msgstr "Inspected by"
 
@@ -16772,9 +16903,6 @@ msgstr "Instruction for this step"
 
 msgid "Instruction name"
 msgstr "Instruction name"
-
-msgid "Instruction of step {number}"
-msgstr "Instruction of step {number}"
 
 msgid "Instructions"
 msgstr "Instructions"
@@ -17193,6 +17321,24 @@ msgstr "Is supplier org group"
 msgid "Is supplier type group"
 msgstr "Is supplier type group"
 
+msgid "is what is saved now,"
+msgstr "is what is saved now,"
+
+msgid "is what it became."
+msgstr "is what it became."
+
+msgid "is what it becomes if it is approved."
+msgstr "is what it becomes if it is approved."
+
+msgid "is what it becomes when you approve."
+msgstr "is what it becomes when you approve."
+
+msgid "is what it becomes when you save."
+msgstr "is what it becomes when you save."
+
+msgid "is what it was,"
+msgstr "is what it was,"
+
 msgid "ISO 8601"
 msgstr "ISO 8601"
 
@@ -17202,8 +17348,14 @@ msgstr "Issue"
 msgid "Issue (material)"
 msgstr "Issue (material)"
 
+msgid "Issue {partName}"
+msgstr "Issue {partName}"
+
 msgid "issue actions"
 msgstr "issue actions"
+
+msgid "Issue another material"
+msgstr "Issue another material"
 
 msgid "Issue Credit"
 msgstr "Issue Credit"
@@ -17785,9 +17937,6 @@ msgstr "Labels"
 msgid "Labels print at the first operation"
 msgstr "Labels print at the first operation"
 
-msgid "labor"
-msgstr "labor"
-
 msgid "Labor"
 msgstr "Labor"
 
@@ -17881,6 +18030,9 @@ msgstr "Labor Warranty (months)"
 
 msgid "Labor Warranty Ends"
 msgstr "Labor Warranty Ends"
+
+msgid "Labor, timer running"
+msgstr "Labor, timer running"
 
 msgid "Language"
 msgstr "Language"
@@ -18681,6 +18833,12 @@ msgstr "Locked: this record can no longer change."
 msgid "Locking makes the period read-only for operational documents (receipts, shipments, invoices) while still allowing accounting adjustments like depreciation and disposals. A period must be locked before it can be closed."
 msgstr "Locking makes the period read-only for operational documents (receipts, shipments, invoices) while still allowing accounting adjustments like depreciation and disposals. A period must be locked before it can be closed."
 
+msgid "Log completed"
+msgstr "Log completed"
+
+msgid "Log Completed"
+msgstr "Log Completed"
+
 msgid "Log nonconformances and drive a CAPA"
 msgstr "Log nonconformances and drive a CAPA"
 
@@ -18847,6 +19005,9 @@ msgstr "Machine unit"
 
 msgid "Machine Unit"
 msgstr "Machine Unit"
+
+msgid "Machine, timer running"
+msgstr "Machine, timer running"
 
 msgid "Machines, cells, stations"
 msgstr "Machines, cells, stations"
@@ -19733,6 +19894,9 @@ msgstr "Model removed from job"
 msgid "Model removed from line"
 msgstr "Model removed from line"
 
+msgid "Model unavailable"
+msgstr "Model unavailable"
+
 msgid "Model upload"
 msgstr "Model upload"
 
@@ -19817,6 +19981,9 @@ msgstr "More {children} options"
 
 msgid "More actions"
 msgstr "More actions"
+
+msgid "More Actions"
+msgstr "More Actions"
 
 msgid "More actions for {lineName}"
 msgstr "More actions for {lineName}"
@@ -19998,9 +20165,6 @@ msgstr "Moved account"
 msgid "moved from {0}"
 msgstr "moved from {0}"
 
-msgid "Moved from {from} to {to}"
-msgstr "Moved from {from} to {to}"
-
 msgid "Moved from Op {movedFrom}"
 msgstr "Moved from Op {movedFrom}"
 
@@ -20018,6 +20182,9 @@ msgstr "Movements"
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "Moving {0} was cancelled"
+
+msgid "Moving {label}"
+msgstr "Moving {label}"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
 msgstr "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
@@ -20115,9 +20282,6 @@ msgstr "Name {0}"
 
 msgid "Name an internal project owner with decision authority"
 msgstr "Name an internal project owner with decision authority"
-
-msgid "Name of step {number}"
-msgstr "Name of step {number}"
 
 msgid "Name the new element, then press Enter"
 msgstr "Name the new element, then press Enter"
@@ -20504,26 +20668,17 @@ msgstr "New Milestone"
 msgid "New Non Conformance Type"
 msgstr "New Non Conformance Type"
 
-msgid "New operation · {name}"
-msgstr "New operation · {name}"
-
 msgid "New Owner"
 msgstr "New Owner"
 
 msgid "New parameter"
 msgstr "New parameter"
 
-msgid "New parameter · {name}"
-msgstr "New parameter · {name}"
-
 msgid "New part"
 msgstr "New part"
 
 msgid "New Part"
 msgstr "New Part"
-
-msgid "New part · {name}"
-msgstr "New part · {name}"
 
 msgid "New Payment"
 msgstr "New Payment"
@@ -20545,9 +20700,6 @@ msgstr "New PO"
 
 msgid "New Pool"
 msgstr "New Pool"
-
-msgid "New position"
-msgstr "New position"
 
 msgid "New Price Override"
 msgstr "New Price Override"
@@ -20663,14 +20815,8 @@ msgstr "New Shipping Method"
 msgid "New Size"
 msgstr "New Size"
 
-msgid "New slide · {name}"
-msgstr "New slide · {name}"
-
 msgid "New step"
 msgstr "New step"
-
-msgid "New step {step} · {name}"
-msgstr "New step {step} · {name}"
 
 msgid "New Stock Transfer"
 msgstr "New Stock Transfer"
@@ -20710,9 +20856,6 @@ msgstr "New tool"
 
 msgid "New Tool"
 msgstr "New Tool"
-
-msgid "New tool · {name}"
-msgstr "New tool · {name}"
 
 msgid "New Training"
 msgstr "New Training"
@@ -20836,6 +20979,9 @@ msgstr "Next step"
 
 msgid "Next text"
 msgstr "Next text"
+
+msgid "Next unit"
+msgstr "Next unit"
 
 msgid "Next week"
 msgstr "Next week"
@@ -21097,6 +21243,9 @@ msgstr "No companies match \"{query}\""
 
 msgid "No completed jobs within range"
 msgstr "No completed jobs within range"
+
+msgid "No completed steps yet"
+msgstr "No completed steps yet"
 
 msgid "No completion date"
 msgstr "No completion date"
@@ -21440,6 +21589,9 @@ msgstr "No logo uploaded"
 msgid "no longer exists in the current plan"
 msgstr "no longer exists in the current plan"
 
+msgid "no longer used in step {step} · {stepName}"
+msgstr "no longer used in step {step} · {stepName}"
+
 msgid "No match"
 msgstr "No match"
 
@@ -21463,6 +21615,9 @@ msgstr "No matching time"
 
 msgid "No materials"
 msgstr "No materials"
+
+msgid "No materials assigned"
+msgstr "No materials assigned"
 
 msgid "No materials yet"
 msgstr "No materials yet"
@@ -21822,6 +21977,9 @@ msgstr "No running job to cancel"
 msgid "No runs yet"
 msgstr "No runs yet"
 
+msgid "No samples required."
+msgstr "No samples required."
+
 msgid "No schedule lines."
 msgstr "No schedule lines."
 
@@ -21875,6 +22033,9 @@ msgstr "No step results suggest this correction."
 
 msgid "No step selected"
 msgstr "No step selected"
+
+msgid "No steps defined for this operation."
+msgstr "No steps defined for this operation."
 
 msgid "No steps match \"{search}\""
 msgstr "No steps match \"{search}\""
@@ -21968,6 +22129,9 @@ msgstr "No unassigned jobs"
 
 msgid "No unit record"
 msgstr "No unit record"
+
+msgid "No unit selected"
+msgstr "No unit selected"
 
 msgid "No units yet. Add a fleet unit from the Units list before activating the agreement."
 msgstr "No units yet. Add a fleet unit from the Units list before activating the agreement."
@@ -22156,6 +22320,9 @@ msgstr "None available"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not a part or tool of this method."
+msgstr "Not a part or tool of this method."
+
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 
@@ -22192,6 +22359,9 @@ msgstr "Not feasible"
 
 msgid "Not funded"
 msgstr "Not funded"
+
+msgid "Not issued"
+msgstr "Not issued"
 
 msgid "Not job time"
 msgstr "Not job time"
@@ -22266,6 +22436,9 @@ msgstr "Not set: prints as before"
 
 msgid "Not started"
 msgstr "Not started"
+
+msgid "Not started yet"
+msgstr "Not started yet"
 
 msgid "Not synced"
 msgstr "Not synced"
@@ -22444,6 +22617,15 @@ msgstr "Notify someone"
 
 msgid "now"
 msgstr "now"
+
+msgid "now above {above}"
+msgstr "now above {above}"
+
+msgid "now last"
+msgstr "now last"
+
+msgid "now used in step {step} · {stepName}"
+msgstr "now used in step {step} · {stepName}"
 
 msgid "Number"
 msgstr "Number"
@@ -22826,6 +23008,9 @@ msgstr "Only serialized units capitalized as fixed assets can be rented. To add 
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Only the latest {RUN_LIMIT} runs are plotted."
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "Only the operator who recorded this can undo it"
+
 msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
 msgstr "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
 
@@ -22907,8 +23092,11 @@ msgstr "Oops! The link you're trying to access has expired or is no longer valid
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Oops! The link you're trying to access is not valid."
 
-msgid "Op {at}"
-msgstr "Op {at}"
+msgid "Op {aFrom} and Op {bFrom} trade numbers"
+msgstr "Op {aFrom} and Op {bFrom} trade numbers"
+
+msgid "Op {from} becomes Op {to}"
+msgstr "Op {from} becomes Op {to}"
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -22916,21 +23104,11 @@ msgstr "Op {number}"
 msgid "Op {number} · {description}"
 msgstr "Op {number} · {description}"
 
-msgid "Op {opNumber}"
-msgstr "Op {opNumber}"
-
-#. placeholder {0}: operation.description
-msgid "Op {opNumber} · {0}"
-msgstr "Op {opNumber} · {0}"
-
 msgid "Op {order}"
 msgstr "Op {order}"
 
 msgid "Op {order} · {description}"
 msgstr "Op {order} · {description}"
-
-msgid "Op {order} · {name}"
-msgstr "Op {order} · {name}"
 
 msgid "Open"
 msgstr "Open"
@@ -23127,6 +23305,9 @@ msgstr "Open service job"
 msgid "Open Sub-Assembly"
 msgstr "Open Sub-Assembly"
 
+msgid "Open sub-assembly {number}: {title}"
+msgstr "Open sub-assembly {number}: {title}"
+
 msgid "Open task details"
 msgstr "Open task details"
 
@@ -23142,17 +23323,11 @@ msgstr "Open the Onshape Government integration and save its settings to connect
 msgid "Open the Onshape V2 Government integration and save its settings to connect again."
 msgstr "Open the Onshape V2 Government integration and save its settings to connect again."
 
-msgid "Open the operator screen for this step's operation, with sample data."
-msgstr "Open the operator screen for this step's operation, with sample data."
-
 msgid "Open the Ramp integration and try connecting again to finish setup."
 msgstr "Open the Ramp integration and try connecting again to finish setup."
 
 msgid "Open the Setup Map"
 msgstr "Open the Setup Map"
-
-msgid "Open the shop floor screen for this operation, with sample data."
-msgstr "Open the shop floor screen for this operation, with sample data."
 
 msgid "Open this link in the browser where you asked to sign in, or enter the 6-digit code from the email there."
 msgstr "Open this link in the browser where you asked to sign in, or enter the 6-digit code from the email there."
@@ -23266,9 +23441,6 @@ msgstr "Operation Type"
 msgid "Operation unit cost"
 msgstr "Operation unit cost"
 
-msgid "Operation, then its numbered steps"
-msgstr "Operation, then its numbered steps"
-
 msgid "Operations"
 msgstr "Operations"
 
@@ -23316,6 +23488,9 @@ msgstr "Operators can use shared workstations with PIN authentication."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Operators must take each required photo before they can record the step."
+
+msgid "Operators never see this operation on the shop floor: it is not on their schedule, and it cannot be started."
+msgstr "Operators never see this operation on the shop floor: it is not on their schedule, and it cannot be started."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Operators see a warning about unissued serial and batch parts and can still complete."
@@ -23412,6 +23587,9 @@ msgstr "Order Multiple:"
 
 msgid "Order Number"
 msgstr "Order Number"
+
+msgid "Order of operations"
+msgstr "Order of operations"
 
 msgid "Order Qty"
 msgstr "Order Qty"
@@ -23524,6 +23702,9 @@ msgstr "Out of Service Since"
 msgid "Out of service since <0/>"
 msgstr "Out of service since <0/>"
 
+msgid "Out of spec"
+msgstr "Out of spec"
+
 msgid "Outbound"
 msgstr "Outbound"
 
@@ -23550,6 +23731,9 @@ msgstr "Outside processing"
 
 msgid "Outside Processing"
 msgstr "Outside Processing"
+
+msgid "Outside processing runs at the supplier"
+msgstr "Outside processing runs at the supplier"
 
 msgid "Outside supplier"
 msgstr "Outside supplier"
@@ -23788,11 +23972,8 @@ msgstr "part"
 msgid "Part"
 msgstr "Part"
 
-msgid "Part · {name}"
-msgstr "Part · {name}"
-
-msgid "Part {name} on step {step}"
-msgstr "Part {name} on step {step}"
+msgid "Part {name}"
+msgstr "Part {name}"
 
 msgid "Part added and issued successfully"
 msgstr "Part added and issued successfully"
@@ -23871,6 +24052,9 @@ msgstr "Partial Lot"
 
 msgid "Partially Delivered"
 msgstr "Partially Delivered"
+
+msgid "Partially issued"
+msgstr "Partially issued"
 
 msgid "Partially Passed"
 msgstr "Partially Passed"
@@ -23966,8 +24150,11 @@ msgstr "Path"
 msgid "Pause"
 msgstr "Pause"
 
-msgid "Pause {workTypeLabel}"
-msgstr "Pause {workTypeLabel}"
+msgid "Pause {workType}"
+msgstr "Pause {workType}"
+
+msgid "Pause {workTypeLabel} timer"
+msgstr "Pause {workTypeLabel} timer"
 
 msgid "Paused"
 msgstr "Paused"
@@ -24710,8 +24897,8 @@ msgstr "PO Number (no revision)"
 msgid "PO PDF"
 msgstr "PO PDF"
 
-msgid "Point of use: {name} at step {step}"
-msgstr "Point of use: {name} at step {step}"
+msgid "Point of use {name}"
+msgstr "Point of use {name}"
 
 msgid "Policy"
 msgstr "Policy"
@@ -24971,6 +25158,9 @@ msgstr "Previous step"
 
 msgid "Previous text"
 msgstr "Previous text"
+
+msgid "Previous unit"
+msgstr "Previous unit"
 
 #. placeholder {0}: humanizeField(watchedField)
 msgid "Previous value of {0}"
@@ -26181,6 +26371,9 @@ msgstr "Raw Materials"
 msgid "Raw Materials (default)"
 msgstr "Raw Materials (default)"
 
+msgid "Re"
+msgstr "Re"
+
 msgid "Re-convert Model"
 msgstr "Re-convert Model"
 
@@ -26571,6 +26764,9 @@ msgstr "Record the payout of {displayId} to the employee. Pay less than the tota
 
 msgid "Record type"
 msgstr "Record type"
+
+msgid "Recorded"
+msgstr "Recorded"
 
 msgid "Recorded At"
 msgstr "Recorded At"
@@ -27213,6 +27409,9 @@ msgstr "Rental Utilization"
 msgid "Renumber WBS"
 msgstr "Renumber WBS"
 
+msgid "Renumbered to make room"
+msgstr "Renumbered to make room"
+
 msgid "Reopen"
 msgstr "Reopen"
 
@@ -27288,6 +27487,9 @@ msgstr "Reorder-point items plan from stock levels only"
 
 msgid "Reorder-point items plan from their demand"
 msgstr "Reorder-point items plan from their demand"
+
+msgid "Reordered"
+msgstr "Reordered"
 
 msgid "Reordering"
 msgstr "Reordering"
@@ -27597,6 +27799,9 @@ msgstr "Requires inspection. A lot opens when the receipt posts."
 
 msgid "Requires Repair"
 msgstr "Requires Repair"
+
+msgid "Requires Scan"
+msgstr "Requires Scan"
 
 msgid "Requires staffing"
 msgstr "Requires staffing"
@@ -28497,6 +28702,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (finest special)"
 
+msgid "S/N"
+msgstr "S/N"
+
 msgid "Safety stock"
 msgstr "Safety stock"
 
@@ -28796,9 +29004,6 @@ msgstr "Saved dimension value mapping"
 msgid "Saved document layout"
 msgstr "Saved document layout"
 
-msgid "Saved now"
-msgstr "Saved now"
-
 msgid "Saved signature"
 msgstr "Saved signature"
 
@@ -28861,11 +29066,17 @@ msgstr "Scale"
 msgid "Scan"
 msgstr "Scan"
 
+msgid "Scan {partName}"
+msgstr "Scan {partName}"
+
 msgid "Scan a label or search by item ID or tracking ID."
 msgstr "Scan a label or search by item ID or tracking ID."
 
 msgid "Scan a serial, batch or item number"
 msgstr "Scan a serial, batch or item number"
+
+msgid "Scan a tracked entity to add the first sample column."
+msgstr "Scan a tracked entity to add the first sample column."
 
 msgid "Scan or choose a batch number"
 msgstr "Scan or choose a batch number"
@@ -28987,6 +29198,12 @@ msgstr "Scrap / Cost of Quality"
 
 msgid "scrap +{scrap}"
 msgstr "scrap +{scrap}"
+
+msgid "Scrap parts"
+msgstr "Scrap parts"
+
+msgid "Scrap parts of {partName}"
+msgstr "Scrap parts of {partName}"
 
 msgid "Scrap Percent"
 msgstr "Scrap Percent"
@@ -29128,6 +29345,9 @@ msgstr "Search for a company"
 
 msgid "Search for existing or create a new one"
 msgstr "Search for existing or create a new one"
+
+msgid "Search gauges"
+msgstr "Search gauges"
 
 msgid "Search gauges..."
 msgstr "Search gauges..."
@@ -29376,6 +29596,9 @@ msgstr "Select a substance first to see available options"
 msgid "Select a team"
 msgstr "Select a team"
 
+msgid "Select a unit"
+msgstr "Select a unit"
+
 msgid "Select account"
 msgstr "Select account"
 
@@ -29488,6 +29711,9 @@ msgstr "Select event types"
 
 msgid "Select field"
 msgstr "Select field"
+
+msgid "Select gauge"
+msgstr "Select gauge"
 
 msgid "Select Gauge"
 msgstr "Select Gauge"
@@ -30075,9 +30301,6 @@ msgstr "Settings"
 msgid "Settled in the system that kept the books before the cutover. Carbon leaves them out of its totals and marks them Paid on the day before the cutover when you set up accounting."
 msgstr "Settled in the system that kept the books before the cutover. Carbon leaves them out of its totals and marks them Paid on the day before the cutover when you set up accounting."
 
-msgid "setup"
-msgstr "setup"
-
 msgid "Setup"
 msgstr "Setup"
 
@@ -30121,6 +30344,9 @@ msgstr "Setup unit"
 
 msgid "Setup Unit"
 msgstr "Setup Unit"
+
+msgid "Setup, timer running"
+msgstr "Setup, timer running"
 
 msgid "Severities"
 msgstr "Severities"
@@ -30480,6 +30706,9 @@ msgstr "Show a readable Supplier ID column on the supplier list, supplier forms,
 msgid "Show a warning on the shop floor, but let them work."
 msgstr "Show a warning on the shop floor, but let them work."
 
+msgid "Show all"
+msgstr "Show all"
+
 msgid "Show All"
 msgstr "Show All"
 
@@ -30501,6 +30730,9 @@ msgstr "Show block"
 
 msgid "Show calculation"
 msgstr "Show calculation"
+
+msgid "Show completed"
+msgstr "Show completed"
 
 msgid "Show Customer IDs"
 msgstr "Show Customer IDs"
@@ -30525,6 +30757,9 @@ msgstr "Show Durations"
 
 msgid "Show fewer"
 msgstr "Show fewer"
+
+msgid "Show incomplete"
+msgstr "Show incomplete"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Show item IDs on BoM Explorer lines"
@@ -30556,6 +30791,9 @@ msgstr "Show one inventory number the floor and office both trust"
 msgid "Show parent items"
 msgstr "Show parent items"
 
+msgid "Show pins"
+msgstr "Show pins"
+
 msgid "Show raw"
 msgstr "Show raw"
 
@@ -30585,6 +30823,12 @@ msgstr "Show the items on {label}"
 
 msgid "Show the list"
 msgstr "Show the list"
+
+msgid "Show the shop floor screen beside the editor, with sample data. It follows what you type."
+msgstr "Show the shop floor screen beside the editor, with sample data. It follows what you type."
+
+msgid "Show the shop floor screen for this step's operation beside the editor, with sample data."
+msgstr "Show the shop floor screen for this step's operation beside the editor, with sample data."
 
 msgid "Show Trailing Zeros"
 msgstr "Show Trailing Zeros"
@@ -30805,6 +31049,9 @@ msgstr "Slide · {name}"
 #. placeholder {0}: i + 1
 msgid "Slide {0}"
 msgstr "Slide {0}"
+
+msgid "Slide {number}"
+msgstr "Slide {number}"
 
 msgid "Slides"
 msgstr "Slides"
@@ -31088,12 +31335,22 @@ msgstr "Standard weekly hours"
 msgid "Start"
 msgstr "Start"
 
+#. placeholder {0}: workTypeLabels[workType].toLowerCase()
+msgid "Start {0}"
+msgstr "Start {0}"
+
 #. placeholder {0}: plan.stripeTrialPeriodDays
 msgid "Start {0} Day Free Trial"
 msgstr "Start {0} Day Free Trial"
 
-msgid "Start {workTypeLabel}"
-msgstr "Start {workTypeLabel}"
+msgid "Start {workType}"
+msgstr "Start {workType}"
+
+msgid "Start {workTypeLabel} timer"
+msgstr "Start {workTypeLabel} timer"
+
+msgid "Start again"
+msgstr "Start again"
 
 msgid "Start By"
 msgstr "Start By"
@@ -31223,10 +31480,6 @@ msgstr "Stay on this page"
 
 msgid "Step"
 msgstr "Step"
-
-#. placeholder {0}: steps.length + 1
-msgid "Step {0}"
-msgstr "Step {0}"
 
 #. placeholder {0}: subPlan.get(usedIn)?.number ?? ""
 #. placeholder {1}: titleOf(usedIn)
@@ -31529,6 +31782,9 @@ msgstr "Stripe has no customer for this Carbon customer yet. Confirming will cre
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 
+msgid "Struck through"
+msgstr "Struck through"
+
 msgid "Structure"
 msgstr "Structure"
 
@@ -31572,6 +31828,9 @@ msgstr "Sub-Assembly {0} · {openTitle}"
 
 msgid "Sub-Assembly {number}"
 msgstr "Sub-Assembly {number}"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "Sub-Assembly {number} · {title}"
 
 msgid "Sub-assembly expiries only"
 msgstr "Sub-assembly expiries only"
@@ -32113,6 +32372,9 @@ msgstr "Suspected Failure Mode"
 
 msgid "SV"
 msgstr "SV"
+
+msgid "Swapped"
+msgstr "Swapped"
 
 #. placeholder {0}: tracking?.fixedAssetId ?? ""
 msgid "Sweeps cost to asset {0}"
@@ -33379,9 +33641,6 @@ msgstr "The item has no made components at this depth. Include bought components
 msgid "The item has no serial or batch tracking"
 msgstr "The item has no serial or batch tracking"
 
-msgid "The item's 3D model shows here when it has one."
-msgstr "The item's 3D model shows here when it has one."
-
 msgid "The item's rental rate"
 msgstr "The item's rental rate"
 
@@ -33700,6 +33959,9 @@ msgstr "The operation's steps follow the assembly instruction. Steps synced from
 
 msgid "The operations and steps your parts move through"
 msgstr "The operations and steps your parts move through"
+
+msgid "The operator's other actions are not in the preview."
+msgstr "The operator's other actions are not in the preview."
 
 msgid "The order in which members get the group's supply"
 msgstr "The order in which members get the group's supply"
@@ -35129,6 +35391,9 @@ msgstr "Time on this category cannot post to an Expense or Contract WIP project 
 msgid "Time settings updated"
 msgstr "Time settings updated"
 
+msgid "Time type"
+msgstr "Time type"
+
 msgid "Time Utilization"
 msgstr "Time Utilization"
 
@@ -35205,6 +35470,9 @@ msgstr "to {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "To {sentTo} on {sentDate}"
 
+msgid "to a new place"
+msgstr "to a new place"
+
 msgid "To assign"
 msgstr "To assign"
 
@@ -35222,6 +35490,12 @@ msgstr "To Deliver"
 
 msgid "To Location"
 msgstr "To Location"
+
+msgid "To make room, Op {fromFirst}–{fromLast} are now Op {toFirst}–{toLast}."
+msgstr "To make room, Op {fromFirst}–{fromLast} are now Op {toFirst}–{toLast}."
+
+msgid "To make room:"
+msgstr "To make room:"
 
 msgid "To next week"
 msgstr "To next week"
@@ -35334,11 +35608,8 @@ msgstr "tool"
 msgid "Tool"
 msgstr "Tool"
 
-msgid "Tool · {name}"
-msgstr "Tool · {name}"
-
-msgid "Tool {name} on step {step}"
-msgstr "Tool {name} on step {step}"
+msgid "Tool {name}"
+msgstr "Tool {name}"
 
 msgid "Tool Details"
 msgstr "Tool Details"
@@ -35843,9 +36114,6 @@ msgstr "Type an email and press Enter to add an external recipient"
 msgid "Type of Permission Update"
 msgstr "Type of Permission Update"
 
-msgid "Type of step {number}"
-msgstr "Type of step {number}"
-
 msgid "Type to search across your workspace"
 msgstr "Type to search across your workspace"
 
@@ -36006,6 +36274,12 @@ msgstr "Unique, without spaces (max 10 characters), such as kg or BX"
 msgid "Unit"
 msgstr "Unit"
 
+msgid "Unit {number}"
+msgstr "Unit {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "Unit {position} / {count}"
+
 msgid "Unit actions"
 msgstr "Unit actions"
 
@@ -36042,9 +36316,6 @@ msgstr "Unit of measure code"
 
 msgid "Unit of Measures"
 msgstr "Unit of Measures"
-
-msgid "Unit of step {number}"
-msgstr "Unit of step {number}"
 
 msgid "Unit price"
 msgstr "Unit price"
@@ -36127,6 +36398,9 @@ msgstr "unknown location"
 
 msgid "Unknown part"
 msgstr "Unknown part"
+
+msgid "Unknown tool"
+msgstr "Unknown tool"
 
 msgid "Unknown variable {variable}"
 msgstr "Unknown variable {variable}"
@@ -36215,9 +36489,6 @@ msgstr "Unrelease"
 
 msgid "Unrelease Batch"
 msgstr "Unrelease Batch"
-
-msgid "Unsaved change"
-msgstr "Unsaved change"
 
 msgid "Unsaved changes"
 msgstr "Unsaved changes"
@@ -36855,6 +37126,9 @@ msgstr "Version {0} · Draft"
 msgid "Version {0} is published now and will be replaced."
 msgstr "Version {0} is published now and will be replaced."
 
+msgid "Version {version}"
+msgstr "Version {version}"
+
 msgid "Version {version} confirmed"
 msgstr "Version {version} confirmed"
 
@@ -36957,6 +37231,9 @@ msgstr "View full size"
 
 msgid "View History"
 msgstr "View History"
+
+msgid "View image full screen"
+msgstr "View image full screen"
 
 msgid "View in Academy"
 msgstr "View in Academy"
@@ -37252,6 +37529,9 @@ msgstr "Warranty and Site"
 
 msgid "Warranty Expense"
 msgstr "Warranty Expense"
+
+msgid "was Op {was}"
+msgstr "was Op {was}"
 
 msgid "Watch"
 msgstr "Watch"
@@ -38157,9 +38437,6 @@ msgstr "Work shift tracking is active."
 
 msgid "Work Site"
 msgstr "Work Site"
-
-msgid "Work type"
-msgstr "Work type"
 
 msgid "Workflow"
 msgstr "Workflow"

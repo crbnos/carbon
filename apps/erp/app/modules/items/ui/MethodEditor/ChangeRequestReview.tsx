@@ -46,18 +46,18 @@ import {
 import { postMethodJson, useApproveRequests } from "./change-requests";
 import { ChangeRequestStatus } from "./ChangeRequestStatus";
 import {
+  ChangeStoryView,
+  type RowSelection,
+  useValueText
+} from "./ChangeStory";
+import {
   fieldSpec,
   type ReviewContext,
   reviewContext,
   reviewGroups,
   reviewValue
 } from "./review-diff";
-import {
-  type MethodApproval,
-  ReviewGroups,
-  type RowSelection,
-  useValueText
-} from "./ReviewSheet";
+import type { MethodApproval } from "./ReviewSheet";
 import { ShopFloorPreview } from "./ShopFloorPreview";
 import {
   MethodEditorStoreProvider,
@@ -311,10 +311,10 @@ function RequestBody({
                 <Trans>Preview on the shop floor</Trans>
               </Button>
             </div>
-            <ReviewGroups
+            <ChangeStoryView
               groups={groups}
               rootType={root.type}
-              after={canDecide ? "approve" : "submit"}
+              mode={canDecide ? "approve" : "submit"}
               selection={selection}
             />
           </>
@@ -322,9 +322,7 @@ function RequestBody({
         <ShopFloorPreview
           open={previewOpen}
           onOpenChange={setPreviewOpen}
-          operation={null}
           changed={changedOperations}
-          readOnly
         />
       </DrawerBody>
       {(canWithdraw || canResubmit) && !canDecide && (

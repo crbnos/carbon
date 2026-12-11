@@ -342,6 +342,17 @@ export function createRow(
   if (m.rows.has(key) || !parentFits(entity, parent)) return null;
   if (parent && (!m.rows.has(parent) || isGone(m, parent))) return null;
   const tx = new Recorder();
+  insertRow(tx, m, { entity, parent, after, fields }, lineageId);
+  return tx.patches;
+}
+
+function insertRow(
+  tx: Recorder,
+  m: MethodModel,
+  { entity, parent, after, fields }: CreateInput,
+  lineageId: string
+): RowKey {
+  const key = rowKey(entity, lineageId);
   tx.set(m.rows, key, {
     key,
     entity,
@@ -352,29 +363,59 @@ export function createRow(
   });
   tx.flag(m.created, key, true);
   place(tx, m, key, entity, parent, after);
-  return tx.patches;
+  return key;
 }
+
+function moveOne(
+  tx: Recorder,
+  m: MethodModel,
+  key: RowKey,
+  parent: RowKey | null,
+  after: After
+) {
+  unplace(tx, m, key);
+  place(
+    tx,
+    m,
+    key,
+    m.rows.get(key)!.entity,
+    parent,
+    after === key ? undefined : after
+  );
+  if (!m.created.has(key)) tx.flag(m.moved, key, true);
+}
+
+/** A user's move, as the server will save it: `newLineageId` names a tool a moved step takes with it. */
+export type Carry = { newLineageId: () => string };
 
 /**
  * Moves rows, in the order given, to an operation (`to`; `undefined` keeps
  * each row's parent, `null` takes a part off every operation) and after
  * `after` among the siblings of `after`'s entity; rows of other entities go
  * last. Each later row goes after the one before it.
+ *
+ * With `carry`, the move also does what the server does with it, so the
+ * editor shows the method it will save: a step that changes operation takes
+ * the parts and tools only its moving steps use, links to the new operation's
+ * tool of the same item, and leaves a part it shares with a step that stays
+ * (its link goes); a part or tool that changes operation leaves the steps not
+ * on its new one. Without it (a draft replayed), only the rows named move.
  */
 export function moveRows(
   m: MethodModel,
   keys: readonly RowKey[],
-  { to, after }: { to?: RowKey | null; after?: After }
+  { to, after }: { to?: RowKey | null; after?: After },
+  carry?: Carry
 ): Command | null {
   const tx = new Recorder();
   const cursor = new Map<MethodRowEntity, After>();
+  const steps: RowKey[] = [];
+  const left: RowKey[] = [];
   for (const key of keys) {
     const row = m.rows.get(key);
     if (!row || !isMovable(row.entity) || isGone(m, key)) continue;
-    const parent =
-      to === undefined || row.entity === "operation"
-        ? (m.parent.get(key) ?? null)
-        : to;
+    const from = m.parent.get(key) ?? null;
+    const parent = to === undefined || row.entity === "operation" ? from : to;
     if (!parentFits(row.entity, parent)) continue;
     if (parent && (!m.rows.has(parent) || isGone(m, parent))) continue;
     const anchor = cursor.has(row.entity)
@@ -382,12 +423,207 @@ export function moveRows(
       : after === null || (after && after.startsWith(`${row.entity}:`))
         ? after
         : undefined;
-    unplace(tx, m, key);
-    place(tx, m, key, row.entity, parent, anchor === key ? undefined : anchor);
-    if (!m.created.has(key)) tx.flag(m.moved, key, true);
+    moveOne(tx, m, key, parent, anchor);
     cursor.set(row.entity, key);
+    if (!carry || parent === from) continue;
+    if (row.entity === "step") steps.push(key);
+    else if (row.entity !== "operation") left.push(key);
+  }
+  // After every row has moved, so a part or tool keeps a step that moved with
+  // it, whatever the order, and a part shared by two moving steps goes once.
+  for (const key of left) leaveSteps(tx, m, key);
+  if (carry) for (const step of steps) takeLinked(tx, m, step, carry);
+  return done(tx);
+}
+
+/** The live steps linked to a tool or part. */
+function stepsLinkedTo(m: MethodModel, target: RowKey): RowKey[] {
+  const steps: RowKey[] = [];
+  for (const [step, list] of m.links)
+    if (!isGone(m, step) && list.some((l) => l.target === target))
+      steps.push(step);
+  return steps;
+}
+
+function linkIn(tx: Recorder, m: MethodModel, step: RowKey, link: StepLink) {
+  const list = m.links.get(step) ?? EMPTY_LINKS;
+  const i = list.findIndex((l) => sameLink(l, link));
+  if (i >= 0 && list[i]!.quantity === link.quantity) return;
+  tx.set(
+    m.links,
+    step,
+    i < 0 ? [...list, link] : list.map((l, j) => (j === i ? link : l))
+  );
+}
+
+function unlinkIn(tx: Recorder, m: MethodModel, step: RowKey, target: RowKey) {
+  const list = m.links.get(step) ?? EMPTY_LINKS;
+  const next = list.filter((l) => l.target !== target);
+  if (next.length < list.length)
+    tx.set(m.links, step, next.length > 0 ? next : ABSENT);
+}
+
+/** A part or tool now on another operation stays linked only to steps of its own operation. */
+function leaveSteps(tx: Recorder, m: MethodModel, target: RowKey) {
+  const parent = m.parent.get(target) ?? null;
+  for (const step of stepsLinkedTo(m, target))
+    if (m.parent.get(step) !== parent) unlinkIn(tx, m, step, target);
+}
+
+/** A step on a new operation takes its tools and parts, as the server's commit does. */
+function takeLinked(tx: Recorder, m: MethodModel, step: RowKey, carry: Carry) {
+  const operation = m.parent.get(step) ?? null;
+  if (!operation) return;
+  for (const link of m.links.get(step) ?? EMPTY_LINKS) {
+    const { target } = link;
+    if (isGone(m, target) || m.parent.get(target) === operation) continue;
+    if (link.entity === "materialStep") {
+      const shared = stepsLinkedTo(m, target).some(
+        (s) => m.parent.get(s) !== operation
+      );
+      // The server refuses to split a part between operations.
+      if (shared) unlinkIn(tx, m, step, target);
+      else moveOne(tx, m, target, operation, undefined);
+      continue;
+    }
+    // A tool is the new operation's tool of the same item; else the tool
+    // itself when only moving steps use it, so it keeps its history; else a
+    // copy, and the old one goes when no step uses it.
+    const values = rowValues(m.rows.get(target)!, m.edits.get(target));
+    const twin = (
+      m.children.get(groupKey(operation, "tool")) ?? EMPTY_KEYS
+    ).find(
+      (k) => rowValues(m.rows.get(k)!, m.edits.get(k)).toolId === values.toolId
+    );
+    const shared = stepsLinkedTo(m, target).some(
+      (s) => m.parent.get(s) !== operation
+    );
+    if (!twin && !shared) {
+      moveOne(tx, m, target, operation, undefined);
+      continue;
+    }
+    const next =
+      twin ??
+      insertRow(
+        tx,
+        m,
+        {
+          entity: "tool",
+          parent: operation,
+          fields: { toolId: values.toolId, quantity: values.quantity }
+        },
+        carry.newLineageId()
+      );
+    unlinkIn(tx, m, step, target);
+    linkIn(tx, m, step, { entity: "toolStep", target: next, quantity: null });
+    if (stepsLinkedTo(m, target).length === 0) {
+      unplace(tx, m, target);
+      tx.flag(m.deleted, target, true);
+    }
+  }
+}
+
+/** Where a dragged part or tool lands. */
+export type RowPlace = {
+  /** The operation; `null`, the whole method (a part only). */
+  to: RowKey | null;
+  /** A step of `to` to link it to; `null` to link it to none. */
+  step: RowKey | null;
+  /** The step it was listed under: that link moves to `step`, with its quantity. */
+  from: RowKey | null;
+  /** Its place among `to`'s parts; `false` keeps its place, or last on a new operation. */
+  after: After | false;
+};
+
+/**
+ * One command that puts a part or tool on an operation and under one of its
+ * steps, or under none (every link goes). A move to another operation leaves
+ * the old one's steps, as `moveRows` with `carry` does.
+ */
+export function placeRow(
+  m: MethodModel,
+  key: RowKey,
+  { to, step, from, after }: RowPlace
+): Command | null {
+  const row = m.rows.get(key);
+  if (!row || (row.entity !== "material" && row.entity !== "tool")) return null;
+  if (isGone(m, key) || !parentFits(row.entity, to)) return null;
+  if (to && (!m.rows.has(to) || isGone(m, to))) return null;
+  if (step && (isGone(m, step) || m.parent.get(step) !== to)) return null;
+  // Read before the move takes the part off its old steps.
+  const quantity = from
+    ? ((m.links.get(from) ?? EMPTY_LINKS).find((l) => l.target === key)
+        ?.quantity ?? null)
+    : null;
+  const tx = new Recorder();
+  const was = m.parent.get(key) ?? null;
+  const ordered = row.entity === "material" && after !== false;
+  if (to !== was || ordered) {
+    moveOne(tx, m, key, to, after === false ? undefined : after);
+    if (to !== was) leaveSteps(tx, m, key);
+  }
+  if (step === null) {
+    for (const s of stepsLinkedTo(m, key)) unlinkIn(tx, m, s, key);
+  } else if (step !== from) {
+    if (from) unlinkIn(tx, m, from, key);
+    linkIn(tx, m, step, {
+      entity: row.entity === "tool" ? "toolStep" : "materialStep",
+      target: key,
+      quantity: row.entity === "tool" ? null : quantity
+    });
   }
   return done(tx);
+}
+
+/**
+ * PURE. An operation's parts or tools listed under one of its steps (`step`)
+ * or under the operation itself (`null`), in the operation's order. One is
+ * listed under the first of its steps it links to; one linked to none of them
+ * is listed under the operation.
+ */
+export function rowsListedUnder(
+  m: MethodModel,
+  operation: RowKey,
+  step: RowKey | null,
+  entity: "material" | "tool"
+): RowKey[] {
+  const first = new Map<RowKey, RowKey>();
+  for (const s of m.children.get(groupKey(operation, "step")) ?? EMPTY_KEYS)
+    for (const link of m.links.get(s) ?? EMPTY_LINKS)
+      if (!first.has(link.target)) first.set(link.target, s);
+  return (m.children.get(groupKey(operation, entity)) ?? EMPTY_KEYS).filter(
+    (key) => (first.get(key) ?? null) === step
+  );
+}
+
+/** Where a dragged row is dropped among its new siblings. */
+export type DropAt =
+  | "first"
+  | "last"
+  | { readonly side: "before" | "after"; readonly of: RowKey };
+
+/**
+ * PURE. The `after` that puts `key` at `at` among `siblings` (its new
+ * parent's list, which holds it when the parent does not change), for
+ * `moveRows`. `false` when the row would stay where it is, or `at` names a row
+ * not in the list.
+ */
+export function afterForDrop(
+  siblings: readonly RowKey[],
+  key: RowKey,
+  at: DropAt
+): After | false {
+  const others = siblings.filter((k) => k !== key);
+  let index: number;
+  if (at === "first") index = 0;
+  else if (at === "last") index = others.length;
+  else {
+    const found = others.indexOf(at.of);
+    if (found < 0) return false;
+    index = at.side === "before" ? found : found + 1;
+  }
+  if (siblings.indexOf(key) === index) return false;
+  return index === 0 ? null : others[index - 1]!;
 }
 
 /** Deletes rows; their children go with them. On an item method an operation's parts stay, on no operation, as the server keeps them. */
@@ -433,21 +669,13 @@ export function linkStep(
     isGone(m, target)
   )
     return null;
-  const link: StepLink = {
+  const tx = new Recorder();
+  linkIn(tx, m, step, {
     entity,
     target,
     quantity: entity === "toolStep" ? null : quantity
-  };
-  const list = m.links.get(step) ?? EMPTY_LINKS;
-  const i = list.findIndex((l) => sameLink(l, link));
-  if (i >= 0 && list[i]!.quantity === link.quantity) return null;
-  const tx = new Recorder();
-  tx.set(
-    m.links,
-    step,
-    i < 0 ? [...list, link] : list.map((l, j) => (j === i ? link : l))
-  );
-  return tx.patches;
+  });
+  return done(tx);
 }
 
 export function unlinkStep(
@@ -832,45 +1060,40 @@ const operationNumberCache = new WeakMap<
 >();
 
 /**
- * PURE. The number each operation carries once saved ("Op 20"): its saved
- * `order`, or for one created or moved here the order the server gives it
- * from its place (`orderFor` in `items.utils.ts`: between its neighbours, or
- * one past the last). Cached by the operation list, which a create, move or
- * delete replaces.
+ * PURE. The number each operation carries once saved ("Op 2"), as the server
+ * gives it (`renumberOperations` in `items.utils.ts`): the saved operations
+ * keep their numbers, handed out in their order here, so two that swap places
+ * swap numbers; a new one takes a number between its neighbours, one past the
+ * last or one before the first. Cached by the operation list, which a
+ * create, move or delete replaces.
  */
 export function operationNumbers(m: MethodModel): ReadonlyMap<RowKey, number> {
   const list = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
   const cached = operationNumberCache.get(list);
   if (cached) return cached;
-  const saved = (key: RowKey) => {
-    if (m.created.has(key) || m.moved.has(key)) return null;
-    const order = Number(m.rows.get(key)?.data.order);
-    return Number.isFinite(order) ? order : null;
-  };
+  const isSaved = (key: RowKey) => !m.created.has(key);
+  const saved = list
+    .filter(isSaved)
+    .map((key) => Number(m.rows.get(key)?.data.order))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
   const numbers = new Map<RowKey, number>();
-  let prev: number | null = null;
-  for (let i = 0; i < list.length; i++) {
-    const key = list[i]!;
-    const own = saved(key);
-    let number: number;
-    if (own !== null && (prev === null || own > prev)) number = own;
-    else {
-      let next: number | null = null;
-      for (let j = i + 1; j < list.length && next === null; j++) {
-        const later = saved(list[j]!);
-        if (later !== null && (prev === null || later > prev)) next = later;
-      }
-      number =
-        prev === null
-          ? next === null
+  let next = 0;
+  let previous: number | null = null;
+  for (const key of list) {
+    const following = saved[next] ?? null;
+    const number: number =
+      isSaved(key) && following !== null
+        ? saved[next++]!
+        : previous === null
+          ? following === null
             ? 1
-            : next - 1
-          : next === null
-            ? prev + 1
-            : (prev + next) / 2;
-    }
+            : following - 1
+          : following === null
+            ? previous + 1
+            : (previous + following) / 2;
     numbers.set(key, number);
-    prev = number;
+    previous = number;
   }
   operationNumberCache.set(list, numbers);
   return numbers;

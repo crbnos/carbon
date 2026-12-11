@@ -6,9 +6,10 @@ import type { JSONContent } from "@carbon/react";
 import { cn, generateHTML, ImageZoomViewer } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentProps, ReactNode } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { stepMentionIds } from "../description";
 import type { InstructionStep, StepSlide } from "../types";
+import { MentionLinks, type RenderMention } from "./MentionLinks";
 
 type Annotations = NonNullable<
   ComponentProps<typeof ImageZoomViewer>["annotations"]
@@ -26,13 +27,16 @@ export function StepMedia({
   slides = EMPTY_SLIDES,
   showDescription,
   resolveImageUrl,
-  renderMentions
+  renderMentions,
+  renderMention
 }: {
   description: InstructionStep["description"];
   slides?: StepSlide[];
   showDescription: boolean;
   resolveImageUrl: (path: string) => string;
   renderMentions?: (itemIds: string[]) => ReactNode;
+  /** The card a hovered or pressed mention in the description opens. */
+  renderMention?: RenderMention;
 }) {
   const { t } = useLingui();
   const imageSlides = slides
@@ -58,6 +62,10 @@ export function StepMedia({
   const activeSlide =
     viewerIndex !== null ? (imageSlides[viewerIndex] ?? null) : null;
   const mentionIds = renderMentions ? stepMentionIds(description) : [];
+  const descriptionHtml = useMemo(
+    () => (showDescription ? generateHTML(description as JSONContent) : ""),
+    [description, showDescription]
+  );
 
   return (
     <>
@@ -109,11 +117,10 @@ export function StepMedia({
         </div>
       )}
       {showDescription && (
-        <div
+        <MentionLinks
+          html={descriptionHtml}
+          renderMention={renderMention}
           className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-          dangerouslySetInnerHTML={{
-            __html: generateHTML(description as JSONContent)
-          }}
         />
       )}
       {mentionIds.length > 0 && renderMentions?.(mentionIds)}

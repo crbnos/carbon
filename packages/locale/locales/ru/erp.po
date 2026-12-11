@@ -31,8 +31,14 @@ msgstr ", {residual}% остаточная"
 msgid ", {years}yr"
 msgstr ", {years}год"
 
+msgid ", not running"
+msgstr ", не в работе"
+
 msgid ", rounded. Show the exact amount"
 msgstr ", округлено. Показать точную сумму"
+
+msgid ", running"
+msgstr ", в работе"
 
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
@@ -737,6 +743,11 @@ msgstr "{0} сообщает, что реестр ведется"
 msgid "{0} rows"
 msgstr "{0} строк"
 
+#. placeholder {0}: running.workType
+#. placeholder {1}: running.elapsed
+msgid "{0} running: {1}"
+msgstr "{0} в работе: {1}"
+
 #. placeholder {0}: selected.label
 msgid "{0} runs over time"
 msgstr "Запуски во времени: {0}"
@@ -946,6 +957,9 @@ msgstr "{categoryLabel}: наценка для количества {quantity}"
 msgid "{chainLabel}. Consider pointing this part directly at the final successor."
 msgstr "{chainLabel}. Рассмотрите возможность указания этой детали непосредственно на финального преемника."
 
+msgid "{characteristic}, sample {sample}"
+msgstr "{characteristic}, выборка {sample}"
+
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# строка не включает дополнительные услуги или доставку из заказа} few {# строки не включают дополнительные услуги или доставку из заказа} many {# строк не включают дополнительные услуги или доставку из заказа} other {# строки не включают дополнительные услуги или доставку из заказа}}"
 
@@ -970,6 +984,9 @@ msgstr "{columns} не соответствует существующему «{
 msgid "{columns} does not match an existing record."
 msgstr "{columns} не соответствует существующей записи."
 
+msgid "{companyName} logo"
+msgstr "Логотип {companyName}"
+
 msgid "{complete} of {quantity}"
 msgstr "{complete} из {quantity}"
 
@@ -986,6 +1003,9 @@ msgstr "{componentCount, plural, one {# компонент} other {# компо�
 msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
 msgstr "{conflicts, plural, one {# конфликт} few {# конфликта} many {# конфликтов} other {# конфликта}}"
 
+msgid "{count, plural, one {# added} other {# added}}"
+msgstr "{count, plural, one {# добавлено} other {# добавлено}}"
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# актив} few {# актива} many {# активов} other {# активов}}"
 
@@ -995,8 +1015,23 @@ msgstr "{count, plural, one {# не может быть запланирован
 msgid "{count, plural, one {# course} other {# courses}}"
 msgstr "{count, plural, one {# курс} other {# курсов}}"
 
+msgid "{count, plural, one {# edited} other {# edited}}"
+msgstr "{count, plural, one {# изменено} other {# изменено}}"
+
+msgid "{count, plural, one {# linked} other {# linked}}"
+msgstr "{count, plural, one {# связано} other {# связано}}"
+
 msgid "{count, plural, one {# More After {fenceLabel}} other {# More After {fenceLabel}}}"
 msgstr "{count, plural, one {# еще после {fenceLabel}} few {# еще после {fenceLabel}} many {# еще после {fenceLabel}} other {# еще после {fenceLabel}}}"
+
+msgid "{count, plural, one {# moved} other {# moved}}"
+msgstr "{count, plural, one {# перемещено} other {# перемещено}}"
+
+msgid "{count, plural, one {# removed} other {# removed}}"
+msgstr "{count, plural, one {# удалено} other {# удалено}}"
+
+msgid "{count, plural, one {# reordered} other {# reordered}}"
+msgstr "{count, plural, one {# переупорядочено} other {# переупорядочено}}"
 
 msgid "{count, plural, one {# row} other {# rows}}"
 msgstr "{count, plural, one {# строка} few {# строки} many {# строк} other {# строки}}"
@@ -1004,8 +1039,14 @@ msgstr "{count, plural, one {# строка} few {# строки} many {# стр
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {Выбрано: #} few {Выбрано: #} many {Выбрано: #} other {Выбрано: #}}"
 
+msgid "{count, plural, one {# swapped} other {# swapped}}"
+msgstr "{count, plural, one {# поменяно местами} other {# поменяно местами}}"
+
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {# инструмент этой операции не привязан к шагу, поэтому он показывается на каждом шаге.} few {# инструмента этой операции не привязаны к шагу, поэтому они показываются на каждом шаге.} many {# инструментов этой операции не привязаны к шагу, поэтому они показываются на каждом шаге.} other {# инструмента этой операции не привязаны к шагу, поэтому они показываются на каждом шаге.}}"
+
+msgid "{count, plural, one {# unlinked} other {# unlinked}}"
+msgstr "{count, plural, one {# отвязано} other {# отвязано}}"
 
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}"
@@ -1130,6 +1171,12 @@ msgstr "{done} из {stepCount} шагов завершено"
 msgid "{done} of {total} phases complete"
 msgstr "{done} из {total} этапов завершено"
 
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} выполнено"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} завершено"
+
 msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
@@ -1247,6 +1294,9 @@ msgstr "{label} · изменено"
 
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} используется документами, операциями или учетными записями по умолчанию, поэтому не может быть удалена."
+
+msgid "{label} stays where it was"
+msgstr "{label} остаётся на месте"
 
 msgid "{leadTime, plural, one {# day} other {# days}}"
 msgstr "{leadTime, plural, one {# день} few {# дня} many {# дней} other {# дня}}"
@@ -1433,6 +1483,9 @@ msgstr "{partCount, plural, one {# деталь} other {# деталей}}"
 msgid "{passing} of {total} assets"
 msgstr "{passing} из {total} активов"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {Отсканируйте # деталь, чтобы завершить этот шаг} few {Отсканируйте # детали, чтобы завершить этот шаг} many {Отсканируйте # деталей, чтобы завершить этот шаг} other {Отсканируйте # детали, чтобы завершить этот шаг}}"
+
 msgid "{percent} picked"
 msgstr "{percent} отобрано"
 
@@ -1502,6 +1555,9 @@ msgstr "{remaining, plural, one {{jobId} завершен. # единица не
 
 msgid "{remaining, plural, one {# phase left} other {# phases left}}"
 msgstr "{remaining, plural, one {# этап остался} other {# этапов осталось}}"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} не завершено"
 
 msgid "{removed} planned invoices are removed."
 msgstr "{removed} запланированные счет-фактуры удалены."
@@ -2890,6 +2946,9 @@ msgstr "Поглощённые накладные расходы"
 msgid "Absorption"
 msgstr "Абсорбция"
 
+msgid "Ac"
+msgstr "Ac"
+
 msgid "Academy"
 msgstr "Академия"
 
@@ -3995,12 +4054,6 @@ msgstr "Когда отдел качества разрешит использо
 msgid "After the correction"
 msgstr "После исправления"
 
-msgid "After you approve"
-msgstr "После того как вы утвердите"
-
-msgid "After you save"
-msgstr "После сохранения"
-
 msgid "Afternoon, {name}."
 msgstr "Добрый день, {name}."
 
@@ -4149,6 +4202,9 @@ msgstr "Все значения измерений сопоставлены"
 
 msgid "All steps"
 msgstr "Все шаги"
+
+msgid "All steps done"
+msgstr "Все шаги выполнены"
 
 msgid "All stock owners"
 msgstr "Все владельцы запасов"
@@ -4556,8 +4612,17 @@ msgstr "И еще {0}. Разрешите эти проблемы, чтобы у
 msgid "and {remaining} more"
 msgstr "и ещё {remaining}"
 
+msgid "and <0/> swapped places"
+msgstr "и <0/> поменялись местами"
+
+msgid "Animated assembly step"
+msgstr "Анимированный шаг сборки"
+
 msgid "Anniversary"
 msgstr "Годовщина"
+
+msgid "Annotation {number}"
+msgstr "Аннотация {number}"
 
 msgid "Annotation added"
 msgstr "Аннотация добавлена"
@@ -4877,8 +4942,8 @@ msgstr "Утвердить запрос"
 msgid "Approve selected ({tickedCount})"
 msgstr "Утвердить выбранные ({tickedCount})"
 
-msgid "Approve this row"
-msgstr "Утвердить эту строку"
+msgid "Approve this change"
+msgstr "Утвердить это изменение"
 
 msgid "Approve ticked rows ({tickedCount})"
 msgstr "Утвердить отмеченные строки ({tickedCount})"
@@ -4921,6 +4986,9 @@ msgstr "AQL"
 
 msgid "AQL (Z1.4 / ISO 2859-1)"
 msgstr "AQL (Z1.4 / ISO 2859-1)"
+
+msgid "AQL {aql} · Lvl {level} · {severity}"
+msgstr "AQL {aql} · Ур. {level} · {severity}"
 
 msgid "AR"
 msgstr "Дебиторская задолженность"
@@ -5561,6 +5629,12 @@ msgstr "Инструкция по сборке"
 
 msgid "Assembly Instructions"
 msgstr "Инструкции по сборке"
+
+msgid "Assembly reference"
+msgstr "Эталонная сборка"
+
+msgid "Assembly view"
+msgstr "Вид сборки"
 
 msgid "Assembly:"
 msgstr "Сборка:"
@@ -6457,6 +6531,9 @@ msgstr "Выставляет счета за работу, зарядованн�
 msgid "Bills until it is cancelled"
 msgstr "Выставляет счета до отмены"
 
+msgid "Bin"
+msgstr "Ячейка"
+
 msgid "BinderyPress template ID"
 msgstr "ID шаблона BinderyPress"
 
@@ -7240,6 +7317,9 @@ msgstr "Держатель карты"
 msgid "Cards"
 msgstr "Карточки"
 
+msgid "Carried along with this step"
+msgstr "Переносится вместе с этим шагом"
+
 msgid "Carrier"
 msgstr "Перевозчик"
 
@@ -7706,6 +7786,9 @@ msgstr "Выберите налоговый год"
 msgid "Choose a template"
 msgstr "Выберите шаблон"
 
+msgid "Choose a tool"
+msgstr "Выберите инструмент"
+
 msgid "Choose a value for each conflict, then continue."
 msgstr "Выберите значение для каждого конфликта и продолжите."
 
@@ -8043,6 +8126,9 @@ msgstr "Свернуть станок"
 msgid "Collapse navigation"
 msgstr "Свернуть навигацию"
 
+msgid "Collapse panel"
+msgstr "Свернуть панель"
+
 msgid "Collapse row"
 msgstr "Свернуть строку"
 
@@ -8278,6 +8364,9 @@ msgstr "завершено"
 msgid "Complete"
 msgstr "Завершить"
 
+msgid "Complete ({count} passed)"
+msgstr "Завершить ({count} пройдено)"
+
 #. placeholder {0}: job?.serviceJobId
 msgid "Complete {0}"
 msgstr "Завершить {0}"
@@ -8295,6 +8384,12 @@ msgstr "Завершить все"
 
 msgid "Complete all quantities on kanban complete scan"
 msgstr "Завершить все количества при сканировании завершения канбана"
+
+msgid "Complete batch"
+msgstr "Завершить серию"
+
+msgid "Complete Batch"
+msgstr "Завершить серию"
 
 msgid "Complete Event"
 msgstr "Завершить событие"
@@ -10407,6 +10502,9 @@ msgstr "Работы для покупателя. Себестоимость о�
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Списание покупателя (Безнадежная задолженность)"
 
+msgid "Customer:"
+msgstr "Покупатель:"
+
 msgid "customers"
 msgstr "покупатели"
 
@@ -11831,6 +11929,9 @@ msgstr "Обнаружение"
 
 msgid "Dismiss"
 msgstr "Отклонить"
+
+msgid "Dismiss annotation"
+msgstr "Скрыть аннотацию"
 
 msgid "Dismissed"
 msgstr "Отклонено"
@@ -13904,6 +14005,9 @@ msgstr "Развернуть строку"
 msgid "Expand Machine"
 msgstr "Развернуть Станок"
 
+msgid "Expand panel"
+msgstr "Развернуть панель"
+
 msgid "Expand Recurring Event?"
 msgstr "Развернуть повторяющиеся события?"
 
@@ -14139,6 +14243,9 @@ msgstr "Коэффициент"
 
 msgid "Fail"
 msgstr "Не годен"
+
+msgid "Fail (out of tolerance)"
+msgstr "Не годен (вне допуска)"
 
 msgid "Failed"
 msgstr "Неудачно"
@@ -14639,6 +14746,9 @@ msgstr "Фильтровать по…"
 msgid "Filter manufacturing and used in"
 msgstr "Фильтр: производство и где используется"
 
+msgid "Filter steps"
+msgstr "Фильтровать шаги"
+
 msgid "Filter the list to {limit} rows or fewer"
 msgstr "Отфильтруйте список до {limit} строк или меньше"
 
@@ -14737,6 +14847,9 @@ msgstr "Срабатывает на строках предложения, ст�
 
 msgid "Firm"
 msgstr "Зафиксировать"
+
+msgid "First"
+msgstr "Первый"
 
 msgid "First {count}"
 msgstr "Первые {count}"
@@ -14867,6 +14980,9 @@ msgstr "Приспособление"
 msgid "Fixture ID"
 msgstr "ID приспособления"
 
+msgid "Flag issue"
+msgstr "Отметить проблему"
+
 msgid "Flags"
 msgstr "Флаги"
 
@@ -14899,9 +15015,6 @@ msgstr "Статус FLSA"
 
 msgid "Focus on {label}"
 msgstr "Сосредоточиться на {label}"
-
-msgid "Followed another change"
-msgstr "Шло после другого изменения"
 
 msgid "Follows"
 msgstr "Следует"
@@ -15065,6 +15178,9 @@ msgstr "От / К"
 msgid "From <0/>"
 msgstr "От <0/>"
 
+msgid "from <0/> to <1/>"
+msgstr "с <0/> на <1/>"
+
 msgid "From <0/> to <1/>"
 msgstr "От <0/> к <1/>"
 
@@ -15097,6 +15213,9 @@ msgstr "От периода"
 
 msgid "From previous week"
 msgstr "Из предыдущей недели"
+
+msgid "from step {from} to step {to}"
+msgstr "с шага {from} на шаг {to}"
 
 msgid "From stock no job or order has claimed"
 msgstr "Из запаса, не зарезервированного ни под один производственный заказ или заказ"
@@ -15520,6 +15639,12 @@ msgstr "Перейти в модуль"
 msgid "Go to revenue recognition runs"
 msgstr "Перейти к запускам признания выручки"
 
+msgid "Go to step {number}: {name}"
+msgstr "Перейти к шагу {number}: {name}"
+
+msgid "Go to step {number}: {name} (done)"
+msgstr "Перейти к шагу {number}: {name} (готово)"
+
 msgid "Go to that week"
 msgstr "Перейти на эту неделю"
 
@@ -15775,6 +15900,9 @@ msgstr "Скрыть меню"
 msgid "Hide monthly revenue"
 msgstr "Скрыть ежемесячную выручку"
 
+msgid "Hide pins"
+msgstr "Скрыть метки"
+
 msgid "Hide raw"
 msgstr "Скрыть исходное"
 
@@ -15804,6 +15932,9 @@ msgstr "Высокий"
 
 msgid "Highest allowed"
 msgstr "Максимально допустимое"
+
+msgid "highlighted"
+msgstr "выделено"
 
 msgid "Hints in the first row"
 msgstr "Подсказки в первой строке"
@@ -16233,9 +16364,6 @@ msgstr "Если амортизация уже была рассчитана, с
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "Если это не может ждать до следующего звонка, решение принимают руководители с обеих сторон."
 
-msgid "If it is approved"
-msgstr "Если утверждено"
-
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "Если это блокирует или есть риск по дате, ему назначается ответственный и он отслеживается."
 
@@ -16663,6 +16791,9 @@ msgstr "Проверить первые N"
 msgid "Inspect Item"
 msgstr "Проверить товар"
 
+msgid "inspected"
+msgstr "проверено"
+
 msgid "Inspected by"
 msgstr "Проверил"
 
@@ -16772,9 +16903,6 @@ msgstr "Инструкция для этого шага"
 
 msgid "Instruction name"
 msgstr "Название инструкции"
-
-msgid "Instruction of step {number}"
-msgstr "Инструкция шага {number}"
 
 msgid "Instructions"
 msgstr "Инструкции"
@@ -17193,6 +17321,24 @@ msgstr "Является группой организаций поставщи�
 msgid "Is supplier type group"
 msgstr "Является группой типов поставщиков"
 
+msgid "is what is saved now,"
+msgstr "это то, что сохранено сейчас,"
+
+msgid "is what it became."
+msgstr "это то, чем оно стало."
+
+msgid "is what it becomes if it is approved."
+msgstr "это то, чем оно станет после утверждения."
+
+msgid "is what it becomes when you approve."
+msgstr "это то, чем оно станет при утверждении."
+
+msgid "is what it becomes when you save."
+msgstr "это то, чем оно станет при сохранении."
+
+msgid "is what it was,"
+msgstr "это то, чем оно было,"
+
 msgid "ISO 8601"
 msgstr "ISO 8601"
 
@@ -17202,8 +17348,14 @@ msgstr "Проблема"
 msgid "Issue (material)"
 msgstr "Выпуск (материал)"
 
+msgid "Issue {partName}"
+msgstr "Списание в производство: {partName}"
+
 msgid "issue actions"
 msgstr "действия списания"
+
+msgid "Issue another material"
+msgstr "Ещё одно списание в производство"
 
 msgid "Issue Credit"
 msgstr "Выдать кредит"
@@ -17785,9 +17937,6 @@ msgstr "Метки"
 msgid "Labels print at the first operation"
 msgstr "Этикетки печатаются на первой операции"
 
-msgid "labor"
-msgstr "труд"
-
 msgid "Labor"
 msgstr "Труд"
 
@@ -17881,6 +18030,9 @@ msgstr "Гарантия труда (месяцы)"
 
 msgid "Labor Warranty Ends"
 msgstr "Гарантия труда заканчивается"
+
+msgid "Labor, timer running"
+msgstr "Труд, таймер запущен"
 
 msgid "Language"
 msgstr "Язык"
@@ -18681,6 +18833,12 @@ msgstr "Заблокировано: эту запись больше нельз�
 msgid "Locking makes the period read-only for operational documents (receipts, shipments, invoices) while still allowing accounting adjustments like depreciation and disposals. A period must be locked before it can be closed."
 msgstr "Блокировка делает период доступным только для чтения для операционных документов (поступления, отгрузки, счета-фактуры), но всё ещё позволяет учетные корректировки, такие как амортизация и выбытие. Период должен быть заблокирован перед тем, как его можно закрыть."
 
+msgid "Log completed"
+msgstr "Записать завершение"
+
+msgid "Log Completed"
+msgstr "Записать завершение"
+
 msgid "Log nonconformances and drive a CAPA"
 msgstr "Регистрируйте несоответствия и инициируйте CAPA"
 
@@ -18847,6 +19005,9 @@ msgstr "Единица станка"
 
 msgid "Machine Unit"
 msgstr "Единица станка"
+
+msgid "Machine, timer running"
+msgstr "Станок, таймер запущен"
 
 msgid "Machines, cells, stations"
 msgstr "Машины, ячейки, станции"
@@ -19733,6 +19894,9 @@ msgstr "Модель удалена из задания"
 msgid "Model removed from line"
 msgstr "Модель удалена из строки"
 
+msgid "Model unavailable"
+msgstr "Модель недоступна"
+
 msgid "Model upload"
 msgstr "Загрузка модели"
 
@@ -19817,6 +19981,9 @@ msgstr "Другие параметры: {children}"
 
 msgid "More actions"
 msgstr "Ещё действия"
+
+msgid "More Actions"
+msgstr "Другие действия"
 
 msgid "More actions for {lineName}"
 msgstr "Другие действия для {lineName}"
@@ -19998,9 +20165,6 @@ msgstr "Перемещённый счёт"
 msgid "moved from {0}"
 msgstr "перемещено из {0}"
 
-msgid "Moved from {from} to {to}"
-msgstr "Перемещено из {from} в {to}"
-
 msgid "Moved from Op {movedFrom}"
 msgstr "Перемещено из оп. {movedFrom}"
 
@@ -20018,6 +20182,9 @@ msgstr "Движения"
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "Перемещение {0} было отменено"
+
+msgid "Moving {label}"
+msgstr "Перемещение: {label}"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
 msgstr "Скользящее среднее по запасу в наличии. Обновляется при поступлении, проведении счет-фактуры полученной и завершении производственного заказа."
@@ -20115,9 +20282,6 @@ msgstr "Название {0}"
 
 msgid "Name an internal project owner with decision authority"
 msgstr "Назначьте внутреннего ответственного за проект с правом решения"
-
-msgid "Name of step {number}"
-msgstr "Название шага {number}"
 
 msgid "Name the new element, then press Enter"
 msgstr "Назовите новый элемент и нажмите Enter"
@@ -20504,26 +20668,17 @@ msgstr "Новая веха"
 msgid "New Non Conformance Type"
 msgstr "Новый тип несоответствия"
 
-msgid "New operation · {name}"
-msgstr "Новая операция · {name}"
-
 msgid "New Owner"
 msgstr "Новый ответственный"
 
 msgid "New parameter"
 msgstr "Новый параметр"
 
-msgid "New parameter · {name}"
-msgstr "Новый параметр · {name}"
-
 msgid "New part"
 msgstr "Новая деталь"
 
 msgid "New Part"
 msgstr "Новая деталь"
-
-msgid "New part · {name}"
-msgstr "Новая деталь · {name}"
 
 msgid "New Payment"
 msgstr "Новый платеж"
@@ -20545,9 +20700,6 @@ msgstr "Новый заказ на закупку"
 
 msgid "New Pool"
 msgstr "Новый пул"
-
-msgid "New position"
-msgstr "Новая позиция"
 
 msgid "New Price Override"
 msgstr "Новое переопределение цены"
@@ -20663,14 +20815,8 @@ msgstr "Новый способ доставки"
 msgid "New Size"
 msgstr "Новый размер"
 
-msgid "New slide · {name}"
-msgstr "Новый слайд · {name}"
-
 msgid "New step"
 msgstr "Новый шаг"
-
-msgid "New step {step} · {name}"
-msgstr "Новый шаг {step} · {name}"
 
 msgid "New Stock Transfer"
 msgstr "Новое перемещение запаса"
@@ -20710,9 +20856,6 @@ msgstr "Новый инструмент"
 
 msgid "New Tool"
 msgstr "Новый инструмент"
-
-msgid "New tool · {name}"
-msgstr "Новый инструмент · {name}"
 
 msgid "New Training"
 msgstr "Новое обучение"
@@ -20836,6 +20979,9 @@ msgstr "Следующий шаг"
 
 msgid "Next text"
 msgstr "Следующий текст"
+
+msgid "Next unit"
+msgstr "Следующая единица"
 
 msgid "Next week"
 msgstr "Следующая неделя"
@@ -21097,6 +21243,9 @@ msgstr "Нет организаций, соответствующих запро
 
 msgid "No completed jobs within range"
 msgstr "Нет завершенных производственных заказов в диапазоне"
+
+msgid "No completed steps yet"
+msgstr "Завершённых шагов пока нет"
 
 msgid "No completion date"
 msgstr "Нет даты завершения"
@@ -21440,6 +21589,9 @@ msgstr "Логотип не загружен"
 msgid "no longer exists in the current plan"
 msgstr "больше не существует в текущем плане"
 
+msgid "no longer used in step {step} · {stepName}"
+msgstr "больше не используется в шаге {step} · {stepName}"
+
 msgid "No match"
 msgstr "Совпадений нет"
 
@@ -21463,6 +21615,9 @@ msgstr "Нет подходящего времени"
 
 msgid "No materials"
 msgstr "Нет материалов"
+
+msgid "No materials assigned"
+msgstr "Материалы не указаны"
 
 msgid "No materials yet"
 msgstr "Нет материалов ещё"
@@ -21822,6 +21977,9 @@ msgstr "Нет активного производственного заказ�
 msgid "No runs yet"
 msgstr "Нет работающего производственного заказа для отмены"
 
+msgid "No samples required."
+msgstr "Образцы не требуются."
+
 msgid "No schedule lines."
 msgstr "Нет строк графика."
 
@@ -21875,6 +22033,9 @@ msgstr "Ни один результат шага не предлагает эт
 
 msgid "No step selected"
 msgstr "Шаг не выбран"
+
+msgid "No steps defined for this operation."
+msgstr "Для этой операции шаги не заданы."
 
 msgid "No steps match \"{search}\""
 msgstr "Ни один шаг не соответствует «{search}»"
@@ -21968,6 +22129,9 @@ msgstr "Нет неназначенных производственных за�
 
 msgid "No unit record"
 msgstr "Нет записи единицы"
+
+msgid "No unit selected"
+msgstr "Единица не выбрана"
 
 msgid "No units yet. Add a fleet unit from the Units list before activating the agreement."
 msgstr "Нет единиц. Добавьте единицу парка из списка Единицы перед активацией соглашения."
@@ -22156,6 +22320,9 @@ msgstr "Нет доступных"
 msgid "Normal"
 msgstr "Обычный"
 
+msgid "Not a part or tool of this method."
+msgstr "Не деталь и не инструмент этого метода."
+
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Это не таблица, а остаток главной книги: себестоимость накапливается по мере выдачи материалов производственного заказа и очищается при получении заказа на запас."
 
@@ -22192,6 +22359,9 @@ msgstr "Невозможно выполнить"
 
 msgid "Not funded"
 msgstr "Не финансировано"
+
+msgid "Not issued"
+msgstr "Не списано"
 
 msgid "Not job time"
 msgstr "Не время задания"
@@ -22266,6 +22436,9 @@ msgstr "Не задано: печатается как прежде"
 
 msgid "Not started"
 msgstr "Не начинается"
+
+msgid "Not started yet"
+msgstr "Ещё не начато"
 
 msgid "Not synced"
 msgstr "Не синхронизировано"
@@ -22444,6 +22617,15 @@ msgstr "Уведомить кого-то"
 
 msgid "now"
 msgstr "сейчас"
+
+msgid "now above {above}"
+msgstr "теперь выше {above}"
+
+msgid "now last"
+msgstr "теперь последняя"
+
+msgid "now used in step {step} · {stepName}"
+msgstr "теперь используется в шаге {step} · {stepName}"
 
 msgid "Number"
 msgstr "Число"
@@ -22826,6 +23008,9 @@ msgstr "Только сериализованные единицы, оформл
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "На графике показаны только последние {RUN_LIMIT} запусков."
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "Отменить может только оператор, который это записал"
+
 msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
 msgstr "Только точка заказа и максимум формируют новое обеспечение. Заказы покупателя, материалы заказа и потребность родительских позиций номенклатуры отображаются, но не планируются. Потребность по проекту, у которого есть собственный проектный запас, по-прежнему планируется."
 
@@ -22907,8 +23092,11 @@ msgstr "Упс! Срок действия ссылки, к которой вы �
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Упс! Ссылка, которую вы пытаетесь открыть, недействительна."
 
-msgid "Op {at}"
-msgstr "Оп. {at}"
+msgid "Op {aFrom} and Op {bFrom} trade numbers"
+msgstr "Опер. {aFrom} и Опер. {bFrom} меняются номерами"
+
+msgid "Op {from} becomes Op {to}"
+msgstr "Опер. {from} становится Опер. {to}"
 
 msgid "Op {number}"
 msgstr "Оп. {number}"
@@ -22916,21 +23104,11 @@ msgstr "Оп. {number}"
 msgid "Op {number} · {description}"
 msgstr "Оп. {number} · {description}"
 
-msgid "Op {opNumber}"
-msgstr "Оп. {opNumber}"
-
-#. placeholder {0}: operation.description
-msgid "Op {opNumber} · {0}"
-msgstr "Оп. {opNumber} · {0}"
-
 msgid "Op {order}"
 msgstr "Оп. {order}"
 
 msgid "Op {order} · {description}"
 msgstr "Оп. {order} · {description}"
-
-msgid "Op {order} · {name}"
-msgstr "Оп. {order} · {name}"
 
 msgid "Open"
 msgstr "Открыть"
@@ -23127,6 +23305,9 @@ msgstr "Открыть задачу обслуживания"
 msgid "Open Sub-Assembly"
 msgstr "Открытая подсборка"
 
+msgid "Open sub-assembly {number}: {title}"
+msgstr "Открыть подсборку {number}: {title}"
+
 msgid "Open task details"
 msgstr "Открыть детали задачи"
 
@@ -23142,17 +23323,11 @@ msgstr "Откройте интеграцию Onshape Government и сохран
 msgid "Open the Onshape V2 Government integration and save its settings to connect again."
 msgstr "Откройте интеграцию Onshape V2 Government и сохраните ее настройки для повторного подключения."
 
-msgid "Open the operator screen for this step's operation, with sample data."
-msgstr "Открыть экран оператора для операции этого шага, с примерными данными."
-
 msgid "Open the Ramp integration and try connecting again to finish setup."
 msgstr "Откройте интеграцию Ramp и попробуйте подключиться снова, чтобы завершить настройку."
 
 msgid "Open the Setup Map"
 msgstr "Открыть карту настройки"
-
-msgid "Open the shop floor screen for this operation, with sample data."
-msgstr "Открыть экран цеха для этой операции, с примерными данными."
 
 msgid "Open this link in the browser where you asked to sign in, or enter the 6-digit code from the email there."
 msgstr "Откройте эту ссылку в браузере, где вы попросили войти, или введите 6-значный код из письма там."
@@ -23266,9 +23441,6 @@ msgstr "Тип операции"
 msgid "Operation unit cost"
 msgstr "Себестоимость операции за единицу"
 
-msgid "Operation, then its numbered steps"
-msgstr "Операция, затем её пронумерованные шаги"
-
 msgid "Operations"
 msgstr "Операции"
 
@@ -23316,6 +23488,9 @@ msgstr "Операторы могут использовать общие раб
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
+
+msgid "Operators never see this operation on the shop floor: it is not on their schedule, and it cannot be started."
+msgstr "Операторы никогда не видят эту операцию в цехе: её нет в их графике, и её нельзя запустить."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Операторы видят предупреждение о невыданных деталях с серийными номерами и сериями, но всё равно могут завершить."
@@ -23412,6 +23587,9 @@ msgstr "Кратность заказа:"
 
 msgid "Order Number"
 msgstr "Номер заказа"
+
+msgid "Order of operations"
+msgstr "Порядок операций"
 
 msgid "Order Qty"
 msgstr "Кол-во заказа"
@@ -23524,6 +23702,9 @@ msgstr "Выведено из эксплуатации с"
 msgid "Out of service since <0/>"
 msgstr "Выведено из эксплуатации с <0/>"
 
+msgid "Out of spec"
+msgstr "Вне допуска"
+
 msgid "Outbound"
 msgstr "Исходящие"
 
@@ -23550,6 +23731,9 @@ msgstr "Кооперация"
 
 msgid "Outside Processing"
 msgstr "Кооперация"
+
+msgid "Outside processing runs at the supplier"
+msgstr "Кооперация выполняется у поставщика"
 
 msgid "Outside supplier"
 msgstr "Внешний поставщик"
@@ -23788,11 +23972,8 @@ msgstr "детали"
 msgid "Part"
 msgstr "Деталь"
 
-msgid "Part · {name}"
-msgstr "Деталь · {name}"
-
-msgid "Part {name} on step {step}"
-msgstr "Деталь {name} на шаге {step}"
+msgid "Part {name}"
+msgstr "Деталь {name}"
 
 msgid "Part added and issued successfully"
 msgstr "Деталь успешно добавлена и списана в производство"
@@ -23871,6 +24052,9 @@ msgstr "Частичная партия"
 
 msgid "Partially Delivered"
 msgstr "Частично доставлено"
+
+msgid "Partially issued"
+msgstr "Частично выдано"
 
 msgid "Partially Passed"
 msgstr "Частично пройдено"
@@ -23966,8 +24150,11 @@ msgstr "Путь"
 msgid "Pause"
 msgstr "Приостановить"
 
-msgid "Pause {workTypeLabel}"
-msgstr "Приостановить {workTypeLabel}"
+msgid "Pause {workType}"
+msgstr "Приостановить {workType}"
+
+msgid "Pause {workTypeLabel} timer"
+msgstr "Приостановить таймер: {workTypeLabel}"
 
 msgid "Paused"
 msgstr "Приостановлено"
@@ -24710,8 +24897,8 @@ msgstr "Номер ПО (без ревизии)"
 msgid "PO PDF"
 msgstr "ПО PDF"
 
-msgid "Point of use: {name} at step {step}"
-msgstr "Место использования: {name} на шаге {step}"
+msgid "Point of use {name}"
+msgstr "Точка использования {name}"
 
 msgid "Policy"
 msgstr "Политика"
@@ -24971,6 +25158,9 @@ msgstr "Предыдущий шаг"
 
 msgid "Previous text"
 msgstr "Предыдущий текст"
+
+msgid "Previous unit"
+msgstr "Предыдущая единица"
 
 #. placeholder {0}: humanizeField(watchedField)
 msgid "Previous value of {0}"
@@ -26181,6 +26371,9 @@ msgstr "Сырьё и материалы"
 msgid "Raw Materials (default)"
 msgstr "Сырьё и материалы (по умолчанию)"
 
+msgid "Re"
+msgstr "Повт."
+
 msgid "Re-convert Model"
 msgstr "Переконвертировать модель"
 
@@ -26571,6 +26764,9 @@ msgstr "Запишите выплату {displayId} сотруднику. Опл
 
 msgid "Record type"
 msgstr "Тип записи"
+
+msgid "Recorded"
+msgstr "Записано"
 
 msgid "Recorded At"
 msgstr "Записано в"
@@ -27213,6 +27409,9 @@ msgstr "Использование арендованного оборудова
 msgid "Renumber WBS"
 msgstr "Перенумеровать WBS"
 
+msgid "Renumbered to make room"
+msgstr "Перенумеровано, чтобы освободить место"
+
 msgid "Reopen"
 msgstr "Открыть заново"
 
@@ -27288,6 +27487,9 @@ msgstr "Позиции с точкой заказа планируются то�
 
 msgid "Reorder-point items plan from their demand"
 msgstr "Позиции с точкой заказа планируются по их потребности"
+
+msgid "Reordered"
+msgstr "Порядок изменён"
 
 msgid "Reordering"
 msgstr "Пополнение"
@@ -27597,6 +27799,9 @@ msgstr "Требует контроля. Партия открывается п�
 
 msgid "Requires Repair"
 msgstr "Требует ремонта"
+
+msgid "Requires Scan"
+msgstr "Требуется сканирование"
 
 msgid "Requires staffing"
 msgstr "Требует персонала"
@@ -28497,6 +28702,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (самый тонкий специальный)"
 
+msgid "S/N"
+msgstr "S/N"
+
 msgid "Safety stock"
 msgstr "Страховой запас"
 
@@ -28796,9 +29004,6 @@ msgstr "Сохранено сопоставление значения изме�
 msgid "Saved document layout"
 msgstr "Сохранена разметка документа"
 
-msgid "Saved now"
-msgstr "Сохранено только что"
-
 msgid "Saved signature"
 msgstr "Подпись сохранена"
 
@@ -28861,11 +29066,17 @@ msgstr "Масштаб"
 msgid "Scan"
 msgstr "Сканировать"
 
+msgid "Scan {partName}"
+msgstr "Сканировать {partName}"
+
 msgid "Scan a label or search by item ID or tracking ID."
 msgstr "Отсканируйте этикетку или выполните поиск по ID номенклатуры или ID отслеживания."
 
 msgid "Scan a serial, batch or item number"
 msgstr "Отсканируйте серийный номер, номер серии или номенклатуру"
+
+msgid "Scan a tracked entity to add the first sample column."
+msgstr "Отсканируйте отслеживаемый объект, чтобы добавить первый столбец образца."
 
 msgid "Scan or choose a batch number"
 msgstr "Сканировать или выбрать номер серии"
@@ -28987,6 +29198,12 @@ msgstr "Брак / Себестоимость качества"
 
 msgid "scrap +{scrap}"
 msgstr "брак +{scrap}"
+
+msgid "Scrap parts"
+msgstr "Отправить детали в брак"
+
+msgid "Scrap parts of {partName}"
+msgstr "Отправить в брак детали {partName}"
 
 msgid "Scrap Percent"
 msgstr "Процент брака"
@@ -29128,6 +29345,9 @@ msgstr "Поиск организации"
 
 msgid "Search for existing or create a new one"
 msgstr "Поиск существующей или создание новой"
+
+msgid "Search gauges"
+msgstr "Поиск средств измерения"
 
 msgid "Search gauges..."
 msgstr "Поиск средств измерения..."
@@ -29376,6 +29596,9 @@ msgstr "Сначала выберите вещество, чтобы увиде�
 msgid "Select a team"
 msgstr "Выберите команду"
 
+msgid "Select a unit"
+msgstr "Выберите единицу"
+
 msgid "Select account"
 msgstr "Выберите счёт"
 
@@ -29488,6 +29711,9 @@ msgstr "Выберите типы событий"
 
 msgid "Select field"
 msgstr "Выберите поле"
+
+msgid "Select gauge"
+msgstr "Выберите средство измерения"
 
 msgid "Select Gauge"
 msgstr "Выбрать средство измерения"
@@ -30075,9 +30301,6 @@ msgstr "Настройки"
 msgid "Settled in the system that kept the books before the cutover. Carbon leaves them out of its totals and marks them Paid on the day before the cutover when you set up accounting."
 msgstr "Рассчитано в системе, которая вела бухгалтерский учет до перехода. Carbon исключает их из своих итогов и отмечает их как оплаченные в день перед переходом, когда вы настраиваете бухгалтерию."
 
-msgid "setup"
-msgstr "наладка"
-
 msgid "Setup"
 msgstr "Настройка"
 
@@ -30121,6 +30344,9 @@ msgstr "Единица настройки"
 
 msgid "Setup Unit"
 msgstr "Единица установки"
+
+msgid "Setup, timer running"
+msgstr "Наладка, таймер запущен"
 
 msgid "Severities"
 msgstr "Серьезности"
@@ -30480,6 +30706,9 @@ msgstr "Показать читаемый столбец ID поставщика
 msgid "Show a warning on the shop floor, but let them work."
 msgstr "Показать предупреждение на цехе, но позволить им работать."
 
+msgid "Show all"
+msgstr "Показать все"
+
 msgid "Show All"
 msgstr "Показать все"
 
@@ -30501,6 +30730,9 @@ msgstr "Показать блок"
 
 msgid "Show calculation"
 msgstr "Показать расчет"
+
+msgid "Show completed"
+msgstr "Показать завершённые"
 
 msgid "Show Customer IDs"
 msgstr "Показывать ID Покупателей"
@@ -30525,6 +30757,9 @@ msgstr "Показать длительность"
 
 msgid "Show fewer"
 msgstr "Показать меньше"
+
+msgid "Show incomplete"
+msgstr "Показать незавершённые"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Показывать ID номенклатуры в строках обозревателя спецификаций"
@@ -30556,6 +30791,9 @@ msgstr "Показать один номер инвентаря, котором�
 msgid "Show parent items"
 msgstr "Показать родительские элементы"
 
+msgid "Show pins"
+msgstr "Показать метки"
+
 msgid "Show raw"
 msgstr "Показать исходные данные"
 
@@ -30585,6 +30823,12 @@ msgstr "Показать строки на {label}"
 
 msgid "Show the list"
 msgstr "Показать список"
+
+msgid "Show the shop floor screen beside the editor, with sample data. It follows what you type."
+msgstr "Показать экран цеха рядом с редактором, с примерными данными. Он обновляется по мере ввода."
+
+msgid "Show the shop floor screen for this step's operation beside the editor, with sample data."
+msgstr "Показать экран цеха для операции этого шага рядом с редактором, с примерными данными."
 
 msgid "Show Trailing Zeros"
 msgstr "Показывать завершающие нули"
@@ -30805,6 +31049,9 @@ msgstr "Слайд · {name}"
 #. placeholder {0}: i + 1
 msgid "Slide {0}"
 msgstr "Слайд {0}"
+
+msgid "Slide {number}"
+msgstr "Слайд {number}"
 
 msgid "Slides"
 msgstr "Слайды"
@@ -31088,12 +31335,22 @@ msgstr "Стандартные еженедельные часы"
 msgid "Start"
 msgstr "Начать"
 
+#. placeholder {0}: workTypeLabels[workType].toLowerCase()
+msgid "Start {0}"
+msgstr "Начать {0}"
+
 #. placeholder {0}: plan.stripeTrialPeriodDays
 msgid "Start {0} Day Free Trial"
 msgstr "Начать {0}-дневный бесплатный пробный период"
 
-msgid "Start {workTypeLabel}"
-msgstr "Начать {workTypeLabel}"
+msgid "Start {workType}"
+msgstr "Начать {workType}"
+
+msgid "Start {workTypeLabel} timer"
+msgstr "Запустить таймер: {workTypeLabel}"
+
+msgid "Start again"
+msgstr "Начать снова"
 
 msgid "Start By"
 msgstr "Начать с"
@@ -31223,10 +31480,6 @@ msgstr "Остаться на этой странице"
 
 msgid "Step"
 msgstr "Шаг"
-
-#. placeholder {0}: steps.length + 1
-msgid "Step {0}"
-msgstr "Шаг {0}"
 
 #. placeholder {0}: subPlan.get(usedIn)?.number ?? ""
 #. placeholder {1}: titleOf(usedIn)
@@ -31529,6 +31782,9 @@ msgstr "В Stripe еще нет покупателя для этого поку�
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe еще не имеет покупателя для этого покупателя Carbon. Проведение создаст его на вашем подключенном счете."
 
+msgid "Struck through"
+msgstr "Зачёркнуто"
+
 msgid "Structure"
 msgstr "Структура"
 
@@ -31572,6 +31828,9 @@ msgstr "Подсборка {0} · {openTitle}"
 
 msgid "Sub-Assembly {number}"
 msgstr "Подсборка {number}"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "Подсборка {number} · {title}"
 
 msgid "Sub-assembly expiries only"
 msgstr "Только сроки действия подсборок"
@@ -32113,6 +32372,9 @@ msgstr "Предполагаемый режим отказа"
 
 msgid "SV"
 msgstr "SV"
+
+msgid "Swapped"
+msgstr "Заменено"
 
 #. placeholder {0}: tracking?.fixedAssetId ?? ""
 msgid "Sweeps cost to asset {0}"
@@ -33379,9 +33641,6 @@ msgstr "Номенклатура не имеет изготовленных ко
 msgid "The item has no serial or batch tracking"
 msgstr "Номенклатура не имеет отслеживания по серийному номеру или серии"
 
-msgid "The item's 3D model shows here when it has one."
-msgstr "Здесь отображается 3D-модель номенклатуры, если она есть."
-
 msgid "The item's rental rate"
 msgstr "Ставка аренды номенклатуры"
 
@@ -33700,6 +33959,9 @@ msgstr "Шаги операции следуют инструкции по сб�
 
 msgid "The operations and steps your parts move through"
 msgstr "Операции и шаги, через которые переходят ваши детали"
+
+msgid "The operator's other actions are not in the preview."
+msgstr "Прочие действия оператора в предпросмотре не показаны."
 
 msgid "The order in which members get the group's supply"
 msgstr "Порядок, в котором члены получают обеспечение группы"
@@ -35129,6 +35391,9 @@ msgstr "Время по этой категории нельзя провест�
 msgid "Time settings updated"
 msgstr "Параметры времени обновлены"
 
+msgid "Time type"
+msgstr "Тип времени"
+
 msgid "Time Utilization"
 msgstr "Использование времени"
 
@@ -35205,6 +35470,9 @@ msgstr "в {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "Для {sentTo} на {sentDate}"
 
+msgid "to a new place"
+msgstr "на новое место"
+
 msgid "To assign"
 msgstr "Требует назначения"
 
@@ -35222,6 +35490,12 @@ msgstr "Требует доставки"
 
 msgid "To Location"
 msgstr "На локацию"
+
+msgid "To make room, Op {fromFirst}–{fromLast} are now Op {toFirst}–{toLast}."
+msgstr "Чтобы освободить место, операции {fromFirst}–{fromLast} теперь имеют номера {toFirst}–{toLast}."
+
+msgid "To make room:"
+msgstr "Чтобы освободить место:"
 
 msgid "To next week"
 msgstr "На следующую неделю"
@@ -35334,11 +35608,8 @@ msgstr "Инструмент"
 msgid "Tool"
 msgstr "Инструмент"
 
-msgid "Tool · {name}"
-msgstr "Инструмент · {name}"
-
-msgid "Tool {name} on step {step}"
-msgstr "Инструмент {name} на шаге {step}"
+msgid "Tool {name}"
+msgstr "Инструмент {name}"
 
 msgid "Tool Details"
 msgstr "Детали инструмента"
@@ -35843,9 +36114,6 @@ msgstr "Введите адрес электронной почты и нажм�
 msgid "Type of Permission Update"
 msgstr "Тип обновления прав доступа"
 
-msgid "Type of step {number}"
-msgstr "Тип шага {number}"
-
 msgid "Type to search across your workspace"
 msgstr "Введите текст для поиска в вашем рабочем пространстве"
 
@@ -36006,6 +36274,12 @@ msgstr "Уникальное значение, без пробелов (не б�
 msgid "Unit"
 msgstr "Единица"
 
+msgid "Unit {number}"
+msgstr "Единица {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "Единица {position} / {count}"
+
 msgid "Unit actions"
 msgstr "Действия с единицей"
 
@@ -36042,9 +36316,6 @@ msgstr "Код единицы измерения"
 
 msgid "Unit of Measures"
 msgstr "Единицы измерения"
-
-msgid "Unit of step {number}"
-msgstr "Единица шага {number}"
 
 msgid "Unit price"
 msgstr "Цена за единицу"
@@ -36127,6 +36398,9 @@ msgstr "неизвестное местоположение"
 
 msgid "Unknown part"
 msgstr "Неизвестная деталь"
+
+msgid "Unknown tool"
+msgstr "Неизвестный инструмент"
 
 msgid "Unknown variable {variable}"
 msgstr "Неизвестная переменная {variable}"
@@ -36215,9 +36489,6 @@ msgstr "Отозвать"
 
 msgid "Unrelease Batch"
 msgstr "Отозвать серию"
-
-msgid "Unsaved change"
-msgstr "Несохранённое изменение"
 
 msgid "Unsaved changes"
 msgstr "Несохранённые изменения"
@@ -36855,6 +37126,9 @@ msgstr "Версия {0} · Черновик"
 msgid "Version {0} is published now and will be replaced."
 msgstr "Версия {0} опубликована сейчас и будет заменена."
 
+msgid "Version {version}"
+msgstr "Версия {version}"
+
 msgid "Version {version} confirmed"
 msgstr "Версия {version} подтверждена"
 
@@ -36957,6 +37231,9 @@ msgstr "Открыть в полном размере"
 
 msgid "View History"
 msgstr "Просмотр истории"
+
+msgid "View image full screen"
+msgstr "Открыть изображение на весь экран"
 
 msgid "View in Academy"
 msgstr "Просмотреть в Academy"
@@ -37252,6 +37529,9 @@ msgstr "Гарантия и объект"
 
 msgid "Warranty Expense"
 msgstr "Расходы на гарантию"
+
+msgid "was Op {was}"
+msgstr "была операция {was}"
 
 msgid "Watch"
 msgstr "Смотреть"
@@ -38157,9 +38437,6 @@ msgstr "Отслеживание рабочих смен активно."
 
 msgid "Work Site"
 msgstr "Место работ"
-
-msgid "Work type"
-msgstr "Тип работы"
 
 msgid "Workflow"
 msgstr "Рабочий процесс"

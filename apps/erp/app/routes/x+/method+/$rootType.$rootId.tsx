@@ -25,6 +25,7 @@ import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
 import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
+import { VersionPicker } from "~/modules/items/ui/MethodEditor/VersionPicker";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
 import {
   JobLiveProvider,
@@ -103,6 +104,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  // An item's method is one of its versions; a quote's or a job's is the only one.
+  const versions =
+    root.type === "make"
+      ? api.items.getMakeMethods({ itemId: document.data.root.itemId })
+      : null;
+
   // Hints only: a commit refuses a released method or one a change notice owns.
   let lockReason: "released" | "changeNotice" | null = null;
   // An approved request merges into a Draft version, so an Active one stays open to proposals.
@@ -114,6 +121,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     if (getReleaseLockFlags(revisionLock).isReleaseLocked)
       lockReason = "released";
     else if (makeMethod.data?.changeOrderId) lockReason = "changeNotice";
+  }
+
+  const makeMethods = await versions;
+  if (makeMethods?.error) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(
+        request,
+        error(makeMethods.error, "Failed to load the method's versions")
+      )
+    );
   }
 
   const returned =
@@ -145,6 +163,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         : undefined
     },
     lockReason,
+    versions: (makeMethods?.data ?? []).map(({ id, version, status }) => ({
+      id,
+      version,
+      status
+    })),
     jobId: root.type === "job" ? document.data.root.scope.jobId : null,
     jobLive: jobLive?.data ?? null
   };
@@ -152,7 +175,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export default function MethodRoute() {
   const { t } = useLingui();
-  const { root, document, draft, lockReason, jobLive, approval } =
+  const { root, document, draft, lockReason, jobLive, approval, versions } =
     useLoaderData<typeof loader>();
   const permissions = usePermissions();
   const head = document.root;
@@ -192,15 +215,19 @@ export default function MethodRoute() {
       <Workspace
         title={head.readableId}
         status={
-          <Badge variant="secondary">
-            {head.version === null ? (
-              head.status
-            ) : (
-              <Trans>
-                Version {head.version} · {head.status}
-              </Trans>
-            )}
-          </Badge>
+          versions.length > 0 ? (
+            <VersionPicker versions={versions} current={root.id} />
+          ) : (
+            <Badge variant="secondary">
+              {head.version === null ? (
+                head.status
+              ) : (
+                <Trans>
+                  Version {head.version} · {head.status}
+                </Trans>
+              )}
+            </Badge>
+          )
         }
         panels={jobLive ? jobMethodPanels : undefined}
         isDisabled={reason !== null}

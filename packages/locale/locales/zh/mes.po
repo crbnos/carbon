@@ -130,8 +130,8 @@ msgstr "{0} 已登记"
 msgid "{0} running"
 msgstr "运行中 {0} 个"
 
-#. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
+#. placeholder {0}: running.workType
+#. placeholder {1}: running.elapsed
 msgid "{0} running: {1}"
 msgstr "{0} 进行中：{1}"
 
@@ -183,6 +183,12 @@ msgstr "{days, plural, other {落后于目标 # 天}}"
 
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
+
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} 已完成"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} 已完成"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} 项不合格"
@@ -245,12 +251,18 @@ msgstr "{open} 未结"
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} 个零件 · {total} 个待报废"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {扫码 # 个零件以完成此步骤} other {扫码 # 个零件以完成此步骤}}"
+
 msgid "{quantity} on this operation"
 msgstr "本工序 {quantity}"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} 个工单"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} 未完成"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 已报废"
@@ -453,6 +465,9 @@ msgstr "全部报废"
 msgid "All steps"
 msgstr "所有步骤"
 
+msgid "All steps done"
+msgstr "所有步骤已完成"
+
 msgid "All work centers"
 msgstr "所有工作中心"
 
@@ -461,6 +476,12 @@ msgstr "分配不合格单位"
 
 msgid "Allocate units"
 msgstr "分配单位"
+
+msgid "Animated assembly step"
+msgstr "装配动画步骤"
+
+msgid "Annotation {number}"
+msgstr "标注 {number}"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
@@ -509,6 +530,9 @@ msgstr "要求主管将 {processName} 技能添加到您的档案。"
 
 msgid "Asked"
 msgstr "已请求"
+
+msgid "Assembly reference"
+msgstr "装配参考"
 
 msgid "Assembly steps"
 msgstr "装配步骤"
@@ -619,6 +643,9 @@ msgstr "更大或更小的文本。布局保持不变。"
 
 msgid "Billable"
 msgstr "可计费"
+
+msgid "Bin"
+msgstr "料箱"
 
 msgid "Blend the background into the selected items color."
 msgstr "将背景渐变融入所选项目的颜色。"
@@ -775,6 +802,9 @@ msgstr "清除工作站默认值"
 msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
 
+msgid "Click to issue or scrap"
+msgstr "点击领料或报废"
+
 msgid "Clock In"
 msgstr "开工"
 
@@ -847,7 +877,7 @@ msgid "Complete"
 msgstr "完成"
 
 msgid "Complete ({count} passed)"
-msgstr "完成（{count} 项合格）"
+msgstr "完成（{count} 项已通过）"
 
 #. placeholder {0}: dispatch.maintenanceDispatchId
 #. placeholder {0}: job.serviceJobId
@@ -886,6 +916,9 @@ msgstr "已消耗"
 
 msgid "Consumed expired"
 msgstr "已消耗已过期"
+
+msgid "Containment"
+msgstr "围堵"
 
 msgid "Continue"
 msgstr "继续"
@@ -1045,6 +1078,9 @@ msgstr "丢弃"
 
 msgid "Dismiss"
 msgstr "关闭"
+
+msgid "Dismiss annotation"
+msgstr "关闭标注"
 
 msgid "Dispatch not found"
 msgstr "找不到维护工单"
@@ -1397,15 +1433,11 @@ msgstr "返回工序，或开始纠正"
 msgid "Go to onboarding"
 msgstr "前往入门"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1}"
-msgstr "前往步骤 {0}：{1}"
+msgid "Go to step {number}: {name}"
+msgstr "前往步骤 {number}：{name}"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1} (done)"
-msgstr "前往步骤 {0}：{1}（已完成）"
+msgid "Go to step {number}: {name} (done)"
+msgstr "前往步骤 {number}：{name}（已完成）"
 
 msgid "goes to {feeds}"
 msgstr "去往 {feeds}"
@@ -1436,6 +1468,9 @@ msgstr "隐藏描述"
 
 msgid "Hide drawing"
 msgstr "隐藏图纸"
+
+msgid "Hide pins"
+msgstr "隐藏标记点"
 
 msgid "Hours"
 msgstr "小时"
@@ -1850,6 +1885,9 @@ msgstr "标记为完成"
 msgid "Mark as Done Anyways"
 msgstr "仍然标记为完成"
 
+msgid "Mark done"
+msgstr "标记为完成"
+
 msgid "Mark Short"
 msgstr "标记短缺"
 
@@ -1883,6 +1921,9 @@ msgstr "已达到最大记录数"
 msgid "Message"
 msgstr "消息"
 
+msgid "Method"
+msgstr "方法"
+
 msgid "Method version:"
 msgstr "方法版本："
 
@@ -1897,6 +1938,9 @@ msgstr "模式"
 
 msgid "Model"
 msgstr "模型"
+
+msgid "Model unavailable"
+msgstr "模型不可用"
 
 msgid "More"
 msgstr "更多"
@@ -1982,6 +2026,9 @@ msgstr "下一个"
 msgid "Next step"
 msgstr "下一步骤"
 
+msgid "Next unit"
+msgstr "下一件"
+
 msgid "Next up at your station"
 msgstr "本工位下一个任务"
 
@@ -2029,6 +2076,9 @@ msgstr "未为您设置认证文本。请要求管理员在设置 → 时间中�
 
 msgid "No color"
 msgstr "无颜色"
+
+msgid "No completed steps yet"
+msgstr "尚无已完成的步骤"
 
 msgid "No correction"
 msgstr "无需纠正"
@@ -2090,6 +2140,9 @@ msgstr "没有匹配的时间"
 
 msgid "No materials"
 msgstr "没有原材料"
+
+msgid "No materials assigned"
+msgstr "未分配物料"
 
 msgid "No materials on this batch."
 msgstr "此生产批次上没有物料。"
@@ -2193,6 +2246,9 @@ msgstr "此地点没有工位"
 msgid "No stations match"
 msgstr "没有匹配的工位"
 
+msgid "No steps defined for this operation."
+msgstr "此工序未定义步骤。"
+
 msgid "No stock"
 msgstr "无库存"
 
@@ -2244,8 +2300,14 @@ msgstr "货架上没有"
 msgid "Normal"
 msgstr "正常检验"
 
+msgid "Not a material on this job."
+msgstr "不是此工单的物料。"
+
 msgid "Not in this operation"
 msgstr "不在此工序中"
+
+msgid "Not issued"
+msgstr "未领料"
 
 msgid "Not on the list: describe it below"
 msgstr "不在列表中：请在下方描述"
@@ -2255,6 +2317,9 @@ msgstr "未安排"
 
 msgid "Not set"
 msgstr "未设置"
+
+msgid "Not started yet"
+msgstr "尚未开始"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "不可用库存。MRP 和计划不计入此库存，拣货也不会从中取货。"
@@ -2340,6 +2405,9 @@ msgstr "一次拣货覆盖整个生产批次 — 自动分配给各工单。"
 msgid "Only {0} available"
 msgstr "仅 {0} 可用"
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "只有记录此项的操作员才能撤销。"
+
 msgid "Oops. You shouldn't see this page. Eventually it will be a landing page."
 msgstr "抱歉，您不应该看到此页面。此页面最终将成为首页。"
 
@@ -2373,6 +2441,9 @@ msgstr "打开物料图片"
 msgid "Open Jobs"
 msgstr "未结工单"
 
+msgid "Open NCRs"
+msgstr "未结 NCR"
+
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
 msgstr "打开照片：{0}"
@@ -2380,10 +2451,8 @@ msgstr "打开照片：{0}"
 msgid "Open photo: {label}"
 msgstr "打开照片：{label}"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-msgid "Open sub-assembly {0}: {1}"
-msgstr "打开子装配体 {0}: {1}"
+msgid "Open sub-assembly {number}: {title}"
+msgstr "打开子装配 {number}：{title}"
 
 msgid "Open the operation to pick the unit"
 msgstr "打开工序以选择件"
@@ -2445,6 +2514,9 @@ msgstr "缺料"
 msgid "Out of calibration"
 msgstr "需要校准"
 
+msgid "Out of spec"
+msgstr "超出规格"
+
 msgid "Out of stock"
 msgstr "缺货"
 
@@ -2468,6 +2540,9 @@ msgstr "部分"
 
 msgid "Partial Disposition"
 msgstr "部分处置"
+
+msgid "Partially issued"
+msgstr "部分领料"
 
 msgid "Parts"
 msgstr "零件"
@@ -2503,10 +2578,6 @@ msgstr "通行密钥已禁用"
 
 msgid "Pause"
 msgstr "暂停"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "暂停{0}计时器"
 
 msgid "Pause {workType}"
 msgstr "暂停{workType}"
@@ -2659,6 +2730,9 @@ msgstr "预防性"
 
 msgid "Previous step"
 msgstr "上一步骤"
+
+msgid "Previous unit"
+msgstr "上一件"
 
 msgid "Previous week"
 msgstr "上周"
@@ -2929,6 +3003,9 @@ msgstr "需求：{quantityToPick}{unitSuffix}"
 msgid "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
 msgstr "需要: {quantityToPick}{unitSuffix}, 已拣货: {quantityPicked}{unitSuffix}"
 
+msgid "Requires Scan"
+msgstr "需要扫码"
+
 msgid "Resolution"
 msgstr "解决方案"
 
@@ -2969,6 +3046,9 @@ msgstr "运行中"
 msgid "Running on <0>{0}</0>"
 msgstr "正在 <0>{0}</0> 上运行"
 
+msgid "S/N"
+msgstr "S/N"
+
 msgid "Sales"
 msgstr "销售"
 
@@ -3008,7 +3088,7 @@ msgid "Scan {itemName}"
 msgstr "扫码 {itemName}"
 
 msgid "Scan {partName}"
-msgstr "扫描 {partName}"
+msgstr "扫码 {partName}"
 
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
@@ -3330,11 +3410,20 @@ msgstr "短缺拣货 {itemName}"
 msgid "Short: {available} of {needed}"
 msgstr "缺料：{available} / {needed}"
 
+msgid "Show all"
+msgstr "显示全部"
+
+msgid "Show completed"
+msgstr "显示已完成"
+
 msgid "Show description"
 msgstr "显示描述"
 
 msgid "Show drawing"
 msgstr "显示图纸"
+
+msgid "Show incomplete"
+msgstr "显示未完成"
 
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"
@@ -3345,6 +3434,9 @@ msgstr "显示图例"
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
 msgstr "显示更多（已隐藏 {0} 项）"
+
+msgid "Show pins"
+msgstr "显示标记点"
 
 msgid "Shuffle"
 msgstr "随机生成"
@@ -3400,8 +3492,14 @@ msgstr "自 <0/>"
 msgid "Size"
 msgstr "大小"
 
+msgid "Skip"
+msgstr "跳过"
+
 msgid "Slack"
 msgstr "Slack"
+
+msgid "Slide {number}"
+msgstr "幻灯片 {number}"
 
 msgid "Small"
 msgstr "小"
@@ -3434,10 +3532,6 @@ msgstr "开始"
 #. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "开始 {0}"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "开始{0}计时器"
 
 msgid "Start {workType}"
 msgstr "开始{workType}"
@@ -3497,6 +3591,9 @@ msgstr "状态"
 msgid "Stay on this page"
 msgstr "留在此页面"
 
+msgid "Step {number}"
+msgstr "步骤 {number}"
+
 msgid "step {stepNumber}: {name}"
 msgstr "步骤{stepNumber}: {name}"
 
@@ -3527,17 +3624,13 @@ msgstr "默认风格"
 msgid "Sub-Assembly"
 msgstr "子装配体"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {0}: subAssemblyNumber(openSubAssemblyId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-#. placeholder {1}: subAssemblyTitle(openSubAssemblyId)
-msgid "Sub-Assembly {0} · {1}"
-msgstr "子装配体 {0} · {1}"
-
 #. placeholder {0}: subAssemblyNumber(playbackInfo.headerId)
 #. placeholder {1}: subAssemblyTitle( playbackInfo.headerId )
 msgid "Sub-Assembly {0} · {1} — shown on its own"
 msgstr "子装配体 {0} · {1} — 单独显示"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "子装配件 {number} · {title}"
 
 msgid "Subassembly"
 msgstr "子装配件"
@@ -3933,6 +4026,15 @@ msgstr "未领料的序列号/生产批次物料"
 msgid "Unit"
 msgstr "件"
 
+msgid "Unit {number}"
+msgstr "件 {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "件 {position} / {count}"
+
+msgid "Units"
+msgstr "件"
+
 msgid "Unknown"
 msgstr "未知"
 
@@ -3941,6 +4043,9 @@ msgstr "未知量具"
 
 msgid "Unknown part"
 msgstr "未知零件"
+
+msgid "Unknown tool"
+msgstr "未知刀具"
 
 msgid "Unlock"
 msgstr "解锁"
@@ -4058,6 +4163,9 @@ msgstr "经由套件 {kit}（在工序 {op} 发料）"
 
 msgid "View"
 msgstr "查看"
+
+msgid "View image full screen"
+msgstr "全屏查看图片"
 
 msgid "View maintenance dispatch"
 msgstr "查看维护工单"

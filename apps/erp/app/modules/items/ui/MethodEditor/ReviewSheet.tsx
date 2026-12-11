@@ -8,12 +8,9 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
-  Checkbox,
   ChoiceCardGroup,
   type ChoiceCardOption,
-  cn,
   Drawer,
   DrawerBody,
   DrawerContent,
@@ -26,20 +23,14 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { formatRelativeTime } from "@carbon/utils/date";
-import { SCALE_FORMAT } from "@carbon/utils/format";
-import { plural } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useNumberFormatter } from "@react-aria/i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { nanoid } from "nanoid";
 import { useRef, useState } from "react";
 import { Submit, TextArea } from "~/components/Form";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  type MethodRoot,
-  methodCommitMessageValidator
-} from "../../items.models";
+import { methodCommitMessageValidator } from "../../items.models";
 import {
   METHOD_ROW_ENTITIES,
   type MethodCommitPreview,
@@ -47,12 +38,10 @@ import {
   type MethodRowEntity
 } from "../../items.utils";
 import { mergeTargetBody, postMethodJson } from "./change-requests";
+import { ChangeStoryView, type StoryMode, useValueText } from "./ChangeStory";
 import {
   fieldSpec,
   type ReviewContext,
-  type ReviewGroup,
-  type ReviewRow,
-  type ReviewValue,
   reviewContext,
   reviewGroups,
   reviewValue
@@ -334,34 +323,6 @@ function useMethodRequest({
   });
 }
 
-/** Formats one review value (names, numbers with their unit, Yes/No) for the review and the history. */
-export function useValueText() {
-  const { t } = useLingui();
-  const number = useNumberFormatter(SCALE_FORMAT);
-  return (value: ReviewValue): string => {
-    switch (value.type) {
-      case "empty":
-        return "—";
-      case "text":
-        return value.text;
-      case "number": {
-        const amount = number.format(value.value);
-        return value.unit ? `${amount} ${value.unit}` : amount;
-      }
-      case "boolean":
-        return value.value ? t`Yes` : t`No`;
-      case "operation": {
-        const order = value.order;
-        return order === null ? t`Whole method` : t`Op ${order}`;
-      }
-      case "count":
-        return t`${plural(value.value, { one: "# entry", other: "# entries" })}`;
-      case "attached":
-        return t`Attached`;
-    }
-  };
-}
-
 function ReviewBody({
   approval,
   onClose
@@ -393,7 +354,7 @@ function ReviewBody({
   // the server then refuses the resubmit and says to withdraw it.
   const viaRequest =
     approval?.required === true || approval?.resubmit !== undefined;
-  const after: ReviewAfter = !viaRequest
+  const after: StoryMode = !viaRequest
     ? "save"
     : approval?.canApprove && !approval.resubmit
       ? "approve"
@@ -509,7 +470,11 @@ function ReviewBody({
                 onContinue={() => rebase.mutate()}
               />
             )}
-            <ReviewGroups groups={groups} rootType={root.type} after={after} />
+            <ChangeStoryView
+              groups={groups}
+              rootType={root.type}
+              mode={after}
+            />
           </>
         )}
       </DrawerBody>
@@ -581,277 +546,6 @@ function ReviewBody({
         </ValidatedForm>
       </DrawerFooter>
     </>
-  );
-}
-
-/** Ticked rows of a review, for an approver who approves some of a request. */
-export type RowSelection = {
-  keys: ReadonlySet<string>;
-  onToggle: (key: string) => void;
-};
-
-/** What lands the changes, as the last column names it. */
-export type ReviewAfter = "save" | "approve" | "submit";
-
-/** The dry run's rows by operation; with `selection`, each row the user can pick has a tick box. */
-export function ReviewGroups({
-  groups,
-  rootType,
-  after,
-  selection
-}: {
-  groups: readonly ReviewGroup[];
-  rootType: MethodRoot["type"];
-  after: ReviewAfter;
-  selection?: RowSelection;
-}) {
-  return groups.map((group) => (
-    <GroupTable
-      key={group.operation ?? "method"}
-      group={group}
-      rootType={rootType}
-      after={after}
-      selection={selection}
-    />
-  ));
-}
-
-function GroupTable({
-  group,
-  rootType,
-  after,
-  selection
-}: {
-  group: ReviewGroup;
-  rootType: MethodRoot["type"];
-  after: ReviewAfter;
-  selection?: RowSelection;
-}) {
-  const { order, name } = group;
-  return (
-    <section className="w-full">
-      <h3 className="mb-2 text-sm font-medium">
-        {order !== null ? (
-          name ? (
-            <Trans>
-              Op {order} · {name}
-            </Trans>
-          ) : (
-            <Trans>Op {order}</Trans>
-          )
-        ) : rootType === "make" ? (
-          <Trans>Materials for the whole method</Trans>
-        ) : (
-          <Trans>Materials and other changes</Trans>
-        )}
-      </h3>
-      <div className="overflow-hidden rounded-lg border border-border">
-        <div className="hidden grid-cols-[minmax(12rem,1.2fr)_1fr_1fr] gap-4 border-b border-border bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
-          <span>
-            <Trans>Change</Trans>
-          </span>
-          <span>
-            <Trans>Saved now</Trans>
-          </span>
-          <span>
-            {after === "approve" ? (
-              <Trans>After you approve</Trans>
-            ) : after === "submit" ? (
-              <Trans>If it is approved</Trans>
-            ) : (
-              <Trans>After you save</Trans>
-            )}
-          </span>
-        </div>
-        {group.rows.map((row) => (
-          <RowChanges key={row.key} row={row} selection={selection} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function RowChanges({
-  row,
-  selection
-}: {
-  row: ReviewRow;
-  selection?: RowSelection;
-}) {
-  const { t, i18n } = useLingui();
-  const valueText = useValueText();
-  const refused = row.refusals.length > 0;
-  return (
-    <div
-      className={cn(
-        "border-b border-border px-3 py-2 last:border-b-0",
-        refused && "border-l-2 border-l-red-500 bg-red-500/5",
-        row.auto && "text-muted-foreground"
-      )}
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-        {/* A row the server made follows the row that caused it. */}
-        {selection && !row.auto && (
-          <Checkbox
-            aria-label={t`Approve this row`}
-            isChecked={selection.keys.has(row.key)}
-            onCheckedChange={() => selection.onToggle(row.key)}
-          />
-        )}
-        <span className="min-w-0 truncate font-medium">
-          <RowTitle row={row} />
-        </span>
-        <RowStatus row={row} valueText={valueText} />
-      </div>
-      {row.refusals.map((refusal) => (
-        <p
-          key={`${refusal.code}:${refusal.key}`}
-          className="mt-1 text-sm text-red-600 dark:text-red-400"
-        >
-          {refusal.message}
-        </p>
-      ))}
-      {row.fields.length > 0 && (
-        <dl className="mt-1 flex flex-col gap-1">
-          {row.fields.map((field) => (
-            <div
-              key={field.field}
-              className="grid grid-cols-1 gap-x-4 text-sm md:grid-cols-[minmax(12rem,1.2fr)_1fr_1fr]"
-            >
-              <dt className="text-muted-foreground">{i18n._(field.label)}</dt>
-              <dd className="min-w-0 truncate text-muted-foreground">
-                {valueText(field.before)}
-              </dd>
-              <dd className="min-w-0 truncate tabular-nums">
-                {valueText(field.after)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </div>
-  );
-}
-
-function RowTitle({ row }: { row: ReviewRow }) {
-  const name = row.name ?? "—";
-  const step = row.step ?? "—";
-  const isNew = row.op === "create";
-  switch (row.entity) {
-    case "operation":
-      return isNew ? (
-        <Trans>New operation · {name}</Trans>
-      ) : (
-        <Trans>Operation · {name}</Trans>
-      );
-    case "step":
-      return isNew ? (
-        <Trans>
-          New step {step} · {name}
-        </Trans>
-      ) : (
-        <Trans>
-          Step {step} · {name}
-        </Trans>
-      );
-    case "tool":
-      return isNew ? (
-        <Trans>New tool · {name}</Trans>
-      ) : (
-        <Trans>Tool · {name}</Trans>
-      );
-    case "material":
-      return isNew ? (
-        <Trans>New part · {name}</Trans>
-      ) : (
-        <Trans>Part · {name}</Trans>
-      );
-    case "parameter":
-      return isNew ? (
-        <Trans>New parameter · {name}</Trans>
-      ) : (
-        <Trans>Parameter · {name}</Trans>
-      );
-    case "slide":
-      return isNew ? (
-        <Trans>New slide · {name}</Trans>
-      ) : (
-        <Trans>Slide · {name}</Trans>
-      );
-    case "toolStep":
-      return (
-        <Trans>
-          Tool {name} on step {step}
-        </Trans>
-      );
-    case "materialStep":
-      return (
-        <Trans>
-          Part {name} on step {step}
-        </Trans>
-      );
-    case "materialUse":
-      return (
-        <Trans>
-          Point of use: {name} at step {step}
-        </Trans>
-      );
-  }
-}
-
-function RowStatus({
-  row,
-  valueText
-}: {
-  row: ReviewRow;
-  valueText: (value: ReviewValue) => string;
-}) {
-  const isLink =
-    row.entity === "toolStep" ||
-    row.entity === "materialStep" ||
-    row.entity === "materialUse";
-  return (
-    <>
-      {row.op === "create" && (
-        <Badge variant="green">
-          {isLink ? <Trans>Linked</Trans> : <Trans>New</Trans>}
-        </Badge>
-      )}
-      {row.op === "delete" && (
-        <Badge variant="red">
-          {isLink ? <Trans>Unlinked</Trans> : <Trans>Removed</Trans>}
-        </Badge>
-      )}
-      {row.move && <MoveBadge move={row.move} valueText={valueText} />}
-      {row.reordered && !row.move && (
-        <Badge variant="blue">
-          <Trans>New position</Trans>
-        </Badge>
-      )}
-      {row.auto && (
-        <span className="text-xs text-muted-foreground">
-          <Trans>Follows another change</Trans>
-        </span>
-      )}
-    </>
-  );
-}
-
-function MoveBadge({
-  move,
-  valueText
-}: {
-  move: NonNullable<ReviewRow["move"]>;
-  valueText: (value: ReviewValue) => string;
-}) {
-  const from = valueText(move.from);
-  const to = valueText(move.to);
-  return (
-    <Badge variant="blue">
-      <Trans>
-        Moved from {from} to {to}
-      </Trans>
-    </Badge>
   );
 }
 
