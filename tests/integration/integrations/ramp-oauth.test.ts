@@ -526,6 +526,16 @@ test("clears the old environment's ids when the connection moves to the sandbox"
   });
 });
 
+/** `rampState` of a company seeded by `seedRampState`, untouched. */
+const seededRampState = {
+  connectionId: "conn-old",
+  webhookSecret: "old-webhook-secret",
+  entityId: "entity-old",
+  cursors: { repaymentsRepaidAt: "2026-09-01T00:00:00Z" },
+  mappings: ["account", "charge", "vendor"],
+  inbox: 1
+};
+
 test("keeps every id when the connection is renewed in the same environment", async ({
   company,
   callback
@@ -535,12 +545,36 @@ test("keeps every id when the connection is renewed in the same environment", as
 
   await callback();
 
-  expect(await rampState(company)).toEqual({
-    connectionId: "conn-old",
-    webhookSecret: "old-webhook-secret",
-    entityId: "entity-old",
-    cursors: { repaymentsRepaidAt: "2026-09-01T00:00:00Z" },
-    mappings: ["account", "charge", "vendor"],
-    inbox: 1
+  expect(await rampState(company)).toEqual(seededRampState);
+});
+
+// Connections made before the environment choice store none. Reading one as
+// anything but production would clear a live company's links on reconnect.
+test("keeps every id when a connection stored without an environment is renewed in production", async ({
+  company,
+  callback,
+  startConnect
+}) => {
+  await callback();
+  await seedRampState(company);
+  const unstamped = await getTestServiceRoleClient().rpc(
+    "upsert_company_integration_patch",
+    {
+      p_company_id: company.companyId,
+      p_integration_id: "ramp",
+      p_metadata_patch: {},
+      p_secret_patch: {},
+      p_metadata_remove: ["credentials.environment"]
+    }
+  );
+  if (unstamped.error) throw unstamped.error;
+  expect((await stored(company))!.metadata.credentials).not.toHaveProperty(
+    "environment"
+  );
+
+  await callback({
+    started: await startConnect({ environment: "production", app: "carbon" })
   });
+
+  expect(await rampState(company)).toEqual(seededRampState);
 });
