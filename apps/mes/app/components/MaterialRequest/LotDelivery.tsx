@@ -122,10 +122,13 @@ export function LotDelivery({
                   No serial or batch of this part is in a warehouse bin here.
                 </Trans>
               </p>
-              <RequestPurchase
-                materialRequestId={target.id}
-                isRequested={purchaseRequested}
-              />
+              {/* A row of its own: the note centres on its line, not in the dialog. */}
+              <div className="flex">
+                <RequestPurchase
+                  materialRequestId={target.id}
+                  isRequested={purchaseRequested}
+                />
+              </div>
             </>
           ) : scanned.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
