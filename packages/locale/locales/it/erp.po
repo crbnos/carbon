@@ -4760,11 +4760,17 @@ msgstr "Approva {0}"
 msgid "Approve {changeOrderId}"
 msgstr "Approva {changeOrderId}"
 
+msgid "Approve {count} purchase orders"
+msgstr ""
+
 msgid "Approve {displayName}"
 msgstr "Approva {displayName}"
 
 msgid "Approve all"
 msgstr "Approva tutti"
+
+msgid "Approve all ({count})"
+msgstr ""
 
 msgid "Approve and delete"
 msgstr "Approva ed elimina"
@@ -4772,11 +4778,25 @@ msgstr "Approva ed elimina"
 msgid "Approve and Delete"
 msgstr "Approva e Elimina"
 
+msgid "Approve Purchase Orders"
+msgstr ""
+
 msgid "Approve Request"
 msgstr "Approva Richiesta"
 
 msgid "Approved"
 msgstr "Approvato"
+
+msgid "Approved {approvedCount} purchase orders"
+msgstr ""
+
+#. placeholder {0}: failed.length
+msgid "Approved {approvedCount}. Could not approve {0}:\n"
+"{reasons}"
+msgstr ""
+
+msgid "Approved {approvedCount}. Skipped {skippedCount} you cannot approve or that no longer need approval."
+msgstr ""
 
 msgid "Approved <0/> by <1/>"
 msgstr "Approvato <0/> da <1/>"
@@ -12215,6 +12235,9 @@ msgstr "Ogni mese l'esecuzione della locazione registra gli interessi e l'ammort
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "Ogni Materiale non utilizzato dell'Operazione ritorna non appena l'Operazione è completata."
+
+msgid "Each order is released and its PDF stored. Suppliers are not emailed."
+msgstr ""
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Ogni pagamento è dovuto il primo giorno del suo periodo."

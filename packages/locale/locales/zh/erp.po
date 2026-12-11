@@ -4760,11 +4760,17 @@ msgstr "审批{0}"
 msgid "Approve {changeOrderId}"
 msgstr "审批{changeOrderId}"
 
+msgid "Approve {count} purchase orders"
+msgstr ""
+
 msgid "Approve {displayName}"
 msgstr "审批{displayName}"
 
 msgid "Approve all"
 msgstr "全部审批"
+
+msgid "Approve all ({count})"
+msgstr ""
 
 msgid "Approve and delete"
 msgstr "审批并删除"
@@ -4772,11 +4778,25 @@ msgstr "审批并删除"
 msgid "Approve and Delete"
 msgstr "审批并删除"
 
+msgid "Approve Purchase Orders"
+msgstr ""
+
 msgid "Approve Request"
 msgstr "审批请求"
 
 msgid "Approved"
 msgstr "已审批"
+
+msgid "Approved {approvedCount} purchase orders"
+msgstr ""
+
+#. placeholder {0}: failed.length
+msgid "Approved {approvedCount}. Could not approve {0}:\n"
+"{reasons}"
+msgstr ""
+
+msgid "Approved {approvedCount}. Skipped {skippedCount} you cannot approve or that no longer need approval."
+msgstr ""
 
 msgid "Approved <0/> by <1/>"
 msgstr "由<1/>审批的<0/>"
@@ -12215,6 +12235,9 @@ msgstr "每月租赁运行过账每项资产的利息和使用权摊销。"
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "每个工序的未使用原材料在工序完成后立即退回。"
+
+msgid "Each order is released and its PDF stored. Suppliers are not emailed."
+msgstr ""
 
 msgid "Each payment is due on the first day of its period."
 msgstr "每个付款在其期间的第一天到期。"

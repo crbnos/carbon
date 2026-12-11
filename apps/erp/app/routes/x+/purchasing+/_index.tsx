@@ -86,7 +86,10 @@ import type { PurchaseInvoice } from "~/modules/invoicing/types";
 import { PurchaseInvoicingStatus } from "~/modules/invoicing/ui";
 import { KPIs } from "~/modules/purchasing/purchasing.models";
 import type { PurchaseOrder, SupplierQuote } from "~/modules/purchasing/types";
-import { PurchasingStatus } from "~/modules/purchasing/ui/PurchaseOrder";
+import {
+  ApprovePurchaseOrdersButton,
+  PurchasingStatus
+} from "~/modules/purchasing/ui/PurchaseOrder";
 import { SupplierStatusIndicator } from "~/modules/purchasing/ui/Supplier/SupplierStatusIndicator";
 import { SupplierQuoteStatus } from "~/modules/purchasing/ui/SupplierQuote";
 import type { loader as kpiLoader } from "~/routes/api+/purchasing.kpi.$key";
@@ -822,6 +825,11 @@ export default function PurchaseDashboard() {
             <CardTitle>
               <Trans>Assigned to Me</Trans>
             </CardTitle>
+            <CardAction>
+              <ApprovePurchaseOrdersButton
+                purchaseOrders={purchaseOrdersNeedingApproval.data ?? []}
+              />
+            </CardAction>
           </CardHeader>
           <CardContent className="min-h-[200px]">
             <Suspense fallback={<Loading isLoading />}>

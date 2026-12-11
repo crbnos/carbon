@@ -36,7 +36,10 @@ import {
   releaseBatches,
   releaseJobs
 } from "~/modules/production/production.server";
-import { deletePurchaseOrders } from "~/modules/purchasing/purchasing.server";
+import {
+  approvePurchaseOrders,
+  deletePurchaseOrders
+} from "~/modules/purchasing/purchasing.server";
 import { systemContext } from "~/modules/service-context.server";
 import { permissionsValidator } from "~/modules/users/users.models";
 import {
@@ -413,6 +416,29 @@ const BULK_ACTIONS = {
         }),
         (data) => data.purchaseOrderIds.length
       )
+  }),
+  "purchase-orders.approve": defineBulkAction({
+    label: "Approve purchase orders",
+    lists: [purchaseOrdersList.key],
+    gate: gateOf(approvePurchaseOrders),
+    // Each approval stores the order's PDF.
+    idsPerStep: 10,
+    params: noParams,
+    run: async (ids, _params, context) => {
+      const result = await approvePurchaseOrders(
+        await jobServiceContext(context),
+        { purchaseOrderIds: ids }
+      );
+      if (result.error) throw new Error(result.error.message);
+      const { approved, failed } = result.data;
+      return {
+        done: approved.length,
+        // Skipped, or not this company's.
+        skipped: ids.length - approved.length - failed.length,
+        failed: failed.length,
+        ...problemLines(failed)
+      };
+    }
   }),
   "batches.release": defineBulkAction({
     label: "Release batches",

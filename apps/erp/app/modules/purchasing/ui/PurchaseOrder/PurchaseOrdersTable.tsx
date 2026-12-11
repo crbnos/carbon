@@ -24,6 +24,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import {
   LuBookMarked,
   LuCalendar,
+  LuCheck,
   LuCheckCheck,
   LuContainer,
   LuCopy,
@@ -74,6 +75,7 @@ import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import PurchaseOrderFinalizeModal from "./PurchaseOrderFinalizeModal";
 import PurchasingStatus from "./PurchasingStatus";
+import { useApprovePurchaseOrders } from "./useApprovePurchaseOrders";
 import { usePurchaseOrder } from "./usePurchaseOrder";
 
 type PurchaseOrdersTableProps = {
@@ -482,6 +484,8 @@ const PurchaseOrdersTable = memo(
       [submitBulk]
     );
 
+    const { approve } = useApprovePurchaseOrders();
+
     const renderActions = useCallback(
       (selectedRows: typeof data, scope?: BulkActionScope) => {
         return (
@@ -489,6 +493,24 @@ const PurchaseOrdersTable = memo(
             <DropdownMenuLabel>Update</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem
+                disabled={
+                  !permissions.has({ "purchasing.purchaseOrders": "Edit" }) ||
+                  // Every matching row: the server approves the orders the
+                  // user may and skips the rest.
+                  (!scope?.allMatching &&
+                    selectedRows.some((row) => row.status !== "Needs Approval"))
+                }
+                onClick={() =>
+                  approve(
+                    selectedRows.flatMap((row) => (row.id ? [row.id] : [])),
+                    scope
+                  )
+                }
+              >
+                <MenuIcon icon={<LuCheck />} />
+                <Trans>Approve Purchase Orders</Trans>
+              </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={
                   !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
@@ -511,7 +533,7 @@ const PurchaseOrdersTable = memo(
           </DropdownMenuContent>
         );
       },
-      [onBulkUpdate, permissions]
+      [approve, onBulkUpdate, permissions]
     );
 
     const renderContextMenu = useCallback(

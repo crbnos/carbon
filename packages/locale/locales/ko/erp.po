@@ -4760,11 +4760,17 @@ msgstr "{0} 승인"
 msgid "Approve {changeOrderId}"
 msgstr "{changeOrderId} 승인"
 
+msgid "Approve {count} purchase orders"
+msgstr ""
+
 msgid "Approve {displayName}"
 msgstr "{displayName} 승인"
 
 msgid "Approve all"
 msgstr "모두 승인"
+
+msgid "Approve all ({count})"
+msgstr ""
 
 msgid "Approve and delete"
 msgstr "승인 후 삭제"
@@ -4772,11 +4778,25 @@ msgstr "승인 후 삭제"
 msgid "Approve and Delete"
 msgstr "승인 후 삭제"
 
+msgid "Approve Purchase Orders"
+msgstr ""
+
 msgid "Approve Request"
 msgstr "요청 승인"
 
 msgid "Approved"
 msgstr "승인됨"
+
+msgid "Approved {approvedCount} purchase orders"
+msgstr ""
+
+#. placeholder {0}: failed.length
+msgid "Approved {approvedCount}. Could not approve {0}:\n"
+"{reasons}"
+msgstr ""
+
+msgid "Approved {approvedCount}. Skipped {skippedCount} you cannot approve or that no longer need approval."
+msgstr ""
 
 msgid "Approved <0/> by <1/>"
 msgstr "<1/>에 의해 <0/> 승인됨"
@@ -12215,6 +12235,9 @@ msgstr "매월 리스 실행은 각 자산의 이자와 사용권 상각을 전�
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "각 작업의 미사용 재료는 해당 작업이 완료되는 즉시 반환됩니다."
+
+msgid "Each order is released and its PDF stored. Suppliers are not emailed."
+msgstr ""
 
 msgid "Each payment is due on the first day of its period."
 msgstr "각 지불은 해당 기간의 첫 날에 만기됩니다."
