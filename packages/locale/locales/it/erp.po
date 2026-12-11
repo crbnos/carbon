@@ -29135,6 +29135,9 @@ msgstr "Invia RFQ ai Fornitori"
 msgid "Send to Carbon"
 msgstr "Invia a Carbon"
 
+msgid "Send via"
+msgstr "Invia tramite"
+
 msgid "Send Via"
 msgstr "Invia tramite"
 

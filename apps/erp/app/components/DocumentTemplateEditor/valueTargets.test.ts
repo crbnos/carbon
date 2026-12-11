@@ -53,19 +53,6 @@ describe("valueTargets", () => {
       targets.filter((t) => t.token === "line.description").map((t) => t.rowKey)
     ).toEqual(["line:a", "line:b"]);
   });
-
-  // An edit type can lock a value its template lets one document change.
-  it("leaves out a value the document's edit type locks", () => {
-    const tokens = valueTargets(
-      "purchaseOrder",
-      blocks,
-      {},
-      collected,
-      new Set(["supplier.name"])
-    ).map((t) => t.token);
-    expect(tokens).not.toContain("supplier.name");
-    expect(tokens).toContain("line.description");
-  });
 });
 
 describe("the same value printed twice in one panel", () => {

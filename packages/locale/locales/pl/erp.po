@@ -29135,6 +29135,9 @@ msgstr "Wyślij zapytanie ofertowe do dostawców"
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"
 
+msgid "Send via"
+msgstr "Wyślij przez"
+
 msgid "Send Via"
 msgstr "Wyślij przez"
 

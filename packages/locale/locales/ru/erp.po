@@ -29135,6 +29135,9 @@ msgstr "Отправить РФП поставщикам"
 msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
 
+msgid "Send via"
+msgstr "Отправить через"
+
 msgid "Send Via"
 msgstr "Отправить через"
 

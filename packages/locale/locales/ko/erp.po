@@ -29135,6 +29135,9 @@ msgstr "공급업체에 RFQ 전송"
 msgid "Send to Carbon"
 msgstr "Carbon에 보내기"
 
+msgid "Send via"
+msgstr "전송 방법"
+
 msgid "Send Via"
 msgstr "전송 방법"
 

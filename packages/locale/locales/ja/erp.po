@@ -29135,6 +29135,9 @@ msgstr "仕入先に見積依頼を送信"
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
 
+msgid "Send via"
+msgstr "経由で送信"
+
 msgid "Send Via"
 msgstr "経由で送信"
 

@@ -29135,6 +29135,9 @@ msgstr "Envoyer l'appel d'offres aux fournisseurs"
 msgid "Send to Carbon"
 msgstr "Envoyer à Carbon"
 
+msgid "Send via"
+msgstr "Envoyer via"
+
 msgid "Send Via"
 msgstr "Envoyer via"
 

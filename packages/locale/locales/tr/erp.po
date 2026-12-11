@@ -29135,6 +29135,9 @@ msgstr "Tedarikçilere RFQ Gönder"
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
 
+msgid "Send via"
+msgstr "Gönderim yolu"
+
 msgid "Send Via"
 msgstr "Gönderim Yolu"
 
