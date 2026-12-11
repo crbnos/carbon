@@ -47,6 +47,12 @@ const NEW_BURST_GAP_MS = 80;
 const QUIET_END_MS = 700;
 /** Scanner-speed keys before they are kept from the page; below this, two keys pressed together would count. */
 const MIN_SCAN_LENGTH = 4;
+/**
+ * A scanner set to type slowly (a Zebra's DataWedge inter-character delay)
+ * looks like a person key by key. Keys closer than this form one line, which
+ * Enter offers to the wedges as typed; a pause longer than this starts anew.
+ */
+const LINE_GAP_MS = 500;
 /** A pending scan whose callback never settles (a navigation that failed to load) stops blocking after this. */
 const PENDING_TIMEOUT_MS = 20_000;
 
@@ -77,13 +83,23 @@ type Burst = { text: string; firstAt: number; lastAt: number };
 export class ScanReader {
   private burst: Burst | null = null;
   private held = "";
+  private line = "";
+  private lineAt = Number.NEGATIVE_INFINITY;
 
   /**
    * One printable key at `at` ms. `startsScan` is true for the first key of
    * what may become a scan; `hold` is true once the key is part of a scan and
-   * should be kept from the page.
+   * should be kept from the page. `startsLine` is true for the first key of
+   * the line `typedLine` returns.
    */
-  key(char: string, at: number): { startsScan: boolean; hold: boolean } {
+  key(
+    char: string,
+    at: number
+  ): { startsScan: boolean; startsLine: boolean; hold: boolean } {
+    const startsLine = at - this.lineAt > LINE_GAP_MS;
+    if (startsLine) this.line = "";
+    this.line += char;
+    this.lineAt = at;
     let startsScan = false;
     if (this.burst && at - this.burst.lastAt > NEW_BURST_GAP_MS) {
       if (this.isScannerBurst(this.burst)) this.held += this.burst.text;
@@ -95,7 +111,12 @@ export class ScanReader {
     }
     this.burst.text += char;
     this.burst.lastAt = at;
-    return { startsScan, hold: this.isScan() };
+    return { startsScan, startsLine, hold: this.isScan() };
+  }
+
+  /** Every key since the last long pause, at any speed: a slow scanner's whole scan. */
+  typedLine(): string {
+    return this.line;
   }
 
   /** What the scan so far could be, most likely first. */
@@ -126,6 +147,8 @@ export class ScanReader {
   reset() {
     this.burst = null;
     this.held = "";
+    this.line = "";
+    this.lineAt = Number.NEGATIVE_INFINITY;
   }
 
   private isScannerBurst(burst: Burst | null): boolean {
@@ -146,11 +169,10 @@ type Handler = Required<
 // screen's own see the same scan, and only one of them acts on it.
 const handlers = new Set<{ current: Handler }>();
 const reader = new ScanReader();
-let origin: {
-  inField: boolean;
-  field: TextField | null;
-  value: string;
-} | null = null;
+type Origin = { inField: boolean; field: TextField | null; value: string };
+/** Where the scan began, and where the slow line began. */
+let origin: Origin | null = null;
+let lineOrigin: Origin | null = null;
 let quietTimer: ReturnType<typeof setTimeout> | undefined;
 
 let pending = false;
@@ -202,21 +224,35 @@ function finish(event: KeyboardEvent | null) {
   const candidates = reader.candidates();
   const isScan = reader.isScan();
   const byScanner = reader.typedByScanner();
+  // Only Enter or Tab ends a slow line: going quiet is how a person stops.
+  const line = event ? reader.typedLine() : "";
   const from = origin;
+  const lineFrom = lineOrigin;
   reader.reset();
   origin = null;
+  lineOrigin = null;
   if (!candidates.length || (!event && !byScanner)) return;
 
-  const eligible = [...handlers]
-    .map((handler) => handler.current)
-    .filter((handler) => !from?.inField || handler.inTextFields)
-    // While a scan is being handled, only a handler that counts every scan.
-    .filter((handler) => !pending || handler.whilePending);
-  for (const input of candidates) {
-    const handler = eligible.find((h) => h.test(input));
+  const eligibleFrom = (start: Origin | null) =>
+    [...handlers]
+      .map((handler) => handler.current)
+      .filter((handler) => !start?.inField || handler.inTextFields)
+      // While a scan is being handled, only a handler that counts every scan.
+      .filter((handler) => !pending || handler.whilePending);
+  const eligible = eligibleFrom(from);
+  const attempts: [string, Handler[], Origin | null][] = candidates.map(
+    (input) => [input, eligible, from]
+  );
+  // A slow scanner's line counts only when a wedge recognizes it: an
+  // unrecognized one may be a person, and never reaches onUnrecognized.
+  if (line && !candidates.includes(line)) {
+    attempts.push([line, eligibleFrom(lineFrom), lineFrom]);
+  }
+  for (const [input, eligibleHandlers, start] of attempts) {
+    const handler = eligibleHandlers.find((h) => h.test(input));
     if (!handler) continue;
     swallow(event);
-    if (from?.field) restoreField(from.field, from.value);
+    if (start?.field) restoreField(start.field, start.value);
     track(handler.callback(input));
     return;
   }
@@ -239,14 +275,19 @@ function handleKeyDown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
 
   if (event.key.length === 1) {
-    const { startsScan, hold } = reader.key(event.key, event.timeStamp);
-    if (startsScan) {
+    const { startsScan, startsLine, hold } = reader.key(
+      event.key,
+      event.timeStamp
+    );
+    if (startsScan || startsLine) {
       const field = textField(event.target);
-      origin = {
+      const start = {
         inField: isTextEntryTarget(event.target),
         field,
         value: field?.value ?? ""
       };
+      if (startsScan) origin = start;
+      if (startsLine) lineOrigin = start;
     }
     // Held keys never reach the page's shortcuts (Space is Start/Pause). In a
     // text field they type as usual until the scan is matched.
@@ -262,6 +303,7 @@ function handleKeyDown(event: KeyboardEvent) {
     clearTimeout(quietTimer);
     reader.reset();
     origin = null;
+    lineOrigin = null;
   }
 }
 
@@ -278,6 +320,7 @@ function register(handler: { current: Handler }) {
       clearTimeout(quietTimer);
       reader.reset();
       origin = null;
+      lineOrigin = null;
     }
   };
 }

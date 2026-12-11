@@ -50,15 +50,16 @@ function press(key: string, target: EventTarget = document.body) {
   return event;
 }
 
-/** Types `text` at scanner speed, then `suffix`; returns the suffix's event. */
+/** Types `text` at `gap` ms per key (scanner speed by default), then `suffix`; returns the suffix's event. */
 function scan(
   text: string,
   target: EventTarget = document.body,
-  suffix = "Enter"
+  suffix = "Enter",
+  gap = 8
 ) {
   for (const char of text) {
     press(char, target);
-    vi.advanceTimersByTime(8);
+    vi.advanceTimersByTime(gap);
   }
   return suffix ? press(suffix, target) : null;
 }
@@ -206,6 +207,52 @@ describe("useKeyboardWedge", () => {
     expect(onUnrecognized).not.toHaveBeenCalled();
     expect(enter?.defaultPrevented).toBe(false);
     expect(field.value).toBe("LOT-2026-0042");
+  });
+
+  // A Zebra with a DataWedge inter-character delay types like a person.
+  it("acts on a slow scanner's scan when Enter ends it", () => {
+    const callback = vi.fn();
+    mount({ test: (input) => input === LABEL, callback });
+
+    const enter = scan(LABEL, document.body, "Enter", 120);
+
+    expect(callback).toHaveBeenCalledWith(LABEL);
+    expect(enter?.defaultPrevented).toBe(true);
+  });
+
+  it("takes a slow scan out of a text field when it opted in", () => {
+    const callback = vi.fn();
+    const field = mount({
+      test: (input) => input === LABEL,
+      callback,
+      inTextFields: true
+    });
+    field.value = "bolt";
+    field.focus();
+
+    scan(LABEL, field, "Enter", 120);
+
+    expect(callback).toHaveBeenCalledWith(LABEL);
+    expect(field.value).toBe("bolt");
+  });
+
+  it("leaves slow typing nothing recognizes to the page", () => {
+    const onUnrecognized = vi.fn();
+    mount({ test: () => false, callback: vi.fn(), onUnrecognized });
+
+    const enter = scan("LOT-2026-0042", document.body, "Enter", 120);
+
+    expect(onUnrecognized).not.toHaveBeenCalled();
+    expect(enter?.defaultPrevented).toBe(false);
+  });
+
+  it("does not join a slow scan to keys typed before a long pause", () => {
+    const callback = vi.fn();
+    mount({ test: (input) => input === LABEL, callback });
+    press("a");
+    vi.advanceTimersByTime(600);
+    scan(LABEL, document.body, "Enter", 120);
+    expect(callback).toHaveBeenCalledWith(LABEL);
   });
 
   it("waits out a pause before acting on a scan with no Enter", () => {

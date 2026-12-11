@@ -52,4 +52,12 @@ describe("ScanReader", () => {
     type(reader, "gs", 0, 20);
     expect(reader.isScan()).toBe(false);
   });
+
+  it("keeps a slow scanner's whole line until a long pause", () => {
+    const reader = new ScanReader();
+    reader.key("x", 0);
+    type(reader, URL_TEXT, 600, 120);
+    expect(reader.typedLine()).toBe(URL_TEXT);
+    expect(reader.isScan()).toBe(false);
+  });
 });
