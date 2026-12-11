@@ -530,7 +530,11 @@ export function InspectionView({
         ))}
       </InspectionLotHeader>
 
-      <StartGateBanners gates={gates} className="shrink-0 px-4 pt-3" />
+      <StartGateBanners
+        gates={gates}
+        runsMachine={workTypes.includes("Machine")}
+        className="shrink-0 px-4 pt-3"
+      />
 
       <InspectionLotBody
         inspection={inspection}

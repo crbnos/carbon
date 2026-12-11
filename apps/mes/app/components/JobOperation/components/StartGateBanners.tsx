@@ -10,12 +10,18 @@ import { NextJobWarning } from "#/components/NextJobWarning";
 import { StepOrderWarning } from "#/components/StepOrderWarning";
 import type { StartGates } from "#/utils/startGates";
 
-/** One banner per gate that holds, each in a wrapper with the screen's own spacing. */
+/**
+ * One banner per gate that holds, each in a wrapper with the screen's own spacing.
+ *
+ * @param runsMachine - The screen offers a Machine timer; a busy machine holds back nothing else.
+ */
 export function StartGateBanners({
   gates,
+  runsMachine,
   className
 }: {
   gates: StartGates;
+  runsMachine: boolean;
   className: string;
 }) {
   const banner = (content: ReactNode) => (
@@ -29,7 +35,8 @@ export function StartGateBanners({
       {gates.maintenance &&
         banner(<MaintenanceBlockWarning block={gates.maintenance} />)}
       {gates.nextJob && banner(<NextJobWarning block={gates.nextJob} />)}
-      {gates.machineBusy &&
+      {runsMachine &&
+        gates.machineBusy &&
         banner(<MachineBusyWarning occupant={gates.machineBusy} />)}
     </>
   );

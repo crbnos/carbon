@@ -1456,7 +1456,11 @@ export const JobOperation = ({
                 </Card>
               </div>
             )}
-            <StartGateBanners gates={gates} className="px-4 pt-4 lg:px-6" />
+            <StartGateBanners
+              gates={gates}
+              runsMachine={displayOperation.machineDuration > 0}
+              className="px-4 pt-4 lg:px-6"
+            />
             {shownUnitHolds.length > 0 && (
               <div className="px-4 pt-4 lg:px-6">
                 <UnitHoldBanner

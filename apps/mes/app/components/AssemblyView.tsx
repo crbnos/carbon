@@ -2109,7 +2109,11 @@ export function AssemblyView({
       {renderStepsBar("max-md:hidden")}
       {!detailsShown && renderPhoneContext()}
 
-      <StartGateBanners gates={gates} className="shrink-0 px-4 pt-3" />
+      <StartGateBanners
+        gates={gates}
+        runsMachine={headerWorkTypes.includes("Machine")}
+        className="shrink-0 px-4 pt-3"
+      />
       {shownUnitHolds.length > 0 && (
         <div className="shrink-0 px-4 pt-3">
           <UnitHoldBanner

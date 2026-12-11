@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/mes/shop-floor-gates integration/m
 
 ## Rules no test proves yet
 
-- A one-job work center held by another occupant shows `MachineBusyWarning` (`machineOccupantFor`); the guard under the press lock (`startMachineProductionEvent`) decides. A job not next shows `NextJobWarning`. Both render in `StartGateBanners`.
+- A one-job work center held by another occupant shows `MachineBusyWarning` (`machineOccupantFor`), only on a step that offers a Machine timer (`runsMachine`); the guard under the press lock (`startMachineProductionEvent`) decides. A job not next shows `NextJobWarning`. Both render in `StartGateBanners`.
 - Another person's press that stops this screen's machine time shows a toast (`machineTimeStoppedBy` in `useOperation`).
 - With a pause reason required, the assembly view does not end the Labor timer when every step is recorded.
 
