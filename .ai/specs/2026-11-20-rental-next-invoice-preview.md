@@ -8,7 +8,7 @@
 
 - An Active rental agreement gets a **Next Invoice** card: the lines, tax and total of the invoice the next billing run will draft.
 - A **Preview PDF** button renders that invoice with the company's sales invoice template.
-- The preview saves nothing: no invoice, no sequence number, no billing period or charge is stamped.
+- The preview saves nothing: it writes no invoice, takes no sequence number and stamps no billing period or charge.
 - The card and the real drafting share one pure line builder, so the preview cannot disagree with the invoice.
 - Rental lines print their description in the line's name cell on every sales invoice PDF (today that cell is blank).
 - The billing schedule, the Invoice button and the daily job do not change.
@@ -29,15 +29,15 @@ flowchart LR
 A rental invoice exists only from the day its billing period is due. Before that day, the
 Invoice button answers "Nothing is due on this agreement yet", and Sales Invoices has
 nothing to open. A user who sets up an agreement wants to check the first invoice before
-it is drafted: the rent lines, that the agreement's Tax Percent is applied, the total, and
-how the document looks. Today they must wait for the due date.
+Carbon drafts it. The user checks the rent lines, the agreement's Tax Percent, the total
+and the document's layout. Today they must wait for the due date.
 
 The 2026-09-22 revenue recognition spec planned a read-only "Upcoming invoices" preview
 for rentals (decision G4b, `.ai/runs/2026-10-02-contracts.md:163`; spec row 2 of the
-decision table) and kept the schedule itself non-editable. The preview was never built.
-This spec builds it. G4b's reasons (returns and holdover re-cut the schedule, sales-type
-units must bill exactly, automation needs invoices fully set by the terms) apply to
-editing or billing early, not to a read-only preview.
+decision table). That spec kept the schedule itself non-editable. Nobody built the preview.
+This spec builds it. G4b gives 3 reasons: returns and holdover re-cut the schedule,
+sales-type units must bill exactly, and automation needs invoices fully set by the terms.
+These reasons apply to editing or billing early, not to a read-only preview.
 
 ## Goals
 
@@ -50,7 +50,7 @@ editing or billing early, not to a read-only preview.
 - Drafting or billing a period before its due date.
 - Previewing more than the next invoice (the Billing Periods table already lists future periods).
 - Previews for Draft agreements (they have no billing periods until activation).
-- Editing the template from the preview. The company template is edited in Settings → Templates; a per-invoice edit needs a real invoice.
+- Editing the template from the preview. The company template is edited in Settings → Templates; a per-invoice edit needs a real invoice. Superseded by `.ai/specs/2026-12-10-recurring-invoice-sending.md`.
 - Early-return credits. They go on a credit memo, not on the invoice.
 
 ## Proposed Solution
@@ -59,7 +59,7 @@ editing or billing early, not to a read-only preview.
 
 `nextDueOn` = the earliest `dueOn` of the agreement's Pending, non-adjustment billing
 periods (the `rentalAgreements` view already exposes it). The preview simulates a run
-**as of `max(today, nextDueOn)`** with the same selection the drafter uses
+**as of `max(today, nextDueOn)`**. It uses the same selection as the drafter
 (`sales.service.ts` `draftAgreementInvoices`): Pending non-adjustment periods with
 `dueOn <= asOf`, and unbilled charges with `chargeDate <= asOf`. If no Pending period
 exists and no charge is unbilled, the card says there is no upcoming invoice.
@@ -77,9 +77,9 @@ Extract the inline line building of `draftAgreementInvoices` (`sales.service.ts`
 - `rentalInvoiceTotals(lines)` → `{ subtotal, totalTax, totalAmount }`.
 
 `draftAgreementInvoices` and `insertRentalInvoice` call them, with no change in output.
-The preview calls the same functions, then `planRentalInvoices(effectiveMode, lines)` to
-show the split (one invoice under Draft Only, rent and charges invoices otherwise) and any
-hold reason.
+The preview calls the same functions. Then it calls `planRentalInvoices(effectiveMode, lines)`
+to show the split and the hold reason. The split is one invoice under Draft Only, else a
+rent invoice and a charges invoice.
 
 ### Read path
 
@@ -104,10 +104,10 @@ The details page loader (`$id.details.tsx`) calls it. It returns null unless the
 
 New file route `file+/rental-agreement+/$id.next-invoice[.]pdf.tsx`
 (permission `view: "sales"` + `view: "invoicing"`, like the sales invoice PDF's `view: invoicing`).
-It calls `getRentalNextInvoice`, then a new loader
-`loadUnsavedSalesInvoiceDocument` in `packages/lib/src/sales-invoice-document.server.tsx` that
-builds `SalesInvoicePDF` props in memory, reusing the pieces `loadSalesInvoiceDocument`
-already uses: company, settings, `getCompanyTemplate` (no per-document edit),
+It calls `getRentalNextInvoice`, then a new loader,
+`loadUnsavedSalesInvoiceDocument` in `packages/lib/src/sales-invoice-document.server.tsx`.
+The loader builds `SalesInvoicePDF` props in memory. It reuses the reads of
+`loadSalesInvoiceDocument`: company, settings, `getCompanyTemplate` (no per-document edit),
 `resolveSections`, terms, payment terms, shipping lists, currency decimals, the agreement
 contact and Rental Site.
 
@@ -115,8 +115,8 @@ Synthesized header: `invoiceId` = "Preview", `dateIssued` = `asOf`,
 `dateDue` = `computeInvoiceDateDue` from `asOf` and the payment term (the date posting would set if posted on
 `asOf`), customer and addresses from the agreement. Synthesized lines set
 `invoiceLineType "Rental"`, `quantity 1`, `unitPrice` and `convertedUnitPrice`,
-`taxPercent`, `description`, `unitOfMeasureCode "EA"`. When the plan has two invoices the
-route renders the rent invoice by default and the charges invoice with `?invoice=charges`.
+`taxPercent`, `description`, `unitOfMeasureCode "EA"`. If the plan has two invoices, the
+route renders the rent invoice by default. It renders the charges invoice with `?invoice=charges`.
 
 The PDF opens in a new tab, as other document PDFs do.
 
@@ -124,7 +124,7 @@ The PDF opens in a new tab, as other document PDFs do.
 
 `getLineDescription` in `packages/documents/src/utils/sales-invoice.ts` has no `Rental`
 case, so a rental line (no item) prints a blank name cell and its text only in the detail
-row. Add `Rental` to the item-less lines that are named by their description. This fixes
+row. Add `Rental` to the item-less lines that print their description as their name. This fixes
 real rental invoices too. The printed-text snapshot (`pdf/preview-documents.test.ts`)
 changes only if a sample has a rental line.
 
@@ -139,7 +139,7 @@ changes only if a sample has a rental line.
 | Writes | None; no roll-forward, no sequence, no rollback transaction | A rollback preview would still consume a sequence number and its rows are invisible to the Supabase PDF loader |
 | Split under automation | Show every invoice `planRentalInvoices` returns, with hold reasons | Same plan the job uses |
 | PDF header | Number "Preview", issued = run date, due = payment terms from that date | No real number exists; dates match what the run and posting would set |
-| Template | Company template, no per-document edit | No invoice exists to carry an edit |
+| Template | Company template, no per-document edit | No invoice exists to carry an edit. Superseded: the preview now prints the agreement's invoice edit |
 | Statuses | Active only | Draft has no periods; Closed only bills leftovers |
 | Rental PDF line name | Fix in this PR | The preview would show the same blank cell |
 | Permissions | Card: same as the page (`view: sales`); PDF: `view: sales` + `view: invoicing` | Same data the page shows; the PDF is an invoice document |
@@ -176,10 +176,10 @@ All labels through Lingui.
 
 ## Acceptance Criteria
 
-- [ ] An Active agreement with one unit at £305.00/month, Tax Percent 20%, first period due in the future, shows a Next Invoice card dated that due date with one rent line £305.00, Tax £61.00, Total £366.00.
+- [ ] An Active agreement with one unit at £305.00/month, Tax Percent 20%, first period due in the future, shows a Next Invoice card dated that due date. The card has one rent line £305.00, Tax £61.00 and Total £366.00.
 - [ ] Preview PDF opens a sales invoice PDF with number "Preview", the same line, £61.00 tax and £366.00 total, in the company's sales invoice template.
-- [ ] Loading the card and the PDF creates no `salesInvoice`, no `opportunity`, consumes no `salesInvoice` sequence number, and leaves every period Pending and every charge unbilled (row counts and sequence value unchanged).
-- [ ] With two units due on the same day and one unbilled charge dated before it, the card lists all three lines; the invoice drafted on that day by the Invoice button has the same lines and totals.
+- [ ] Loading the card and the PDF creates no `salesInvoice` and no `opportunity`, and consumes no `salesInvoice` sequence number. Every period stays Pending and every charge stays unbilled (row counts and sequence value unchanged).
+- [ ] With two units due on the same day and one unbilled charge dated before it, the card lists all three lines. The invoice the Invoice button drafts on that day has the same lines and totals.
 - [ ] Under a posting mode with a charge marked "invoice separately", the card shows two invoices, the charges one with its hold reason.
 - [ ] A Draft agreement shows no card; an Active agreement with nothing Pending shows "No upcoming invoice".
 - [ ] A posted rental invoice PDF prints the rental line description in the line's name cell.
@@ -206,3 +206,4 @@ All labels through Lingui.
 - 2026-11-20: Created
 - 2026-11-20: Review fixes. The run date also counts the earliest unbilled charge date, so a future-dated charge with no rent left still shows. The pure planner moved to `@carbon/utils` `rental-invoice-plan.ts`; drafting and the preview share `planDueRentalInvoices`. A live test checks that the preview equals the drafted invoice and writes nothing. Known limit: the preview does not cut new periods, so it relies on activation and the daily run keeping the next period cut.
 - 2026-11-20: Implemented on `feat/rental-invoice-preview`. The preview reads in the `$id.details` loader, not the `$id` shell loader, so other agreement pages do not pay for it. Browser check pending.
+- 2026-12-10: The Preview PDF and the agreement's "Edit invoice document" print with the agreement's invoice edit (`.ai/specs/2026-12-10-recurring-invoice-sending.md`).
