@@ -38,6 +38,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   // Get the label size from query params or default to avery5163
+  if (receiptLineTracking.error) {
+    throw new Error("Failed to load the receipt's tracked entities");
+  }
+
   const url = new URL(request.url);
   const labelParam = url.searchParams.get("labelSize");
   const lineIdParam = url.searchParams.get("lineId");

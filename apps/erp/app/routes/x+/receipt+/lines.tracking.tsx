@@ -41,6 +41,7 @@ const tracking = z.discriminatedUnion("trackingType", [
     serialNumber: z.string(),
     index: zfd.numeric(z.number()),
     expiryDate: zfd.text(z.string().optional()),
+    expiryDateScope: zfd.text(z.literal("unit").optional()),
     properties
   }),
   z.object({

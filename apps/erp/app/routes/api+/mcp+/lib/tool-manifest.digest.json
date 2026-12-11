@@ -309,7 +309,7 @@
     {"name":"inventory_setInventoryCountUnnumberedQuantity","classification":"WRITE","schema":"bd2643da849a","response":"5a30de288a85","permission":"inventory.inventoryCount:create+update+view","paginates":false},
     {"name":"inventory_setPickingListStatus","classification":"WRITE","schema":"01f6c04dd735","response":"f08c04238f16","permission":"inventory.pickingLists:create+update+view","paginates":false},
     {"name":"inventory_setReceiptLineBatch","classification":"WRITE","schema":"c662d55e6b51","response":"17337505bb69","permission":"inventory.receipts:create+view","paginates":false},
-    {"name":"inventory_setReceiptLineSerial","classification":"WRITE","schema":"189988fe1a03","response":"535137f2982a","permission":"inventory.receipts:create+view","paginates":false},
+    {"name":"inventory_setReceiptLineSerial","classification":"WRITE","schema":"7d338d2bd837","response":"535137f2982a","permission":"inventory.receipts:create+view","paginates":false},
     {"name":"inventory_setReceiptLineSerialProperties","classification":"WRITE","schema":"0a2cb429e480","response":"17337505bb69","permission":"inventory.receipts:create+view","paginates":false},
     {"name":"inventory_setStockTransferStatus","classification":"WRITE","schema":"afbc91bb3596","response":"de1f64cb72d2","permission":"inventory.stockTransfers:create+update+view","paginates":false},
     {"name":"inventory_setWarehouseTransferStatus","classification":"WRITE","schema":"9a60ace036e6","response":"5a4aee606b5f","permission":"inventory.warehouseTransfers:create+update+view","paginates":false},

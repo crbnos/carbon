@@ -29,6 +29,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     getReceiptTracking(client, id, companyId)
   ]);
 
+  if (receiptLineTracking.error) {
+    throw new Error("Failed to load the receipt's tracked entities");
+  }
+
   const url = new URL(request.url);
   const labelParam = url.searchParams.get("labelSize");
   const lineIdParam = url.searchParams.get("lineId");

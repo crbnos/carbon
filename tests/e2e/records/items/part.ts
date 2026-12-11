@@ -122,6 +122,39 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     await ui.save(adjustment, input);
   }
 
+  /** Each batch or serial of it gets its expiration date when it is
+   *  received (shelf life Entered At Receipt). */
+  async expiresAsReceived() {
+    const { ui } = this;
+    await this.app.goto(`/x/part/${this.made.id}/inventory`);
+    await ui.press("Shelf-Life");
+    await ui.press("Entered At Receipt");
+    await ui.press("Save", { saves: true });
+  }
+
+  /** Brings units of it into stock as opening stock, one per serial, through
+   *  the inventory list's Serial Quantities CSV: no order, no receipt. */
+  async importOpeningSerials(location: string, serials: string[]) {
+    const { app, ui } = this;
+    const csv = [
+      "Part Number,Revision,Location,Storage Unit,Serial Number,Expiration Date,Comment",
+      ...serials.map((serial) =>
+        [this.made.readableId, "", location, "", serial, "", ""].join(",")
+      )
+    ].join("\n");
+    await app.goto("/x/inventory/quantities");
+    await ui.press("Table actions");
+    await ui.press("Import Serial Quantities CSV");
+    await ui.in("dialog").attach("Choose a CSV file", {
+      name: "opening-serials.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv)
+    });
+    await ui.in("dialog").press("Next");
+    await ui.in("dialog").press("Confirm Import", { saves: true });
+    await ui.sees("Every row was imported successfully.");
+  }
+
   /** Which promised dates an order is warned about. */
   async checkDeliveryDatesBy(check: "None" | "Lead Time") {
     await this.app.goto(`/x/part/${this.made.id}/planning`);
@@ -446,7 +479,10 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     /** Quantity on hand, as every stock screen shows it. */
     hasStock: async (quantity: number) => {
       await this.app.goto(`/x/part/${this.made.id}/inventory`);
-      await this.ui.in("group", "Quantity on Hand").sees(String(quantity));
+      // As the page writes it: 1,100.
+      await this.ui
+        .in("group", "Quantity on Hand")
+        .sees(quantity.toLocaleString("en-US"));
     }
   };
 }

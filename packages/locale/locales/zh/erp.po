@@ -79,6 +79,10 @@ msgstr "（此部门外）"
 msgid "{0, plural, =0 {Its process needs a qualified operator, so its operations can't be scheduled until someone is added.} one {Its process needs a qualified operator: # operation can't be scheduled until someone is added.} other {Its process needs a qualified operator: # operations can't be scheduled until someone is added.}}"
 msgstr "{0, plural, =0 {其工艺需要有资质的操作员，因此其工序无法排程，直到添加人员。} one {其工艺需要有资质的操作员：# 道工序无法排程，直到添加人员。} other {其工艺需要有资质的操作员：# 道工序无法排程，直到添加人员。}}"
 
+#. placeholder {0}: firstRows?.length ?? 0
+msgid "{0, plural, one {(# row)} other {(# rows)}}"
+msgstr ""
+
 #. placeholder {0}: pending.approvalRules
 msgid "{0, plural, one {# approval rule} other {# approval rules}}"
 msgstr "{0, plural, one {# 条审批规则} other {# 条审批规则}}"
@@ -864,6 +868,9 @@ msgstr "已接受 {lotSize} 中的 {acceptedQuantity}。其余部分保持冻结
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} 有已过账的历史记录，因此无法删除。"
 
+msgid "{already} already entered + {added} new = {toReceive} to receive"
+msgstr ""
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}个零件已跳过——它们已有未结的工单"
 
@@ -1088,6 +1095,9 @@ msgstr "{done}个/{total}个阶段已完成"
 msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
+msgid "{empty, plural, one {# box still to fill before posting} other {# boxes still to fill before posting}}"
+msgstr ""
+
 msgid "{errors, plural, one {# row needs fixing} other {# rows need fixing}}"
 msgstr "{errors, plural, one {# 行需要修复} other {# 行需要修复}}"
 
@@ -1161,8 +1171,20 @@ msgstr "{inserted, plural, one {已创建 # 个零件} other {已创建 # 个零
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "已插入{inserted}条，已更新{updated}条，需修复{0}条，已跳过{1}条。"
 
+msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
+msgstr ""
+
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 更改} other {# 更改}}"
+
+msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
+msgstr ""
+
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr ""
+
+msgid "{itemReadableId}: the properties did not save. {reason}"
+msgstr ""
 
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} 在 {elementName} 的目标日期后完成"
@@ -1214,6 +1236,9 @@ msgstr "已提交 {manual} 个目标 — 在订单上查看"
 
 msgid "{mappedCount} of {totalCount} mapped"
 msgstr "已映射 {mappedCount} / {totalCount}"
+
+msgid "{matched, plural, one {# serial in the file is already on this receipt} other {# serials in the file are already on this receipt}}"
+msgstr ""
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 限制"
@@ -1461,6 +1486,9 @@ msgstr "{state} · {syncedAgo} 已同步"
 msgid "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgstr "{statusTotal, plural, other {共 # 个不合格项}}"
 
+msgid "{stayOpen} will stay open"
+msgstr ""
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 个供应商有税率但没有税码。选择它并选择「分配税码」。} other {# 个供应商有税率但没有税码。选择它们并选择「分配税码」。}}"
 
@@ -1469,6 +1497,9 @@ msgstr "{taxRate} 税"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# 个月} other {# 个月}}"
+
+msgid "{toReceive} to receive"
+msgstr ""
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, other {已合并 # 个值。}}"
@@ -1604,6 +1635,9 @@ msgstr "≥ 至少"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 提醒：您的账户将于 {0} 迁移至 erp.try.carbon.ms"
+
+msgid "0 applied"
+msgstr ""
 
 msgid "0 operations"
 msgstr "0个工序"
@@ -3416,6 +3450,9 @@ msgstr "添加条目"
 msgid "Add Event"
 msgstr "添加事件"
 
+msgid "Add expiration date"
+msgstr ""
+
 msgid "Add filter"
 msgstr "添加筛选条件"
 
@@ -4098,6 +4135,9 @@ msgstr "也在 {otherStationNames}"
 msgid "Also notify"
 msgstr "同时通知"
 
+msgid "Also on this receipt, posting with it"
+msgstr ""
+
 msgid "Always"
 msgstr "始终"
 
@@ -4655,6 +4695,9 @@ msgstr "应用于"
 #. placeholder {0}: row.original.invoiceId
 msgid "Apply to {0}"
 msgstr "应用于{0}"
+
+msgid "Apply to draft"
+msgstr ""
 
 msgid "Apply to invoice"
 msgstr "应用到发票"
@@ -7287,6 +7330,12 @@ msgstr "更新日志通讯"
 msgid "Changes"
 msgstr "更改"
 
+msgid "Changes to the receipt are still saving."
+msgstr ""
+
+msgid "Changing received quantities needs Edit on receipts"
+msgstr ""
+
 msgid "Changing the base currency converts no amounts"
 msgstr "更改本位货币不会转换任何金额"
 
@@ -7489,6 +7538,9 @@ msgstr "选择批号"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "选择可批处理的工序以查看可以一起运行的操作。"
+
+msgid "Choose a column"
+msgstr ""
 
 msgid "Choose a CSV file"
 msgstr "选择 CSV 文件"
@@ -13158,6 +13210,9 @@ msgstr "输入序列号或生产批次号，而不是物料"
 msgid "Enter what it cost to make. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "输入该资产的制造成本。该成本将从其原支出账户计入资产：上年度的未分配利润或本年度的人工、材料费用。"
 
+msgid "Entered"
+msgstr ""
+
 msgid "Entered At Receipt"
 msgstr "在收货时输入"
 
@@ -13719,8 +13774,17 @@ msgstr "到期日期"
 msgid "Expiration Date"
 msgstr "到期日期"
 
-msgid "Expiration Date (applies to all serials on this line)"
-msgstr "到期日期（适用于此行上的所有序列号）"
+msgid "Expiration Date (optional)"
+msgstr ""
+
+msgid "Expiration date for new serials"
+msgstr ""
+
+msgid "Expiration date for new serials of {itemReadableId}"
+msgstr ""
+
+msgid "Expiration date of serial {position} for {itemReadableId}"
+msgstr ""
 
 msgid "Expired"
 msgstr "已过期"
@@ -13748,6 +13812,9 @@ msgstr "失效日期（税分项）"
 #. placeholder {0}: formatDate(status.expiresAt)
 msgid "Expires {0}"
 msgstr "于 {0} 到期"
+
+msgid "Expires {shownDate}"
+msgstr ""
 
 msgid "Expires <0/>"
 msgstr "过期于 <0/>"
@@ -14056,6 +14123,9 @@ msgstr "加载供应商退货行失败"
 msgid "Failed to load supplier returns"
 msgstr "加载供应商退货失败"
 
+msgid "Failed to load the receipt's serial and batch numbers. Try again."
+msgstr ""
+
 msgid "Failed to load the supplier part"
 msgstr "加载供应商零件失败"
 
@@ -14145,6 +14215,9 @@ msgstr "保存成本失败"
 
 msgid "Failed to save the earned value"
 msgstr "保存已赚值失败"
+
+msgid "Failed to save the serial number"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "保存工具失败"
@@ -14311,6 +14384,9 @@ msgstr "字段"
 msgid "FIFO"
 msgstr "先进先出"
 
+msgid "File"
+msgstr ""
+
 msgid "File deleted successfully"
 msgstr "文件删除成功"
 
@@ -14439,6 +14515,9 @@ msgstr "完成"
 msgid "Finish onboarding"
 msgstr "完成入职"
 
+msgid "Finish the receipt's changes first"
+msgstr ""
+
 msgid "Finish To"
 msgstr "完成至"
 
@@ -14555,6 +14634,10 @@ msgstr "固定资产"
 
 msgid "Fixed Asset (at cost)"
 msgstr "固定资产（按成本）"
+
+#. placeholder {0}: other.serialNumber
+msgid "Fixed asset {0}"
+msgstr ""
 
 msgid "Fixed asset class"
 msgstr "资产类别"
@@ -16020,6 +16103,9 @@ msgstr "导入CSV"
 msgid "Import results"
 msgstr "导入结果"
 
+msgid "Import serial numbers"
+msgstr ""
+
 msgid "Import WBS"
 msgstr "导入WBS"
 
@@ -16066,6 +16152,9 @@ msgstr "在 DCAA 工时管理中，期间内的每个工时条目应已过账，
 
 msgid "In DCAA timekeeping, only the project's members can charge time to it"
 msgstr "在 DCAA 工时管理中，只有项目的成员可以为其记录时间。"
+
+msgid "In file, already entered"
+msgstr ""
 
 msgid "In Maintenance"
 msgstr "维护中"
@@ -19524,6 +19613,9 @@ msgstr "更多加班"
 msgid "More records are waiting. Push again to continue."
 msgstr "还有更多记录在等待。请再次推送以继续。"
 
+msgid "More than one column fits. Choose one."
+msgstr ""
+
 msgid "Morning, {name}."
 msgstr "早上，{name}。"
 
@@ -21959,6 +22051,9 @@ msgstr "暂无待确认。收入遵循发票开票的内容。"
 
 msgid "Nothing to review"
 msgstr "无需评审"
+
+msgid "Nothing was applied. Review the updated proposal and apply again."
+msgstr ""
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "未导入任何内容。修复这些行："
@@ -25734,6 +25829,9 @@ msgstr "重新激活"
 msgid "Reactivation"
 msgstr "重新激活"
 
+msgid "Read the receipt again"
+msgstr ""
+
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "仔细阅读此内容——Carbon将为您的设置做什么和不做什么。当看起来正确时，在下面标记同意。"
 
@@ -25946,6 +26044,9 @@ msgstr "收货日期"
 
 msgid "Received lines from this supplier with quantity remaining to return"
 msgstr "来自此供应商且还有数量待退货的已收行"
+
+msgid "Received on the draft: {current} now, {toReceive} after applying"
+msgstr ""
 
 msgid "Received parts that need inspection go to the inspection storage unit. Rejected stock moves to the rejected storage unit. To keep their stock out of planning, make them non-nettable in their own settings."
 msgstr "需要检验的收货零件会进入检验存储单元。被拒收的库存会移至拒收存储单元。若不想让其库存计入计划，请在存储单元自身的设置中将其设为不计入MRP。"
@@ -26412,6 +26513,9 @@ msgstr "下达工单时将生成其拣货单"
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "下达生产批次会下达其工单，每个工单都必须为车间做好准备。"
 
+msgid "Reload the page"
+msgstr ""
+
 msgid "Reload the page to try again."
 msgstr "重新加载页面以重试。"
 
@@ -26842,6 +26946,9 @@ msgstr "替换绘图？"
 
 msgid "Replace existing pricing with source values"
 msgstr "用源值替换现有定价"
+
+msgid "Replace file"
+msgstr ""
 
 msgid "Replace PDF"
 msgstr "替换 PDF"
@@ -29192,6 +29299,9 @@ msgstr "顺序"
 msgid "Serial"
 msgstr "序列号"
 
+msgid "Serial {position} of {itemReadableId}: {reason}"
+msgstr ""
+
 msgid "Serial / Batch"
 msgstr "序列号 / 批次"
 
@@ -29238,6 +29348,9 @@ msgstr "序列号："
 msgid "Serial Numbers"
 msgstr "序列号"
 
+msgid "Serial numbers applied to the receipt."
+msgstr ""
+
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "序列号在生产件时生成"
 
@@ -29282,6 +29395,10 @@ msgstr "序列化并销售您的零件"
 
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "从该供应商收到的现有序列号和批次"
+
+#. placeholder {0}: line.partNumber
+msgid "Serials for {0}"
+msgstr ""
 
 msgid "Series"
 msgstr "序列"
@@ -32364,6 +32481,9 @@ msgstr "项目小时的成本等级，例如工程师 II，具有有效期的按
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "作为固定资产显示的成本处理方式，适用于建造固定资产的项目。其费用过账至在建资产：项目一项，每个最终资产要素各一项，直至投入使用。"
 
+msgid "The CSV file has no rows."
+msgstr ""
+
 msgid "The CSV file is empty."
 msgstr "CSV 文件为空。"
 
@@ -33252,8 +33372,17 @@ msgstr "零件报废时记录的原因"
 msgid "The reasons you record when you decline an RFQ"
 msgstr "您拒绝询价单时记录的原因"
 
+msgid "The receipt changed"
+msgstr ""
+
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr ""
+
 msgid "The receipt was not voided"
 msgstr "该收货单未被作废"
+
+msgid "The received quantity of {itemName} did not save. {reason}"
+msgstr ""
 
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "工作流通知指向的记录，命名为 id 及其类型；将其留空，通知链接到工作流运行本身。"
@@ -33339,6 +33468,12 @@ msgstr "用于您制造或资本化以出租而非销售的单位的预置资产
 
 msgid "the selected class"
 msgstr "选定的类别"
+
+msgid "The serial numbers were already on the receipt."
+msgstr ""
+
+msgid "The serial numbers were applied"
+msgstr ""
 
 msgid "The service job opens when the receipt is posted."
 msgstr "收据过账后将创建服务工单。"
@@ -33438,6 +33573,9 @@ msgstr "该行拣货所用的料箱；如果为空，拣货将使用该物料的
 
 msgid "The storage service didn't respond in time. Please try again."
 msgstr "存储服务未及时响应。请重试。"
+
+msgid "The storage unit of {itemName} did not save. {reason}"
+msgstr ""
 
 msgid "The substances your materials are made of"
 msgstr "你的原材料由什么物质制成"

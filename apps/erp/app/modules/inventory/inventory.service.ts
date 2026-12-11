@@ -379,6 +379,9 @@ import {
   type InventoryCountCsvRow,
   inventoryCountGroupId,
   liveShipmentTags,
+  planSerialExpiryWrite,
+  type SerialExpiryWrite,
+  serialExpiryArgument,
   serialLineShortfalls,
   serialShortfallMessage,
   spreadBatchCount,
@@ -1287,7 +1290,7 @@ async function holdReceiptLine(
 
 export type ReceiptSerialBoxResult =
   | { ok: true }
-  | { ok: false; reason: "notFound" | "locked" | "box" | "unit" }
+  | { ok: false; reason: "notFound" | "locked" | "box" | "unit" | "staleDate" }
   /** The write failed (`error`); the box was emptied in the same transaction. */
   | { ok: false; reason: "failed"; error: unknown };
 
@@ -1333,6 +1336,8 @@ export async function saveReceiptSerialBox(
     index: number;
     serialNumber: string;
     expiryDate?: string | null;
+    /** `unit`: `expiryDate` is this unit's own (`planSerialExpiryWrite`). */
+    expiryDateScope?: "unit";
     /** The line's batch properties; without them the box keeps its own. */
     properties?: Record<string, unknown>;
   }
@@ -1413,6 +1418,23 @@ export async function saveReceiptSerialBox(
     });
 
     if (plan.kind === "write") {
+      const target = plan.targetId
+        ? await trx
+            .selectFrom("trackedEntity")
+            .select("expirationDate")
+            .where("id", "=", plan.targetId)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst()
+        : undefined;
+      const expiry = await receiptSerialExpiryWrite(trx, {
+        companyId,
+        receiptLineId,
+        scope: args.expiryDateScope,
+        date: args.expiryDate,
+        target
+      });
+      if (expiry.kind === "stale") return { ok: false, reason: "staleDate" };
+
       await sql`SAVEPOINT receipt_serial_box_write`.execute(trx);
       try {
         // The function rewrites the unit's attributes, so the properties it
@@ -1435,7 +1457,7 @@ export async function saveReceiptSerialBox(
           p_serial_number => ${serialNumber},
           p_index => ${index}::int,
           p_tracked_entity_id => ${plan.targetId ?? null}::text,
-          p_expiry_date => ${args.expiryDate || null}::text
+          p_expiry_date => ${serialExpiryArgument(expiry, target)}::text
         )`.execute(trx);
 
         // The void drained the record to 0 / Consumed, and the function's
@@ -1485,6 +1507,46 @@ export async function saveReceiptSerialBox(
     return plan.kind === "taken"
       ? { ok: false, reason: plan.reason }
       : { ok: true };
+  });
+}
+
+/**
+ * The date a serial save writes (`planSerialExpiryWrite`). The line's other
+ * dates are read only when the form's date could be a stale line-wide one;
+ * the caller holds the line, so they cannot change before the write.
+ */
+async function receiptSerialExpiryWrite(
+  trx: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    receiptLineId: string;
+    scope?: "unit";
+    date?: string | null;
+    target?: { expirationDate: string | null };
+  }
+): Promise<SerialExpiryWrite> {
+  const needsLine =
+    !!args.date?.trim() &&
+    args.scope !== "unit" &&
+    !!args.target &&
+    (args.target.expirationDate ?? null) !== args.date.trim();
+  const line = needsLine
+    ? await trx
+        .selectFrom("trackedEntity")
+        .select("expirationDate")
+        .where("companyId", "=", args.companyId)
+        .where(
+          sql<string>`attributes->>'Receipt Line'`,
+          "=",
+          args.receiptLineId
+        )
+        .execute()
+    : [];
+  return planSerialExpiryWrite({
+    scope: args.scope,
+    date: args.date,
+    target: args.target,
+    lineDates: line.map((unit) => unit.expirationDate)
   });
 }
 

@@ -21,7 +21,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import { LuDownload, LuFileSpreadsheet } from "react-icons/lu";
@@ -32,7 +32,25 @@ import {
 } from "~/modules/shared/shared.models";
 import { useCsvContext } from "./useCsvContext";
 
-export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
+/** A template made by the caller instead of a table's import fields. */
+export type CsvTemplate = { fileName: string; headers: string[] };
+
+/**
+ * Takes a CSV, reads its columns and rows in the browser and stores the file
+ * in the company's import folder. The wizard moves on only when both finish
+ * for the file still chosen: a file replaced or a wizard closed meanwhile
+ * leaves no trace of the earlier one.
+ */
+export const UploadCSV = ({
+  table,
+  template,
+  minRows = 2
+}: {
+  table?: keyof typeof importSchemas;
+  template?: CsvTemplate;
+  /** Fewest data rows a file needs. */
+  minRows?: number;
+}) => {
   const { t } = useLingui();
   const { carbon } = useCarbon();
   const { company } = useUser();
@@ -42,7 +60,26 @@ export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Each chosen file takes the next number; an answer for an earlier one, or
+  // one that arrives after the wizard closed, is dropped.
+  const selection = useRef(0);
+  useEffect(() => {
+    const current = selection;
+    return () => {
+      current.current += 1;
+    };
+  }, []);
+
   const downloadTemplate = useCallback(() => {
+    if (template) {
+      downloadText(
+        encodeCsvTable(template.headers, []),
+        template.fileName,
+        CSV_CONTENT_TYPE
+      );
+      return;
+    }
+    if (!table) return;
     const mapping = fieldMappings[table];
     const fields = Object.values(mapping) as Array<{
       label: string;
@@ -75,36 +112,28 @@ export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
       `${table}-template.csv`,
       CSV_CONTENT_TYPE
     );
-  }, [table]);
+  }, [table, template]);
 
-  const processFile = async (file: File) => {
-    if (!file) {
-      setFileColumns(null);
-      return;
-    }
-
-    flushSync(() => {
-      setLoading(true);
-    });
-
+  const readFile = async (
+    file: File
+  ): Promise<
+    { columns: string[]; rows: Record<string, string>[] } | { error: string }
+  > => {
     let parsed: Awaited<ReturnType<typeof parseCsvFile>>;
     try {
       parsed = await parseCsvFile(file);
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
-      setFileColumns(null);
-      setFirstRows(null);
-      setLoading(false);
-      return;
+      return { error: error instanceof Error ? error.message : String(error) };
     }
     const { rows: data, fields } = parsed;
 
-    if (!data || data.length < 2) {
-      setError(t`CSV file must have at least 2 rows.`);
-      setFileColumns(null);
-      setFirstRows(null);
-      setLoading(false);
-      return;
+    if (!data || data.length < minRows) {
+      return {
+        error:
+          minRows === 1
+            ? t`The CSV file has no rows.`
+            : t`CSV file must have at least 2 rows.`
+      };
     }
 
     // `<= 1` rejected a legitimate single-column file. It was written as a
@@ -115,42 +144,22 @@ export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
     // for them is one column wide. The mapping step is what tells the user
     // whether the parse was sane; a bad file simply maps to nothing there.
     if (fields.length < 1) {
-      setError(t`Failed to retrieve CSV column data.`);
-      setFileColumns(null);
-      setFirstRows(null);
-      setLoading(false);
-      return;
+      return { error: t`Failed to retrieve CSV column data.` };
     }
-
-    setFileColumns(fields);
-    setFirstRows(data as Record<string, string>[]);
-    setLoading(false);
+    return { columns: fields, rows: data as Record<string, string>[] };
   };
 
-  const uploadFile = async (file: File) => {
+  const storeFile = async (
+    file: File
+  ): Promise<{ path: string } | { error: string }> => {
+    if (!carbon) return { error: t`Carbon client not available` };
     toast.info(t`Uploading ${file.name}`);
     const fileName = `${company.id}/imports/${nanoid()}.csv`;
-
-    if (!carbon) {
-      setError(t`Carbon client not available`);
-      setFileColumns(null);
-      setFirstRows(null);
-      setLoading(false);
-      return;
-    }
     const { data, error } = await storage(carbon)
       .company(company.id)
       .upload(fileName, file);
-
-    if (error) {
-      setError(t`Failed to upload CSV file.`);
-      setFileColumns(null);
-      setFirstRows(null);
-      setLoading(false);
-      return;
-    }
-
-    setFilePath(data.path);
+    if (error) return { error: t`Failed to upload CSV file.` };
+    return { path: data.path };
   };
 
   const onDrop = async (acceptedFiles: File[]) => {
@@ -158,22 +167,38 @@ export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
       toast.error(t`Carbon client not available`);
       return;
     }
+    const file = acceptedFiles[0];
+    if (!file) return;
 
-    if (acceptedFiles.length > 0) {
-      flushSync(() => {
-        setUploading(true);
-      });
+    const chosen = ++selection.current;
+    flushSync(() => {
+      setUploading(true);
+      setLoading(true);
+      setError(null);
+    });
+    const [read, stored] = await Promise.all([readFile(file), storeFile(file)]);
+    if (chosen !== selection.current) return;
 
-      if (acceptedFiles[0]) {
-        setFile(acceptedFiles[0]);
-        await Promise.all([
-          processFile(acceptedFiles[0]),
-          uploadFile(acceptedFiles[0])
-        ]);
-      }
-
-      setUploading(false);
+    setUploading(false);
+    setLoading(false);
+    if ("error" in read || "error" in stored) {
+      setError(
+        "error" in read ? read.error : (stored as { error: string }).error
+      );
+      setFile(null);
+      setFileColumns(null);
+      setFirstRows(null);
+      setFilePath(null);
+      return;
     }
+    // All four at once: the wizard moves on with one file's columns, rows
+    // and stored copy, never a mix.
+    flushSync(() => {
+      setFile(file);
+      setFilePath(stored.path);
+      setFirstRows(read.rows);
+      setFileColumns(read.columns);
+    });
   };
 
   const { getRootProps, getInputProps, isDragActive, isDragReject } =
