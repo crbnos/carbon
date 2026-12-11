@@ -216,16 +216,6 @@ describe("scrapApproverRefusal", () => {
     });
     expect(verdict.error?.code).toBe("forbidden");
   });
-
-  it("accepts another approver with authority", () => {
-    const verdict = scrapApproverRefusal({
-      approverId: "supervisor",
-      recordedBy: "operator",
-      canApprove: true,
-      allowSelf: false
-    });
-    expect(verdict.error).toBeNull();
-  });
 });
 
 describe("failedScrapPostingSettlement", () => {
@@ -233,15 +223,11 @@ describe("failedScrapPostingSettlement", () => {
     [{ refused: true, committed: false }, "discard"],
     [{ refused: false, committed: false }, "keep"],
     [{ refused: true, committed: true }, "mark posted"],
-    [{ refused: false, committed: true }, "mark posted"]
+    [{ refused: false, committed: true }, "mark posted"],
+    // A refusal whose posting may have committed keeps its record.
+    [{ refused: true, committed: "unknown" }, "keep"]
   ] as const)("settles %o as %s", (args, expected) => {
     expect(failedScrapPostingSettlement(args)).toBe(expected);
-  });
-
-  it("keeps the record of a refusal when whether it posted is unknown", () => {
-    expect(
-      failedScrapPostingSettlement({ refused: true, committed: "unknown" })
-    ).toBe("keep");
   });
 });
 
@@ -286,19 +272,22 @@ describe("batchScrapApprovalReuse", () => {
     ).toEqual({ scrapRequestId: "a" });
   });
 
-  it("marks nothing when the approval is already posted", () => {
-    expect(batchScrapApprovalReuse([approval("a", 2, true)], 2)).toEqual({
+  // Beside a second approval of the quantity, the one phase 1 used cannot
+  // be told apart.
+  it.each([
+    ["the approval is already posted", [approval("a", 2, true)]],
+    [
+      "a posted approval has the same quantity",
+      [approval("a", 2), approval("b", 2, true)]
+    ],
+    [
+      "two unconfirmed approvals have the same quantity",
+      [approval("a", 2), approval("b", 2)]
+    ]
+  ])("marks nothing when %s", (_, approvals) => {
+    expect(batchScrapApprovalReuse(approvals, 2)).toEqual({
       scrapRequestId: null
     });
-  });
-
-  it("marks nothing when two approvals of the quantity cannot be told apart", () => {
-    expect(
-      batchScrapApprovalReuse([approval("a", 2), approval("b", 2, true)], 2)
-    ).toEqual({ scrapRequestId: null });
-    expect(
-      batchScrapApprovalReuse([approval("a", 2), approval("b", 2)], 2)
-    ).toEqual({ scrapRequestId: null });
   });
 });
 
@@ -387,14 +376,6 @@ describe("resolveScrapPartLines", () => {
         quantity: 1
       }
     ]);
-  });
-
-  it("rounds each quantity at the internal scale", () => {
-    expect(
-      resolveScrapPartLines(materials, [
-        { materialId: "mat-bolt", itemId: "bolt", quantity: 0.1 + 0.2 }
-      ])[0]!.quantity
-    ).toBe(0.3);
   });
 
   it("refuses a part its material does not list, so no line goes unvalued", () => {

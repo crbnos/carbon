@@ -13,7 +13,7 @@ import { test } from "../test.ts";
 /** Above what any other test orders, so only this test's order waits. */
 const APPROVAL_ABOVE = 1_000_000;
 /** The rule's card on the approval rules page, by its heading. */
-const RULE = "Purchase Order over $1.00M";
+const RULE = "Purchase Order $1.00M and above";
 
 /** Draws a signature on the profile's pad, a stroke a little different each
  *  time `seed` changes, and saves it. */

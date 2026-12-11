@@ -38,8 +38,8 @@ export async function requirePurchaseOrderApproval(
   await ui.save(newRule, { lowerBoundAmount: amount, enabled: true });
 }
 
-/** Deletes the rule whose card's heading reads `rule` ("Purchase Order over
- *  $1.00M"), as its card's menu does. */
+/** Deletes the rule whose card's heading reads `rule` ("Purchase Order $1.00M
+ *  and above"), as its card's menu does. */
 export async function deleteApprovalRule(
   { app, ui }: RecordContext,
   rule: string
