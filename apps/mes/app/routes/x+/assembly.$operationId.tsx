@@ -8,6 +8,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
 import { floorRuleRefusal } from "@carbon/lib/production/floor";
+import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { ComponentProps } from "react";
@@ -16,7 +17,6 @@ import { useLoaderData, useParams } from "react-router";
 import { AssemblyView } from "#/components/AssemblyView";
 import { getCompanySettings } from "#/services/inventory.service";
 import {
-  getAbilityShortfall,
   getAssemblyPlaybackByOperationId,
   getJob,
   getJobMakeMethod,
@@ -42,7 +42,7 @@ import type { OperationWithDetails } from "#/services/types";
 import { readScreenUnitHolds } from "#/services/unit-hold.server";
 import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
 import { makeDurations } from "#/utils/durations";
-import { type Handle, operationMaintenanceRealtime } from "#/utils/handle";
+import { type Handle, startGateRealtime } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
 import { resolveOperationView } from "#/utils/operationView";
 import { path } from "#/utils/path";
@@ -71,7 +71,7 @@ export const handle: Handle = {
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
     },
-    operationMaintenanceRealtime
+    ...startGateRealtime
   ]
 };
 
@@ -123,7 +123,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // chains on the operation / procedure read), so it is read before the
   // redirect checks rather than one step after another. A redirect discards
   // reads the page then never uses; the ids are the company's.
-  const { jobId, jobMakeMethodId, operationType } = ownedOperation.data;
+  const { jobId, jobMakeMethodId, jobOperationBatchId, operationType } =
+    ownedOperation.data;
 
   // Redirect guard (ADR-0005): only Assembly operations render here. Anything else goes
   // back to the operation route (which renders its own view, or redirects again). Guards
@@ -147,6 +148,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ? getJobMakeMethod(serviceRole, jobMakeMethodId)
     : null;
   const procedurePromise = getJobOperationProcedure(serviceRole, operationId);
+  const eventsPromise = getProductionEventsForJobOperation(serviceRole, {
+    operationId,
+    userId
+  });
+  const workCenterPromise = operationPromise.then((result) => {
+    const row = result.data?.[0];
+    return row ? getWorkCenter(serviceRole, row.workCenterId, companyId) : null;
+  });
+  // Expiry policy for the issue-material modal — same source as the operation view.
+  const companySettingsPromise = getCompanySettings(serviceRole, companyId);
   const [
     job,
     operation,
@@ -166,11 +177,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     kanban,
     slideModelUploads,
     companySettings,
-    abilityWarning,
     openEvent,
     isFirstOperation,
     isFirstOpenOperation,
-    unitHolds
+    unitHolds,
+    startGates
   ] = await Promise.all([
     getJob(serviceRole, jobId),
     operationPromise,
@@ -193,7 +204,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     procedurePromise,
     getToolsByOperationId(serviceRole, operationId),
     getNcrsByJobOperationId(serviceRole, operationId),
-    getProductionEventsForJobOperation(serviceRole, { operationId, userId }),
+    eventsPromise,
     // A missing operation row redirects below, so these chains skip it.
     operationPromise.then((result) => {
       const row = result.data?.[0];
@@ -207,12 +218,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }),
     getAssemblyPlaybackByOperationId(serviceRole, operationId),
     getProductionQuantitiesForJobOperation(serviceRole, operationId),
-    operationPromise.then((result) => {
-      const row = result.data?.[0];
-      return row
-        ? getWorkCenter(serviceRole, row.workCenterId, companyId)
-        : null;
-    }),
+    workCenterPromise,
     getKanbanByJobId(serviceRole, jobId),
     // 3D model slides reference modelUpload rows; resolve their render
     // metadata (glbPath / modelPath / thumbnail) in one query.
@@ -230,13 +236,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         ? getModelUploadsByIds(serviceRole, slideModelIds)
         : null;
     }),
-    // Expiry policy for the issue-material modal — same source as the operation view.
-    getCompanySettings(serviceRole, companyId),
-    getAbilityShortfall(serviceRole, {
-      operationId,
-      employeeId: userId,
-      companyId
-    }),
+    companySettingsPromise,
     // Open Labor production event for this operator+operation drives the timer.
     serviceRole
       .from("productionEvent")
@@ -271,7 +271,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         serial: !!makeMethod?.data?.requiresSerialTracking,
         unitIds: (units?.data ?? []).map((unit) => unit.id)
       })
-    )
+    ),
+    // A failed read fails open; the timer Start re-checks on its own read.
+    Promise.all([
+      operationPromise,
+      eventsPromise,
+      companySettingsPromise,
+      workCenterPromise
+    ]).then(([operation, events, settings, workCenter]) => {
+      const row = operation.data?.[0];
+      return loadStartGates(serviceRole, {
+        companyId,
+        employeeId: userId,
+        operation: {
+          id: operationId,
+          status: row?.operationStatus ?? null,
+          workCenterId: row?.workCenterId ?? null,
+          jobOperationBatchId: jobOperationBatchId ?? null
+        },
+        hasTime: !!events.error || (events.data ?? []).length > 0,
+        settings: settings.data,
+        workCenter: workCenter?.data ?? null,
+        permitted: (gate) => holdsGate(permissions, gate, companyId)
+      });
+    })
   ]);
 
   if (job.error)
@@ -394,8 +417,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       : unitIndex
   });
 
+  const workCenterRow = workCenter?.data as {
+    id: string;
+    name: string;
+    isBlocked: boolean | null;
+    blockingDispatchId: string | null;
+    blockingDispatchReadableId: string | null;
+  } | null;
+
   return {
-    abilityWarning,
+    gates: startGates.gates,
+    oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
     thumbnailPath,
@@ -422,14 +454,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     expiredEntityPolicy,
     autoStartOperationTimer,
     productionQuantities,
-    workCenter:
-      (workCenter?.data as {
-        id: string;
-        name: string;
-        isBlocked: boolean | null;
-        blockingDispatchId: string | null;
-        blockingDispatchReadableId: string | null;
-      } | null) ?? null,
+    workCenter: workCenterRow ?? null,
     kanban: kanban.data ?? null,
     jobId: job.data.id ?? null,
     canOverrideComplete,

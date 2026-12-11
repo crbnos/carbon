@@ -555,6 +555,8 @@ const workCenterInput = workCenterValidator.safeExtend({
  * @remarks
  * Saves the work center with its processes and shifts, then tells the
  * scheduler: its hours are new capacity.
+ * `oneJobAtATime` makes the shop floor refuse a Machine start while another
+ * job's machine time runs on it.
  *
  * @mcp
  */
@@ -593,6 +595,8 @@ export const createWorkCenter = defineServiceFn({
  * @remarks
  * Saves the work center and replaces its processes and shifts, then tells
  * the scheduler: its hours may have changed.
+ * `oneJobAtATime` makes the shop floor refuse a Machine start while another
+ * job's machine time runs on it.
  *
  * @mcp
  */

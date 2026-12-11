@@ -44,6 +44,8 @@ export const documentSequenceSynced = defineCheck({
      * inserts fail on the unique constraint.
      */
     const EXEMPT_COUNTERS: Record<string, string> = {
+      batchNumber:
+        "it numbers trackedEntity.readableId, which has no unique constraint, so a hand-typed lot number never makes a later insert fail",
       charge: "no form or API write takes chargeId",
       fixedAssetTransfer:
         "no form or API write takes its transferId (the transferId tools are warehouse transfers)",

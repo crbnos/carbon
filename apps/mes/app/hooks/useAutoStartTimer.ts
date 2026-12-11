@@ -7,16 +7,31 @@ import { useFetcher } from "react-router";
 import { path } from "#/utils/path";
 
 /**
+ * Decided once per operation, at its first render: a block that clears later
+ * (maintenance ends, an earlier step finishes) must not start a timer with
+ * nobody at the station.
+ */
+export function autoStartDecision(
+  asked: string | null,
+  operationId: string,
+  untouched: boolean
+): { asked: string; submit: boolean } {
+  if (asked === operationId) return { asked, submit: false };
+  return { asked: operationId, submit: untouched };
+}
+
+/**
  * Asks the server once per operation to start the operator's timer on its
- * first open. `untouched` is only a hint (no time on the operation yet) that
- * saves a request; the server decides.
+ * first open. `untouched` is only a hint (no time on the operation yet, and
+ * nothing blocks a Start) that saves a request; the server decides.
  */
 export function useAutoStartTimer(operationId: string, untouched: boolean) {
   const { submit } = useFetcher();
   const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (!untouched || asked.current === operationId) return;
-    asked.current = operationId;
+    const decision = autoStartDecision(asked.current, operationId, untouched);
+    asked.current = decision.asked;
+    if (!decision.submit) return;
     submit(
       {},
       { method: "post", action: path.to.autoStartOperation(operationId) }

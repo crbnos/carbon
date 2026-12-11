@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  Boolean,
   Hidden,
   Input,
   Number,
@@ -383,6 +384,15 @@ const WorkCenterForm = ({
                     helperText={t`Smallest run worth batching. Leave empty for none.`}
                   />
                 </div>
+
+                <Subheading variant="heavy" className="block pt-2">
+                  <Trans>Shop Floor</Trans>
+                </Subheading>
+                <Boolean
+                  name="oneJobAtATime"
+                  label={t`One job at a time`}
+                  helperText={t`Refuse a Machine start while another job's machine time runs here.`}
+                />
 
                 <CustomFormFields table="workCenter" />
               </VStack>

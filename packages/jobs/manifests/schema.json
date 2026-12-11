@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-11T16:09:11.474Z",
+  "exportedAt": "2026-12-11T16:21:22.706Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -528,9 +528,12 @@
         "holdUnitsWithOpenIssues",
         "lastMrpRunStartedAt",
         "pickMadePartsOnRelease",
-        "planningWeekStartDay",
         "planReorderPointItemsFromStock",
-        "operationIdleTimeoutMinutes"
+        "operationIdleTimeoutMinutes",
+        "planningWeekStartDay",
+        "stepOrderPolicy",
+        "requirePauseReason",
+        "requireNextJob"
       ]
     },
     {
@@ -1742,6 +1745,20 @@
         "updatedAt",
         "customFields",
         "tags"
+      ]
+    },
+    {
+      "name": "pauseReason",
+      "rows": 0,
+      "columns": [
+        "id",
+        "name",
+        "companyId",
+        "customFields",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -5010,7 +5027,8 @@
         "departmentId",
         "alwaysOn",
         "batchCapacity",
-        "minimumBatchQuantity"
+        "minimumBatchQuantity",
+        "oneJobAtATime"
       ]
     },
     {
@@ -6392,7 +6410,8 @@
         "updatedBy",
         "notes",
         "postedToGL",
-        "jobOperationBatchId"
+        "jobOperationBatchId",
+        "pauseReasonId"
       ]
     },
     {

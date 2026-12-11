@@ -745,6 +745,7 @@ export const workCenterValidator = z
       .optional(),
     shifts: z.array(z.string().min(1, { message: "Invalid shift" })).optional(),
     alwaysOn: zfd.checkbox(),
+    oneJobAtATime: zfd.checkbox(),
     batchCapacity: zfd.numeric(z.number().int().min(1).optional()),
     minimumBatchQuantity: zfd.numeric(z.number().int().min(1).optional())
   })

@@ -2634,6 +2634,9 @@ msgstr "Шаг может содержать не более {MAX_PHOTO_CAPTURES
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото."
 
+msgid "A step can start only when the steps it depends on are done or canceled."
+msgstr "Шаг можно начать, только когда шаги, от которых он зависит, готовы или отменены."
+
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
 
@@ -3217,6 +3220,9 @@ msgstr "Добавить {phrase}"
 
 msgid "Add & Issue"
 msgstr "Добавить и выдать"
+
+msgid "Add <0>pause reasons</0> for this to take effect"
+msgstr "Добавьте <0>причины приостановки</0>, чтобы это вступило в силу"
 
 msgid "Add a charge number to start logging time."
 msgstr "Добавить номер затрат для начала записи времени."
@@ -4501,6 +4507,9 @@ msgstr "Любой из этих администраторов"
 msgid "Any of these Admins can approve it: {names}."
 msgstr "Любой из этих администраторов может утвердить это: {names}."
 
+msgid "Any order"
+msgstr "Любой порядок"
+
 msgid "Any promised date saves without a warning."
 msgstr "Любая обещанная дата сохраняется без предупреждения."
 
@@ -5058,6 +5067,10 @@ msgstr "Вы уверены, что хотите удалить причину �
 
 msgid "Are you sure you want to delete the partner: {name}? This cannot be undone."
 msgstr "Вы уверены, что хотите удалить партнера: {name}? Это действие невозможно отменить."
+
+#. placeholder {0}: pauseReason.name
+msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
+msgstr "Вы уверены, что хотите удалить причину приостановки: {0}? Это действие нельзя отменить."
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6606,6 +6619,9 @@ msgstr "Бизнес-момент"
 
 msgid "Business moments"
 msgstr "Бизнес-моменты"
+
+msgid "Busy"
+msgstr "Занят"
 
 msgid "Buy"
 msgstr "Покупка"
@@ -9676,6 +9692,9 @@ msgstr "Создан тип несоответствия"
 
 msgid "Created part"
 msgstr "Часть создана"
+
+msgid "Created pause reason"
+msgstr "Причина приостановки создана"
 
 msgid "Created payment term"
 msgstr "Условие оплаты создано"
@@ -14724,6 +14743,9 @@ msgstr "Требование двойной проверки отключено"
 msgid "Four-eyes enforcement enabled"
 msgstr "Контроль четырех глаз включен"
 
+msgid "Free"
+msgstr "Свободен"
+
 msgid "Free stock by {promised} is only {free}."
 msgstr "Свободный запас на {promised} составляет всего {free}."
 
@@ -18472,8 +18494,14 @@ msgstr "Ставка станка"
 msgid "Machine Rate (Hourly)"
 msgstr "Ставка станка (почасовая)"
 
+msgid "Machine sensor"
+msgstr "Датчик станка"
+
 msgid "machine state changes"
 msgstr "изменения состояния станка"
+
+msgid "Machine Status"
+msgstr "Статус станка"
 
 msgid "Machine time"
 msgstr "Машинное время"
@@ -22214,6 +22242,9 @@ msgstr "Одно выполнение рабочего процесса, зап�
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Один элемент дерева проекта, типизированный как Система, Требование, Функция, Задача, Тестовый случай или Параметр, с читаемым идентификатором, таким как ST-12: идентификатор проекта и номер нумерации."
 
+msgid "One job at a time"
+msgstr "Один производственный заказ за раз"
+
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Одна строка на CLIN. Строки Time & Materials и Cost Plus выставляют счета из себестоимости проекта; строка с фиксированной ценой выставляет счета по ее цене. Нажмите на ячейку для изменения."
 
@@ -22795,8 +22826,20 @@ msgstr "Оператор видит отсутствующие товары, м�
 msgid "Operators"
 msgstr "Операторы"
 
+msgid "Operators can open and start any job on the schedule."
+msgstr "Операторы могут открывать и запускать любой производственный заказ по графику."
+
+msgid "Operators can start any step."
+msgstr "Операторы могут запускать любой шаг."
+
+msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
+msgstr "Операторы могут запускать только следующий производственный заказ своего рабочего центра по графику или тот, который уже запустили. Остальные производственные заказы по-прежнему можно открыть для просмотра. Пользователи с правом редактирования приоритетов могут выбрать любой производственный заказ."
+
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Операторы могут использовать общие рабочие станции с аутентификацией по PIN."
+
+msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
+msgstr "Операторы выбирают причину из раздела «Производство → Причины приостановки», когда приостанавливают таймер."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
@@ -23429,8 +23472,20 @@ msgstr "Путь"
 msgid "Pause"
 msgstr "Приостановить"
 
+msgid "Pause Reason"
+msgstr "Причина приостановки"
+
+msgid "Pause Reasons"
+msgstr "Причины приостановки"
+
 msgid "Paused"
 msgstr "Приостановлено"
+
+msgid "Pausing asks for a reason"
+msgstr "При приостановке запрашивается причина"
+
+msgid "Pausing needs no reason"
+msgstr "Для приостановки причина не нужна"
 
 msgid "Pay"
 msgstr "Оплатить"
@@ -26146,6 +26201,9 @@ msgstr "Возврат предоплаты для"
 msgid "Refund to Customer"
 msgstr "Возврат Покупателю"
 
+msgid "Refuse a Machine start while another job's machine time runs here."
+msgstr "Запрещать запуск станка, пока на нём идёт машинное время другого производственного заказа."
+
 msgid "Regenerate"
 msgstr "Пересчитать"
 
@@ -26915,6 +26973,9 @@ msgstr "Требовать 6-значный код из приложения-а�
 
 msgid "Require a Customer Contact and Location"
 msgstr "Требовать контактное лицо и площадку покупателя"
+
+msgid "Require a pause reason"
+msgstr "Требовать причину приостановки"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "Требовать подтвержденную дату при оформлении заказов поставщику"
@@ -30494,6 +30555,12 @@ msgstr "Запуск"
 msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
 msgstr "Запуск листа отбора печатает один маршрутный лист на единицу. Первая операция этикетку не печатает."
 
+msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
+msgstr "Запуск шага до того, как завершены шаги, от которых он зависит, требует подтверждения оператора."
+
+msgid "Starting out of order asks for a confirmation"
+msgstr "При запуске не по порядку запрашивается подтверждение"
+
 msgid "Starting…"
 msgstr "Начинаю…"
 
@@ -30589,6 +30656,9 @@ msgstr "Название шага"
 msgid "Step Name"
 msgstr "Название шага"
 
+msgid "Step order"
+msgstr "Порядок шагов"
+
 msgid "Step Records"
 msgstr "Записи шагов"
 
@@ -30615,6 +30685,12 @@ msgstr "Шаги наследуются из плана контроля."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Шаги, построенные отдельно, затем собранные как одно целое: на шаге, который его использует, или, когда его ничто не использует, сразу после собственных шагов."
+
+msgid "Steps can start in any order"
+msgstr "Шаги можно запускать в любом порядке"
+
+msgid "Steps must start in order"
+msgstr "Шаги нужно запускать по порядку"
 
 msgid "Still dark out on the floor."
 msgstr "На производстве всё ещё темно."
@@ -36580,6 +36656,9 @@ msgstr "Что происходит с единицами, когда срок �
 msgid "What happens when a journal is dated in a locked period."
 msgstr "Что происходит, когда операция датирована в заблокированный период."
 
+msgid "What happens when an operator starts a step before the steps it depends on are done."
+msgstr "Что происходит, когда оператор запускает шаг раньше шагов, от которых он зависит."
+
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "Что было фактически отобрано в прилинейный запас для данной номенклатуры по деталям. Отбор может привести деталь, отличную от указанной в материале (разделение при \"Сначала израсходовать\", альтернатива при \"Предпочесть новое\") — здесь вы видите, какие детали находятся на станке."
 
@@ -37251,6 +37330,12 @@ msgstr "Отслеживание рабочих смен активно."
 
 msgid "Work Site"
 msgstr "Место работ"
+
+msgid "Workers may pick any job"
+msgstr "Сотрудники могут выбирать любой производственный заказ"
+
+msgid "Workers must take the next job"
+msgstr "Сотрудники должны брать следующий производственный заказ"
 
 msgid "Workflow"
 msgstr "Рабочий процесс"

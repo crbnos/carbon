@@ -19,6 +19,14 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import type { WorkSource } from "../telemetry/capture";
 import { trackWorkEvent } from "../telemetry/capture";
+import {
+  type EndedMachineTime,
+  type MachineOccupant,
+  blockingOccupant,
+  machineBusyMessage,
+  occupantFromRow,
+  otherOccupants
+} from "./occupancy";
 
 const log = getLogger("lib", "production-timer");
 
@@ -97,12 +105,20 @@ export async function endProductionEvent(
     endTime: string;
     employeeId: string;
     companyId: string;
+    /** Why the timer is paused (a pause the operator chose). */
+    pauseReasonId?: string;
+    notes?: string;
   }
 ) {
   // Only an open event ends: a repeated End must not move its end time.
   return client
     .from("productionEvent")
-    .update({ endTime: data.endTime, updatedBy: data.employeeId })
+    .update({
+      endTime: data.endTime,
+      updatedBy: data.employeeId,
+      ...(data.pauseReasonId ? { pauseReasonId: data.pauseReasonId } : {}),
+      ...(data.notes ? { notes: data.notes } : {})
+    })
     .eq("id", data.id)
     .eq("companyId", data.companyId)
     .is("endTime", null)
@@ -121,7 +137,15 @@ class MachineEventNotEnded extends Error {}
  */
 export async function endMachineProductionEvent(
   db: Kysely<KyselyDatabase>,
-  args: { id: string; workCenterId: string; companyId: string; userId: string }
+  args: {
+    id: string;
+    workCenterId: string;
+    companyId: string;
+    userId: string;
+    /** Why the timer is paused: written on `id` only, never the press's others. */
+    pauseReasonId?: string;
+    notes?: string;
+  }
 ) {
   try {
     return await db.transaction().execute(async (trx) => {
@@ -138,6 +162,19 @@ export async function endMachineProductionEvent(
       const press = await recordManualMachinePress(trx, args);
       if (!press.endedEventIds.includes(args.id)) {
         throw new MachineEventNotEnded();
+      }
+      if (args.pauseReasonId || args.notes) {
+        await trx
+          .updateTable("productionEvent")
+          .set({
+            ...(args.pauseReasonId
+              ? { pauseReasonId: args.pauseReasonId }
+              : {}),
+            ...(args.notes ? { notes: args.notes } : {})
+          })
+          .where("id", "=", args.id)
+          .where("companyId", "=", args.companyId)
+          .execute();
       }
       return press;
     });
@@ -472,12 +509,55 @@ export async function startProductionEvent(
   return eventInsert;
 }
 
+/** A one-job work center held by another occupant refused the Start. */
+class MachineBusy extends Error {}
+
+/**
+ * The work center's switch and its open Machine time, read in the caller's
+ * transaction. Call it after `lockMachinePress`: a read before the lock
+ * protects nothing (concurrency rule). Null when the work center is not
+ * this company's.
+ */
+export async function readMachineOccupancy(
+  trx: KyselyTx,
+  args: { workCenterId: string; companyId: string }
+): Promise<{ oneJobAtATime: boolean; occupants: MachineOccupant[] } | null> {
+  const workCenter = await trx
+    .selectFrom("workCenter")
+    .select("oneJobAtATime")
+    .where("id", "=", args.workCenterId)
+    .where("companyId", "=", args.companyId)
+    .executeTakeFirst();
+  if (!workCenter) return null;
+  const rows = await trx
+    .selectFrom("workCenterOccupancy")
+    .select([
+      "productionEventId",
+      "jobOperationId",
+      "jobOperationBatchId",
+      "jobReadableId",
+      "operationDescription",
+      "employeeName",
+      "isSensor"
+    ])
+    .where("workCenterId", "=", args.workCenterId)
+    .where("companyId", "=", args.companyId)
+    .orderBy("startTime")
+    .execute();
+  return {
+    oneJobAtATime: workCenter.oneJobAtATime,
+    occupants: rows.flatMap((row) => occupantFromRow(row) ?? [])
+  };
+}
+
 /**
  * A Machine start on a work center: the press, which ends the work center's
  * open machine time, the new event and its tracked activity commit in one
  * transaction, at the press time read under the press locks. If any of it
- * fails, nothing was ended. Skips RLS: the caller checks that the user may
- * create production events first.
+ * fails, nothing was ended. On a work center set to one job at a time, open
+ * machine time of another occupant refuses the Start (`busy`) before the
+ * press ends anything. Skips RLS: the caller checks that the user may create
+ * production events first.
  */
 export async function startMachineProductionEvent(
   deps: EventWriteDeps,
@@ -485,10 +565,18 @@ export async function startMachineProductionEvent(
   trackedEntityId: string | undefined,
   unitIndex?: number,
   source: WorkSource = "mes"
-): Promise<{
-  data: { id: string; endedEventIds: string[] } | null;
-  error: unknown;
-}> {
+): Promise<
+  | {
+      data: {
+        id: string;
+        endedEventIds: string[];
+        endedMachineTime: EndedMachineTime[];
+      };
+      error: null;
+      busy?: undefined;
+    }
+  | { data: null; error: unknown; busy?: string }
+> {
   const refs = await verifyProductionEventRefs(deps.client, {
     companyId: data.companyId,
     jobOperationId: data.jobOperationId,
@@ -503,6 +591,21 @@ export async function startMachineProductionEvent(
       .db()
       .transaction()
       .execute(async (trx) => {
+        const workCenter = {
+          workCenterId: data.workCenterId,
+          companyId: data.companyId
+        };
+        await lockMachinePress(trx, workCenter);
+        const occupancy = await readMachineOccupancy(trx, workCenter);
+        const starter = {
+          jobOperationId: data.jobOperationId,
+          jobOperationBatchId: data.jobOperationBatchId ?? null
+        };
+        const blocker = blockingOccupant(occupancy, starter);
+        // Nothing has been ended yet, so the rollback ends nothing.
+        if (blocker) {
+          throw new MachineBusy(machineBusyMessage(blocker));
+        }
         const press = await recordManualMachinePress(trx, {
           workCenterId: data.workCenterId,
           companyId: data.companyId,
@@ -522,12 +625,29 @@ export async function startMachineProductionEvent(
             unitIndex
           );
         }
-        return { id: inserted.id, endedEventIds: press.endedEventIds };
+        return {
+          id: inserted.id,
+          endedEventIds: press.endedEventIds,
+          endedMachineTime: otherOccupants(occupancy?.occupants ?? [], starter)
+            .filter((o) => press.endedEventIds.includes(o.productionEventId))
+            .map(({ jobReadableId, employeeName, isSensor }) => ({
+              jobReadableId,
+              employeeName,
+              isSensor
+            }))
+        };
       });
 
     await afterStart(deps, data, started.id, source);
     return { data: started, error: null };
   } catch (error) {
+    if (error instanceof MachineBusy) {
+      return {
+        data: null,
+        error: conflictResponse(error.message).error,
+        busy: error.message
+      };
+    }
     log.error("Failed to start the Machine event", {
       companyId: data.companyId,
       workCenterId: data.workCenterId,

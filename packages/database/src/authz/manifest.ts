@@ -1208,6 +1208,7 @@ export const manifest = {
   part: company({ read: "employee" }),
   partner: company({ read: "employee" }),
   passkeyCredential: policies({ all: owner("userId") }),
+  pauseReason: company({ read: "employee" }),
   payment: policies({
     select: inCompany("companyId", "employee"),
     insert: inCompany("companyId", "create"),

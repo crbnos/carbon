@@ -244,6 +244,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} and {moreParts} more"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} of {denominator}"
 
@@ -494,6 +497,12 @@ msgstr "Allocate units"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
 
+msgid "another job"
+msgstr "another job"
+
+msgid "another operator"
+msgstr "another operator"
+
 msgid "Any part"
 msgstr "Any part"
 
@@ -701,6 +710,9 @@ msgstr "Bring only"
 
 msgid "Build kit"
 msgstr "Build kit"
+
+msgid "Busy"
+msgstr "Busy"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "But don't worry. You can use the forgot password flow to request a new magic link."
@@ -1054,6 +1066,9 @@ msgstr "Date"
 msgid "Date range"
 msgstr "Date range"
 
+msgid "Dates"
+msgstr "Dates"
+
 msgid "Deadline"
 msgstr "Deadline"
 
@@ -1234,6 +1249,9 @@ msgstr "Each job's output is its own lot — keep each job's parts apart."
 
 msgid "Earlier photos"
 msgstr "Earlier photos"
+
+msgid "Earlier steps are not finished"
+msgstr "Earlier steps are not finished"
 
 msgid "Edit"
 msgstr "Edit"
@@ -1458,6 +1476,9 @@ msgstr "Finish kit"
 msgid "Finish setting up your account"
 msgstr "Finish setting up your account"
 
+msgid "Finish these first: {steps}"
+msgstr "Finish these first: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "Finish with material unpicked?"
 
@@ -1485,6 +1506,9 @@ msgstr "Flow chart view"
 
 msgid "Forgot to Clock Out?"
 msgstr "Forgot to Clock Out?"
+
+msgid "Free"
+msgstr "Free"
 
 msgid "Gauge"
 msgstr "Gauge"
@@ -1911,8 +1935,17 @@ msgstr "Low · {kitsReady} ready"
 msgid "Machine"
 msgstr "Machine"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "Machine busy with {job}, running from the machine sensor"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "Machine busy with {job}, started by {name}"
+
 msgid "Machine down for maintenance now?"
 msgstr "Machine down for maintenance now?"
+
+msgid "Machine sensor"
+msgstr "Machine sensor"
 
 msgid "Machine, timer running"
 msgstr "Machine, timer running"
@@ -2088,6 +2121,9 @@ msgstr "Next"
 
 msgid "Next step"
 msgstr "Next step"
+
+msgid "Next up"
+msgstr "Next up"
 
 msgid "Next up at your station"
 msgstr "Next up at your station"
@@ -2372,6 +2408,9 @@ msgstr "Normal"
 msgid "Not a material on this job."
 msgstr "Not a material on this job."
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "Not finished: {steps}. You can still start, after you confirm."
+
 msgid "Not in this operation"
 msgstr "Not in this operation"
 
@@ -2383,6 +2422,9 @@ msgstr "Not scheduled"
 
 msgid "Not set"
 msgstr "Not set"
+
+msgid "Not the next job. Start is blocked."
+msgstr "Not the next job. Start is blocked."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Not usable stock. MRP and planning do not count it, and picking does not take from it."
@@ -2585,6 +2627,9 @@ msgstr "Output lot"
 msgid "Overall result"
 msgstr "Overall result"
 
+msgid "Overdue"
+msgstr "Overdue"
+
 msgid "Overdue PMs?"
 msgstr "Overdue PMs?"
 
@@ -2635,10 +2680,6 @@ msgstr "Passkeys are disabled"
 msgid "Pause"
 msgstr "Pause"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Pause {0} timer"
-
 msgid "Pause {workType}"
 msgstr "Pause {workType}"
 
@@ -2647,6 +2688,9 @@ msgstr "Pause {workTypeLabel} timer"
 
 msgid "Pause maintenance"
 msgstr "Pause maintenance"
+
+msgid "Pause reason"
+msgstr "Pause reason"
 
 msgid "Pending"
 msgstr "Pending"
@@ -3608,10 +3652,6 @@ msgstr "Start"
 msgid "Start {0}"
 msgstr "Start {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Start {0} timer"
-
 msgid "Start {workType}"
 msgstr "Start {workType}"
 
@@ -3620,6 +3660,12 @@ msgstr "Start {workTypeLabel} timer"
 
 msgid "Start a correction?"
 msgstr "Start a correction?"
+
+msgid "Start anyway"
+msgstr "Start anyway"
+
+msgid "Start before earlier steps are finished?"
+msgstr "Start before earlier steps are finished?"
 
 msgid "Start clock"
 msgstr "Start clock"
@@ -3916,6 +3962,9 @@ msgstr "There are serial or batch tracked materials on the bill of material that
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "These items still have material to pick. Finishing now marks the list Partial."
 
+msgid "These steps are not finished yet:"
+msgstr "These steps are not finished yet:"
+
 msgid "This batch has no work instructions."
 msgstr "This batch has no work instructions."
 
@@ -3933,6 +3982,9 @@ msgstr "This inspection plan has no work instructions."
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "This is a pass / fail check. Press P or F."
+
+msgid "This isn't the next job"
+msgstr "This isn't the next job"
 
 msgid "This job"
 msgstr "This job"
@@ -4327,6 +4379,9 @@ msgstr "Whole batch"
 
 msgid "Why"
 msgstr "Why"
+
+msgid "Why are you pausing?"
+msgstr "Why are you pausing?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "Why isn't this needed? Not needed any more, a duplicate…"

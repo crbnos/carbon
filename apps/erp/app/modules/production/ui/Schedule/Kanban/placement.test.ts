@@ -18,6 +18,7 @@ type TestItem = {
   id: string;
   columnId: string;
   priority: number;
+  sortId?: string;
 };
 
 const item = (id: string, priority: number, columnId = "a"): TestItem => ({
@@ -31,6 +32,14 @@ describe("placement", () => {
     expect(
       [item("b", 1), item("a", 1), item("c", 0)].sort(comparePriorityThenId)
     ).toEqual([item("c", 0), item("a", 1), item("b", 1)]);
+  });
+
+  it("ties a batch card by its smallest member id, as the shop floor's Next up does", () => {
+    const batch = { ...item("batch:b1", 1), sortId: "op_c" };
+    expect([batch, item("op_b", 1)].sort(comparePriorityThenId)).toEqual([
+      item("op_b", 1),
+      batch
+    ]);
   });
 
   it("calculates a cross-column insertion before the target", () => {

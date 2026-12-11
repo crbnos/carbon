@@ -2634,6 +2634,9 @@ msgstr "Bir adımda en fazla {MAX_PHOTO_CAPTURES} fotoğraf olabilir"
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Bir adımda en fazla {MAX_PHOTO_CAPTURES} fotoğraf olabilir."
 
+msgid "A step can start only when the steps it depends on are done or canceled."
+msgstr "Bir adım, bağlı olduğu adımlar bitti veya iptal edildi olduğunda başlatılabilir."
+
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
 
@@ -3217,6 +3220,9 @@ msgstr "{phrase} ekle"
 
 msgid "Add & Issue"
 msgstr "Ekle ve Çıkış Yap"
+
+msgid "Add <0>pause reasons</0> for this to take effect"
+msgstr "Bunun geçerli olması için <0>duraklatma nedeni</0> ekleyin"
 
 msgid "Add a charge number to start logging time."
 msgstr "Zaman kaydetmeye başlamak için bir gider numarası ekleyin."
@@ -4501,6 +4507,9 @@ msgstr "Bu Yöneticilerden herhangi biri"
 msgid "Any of these Admins can approve it: {names}."
 msgstr "Şu Yöneticilerden herhangi biri bunu onaylayabilir: {names}."
 
+msgid "Any order"
+msgstr "Herhangi bir sıra"
+
 msgid "Any promised date saves without a warning."
 msgstr "Herhangi bir taahhüt tarihi uyarı olmadan kaydedilir."
 
@@ -5058,6 +5067,10 @@ msgstr "{0} teklif yok nedenini silmek istediğinizden emin misiniz? Bu işlem g
 
 msgid "Are you sure you want to delete the partner: {name}? This cannot be undone."
 msgstr "Ortak: {name}'i silmek istediğinizden emin misiniz? Bu geri alınamaz."
+
+#. placeholder {0}: pauseReason.name
+msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
+msgstr "{0} duraklatma nedenini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6606,6 +6619,9 @@ msgstr "İş anı"
 
 msgid "Business moments"
 msgstr "İş anları"
+
+msgid "Busy"
+msgstr "Meşgul"
 
 msgid "Buy"
 msgstr "Satın Al"
@@ -9676,6 +9692,9 @@ msgstr "Uygunsuzluk türü oluşturuldu"
 
 msgid "Created part"
 msgstr "Oluşturulan parça"
+
+msgid "Created pause reason"
+msgstr "Duraklatma nedeni oluşturuldu"
 
 msgid "Created payment term"
 msgstr "Ödeme koşulu oluşturuldu"
@@ -14724,6 +14743,9 @@ msgstr "Dört göz denetimi devre dışı bırakıldı"
 msgid "Four-eyes enforcement enabled"
 msgstr "İki imzalı onay etkinleştirildi"
 
+msgid "Free"
+msgstr "Boş"
+
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} tarihine kadar serbest stok yalnızca {free}."
 
@@ -18472,8 +18494,14 @@ msgstr "Makine Birim Fiyatı"
 msgid "Machine Rate (Hourly)"
 msgstr "Makine Ücreti (Saatlik)"
 
+msgid "Machine sensor"
+msgstr "Makine sensörü"
+
 msgid "machine state changes"
 msgstr "Makine durum değişiklikleri"
+
+msgid "Machine Status"
+msgstr "Makine durumu"
 
 msgid "Machine time"
 msgstr "Makine süresi"
@@ -22214,6 +22242,9 @@ msgstr "Bir iş akışının bir kez çalıştırılması, her adımın kulland�
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Bir projenin ağacının öğesi, Sistem, Gereklilik, İşlev, Görev, Test Durumu veya Parametre olarak yazılan, ST-12 gibi okunabilir kimlikle: proje tanımlayıcısı ve bir numaralandırma numarası."
 
+msgid "One job at a time"
+msgstr "Aynı anda bir iş emri"
+
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLIN başına bir satır. Zaman & Malzeme ve Maliyet Artı satırları proje maliyetinden faturalanır; Sabit Fiyat satırı kendi fiyatından faturalanır. Değiştirmek için bir hücreyi tıklayın."
 
@@ -22795,8 +22826,20 @@ msgstr "Operatör eksik öğeleri görür, kabul edebilir ve bitirebilir. Liste 
 msgid "Operators"
 msgstr "Operatörler"
 
+msgid "Operators can open and start any job on the schedule."
+msgstr "Operatörler çizelgedeki herhangi bir iş emrini açabilir ve başlatabilir."
+
+msgid "Operators can start any step."
+msgstr "Operatörler herhangi bir adımı başlatabilir."
+
+msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
+msgstr "Operatörler yalnızca kendi iş merkezlerinin çizelgedeki sonraki iş emrini veya zaten başlattıkları bir iş emrini başlatabilir. Diğer iş emirleri yalnızca okunabilir. Öncelikleri düzenleyebilen kişiler herhangi bir iş emrini seçebilir."
+
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Operatörler, PIN kimlik doğrulaması ile ortak iş istasyonlarını kullanabilir."
+
+msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
+msgstr "Operatörler bir zamanlayıcıyı duraklattıklarında Üretim → Duraklatma Nedenleri bölümünden bir neden seçer."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Operatörler adımı kaydedebilmek için her zorunlu fotoğrafı çekmelidir."
@@ -23429,8 +23472,20 @@ msgstr "Yol"
 msgid "Pause"
 msgstr "Duraklat"
 
+msgid "Pause Reason"
+msgstr "Duraklatma Nedeni"
+
+msgid "Pause Reasons"
+msgstr "Duraklatma Nedenleri"
+
 msgid "Paused"
 msgstr "Durdurulmuş"
+
+msgid "Pausing asks for a reason"
+msgstr "Duraklatma bir neden ister"
+
+msgid "Pausing needs no reason"
+msgstr "Duraklatma için neden gerekmez"
 
 msgid "Pay"
 msgstr "Öde"
@@ -26146,6 +26201,9 @@ msgstr "Şunun için avans iadesi:"
 msgid "Refund to Customer"
 msgstr "Müşteriye İade"
 
+msgid "Refuse a Machine start while another job's machine time runs here."
+msgstr "Başka bir iş emrinin makine süresi burada çalışırken makine başlatmayı reddet."
+
 msgid "Regenerate"
 msgstr "Yeniden oluştur"
 
@@ -26915,6 +26973,9 @@ msgstr "Oturum açarken kimlik doğrulayıcı uygulamasından 6 haneli kod istey
 
 msgid "Require a Customer Contact and Location"
 msgstr "Müşteri İlgili Kişisi ve Lokasyonu İste"
+
+msgid "Require a pause reason"
+msgstr "Duraklatma nedeni zorunlu olsun"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "Satın alma siparişlerini kesinleştirmek için taahhüt tarihi zorunlu olsun"
@@ -30494,6 +30555,12 @@ msgstr "Başlıyor"
 msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
 msgstr "Toplama listesini başlatmak birim başına bir iş takip kartı yazdırır. İlk operasyon etiket yazdırmaz."
 
+msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
+msgstr "Bağlı olduğu adımlar bitmeden bir adımı başlatmak operatörden onay ister."
+
+msgid "Starting out of order asks for a confirmation"
+msgstr "Sırası dışında başlatmak onay ister"
+
 msgid "Starting…"
 msgstr "Başlanıyor…"
 
@@ -30589,6 +30656,9 @@ msgstr "Adım adı"
 msgid "Step Name"
 msgstr "Adım Adı"
 
+msgid "Step order"
+msgstr "Adım sırası"
+
 msgid "Step Records"
 msgstr "Adım Kayıtları"
 
@@ -30615,6 +30685,12 @@ msgstr "Adımlar kontrol planından devralınır."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Adımlar kendi başlarına oluşturulur, ardından bir parça olarak takılır: onu kullanan adımda veya hiçbir şey kullanmadığında, kendi adımlarının hemen sonrasında."
+
+msgid "Steps can start in any order"
+msgstr "Adımlar herhangi bir sırada başlatılabilir"
+
+msgid "Steps must start in order"
+msgstr "Adımlar sırayla başlatılmalı"
 
 msgid "Still dark out on the floor."
 msgstr "Fabrikada hala karanlık."
@@ -36580,6 +36656,9 @@ msgstr "Dönem sona erdiğinde adetlere ne olur ve kiranın iskonto yapıldığ�
 msgid "What happens when a journal is dated in a locked period."
 msgstr "Muhasebe fişi kilitli bir dönemde tarihlendirildiğinde ne olur?"
 
+msgid "What happens when an operator starts a step before the steps it depends on are done."
+msgstr "Bir operatör, bağlı olduğu adımlar bitmeden bir adımı başlattığında ne olacağı."
+
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "Bu malzeme için Hat yanı'na gerçekten toplanmış olan toplama, parça başına. Bir toplama malzemenin adından farklı bir parça getirebilir (Önce tüket bölmesi, Yeni'yi Tercih Et yedek) — makinada hangi parçaların bulunduğunu görmek için burası."
 
@@ -37251,6 +37330,12 @@ msgstr "Çalışma vardiyası takibi aktif."
 
 msgid "Work Site"
 msgstr "İş Yeri"
+
+msgid "Workers may pick any job"
+msgstr "Çalışanlar herhangi bir iş emrini seçebilir"
+
+msgid "Workers must take the next job"
+msgstr "Çalışanlar sıradaki iş emrini almak zorunda"
 
 msgid "Workflow"
 msgstr "İş Akışı"

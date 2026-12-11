@@ -2634,6 +2634,9 @@ msgstr "每个步骤最多可有 {MAX_PHOTO_CAPTURES} 张照片"
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "一个步骤最多可包含 {MAX_PHOTO_CAPTURES} 张照片。"
 
+msgid "A step can start only when the steps it depends on are done or canceled."
+msgstr "只有当其依赖的步骤已完成或已取消时，步骤才能开始。"
+
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
 
@@ -3217,6 +3220,9 @@ msgstr "添加 {phrase}"
 
 msgid "Add & Issue"
 msgstr "添加并发放"
+
+msgid "Add <0>pause reasons</0> for this to take effect"
+msgstr "请先添加<0>暂停原因</0>，此设置才会生效"
 
 msgid "Add a charge number to start logging time."
 msgstr "添加计费代码来开始记录工时。"
@@ -4501,6 +4507,9 @@ msgstr "以下任一管理员"
 msgid "Any of these Admins can approve it: {names}."
 msgstr "以下任一管理员可以审批：{names}。"
 
+msgid "Any order"
+msgstr "任意顺序"
+
 msgid "Any promised date saves without a warning."
 msgstr "任何承诺日期都会直接保存，不发出警告。"
 
@@ -5058,6 +5067,10 @@ msgstr "确定要删除不报价原因：{0}吗？此操作无法撤消。"
 
 msgid "Are you sure you want to delete the partner: {name}? This cannot be undone."
 msgstr "您确定要删除合作伙伴：{name}？此操作无法撤销。"
+
+#. placeholder {0}: pauseReason.name
+msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
+msgstr "确定要删除暂停原因：{0}吗？此操作无法撤销。"
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6606,6 +6619,9 @@ msgstr "业务时刻"
 
 msgid "Business moments"
 msgstr "业务时刻"
+
+msgid "Busy"
+msgstr "忙碌"
 
 msgid "Buy"
 msgstr "采购"
@@ -9676,6 +9692,9 @@ msgstr "已创建不合格类型"
 
 msgid "Created part"
 msgstr "已创建零件"
+
+msgid "Created pause reason"
+msgstr "已创建暂停原因"
 
 msgid "Created payment term"
 msgstr "已创建付款条件"
@@ -14724,6 +14743,9 @@ msgstr "双人确认已禁用"
 msgid "Four-eyes enforcement enabled"
 msgstr "四眼原则强制执行已启用"
 
+msgid "Free"
+msgstr "空闲"
+
 msgid "Free stock by {promised} is only {free}."
 msgstr "截至 {promised} 的可用库存仅为 {free}。"
 
@@ -18472,8 +18494,14 @@ msgstr "机器费率"
 msgid "Machine Rate (Hourly)"
 msgstr "机器费率（每小时）"
 
+msgid "Machine sensor"
+msgstr "机器传感器"
+
 msgid "machine state changes"
 msgstr "机器状态变化"
+
+msgid "Machine Status"
+msgstr "机器状态"
 
 msgid "Machine time"
 msgstr "机器工时"
@@ -22214,6 +22242,9 @@ msgstr "一次工作流执行，逐步记录每个步骤使用和产生的值，
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "项目树中的一个项目，类型为系统、要求、功能、任务、测试用例或参数，具有可读ID（如ST-12）：项目标识符和编号规则。"
 
+msgid "One job at a time"
+msgstr "一次只能处理一个工单"
+
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "每个CLIN一行。工时和材料及成本加成行从项目成本计费；固定价格行按其价格计费。点击单元格进行更改。"
 
@@ -22795,8 +22826,20 @@ msgstr "操作员看到缺失的物料，可以确认并完成。列表被标记
 msgid "Operators"
 msgstr "操作员"
 
+msgid "Operators can open and start any job on the schedule."
+msgstr "操作员可以打开并开始排程中的任意工单。"
+
+msgid "Operators can start any step."
+msgstr "操作员可以开始任意步骤。"
+
+msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
+msgstr "操作员只能开始其工作中心在排程中的下一个工单，或是已开始的工单。其他工单仍可打开查看。有权编辑优先级的人员可以选择任意工单。"
+
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "操作员可以使用带有PIN身份验证的共享工作站。"
+
+msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
+msgstr "操作员暂停计时器时，需从“生产 → 暂停原因”中选择原因。"
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "操作员必须拍摄每张必需的照片后才能记录该步骤。"
@@ -23429,8 +23472,20 @@ msgstr "路径"
 msgid "Pause"
 msgstr "暂停"
 
+msgid "Pause Reason"
+msgstr "暂停原因"
+
+msgid "Pause Reasons"
+msgstr "暂停原因"
+
 msgid "Paused"
 msgstr "已暂停"
+
+msgid "Pausing asks for a reason"
+msgstr "暂停时需填写原因"
+
+msgid "Pausing needs no reason"
+msgstr "暂停无需填写原因"
 
 msgid "Pay"
 msgstr "支付"
@@ -26146,6 +26201,9 @@ msgstr "退还预付款："
 msgid "Refund to Customer"
 msgstr "向客户退款"
 
+msgid "Refuse a Machine start while another job's machine time runs here."
+msgstr "当其他工单的机器工时仍在此运行时，拒绝启动机器。"
+
 msgid "Regenerate"
 msgstr "重新生成"
 
@@ -26915,6 +26973,9 @@ msgstr "登录时需要来自身份验证器应用的 6 位数字代码。"
 
 msgid "Require a Customer Contact and Location"
 msgstr "需要客户联系人和地点"
+
+msgid "Require a pause reason"
+msgstr "要求填写暂停原因"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "定稿采购订单时需填写承诺日期"
@@ -30494,6 +30555,12 @@ msgstr "开始中"
 msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
 msgstr "开始拣货单时，每个单件打印一张流转卡。第一道工序不打印标签。"
 
+msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
+msgstr "若在依赖的步骤完成前开始某步骤，系统会要求操作员确认。"
+
+msgid "Starting out of order asks for a confirmation"
+msgstr "非顺序开始时需要确认"
+
 msgid "Starting…"
 msgstr "正在启动…"
 
@@ -30589,6 +30656,9 @@ msgstr "步骤名称"
 msgid "Step Name"
 msgstr "步骤名称"
 
+msgid "Step order"
+msgstr "步骤顺序"
+
 msgid "Step Records"
 msgstr "步骤记录"
 
@@ -30615,6 +30685,12 @@ msgstr "步骤继承自检验计划。"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "步骤独自构建，然后作为一个整体拼接：在使用它的步骤中，或者在没有东西使用它时，紧随其自身步骤之后。"
+
+msgid "Steps can start in any order"
+msgstr "步骤可以按任意顺序开始"
+
+msgid "Steps must start in order"
+msgstr "步骤必须按顺序开始"
 
 msgid "Still dark out on the floor."
 msgstr "车间仍在黑暗中。"
@@ -36580,6 +36656,9 @@ msgstr "当期限结束时设备会发生什么，以及租赁折扣的费率。
 msgid "What happens when a journal is dated in a locked period."
 msgstr "当凭证的日期在已锁定的期间时会发生什么。"
 
+msgid "What happens when an operator starts a step before the steps it depends on are done."
+msgstr "操作员在依赖的步骤完成前开始某步骤时会发生什么。"
+
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "此物料实际拣货到线边的零件。拣货可能会使用与物料名称不同的零件（先消耗拆分、优选新物料回退）——这是您查看机器上有哪些零件的位置。"
 
@@ -37251,6 +37330,12 @@ msgstr "班次跟踪已启用。"
 
 msgid "Work Site"
 msgstr "工作现场"
+
+msgid "Workers may pick any job"
+msgstr "员工可以选择任意工单"
+
+msgid "Workers must take the next job"
+msgstr "员工必须按顺序接下一个工单"
 
 msgid "Workflow"
 msgstr "工作流"

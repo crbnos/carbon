@@ -67,6 +67,7 @@ import {
   timesheetEntryStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import { lockMachinePress } from "@carbon/database/machine-time";
 import {
   calculateQuoteLinePrices,
   getJobMethodTree,
@@ -142,6 +143,11 @@ import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { inngest } from "@carbon/lib/inngest";
+import { readMachineOccupancy } from "@carbon/lib/production/event-writes";
+import {
+  blockingOccupant,
+  machineBusyMessage
+} from "@carbon/lib/production/occupancy";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -306,6 +312,7 @@ import {
   PLANNED_ORDER_EDITABLE_STATUSES,
   PLANNING_EDITABLE_JOB_STATUSES,
   PO_STATUS_PRIORITY,
+  type pauseReasonValidator,
   type procedureParameterValidator,
   type procedureStepValidator,
   type procedureValidator,
@@ -1315,6 +1322,21 @@ export async function getActiveProductionEvents(
     )
     .eq("companyId", companyId)
     .is("endTime", null);
+}
+
+export async function deletePauseReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  pauseReasonId: string
+) {
+  return requireAffected(
+    client
+      .from("pauseReason")
+      .delete()
+      .eq("id", pauseReasonId)
+      .eq("companyId", companyId)
+      .select("id")
+  );
 }
 
 export async function deleteScrapReason(
@@ -3129,7 +3151,7 @@ export async function getProductionEvents(
   let query = client
     .from("productionEvent")
     .select(
-      "*, jobOperation(description, jobMakeMethod(parentMaterialId, item(readableIdWithRevision)))",
+      "*, pauseReason(name), jobOperation(description, jobMakeMethod(parentMaterialId, item(readableIdWithRevision)))",
       {
         // Later pages (`cursor`) skip the count: the first page already has it.
         count: listCount(args)
@@ -3338,6 +3360,58 @@ export async function getProductionDataByOperations(
     events: events.data ?? [],
     notes: notes.data ?? []
   };
+}
+
+export async function getPauseReasonsList(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
+}
+
+export async function getPauseReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  pauseReasonId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("*")
+    .eq("id", pauseReasonId)
+    .eq("companyId", companyId)
+    .single();
+}
+
+export const PAUSE_REASONS_PAGING: Paging = {
+  defaultSorts: [{ column: "name", ascending: true }]
+};
+
+export async function getPauseReasons(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search: string | null }
+) {
+  let query = client
+    .from("pauseReason")
+    // Later pages (`cursor`) skip the count: the first page already has it.
+    .select("id, name, customFields", {
+      count: listCount(args)
+    })
+    .eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.ilike("name", `%${args.search}%`);
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(query, args, PAUSE_REASONS_PAGING);
+  }
+
+  return query;
 }
 
 export async function getScrapReasonsList(
@@ -4732,6 +4806,33 @@ export async function returnPickedRemaindersForOperation(
 }
 
 /**
+ * Ends a cancelled job's running timers, as End shift ends an operator's: a
+ * cancelled job must not keep a machine busy. A batch timer is left running:
+ * it is shared with the batch's other jobs. Returns the ended ids.
+ */
+export async function endOpenProductionEventsForJob(
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; userId: string }
+) {
+  const endTime = datetime.timestamp();
+  return db
+    .updateTable("productionEvent")
+    .set({ endTime, updatedBy: args.userId, updatedAt: endTime })
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("jobOperationId", "in", (eb) =>
+      eb
+        .selectFrom("jobOperation")
+        .select("id")
+        .where("jobId", "=", args.jobId)
+        .where("companyId", "=", args.companyId)
+    )
+    .returning("id")
+    .execute();
+}
+
+/**
  * Job-scope sweep after a job is completed or cancelled. post-picking sweeps
  * only a Completed or Cancelled job, and is idempotent.
  */
@@ -4775,6 +4876,106 @@ export function isSecondOpenTimer(error: { code?: string; message?: string }) {
     error.code === "23505" &&
     (error.message ?? "").includes("productionEvent_one_open_per_operator_idx")
   );
+}
+
+/**
+ * A manual event that leaves Machine time open on a work center, written
+ * under the press lock: a work center set to one job at a time refuses it
+ * while another occupant's machine time runs there. Closed entries never
+ * come here (history is always allowed). Skips RLS: the operation's
+ * permission is the gate, and every id is checked against the company.
+ */
+export async function writeOpenMachineEvent(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    /** Set for an update. */
+    id?: string;
+    event: {
+      jobOperationId: string;
+      employeeId?: string;
+      workCenterId: string;
+      startTime: string;
+      notes?: string;
+      pauseReasonId?: string;
+    };
+  }
+): Promise<{ id: string } | { busy: string } | { notFound: string }> {
+  const { companyId, event } = args;
+  return db.transaction().execute(async (trx) => {
+    await lockMachinePress(trx, {
+      workCenterId: event.workCenterId,
+      companyId
+    });
+    const occupancy = await readMachineOccupancy(trx, {
+      workCenterId: event.workCenterId,
+      companyId
+    });
+    if (!occupancy) return { notFound: "Work center not found" };
+
+    const operation = await trx
+      .selectFrom("jobOperation")
+      .select("id")
+      .where("id", "=", event.jobOperationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!operation) return { notFound: "Operation not found" };
+
+    if (args.id) {
+      const existing = await trx
+        .selectFrom("productionEvent")
+        .select("id")
+        .where("id", "=", args.id)
+        .where("companyId", "=", companyId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!existing) return { notFound: "Production event not found" };
+    }
+
+    // No batch: a batch's run already records its members' machine time, so
+    // an office entry beside it would be costed twice. It is its own occupant.
+    const blocker = blockingOccupant(occupancy, {
+      jobOperationId: event.jobOperationId,
+      productionEventId: args.id
+    });
+    if (blocker) return { busy: machineBusyMessage(blocker) };
+
+    // As `sanitize` does for the client write: a field sent empty is cleared,
+    // a field left out keeps its value.
+    const row = {
+      jobOperationId: event.jobOperationId,
+      type: "Machine" as const,
+      workCenterId: event.workCenterId,
+      startTime: event.startTime,
+      endTime: null,
+      ...("employeeId" in event
+        ? { employeeId: event.employeeId ?? null }
+        : {}),
+      ...("notes" in event ? { notes: event.notes ?? null } : {}),
+      ...("pauseReasonId" in event
+        ? { pauseReasonId: event.pauseReasonId ?? null }
+        : {})
+    };
+    const written = args.id
+      ? await trx
+          .updateTable("productionEvent")
+          .set({
+            ...row,
+            updatedBy: args.userId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", args.id)
+          .where("companyId", "=", companyId)
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      : await trx
+          .insertInto("productionEvent")
+          .values({ ...row, companyId, createdBy: args.userId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+    return { id: written.id };
+  });
 }
 
 /** The row write only; `createProductionEvent` / `updateProductionEvent` also post the time to the GL. */
@@ -5132,8 +5333,9 @@ export async function insertJob(
 /**
  * Assign configured serial numbers to a job's tracked entities, when the job is
  * created (`at: "jobCreation"`, the default) or released (`at: "jobRelease"`).
- * Best-effort and cheap: it skips the operation entirely unless the item has an
- * `itemSerialSequence` configured. Shared by every job-creation path
+ * Best-effort and cheap: it runs the posting only when the item has an
+ * `itemSerialSequence`, or is Batch-tracked (the company Batch Number
+ * sequence, at creation only). Shared by every job-creation path
  * (insertJob, sales-order conversion, ...) and by `releaseCheckedJobs`, so
  * serial numbering is applied consistently. The `assign-serial-numbers`
  * posting decides whether the item's serial number timing names this moment.
@@ -5151,12 +5353,20 @@ export async function assignJobSerialNumbers(
     at?: "jobCreation" | "jobRelease";
   }
 ): Promise<boolean> {
-  const serialSequence = await client
-    .from("itemSerialSequence")
-    .select("id")
-    .eq("itemId", args.itemId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
+  const [serialSequence, item] = await Promise.all([
+    client
+      .from("itemSerialSequence")
+      .select("id")
+      .eq("itemId", args.itemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle(),
+    client
+      .from("item")
+      .select("itemTrackingType")
+      .eq("id", args.itemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle()
+  ]);
   // A query error (DB/RLS) also returns null data — distinguish it from "no
   // sequence configured" so a failure can't silently create an unnumbered job.
   if (serialSequence.error) {
@@ -5167,7 +5377,21 @@ export async function assignJobSerialNumbers(
     });
     return false;
   }
-  if (!serialSequence.data) return true;
+  if (item.error) {
+    logger.error("Failed to check item tracking type", {
+      error: item.error,
+      itemId: args.itemId,
+      companyId: args.companyId
+    });
+    return false;
+  }
+  // A Batch item with no sequence of its own takes the company's Batch Number
+  // sequence, at job creation only, as an item-sequenced Batch lot does.
+  const companyBatchNumber =
+    !serialSequence.data &&
+    item.data?.itemTrackingType === "Batch" &&
+    (args.at ?? "jobCreation") === "jobCreation";
+  if (!serialSequence.data && !companyBatchNumber) return true;
   const { error } = await invokePosting(
     { client, db, companyId: args.companyId, userId: args.userId },
     "assign-serial-numbers",
@@ -6648,6 +6872,35 @@ export async function upsertProcedureParameter(
     .insert([procedureParameter])
     .select("id")
     .single();
+}
+
+export async function upsertPauseReason(
+  client: SupabaseClient<Database>,
+  pauseReason:
+    | (Omit<z.infer<typeof pauseReasonValidator>, "id"> & {
+        companyId: string;
+        createdBy: string;
+        customFields?: NonNullable<Json>;
+      })
+    | (Omit<z.infer<typeof pauseReasonValidator>, "id"> & {
+        id: string;
+        companyId: string;
+        updatedBy: string;
+        customFields?: NonNullable<Json>;
+      })
+) {
+  if ("createdBy" in pauseReason) {
+    return client.from("pauseReason").insert([pauseReason]).select("id");
+  } else {
+    return requireAffected(
+      client
+        .from("pauseReason")
+        .update(sanitize(pauseReason))
+        .eq("id", pauseReason.id)
+        .eq("companyId", pauseReason.companyId)
+        .select("id")
+    );
+  }
 }
 
 export async function upsertScrapReason(
@@ -16774,6 +17027,24 @@ export async function closeJob(
 
   return { success: true };
 }
+/**
+ * One number from the company's Batch Number sequence, or none when the
+ * company has no such row (an old backup restored): the lot stays unnumbered.
+ */
+async function nextCompanyBatchNumber(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string
+): Promise<string[]> {
+  const row = await trx
+    .selectFrom("sequence")
+    .select("id")
+    .where("table", "=", "batchNumber")
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!row) return [];
+  return [await getNextSequence(trx, "batchNumber", companyId)];
+}
+
 export const assignSerialNumbersInput = z.object({
   jobId: z.string(),
   // The moment calling: it numbers only when the item's timing names it.
@@ -16784,8 +17055,9 @@ export const assignSerialNumbersInput = z.object({
  * Assigns configured serial numbers to a job's tracked entities, at creation or
  * release.
  *
- * Run (best-effort) by `assignJobSerialNumbers` only when the job's item has an
- * `itemSerialSequence`. It numbers only when the item's serial number timing
+ * Run (best-effort) by `assignJobSerialNumbers` when the job's item has an
+ * `itemSerialSequence`, or is Batch-tracked: a Batch item with no sequence
+ * takes the company's `batchNumber` sequence. It numbers only when the item's serial number timing
  * (its own, else the company's) is `at`; a Batch lot is always numbered at
  * creation, since the timing is for serial units. For a Batch item it stamps one number on the single
  * whole-quantity seed entity; for a Serial item it splits the seed into N
@@ -16835,7 +17107,7 @@ export async function assignSerialNumbers(
       .where("itemId", "=", job.itemId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!sequence) return { assigned: 0 };
+    if (!sequence && trackingType !== "Batch") return { assigned: 0 };
 
     // 3b. Only at the moment the item's timing names. A Batch lot is numbered
     //     at creation: the completion numbers serial units only.
@@ -16845,7 +17117,7 @@ export async function assignSerialNumbers(
         : await resolveSerialNumberTiming(
             trx,
             companyId,
-            sequence.serialNumberTiming
+            sequence?.serialNumberTiming ?? null
           );
     if (timing !== at) return { assigned: 0 };
 
@@ -16913,13 +17185,15 @@ export async function assignSerialNumbers(
     }
 
     // 7. Atomically reserve + format the next `count` serial numbers.
-    const serials = await getNextSerialNumbers(trx, {
-      itemId: job.itemId,
-      companyId,
-      count,
-      locationCode,
-      locationName
-    });
+    const serials = sequence
+      ? await getNextSerialNumbers(trx, {
+          itemId: job.itemId,
+          companyId,
+          count,
+          locationCode,
+          locationName
+        })
+      : await nextCompanyBatchNumber(trx, companyId);
     if (serials.length === 0) return { assigned: 0 };
 
     // 8. Assign. Batch keeps the single whole-quantity seed; Serial splits it

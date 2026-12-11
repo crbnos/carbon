@@ -145,6 +145,7 @@ import {
   purchasePriceUpdateTimingTypes,
   returnPickedMaterialTimings,
   serialNumberTimings,
+  stepOrderPolicies,
   subsidiaryValidator,
   taxCodeMappingEntrySchema,
   timekeepingControlsModes,
@@ -455,9 +456,14 @@ export const updateItemsSettings = defineServiceFn({
  * one location requires an assigned operator before the scheduler places work
  * there, whether travelers print at the pick, whether an operation needs its
  * tracked parts issued before completion, whether releasing a job creates
- * its picking list, and whether that list picks made parts from stock. The staffing rule lives on the location row and is written for the
- * company's own location only, so a settings admin without the resources
- * permission can still set it. Changing it re-plans the location.
+ * its picking list, whether that list picks made parts from stock, whether
+ * operators must take their work center's next job, whether a Start on an
+ * operation whose earlier steps are unfinished is allowed, confirmed or
+ * refused (`stepOrderPolicy`), and whether pausing a timer needs a reason
+ * (only while the company has pause reasons). The staffing rule lives
+ * on the location row and is written for the company's own location only, so
+ * a settings admin without the resources permission can still set it.
+ * Changing it re-plans the location.
  *
  * @mcp
  */
@@ -479,6 +485,9 @@ export const updateProductionSettings = defineServiceFn({
     serialNumberTiming: z.enum(serialNumberTimings).optional(),
     travelerLabels: z.boolean().optional(),
     requireTrackedMaterialsIssued: z.boolean().optional(),
+    requireNextJob: z.boolean().optional(),
+    stepOrderPolicy: z.enum(stepOrderPolicies).optional(),
+    requirePauseReason: z.boolean().optional(),
     autoPickingListOnRelease: z.boolean().optional(),
     pickMadePartsOnRelease: z.boolean().optional(),
     locationStaffing: z
