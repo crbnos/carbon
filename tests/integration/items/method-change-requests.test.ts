@@ -594,6 +594,7 @@ test("approving some rows returns the rest pointing at the rows it made, so they
     .where("makeMethodId", "=", f.draft)
     .where("description", "=", "Weld")
     .where("companyId", "=", company.companyId)
+    .$narrowType<{ lineageId: string }>()
     .executeTakeFirstOrThrow();
   const left = { ...seam, parent: { lineageId: weldLineage } };
   expect(
@@ -914,4 +915,101 @@ test("only the author withdraws or resubmits a request", async ({
   expect(await f.status(returned)).toBe("Open");
   expect((await withdraw(f.author)).data).toEqual({ requestId: returned });
   expect(await f.status(returned)).toBe("Withdrawn");
+});
+
+/** The item's versions, oldest first, as `[version, status]`. */
+const versionsOf = async (company: Company) =>
+  (
+    await company.db
+      .selectFrom("makeMethod")
+      .select(["version", "status"])
+      .where("itemId", "=", company.assemblyId)
+      .where("companyId", "=", company.companyId)
+      .orderBy("version")
+      .execute()
+  ).map((m) => [Number(m.version), m.status]);
+
+// "New version" in the review makes the version first, as a copy of the
+// Active one, then approves into it: two calls, each safe to retry.
+test("a request approved into a new version lands in a Draft copy of the Active version", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+
+  const made = await items.createMethodVersion(f.employee(f.approver), {
+    copyFromId: f.active,
+    version: 3
+  });
+  expect(made.error).toBeNull();
+  const target = made.data!.id;
+  const result = await items.approveMethodChanges(f.employee(f.approver), {
+    requestIds: [requestId],
+    targetMakeMethodId: target
+  });
+
+  expect(result.error).toBeNull();
+  expect(await versionsOf(company)).toEqual([
+    [1, "Active"],
+    [2, "Draft"],
+    [3, "Draft"]
+  ]);
+  expect(await f.operations(target)).toEqual([{ description: "Cut fast" }]);
+  expect(await f.operations(f.active)).toEqual([{ description: "Cut" }]);
+  expect(await f.operations(f.draft)).toEqual([{ description: "Cut" }]);
+  expect(
+    (await f.revisions("makeMethodId", target)).map(
+      ({ source, changeRequestId, approvedBy, createdBy }) => ({
+        source,
+        changeRequestId,
+        approvedBy,
+        createdBy
+      })
+    )
+  ).toEqual([
+    {
+      source: "Approval",
+      changeRequestId: requestId,
+      approvedBy: f.approver,
+      createdBy: f.author
+    }
+  ]);
+  expect(await f.status(requestId)).toBe("Approved");
+});
+
+// A request names no target until it is approved, so releasing the version
+// it was made on must not decide it.
+test("activating a version leaves open requests open, and they still merge", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+
+  const activated = await items.activateMethodVersion(f.employee(f.approver), {
+    id: f.draft
+  });
+  expect(activated.error).toBeNull();
+  expect(await versionsOf(company)).toEqual([
+    [1, "Archived"],
+    [2, "Active"]
+  ]);
+  expect(await f.status(requestId)).toBe("Open");
+
+  const made = await items.createMethodVersion(f.employee(f.approver), {
+    copyFromId: f.draft,
+    version: 3
+  });
+  expect(made.error).toBeNull();
+  const result = await items.approveMethodChanges(f.employee(f.approver), {
+    requestIds: [requestId],
+    targetMakeMethodId: made.data!.id
+  });
+
+  expect(result.error).toBeNull();
+  expect(await f.operations(made.data!.id)).toEqual([
+    { description: "Cut fast" }
+  ]);
+  expect(await f.status(requestId)).toBe("Approved");
 });

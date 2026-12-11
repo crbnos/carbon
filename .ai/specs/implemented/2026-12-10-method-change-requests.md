@@ -265,11 +265,11 @@ Copy: "Submit for approval", "Approve selected", "Approve all", "Approve ticked 
 
 ## Acceptance Criteria
 
-A ticked criterion has a test in `tests/integration/items/method-change-requests.test.ts` or `tests/e2e/items/method-change-requests.e2e.ts`. An open box has no test yet. The notification in the first criterion has no test.
+Each criterion has a test in `tests/integration/items/method-change-requests.test.ts`, `method-change-requests-community.test.ts` (no entitlement) or `tests/e2e/items/method-change-requests.e2e.ts`. The notification in the first criterion has no test.
 
 - [x] With a rule on item PN-1001 (approver Jane), a user with View on parts edits the Active method of PN-1001 and submits. Jane gets a notification. The request shows `Open` in the queue.
 - [x] Jane approves it into the item's Draft version 4. Version 4 has one new revision, with `changeRequestId` set and `approvedBy` Jane. The Active version did not change.
-- [ ] Jane approves it into **New version**. The server creates version 5 as a Draft copy of the Active version, and the change is in version 5.
+- [x] Jane approves it into **New version**. The server creates version 5 as a Draft copy of the Active version, and the change is in version 5.
 - [x] Two open requests edit different fields of one step. **Approve all** gives 2 revisions, oldest first. Both requests are `Approved`.
 - [x] Two open requests edit the same field. **Approve all** approves the first and returns the second, with a conflict that shows base, theirs and yours.
 - [x] A request adds an operation with 2 steps. The approver ticks one step only. The revision holds the new operation and that step. The request is `Returned` with the other step.
@@ -278,10 +278,10 @@ A ticked criterion has a test in `tests/integration/items/method-change-requests
 - [x] An item with no rule and no fallback rule saves as today. `commitItemMethod` succeeds.
 - [x] With a rule in place, `commitItemMethod` through MCP refuses with `approval_required`.
 - [x] A job of PN-1001 takes PN-1001's rule. A supervisor's change to the job method waits for approval.
-- [ ] Without the `APPROVAL_RULES` entitlement, no rule matches and every save is direct.
+- [x] Without the `APPROVAL_RULES` entitlement, no rule matches and every save is direct.
 - [x] A retry of the same approval commits once (same idempotency key).
 - [x] Two approvers approve the same request at the same time. One commit happens; the other caller gets "already decided".
-- [ ] Activating version 4 leaves open requests `Open`.
+- [x] Activating version 4 leaves open requests `Open`.
 
 ## Risks
 
@@ -344,4 +344,4 @@ A ticked criterion has a test in `tests/integration/items/method-change-requests
 | Leftover rows | A partial approval returns the rows not approved, pointing at the rows it made. | A resubmit then finds the new rows by lineage. |
 | History source | A revision from a request has the source `Approval`. History shows "from a change request". | The browser check found the label missing. |
 
-Open boxes in Acceptance Criteria have no test yet: a new version as the target, no entitlement, and activating a version.
+- 2026-12-11: Tests added for the last 3 acceptance criteria: a new version as the target, no entitlement, and activating a version.
