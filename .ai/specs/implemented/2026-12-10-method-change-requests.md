@@ -322,7 +322,7 @@ Each criterion has a test in `tests/integration/items/method-change-requests.tes
 | Topic | Choice | Reason |
 | --- | --- | --- |
 | Submit operation | One `submitMethodChange({ root })` takes `make` and `job` roots. | The other method operations take a `root`. One body has one gate. |
-| New version target | `approveMethodChanges` takes an existing `targetMakeMethodId`. For **New version**, the UI first calls `createMethodVersion`. | Each call stays one step that is safe to retry. |
+| New version target | `approveMethodChanges` and `submitMethodChange` take `targetMakeMethodId` or `newVersion`. The server makes the new version in the approval's transaction. | A failed approval leaves no version behind. (Changed 2026-12-11; the first build made it from the UI first.) |
 | Approval state read | The method route loader calls `getMethodApprovalState`. It returns `required`, `canApprove`, `openCount` and the item's versions. | The loader already reads the method. No extra request per page load. |
 | Request number | `readableId` is `<item readableId>-CR-<n>`, read under `pg_advisory_xact_lock` on the item scope. A unique index backs it. | No sequence row per company, and no lock on the item row. |
 | Revision author | The revision's `createdBy` is the request's author. `approvedBy` is the approver. | History shows who wrote the change and who approved it. |
@@ -345,3 +345,14 @@ Each criterion has a test in `tests/integration/items/method-change-requests.tes
 | History source | A revision from a request has the source `Approval`. History shows "from a change request". | The browser check found the label missing. |
 
 - 2026-12-11: Tests added for the last 3 acceptance criteria: a new version as the target, no entitlement, and activating a version.
+- 2026-12-11: Fixes from the self-review of the branch.
+
+| Topic | Change | Reason |
+| --- | --- | --- |
+| API | `approveMethodChanges` and `submitMethodChange.approve` take `newVersion`. `approveMethodChanges` returns `targetMakeMethodId`. | The UI no longer makes a version that a failed approval would leave behind. |
+| API | `submitMethodChange` takes `idempotencyKey`, and returns `replayed`. A new column and partial unique index back it. | A submit whose answer was lost opens no second request. |
+| API | `submitMethodChange` and `resubmitMethodChange` refuse an updated field with no base value. | A missing base value made every target conflict. |
+| API | New `previewMethodChangeRequest`. `getMethodChangeRequest` takes `root`. | The review previews against the picked target. `?edit=` reads only a request of its own method. |
+| Rules | An approver's own save into a bad target is refused, and opens no request. A resubmit re-checks View and the rule. A rule's item must be the company's. | Each was a missing guard. |
+| Notifications | A partial approval and a conflict return say so. The author is told about a conflict return. | "Approved" was wrong for both. |
+| UI | A request whose version was deleted can be rejected or withdrawn. An author who approves can withdraw. The header stays one row at 1024 px. | Dead ends found in review. |

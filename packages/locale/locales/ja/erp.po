@@ -294,6 +294,10 @@ msgstr "{0, plural, one {購買依頼 # 件を非表示にする} other {購買�
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {# 個の資産について} other {# 個の資産について}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {この依頼の変更 # 件は表示またはマージできません。} other {この依頼の変更 # 件は表示またはマージできません。}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# 日間不在に設定} other {# 日間不在に設定}}"
@@ -3990,6 +3994,9 @@ msgstr "品質部門が保留を解除したら、製造指図を再度開いて
 
 msgid "After the correction"
 msgstr "補正後"
+
+msgid "After you approve"
+msgstr "承認後"
 
 msgid "After you save"
 msgstr "保存後"
@@ -16225,6 +16232,9 @@ msgstr "減価償却が既に実行されている場合、次回の減価償却
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "次の通話を待つことができない場合、両側のリーダーが決定します。"
+
+msgid "If it is approved"
+msgstr "承認済の場合"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "ブロック状態か期日がリスクの場合は、責任者が割り当てられ追跡されます"
@@ -34302,8 +34312,8 @@ msgstr "この文書のバージョンスタンプ。新しいバージョンは
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "この手順書のバージョン識別子。新しいバージョンは前のバージョンを削除せずに置き換える新しいコピーを作成します。"
 
-msgid "The version this request names was deleted."
-msgstr "この依頼が対象とするバージョンは削除されました。"
+msgid "The version this request names was deleted"
+msgstr "この依頼で指定されたバージョンは削除されました"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "ステップが再生される表示。保存済みの表示がない場合、ステップはそれ自身のコンポーネントをフレーミングします"
@@ -34909,6 +34919,9 @@ msgstr "このバージョンは変更通知<0>{0}</0>に属しています。�
 
 msgid "This version cannot be opened"
 msgstr "このバージョンは開くことができません"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "このバージョンは依頼中に変更されました。承認すると作成者に差し戻されます"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "このバージョンは下書きです。公開すると有効になり、有効なバージョンはアーカイブされます。"

@@ -294,6 +294,10 @@ msgstr "{0, plural, one {Scarta # richiesta di acquisto} other {Scarta # richies
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {per # cespite} other {per # cespiti}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {La sua # modifica non può essere mostrata né unita.} other {Le sue # modifiche non possono essere mostrate né unite.}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {Contrassegnato assente per # giorno} other {Contrassegnato assente per # giorni}}"
@@ -3990,6 +3994,9 @@ msgstr "Quando il reparto qualità rilascia un’unità, riapri l’ordine di pr
 
 msgid "After the correction"
 msgstr "Dopo la correzione"
+
+msgid "After you approve"
+msgstr "Dopo aver approvato"
 
 msgid "After you save"
 msgstr "Dopo il salvataggio"
@@ -16225,6 +16232,9 @@ msgstr "Se l'ammortamento è già stato eseguito, la prossima esecuzione recuper
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "Se non può aspettare la prossima call, i responsabili da entrambi i lati decidono."
+
+msgid "If it is approved"
+msgstr "Se è approvata"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "Se blocca o una data è a rischio, riceve un responsabile ed è tracciato."
@@ -34302,8 +34312,8 @@ msgstr "Il timestamp della versione per questo documento; le nuove versioni crea
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "Il timestamp della versione per questa procedura; le nuove versioni creano una copia che sostituisce la precedente senza eliminarla."
 
-msgid "The version this request names was deleted."
-msgstr "La versione indicata in questa richiesta è stata eliminata."
+msgid "The version this request names was deleted"
+msgstr "La versione indicata in questa richiesta è stata eliminata"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "La vista da cui viene riprodotto un passo; senza una vista salvata il passo inquadra i propri componenti."
@@ -34909,6 +34919,9 @@ msgstr "Questa versione appartiene all'avviso di modifica <0>{0}</0>. Modificalo
 
 msgid "This version cannot be opened"
 msgstr "Questa versione non può essere aperta"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "Questa versione è stata modificata durante la richiesta: approvando, viene restituita al suo autore"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Questa versione è una Bozza. Pubblicandola diventa Attiva e archivia la versione Attiva."

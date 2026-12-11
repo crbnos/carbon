@@ -294,6 +294,10 @@ msgstr "{0, plural, one {# satın alma talebini kaldır} other {# satın alma ta
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {# kıymet için} other {# kıymetler için}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {Bu isteğin # değişikliği gösterilemez veya birleştirilemez.} other {Bu isteğin # değişikliği gösterilemez veya birleştirilemez.}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# gün için devamsız işaretlendi} other {# gün için devamsız işaretlendi}}"
@@ -3990,6 +3994,9 @@ msgstr "Kalite birimi bir ürünü serbest bıraktığında, ürünü stoğa alm
 
 msgid "After the correction"
 msgstr "Düzeltmeden sonra"
+
+msgid "After you approve"
+msgstr "Onayladıktan sonra"
 
 msgid "After you save"
 msgstr "Kaydettikten sonra"
@@ -16225,6 +16232,9 @@ msgstr "Amortisman zaten çalıştıysa, sonraki çalıştırma Doğrusal bir va
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "Eğer bir sonraki çağrıyı bekleyemezse, her iki tarafın da liderler karar verir."
+
+msgid "If it is approved"
+msgstr "Onaylanırsa"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "Eğer engel oluşturuyorsa veya bir tarih risk altındaysa, bir sahibi atanır ve takip edilir."
@@ -34302,8 +34312,8 @@ msgstr "Bu belgenin sürüm damgası; yeni sürümler, öncekini silmeden deği�
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "Bu prosedürün sürüm damgası; yeni sürümler, öncekini silmeden değiştiren bir kopya oluşturur."
 
-msgid "The version this request names was deleted."
-msgstr "Bu talebin belirttiği sürüm silindi."
+msgid "The version this request names was deleted"
+msgstr "Bu isteğin belirttiği sürüm silindi"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "Bir adımın oynadığı görünüm; kaydedilmiş bir görünüm yoksa adım kendi bileşenlerini çerçeveler."
@@ -34909,6 +34919,9 @@ msgstr "Bu sürüm değişiklik bildirimi <0>{0}</0> ile ilgilidir. Orada düzen
 
 msgid "This version cannot be opened"
 msgstr "Bu sürüm açılamıyor"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "Bu sürüm istek sırasında değişti: onaylamak isteği yazarına geri gönderir"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Bu sürüm bir Taslaktır. Yayınlandığında Aktif hâle gelir ve mevcut Aktif sürüm arşivlenir."

@@ -10,14 +10,9 @@ import { useMutation } from "@tanstack/react-query";
 import type { StoreApi } from "zustand";
 import { path } from "~/utils/path";
 import type { MethodChangeRequestStatus } from "./ChangeRequestStatus";
-import type { MethodApproval } from "./ReviewSheet";
 import { reloadHead } from "./state/reload";
 import type { MethodEditorState } from "./state/store";
-import {
-  type MethodVersion,
-  NEW_VERSION,
-  nextVersion
-} from "./TargetVersionPicker";
+import { NEW_VERSION } from "./TargetVersionPicker";
 
 /** One row of a method's request list, as `getMethodChangeRequests` reads it. */
 export type ChangeRequestRow = {
@@ -34,6 +29,8 @@ export type ChangeRequestRow = {
 /** What `approveMethodChanges` answers. */
 export type ApproveResult = {
   approved: { requestId: string; revision: number }[];
+  /** The version the item's requests merged into; a new one when asked. */
+  targetMakeMethodId: string | null;
   returned?: { requestId: string; conflicts: unknown[] };
   stopped?: { requestId: string; message: string };
 };
@@ -58,22 +55,15 @@ export async function postMethodJson<T>(
 }
 
 /**
- * The make method an approval merges into: the Draft picked, or a new version
- * copied from `copyFromId` and made first.
+ * What the server takes for an approval's target: the Draft picked, or a new
+ * version the server copies in the approval's own transaction.
  */
-export async function mergeTarget(
-  target: string,
-  copyFromId: string,
-  versions: readonly MethodVersion[],
-  fallback: string
-): Promise<string> {
-  if (target !== NEW_VERSION) return target;
-  const made = await postMethodJson<{ id: string }>(
-    path.to.api.methodVersions(copyFromId),
-    { version: nextVersion(versions) },
-    fallback
-  );
-  return made.id;
+export function mergeTargetBody(
+  target: string
+): { newVersion: true } | { targetMakeMethodId: string } {
+  return target === NEW_VERSION
+    ? { newVersion: true }
+    : { targetMakeMethodId: target };
 }
 
 /**
@@ -83,7 +73,6 @@ export async function mergeTarget(
  */
 export function useApproveRequests(
   editor: StoreApi<MethodEditorState>,
-  approval: MethodApproval,
   onDone: () => void
 ) {
   const { t } = useLingui();
@@ -100,16 +89,15 @@ export function useApproveRequests(
       /** Which button sent it, so only that one shows busy. */
       scope?: "selected" | "all";
     }) => {
-      const fallback = t`The requests were not approved`;
       const { root } = editor.getState();
-      const targetMakeMethodId =
-        root.type === "make"
-          ? await mergeTarget(target, root.id, approval.versions, fallback)
-          : undefined;
       return postMethodJson<ApproveResult>(
         path.to.api.methodChangeRequestsApprove,
-        { requestIds: ids, rows, targetMakeMethodId },
-        fallback
+        {
+          requestIds: ids,
+          rows,
+          ...(root.type === "make" ? mergeTargetBody(target) : {})
+        },
+        t`The requests were not approved`
       );
     },
     onSuccess: (result) => {

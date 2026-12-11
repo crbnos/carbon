@@ -294,6 +294,10 @@ msgstr "{0, plural, one {忽略 # 份请购单} other {忽略 # 份请购单}}"
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {针对 # 项资产} other {针对 # 项资产}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {其 # 项变更无法显示或合并。} other {其 # 项变更无法显示或合并。}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {标记缺席 # 天} other {标记缺席 # 天}}"
@@ -3990,6 +3994,9 @@ msgstr "质量部门放行后，重新打开工单，将该件产品入库。"
 
 msgid "After the correction"
 msgstr "纠正之后"
+
+msgid "After you approve"
+msgstr "您审批后"
 
 msgid "After you save"
 msgstr "保存后"
@@ -16225,6 +16232,9 @@ msgstr "如果已执行过折旧，下次运行将补算直线法资产按原成
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "如果不能等到下次通话，双方的负责人会做出决定。"
+
+msgid "If it is approved"
+msgstr "如果已审批"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "如果它正在阻塞或日期处于风险中，它会获得一个负责人并被跟踪。"
@@ -34302,8 +34312,8 @@ msgstr "此文件的版本标记；新版本创建一个副本，取代前一个
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "此程序文件的版本标记；新版本创建一个副本，取代前一个版本而不删除它。"
 
-msgid "The version this request names was deleted."
-msgstr "此请求指向的版本已被删除。"
+msgid "The version this request names was deleted"
+msgstr "此请求所指的版本已被删除"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "步骤播放的视图；没有已保存的视图时，步骤会框住其自己的组件。"
@@ -34909,6 +34919,9 @@ msgstr "此版本属于变更通知<0>{0}</0>。请在那里编辑。"
 
 msgid "This version cannot be opened"
 msgstr "无法打开此版本"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "该版本在请求期间发生了变更：审批会将请求退回给作者"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "此版本为草稿。发布后将其设为启用，并归档当前启用的版本。"

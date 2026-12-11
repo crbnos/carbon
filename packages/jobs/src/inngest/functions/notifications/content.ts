@@ -1451,7 +1451,7 @@ async function buildEventContent(
         const requestId = documentId.split(":").pop() ?? documentId;
         const request = await client
           .from("methodChangeRequest")
-          .select("readableId, message")
+          .select("readableId, message, status")
           .eq("id", requestId)
           .eq("companyId", opts.companyId)
           .single();
@@ -1467,8 +1467,16 @@ async function buildEventContent(
           };
         }
 
+        // Both come back Returned: an approval of some rows (the rest are
+        // the author's again), and a conflict, which is sent as a rejection.
+        const phrase =
+          request.data.status !== "Returned"
+            ? docPhrase
+            : outcome === "approved"
+              ? "was partly approved: the rest came back to you"
+              : "was returned: it conflicts with the current method";
         return {
-          description: `Method change ${request.data.readableId} ${docPhrase}`,
+          description: `Method change ${request.data.readableId} ${phrase}`,
           reference: request.data.readableId,
           details: buildDetails([
             { label: "Message", value: request.data.message }

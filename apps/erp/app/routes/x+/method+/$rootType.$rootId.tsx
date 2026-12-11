@@ -73,7 +73,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
       : null,
     api.items.getMethodApprovalState({ root }),
-    editId ? api.items.getMethodChangeRequest({ requestId: editId }) : null
+    editId && root.type !== "quote"
+      ? api.items.getMethodChangeRequest({
+          requestId: editId,
+          root: { type: root.type, id: root.id }
+        })
+      : null
   ]);
   if (
     document.error ||
@@ -205,9 +210,16 @@ export default function MethodRoute() {
           <>
             {approval.required && <RequestsButton approval={approval} />}
             <HistoryButton />
-            <Button variant="ghost" leftIcon={<LuArrowLeft />} asChild>
+            <Button
+              variant="ghost"
+              leftIcon={<LuArrowLeft />}
+              aria-label={t`Back`}
+              asChild
+            >
               <Link to={backTo(root, head)}>
-                <Trans>Back</Trans>
+                <span className="hidden @min-[72rem]:inline">
+                  <Trans>Back</Trans>
+                </span>
               </Link>
             </Button>
           </>

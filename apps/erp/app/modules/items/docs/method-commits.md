@@ -54,7 +54,12 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - Under a rule, `commitItemMethod`, `commitJobMethod` and every per-row method operation (`commitMethodRows`) refuse with `details.error` `approval_required` (`approvalRequiredRefusal`). The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
 - An approver approves a request, some of its rows, or several requests of one item, oldest first. An item's change merges into a Draft version, never the Active one. The commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy` on its `methodRevision`.
 - A field the target changed since the request's base returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request, with each `{ ref }` to a row the approval created rewritten to its `{ lineageId }` (`resolveCreatedRefs`).
-- An approver's own save is a request approved at once ("Self-approved" in history).
+- An approver's own save is a request approved at once, in the request's own transaction ("Self-approved" in history). A target it cannot merge into refuses the submit, and no request stays open.
+- **New version** (`newVersion`) is made by the server in the first request's transaction, after its conflict check passes, numbered under the lock on the item's versions (`copyMethodVersionForMerge`). A conflict or a refusal leaves no version behind.
+- Every updated field of a request needs its base value (`requireBaseValues`); without one, any target would conflict.
+- A submit with `idempotencyKey` returns the request its first call opened, found under the request-number lock (`methodChangeRequest_idempotencyKey_key`).
+- The review's dry run plans the request on the target the approver picked: `previewMethodChangeRequest`, which also returns the `requestConflicts` an approval would meet.
+- A resubmit needs View on the method and a rule that still covers it; with no rule, the author withdraws the request and saves directly.
 - Caller idempotency keys are stored as `user:<key>`; an approval's key is `approval:<request>:<approvalRequest>`, so a caller key never replays an approval.
 
 ## Locks and isolation

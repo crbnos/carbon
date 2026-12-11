@@ -8,7 +8,7 @@ import { methodChangeApproveValidator } from "~/modules/items/items.models";
 import { methodApiInvalid, methodApiResponse } from "~/utils/method-api.server";
 
 /**
- * POST `{ requestIds, rows?, targetMakeMethodId? }` — merge requests of one
+ * POST `{ requestIds, rows?, targetMakeMethodId? | newVersion? }` — merge requests of one
  * item, oldest first. A conflict returns that request to its author and stops.
  */
 export async function action({ request }: ActionFunctionArgs) {

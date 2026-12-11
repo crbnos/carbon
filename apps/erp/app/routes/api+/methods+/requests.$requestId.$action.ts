@@ -11,12 +11,19 @@ import {
 } from "~/modules/items/items.models";
 import { methodApiInvalid, methodApiResponse } from "~/utils/method-api.server";
 
-const actionValidator = z.enum(["reject", "withdraw", "resubmit"]);
+const previewValidator = z.object({
+  requestId: z.string().min(1),
+  targetMakeMethodId: z.string().min(1).optional(),
+  rows: z.array(z.string().min(1)).min(1).max(2000).optional()
+});
+
+const actionValidator = z.enum(["reject", "withdraw", "resubmit", "preview"]);
 
 /**
  * POST — decide or take back a change request. `reject` takes `{ notes? }`;
  * `resubmit` takes `{ baseRevision, changes, baseValues, message }`;
- * `withdraw` takes nothing.
+ * `withdraw` takes nothing. `preview` (read only) takes
+ * `{ targetMakeMethodId?, rows? }`.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   const intent = actionValidator.safeParse(params.action);
@@ -44,6 +51,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return methodApiInvalid("Invalid change request", body.error.issues);
       }
       return methodApiResponse(await api.items.resubmitMethodChange(body.data));
+    }
+    case "preview": {
+      const body = previewValidator.safeParse(json);
+      if (!body.success) {
+        return methodApiInvalid("Invalid preview", body.error.issues);
+      }
+      return methodApiResponse(
+        await api.items.previewMethodChangeRequest(body.data)
+      );
     }
   }
 }

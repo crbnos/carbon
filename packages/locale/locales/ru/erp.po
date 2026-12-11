@@ -294,6 +294,10 @@ msgstr "{0, plural, one {Отклонить # заявку на закупку} 
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {для # актива} few {для # активов} many {для # активов} other {для # активов}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {Его # изменение нельзя показать или объединить.} few {Его # изменения нельзя показать или объединить.} many {Его # изменений нельзя показать или объединить.} other {Его # изменений нельзя показать или объединить.}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {Отсутствие отмечено на # день} other {Отсутствие отмечено на # дней}}"
@@ -3990,6 +3994,9 @@ msgstr "Когда отдел качества разрешит использо
 
 msgid "After the correction"
 msgstr "После исправления"
+
+msgid "After you approve"
+msgstr "После того как вы утвердите"
 
 msgid "After you save"
 msgstr "После сохранения"
@@ -16225,6 +16232,9 @@ msgstr "Если амортизация уже была рассчитана, с
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "Если это не может ждать до следующего звонка, решение принимают руководители с обеих сторон."
+
+msgid "If it is approved"
+msgstr "Если утверждено"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "Если это блокирует или есть риск по дате, ему назначается ответственный и он отслеживается."
@@ -34302,8 +34312,8 @@ msgstr "Отметка версии для этого документа; нов
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "Отметка версии для этой процедуры; новые версии создают копию, которая заменяет предыдущую без ее удаления."
 
-msgid "The version this request names was deleted."
-msgstr "Версия, указанная в этом запросе, удалена."
+msgid "The version this request names was deleted"
+msgstr "Версия, указанная в этом запросе, была удалена"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "Представление, из которого воспроизводится шаг; если сохраненное представление не задано, шаг сам выбирает рамку своих компонентов."
@@ -34909,6 +34919,9 @@ msgstr "Эта версия принадлежит <0>извещению об и
 
 msgid "This version cannot be opened"
 msgstr "Эта версия не может быть открыта"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "Версия изменилась во время запроса: при утверждении запрос возвращается автору"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Эта версия является Черновиком. Публикация делает её Активной и архивирует Активную версию."

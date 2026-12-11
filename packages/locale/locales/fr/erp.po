@@ -294,6 +294,10 @@ msgstr "{0, plural, one {Ignorer # demande d'achat} other {Ignorer # demandes d'
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {pour # actif} other {pour # actifs}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {Sa # modification ne peut pas être affichée ni fusionnée.} other {Ses # modifications ne peuvent pas être affichées ni fusionnées.}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {Marqué absent pour # jour} other {Marqué absent pour # jours}}"
@@ -3990,6 +3994,9 @@ msgstr "Une fois l’unité libérée par le service qualité, rouvrez l’ordre
 
 msgid "After the correction"
 msgstr "Après la correction"
+
+msgid "After you approve"
+msgstr "Après que vous avez approuvé"
 
 msgid "After you save"
 msgstr "Après enregistrement"
@@ -16225,6 +16232,9 @@ msgstr "Si l'amortissement a déjà été exécuté, le prochain calcul rattrape
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "Si cela ne peut pas attendre le prochain appel, les responsables des deux côtés décident."
+
+msgid "If it is approved"
+msgstr "Si elle est approuvée"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "Si cela bloque ou qu'une date est à risque, cela reçoit un propriétaire et est suivi."
@@ -34302,8 +34312,8 @@ msgstr "L'horodatage de version pour ce document; les nouvelles versions créent
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "L'horodatage de version pour cette procédure; les nouvelles versions créent une copie qui remplace la précédente sans la supprimer."
 
-msgid "The version this request names was deleted."
-msgstr "La version désignée par cette demande a été supprimée."
+msgid "The version this request names was deleted"
+msgstr "La version indiquée dans cette demande a été supprimée"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "L'affichage à partir duquel une étape est lue ; sans affichage enregistré, l'étape encadre ses propres composants."
@@ -34909,6 +34919,9 @@ msgstr "Cette version appartient à l'avis de modification <0>{0}</0>. Modifiez-
 
 msgid "This version cannot be opened"
 msgstr "Cette version ne peut pas être ouverte"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "Cette version a changé pendant la demande : en approuvant, elle est renvoyée à son auteur"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Cette version est un brouillon. La publier la rend active et archive la version active."

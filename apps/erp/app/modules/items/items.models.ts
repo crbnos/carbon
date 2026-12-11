@@ -1668,14 +1668,58 @@ export const methodChangeRequestRootValidator = methodRootValidator.extend({
   type: z.enum(["make", "job"])
 });
 
-export const methodChangeRequestSubmitValidator = methodDraftValidator.extend({
-  root: methodChangeRequestRootValidator,
-  message: z.string().trim().min(1).max(500),
-  /** An approver's save: approve at once, into this make method (ignored for a job). */
-  approve: z
-    .object({ targetMakeMethodId: z.string().min(1).optional() })
-    .optional()
-});
+/**
+ * Every updated field carries the value its author edited from: a field
+ * without one would conflict with any target, whatever its value.
+ */
+function requireBaseValues(
+  v: {
+    changes: readonly z.infer<typeof methodChangeValidator>[];
+    baseValues: Record<string, unknown>;
+  },
+  ctx: z.RefinementCtx
+) {
+  for (const change of v.changes) {
+    if (change.op !== "update") continue;
+    for (const field of Object.keys(change.fields)) {
+      const key = `${change.entity}:${change.lineageId}:${field}`;
+      if (!(key in v.baseValues)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["baseValues", key],
+          message: `No base value for ${key}`
+        });
+      }
+    }
+  }
+}
+
+/** Where an approval merges an item's change: a Draft version, or a new copy of the request's version. */
+const methodMergeTargetFields = {
+  targetMakeMethodId: z.string().min(1).optional(),
+  newVersion: z.literal(true).optional()
+};
+
+const oneMergeTarget = (v: {
+  targetMakeMethodId?: string;
+  newVersion?: true;
+}) => !(v.targetMakeMethodId && v.newVersion);
+
+export const methodChangeRequestSubmitValidator = methodDraftValidator
+  .extend({
+    root: methodChangeRequestRootValidator,
+    message: z.string().trim().min(1).max(500),
+    /** An approver's save: approve at once (the target is ignored for a job). */
+    approve: z
+      .object(methodMergeTargetFields)
+      .refine(oneMergeTarget, {
+        message: "Pick a version or a new version, not both"
+      })
+      .optional(),
+    /** A retry with the same key returns the request the first call opened. */
+    idempotencyKey: z.string().min(1).max(200).optional()
+  })
+  .superRefine(requireBaseValues);
 
 export const methodChangeApproveValidator = z
   .object({
@@ -1687,11 +1731,15 @@ export const methodChangeApproveValidator = z
       .transform((ids) => [...new Set(ids)]),
     /** Row keys `"{entity}:{lineageId or ref}"` of one request; absent means every row. */
     rows: z.array(z.string().min(1)).min(1).max(2000).optional(),
-    targetMakeMethodId: z.string().min(1).optional()
+    ...methodMergeTargetFields
   })
   .refine((v) => !v.rows || v.requestIds.length === 1, {
     message: "Pick rows of one request only",
     path: ["rows"]
+  })
+  .refine(oneMergeTarget, {
+    message: "Pick a version or a new version, not both",
+    path: ["newVersion"]
   });
 
 export const methodChangeDecisionValidator = z.object({
@@ -1704,7 +1752,8 @@ export const methodChangeResubmitValidator = methodDraftValidator
   .extend({
     requestId: z.string().min(1),
     message: z.string().trim().min(1).max(500)
-  });
+  })
+  .superRefine(requireBaseValues);
 
 /** What every commit operation takes besides the method it names. */
 export const methodCommitFieldsValidator = z.object({

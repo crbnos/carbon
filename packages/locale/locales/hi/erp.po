@@ -294,6 +294,10 @@ msgstr "{0, plural, one {# खरीद अनुरोध खारिज क�
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {# संपत्ति के लिए} other {# संपत्तियों के लिए}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {इसका # परिवर्तन दिखाया या मर्ज नहीं किया जा सकता।} other {इसके # परिवर्तन दिखाए या मर्ज नहीं किए जा सकते।}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# दिन के लिए अनुपस्थित चिह्नित} other {# दिनों के लिए अनुपस्थित चिह्नित}}"
@@ -3990,6 +3994,9 @@ msgstr "गुणवत्ता विभाग से इकाई को म�
 
 msgid "After the correction"
 msgstr "सुधार के बाद"
+
+msgid "After you approve"
+msgstr "अनुमोदन करने के बाद"
 
 msgid "After you save"
 msgstr "सहेजने के बाद"
@@ -16225,6 +16232,9 @@ msgstr "यदि मूल्यह्रास पहले ही चला �
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "अगर यह अगली कॉल तक इंतज़ार नहीं कर सकता, तो दोनों तरफ के लीड फैसला लेते हैं।"
+
+msgid "If it is approved"
+msgstr "यदि यह अनुमोदित है"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "यदि यह अवरुद्ध है या एक तारीख जोखिम में है, तो इसे एक स्वामी मिलता है और इसका ट्रैक किया जाता है।"
@@ -34302,8 +34312,8 @@ msgstr "इस दस्तावेज़ के लिए संस्कर�
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "इस कार्यविधि के लिए संस्करण स्टैम्प; नए संस्करण एक कॉपी बनाते हैं जो पिछले को बिना हटाए बदल देती है।"
 
-msgid "The version this request names was deleted."
-msgstr "इस अनुरोध में दिया गया संस्करण हटा दिया गया है।"
+msgid "The version this request names was deleted"
+msgstr "इस अनुरोध में उल्लिखित संस्करण हटाया जा चुका है"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "वह दृश्य जहाँ से एक चरण चलता है; एक सहेजे गए दृश्य के बिना चरण अपने घटकों को फ्रेम करता है।"
@@ -34909,6 +34919,9 @@ msgstr "यह संस्करण परिवर्तन सूचना <0
 
 msgid "This version cannot be opened"
 msgstr "यह version खोला नहीं जा सकता"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "अनुरोध के दौरान इस संस्करण में बदलाव हुआ: अनुमोदन करने पर अनुरोध लेखक को लौटा दिया जाता है"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "यह संस्करण एक ड्राफ्ट है। प्रकाशित करने पर यह सक्रिय हो जाता है और सक्रिय संस्करण संग्रहीत कर दिया जाता है।"

@@ -12,6 +12,7 @@ import {
 } from "@carbon/api/permissions";
 import {
   CarbonError,
+  refusalOf,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
 import { error } from "@carbon/auth";
@@ -64,6 +65,7 @@ import {
   updateRowsById
 } from "@carbon/database/rows";
 import {
+  approveRequest,
   canApproveRequest,
   getApproverUserIdsForRule,
   getMethodChangeRule,
@@ -13954,6 +13956,54 @@ export async function previewMethodCommit(
 }
 
 /**
+ * What approving a request would do to `target`: the plan of its changes (or
+ * the ticked `rows`) on the target's head, and each field the target changed
+ * under the request, which would return it to its author. One read-only
+ * snapshot, so the plan and the conflicts are of one moment.
+ */
+export async function previewMethodChangeRequest(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    target: MethodRoot;
+    changes: MethodRequestChanges;
+    rows?: readonly string[];
+  },
+  companyId: string
+): Promise<
+  | (MethodCommitPreview & { requestConflicts: RequestConflict[] })
+  | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
+> {
+  const read = async (tx: Kysely<KyselyDatabase>) => {
+    const doc = await readMethodDocument(tx, input.target, companyId);
+    if (!doc) return { ok: false, error: "not_found" } as const;
+    const { changes, baseValues } = input.changes;
+    const { approved } = input.rows
+      ? selectRequestRows(doc, changes, new Set(input.rows))
+      : { approved: changes };
+    const preview = await previewMethodCommit(
+      tx,
+      {
+        root: input.target,
+        baseRevision: doc.root.revision,
+        changes: approved,
+        proposal: true
+      },
+      companyId
+    );
+    if (!("diff" in preview)) return preview;
+    return {
+      ...preview,
+      requestConflicts: requestConflicts(doc, approved, baseValues)
+    };
+  };
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(read);
+}
+
+/**
  * The refusal of a direct commit to a method an approval rule covers: every
  * path that commits on a caller's behalf asks this first, so no change skips
  * the request.
@@ -14118,6 +14168,20 @@ export async function methodChangeApproverIds(
   return getApproverUserIdsForRule(client, rule.data);
 }
 
+/** Refused unless the caller may view the request's method: its job, or its item. */
+export function methodRequestViewRefusal(
+  ctx: ServiceContext,
+  request: { jobMakeMethodId: string | null; itemId: string }
+) {
+  return request.jobMakeMethodId
+    ? refusalOf(ctx, methodRootRule("View", "job"), {
+        id: request.jobMakeMethodId
+      })
+    : refusalOf(ctx, itemRule("View", { id: "itemId" }), {
+        itemId: request.itemId
+      });
+}
+
 /** Whether the user approves this request's item; one rule covers every request of an item. */
 export function canApproveMethodChange(
   client: SupabaseClient<Database>,
@@ -14186,7 +14250,8 @@ export async function methodApprovalRule(
  * Insert an Open request and its Pending approval request. The readable id
  * `<item>-CR-<n>` counts across every item that shares the item's readable id
  * (its revisions, another type), as the unique index does, under a lock on
- * that readable id.
+ * that readable id. A retry with the same `idempotencyKey` finds the request
+ * the first call opened, read under the same lock, and inserts nothing.
  */
 export async function insertMethodChangeRequest(
   tx: Kysely<KyselyDatabase>,
@@ -14196,14 +14261,25 @@ export async function insertMethodChangeRequest(
     baseRevision: number;
     changes: MethodRequestChanges;
     message: string;
+    idempotencyKey?: string;
     userId: string;
     companyId: string;
   }
-): Promise<{ id: string; readableId: string; approvalRequestId: string }> {
+): Promise<{ id: string; readableId: string; replayed: boolean }> {
   const { scope, companyId } = input;
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mcr:${companyId}:${scope.itemReadableId}`}, 0))`.execute(
     tx
   );
+  if (input.idempotencyKey) {
+    const first = await tx
+      .selectFrom("methodChangeRequest")
+      .select(["id", "readableId"])
+      .where("companyId", "=", companyId)
+      .where("createdBy", "=", input.userId)
+      .where("idempotencyKey", "=", input.idempotencyKey)
+      .executeTakeFirst();
+    if (first) return { ...first, replayed: true };
+  }
   const last = await tx
     .selectFrom("methodChangeRequest")
     .select(
@@ -14231,16 +14307,17 @@ export async function insertMethodChangeRequest(
       baseRevision: input.baseRevision,
       changes: toJson(input.changes),
       message: input.message,
+      idempotencyKey: input.idempotencyKey ?? null,
       createdBy: input.userId
     })
     .returning(["id", "readableId"])
     .executeTakeFirstOrThrow();
-  const approval = await openMethodChangeApproval(tx, {
+  await openMethodChangeApproval(tx, {
     requestId: request.id,
     userId: input.userId,
     companyId
   });
-  return { ...request, approvalRequestId: approval.id };
+  return { ...request, replayed: false };
 }
 
 /** A Pending approval request for a change request, in the caller's transaction. */
@@ -14354,9 +14431,12 @@ async function decideMethodChangeApproval(
 /**
  * Merge a request, or the rows an approver ticked, into its method. A job
  * request merges into its job; an item request into `targetMakeMethodId`, a
- * Draft version of the same item. A conflict with the target returns the
- * request to its author and commits nothing. Rows not ticked go back to the
- * author too. The revision is the author's, with the approver on it.
+ * Draft version of the same item, or with `newVersion` into a new Draft copy
+ * of the request's version. A conflict with the target returns the request to
+ * its author and commits nothing; the new version is made only after the
+ * check passes, in the same transaction, so a refusal leaves none behind.
+ * Rows not ticked go back to the author too. The revision is the author's,
+ * with the approver on it.
  */
 export async function approveMethodChangeRequest(
   tx: Kysely<KyselyDatabase>,
@@ -14364,15 +14444,23 @@ export async function approveMethodChangeRequest(
     requestId: string;
     rows?: readonly string[];
     targetMakeMethodId?: string;
+    /** The caller's client: the version is made as them. */
+    newVersion?: { client: SupabaseClient<Database> };
+    /**
+     * The caller checked the approver on the rule already: the decision is
+     * written in this transaction, which may hold the request uncommitted.
+     */
+    approverChecked?: true;
     approverId: string;
     companyId: string;
   }
 ): Promise<
-  | { outcome: "conflict"; conflicts: RequestConflict[]; requestedBy: string }
+  | { outcome: "conflict"; conflicts: RequestConflict[] }
   | {
       outcome: "approved" | "partial";
       revision: number;
-      requestedBy: string;
+      /** The method merged into: a job's, or the item's version. */
+      makeMethodId: string;
     }
 > {
   const { requestId, companyId } = input;
@@ -14387,6 +14475,15 @@ export async function approveMethodChangeRequest(
   let target: MethodRoot;
   if (request.jobMakeMethodId) {
     target = { type: "job", id: request.jobMakeMethodId };
+  } else if (input.newVersion) {
+    if (!request.makeMethodId) {
+      throw new CarbonError(
+        "rule",
+        "The version this request names was deleted. Merge it into a Draft version."
+      );
+    }
+    // Checked against the version the author edited; the copy is made below.
+    target = { type: "make", id: request.makeMethodId };
   } else {
     if (!input.targetMakeMethodId) {
       throw new CarbonError(
@@ -14448,12 +14545,26 @@ export async function approveMethodChangeRequest(
       .where("companyId", "=", companyId)
       .where("status", "in", approvalRequestStatus.from("Cancelled"))
       .execute();
-    return { outcome: "conflict", conflicts, requestedBy: request.createdBy };
+    return { outcome: "conflict", conflicts };
+  }
+
+  let mergeDoc = doc;
+  if (input.newVersion) {
+    target = await copyMethodVersionForMerge(tx, input.newVersion.client, {
+      copyFromId: target.id,
+      itemId: request.itemId,
+      approverId: input.approverId,
+      companyId
+    });
+    const copy = await readMethodDocument(tx, target, companyId);
+    if (!copy)
+      throw new CarbonError("internal", "The new version is not found");
+    mergeDoc = copy;
   }
 
   const result = await commitMethodChange(tx, {
     root: target,
-    baseRevision: doc.root.revision,
+    baseRevision: mergeDoc.root.revision,
     changes: approved,
     message: request.message,
     source: "Approval",
@@ -14504,18 +14615,62 @@ export async function approveMethodChangeRequest(
     .where("companyId", "=", companyId)
     .where("status", "in", methodChangeRequestStatus.from(to))
     .execute();
-  await decideMethodChangeApproval(tx, {
-    requestId,
-    approvalRequestId,
-    approverId: input.approverId,
-    companyId,
-    decision: "Approved"
-  });
+  if (input.approverChecked) {
+    const decided = await approveRequest(
+      tx,
+      approvalRequestId,
+      input.approverId
+    );
+    if (decided.error) {
+      throw new CarbonError("internal", decided.error.message, decided.error);
+    }
+  } else {
+    await decideMethodChangeApproval(tx, {
+      requestId,
+      approvalRequestId,
+      approverId: input.approverId,
+      companyId,
+      decision: "Approved"
+    });
+  }
   return {
     outcome: remaining.length > 0 ? "partial" : "approved",
     revision: result.revision,
-    requestedBy: request.createdBy
+    makeMethodId: target.id
   };
+}
+
+/** A new Draft copy of an item's version, numbered under the lock on the item's versions. */
+async function copyMethodVersionForMerge(
+  tx: Kysely<KyselyDatabase>,
+  client: SupabaseClient<Database>,
+  input: {
+    copyFromId: string;
+    itemId: string;
+    approverId: string;
+    companyId: string;
+  }
+): Promise<MethodRoot> {
+  const versions = await sharedPostings.lockItemMakeMethods(tx, {
+    itemIds: [input.itemId],
+    companyId: input.companyId
+  });
+  const version = Math.max(0, ...versions.map((v) => v.version ?? 0)) + 1;
+  const made = await createMakeMethodVersion(client, tx, {
+    copyFromId: input.copyFromId,
+    version,
+    companyId: input.companyId,
+    createdBy: input.approverId
+  });
+  // The operation checked Create on the item first; this is a failed write.
+  if (made.error) {
+    throw new CarbonError(
+      "internal",
+      "The new version could not be made",
+      made.error
+    );
+  }
+  return { type: "make", id: made.data.id };
 }
 
 /** Reject a request; nothing merges. */
@@ -14604,11 +14759,7 @@ export async function resubmitMethodChangeRequest(
     userId: string;
     companyId: string;
   }
-): Promise<{
-  itemId: string;
-  root: MethodRequestRoot;
-  approvalRequestId: string;
-}> {
+): Promise<{ itemId: string; root: MethodRequestRoot }> {
   const { requestId, companyId, userId } = input;
   const request = await lockMethodChangeRequest(
     tx,
@@ -14635,16 +14786,8 @@ export async function resubmitMethodChangeRequest(
     .where("companyId", "=", companyId)
     .where("status", "in", methodChangeRequestStatus.from("Open"))
     .execute();
-  const approval = await openMethodChangeApproval(tx, {
-    requestId,
-    userId,
-    companyId
-  });
-  return {
-    itemId: request.itemId,
-    root: methodRequestRootOf(request),
-    approvalRequestId: approval.id
-  };
+  await openMethodChangeApproval(tx, { requestId, userId, companyId });
+  return { itemId: request.itemId, root: methodRequestRootOf(request) };
 }
 
 /**

@@ -46,7 +46,7 @@ import {
   type MethodConflictValues,
   type MethodRowEntity
 } from "../../items.utils";
-import { mergeTarget, postMethodJson } from "./change-requests";
+import { mergeTargetBody, postMethodJson } from "./change-requests";
 import {
   fieldSpec,
   type ReviewContext,
@@ -240,7 +240,11 @@ export type MethodApproval = {
 
 type SubmitResult = {
   approval:
-    | { outcome: "approved" | "partial"; revision: number }
+    | {
+        outcome: "approved" | "partial";
+        revision: number;
+        makeMethodId: string;
+      }
     | { outcome: "conflict"; conflicts: unknown[] }
     | null;
 } | null;
@@ -248,8 +252,10 @@ type SubmitResult = {
 /**
  * Sends the changes to an approver: a new request, the author's resubmit of
  * a returned one, or an approver's own change that merges at once into
- * `target` (a Draft version, or a new one made first). The editor's changes
- * then leave the draft: they live on the request.
+ * `target` (a Draft version, or a new one the server makes in the same
+ * transaction). One idempotency key per open of the sheet, so a submit whose
+ * answer was lost opens no second request. The editor's changes then leave
+ * the draft: they live on the request.
  */
 function useMethodRequest({
   approval,
@@ -261,6 +267,7 @@ function useMethodRequest({
   const { t } = useLingui();
   const store = useMethodEditorStore();
   const { revalidate } = useRevalidator();
+  const [idempotencyKey] = useState(nanoid);
   return useMutation({
     mutationFn: async ({
       message,
@@ -287,10 +294,6 @@ function useMethodRequest({
           fallback
         );
       } else {
-        const targetMakeMethodId =
-          approval.canApprove && root.type === "make"
-            ? await mergeTarget(target, root.id, approval.versions, fallback)
-            : undefined;
         const result = await postMethodJson<SubmitResult>(
           path.to.api.methodChangeRequests(root.type, root.id),
           {
@@ -298,7 +301,12 @@ function useMethodRequest({
             changes,
             baseValues,
             message,
-            approve: approval.canApprove ? { targetMakeMethodId } : undefined
+            idempotencyKey,
+            approve: approval.canApprove
+              ? root.type === "make"
+                ? mergeTargetBody(target)
+                : {}
+              : undefined
           },
           fallback
         );
@@ -381,7 +389,15 @@ function ReviewBody({
     approval: approval ?? NO_APPROVAL,
     onSaved: onClose
   });
-  const viaRequest = approval?.required === true;
+  // A returned request stays a request, even when no rule covers it now:
+  // the server then refuses the resubmit and says to withdraw it.
+  const viaRequest =
+    approval?.required === true || approval?.resubmit !== undefined;
+  const after: ReviewAfter = !viaRequest
+    ? "save"
+    : approval?.canApprove && !approval.resubmit
+      ? "approve"
+      : "submit";
   const picksTarget =
     viaRequest &&
     approval.canApprove &&
@@ -493,7 +509,7 @@ function ReviewBody({
                 onContinue={() => rebase.mutate()}
               />
             )}
-            <ReviewGroups groups={groups} rootType={root.type} />
+            <ReviewGroups groups={groups} rootType={root.type} after={after} />
           </>
         )}
       </DrawerBody>
@@ -551,12 +567,10 @@ function ReviewBody({
               />
             )}
             <Submit isDisabled={blocked || count === 0}>
-              {viaRequest && approval && !approval.canApprove ? (
-                approval.resubmit ? (
-                  <Trans>Resubmit {approval.resubmit.readableId}</Trans>
-                ) : (
-                  <Trans>Submit for approval</Trans>
-                )
+              {approval?.resubmit ? (
+                <Trans>Resubmit {approval.resubmit.readableId}</Trans>
+              ) : after === "submit" ? (
+                <Trans>Submit for approval</Trans>
               ) : (
                 <Trans>
                   Save <Plural value={count} one="# change" other="# changes" />
@@ -576,14 +590,19 @@ export type RowSelection = {
   onToggle: (key: string) => void;
 };
 
+/** What lands the changes, as the last column names it. */
+export type ReviewAfter = "save" | "approve" | "submit";
+
 /** The dry run's rows by operation; with `selection`, each row the user can pick has a tick box. */
 export function ReviewGroups({
   groups,
   rootType,
+  after,
   selection
 }: {
   groups: readonly ReviewGroup[];
   rootType: MethodRoot["type"];
+  after: ReviewAfter;
   selection?: RowSelection;
 }) {
   return groups.map((group) => (
@@ -591,6 +610,7 @@ export function ReviewGroups({
       key={group.operation ?? "method"}
       group={group}
       rootType={rootType}
+      after={after}
       selection={selection}
     />
   ));
@@ -599,10 +619,12 @@ export function ReviewGroups({
 function GroupTable({
   group,
   rootType,
+  after,
   selection
 }: {
   group: ReviewGroup;
   rootType: MethodRoot["type"];
+  after: ReviewAfter;
   selection?: RowSelection;
 }) {
   const { order, name } = group;
@@ -632,7 +654,13 @@ function GroupTable({
             <Trans>Saved now</Trans>
           </span>
           <span>
-            <Trans>After you save</Trans>
+            {after === "approve" ? (
+              <Trans>After you approve</Trans>
+            ) : after === "submit" ? (
+              <Trans>If it is approved</Trans>
+            ) : (
+              <Trans>After you save</Trans>
+            )}
           </span>
         </div>
         {group.rows.map((row) => (

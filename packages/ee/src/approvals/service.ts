@@ -548,6 +548,10 @@ export async function canApproveRequestInWindow(
   approvalRequest: ApprovalRequestForApproveCheck,
   userId: string
 ): Promise<boolean> {
+  // A method change rule is matched by item, not amount.
+  if (approvalRequest.documentType === "methodChangeRequest") {
+    return canApproveMethodChangeRequest(client, approvalRequest, userId);
+  }
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
       client,
@@ -1194,7 +1198,8 @@ export async function getPendingApprovalsForApprover(
       documentType: approval.documentType,
       companyId: approval.companyId,
       requestedBy: approval.requestedBy,
-      approverId: approval.approverId
+      approverId: approval.approverId,
+      documentId: approval.documentId ?? undefined
     };
     const canApprove = approvalRulesEnabled
       ? await canApproveRequestInWindow(client, approvalCheck, userId)
@@ -1525,6 +1530,9 @@ export async function upsertApprovalRule(
       });
       return { data: null, error: { message: "Approver not found" } };
     }
+    if (!(await ruleItemInCompany(client, existing.data.companyId, rule))) {
+      return { data: null, error: { message: "Item not found" } };
+    }
 
     const updated = await client
       .from("approvalRule")
@@ -1544,6 +1552,9 @@ export async function upsertApprovalRule(
     });
     return { data: null, error: { message: "Approver not found" } };
   }
+  if (!(await ruleItemInCompany(client, rule.companyId, rule))) {
+    return { data: null, error: { message: "Item not found" } };
+  }
 
   const inserted = await client
     .from("approvalRule")
@@ -1551,6 +1562,34 @@ export async function upsertApprovalRule(
     .select("id")
     .single();
   return withMethodChangeRuleConflict(inserted);
+}
+
+/**
+ * A method change rule's item is the company's: the rule's item would
+ * otherwise scope approvals to a row no one in the company can see.
+ */
+async function ruleItemInCompany(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  rule: UpsertApprovalRuleInput
+): Promise<boolean> {
+  const { itemId } = withRuleItemScope(rule);
+  if (!itemId) return true;
+  const item = await client
+    .from("item")
+    .select("id")
+    .eq("id", itemId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (item.error) {
+    logger.error("Failed to read the approval rule's item", {
+      companyId,
+      itemId,
+      error: item.error
+    });
+    return false;
+  }
+  return item.data !== null;
 }
 
 // Only a method change rule is scoped to an item. Any other type clears it,

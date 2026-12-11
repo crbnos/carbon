@@ -23,8 +23,8 @@ import {
 } from "@carbon/react";
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useMutation } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type ReactNode, useMemo, useState } from "react";
 import { LuMonitorPlay } from "react-icons/lu";
 import { Link } from "react-router";
 import type { StoreApi } from "zustand";
@@ -38,6 +38,7 @@ import {
   methodChangeDecisionValidator
 } from "../../items.models";
 import {
+  type MethodCommitPreview,
   type MethodDocumentJson,
   methodDocumentFromJson,
   type RequestConflict
@@ -55,7 +56,6 @@ import {
   type MethodApproval,
   ReviewGroups,
   type RowSelection,
-  useCommitPreview,
   useValueText
 } from "./ReviewSheet";
 import { ShopFloorPreview } from "./ShopFloorPreview";
@@ -161,15 +161,12 @@ function RequestLoader({
     );
   }
   const data = request.data;
-  if (!root || !head) {
+  if (!root) return <RequestWithoutVersion request={data} onClose={onClose} />;
+  if (!head) {
     return (
       <DrawerBody>
         <p className="text-sm text-muted-foreground">
-          {root ? (
-            <Trans>The method could not be read</Trans>
-          ) : (
-            <Trans>The version this request names was deleted.</Trans>
-          )}
+          <Trans>The method could not be read</Trans>
         </p>
       </DrawerBody>
     );
@@ -215,15 +212,18 @@ function RequestBody({
   editor: StoreApi<MethodEditorState>;
   onClose: () => void;
 }) {
-  const { t } = useLingui();
   const root = useMethodEditor((s) => s.root);
   const labels = useMethodEditor((s) => s.labels);
   const model = useMethodEditor((s) => s.model);
-  const { revalidate } = useRevalidator();
 
   // A decided request's changes are history: a dry run on today's method says nothing.
   const pending = methodChangeRequestStatus.is("authorOwns", request.status);
-  const preview = useCommitPreview(pending, true);
+  const [target, setTarget] = useState(() =>
+    approval.versions.some((v) => v.id === root.id && v.status === "Draft")
+      ? root.id
+      : NEW_VERSION
+  );
+  const preview = useRequestPreview(request, target, pending);
   const data = preview.data;
   const ctx = reviewContext(model, labels, data?.diff);
   const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
@@ -247,82 +247,27 @@ function RequestBody({
           })
       }
     : undefined;
-  const [target, setTarget] = useState(() =>
-    approval.versions.some((v) => v.id === root.id && v.status === "Draft")
-      ? root.id
-      : NEW_VERSION
-  );
   const [rejecting, setRejecting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const approve = useApproveRequests(editor, approval, onClose);
-  const reject = useMutation({
-    mutationFn: (notes: string | undefined) =>
-      postMethodJson(
-        path.to.api.methodChangeRequestAction(request.id, "reject"),
-        { notes },
-        t`The request was not rejected`
-      ),
-    onSuccess: () => {
-      toast.success(t`Request rejected`);
-      void revalidate();
-      onClose();
-    }
-  });
-  const isAuthor = useUser().id === request.createdBy;
-  const canWithdraw =
-    isAuthor &&
-    methodChangeRequestStatus.next(request.status).includes("Withdrawn");
-  const canResubmit =
-    isAuthor && methodChangeRequestStatus.next(request.status).includes("Open");
-  const withdraw = useMutation({
-    mutationFn: () =>
-      postMethodJson(
-        path.to.api.methodChangeRequestAction(request.id, "withdraw"),
-        {},
-        t`The request was not withdrawn`
-      ),
-    onSuccess: () => {
-      toast.success(t`Request withdrawn`);
-      void revalidate();
-      onClose();
-    }
-  });
+  const approve = useApproveRequests(editor, onClose);
+  const { reject, withdraw, canWithdraw, canResubmit } = useRequestActions(
+    request,
+    onClose
+  );
   const tickedCount = ticked.size;
   const busy = approve.isPending || reject.isPending || withdraw.isPending;
 
   return (
     <>
-      <DrawerHeader>
-        <DrawerTitle className="flex items-center gap-2">
-          <span className="whitespace-nowrap">{request.readableId}</span>
-          <ChangeRequestStatus status={request.status} />
-        </DrawerTitle>
-        <DrawerDescription className="flex flex-wrap items-center gap-2">
-          <EmployeeAvatar employeeId={request.createdBy} size="xs" />
-          <span>{formatRelativeTime(request.submittedAt)}</span>
-          <span className="min-w-0 basis-full text-foreground">
-            {request.message}
-          </span>
-        </DrawerDescription>
-      </DrawerHeader>
+      <RequestHeader request={request} />
       <DrawerBody className="gap-6">
-        {request.decisionNotes && (
-          <Alert
-            variant={request.status === "Rejected" ? "destructive" : "default"}
-          >
-            <AlertTitle>
-              {request.decidedByName ? (
-                <Trans>Notes from {request.decidedByName}</Trans>
-              ) : (
-                <Trans>Notes</Trans>
-              )}
-            </AlertTitle>
-            <AlertDescription>{request.decisionNotes}</AlertDescription>
-          </Alert>
-        )}
+        <DecisionNotes request={request} />
         {request.conflicts && request.conflicts.length > 0 && (
-          <RequestConflicts conflicts={request.conflicts} />
+          <RequestConflicts
+            conflicts={request.conflicts}
+            title={<Trans>The version changed under this request</Trans>}
+          />
         )}
         {!pending ? (
           <p className="text-sm text-muted-foreground">
@@ -346,6 +291,17 @@ function RequestBody({
           </Alert>
         ) : (
           <>
+            {data && data.requestConflicts.length > 0 && (
+              <RequestConflicts
+                conflicts={data.requestConflicts}
+                title={
+                  <Trans>
+                    This version changed under the request: approving returns it
+                    to its author
+                  </Trans>
+                }
+              />
+            )}
             <div>
               <Button
                 variant="secondary"
@@ -358,6 +314,7 @@ function RequestBody({
             <ReviewGroups
               groups={groups}
               rootType={root.type}
+              after={canDecide ? "approve" : "submit"}
               selection={selection}
             />
           </>
@@ -371,85 +328,33 @@ function RequestBody({
         />
       </DrawerBody>
       {(canWithdraw || canResubmit) && !canDecide && (
-        <DrawerFooter className="sm:flex-col sm:space-x-0">
-          {withdraw.error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {withdraw.error.message}
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            {canWithdraw && (
-              <Button
-                variant="secondary"
-                isDisabled={busy}
-                isLoading={withdraw.isPending}
-                onClick={() => withdraw.mutate()}
-              >
-                <Trans>Withdraw</Trans>
-              </Button>
-            )}
-            {canResubmit && (
-              <Button asChild>
-                <Link
-                  to={`${path.to.method(root.type, root.id)}?${new URLSearchParams({ edit: request.id })}`}
-                >
-                  <Trans>Edit and resubmit</Trans>
-                </Link>
-              </Button>
-            )}
-          </div>
-        </DrawerFooter>
+        <AuthorFooter
+          withdraw={withdraw}
+          canWithdraw={canWithdraw}
+          resubmitTo={
+            canResubmit
+              ? `${path.to.method(root.type, root.id)}?${new URLSearchParams({ edit: request.id })}`
+              : null
+          }
+        />
       )}
       {canDecide && (
         <DrawerFooter className="sm:flex-col sm:space-x-0">
           {rejecting ? (
-            <ValidatedForm
-              validator={methodChangeDecisionValidator}
-              className="flex w-full flex-col gap-3"
-              onSubmit={async (values, event) => {
-                event.preventDefault();
-                try {
-                  await reject.mutateAsync(values.notes || undefined);
-                } catch {
-                  // Shown below from `reject.error`.
-                }
-              }}
-            >
-              <Hidden name="requestId" value={request.id} />
-              <TextArea
-                name="notes"
-                label={t`Why you reject it`}
-                placeholder={t`The author reads this`}
-              />
-              {reject.error && (
-                <p
-                  role="alert"
-                  className="text-sm text-red-600 dark:text-red-400"
-                >
-                  {reject.error.message}
-                </p>
-              )}
-              <div className="flex justify-end gap-2">
-                <Button
-                  variant="secondary"
-                  type="button"
-                  onClick={() => setRejecting(false)}
-                >
-                  <Trans>Back</Trans>
-                </Button>
-                <Submit variant="destructive" isDisabled={busy}>
-                  <Trans>Reject {request.readableId}</Trans>
-                </Submit>
-              </div>
-            </ValidatedForm>
+            <RejectForm
+              request={request}
+              reject={reject}
+              isDisabled={busy}
+              onBack={() => setRejecting(false)}
+            />
           ) : (
             <div className="flex w-full flex-col gap-2">
-              {approve.error && (
+              {(approve.error ?? withdraw.error) && (
                 <p
                   role="alert"
                   className="text-sm text-red-600 dark:text-red-400"
                 >
-                  {approve.error.message}
+                  {(approve.error ?? withdraw.error)?.message}
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -461,6 +366,16 @@ function RequestBody({
                 >
                   <Trans>Reject</Trans>
                 </Button>
+                {canWithdraw && (
+                  <Button
+                    variant="secondary"
+                    isDisabled={busy}
+                    isLoading={withdraw.isPending}
+                    onClick={() => withdraw.mutate()}
+                  >
+                    <Trans>Withdraw</Trans>
+                  </Button>
+                )}
                 {root.type === "make" && (
                   <TargetVersionPicker
                     versions={approval.versions}
@@ -504,9 +419,11 @@ function RequestBody({
  * changed under it, read only. The author settles them in the editor.
  */
 function RequestConflicts({
-  conflicts
+  conflicts,
+  title
 }: {
   conflicts: readonly RequestConflict[];
+  title: ReactNode;
 }) {
   const { t, i18n } = useLingui();
   const model = useMethodEditor((s) => s.model);
@@ -515,9 +432,7 @@ function RequestConflicts({
   const ctx: ReviewContext = reviewContext(model, labels);
   return (
     <Alert variant="warning">
-      <AlertTitle>
-        <Trans>The version changed under this request</Trans>
-      </AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription className="flex w-full flex-col gap-2">
         {conflicts.map((conflict) => {
           const entity =
@@ -557,5 +472,279 @@ function RequestConflicts({
         })}
       </AlertDescription>
     </Alert>
+  );
+}
+
+type RequestPreview = MethodCommitPreview & {
+  requestConflicts: RequestConflict[];
+};
+
+/**
+ * The server's dry run of approving the request into `target`: the request's
+ * own version for a new one (the copy is the same), else the Draft picked.
+ */
+function useRequestPreview(
+  request: ChangeRequestDetail,
+  target: string,
+  enabled: boolean
+) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const targetMakeMethodId =
+    request.jobMakeMethodId || target === NEW_VERSION ? undefined : target;
+  return useQuery({
+    queryKey: [
+      "methodChangeRequestPreview",
+      request.id,
+      request.submittedAt,
+      targetMakeMethodId ?? null
+    ],
+    enabled,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const preview = await postMethodJson<RequestPreview>(
+        path.to.api.methodChangeRequestAction(request.id, "preview"),
+        { targetMakeMethodId },
+        t`The changes could not be checked`
+      );
+      store.getState().setPreview(preview);
+      return preview;
+    }
+  });
+}
+
+/** Reject, withdraw and resubmit, as the request's status and its reader allow. */
+function useRequestActions(request: ChangeRequestDetail, onClose: () => void) {
+  const { t } = useLingui();
+  const { revalidate } = useRevalidator();
+  const isAuthor = useUser().id === request.createdBy;
+  const next = methodChangeRequestStatus.next(request.status);
+  const reject = useMutation({
+    mutationFn: (notes: string | undefined) =>
+      postMethodJson(
+        path.to.api.methodChangeRequestAction(request.id, "reject"),
+        { notes },
+        t`The request was not rejected`
+      ),
+    onSuccess: () => {
+      toast.success(t`Request rejected`);
+      void revalidate();
+      onClose();
+    }
+  });
+  const withdraw = useMutation({
+    mutationFn: () =>
+      postMethodJson(
+        path.to.api.methodChangeRequestAction(request.id, "withdraw"),
+        {},
+        t`The request was not withdrawn`
+      ),
+    onSuccess: () => {
+      toast.success(t`Request withdrawn`);
+      void revalidate();
+      onClose();
+    }
+  });
+  return {
+    reject,
+    withdraw,
+    canWithdraw: isAuthor && next.includes("Withdrawn"),
+    canResubmit: isAuthor && next.includes("Open")
+  };
+}
+
+type RequestActions = ReturnType<typeof useRequestActions>;
+
+function RequestHeader({ request }: { request: ChangeRequestDetail }) {
+  return (
+    <DrawerHeader>
+      <DrawerTitle className="flex items-center gap-2">
+        <span className="whitespace-nowrap">{request.readableId}</span>
+        <ChangeRequestStatus status={request.status} />
+      </DrawerTitle>
+      <DrawerDescription className="flex flex-wrap items-center gap-2">
+        <EmployeeAvatar employeeId={request.createdBy} size="xs" />
+        <span>{formatRelativeTime(request.submittedAt)}</span>
+        <span className="min-w-0 basis-full text-foreground">
+          {request.message}
+        </span>
+      </DrawerDescription>
+    </DrawerHeader>
+  );
+}
+
+function DecisionNotes({ request }: { request: ChangeRequestDetail }) {
+  if (!request.decisionNotes) return null;
+  return (
+    <Alert variant={request.status === "Rejected" ? "destructive" : "default"}>
+      <AlertTitle>
+        {request.decidedByName ? (
+          <Trans>Notes from {request.decidedByName}</Trans>
+        ) : (
+          <Trans>Notes</Trans>
+        )}
+      </AlertTitle>
+      <AlertDescription>{request.decisionNotes}</AlertDescription>
+    </Alert>
+  );
+}
+
+function RejectForm({
+  request,
+  reject,
+  isDisabled,
+  onBack,
+  children
+}: {
+  request: ChangeRequestDetail;
+  reject: RequestActions["reject"];
+  isDisabled: boolean;
+  onBack?: () => void;
+  /** More buttons, before Reject. */
+  children?: ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <ValidatedForm
+      validator={methodChangeDecisionValidator}
+      className="flex w-full flex-col gap-3"
+      onSubmit={async (values, event) => {
+        event.preventDefault();
+        try {
+          await reject.mutateAsync(values.notes || undefined);
+        } catch {
+          // Shown below from `reject.error`.
+        }
+      }}
+    >
+      <Hidden name="requestId" value={request.id} />
+      <TextArea
+        name="notes"
+        label={t`Why you reject it`}
+        placeholder={t`The author reads this`}
+      />
+      {reject.error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {reject.error.message}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        {onBack && (
+          <Button variant="secondary" type="button" onClick={onBack}>
+            <Trans>Back</Trans>
+          </Button>
+        )}
+        {children}
+        <Submit variant="destructive" isDisabled={isDisabled}>
+          <Trans>Reject {request.readableId}</Trans>
+        </Submit>
+      </div>
+    </ValidatedForm>
+  );
+}
+
+function AuthorFooter({
+  withdraw,
+  canWithdraw,
+  resubmitTo
+}: {
+  withdraw: RequestActions["withdraw"];
+  canWithdraw: boolean;
+  resubmitTo: string | null;
+}) {
+  return (
+    <DrawerFooter className="sm:flex-col sm:space-x-0">
+      {withdraw.error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {withdraw.error.message}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {canWithdraw && (
+          <Button
+            variant="secondary"
+            isDisabled={withdraw.isPending}
+            isLoading={withdraw.isPending}
+            onClick={() => withdraw.mutate()}
+          >
+            <Trans>Withdraw</Trans>
+          </Button>
+        )}
+        {resubmitTo && (
+          <Button asChild>
+            <Link to={resubmitTo}>
+              <Trans>Edit and resubmit</Trans>
+            </Link>
+          </Button>
+        )}
+      </div>
+    </DrawerFooter>
+  );
+}
+
+/**
+ * A request whose version was deleted: nothing to merge into, so no preview
+ * and no Approve. An approver still rejects it, and its author withdraws it.
+ */
+function RequestWithoutVersion({
+  request,
+  onClose
+}: {
+  request: ChangeRequestDetail;
+  onClose: () => void;
+}) {
+  const { reject, withdraw, canWithdraw } = useRequestActions(request, onClose);
+  const canReject =
+    request.canApprove &&
+    methodChangeRequestStatus.next(request.status).includes("Rejected");
+  return (
+    <>
+      <RequestHeader request={request} />
+      <DrawerBody className="gap-6">
+        <DecisionNotes request={request} />
+        <Alert variant="warning">
+          <AlertTitle>
+            <Trans>The version this request names was deleted</Trans>
+          </AlertTitle>
+          <AlertDescription>
+            <Plural
+              value={request.changes.changes.length}
+              one="Its # change cannot be shown or merged."
+              other="Its # changes cannot be shown or merged."
+            />
+          </AlertDescription>
+        </Alert>
+      </DrawerBody>
+      {canReject ? (
+        <DrawerFooter className="sm:flex-col sm:space-x-0">
+          <RejectForm
+            request={request}
+            reject={reject}
+            isDisabled={reject.isPending || withdraw.isPending}
+          >
+            {canWithdraw && (
+              <Button
+                variant="secondary"
+                type="button"
+                isDisabled={reject.isPending || withdraw.isPending}
+                isLoading={withdraw.isPending}
+                onClick={() => withdraw.mutate()}
+              >
+                <Trans>Withdraw</Trans>
+              </Button>
+            )}
+          </RejectForm>
+        </DrawerFooter>
+      ) : canWithdraw ? (
+        <AuthorFooter
+          withdraw={withdraw}
+          canWithdraw={canWithdraw}
+          resubmitTo={null}
+        />
+      ) : null}
+    </>
   );
 }

@@ -132,7 +132,7 @@ function RequestQueue({
       : NEW_VERSION
   );
   const editor = useMethodEditorStore();
-  const approve = useApproveRequests(editor, approval, () => {
+  const approve = useApproveRequests(editor, () => {
     setTicked(new Set());
     void query.refetch();
   });

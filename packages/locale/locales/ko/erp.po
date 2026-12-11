@@ -294,6 +294,10 @@ msgstr "{0, plural, one {구매요청 #건 무시} other {구매요청 #건 무�
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {# 자산} other {# 자산}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {이 요청의 #개 변경 사항은 표시하거나 병합할 수 없습니다.} other {이 요청의 #개 변경 사항은 표시하거나 병합할 수 없습니다.}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# 일 동안 결근 표시됨} other {# 일 동안 결근 표시됨}}"
@@ -3990,6 +3994,9 @@ msgstr "품질 부서에서 보류를 해제하면 작업을 다시 열어 해�
 
 msgid "After the correction"
 msgstr "수정 후"
+
+msgid "After you approve"
+msgstr "승인한 후"
 
 msgid "After you save"
 msgstr "저장 후"
@@ -16225,6 +16232,9 @@ msgstr "감가상각이 이미 실행된 경우, 다음 실행 시 정액법 자
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "다음 통화까지 기다릴 수 없는 경우, 양측 담당자가 결정합니다."
+
+msgid "If it is approved"
+msgstr "승인되면"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "차단 중이거나 날짜가 위험하면 책임자가 지정되고 추적됩니다."
@@ -34302,8 +34312,8 @@ msgstr "이 문서의 버전 표시입니다. 새 버전은 이전 버전을 삭
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "이 절차서의 버전 스탬프입니다. 새 버전은 이전 버전을 삭제하지 않고 대체하는 사본을 생성합니다."
 
-msgid "The version this request names was deleted."
-msgstr "이 요청이 지정한 버전이 삭제되었습니다."
+msgid "The version this request names was deleted"
+msgstr "이 요청에서 지정한 버전이 삭제되었습니다"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "단계가 재생되는 보기; 저장된 보기가 없으면 단계가 자신의 구성 요소를 프레임합니다."
@@ -34909,6 +34919,9 @@ msgstr "이 버전은 변경 통지 <0>{0}</0>에 속합니다. 거기서 편집
 
 msgid "This version cannot be opened"
 msgstr "이 버전을 열 수 없습니다."
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "요청 진행 중 이 버전이 변경되었습니다: 승인하면 요청이 작성자에게 반환됩니다"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "이 버전은 초안입니다. 게시하면 활성 상태가 되고 현재 활성 버전은 보관됩니다."

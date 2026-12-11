@@ -294,6 +294,10 @@ msgstr "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
 msgid "{0, plural, one {for # asset} other {for # assets}}"
 msgstr "{0, plural, one {for # asset} other {for # assets}}"
 
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+msgstr "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
@@ -3990,6 +3994,9 @@ msgstr "After Quality releases a unit, reopen the job to receive it."
 
 msgid "After the correction"
 msgstr "After the correction"
+
+msgid "After you approve"
+msgstr "After you approve"
 
 msgid "After you save"
 msgstr "After you save"
@@ -16225,6 +16232,9 @@ msgstr "If depreciation has already run, the next run catches up the months a St
 
 msgid "If it can't wait for the next call, the leads on both sides decide."
 msgstr "If it can't wait for the next call, the leads on both sides decide."
+
+msgid "If it is approved"
+msgstr "If it is approved"
 
 msgid "If it's blocking or a date is at risk, it gets an owner and is tracked."
 msgstr "If it's blocking or a date is at risk, it gets an owner and is tracked."
@@ -34302,8 +34312,8 @@ msgstr "The version stamp for this document; new versions create a copy that sup
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 
-msgid "The version this request names was deleted."
-msgstr "The version this request names was deleted."
+msgid "The version this request names was deleted"
+msgstr "The version this request names was deleted"
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "The view a step plays from; without a saved view the step frames its own components."
@@ -34909,6 +34919,9 @@ msgstr "This version belongs to change notice <0>{0}</0>. Edit it there."
 
 msgid "This version cannot be opened"
 msgstr "This version cannot be opened"
+
+msgid "This version changed under the request: approving returns it to its author"
+msgstr "This version changed under the request: approving returns it to its author"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "This version is a Draft. Publishing makes it Active and archives the Active version."

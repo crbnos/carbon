@@ -379,7 +379,8 @@ test("a request approved into a Draft version writes one revision with the reque
   const result = await f.approve([requestId]);
 
   expect(result.data).toEqual({
-    approved: [{ requestId, revision: f.head + 1 }]
+    approved: [{ requestId, revision: f.head + 1 }],
+    targetMakeMethodId: f.draft
   });
   expect(await f.revisions("makeMethodId", f.draft)).toEqual([
     {
@@ -449,7 +450,8 @@ test("an approver's own save is approved at once and leaves no open request", as
 
   expect(result.data?.approval).toEqual({
     outcome: "approved",
-    revision: f.head + 1
+    revision: f.head + 1,
+    makeMethodId: f.draft
   });
   expect(await f.revisions("makeMethodId", f.draft)).toEqual([
     {
@@ -480,7 +482,8 @@ test("approve all writes one revision per request, oldest first", async ({
     approved: [
       { requestId: first, revision: f.head + 1 },
       { requestId: second, revision: f.head + 2 }
-    ]
+    ],
+    targetMakeMethodId: f.draft
   });
   expect(
     (await f.revisions("makeMethodId", f.draft)).map((r) => [
@@ -520,6 +523,7 @@ test("approve all stops at a conflict and returns that request with base, theirs
   ];
   expect(result.data).toEqual({
     approved: [{ requestId: first, revision: f.head + 1 }],
+    targetMakeMethodId: f.draft,
     returned: { requestId: second, conflicts }
   });
   expect([
@@ -571,7 +575,8 @@ test("approving some rows returns the rest pointing at the rows it made, so they
   const result = await f.approve([requestId], { rows: ["step:tack"] });
 
   expect(result.data).toEqual({
-    approved: [{ requestId, revision: f.head + 1 }]
+    approved: [{ requestId, revision: f.head + 1 }],
+    targetMakeMethodId: f.draft
   });
   const steps = () =>
     company.db
@@ -780,7 +785,10 @@ test("a job method takes the rule of the job's item", async ({
     requestIds: [requestId]
   });
 
-  expect(approved.data).toEqual({ approved: [{ requestId, revision: 1 }] });
+  expect(approved.data).toEqual({
+    approved: [{ requestId, revision: 1 }],
+    targetMakeMethodId: null
+  });
   expect(await f.revisions("jobMakeMethodId", jobMakeMethodId)).toEqual([
     {
       revision: 1,
@@ -800,7 +808,8 @@ test("a retried approval commits once", async ({ as, company }) => {
   const retry = await f.approve([requestId]);
 
   expect(first.data).toEqual({
-    approved: [{ requestId, revision: f.head + 1 }]
+    approved: [{ requestId, revision: f.head + 1 }],
+    targetMakeMethodId: f.draft
   });
   expect(retry.error).toMatchObject({
     category: "rule",
@@ -938,18 +947,15 @@ test("a request approved into a new version lands in a Draft copy of the Active 
   const f = await base(company, as);
   const requestId = await f.submit(f.describe("Cut fast"));
 
-  const made = await items.createMethodVersion(f.employee(f.approver), {
-    copyFromId: f.active,
-    version: 3
-  });
-  expect(made.error).toBeNull();
-  const target = made.data!.id;
+  // The server makes the version in the approval's transaction, numbered
+  // past the item's highest.
   const result = await items.approveMethodChanges(f.employee(f.approver), {
     requestIds: [requestId],
-    targetMakeMethodId: target
+    newVersion: true
   });
 
   expect(result.error).toBeNull();
+  const target = result.data!.targetMakeMethodId!;
   expect(await versionsOf(company)).toEqual([
     [1, "Active"],
     [2, "Draft"],

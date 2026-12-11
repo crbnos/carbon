@@ -327,7 +327,7 @@ export const path = {
         generatePath(`${api}/methods/requests/${requestId}`),
       methodChangeRequestAction: (
         requestId: string,
-        action: "reject" | "withdraw" | "resubmit"
+        action: "reject" | "withdraw" | "resubmit" | "preview"
       ) => generatePath(`${api}/methods/requests/${requestId}/${action}`),
       methodChangeRequests: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/requests`),

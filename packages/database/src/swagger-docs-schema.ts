@@ -107360,6 +107360,276 @@ export default {
         tags: ["invoiceSettlement"]
       }
     },
+    "/methodChangeRequest": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.readableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.makeMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.jobMakeMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.baseRevision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.changes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.message"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.conflicts"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.submittedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decidedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decidedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decisionNotes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/methodChangeRequest"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["methodChangeRequest"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.methodChangeRequest"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["methodChangeRequest"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.readableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.makeMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.jobMakeMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.baseRevision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.changes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.message"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.conflicts"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.submittedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decidedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decidedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decisionNotes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["methodChangeRequest"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.readableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.makeMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.jobMakeMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.baseRevision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.changes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.message"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.conflicts"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.submittedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decidedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decidedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.decisionNotes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodChangeRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/body.methodChangeRequest"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["methodChangeRequest"]
+      }
+    },
     "/printerRoute": {
       get: {
         parameters: [
@@ -121803,6 +122073,12 @@ export default {
             $ref: "#/parameters/rowFilter.methodRevision.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.methodRevision.changeRequestId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodRevision.approvedBy"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -121916,6 +122192,12 @@ export default {
             $ref: "#/parameters/rowFilter.methodRevision.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.methodRevision.changeRequestId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodRevision.approvedBy"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -121981,6 +122263,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodRevision.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodRevision.changeRequestId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodRevision.approvedBy"
           },
           {
             $ref: "#/parameters/body.methodRevision"
@@ -197899,6 +198187,125 @@ export default {
       },
       type: "object"
     },
+    methodChangeRequest: {
+      required: [
+        "id",
+        "companyId",
+        "readableId",
+        "itemId",
+        "baseRevision",
+        "changes",
+        "message",
+        "status",
+        "submittedAt",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('mcr'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        readableId: {
+          default: "",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        makeMethodId: {
+          description:
+            "Note:\nThis is a Foreign Key to `makeMethod.id`.<fk table='makeMethod' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobMakeMethodId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobMakeMethod.id`.<fk table='jobMakeMethod' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        baseRevision: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        changes: {
+          format: "jsonb"
+        },
+        message: {
+          default: "",
+          format: "text",
+          type: "string"
+        },
+        status: {
+          default: "Open",
+          enum: ["Open", "Returned", "Approved", "Rejected", "Withdrawn"],
+          format: 'public."methodChangeRequestStatus"',
+          type: "string"
+        },
+        conflicts: {
+          format: "jsonb"
+        },
+        submittedAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        decidedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        decidedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        decisionNotes: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        idempotencyKey: {
+          format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     printerRoute: {
       required: [
         "id",
@@ -205131,6 +205538,16 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        changeRequestId: {
+          format: "text",
+          type: "string"
+        },
+        approvedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -207358,6 +207775,8 @@ export default {
           type: "string"
         },
         itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
           format: "text",
           type: "string"
         }
@@ -264334,6 +264753,135 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.methodChangeRequest": {
+      name: "methodChangeRequest",
+      description: "methodChangeRequest",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/methodChangeRequest"
+      }
+    },
+    "rowFilter.methodChangeRequest.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.readableId": {
+      name: "readableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.makeMethodId": {
+      name: "makeMethodId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.jobMakeMethodId": {
+      name: "jobMakeMethodId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.baseRevision": {
+      name: "baseRevision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.changes": {
+      name: "changes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.message": {
+      name: "message",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.conflicts": {
+      name: "conflicts",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.submittedAt": {
+      name: "submittedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.decidedBy": {
+      name: "decidedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.decidedAt": {
+      name: "decidedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.decisionNotes": {
+      name: "decisionNotes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodChangeRequest.idempotencyKey": {
+      name: "idempotencyKey",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.printerRoute": {
       name: "printerRoute",
       description: "printerRoute",
@@ -272350,6 +272898,18 @@ export default {
     },
     "rowFilter.methodRevision.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodRevision.changeRequestId": {
+      name: "changeRequestId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodRevision.approvedBy": {
+      name: "approvedBy",
       required: false,
       in: "query",
       type: "string"

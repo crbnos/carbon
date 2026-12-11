@@ -107,7 +107,8 @@ import {
   methodChangeDecisionValidator,
   methodChangeRequestRootValidator,
   methodChangeRequestSubmitValidator,
-  methodChangeResubmitValidator
+  methodChangeResubmitValidator,
+  type MethodRoot
 } from "./items.models";
 import * as service from "./items.service";
 import { newMaterialIdentity } from "./items.service";
@@ -8090,15 +8091,19 @@ export const diffMethodVersions = defineServiceFn({
  * @remarks
  * Opens a change request on an item's make method or a job's method that an
  * approval rule covers. The changes stay on the request until an approver
- * merges them. With `approve`, an approver's own change merges at once: into
- * `approve.targetMakeMethodId`, else the version it was made on. A method no
- * rule covers is refused: commit the change instead.
+ * merges them. With `approve`, an approver's own change merges at once, in
+ * the same transaction: into `approve.targetMakeMethodId`, a new Draft copy
+ * with `approve.newVersion`, else the version it was made on. A target the
+ * change cannot merge into refuses the whole submit. A method no rule covers
+ * is refused: commit the change instead. A retry with the same
+ * `idempotencyKey` returns the request the first call opened.
  *
  * @param root - The method: `{ type: "make" | "job", id }`
  * @param baseRevision - The revision the changes were made on
  * @param changes - Creates, updates, moves and deletes, by lineage id
- * @param baseValues - Each changed field's value when the author started, by `"{entity}:{lineageId}:{field}"`
+ * @param baseValues - Each updated field's value when the author started, by `"{entity}:{lineageId}:{field}"`; one for every updated field
  * @param message - What the change is for
+ * @param idempotencyKey - Your key for this submit; a retry with it opens nothing new
  *
  * @mcp
  */
@@ -8107,7 +8112,15 @@ export const submitMethodChange = defineServiceFn({
   permission: "employee",
   async run(
     ctx,
-    { root, baseRevision, changes, baseValues, message, approve }
+    {
+      root,
+      baseRevision,
+      changes,
+      baseValues,
+      message,
+      approve,
+      idempotencyKey
+    }
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -8128,71 +8141,95 @@ export const submitMethodChange = defineServiceFn({
         "This method needs no approval. Save the change instead."
       );
     }
+    const newVersion = root.type === "make" && approve?.newVersion === true;
+    if (approve) {
+      if (
+        !(await canApproveMethodChanges(
+          ctx.asSystem.supabase,
+          companyId,
+          covered.scope.itemId,
+          userId
+        ))
+      ) {
+        return ctx.error(
+          "forbidden",
+          "You do not approve changes to this item"
+        );
+      }
+      const createRefused =
+        newVersion &&
+        (await refusalOf(ctx, service.itemRule("Create", { id: "itemId" }), {
+          itemId: covered.scope.itemId
+        }));
+      if (createRefused) return createRefused;
+    }
 
-    const request = await service.inMethodRequestTransaction(ctx, (tx) =>
-      service.insertMethodChangeRequest(tx, {
-        root: { type: root.type, id: root.id },
+    const requestRoot = { type: root.type, id: root.id };
+    const result = await service.inMethodRequestTransaction(ctx, async (tx) => {
+      const request = await service.insertMethodChangeRequest(tx, {
+        root: requestRoot,
         scope: covered.scope,
         baseRevision,
         changes: { changes, baseValues },
         message,
+        idempotencyKey,
         userId,
         companyId
-      })
-    );
-    if (request instanceof CarbonError) return request;
-
-    const requestRoot = { type: root.type, id: root.id };
-    if (
-      approve &&
-      (await service.canApproveMethodChange(
-        ctx.asSystem.supabase,
-        companyId,
-        request.id,
-        userId
-      ))
-    ) {
-      const approved = await service.inMethodRequestTransaction(ctx, (tx) =>
-        service.approveMethodChangeRequest(tx, {
-          requestId: request.id,
-          targetMakeMethodId:
-            root.type === "make"
-              ? (approve.targetMakeMethodId ?? root.id)
-              : undefined,
-          approverId: userId,
-          companyId
-        })
-      );
-      if (!(approved instanceof CarbonError)) {
-        return {
-          id: request.id,
-          readableId: request.readableId,
-          approval:
-            approved.outcome === "conflict"
-              ? { outcome: approved.outcome, conflicts: approved.conflicts }
-              : { outcome: approved.outcome, revision: approved.revision }
-        };
-      }
-      logger.warning("An approver's own method change stayed open", {
-        companyId,
-        requestId: request.id,
-        error: approved
       });
+      if (!approve || request.replayed) return { request, approved: null };
+      const approved = await service.approveMethodChangeRequest(tx, {
+        requestId: request.id,
+        ...(root.type !== "make"
+          ? {}
+          : newVersion
+            ? { newVersion: { client: ctx.asCaller.supabase } }
+            : { targetMakeMethodId: approve.targetMakeMethodId ?? root.id }),
+        // Checked above; the request is not committed yet.
+        approverChecked: true,
+        approverId: userId,
+        companyId
+      });
+      return { request, approved };
+    });
+    if (result instanceof CarbonError) return result;
+    const { request, approved } = result;
+    const replayed = request.replayed;
+    if (approved) {
+      return {
+        id: request.id,
+        readableId: request.readableId,
+        replayed,
+        approval:
+          approved.outcome === "conflict"
+            ? { outcome: approved.outcome, conflicts: approved.conflicts }
+            : {
+                outcome: approved.outcome,
+                revision: approved.revision,
+                makeMethodId: approved.makeMethodId
+              }
+      };
     }
 
-    await service.notifyMethodChangeRequest({
-      event: NotificationEvent.ApprovalRequested,
-      companyId,
-      root: requestRoot,
-      requestId: request.id,
-      userIds: await service.methodChangeApproverIds(
-        ctx.asSystem.supabase,
+    if (!replayed) {
+      await service.notifyMethodChangeRequest({
+        event: NotificationEvent.ApprovalRequested,
         companyId,
-        covered.scope.itemId
-      ),
-      from: userId
-    });
-    return { id: request.id, readableId: request.readableId, approval: null };
+        root: requestRoot,
+        requestId: request.id,
+        userIds: await service.methodChangeApproverIds(
+          ctx.asSystem.supabase,
+          companyId,
+          covered.scope.itemId
+        ),
+        from: userId
+      });
+    }
+    return {
+      id: request.id,
+      readableId: request.readableId,
+      replayed,
+      approval: null
+    };
   }
 });
 
@@ -8202,20 +8239,23 @@ export const submitMethodChange = defineServiceFn({
  * @remarks
  * Merges requests of one item, oldest first, each in its own transaction. A
  * job's request merges into its job; an item's into `targetMakeMethodId`, a
- * Draft version of the item. `rows` approves only those rows of one request;
+ * Draft version of the item, or with `newVersion` into a new Draft copy of
+ * the first request's version, made in that request's transaction once it
+ * merges without conflict. `rows` approves only those rows of one request;
  * the rest go back to the author. A request that conflicts with the target
  * goes back to its author with the conflicts, and approving stops there.
  *
  * @param requestIds - The requests, of one item
  * @param rows - Row keys `"{entity}:{lineageId}"` (`"{entity}:{ref}"` for a new row) of one request
  * @param targetMakeMethodId - The Draft version an item's requests merge into
+ * @param newVersion - Merge an item's requests into a new Draft version instead
  *
  * @mcp
  */
 export const approveMethodChanges = defineServiceFn({
   input: methodChangeApproveValidator,
   permission: "employee",
-  async run(ctx, { requestIds, rows, targetMakeMethodId }) {
+  async run(ctx, { requestIds, rows, targetMakeMethodId, newVersion }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const requests = await ctx.asSystem.pg
@@ -8258,14 +8298,28 @@ export const approveMethodChanges = defineServiceFn({
     ) {
       return ctx.error("forbidden", "You do not approve changes to this item");
     }
+    if (newVersion) {
+      const createRefused = await refusalOf(
+        ctx,
+        service.itemRule("Create", { id: "itemId" }),
+        { itemId: first.itemId }
+      );
+      if (createRefused) return createRefused;
+    }
 
+    // The first item request makes the new version; the rest merge into it.
+    let target = targetMakeMethodId;
+    let makeVersion = newVersion === true;
     const approved: { requestId: string; revision: number }[] = [];
     for (const request of requests) {
+      const intoVersion = makeVersion && !request.jobMakeMethodId;
       const result = await service.inMethodRequestTransaction(ctx, (tx) =>
         service.approveMethodChangeRequest(tx, {
           requestId: request.id,
           rows,
-          targetMakeMethodId,
+          ...(intoVersion
+            ? { newVersion: { client: ctx.asCaller.supabase } }
+            : { targetMakeMethodId: target }),
           approverId: userId,
           companyId
         })
@@ -8274,26 +8328,41 @@ export const approveMethodChanges = defineServiceFn({
         if (approved.length === 0) return result;
         return {
           approved,
+          targetMakeMethodId: target ?? null,
           stopped: { requestId: request.id, message: result.message }
         };
       }
+      const root = service.methodRequestRootOf(request);
       if (result.outcome === "conflict") {
+        await service.notifyMethodChangeRequest({
+          event: NotificationEvent.ApprovalRejected,
+          companyId,
+          root,
+          requestId: request.id,
+          userIds: [request.createdBy],
+          from: userId
+        });
         return {
           approved,
+          targetMakeMethodId: target ?? null,
           returned: { requestId: request.id, conflicts: result.conflicts }
         };
       }
       approved.push({ requestId: request.id, revision: result.revision });
+      if (intoVersion) {
+        target = result.makeMethodId;
+        makeVersion = false;
+      }
       await service.notifyMethodChangeRequest({
         event: NotificationEvent.ApprovalApproved,
         companyId,
-        root: service.methodRequestRootOf(request),
+        root,
         requestId: request.id,
         userIds: [request.createdBy],
         from: userId
       });
     }
-    return { approved };
+    return { approved, targetMakeMethodId: target ?? null };
   }
 });
 
@@ -8376,6 +8445,33 @@ export const resubmitMethodChange = defineServiceFn({
     if (keyRefused) return keyRefused;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+    const current = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId,
+      requestId
+    });
+    if (!current) return ctx.error("notFound", "Change request not found");
+    const viewRefused = await service.methodRequestViewRefusal(ctx, current);
+    if (viewRefused) return viewRefused;
+    if (!current.jobMakeMethodId && !current.makeMethodId) {
+      return ctx.error(
+        "rule",
+        "The version this request names was deleted. Withdraw the request."
+      );
+    }
+    // The rule may be gone since the request was returned: a direct save
+    // is then the way, so a resubmit must not open a request no one decides.
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      service.methodRequestRootOf(current),
+      companyId
+    );
+    if (!covered) {
+      return ctx.error(
+        "rule",
+        "No approval rule covers this method now: withdraw the request and save directly."
+      );
+    }
     const result = await service.inMethodRequestTransaction(ctx, (tx) =>
       service.resubmitMethodChangeRequest(tx, {
         requestId,
@@ -8461,27 +8557,35 @@ export const getMethodChangeRequests = defineServiceFn({
  *
  * @remarks
  * The request with its changes, the values its author edited from, any
- * conflicts it was returned with, and whether you may approve it.
+ * conflicts it was returned with, and whether you may approve it. With
+ * `root`, a request of another method is not found.
+ *
+ * @param root - The method the request must be on: `{ type: "make" | "job", id }`
  *
  * @mcp read
  */
 export const getMethodChangeRequest = defineServiceFn({
-  input: z.object({ requestId: z.string().min(1) }),
+  input: z.object({
+    requestId: z.string().min(1),
+    root: methodChangeRequestRootValidator.optional()
+  }),
   permission: "employee",
-  async run(ctx, { requestId }) {
+  async run(ctx, { requestId, root }) {
     const companyId = ctx.company.id;
     const request = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
       companyId,
       requestId
     });
-    if (!request) return ctx.error("notFound", "Change request not found");
-    const refused = request.jobMakeMethodId
-      ? await refusalOf(ctx, service.methodRootRule("View", "job"), {
-          id: request.jobMakeMethodId
-        })
-      : await refusalOf(ctx, service.itemRule("View", { id: "itemId" }), {
-          itemId: request.itemId
-        });
+    if (
+      !request ||
+      (root &&
+        (root.type === "job"
+          ? request.jobMakeMethodId
+          : request.makeMethodId) !== root.id)
+    ) {
+      return ctx.error("notFound", "Change request not found");
+    }
+    const refused = await service.methodRequestViewRefusal(ctx, request);
     if (refused) return refused;
     const canApprove =
       request.approvalRequestId !== null &&
@@ -8492,6 +8596,82 @@ export const getMethodChangeRequest = defineServiceFn({
         ctx.auditUserId
       ));
     return { ...request, canApprove };
+  }
+});
+
+/**
+ * Preview approving a method change request
+ *
+ * @remarks
+ * Plans the request's changes, or the ticked `rows`, on the method an
+ * approval would merge them into, and writes nothing. `diff` and `refusals`
+ * are as a commit preview's. `requestConflicts` are the fields the target
+ * changed under the request: approving would return it to its author.
+ *
+ * @param requestId - The request
+ * @param targetMakeMethodId - A version of the request's item; the request's own version when absent. Ignored for a job's request.
+ * @param rows - Row keys of the request, as `approveMethodChanges` takes them
+ *
+ * @mcp read
+ */
+export const previewMethodChangeRequest = defineServiceFn({
+  input: z.object({
+    requestId: z.string().min(1),
+    targetMakeMethodId: z.string().min(1).optional(),
+    rows: z.array(z.string().min(1)).min(1).max(2000).optional()
+  }),
+  permission: "employee",
+  async run(ctx, { requestId, targetMakeMethodId, rows }) {
+    const companyId = ctx.company.id;
+    const request = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId,
+      requestId
+    });
+    if (!request) return ctx.error("notFound", "Change request not found");
+    const refused = await service.methodRequestViewRefusal(ctx, request);
+    if (refused) return refused;
+
+    let target: MethodRoot;
+    if (request.jobMakeMethodId) {
+      target = { type: "job", id: request.jobMakeMethodId };
+    } else {
+      const id = targetMakeMethodId ?? request.makeMethodId;
+      if (!id) {
+        return ctx.error(
+          "rule",
+          "The version this request names was deleted. Pick a Draft version."
+        );
+      }
+      if (id !== request.makeMethodId) {
+        const version = await ctx.asSystem.pg
+          .selectFrom("makeMethod")
+          .select("itemId")
+          .where("id", "=", id)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+        if (version?.itemId !== request.itemId) {
+          return ctx.error(
+            "notFound",
+            "The version is not a version of this item"
+          );
+        }
+      }
+      target = { type: "make", id };
+    }
+
+    const result = await service.previewMethodChangeRequest(
+      ctx.asSystem.pg,
+      {
+        target,
+        changes: request.changes as unknown as service.MethodRequestChanges,
+        rows
+      },
+      companyId
+    );
+    if ("diff" in result) return result;
+    return result.error === "not_found"
+      ? ctx.error("notFound", "The method is not found")
+      : ctx.error("rule", result.message);
   }
 });
 

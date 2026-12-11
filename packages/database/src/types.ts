@@ -42333,6 +42333,7 @@ export type Database = {
           decidedBy: string | null;
           decisionNotes: string | null;
           id: string;
+          idempotencyKey: string | null;
           itemId: string;
           jobMakeMethodId: string | null;
           makeMethodId: string | null;
@@ -42355,6 +42356,7 @@ export type Database = {
           decidedBy?: string | null;
           decisionNotes?: string | null;
           id?: string;
+          idempotencyKey?: string | null;
           itemId: string;
           jobMakeMethodId?: string | null;
           makeMethodId?: string | null;
@@ -42376,6 +42378,7 @@ export type Database = {
           decidedBy?: string | null;
           decisionNotes?: string | null;
           id?: string;
+          idempotencyKey?: string | null;
           itemId?: string;
           jobMakeMethodId?: string | null;
           makeMethodId?: string | null;
