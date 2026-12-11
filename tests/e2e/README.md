@@ -32,6 +32,10 @@ To run them in CI for a pull request, comment `/e2e` (an owner, member or collab
 
 `serve.ts` starts images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`). Run workflow with `images` on a commit of main runs the suite against the images Build images published for it.
 
+To test turning receipt serial import off while a receiver holds a confirmation, run `pnpm --filter @carbon/tests e2e:receipt-import-disable`. This uses the normal disposable E2E stack and starts a second built ERP with the receipt import flag disabled. The receiver signs up through the stack's mailbox, stages a draft on the enabled ERP, then edits and posts it on the disabled ERP with the same session. The runner stops both ERP processes and the stack on exit. The other receipt specs run with `pnpm --filter @carbon/tests e2e inventory`.
+
+On a Mac using the host browser, run `PW_TEST_CONNECT_WS_ENDPOINT="$(host-browser pw tests/e2e)" pnpm --filter @carbon/tests e2e:receipt-import-disable`.
+
 A worker's person signs up as anyone new does: the run's Inbucket gets the code (`mail.ts`). The session is good in both apps. Another instance signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut), which in a production build needs `CARBON_TEST_SIGN_IN=1` and works only where the apps and the database API are all on this machine.
 
 A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.

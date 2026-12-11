@@ -136,3 +136,13 @@ if (running.some((server) => server.exitCode !== null)) {
   throw new Error("the MES stopped before it answered; see .e2e/app.log");
 }
 start("erp", ERP_URL);
+// The rollback suite turns one tested flag off on a second ERP. The two
+// children share every other flag, the mailbox, the session and the database.
+const flagsOffErp = process.env.CARBON_TEST_FLAGS_OFF_ERP_URL;
+if (flagsOffErp) {
+  process.env.ERP_URL = flagsOffErp;
+  process.env.CARBON_FLAGS_ENDPOINT = flagsOn(
+    TESTED_FLAGS.filter((key) => key !== process.env.CARBON_TEST_DISABLED_FLAG)
+  );
+  start("erp", flagsOffErp);
+}
