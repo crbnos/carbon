@@ -429,8 +429,8 @@ msgstr "स्पेयर पार्ट जोड़ें"
 msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "जो स्टॉक आपके पास है उसे किसी बिन में जोड़ें, फिर वहीं से पहुँचाएँ।"
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
@@ -1414,6 +1414,9 @@ msgstr "परिणाम को सहेजने में विफल"
 
 msgid "Failed to save the hours"
 msgstr "घंटे सहेजने में विफल रहा"
+
+msgid "Failed to send to purchasing"
+msgstr ""
 
 msgid "Failed to submit the week"
 msgstr "सप्ताह सबमिट करने में विफल रहा"
@@ -2898,6 +2901,9 @@ msgstr "अवकाश"
 msgid "Purchasing"
 msgstr "क्रय"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "गुणवत्ता"
 
@@ -3103,6 +3109,9 @@ msgstr "अनुरोध खारिज किया गया"
 
 msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय प्रमाणकर्ता ऐप्लिकेशन से 6-अंकीय कोड की आवश्यकता है।"
@@ -3450,6 +3459,9 @@ msgstr "भेजें"
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "अलग-अलग लॉट"

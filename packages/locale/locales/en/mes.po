@@ -429,8 +429,8 @@ msgstr "Add Spare Part"
 msgid "Add stock to a bin"
 msgstr "Add stock to a bin"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Add the stock you have to a bin, then deliver it from there."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
 
 msgid "Add to bin"
 msgstr "Add to bin"
@@ -1414,6 +1414,9 @@ msgstr "Failed to save result"
 
 msgid "Failed to save the hours"
 msgstr "Failed to save the hours"
+
+msgid "Failed to send to purchasing"
+msgstr "Failed to send to purchasing"
 
 msgid "Failed to submit the week"
 msgstr "Failed to submit the week"
@@ -2898,6 +2901,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "Purchasing"
 
+msgid "Purchasing has been asked for this part."
+msgstr "Purchasing has been asked for this part."
+
 msgid "Quality"
 msgstr "Quality"
 
@@ -3103,6 +3109,9 @@ msgstr "Request dismissed"
 
 msgid "Request material"
 msgstr "Request material"
+
+msgid "Request purchase"
+msgstr "Request purchase"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Require a 6-digit code from an authenticator app when signing in."
@@ -3450,6 +3459,9 @@ msgstr "Send"
 
 msgid "Send to Carbon"
 msgstr "Send to Carbon"
+
+msgid "Sent to purchasing"
+msgstr "Sent to purchasing"
 
 msgid "Separate lots"
 msgstr "Separate lots"

@@ -429,8 +429,8 @@ msgstr "Yedek Parça Ekle"
 msgid "Add stock to a bin"
 msgstr "Stoku göze ekle"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Elinizdeki stoku bir göze ekleyin, ardından oradan teslim edin."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "Göze ekle"
@@ -1414,6 +1414,9 @@ msgstr "Sonuç kaydedilemedi"
 
 msgid "Failed to save the hours"
 msgstr "Saatler kaydedilemedi"
+
+msgid "Failed to send to purchasing"
+msgstr ""
 
 msgid "Failed to submit the week"
 msgstr "Hafta gönderilemedi"
@@ -2898,6 +2901,9 @@ msgstr "İzin"
 msgid "Purchasing"
 msgstr "Satın alma"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "Kalite"
 
@@ -3103,6 +3109,9 @@ msgstr "Talep yoksayıldı"
 
 msgid "Request material"
 msgstr "Malzeme talep et"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Oturum açarken bir kimlik doğrulayıcı uygulamadan 6 haneli bir kod iste."
@@ -3450,6 +3459,9 @@ msgstr "Gönder"
 
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "Ayrı Lotlar"

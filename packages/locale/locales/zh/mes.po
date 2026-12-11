@@ -429,8 +429,8 @@ msgstr "添加备件"
 msgid "Add stock to a bin"
 msgstr "向料箱添加库存"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "请将现有库存添加到料箱中，然后从该料箱送料。"
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "添加到料箱"
@@ -1414,6 +1414,9 @@ msgstr "无法保存结果"
 
 msgid "Failed to save the hours"
 msgstr "工时保存失败"
+
+msgid "Failed to send to purchasing"
+msgstr ""
 
 msgid "Failed to submit the week"
 msgstr "周提交失败"
@@ -2898,6 +2901,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "采购"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "质量"
 
@@ -3103,6 +3109,9 @@ msgstr "申请已忽略"
 
 msgid "Request material"
 msgstr "申请物料"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "登录时需要输入身份验证应用中的6位数代码。"
@@ -3450,6 +3459,9 @@ msgstr "发送"
 
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "单独批次"

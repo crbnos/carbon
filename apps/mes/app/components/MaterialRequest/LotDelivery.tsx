@@ -29,7 +29,11 @@ import {
   scannedTotal
 } from "#/utils/materialRequestDelivery";
 import { path } from "#/utils/path";
-import { DeliveryFooter, ExtraPartNotice } from "./DeliveryParts";
+import {
+  DeliveryFooter,
+  ExtraPartNotice,
+  RequestPurchase
+} from "./DeliveryParts";
 import type { MaterialRequestTarget, Result } from "./dialog";
 
 /**
@@ -42,6 +46,7 @@ export function LotDelivery({
   target,
   request,
   lots,
+  purchaseRequested,
   delivery,
   job,
   what,
@@ -51,6 +56,7 @@ export function LotDelivery({
   target: MaterialRequestTarget;
   request: MaterialRequestForDelivery;
   lots: MaterialRequestLot[];
+  purchaseRequested: boolean;
   delivery: MaterialRequestDelivery;
   job: string;
   what: string;
@@ -110,11 +116,17 @@ export function LotDelivery({
         <VStack spacing={4}>
           {delivery === "extra" && <ExtraPartNotice job={job} what={what} />}
           {lots.length === 0 ? (
-            <p className="text-sm text-destructive">
-              <Trans>
-                No serial or batch of this part is in a warehouse bin here.
-              </Trans>
-            </p>
+            <>
+              <p className="text-sm text-destructive">
+                <Trans>
+                  No serial or batch of this part is in a warehouse bin here.
+                </Trans>
+              </p>
+              <RequestPurchase
+                materialRequestId={target.id}
+                isRequested={purchaseRequested}
+              />
+            </>
           ) : scanned.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <LuScanLine aria-hidden className="size-4" />

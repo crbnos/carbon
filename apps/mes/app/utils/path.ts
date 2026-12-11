@@ -239,6 +239,8 @@ export const path = {
       `${getAppUrl()}${x}/job/${jobId}/make/${makeMethodId}`,
     jobs: `${x}/jobs`,
     lineFeed: `${x}/line-feed`,
+    lineFeedPurchase: (materialRequestId: string) =>
+      generatePath(`${x}/line-feed/${materialRequestId}/purchase`),
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
     lineFeedDismiss: (id: string) =>
