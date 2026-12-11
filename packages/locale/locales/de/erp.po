@@ -11253,6 +11253,9 @@ msgstr "Bedarfsprognose = BOM-gesprengter Bedarf aus offenen Kundenaufträgen, a
 msgid "Demand Forecasts"
 msgstr "Bedarfsprognosen"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Bedarfsprognosen werden in die neue Woche verschoben, die sechs ihrer sieben Tage enthält."
+
 msgid "Demand projection"
 msgstr "Bedarfsprognose"
 
@@ -24103,6 +24106,15 @@ msgstr "Planungszeitzaun (Tage)"
 msgid "Planning time fence days"
 msgstr "Planungszeitzaun (Tage)"
 
+msgid "Planning Week"
+msgstr "Planungswoche"
+
+msgid "Planning week start updated"
+msgstr "Beginn der Planungswoche aktualisiert"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Beginn der Planungswoche aktualisiert, aber MRP wurde nicht ausgeführt. Auf einer Planungsseite neu berechnen."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Untere Grenze der Planung für eine vorgeschlagene Auffüllungsmenge; unterscheidet sich vom MOQ des Lieferanten, der im Datensatz des Lieferanten-Teils lebt."
 
@@ -32376,6 +32388,9 @@ msgstr "Das Datum, bis zu dem dieser Arbeitsgang beendet sein muss, um den Job i
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "Das Datum, an dem Sie diese Angebotsanfrage (RFQ) vom Kunden erhalten haben. Standardmäßig wird das heutige Datum verwendet."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "Der Tag, an dem die Wochen von MRP, Materialplanung, Produktionsplanung, Bedarfsprognosen und Bestellungen aus Planung beginnen. Montag mit Kalenderwochen ergibt Wochen nach ISO 8601."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "Die Frist für den Versand Ihres Angebots an den Kunden."
 
@@ -36480,6 +36495,9 @@ msgstr "Wochen werden unter Einstellungen → Unternehmen nummeriert."
 
 msgid "Weeks Open"
 msgstr "Wochen offen"
+
+msgid "Weeks start on"
+msgstr "Wochen beginnen am"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Wochen beginnen am Montag. Woche 1 ist die Woche mit dem ersten Donnerstag des Jahres, sodass eine Woche nie geteilt wird: Freitag, 1. Januar 2027, liegt in Woche 53 des Jahres 2026."

@@ -2,11 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
 import * as lifecycle from "@carbon/database/lifecycle";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { groupBy } from "@carbon/utils/object";
-import { parseDate } from "@internationalized/date";
+import {
+  type CalendarDate,
+  getDayOfWeek,
+  parseDate
+} from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -1490,7 +1495,8 @@ export const scrapReasonValidator = z.object({
 export const demandProjectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),
   locationId: z.string().min(1, { message: "Location is required" }),
-  // The start date (YYYY-MM-DD, a Sunday) of each week column, in order.
+  // The start date (YYYY-MM-DD) of each week column, in order: a Sunday, or a
+  // Monday when the company's planning weeks start on Monday.
   weekStarts: z.array(z.string()).optional(),
   ...Object.fromEntries(
     Array.from({ length: 52 }, (_, i) => [
@@ -1526,6 +1532,31 @@ export type DemandProjectionRow = {
   updatedBy: string;
 };
 
+/** The weeks a demand forecast form shows, from this week on. */
+const DEMAND_PROJECTION_WEEKS = 52;
+
+/**
+ * The first day and the number of the weeks the demand forecast forms show.
+ * The new form counts its weeks from the company's today, the edit form from
+ * the location's: the weeks start at the earlier of the two, with one week
+ * more when the two days are in different planning weeks.
+ */
+export function demandProjectionFormSpan(
+  companyToday: CalendarDate,
+  locationToday: CalendarDate,
+  weekStartDay: WeekStartDay
+): { from: CalendarDate; weeks: number } {
+  const sameWeek =
+    startOfPlanningWeek(companyToday, weekStartDay).compare(
+      startOfPlanningWeek(locationToday, weekStartDay)
+    ) === 0;
+  return {
+    from:
+      companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
+    weeks: DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
+  };
+}
+
 /**
  * The demand projection rows for the weeks sent, each week named by its start
  * date among `formWeeks`, the weeks the forecast forms show. The week before
@@ -1556,8 +1587,18 @@ export function demandProjectionRows(
   if (outside.length > 0) {
     const first = formWeeks[0]?.startDate;
     const last = formWeeks[formWeeks.length - 1]?.startDate;
+    // The form weeks all start on the company's planning week start day.
+    const startDay =
+      first && getDayOfWeek(parseDate(first), "en-GB") === 0
+        ? "Monday"
+        : "Sunday";
+    // A form opened before the start day changed sends every week outside.
+    const named =
+      outside.length > 3
+        ? `${outside.slice(0, 3).join(", ")} and ${outside.length - 3} more are not`
+        : `${outside.join(", ")} ${outside.length === 1 ? "is not one" : "are not"}`;
     return {
-      refusal: `A week starts on a Sunday from ${first} to ${last}: ${outside.join(", ")} is not one`
+      refusal: `A week starts on a ${startDay} from ${first} to ${last}: ${named}`
     };
   }
   const repeated = Object.entries(

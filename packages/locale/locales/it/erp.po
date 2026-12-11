@@ -11253,6 +11253,9 @@ msgstr "Previsione di fabbisogno = fabbisogno esploso da BOM da ordini di vendit
 msgid "Demand Forecasts"
 msgstr "Previsioni di fabbisogno"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Le previsioni di fabbisogno vengono spostate nella nuova settimana che condivide sei dei loro sette giorni."
+
 msgid "Demand projection"
 msgstr "Proiezione di fabbisogno"
 
@@ -24103,6 +24106,15 @@ msgstr "Orizzonte di blocco della pianificazione (giorni)"
 msgid "Planning time fence days"
 msgstr "Orizzonte di blocco della pianificazione (giorni)"
 
+msgid "Planning Week"
+msgstr "Settimana di pianificazione"
+
+msgid "Planning week start updated"
+msgstr "Inizio della settimana di pianificazione aggiornato"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Inizio della settimana di pianificazione aggiornato, ma MRP non è stato eseguito. Ricalcola da una pagina di pianificazione."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Limite inferiore della pianificazione su una quantità di rifornimento suggerita; distinto dal MOQ di un fornitore, che risiede nel record della parte del fornitore."
 
@@ -32376,6 +32388,9 @@ msgstr "La data entro cui deve terminare questa operazione per mantenere il lavo
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "La data in cui hai ricevuto questa RFQ dal cliente. Per impostazione predefinita è oggi."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "Il giorno in cui iniziano le settimane di MRP, Pianificazione del materiale, Pianificazione della produzione, Previsioni di fabbisogno e ordini di acquisto da Pianificazione. Lunedì con le settimane di calendario dà settimane ISO 8601."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "Il termine per inviare il preventivo al cliente."
 
@@ -36480,6 +36495,9 @@ msgstr "Le settimane sono numerate in Impostazioni → Azienda."
 
 msgid "Weeks Open"
 msgstr "Settimane Aperte"
+
+msgid "Weeks start on"
+msgstr "Le settimane iniziano di"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Le settimane iniziano il lunedì. La settimana 1 è quella che contiene il primo giovedì dell'anno, quindi una settimana non viene mai spezzata: venerdì 1 gennaio 2027 appartiene alla settimana 53 del 2026."

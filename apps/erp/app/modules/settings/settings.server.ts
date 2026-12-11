@@ -110,6 +110,7 @@ import { z } from "zod";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import {
   notifyScheduleInputsChanged,
+  replanAfterChange,
   requestMrpRun
 } from "~/modules/production/production.service";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
@@ -146,7 +147,8 @@ import {
   taxCodeMappingEntrySchema,
   timekeepingControlsModes,
   timesheetTimecardChecks,
-  weekNumberings
+  weekNumberings,
+  weekStartDays
 } from "./settings.models";
 import * as service from "./settings.service";
 import {
@@ -1104,9 +1106,17 @@ const employeeOrNone = z.string().min(1).nullable();
  * scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
  * it every 3 hours), whether the planning grids and demand forecasts head
  * their weeks by calendar week (ISO 8601 week of the year) rather than
- * counting from the present week, and whether Fixed Reorder Quantity and
- * Maximum Quantity items plan from stock levels alone, counting no demand.
- * Changing that last one queues an MRP run for the company once it is saved.
+ * counting from the present week, whether Fixed Reorder Quantity and
+ * Maximum Quantity items plan from stock levels alone, counting no demand
+ * (changing it queues an MRP run for the company once it is saved), and the
+ * day planning weeks start on (`planningWeekStartDay`, Sunday or Monday;
+ * Monday with calendar weeks gives ISO 8601 weeks). MRP's weekly periods, the
+ * planning grids, demand forecasts, planning purchase orders and the delivery
+ * date check group dates by that week. A change of the day moves each demand
+ * projection, and each open or dismissed planning action, to the new week
+ * that shares six of its seven days, moves each Firm planned order to the new
+ * week that holds its due date, and runs MRP; `warning` says when that run
+ * failed (the change stays).
  *
  * @mcp
  */
@@ -1129,6 +1139,7 @@ export const updatePlanningSettings = defineServiceFn({
     skipApprovalForPlanningPurchaseOrders: z.boolean().optional(),
     useCalendarWeeks: z.boolean().optional(),
     planReorderPointItemsFromStock: z.boolean().optional(),
+    planningWeekStartDay: z.enum(weekStartDays).optional(),
     rescheduleToleranceDays: z.number().int().min(0).max(365).optional(),
     defaultPlanningHorizonDays: z
       .number()
@@ -1165,6 +1176,7 @@ export const updatePlanningSettings = defineServiceFn({
       locationResponsibleEmployee: location,
       itemGroupResponsibleEmployee: itemGroup,
       mrpRunTime,
+      planningWeekStartDay,
       ...settings
     } = input;
 
@@ -1185,70 +1197,113 @@ export const updatePlanningSettings = defineServiceFn({
       }
     }
 
-    const saved = await service.saveCompanySettings(
-      ctx,
-      {
-        ...settings,
-        mrpRunTime:
-          mrpRunTime === undefined
-            ? undefined
-            : mrpRunTime && parseTime(mrpRunTime).toString()
-      },
-      "Failed to update planning settings"
-    );
-    if (saved) return saved;
-
-    if (location) {
-      // Resources → Locations owns the row: the planning owner is written as
-      // the system, for this company's location only.
-      const result = await service.setLocationResponsibleEmployee(
-        ctx.asSystem.supabase,
-        {
+    const fields = {
+      ...settings,
+      mrpRunTime:
+        mrpRunTime === undefined
+          ? undefined
+          : mrpRunTime && parseTime(mrpRunTime).toString()
+    };
+    let weekStartChanged = false;
+    if (planningWeekStartDay) {
+      // The week start moves rows; the other fields save with it or not at all.
+      const saved = await ctx.transaction(async (tx) => {
+        const changed = await service.setPlanningWeekStartDay(tx.asSystem.pg, {
           companyId: ctx.company.id,
-          locationId: location.locationId,
-          employeeId: location.responsibleEmployee,
-          userId: ctx.auditUserId
+          userId: ctx.auditUserId,
+          startDay: planningWeekStartDay
+        });
+        // null: the company has no settings row, as the other branch reports.
+        if (
+          changed === null ||
+          !(await service.saveCompanySettingsIn(
+            tx.asSystem.pg,
+            ctx.company.id,
+            fields
+          ))
+        ) {
+          return tx.error("internal", "Failed to update planning settings");
         }
+        return changed;
+      });
+      if (saved.error) return saved.error;
+      weekStartChanged = saved.data;
+    } else {
+      const saved = await service.saveCompanySettings(
+        ctx,
+        fields,
+        "Failed to update planning settings"
       );
-      if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update location ownership",
-          result.error
-        );
-      }
-      // No row back: the location is not this company's.
-      if ((result.data?.length ?? 0) === 0) {
-        return ctx.error("notFound", "Location not found");
-      }
+      if (saved) return saved;
     }
 
-    if (itemGroup) {
-      const result = await service.upsertItemPostingGroupResponsibility(
-        ctx.asCaller.supabase,
-        {
-          companyId: ctx.company.id,
-          locationId: itemGroup.locationId,
-          itemPostingGroupId: itemGroup.itemPostingGroupId,
-          employeeId: itemGroup.responsibleEmployee,
-          userId: ctx.auditUserId
-        }
-      );
-      if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update item group ownership",
-          result.error
+    const saveOwners = async (): Promise<CarbonError | null> => {
+      if (location) {
+        // Resources → Locations owns the row: the planning owner is written as
+        // the system, for this company's location only.
+        const result = await service.setLocationResponsibleEmployee(
+          ctx.asSystem.supabase,
+          {
+            companyId: ctx.company.id,
+            locationId: location.locationId,
+            employeeId: location.responsibleEmployee,
+            userId: ctx.auditUserId
+          }
         );
+        if (result.error) {
+          return ctx.error(
+            "internal",
+            "Failed to update location ownership",
+            result.error
+          );
+        }
+        // No row back: the location is not this company's.
+        if ((result.data?.length ?? 0) === 0) {
+          return ctx.error("notFound", "Location not found");
+        }
       }
+
+      if (itemGroup) {
+        const result = await service.upsertItemPostingGroupResponsibility(
+          ctx.asCaller.supabase,
+          {
+            companyId: ctx.company.id,
+            locationId: itemGroup.locationId,
+            itemPostingGroupId: itemGroup.itemPostingGroupId,
+            employeeId: itemGroup.responsibleEmployee,
+            userId: ctx.auditUserId
+          }
+        );
+        if (result.error) {
+          return ctx.error(
+            "internal",
+            "Failed to update item group ownership",
+            result.error
+          );
+        }
+      }
+      return null;
+    };
+    const ownersRefused = await saveOwners();
+
+    let warning: string | null = null;
+    // The week start change is committed: the planning screens read MRP's rows
+    // on the new weeks, so MRP runs even when an owner was refused.
+    if (
+      weekStartChanged &&
+      !(await replanAfterChange(ctx, "planning week start day changed"))
+    ) {
+      warning =
+        "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
     }
+    if (ownersRefused) return ownersRefused;
 
     // The grids read this setting live, but the worklist and planned orders
     // only change on a run: queue one now rather than wait for the schedule.
     if (settings.planReorderPointItemsFromStock !== undefined) {
       await requestMrpRun(ctx, "planning from stock levels changed");
     }
-    return input;
+    return { ...input, warning };
   }
 });
 /**

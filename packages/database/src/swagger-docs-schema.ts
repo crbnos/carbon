@@ -123501,6 +123501,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -123881,6 +123884,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -124213,6 +124219,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -204995,7 +205004,8 @@ export default {
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
         "pickMadePartsOnRelease",
-        "planReorderPointItemsFromStock"
+        "planReorderPointItemsFromStock",
+        "planningWeekStartDay"
       ],
       properties: {
         id: {
@@ -205566,6 +205576,12 @@ export default {
         operationIdleTimeoutMinutes: {
           format: "integer",
           type: "integer"
+        },
+        planningWeekStartDay: {
+          default: "Sunday",
+          enum: ["Sunday", "Monday"],
+          format: 'public."weekStartDay"',
+          type: "string"
         }
       },
       type: "object"
@@ -272530,6 +272546,12 @@ export default {
     },
     "rowFilter.companySettings.operationIdleTimeoutMinutes": {
       name: "operationIdleTimeoutMinutes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planningWeekStartDay": {
+      name: "planningWeekStartDay",
       required: false,
       in: "query",
       type: "string"
