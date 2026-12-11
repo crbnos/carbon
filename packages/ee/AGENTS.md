@@ -25,6 +25,7 @@ cd tests && pnpm exec vitest list integration/integrations
 - `isConsoleModeEnabledForCompany` answers null when the settings read failed. A caller must not end a live console session on null.
 - `authorizePanel` answers 401 or 403 and never redirects.
 - `requireBackupsEntitlement` guards the start of export, restore and import only. Finalize and revert of a started restore stay open.
+- Every SCIM request and settings write needs the `SCIM` entitlement except `turnOffScimConnection`, so a downgraded company can turn SCIM off (`packages/ee/src/scim/AGENTS.md`).
 - A company without early access sees an `internalOnly` integration as Coming soon (`hasIntegrationEarlyAccess`, `isIntegrationComingSoon`).
 
 ## Where to start reading

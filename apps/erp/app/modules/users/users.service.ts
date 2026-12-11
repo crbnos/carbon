@@ -62,6 +62,7 @@ import {
   saveEmployeeType,
   writeAccessGrants
 } from "@carbon/ee/permissions.server";
+import { getScimOwnedFields } from "@carbon/ee/scim.server";
 import {
   emailDomain,
   getSsoAwareInviteLink,
@@ -3868,6 +3869,81 @@ export async function updateSignature(
     });
   }
   return saved;
+}
+
+/**
+ * Why a change to a person must be refused because their identity provider
+ * owns the field over SCIM and would undo it on its next update, or null
+ * when the change may go ahead. Only a field that actually changes is
+ * refused, so a profile save that keeps the name still saves the phone.
+ * A failed read lets the change through: this keeps the fields in step with
+ * the identity provider, it is not an access check.
+ */
+export async function scimOwnedChangeRefusal(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string,
+  userId: string,
+  change: { employeeTypeId?: string; firstName?: string; lastName?: string }
+): Promise<string | null> {
+  const differs = (next: string | undefined, current: string) =>
+    next !== undefined && next !== current;
+  const owned = await getScimOwnedFields(serviceRole, companyId, userId);
+  if (owned.error) {
+    logger.error("Failed to read the fields SCIM owns", {
+      companyId,
+      userId,
+      error: owned.error
+    });
+    return null;
+  }
+
+  if (owned.data.employeeType && change.employeeTypeId !== undefined) {
+    const employee = await serviceRole
+      .from("employee")
+      .select("employeeTypeId")
+      .eq("id", userId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (employee.error) {
+      logger.error("Failed to read the employee type SCIM owns", {
+        companyId,
+        userId,
+        error: employee.error
+      });
+    }
+    if (
+      employee.data &&
+      differs(change.employeeTypeId, employee.data.employeeTypeId)
+    ) {
+      return "Your identity provider sets this person's employee type from their groups. Change their groups there.";
+    }
+  }
+
+  if (
+    owned.data.name &&
+    (change.firstName !== undefined || change.lastName !== undefined)
+  ) {
+    const user = await serviceRole
+      .from("user")
+      .select("firstName, lastName")
+      .eq("id", userId)
+      .maybeSingle();
+    if (user.error) {
+      logger.error("Failed to read the name SCIM owns", {
+        userId,
+        error: user.error
+      });
+    }
+    if (
+      user.data &&
+      (differs(change.firstName, user.data.firstName) ||
+        differs(change.lastName, user.data.lastName))
+    ) {
+      return "Your identity provider manages this person's name. Change it there.";
+    }
+  }
+
+  return null;
 }
 
 export async function updatePublicAccount(

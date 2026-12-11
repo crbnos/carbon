@@ -57,6 +57,7 @@ const REFERENCE_GROUPS: { label: string; slugs: string[] }[] = [
       "sales-orders",
       "contracts",
       "rental-agreements",
+      "sales-rules",
       "rmas",
       "customer-portal"
     ]
@@ -147,6 +148,7 @@ const REFERENCE_GROUPS: { label: string; slugs: string[] }[] = [
       "permissions",
       "two-factor",
       "single-sign-on",
+      "scim-provisioning",
       "account"
     ]
   },
@@ -162,6 +164,7 @@ const REFERENCE_GROUPS: { label: string; slugs: string[] }[] = [
       "custom-fields",
       "documents",
       "printing",
+      "document-templates",
       "import-export",
       "audit-log",
       "sharing",

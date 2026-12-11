@@ -1683,6 +1683,13 @@ export const manifest = {
     delete: owner("userId")
   }),
   salesRfqLine: company(),
+  // SCIM provisioning: written only by the ee engine with the service role,
+  // never through the API (a settings update could otherwise set tokenHash
+  // to a token they know); the Security page reads them.
+  scimConnection: company({ create: false, update: false, delete: false }),
+  scimGroup: company({ create: false, update: false, delete: false }),
+  scimGroupMember: company({ create: false, update: false, delete: false }),
+  scimUser: company({ create: false, update: false, delete: false }),
   scrapReason: company({ read: "employee" }),
   scriptRun: policies({ select: authenticated }),
   searchIndexRegistry: serviceOnly(),

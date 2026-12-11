@@ -6,7 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testRedis } from "../../../kv/src/redis-test-fixture";
 import { recordLogs } from "../../../logger/src/log-test-fixture";
 import { getCarbonServiceRole } from "../lib/supabase/client.server";
-import { deactivateEmployee, getPermissionCacheKey } from "./users.server";
+import { apiKeyCacheKey } from "./api-key.server";
+import {
+  deactivateEmployee,
+  deactivateUser,
+  deleteUserApiKeys,
+  getPermissionCacheKey
+} from "./users.server";
 
 // What it takes from the database is in the ERP's database tests
 // (deactivate-user.test.ts).
@@ -63,5 +69,81 @@ describe("deactivateEmployee", () => {
     await testRedis.hset(getPermissionCacheKey("usr_2"), "cmp_1", "{}");
     await deactivate();
     expect(await testRedis.keys("*")).toEqual([getPermissionCacheKey("usr_2")]);
+  });
+});
+
+describe("deleteUserApiKeys", () => {
+  /** The non-GET requests the client sent, as `METHOD table`. */
+  let writes: string[];
+
+  const answerApiKeys = (read: () => Response) => {
+    writes = [];
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const table = new URL(request.url).pathname.replace("/rest/v1/", "");
+        if (request.method !== "GET") {
+          writes.push(`${request.method} ${table}`);
+          return new Response(null, { status: 204 });
+        }
+        if (table === "apiKey") return read();
+        // A member, so a deactivation that went ahead would write.
+        if (table === "userToCompany")
+          return Response.json({ role: "employee" });
+        return Response.json(
+          table === "userPermission" ? { permissions: {} } : []
+        );
+      }
+    );
+  };
+
+  it("deletes the person's keys and drops their cached lookups, so they stop at once", async () => {
+    answerApiKeys(() =>
+      Response.json([
+        { id: "key_1", keyHash: "hash_1" },
+        { id: "key_2", keyHash: "hash_2" }
+      ])
+    );
+    await testRedis.set(apiKeyCacheKey("hash_1"), "{}");
+    await testRedis.set(apiKeyCacheKey("hash_2"), "{}");
+
+    const result = await deleteUserApiKeys(
+      getCarbonServiceRole(),
+      "usr_1",
+      "cmp_1"
+    );
+
+    expect(result.success).toBe(true);
+    expect(writes).toEqual(["DELETE apiKey"]);
+    expect(await testRedis.keys("*")).toEqual([]);
+  });
+
+  it("deletes nothing when the keys cannot be read", async () => {
+    answerApiKeys(() => Response.json({ message: "refused" }, { status: 500 }));
+
+    const result = await deleteUserApiKeys(
+      getCarbonServiceRole(),
+      "usr_1",
+      "cmp_1"
+    );
+
+    expect(result.success).toBe(false);
+    expect(writes).toEqual([]);
+  });
+
+  // After the membership is gone a retry takes the "already deactivated"
+  // branch and never reaches the keys, which would keep working.
+  it("leaves the membership when the key cleanup fails, so a retry runs it all again", async () => {
+    answerApiKeys(() => Response.json({ message: "refused" }, { status: 500 }));
+
+    const result = await deactivateUser(
+      getCarbonServiceRole(),
+      "usr_1",
+      "cmp_1"
+    );
+
+    expect(result.success).toBe(false);
+    expect(writes).toEqual([]);
   });
 });

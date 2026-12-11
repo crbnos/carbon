@@ -3461,6 +3461,9 @@ msgstr "セッションはロック中です。"
 msgid "Set {typed}"
 msgstr "{typed} に設定"
 
+msgid "Set by your identity provider"
+msgstr "ID プロバイダーによって設定されます"
+
 msgid "Set Clock Out"
 msgstr "作業終了を設定"
 

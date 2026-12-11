@@ -56,7 +56,7 @@ Paths above are under `packages/dev/`.
 - Redis — a `crbn-shared` service; see `packages/dev/docs/dev-shared-redis.md`.
 - Edge functions — `packages/database/supabase/functions`, served by the shared runtime; see `.claude/rules/workflow-edge-function.md`.
 - Restore — `scripts/restore-database.sh` gives `postgres` superuser, and a dump can carry `ALTER ROLE`.
-- Generated types — `scripts/lib/generate-db-types.ts` strips Storage's `iceberg_*` tables, which a tenant database lacks, so both modes generate the same `types.ts`.
+- Generated types — `scripts/lib/generate-db-types.ts` strips Storage's `iceberg_*` tables, which a tenant database lacks, so both modes generate the same `types.ts`. It passes `--query-timeout 120s`: postgres-meta's 15 s default per introspection query is not always enough over 600 tables on the shared Postgres.
 
 ## Typecheck
 

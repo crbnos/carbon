@@ -40,6 +40,8 @@ cd packages/auth && pnpm exec vitest list
 - Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong "Access Denied". A company switch clears nothing.
 - Bound client — a server client built during a request is cancelled with it on a read and counts against its limit. Outside a request it is unbound.
 - `getCarbon` — the browser-safe client, bound to nothing. On the server use `getCarbonForRequest`.
+- `getCarbonServiceRoleAs(label)` — the service role client sending `x-carbon-actor`, so the audit log shows its changes as `label` ("SCIM"), not "System".
+- Deactivation — `deactivateUser` deletes the person's API keys in the company first (`deleteUserApiKeys`): a key authenticates as its creator with no membership check.
 - `error()` — logs the failure it returns. Its message is the log template, so it is a fixed sentence, never the error's own text. A refusal the person must fix passes `null` and is not logged as an error.
 
 ## Never

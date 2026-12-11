@@ -3461,6 +3461,9 @@ msgstr "Sesja zablokowana"
 msgid "Set {typed}"
 msgstr "Ustaw {typed}"
 
+msgid "Set by your identity provider"
+msgstr "Ustawiane przez dostawcę tożsamości"
+
 msgid "Set Clock Out"
 msgstr "Ustaw zakończenie pracy"
 

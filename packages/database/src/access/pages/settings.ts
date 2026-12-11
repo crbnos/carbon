@@ -237,8 +237,15 @@ export const PAGES = [
     id: "settings.security",
     label: "Security",
     maxLevel: "Full",
-    tables: ["ssoConnection", "ssoDomain"],
-    paths: ["/x/settings/security", "/x/settings/sso"]
+    tables: [
+      "ssoConnection",
+      "ssoDomain",
+      "scimConnection",
+      "scimUser",
+      "scimGroup",
+      "scimGroupMember"
+    ],
+    paths: ["/x/settings/security", "/x/settings/sso", "/x/settings/scim"]
   },
   {
     id: "settings.sequences",

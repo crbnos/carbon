@@ -3461,6 +3461,9 @@ msgstr "Session verrouillée"
 msgid "Set {typed}"
 msgstr "Définir {typed}"
 
+msgid "Set by your identity provider"
+msgstr "Défini par votre fournisseur d'identité"
+
 msgid "Set Clock Out"
 msgstr "Définir le pointage fin"
 

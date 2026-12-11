@@ -3461,6 +3461,9 @@ msgstr "Sesión bloqueada"
 msgid "Set {typed}"
 msgstr "Establecer {typed}"
 
+msgid "Set by your identity provider"
+msgstr "Definido por su proveedor de identidad"
+
 msgid "Set Clock Out"
 msgstr "Establecer Fichar salida"
 

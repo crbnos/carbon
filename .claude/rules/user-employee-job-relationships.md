@@ -52,7 +52,7 @@ cd packages/jobs && pnpm exec vitest list src/invite-refresh
 - Grant — a `permission` row for a type, a person or an API key: module, optional page, level. The Admin type is Full with no rows.
 - `userPermission` — the flat legacy key set. It still holds a customer or supplier portal account's keys. `employeeTypePermission` is legacy; no check reads it.
 - `employees` view — filters on `user.active`, not `employee.active`, so a person deactivated in one company still appears. Filter on `active` or `status` yourself.
-- Deactivated — no membership, no own grants, no group memberships, `employee.active` false. The `user`, `employee` and `employeeJob` rows stay, so a re-invite keeps the placement but not custom group memberships.
+- Deactivated — no membership, no own grants, no group memberships, no API keys in the company, `employee.active` false. A key authenticates as its creator with no membership check, so `deactivateUser` deletes them first (`deleteUserApiKeys`). The `user`, `employee` and `employeeJob` rows stay, so a re-invite keeps the placement but not custom group memberships.
 
 ## Never
 

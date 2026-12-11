@@ -3461,6 +3461,9 @@ msgstr "Sessione bloccata"
 msgid "Set {typed}"
 msgstr "Imposta {typed}"
 
+msgid "Set by your identity provider"
+msgstr "Impostato dal tuo provider di identità"
+
 msgid "Set Clock Out"
 msgstr "Registra timbra fine"
 
@@ -3501,7 +3504,7 @@ msgid "Short pick {itemName}"
 msgstr "Prelievo breve {itemName}"
 
 msgid "Short: {available} of {needed}"
-msgstr "Insufficiente: {available} su {needed}"
+msgstr "Carenza: {available} su {needed}"
 
 msgid "Show description"
 msgstr "Mostra descrizione"

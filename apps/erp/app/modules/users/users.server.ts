@@ -595,6 +595,14 @@ export const updateEmployeePermissions = defineServiceFn({
   }),
   permission: subjectGates("Edit").person,
   async run(ctx, { id, employeeType, grants }) {
+    const scimRefusal = await service.scimOwnedChangeRefusal(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      id,
+      { employeeTypeId: employeeType }
+    );
+    if (scimRefusal) return ctx.error("rule", scimRefusal);
+
     const refused = await service.saveAccessGrants(ctx, {
       subjectType: "person",
       subjectId: id,
@@ -1603,6 +1611,14 @@ export const updateOwnProfile = defineServiceFn({
   input: accountProfileValidator,
   permission: "employee",
   async run(ctx, profile) {
+    const scimRefusal = await service.scimOwnedChangeRefusal(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      ctx.auditUserId,
+      profile
+    );
+    if (scimRefusal) return ctx.error("rule", scimRefusal);
+
     const saved = await service.updatePublicAccount(ctx.asCaller.supabase, {
       id: ctx.auditUserId,
       ...profile
@@ -1940,6 +1956,14 @@ export const updatePublicAccount = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, input) {
+    const scimRefusal = await service.scimOwnedChangeRefusal(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      input.id,
+      input
+    );
+    if (scimRefusal) return ctx.error("rule", scimRefusal);
+
     return unwrap(
       ctx,
       await service.updatePublicAccount(ctx.asCaller.supabase, input as never)

@@ -40,6 +40,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings/ui/Backups
 - Backup — a folder `exports/<name>/` in the company's own bucket: one `tables/<table>.ndjson.gz` per non-empty table, `assets/`, and `manifest.json`, written last. No manifest means Incomplete.
 - Catalog — every public table with a `companyId` or `companyGroupId`, read from `information_schema`. `companyId` wins when a table has both.
 - Kept tables — access and identity (`IN_PLACE_SKIPPED_TABLES`): a restore keeps the company's live grants, people and keys. Secret tables (`SECRET_TABLES`) never travel.
+- SCIM state — a foreign restore or an import loads no `scim*` rows (`FOREIGN_SKIPPED_TABLES`): a token hash is unique across companies. A restore from a backup leaves `scimConnection.tokenHash` and `tokenPreview` NULL (`RESTORE_STRIPPED_COLUMNS`, `wipeAndLoad`'s `stripSecrets`), so the company comes back with SCIM off; a revert keeps them.
 - Own, foreign, reseed — an own restore keeps ids. A foreign restore or a reseed mints new ids and collapses every source user onto the importing one.
 - Scope violation — a NOT-NULL FK from the company's rows to another tenant's row. The export refuses: it is the one place that can see a cross-tenant leak. "Skip corrupted rows" and "Remove corrupted data" are the only bypasses.
 - Verdict — Ready, Restorable with changes, Not restorable, Incomplete. It is computed against the live schema on every page load and never stored.
