@@ -20,9 +20,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
-import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
-import SalesInvoiceStateBadge from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStateBadge";
 import { path } from "~/utils/path";
+import RentalInvoiceLink from "./RentalInvoiceLink";
 import RentalStatus from "./RentalStatus";
 import type {
   RentalAgreement,
@@ -110,9 +109,6 @@ const RentalBillingPeriods = ({
                 const invoice = period.salesInvoiceLineId
                   ? invoiceLinks[period.salesInvoiceLineId]
                   : undefined;
-                const invoiceState = invoice
-                  ? salesInvoiceState(invoice)
-                  : null;
                 return (
                   <Tr key={period.id}>
                     <Td>
@@ -145,24 +141,8 @@ const RentalBillingPeriods = ({
                       <RentalStatus status={period.status} />
                     </Td>
                     <Td>
-                      {invoice && invoiceState ? (
-                        <HStack spacing={2}>
-                          <Hyperlink
-                            to={path.to.salesInvoiceDetails(invoice.id)}
-                          >
-                            {invoice.invoiceId ?? t`Invoice`}
-                          </Hyperlink>
-                          <SalesInvoiceStateBadge
-                            state={invoiceState}
-                            tooltip={
-                              invoiceState === "Needs Review"
-                                ? invoice.automationHoldReason
-                                : invoiceState === "Not sent"
-                                  ? invoice.sendError
-                                  : null
-                            }
-                          />
-                        </HStack>
+                      {invoice ? (
+                        <RentalInvoiceLink invoice={invoice} />
                       ) : period.memo ? (
                         // An early return is credited on a credit memo.
                         <HStack spacing={2}>

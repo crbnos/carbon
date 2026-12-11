@@ -17,15 +17,12 @@ import {
   Td,
   Th,
   Thead,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Tr
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuPlus, LuTrash } from "react-icons/lu";
-import { DateTime, Hyperlink } from "~/components";
+import { DateTime } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import {
@@ -37,6 +34,7 @@ import {
 } from "~/hooks";
 import { path } from "~/utils/path";
 import RentalAgreementChargeForm from "./RentalAgreementChargeForm";
+import RentalInvoiceLink from "./RentalInvoiceLink";
 import type {
   RentalAgreement,
   RentalAgreementCharge,
@@ -165,26 +163,7 @@ const RentalAgreementCharges = ({
                       </Td>
                       <Td>
                         {invoice ? (
-                          <HStack spacing={2}>
-                            <Hyperlink
-                              to={path.to.salesInvoiceDetails(invoice.id)}
-                            >
-                              {invoice.invoiceId ?? t`Invoice`}
-                            </Hyperlink>
-                            {invoice.status === "Draft" &&
-                              invoice.automationHoldReason && (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Badge variant="orange">
-                                      <Trans>Needs Review</Trans>
-                                    </Badge>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {invoice.automationHoldReason}
-                                  </TooltipContent>
-                                </Tooltip>
-                              )}
-                          </HStack>
+                          <RentalInvoiceLink invoice={invoice} />
                         ) : charge.salesInvoiceLineId ? (
                           <Trans>Invoiced</Trans>
                         ) : (
