@@ -60,7 +60,8 @@ import {
  * Delete one of the company's unprotected employee types. The plan lock is
  * returned as a refusal (`subjectEntitlement`), like every other subject write.
  * A type someone still holds is refused with their names, deactivated people
- * included; a protected type, or one that is not the company's, is `notFound`.
+ * included, and so is the SCIM connection's default type; a protected type, or
+ * one that is not the company's, is `notFound`.
  */
 export async function deleteEmployeeType(
   client: SupabaseClient<Database>,
@@ -79,6 +80,17 @@ export async function deleteEmployeeType(
     // The members are read only once the foreign key refuses, so a person
     // added between a read and the delete cannot slip past the message.
     if (isForeignKeyViolation(deleted.error)) {
+      // Postgres names the referencing table, so this holds even when the
+      // caller cannot read the SCIM connection.
+      if (deleted.error.details?.includes('"scimConnection"')) {
+        return {
+          error: {
+            code: "validation",
+            message:
+              "SCIM provisioning gives new people this employee type. Choose another default type in SCIM settings first."
+          }
+        };
+      }
       return { error: await employeeTypeInUse(client, companyId, id) };
     }
     return {

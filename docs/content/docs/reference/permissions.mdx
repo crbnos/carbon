@@ -48,7 +48,7 @@ Two types are created with every company and cannot be deleted. Each has a fixed
   <Field name="Console Operator">The type of shop-floor PIN accounts. Carbon assigns it when you add an operator (below), so you do not assign it by hand.</Field>
 </FieldTable>
 
-Every other type is yours to create, rename and delete. A type that someone still has, deactivated people included, cannot be deleted: Carbon names those people, and you move them to another type first.
+Every other type is yours to create, rename and delete. A type that someone still has, deactivated people included, cannot be deleted: Carbon names those people, and you move them to another type first. Neither can the type SCIM provisioning gives new people: choose another default type in SCIM settings first.
 
 <Callout type="note" title="Levels that grew in the conversion">
 Before levels, access was four checkboxes per module. Carbon converted each type, person and API key to the lowest level that covered all its checkboxes, so nobody lost access. For example, view and update without create became Edit. A level that grew this way has an amber mark in the type's editor and on the person's Access tab, so you can lower it.
