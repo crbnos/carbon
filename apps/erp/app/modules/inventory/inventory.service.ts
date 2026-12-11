@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createHash } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual
+} from "node:crypto";
 import {
   InvalidInputError,
   NotFoundError,
@@ -151,7 +157,12 @@ import {
   releaseTravelerPrintClaim
 } from "@carbon/database/travelers";
 import { evaluateLinesForSurface } from "@carbon/ee/rules.server";
-import { storage, storedDocumentPdfName } from "@carbon/files";
+import {
+  isStorageNotFound,
+  storage,
+  storedDocumentPdfName
+} from "@carbon/files";
+import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
@@ -338,7 +349,21 @@ import {
   isStockTransferLocked,
   isWarehouseTransferLocked,
   planSerialBoxWrite,
+  isReceiptSerialImportPath,
+  RECEIPT_SERIAL_IMPORT_MAX_BYTES,
+  type ReceiptSerialImportFile,
+  type ReceiptSerialImportMapping,
+  type ReceiptSerialImportPlan,
+  type ReceiptSerialImportPreview,
+  type ReceiptSerialImportRow,
+  readReceiptSerialImportFile,
+  receiptSerialImportResultKey,
+  receiptSerialImportStateKey,
+  type ReceiptSerialImportShelfLifeMode,
+  type ReceiptSerialImportState,
+  type ReceiptSerialImportWrite,
   type receiptFixedAssetLineUpdateValidator,
+  serialIdentityKey,
   reconcileReceiptLineSerials,
   shippingCarrierType
 } from "./inventory.models";
@@ -1207,7 +1232,7 @@ function selectReceiptSerialBox(
 ) {
   return db
     .selectFrom("trackedEntity")
-    .select("id")
+    .select(["id", "readableId"])
     .where("companyId", "=", args.companyId)
     .where(sql<string>`attributes->>'Receipt Line'`, "=", args.receiptLineId)
     .where(
@@ -1323,6 +1348,21 @@ export async function saveReceiptSerialBox(
     if (!status) return { ok: false, reason: "notFound" };
     if (status !== "Draft") return { ok: false, reason: "locked" };
 
+    // The serial it writes and the ones it replaces, claimed as the import
+    // claims them (`lockSerialClaims`), so a save on another receipt or an
+    // import cannot take the same serial at the same time.
+    const occupants = await selectReceiptSerialBox(trx, {
+      companyId,
+      receiptLineId,
+      index
+    });
+    await lockSerialClaims(trx, companyId, [
+      ...(serialNumber ? [{ itemId, serialNumber }] : []),
+      ...occupants.flatMap((unit) =>
+        unit.readableId ? [{ itemId, serialNumber: unit.readableId }] : []
+      )
+    ]);
+
     const box = await selectReceiptSerialBox(trx, {
       companyId,
       receiptLineId,
@@ -1330,13 +1370,7 @@ export async function saveReceiptSerialBox(
     });
 
     const withSerial = serialNumber
-      ? await trx
-          .selectFrom("trackedEntity")
-          .select(["id", "attributes"])
-          .where("sourceDocumentId", "=", itemId)
-          .where("readableId", "=", serialNumber)
-          .where("companyId", "=", companyId)
-          .execute()
+      ? await unitsOfSerials(trx, companyId, [{ itemId, serialNumber }])
       : [];
 
     // A serial from a voided receipt was never received: its movements are
@@ -1954,6 +1988,900 @@ export async function releaseReceiptClaim(
     .where(sql<boolean>`"updatedAt" = ${args.claim}::timestamptz`)
     .execute();
 }
+
+// ---------------------------------------------------------------------------
+// Receipt serial import (`previewReceiptSerialImport`,
+// `applyReceiptSerialImport`). The writer's lock order, the same as every
+// receipt writer's: the receipt (`FOR UPDATE` here, `FOR SHARE` for a single
+// draft edit, `FOR UPDATE` for the posting claim), then its lines in id
+// order, then the import alone takes its fixed asset lines and its purchase
+// order, then the purchase order lines in id order, then the serial claim
+// keys in key order (`lockSerialClaims`).
+// ---------------------------------------------------------------------------
+
+/** How many keys, ids or rows one statement takes. */
+const IMPORT_BATCH = 500;
+
+function inBatches<T>(values: T[]): T[][] {
+  const batches: T[][] = [];
+  for (let at = 0; at < values.length; at += IMPORT_BATCH) {
+    batches.push(values.slice(at, at + IMPORT_BATCH));
+  }
+  return batches;
+}
+
+/** One serial identity: an item and its serial number as written. */
+export type SerialIdentity = { itemId: string; serialNumber: string };
+
+const serialClaimKey = (companyId: string, identity: SerialIdentity) =>
+  `receipt-serial:${companyId}:${identity.itemId}:${identity.serialNumber}`;
+
+/**
+ * Takes the claim lock of each serial identity, absent ones included, for the
+ * rest of the transaction. Every receipt writer that puts a serial on a
+ * receipt (the serial box save, the import) takes the identities it reads
+ * and writes, sorted by key, so two receipts cannot both claim one serial:
+ * the second reads the first's unit after the first commits. No index makes
+ * serials unique; this lock is what serializes the writers that take it.
+ */
+export async function lockSerialClaims(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  identities: SerialIdentity[]
+): Promise<void> {
+  const keys = [
+    ...new Set(
+      identities.map((identity) => serialClaimKey(companyId, identity))
+    )
+  ].sort();
+  for (const batch of inBatches(keys)) {
+    await sql`
+      SELECT pg_advisory_xact_lock(hashtextextended(t.key, 0))
+      FROM unnest(${batch}::text[]) WITH ORDINALITY AS t(key, n)
+      ORDER BY t.n
+    `.execute(trx);
+  }
+}
+
+/**
+ * The units of each serial identity, by company, exact serial and item. A
+ * unit with no item id counts only when its source is the item itself (a
+ * legacy row).
+ */
+export async function unitsOfSerials(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  identities: SerialIdentity[]
+) {
+  const itemIds = [...new Set(identities.map((identity) => identity.itemId))];
+  const serials = [
+    ...new Set(identities.map((identity) => identity.serialNumber))
+  ];
+  if (itemIds.length === 0) return [];
+  const wanted = new Set(
+    identities.map((identity) => serialIdentityKeyOf(identity))
+  );
+  const rows = (
+    await Promise.all(
+      inBatches(serials).map((batch) =>
+        db
+          .selectFrom("trackedEntity")
+          .select([
+            "id",
+            "readableId",
+            sql<string>`COALESCE("itemId", "sourceDocumentId")`.as("itemId"),
+            "attributes"
+          ])
+          .where("companyId", "=", companyId)
+          .where("readableId", "in", batch)
+          .where((eb) =>
+            eb.or([
+              eb("itemId", "in", itemIds),
+              eb.and([
+                eb("itemId", "is", null),
+                eb("sourceDocument", "=", "Item"),
+                eb("sourceDocumentId", "in", itemIds)
+              ])
+            ])
+          )
+          .execute()
+      )
+    )
+  ).flat();
+  return rows.filter((row) =>
+    wanted.has(
+      serialIdentityKeyOf({
+        itemId: row.itemId,
+        serialNumber: row.readableId ?? ""
+      })
+    )
+  );
+}
+
+const serialIdentityKeyOf = (identity: SerialIdentity) =>
+  serialIdentityKey(identity.itemId, identity.serialNumber);
+
+/** A receipt as the import first checks it, without a lock. */
+export async function receiptForImport(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; receiptId: string }
+) {
+  return db
+    .selectFrom("receipt")
+    .select(["id", "status", "sourceDocument"])
+    .where("id", "=", args.receiptId)
+    .where("companyId", "=", args.companyId)
+    .executeTakeFirst();
+}
+
+/** Each identity a file row could name: every receipt item its part could be. */
+function importIdentities(
+  rows: ReceiptSerialImportRow[],
+  items: {
+    id: string;
+    readableId: string;
+    readableIdWithRevision: string | null;
+  }[]
+): SerialIdentity[] {
+  return rows.flatMap((row) =>
+    items
+      .filter(
+        (item) =>
+          item.readableId === row.partNumber ||
+          item.readableIdWithRevision === row.partNumber
+      )
+      .map((item) => ({ itemId: item.id, serialNumber: row.serialNumber }))
+  );
+}
+
+/**
+ * Everything the import planner decides on for a receipt and the rows of a
+ * file, or null when the receipt is not the company's. Reads by sets, in
+ * batches; its reads are as current as the transaction it runs in.
+ */
+export async function readReceiptSerialImportState(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; receiptId: string; rows: ReceiptSerialImportRow[] }
+): Promise<ReceiptSerialImportState | null> {
+  const { companyId, receiptId } = args;
+  const receipt = await db
+    .selectFrom("receipt")
+    .select([
+      "id",
+      "status",
+      "sourceDocument",
+      "sourceDocumentId",
+      "locationId",
+      "supplierId",
+      sql<string | null>`"postingDate"::text`.as("postingDate")
+    ])
+    .where("id", "=", receiptId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!receipt) return null;
+
+  const [purchaseOrder, lines, fixedAssetLines, units] = await Promise.all([
+    receipt.sourceDocument === "Purchase Order" && receipt.sourceDocumentId
+      ? db
+          .selectFrom("purchaseOrder")
+          .select(["id", "status", "purchaseOrderType"])
+          .where("id", "=", receipt.sourceDocumentId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst()
+      : undefined,
+    db
+      .selectFrom("receiptLine as rl")
+      .leftJoin("storageUnit as su", (join) =>
+        join
+          .onRef("su.id", "=", "rl.storageUnitId")
+          .onRef("su.companyId", "=", "rl.companyId")
+      )
+      .select([
+        "rl.id",
+        "rl.itemId",
+        "rl.lineId",
+        "rl.receivedQuantity",
+        "rl.outstandingQuantity",
+        "rl.orderQuantity",
+        "rl.conversionFactor",
+        "rl.unitPrice",
+        "rl.storageUnitId",
+        "su.name as storageUnitName",
+        "rl.locationId",
+        "rl.requiresSerialTracking",
+        "rl.requiresBatchTracking",
+        "rl.requiresInspection",
+        sql<string>`rl."createdAt"::text`.as("createdAt")
+      ])
+      .where("rl.receiptId", "=", receiptId)
+      .where("rl.companyId", "=", companyId)
+      .execute(),
+    db
+      .selectFrom("receiptFixedAssetLine")
+      .select(["id", "received", "serialNumber"])
+      .where("receiptId", "=", receiptId)
+      .where("companyId", "=", companyId)
+      .execute(),
+    db
+      .selectFrom("trackedEntity")
+      .select([
+        "id",
+        "readableId",
+        sql<
+          string | null
+        >`COALESCE("itemId", CASE WHEN "sourceDocument" = 'Item' THEN "sourceDocumentId" END)`.as(
+          "itemId"
+        ),
+        sql<string | null>`attributes->>'Receipt Line'`.as("receiptLineId"),
+        sql<unknown>`attributes->'Receipt Line Index'`.as("index"),
+        sql<string | null>`"expirationDate"::text`.as("expirationDate"),
+        "attributes"
+      ])
+      .where("companyId", "=", companyId)
+      .where(sql<string>`attributes->>'Receipt'`, "=", receiptId)
+      .execute()
+  ]);
+
+  const orderLineIds = [
+    ...new Set(lines.flatMap((line) => (line.lineId ? [line.lineId] : [])))
+  ];
+  const itemIds = [...new Set(lines.map((line) => line.itemId))];
+  const [purchaseOrderLines, items, properties] = await Promise.all([
+    orderLineIds.length > 0
+      ? db
+          .selectFrom("purchaseOrderLine")
+          .select([
+            "id",
+            "purchaseOrderId",
+            "itemId",
+            "purchaseOrderLineType",
+            "purchaseQuantity",
+            "quantityReceived",
+            "conversionFactor",
+            "receivedComplete",
+            "sortOrder",
+            sql<string>`"createdAt"::text`.as("createdAt")
+          ])
+          .where("id", "in", orderLineIds)
+          .where("companyId", "=", companyId)
+          .execute()
+      : [],
+    itemIds.length > 0
+      ? db
+          .selectFrom("item")
+          .leftJoin("itemShelfLife", (join) =>
+            join
+              .onRef("itemShelfLife.itemId", "=", "item.id")
+              .onRef("itemShelfLife.companyId", "=", "item.companyId")
+          )
+          .select([
+            "item.id",
+            "item.readableId",
+            "item.readableIdWithRevision",
+            "item.itemTrackingType",
+            "itemShelfLife.mode as shelfLifeMode",
+            sql<
+              string | null
+            >`resolve_shelf_life_start_for_receipt(item.id, ${receiptId})::text`.as(
+              "resolvedExpirationDate"
+            )
+          ])
+          .where("item.id", "in", itemIds)
+          .where("item.companyId", "=", companyId)
+          .execute()
+      : [],
+    itemIds.length > 0
+      ? db
+          .selectFrom("batchProperty")
+          .select(["id", "itemId"])
+          .where("itemId", "in", itemIds)
+          .where("companyId", "=", companyId)
+          .execute()
+      : []
+  ]);
+
+  const propertyIds = new Map<string, string[]>();
+  for (const property of properties) {
+    propertyIds.set(property.itemId, [
+      ...(propertyIds.get(property.itemId) ?? []),
+      property.id
+    ]);
+  }
+
+  // Units of the file's identities elsewhere, and what they have been through.
+  const elsewhere = (
+    await unitsOfSerials(db, companyId, importIdentities(args.rows, items))
+  ).filter(
+    (unit) =>
+      (unit.attributes as Record<string, unknown> | null)?.Receipt !== receiptId
+  );
+  const receiptOf = (attributes: unknown) => {
+    const value = (attributes as Record<string, unknown> | null)?.Receipt;
+    return typeof value === "string" ? value : null;
+  };
+  const history = new Set<string>();
+  const voided = new Set<string>();
+  for (const batch of inBatches(elsewhere)) {
+    const [withHistory, voidedReceipts] = await Promise.all([
+      idsWithLiveStockHistory(
+        db,
+        companyId,
+        batch.map((unit) => unit.id)
+      ),
+      voidedReceiptIds(
+        db,
+        companyId,
+        batch.flatMap((unit) => receiptOf(unit.attributes) ?? [])
+      )
+    ]);
+    for (const id of withHistory) history.add(id);
+    for (const id of voidedReceipts) voided.add(id);
+  }
+  const draftHistory = new Set<string>();
+  for (const batch of inBatches(units)) {
+    for (const id of await idsWithLiveStockHistory(
+      db,
+      companyId,
+      batch.map((unit) => unit.id)
+    )) {
+      draftHistory.add(id);
+    }
+  }
+  const claims = new Map<string, ReceiptSerialImportState["claims"][number]>();
+  for (const unit of elsewhere) {
+    const key = serialIdentityKeyOf({
+      itemId: unit.itemId,
+      serialNumber: unit.readableId ?? ""
+    });
+    const claim = claims.get(key) ?? {
+      itemId: unit.itemId,
+      serialNumber: unit.readableId ?? "",
+      candidates: []
+    };
+    const receiptIdOfUnit = receiptOf(unit.attributes);
+    claim.candidates.push({
+      id: unit.id,
+      receiptId: receiptIdOfUnit,
+      onVoidedReceipt: !!receiptIdOfUnit && voided.has(receiptIdOfUnit),
+      hasLiveHistory: history.has(unit.id)
+    });
+    claims.set(key, claim);
+  }
+
+  return {
+    receipt,
+    purchaseOrder: purchaseOrder ?? null,
+    lines,
+    purchaseOrderLines,
+    items: items.map((item) => ({
+      id: item.id,
+      readableId: item.readableId,
+      readableIdWithRevision: item.readableIdWithRevision,
+      itemTrackingType: item.itemTrackingType,
+      shelfLifeMode:
+        (item.shelfLifeMode as ReceiptSerialImportShelfLifeMode | null) ?? null,
+      resolvedExpirationDate: item.resolvedExpirationDate,
+      batchPropertyIds: propertyIds.get(item.id) ?? []
+    })),
+    units: units.map((unit) => {
+      const attributes = (unit.attributes ?? {}) as Record<string, unknown>;
+      const ids = unit.itemId ? (propertyIds.get(unit.itemId) ?? []) : [];
+      return {
+        id: unit.id,
+        serialNumber: unit.readableId,
+        itemId: unit.itemId,
+        receiptLineId: unit.receiptLineId,
+        index: unit.index,
+        expirationDate: unit.expirationDate,
+        properties: Object.fromEntries(
+          ids.filter((id) => id in attributes).map((id) => [id, attributes[id]])
+        ),
+        hasLiveHistory: draftHistory.has(unit.id)
+      };
+    }),
+    claims: [...claims.values()],
+    fixedAssetLines
+  };
+}
+
+export type ReceiptSerialImportStage =
+  | { outcome: "notFound" }
+  | { outcome: "locked"; status: Database["public"]["Enums"]["receiptStatus"] }
+  | { outcome: "notPurchaseOrder" }
+  | {
+      outcome: "planned";
+      state: ReceiptSerialImportState;
+      plan: ReceiptSerialImportPlan;
+      wrote: boolean;
+    };
+
+/**
+ * Plans an import under the writer's locks and, when `decide` says so,
+ * writes the plan in the same transaction: every new unit, every unit taken
+ * over from a voided receipt and every changed quantity commit together or
+ * not at all. `decide` sees the state read under the locks and the plan made
+ * from it; it writes nothing itself.
+ */
+export async function stageReceiptSerialImport(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    receiptId: string;
+    userId: string;
+    rows: ReceiptSerialImportRow[];
+    lockTimeout: string;
+    plan: (state: ReceiptSerialImportState) => ReceiptSerialImportPlan;
+    /** The id each new unit is written under. */
+    newUnitId: (unit: ReceiptSerialImportWrite) => string;
+    decide: (
+      state: ReceiptSerialImportState,
+      plan: ReceiptSerialImportPlan
+    ) => boolean;
+  }
+): Promise<ReceiptSerialImportStage> {
+  const { companyId, receiptId } = args;
+  return db.transaction().execute(async (trx) => {
+    await sql`SELECT set_config('lock_timeout', ${args.lockTimeout}, true)`.execute(
+      trx
+    );
+    const receipt = await trx
+      .selectFrom("receipt")
+      .select(["status", "sourceDocument", "sourceDocumentId"])
+      .where("id", "=", receiptId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!receipt) return { outcome: "notFound" };
+    if (receipt.status !== "Draft") {
+      return { outcome: "locked", status: receipt.status };
+    }
+    if (receipt.sourceDocument !== "Purchase Order") {
+      return { outcome: "notPurchaseOrder" };
+    }
+
+    const lines = await trx
+      .selectFrom("receiptLine")
+      .select(["id", "lineId", "itemId"])
+      .where("receiptId", "=", receiptId)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    // Everything the summary shows is held still until the write commits.
+    await trx
+      .selectFrom("receiptFixedAssetLine")
+      .select("id")
+      .where("receiptId", "=", receiptId)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forShare()
+      .execute();
+    if (receipt.sourceDocumentId) {
+      await trx
+        .selectFrom("purchaseOrder")
+        .select("id")
+        .where("id", "=", receipt.sourceDocumentId)
+        .where("companyId", "=", companyId)
+        .forShare()
+        .execute();
+    }
+    const orderLineIds = [
+      ...new Set(lines.flatMap((line) => (line.lineId ? [line.lineId] : [])))
+    ].sort();
+    if (orderLineIds.length > 0) {
+      await trx
+        .selectFrom("purchaseOrderLine")
+        .select("id")
+        .where("id", "in", orderLineIds)
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .forShare()
+        .execute();
+    }
+    const itemIds = [...new Set(lines.map((line) => line.itemId))];
+    const items =
+      itemIds.length > 0
+        ? await trx
+            .selectFrom("item")
+            .select(["id", "readableId", "readableIdWithRevision"])
+            .where("id", "in", itemIds)
+            .where("companyId", "=", companyId)
+            .execute()
+        : [];
+    await lockSerialClaims(trx, companyId, importIdentities(args.rows, items));
+
+    const state = await readReceiptSerialImportState(trx, {
+      companyId,
+      receiptId,
+      rows: args.rows
+    });
+    if (!state) return { outcome: "notFound" };
+    const plan = args.plan(state);
+    if (plan.issues.length > 0 || !args.decide(state, plan)) {
+      return { outcome: "planned", state, plan, wrote: false };
+    }
+    await writeReceiptSerialImport(trx, {
+      companyId,
+      receiptId,
+      userId: args.userId,
+      state,
+      plan,
+      newUnitId: args.newUnitId
+    });
+    return { outcome: "planned", state, plan, wrote: true };
+  });
+}
+
+/** Writes a plan: new units in batches, taken-over units in batches, then the
+ *  changed quantities, all in the caller's transaction. */
+async function writeReceiptSerialImport(
+  trx: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    receiptId: string;
+    userId: string;
+    state: ReceiptSerialImportState;
+    plan: ReceiptSerialImportPlan;
+    newUnitId: (unit: ReceiptSerialImportWrite) => string;
+  }
+) {
+  const { companyId, receiptId, userId, state, plan } = args;
+  const items = new Map(state.items.map((item) => [item.id, item]));
+  const attributesOf = (unit: ReceiptSerialImportPlan["units"][number]) => ({
+    "Receipt Line": unit.receiptLineId,
+    Receipt: receiptId,
+    "Receipt Line Index": unit.index,
+    ...(state.receipt.supplierId ? { Supplier: state.receipt.supplierId } : {}),
+    ...unit.properties
+  });
+  const readableOf = (itemId: string) => {
+    const item = items.get(itemId);
+    return item?.readableIdWithRevision ?? item?.readableId ?? null;
+  };
+
+  for (const batch of inBatches(plan.units.filter((unit) => !unit.entityId))) {
+    await trx
+      .insertInto("trackedEntity")
+      .values(
+        batch.map((unit) => ({
+          id: args.newUnitId(unit),
+          quantity: 1,
+          status: "On Hold" as const,
+          sourceDocument: "Item",
+          sourceDocumentId: unit.itemId,
+          sourceDocumentReadableId: readableOf(unit.itemId),
+          readableId: unit.serialNumber,
+          attributes: JSON.stringify(attributesOf(unit)),
+          companyId,
+          createdBy: userId,
+          itemId: unit.itemId,
+          expirationDate: unit.expirationDate
+        }))
+      )
+      .execute();
+  }
+
+  // A unit from a voided receipt was drained to 0 / Consumed: it starts again
+  // as a new draft serial starts, under the same id.
+  for (const batch of inBatches(plan.units.filter((unit) => unit.entityId))) {
+    const values = JSON.stringify(
+      batch.map((unit) => ({
+        id: unit.entityId,
+        serial: unit.serialNumber,
+        attributes: attributesOf(unit),
+        readable: readableOf(unit.itemId),
+        item: unit.itemId,
+        expiry: unit.expirationDate
+      }))
+    );
+    const updated = await sql`
+      UPDATE "trackedEntity" AS t SET
+        "readableId" = v.serial,
+        "attributes" = v.attributes,
+        "sourceDocumentReadableId" = v.readable,
+        "itemId" = v.item,
+        "expirationDate" = v.expiry::date,
+        "quantity" = 1,
+        "status" = 'On Hold',
+        "updatedBy" = ${userId}
+      FROM jsonb_to_recordset(${values}::jsonb)
+        AS v(id text, serial text, attributes jsonb, readable text, item text, expiry text)
+      WHERE t."id" = v.id
+        AND t."companyId" = ${companyId}
+        AND t."status" = ANY(${trackedEntityStatus.from("On Hold")}::"trackedEntityStatus"[])
+    `.execute(trx);
+    if (Number(updated.numAffectedRows ?? 0) !== batch.length) {
+      throw new Error("A serial from a voided receipt could not be taken over");
+    }
+  }
+
+  if (plan.quantities.length > 0) {
+    const values = JSON.stringify(
+      plan.quantities.map((line) => ({
+        id: line.receiptLineId,
+        quantity: line.receivedQuantity
+      }))
+    );
+    const updated = await sql`
+      UPDATE "receiptLine" AS l SET
+        "receivedQuantity" = v.quantity,
+        "updatedBy" = ${userId},
+        "updatedAt" = ${datetime.timestamp()}
+      FROM jsonb_to_recordset(${values}::jsonb) AS v(id text, quantity numeric)
+      WHERE l."id" = v.id
+        AND l."receiptId" = ${receiptId}
+        AND l."companyId" = ${companyId}
+    `.execute(trx);
+    if (Number(updated.numAffectedRows ?? 0) !== plan.quantities.length) {
+      throw new Error("A receipt line of the import could not be updated");
+    }
+  }
+}
+
+/** What a receipt serial import confirmation binds. Digests are SHA-256 hex. */
+export type ReceiptSerialImportConfirmation = {
+  v: 1;
+  companyId: string;
+  receiptId: string;
+  userId: string;
+  /** The upload's path: another upload of the same bytes is another file. */
+  path: string;
+  /** Names the units this preview adds (`receiptSerialImportUnitId`). */
+  nonce: string;
+  /** The uploaded bytes. */
+  file: string;
+  mapping: [string, string | null, string | null, string | null];
+  /** `receiptSerialImportStateKey` of the state previewed. */
+  before: string;
+  /** `receiptSerialImportResultKey` of the draft it promises. */
+  result: string;
+  changesQuantity: boolean;
+};
+
+const ID_ALPHABET =
+  "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/**
+ * The id a new unit of a confirmed import is written under: the same for the
+ * confirmation's every retry, and unlike any other preview's, so the result a
+ * confirmation promises can name the records it creates.
+ */
+export function receiptSerialImportUnitId(
+  nonce: string,
+  unit: Pick<ReceiptSerialImportWrite, "itemId" | "serialNumber">
+): string {
+  const digest = createHmac("sha256", nonce)
+    .update(JSON.stringify([unit.itemId, unit.serialNumber]))
+    .digest();
+  return Array.from(
+    digest.subarray(0, 21),
+    (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]
+  ).join("");
+}
+
+export const sha256Hex = (value: string | Uint8Array) =>
+  createHash("sha256").update(value).digest("hex");
+
+function confirmationKey(secret: string): Buffer {
+  // An empty secret would give every deployment the same key.
+  if (!secret) throw new Error("Receipt serial imports need SESSION_SECRET");
+  return Buffer.from(
+    hkdfSync("sha256", secret, "carbon", "receipt-serial-import/1", 32)
+  );
+}
+
+/** A confirmation the server issued and can check: payload and its HMAC. */
+export function signReceiptSerialImport(
+  secret: string,
+  confirmation: ReceiptSerialImportConfirmation
+): string {
+  const body = Buffer.from(JSON.stringify(confirmation)).toString("base64url");
+  const mac = createHmac("sha256", confirmationKey(secret))
+    .update(body)
+    .digest("base64url");
+  return `${body}.${mac}`;
+}
+
+/** The confirmation `token` carries, or null when this server did not sign
+ *  it as it reads now. */
+export function readReceiptSerialImportConfirmation(
+  secret: string,
+  token: string
+): ReceiptSerialImportConfirmation | null {
+  const [body, mac, ...rest] = token.split(".");
+  if (!body || !mac || rest.length > 0) return null;
+  const expected = createHmac("sha256", confirmationKey(secret))
+    .update(body)
+    .digest();
+  const given = Buffer.from(mac, "base64url");
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return parsed?.v === 1 ? (parsed as ReceiptSerialImportConfirmation) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Downloads an import upload through the caller's client and the company
+ *  bucket, so a path outside the caller's company files reads nothing. */
+export async function downloadReceiptSerialImport(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; filePath: string }
+): Promise<
+  | { ok: true; bytes: Uint8Array }
+  | { ok: false; reason: "notFound" | "failed"; error: unknown }
+> {
+  const file = await storage(client)
+    .company(args.companyId)
+    .download(args.filePath);
+  if (file.error || !file.data) {
+    const missing = await isStorageNotFound(file.error);
+    return {
+      ok: false,
+      reason: missing ? "notFound" : "failed",
+      error: file.error
+    };
+  }
+  return { ok: true, bytes: new Uint8Array(await file.data.arrayBuffer()) };
+}
+
+export const RECEIPT_IMPORT_NOT_PURCHASE_ORDER =
+  "Serial numbers can be imported only on a purchase order receipt";
+
+export const receiptSerialImportMappingKey = (
+  mapping: ReceiptSerialImportMapping
+): ReceiptSerialImportConfirmation["mapping"] => [
+  "v1",
+  mapping.partNumber,
+  mapping.serialNumber,
+  mapping.expirationDate ?? null
+];
+
+/** The receipt as the import may use it: the caller's company, Draft, from a
+ *  purchase order. */
+export async function receiptOpenForImport(
+  ctx: ServiceContext,
+  receiptId: string
+) {
+  const receipt = await receiptForImport(ctx.asSystem.pg, {
+    companyId: ctx.company.id,
+    receiptId
+  });
+  if (!receipt) return ctx.error("notFound", "The receipt could not be found");
+  if (receipt.status !== "Draft") {
+    return ctx.error("rule", "A posted receipt can no longer be changed");
+  }
+  if (receipt.sourceDocument !== "Purchase Order") {
+    return ctx.error("rule", RECEIPT_IMPORT_NOT_PURCHASE_ORDER);
+  }
+  return receipt;
+}
+
+/** Downloads and reads the upload, before any lock is taken. */
+export async function loadReceiptSerialImport(
+  ctx: ServiceContext,
+  input: { filePath: string; mapping: ReceiptSerialImportMapping }
+): Promise<{ digest: string; file: ReceiptSerialImportFile } | CarbonError> {
+  if (!isReceiptSerialImportPath(ctx.company.id, input.filePath)) {
+    return ctx.error("validation", "Upload the file to import again");
+  }
+  const download = await downloadReceiptSerialImport(ctx.asCaller.supabase, {
+    companyId: ctx.company.id,
+    filePath: input.filePath
+  });
+  if (!download.ok) {
+    return download.reason === "notFound"
+      ? ctx.error("notFound", "The uploaded file could not be found")
+      : ctx.error(
+          "internal",
+          "The uploaded file could not be read",
+          download.error
+        );
+  }
+  if (download.bytes.length > RECEIPT_SERIAL_IMPORT_MAX_BYTES) {
+    return ctx.error("validation", "The file is larger than 5 MB");
+  }
+  const digest = sha256Hex(download.bytes);
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(download.bytes);
+  } catch {
+    return {
+      digest,
+      file: {
+        headers: [],
+        rowCount: 0,
+        rows: [],
+        issues: [
+          {
+            line: null,
+            partNumber: null,
+            serialNumber: null,
+            message: "The file is not UTF-8 text; save it as CSV UTF-8"
+          }
+        ]
+      }
+    };
+  }
+  return {
+    digest,
+    file: readReceiptSerialImportFile(parseCsvLines(text), input.mapping)
+  };
+}
+
+/** The preview of a plan, with a confirmation for exactly that state. */
+export function receiptSerialImportPreview(
+  ctx: ServiceContext,
+  args: {
+    secret: string;
+    receiptId: string;
+    filePath: string;
+    mapping: ReceiptSerialImportMapping;
+    digest: string;
+    file: ReceiptSerialImportFile;
+    state: ReceiptSerialImportState;
+    plan: ReceiptSerialImportPlan;
+  }
+): ReceiptSerialImportPreview {
+  const { file, plan } = args;
+  const nonce = randomBytes(16).toString("base64url");
+  if (plan.issues.length > 0) {
+    return {
+      status: "invalid",
+      headers: file.headers,
+      rowCount: file.rowCount,
+      issues: plan.issues
+    };
+  }
+  return {
+    status: "ready",
+    headers: file.headers,
+    rowCount: file.rowCount,
+    lines: plan.lines,
+    alsoPosting: plan.alsoPosting,
+    changesQuantity: plan.changesQuantity,
+    confirmation: signReceiptSerialImport(args.secret, {
+      v: 1,
+      companyId: ctx.company.id,
+      receiptId: args.receiptId,
+      userId: ctx.auditUserId,
+      path: args.filePath,
+      nonce,
+      file: args.digest,
+      mapping: receiptSerialImportMappingKey(args.mapping),
+      before: sha256Hex(receiptSerialImportStateKey(args.state)),
+      result: sha256Hex(
+        receiptSerialImportResultKey(args.state, plan, (unit) =>
+          receiptSerialImportUnitId(nonce, unit)
+        )
+      ),
+      changesQuantity: plan.changesQuantity
+    })
+  };
+}
+
+/**
+ * A database error an import reports, without its message, detail or hint:
+ * those can quote a row of the supplier's file. The code and the names of
+ * the constraint, table and column say what failed.
+ */
+export function importFailureCause(error: unknown) {
+  if (error === null || typeof error !== "object") return { code: null };
+  const { code, constraint, table, column } = error as Record<string, unknown>;
+  const named = (value: unknown) => (typeof value === "string" ? value : null);
+  return {
+    code: named(code),
+    constraint: named(constraint),
+    table: named(table),
+    column: named(column)
+  };
+}
+
+export const isLockTimeout = (error: unknown) =>
+  ["55P03", "40P01"].includes((error as { code?: string } | null)?.code ?? "");
 
 export async function getReceiptFiles(
   client: SupabaseClient<Database>,
