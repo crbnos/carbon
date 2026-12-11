@@ -16100,6 +16100,9 @@ msgstr "進行中"
 msgid "In Progress"
 msgstr "進行中"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr ""
+
 msgid "In Review"
 msgstr "レビュー中"
 
@@ -18149,6 +18152,9 @@ msgstr "会社外へのリンク"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "このCarbonの得意先をいずれかにリンクするか、別のStripe顧客を作成してください。"
 
+msgid "Link to Ramp bill"
+msgstr ""
+
 msgid "Link to sales order line"
 msgstr "受注明細へのリンク"
 
@@ -18180,6 +18186,9 @@ msgstr "リンクされたレコード"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "共有セクションにリンクされています。すべての箇所を更新するには、ライブラリで編集してください。"
+
+msgid "Linked to Ramp bill"
+msgstr ""
 
 msgid "Links"
 msgstr "リンク"
@@ -25619,6 +25628,9 @@ msgstr "Rampは1つのみ許可しています。Rampで他のシステムを切
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp は接続を承認しましたが、保存に失敗しました。もう一度接続してください。"
+
+msgid "Ramp bill link or ID"
+msgstr ""
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp に接続しましたが、設定を完了できませんでした"
@@ -33207,6 +33219,9 @@ msgstr "見積はリビジョンサフィックス付きでコピーされます
 msgid "The Ramp connection expired"
 msgstr "Ramp 接続が期限切れになりました"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr ""
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "レートはこの期間から年末まで適用されます"
 
@@ -35368,6 +35383,9 @@ msgstr "無制限のレコード"
 msgid "Unlink"
 msgstr "リンク解除"
 
+msgid "Unlink from Ramp bill"
+msgstr ""
+
 msgid "Unlink job from sales order?"
 msgstr "製造指図を受注から切り離しますか？"
 
@@ -35376,6 +35394,9 @@ msgstr "返品と発注書のリンクを解除しますか？"
 
 msgid "Unlink RMA from sales order?"
 msgstr "RMA と受注のリンクを解除しますか？"
+
+msgid "Unlinked from Ramp bill"
+msgstr ""
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35802,6 +35823,9 @@ msgstr "{0}の計算原価を使用"
 
 msgid "Use the record's value"
 msgstr "レコードの値を使用"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr ""
 
 msgid "Used by"
 msgstr "で使用"

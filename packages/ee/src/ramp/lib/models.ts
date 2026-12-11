@@ -459,6 +459,31 @@ function flatSyncFlagEnabled(
   return value !== "false" && value !== false;
 }
 
+const flatSyncFlags = (raw: Record<string, unknown>) => ({
+  pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
+  pullBills: flatSyncFlagEnabled(raw, "pullBills"),
+  pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
+  pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
+  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
+});
+
+/**
+ * The install mode and sync toggles of the stored `companyIntegration`
+ * metadata. That row holds no secrets, so the whole schema does not parse it;
+ * a gate that calls no Ramp API needs only these.
+ */
+export function readRampSyncGate(raw: unknown) {
+  const stored = (raw ?? {}) as Record<string, unknown>;
+  return {
+    syncMode: z
+      .enum(["provider", "push-only"])
+      .optional()
+      .catch(undefined)
+      .parse(stored.syncMode),
+    sync: flatSyncFlags(stored)
+  };
+}
+
 export const RampIntegrationMetadataSchema = z
   .object({
     credentials: RampCredentialsSchema,
@@ -493,19 +518,10 @@ export const RampIntegrationMetadataSchema = z
     sync: RampSyncFlagsSchema
   })
   .passthrough()
-  .transform((m) => {
-    const raw = m as Record<string, unknown>;
-    return {
-      ...m,
-      sync: {
-        pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
-        pullBills: flatSyncFlagEnabled(raw, "pullBills"),
-        pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
-        pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
-        pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
-      }
-    };
-  });
+  .transform((m) => ({
+    ...m,
+    sync: flatSyncFlags(m as Record<string, unknown>)
+  }));
 
 export type RampIntegrationMetadata = z.infer<
   typeof RampIntegrationMetadataSchema

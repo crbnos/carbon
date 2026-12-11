@@ -16100,6 +16100,9 @@ msgstr "进行中"
 msgid "In Progress"
 msgstr "进行中"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr ""
+
 msgid "In Review"
 msgstr "评审中"
 
@@ -18149,6 +18152,9 @@ msgstr "公司外的链接"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "将此 Carbon 客户链接到其中一个，或创建单独的 Stripe 客户。"
 
+msgid "Link to Ramp bill"
+msgstr ""
+
 msgid "Link to sales order line"
 msgstr "关联销售订单行"
 
@@ -18180,6 +18186,9 @@ msgstr "关联记录"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "已关联到共享章节。在库中编辑即可在所有位置更新。"
+
+msgid "Linked to Ramp bill"
+msgstr ""
 
 msgid "Links"
 msgstr "链接"
@@ -25619,6 +25628,9 @@ msgstr "Ramp 仅允许一个。在 Ramp 中断开另一个系统的连接，或�
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp 已授权此连接，但保存失败。请重新连接。"
+
+msgid "Ramp bill link or ID"
+msgstr ""
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp 已连接，但未完成配置"
@@ -33207,6 +33219,9 @@ msgstr "报价单将使用修订版后缀进行复制"
 msgid "The Ramp connection expired"
 msgstr "Ramp 连接已过期"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr ""
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "该费率从此期间适用到年末"
 
@@ -35368,6 +35383,9 @@ msgstr "无限记录"
 msgid "Unlink"
 msgstr "取消链接"
 
+msgid "Unlink from Ramp bill"
+msgstr ""
+
 msgid "Unlink job from sales order?"
 msgstr "从销售订单取消关联工作？"
 
@@ -35376,6 +35394,9 @@ msgstr "解除退货与采购订单的关联？"
 
 msgid "Unlink RMA from sales order?"
 msgstr "解除 RMA 与销售订单的关联？"
+
+msgid "Unlinked from Ramp bill"
+msgstr ""
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35802,6 +35823,9 @@ msgstr "对 {0} 使用计算成本"
 
 msgid "Use the record's value"
 msgstr "使用记录的值"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr ""
 
 msgid "Used by"
 msgstr "使用情况"

@@ -4,6 +4,7 @@
 
 export * from "./allocation";
 export * from "./bill-identity";
+export * from "./bill-link";
 export * from "./client";
 export * from "./coding";
 export * from "./connection-status";

@@ -5,7 +5,10 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { createMappingService } from "@carbon/ee/accounting";
-import { rampBillMatchesInvoice } from "@carbon/ee/ramp.server";
+import {
+  isPostedRampBill,
+  rampBillMatchesInvoice
+} from "@carbon/ee/ramp.server";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { buildRampBillPurchaseOrderLines } from "./ramp-sync-bill-po";
 
@@ -35,15 +38,6 @@ export type RampBillDraft = {
   memo?: string;
   carbonBornInvoiceId?: string | null;
 };
-
-export const POSTED_BILL_STATUSES = [
-  "Open",
-  "Paid",
-  "Partially Paid",
-  "Overdue"
-] as const;
-export const isPostedRampBill = (status: string) =>
-  POSTED_BILL_STATUSES.some((posted) => posted === status);
 
 /**
  * The source lock protects the entire Draft, including its mapping, not merely
@@ -239,6 +233,9 @@ export async function stageOrResumeRampBill(
             "Existing Draft does not match the complete Ramp bill lines"
           );
       }
+      // This link replaces the mapping's metadata. A link made by hand loses
+      // its marker here, so it cannot be removed once the sync accepts it
+      // (`unlinkRampBillFromInvoice`).
       await mapping.link("bill", existing.id, "ramp", args.sourceId, {
         createdBy: "system"
       });

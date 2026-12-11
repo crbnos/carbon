@@ -6,7 +6,12 @@
 // Ramp's API is the one fake; the post is the app's own.
 
 import type { Database } from "@carbon/database";
-import type { RampBill } from "@carbon/ee/ramp.server";
+import {
+  getRampBillLinkOptions,
+  linkRampBillToInvoice,
+  type RampBill,
+  unlinkRampBillFromInvoice
+} from "@carbon/ee/ramp.server";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
@@ -831,5 +836,232 @@ describe("Ramp bills in Sync Activity", () => {
         )
       ]
     });
+  });
+});
+
+describe("A posted invoice linked by hand to its Ramp bill", () => {
+  /**
+   * A posted invoice with no Ramp bill, whose supplier, reference and total
+   * are the bill's: what a person entered in Carbon is to the next sync. The
+   * bill sync made it, and its mapping was then removed. The bill's id is a
+   * UUID, as Ramp's are.
+   */
+  async function createEnteredInvoice(
+    db: Db,
+    client: SupabaseClient<Database>
+  ) {
+    const t = await createBill(db, client);
+    const { companyId } = t;
+    t.bill.id = crypto.randomUUID();
+    await t.sync();
+    const invoice = await t.db
+      .selectFrom("purchaseInvoice")
+      .select(["id", "invoiceId"])
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow();
+    await t.mapping.unlink("bill", invoice.id, "ramp");
+    const link = (rampBill = t.bill.id, invoiceId = invoice.id) =>
+      linkRampBillToInvoice(t.db, {
+        companyId,
+        userId: USER,
+        invoiceId,
+        rampBill
+      });
+    return {
+      ...t,
+      invoice,
+      link,
+      unlink: () =>
+        unlinkRampBillFromInvoice(t.db, { companyId, invoiceId: invoice.id }),
+      options: () =>
+        getRampBillLinkOptions(t.db, { companyId, invoiceId: invoice.id }),
+      linkedBill: () => t.mapping.getExternalId("bill", invoice.id, "ramp"),
+      /** What Sync Activity says about the bill. */
+      activity: () =>
+        t.db
+          .selectFrom("accountingSyncOperation")
+          .select(["entityId", "errorMessage"])
+          .where("companyId", "=", companyId)
+          .where("integration", "=", "ramp")
+          .where("entityType", "=", "bill")
+          .execute(),
+      /** The outcome Carbon last reported to Ramp. */
+      lastConfirmation: () => api.confirmations().at(-1)
+    };
+  }
+
+  test("a posted invoice linked by hand to its Ramp bill is confirmed without a second invoice", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    // Unlinked, the sync refuses to guess and says so.
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
+    expect(await t.activity()).toHaveLength(1);
+    expect(await t.options()).toEqual({ canLink: true, canUnlink: false });
+
+    expect(
+      await t.link(`https://app.ramp.com/bill-pay/bills/${t.bill.id}`)
+    ).toEqual({ billId: t.bill.id, linked: true });
+    expect(await t.options()).toEqual({ canLink: false, canUnlink: true });
+
+    expect(await t.sync()).toMatchObject({
+      created: 0,
+      reconfirmed: 1,
+      failed: 0
+    });
+    expect(await t.invoices()).toEqual([{ id: t.invoice.id, status: "Open" }]);
+    expect(await t.journalsOf(t.invoice.id)).toHaveLength(1);
+    expect(t.lastConfirmation()).toEqual({
+      sync_type: BILL_SYNC,
+      idempotency_key: expect.any(String),
+      successful_syncs: [
+        expect.objectContaining({
+          id: t.bill.id,
+          reference_id: t.invoice.invoiceId
+        })
+      ]
+    });
+    expect(await t.activity()).toEqual([]);
+  });
+
+  test("linking the same invoice and bill again changes nothing", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+
+    expect(await t.link()).toEqual({ billId: t.bill.id, linked: false });
+    expect(await t.linkedBill()).toBe(t.bill.id);
+  });
+
+  test("a bill linked to an invoice with another number is reported, naming what differs, and stays unconfirmed", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+    t.bill.invoice_number = "ANOTHER-NUMBER";
+
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
+
+    expect(await t.activity()).toEqual([
+      {
+        entityId: t.bill.id,
+        errorMessage:
+          "Existing Ramp bill invoice identity or currency does not match: its invoice number differs from the Ramp bill"
+      }
+    ]);
+    expect(t.lastConfirmation()).toEqual({
+      sync_type: BILL_SYNC,
+      idempotency_key: expect.any(String),
+      failed_syncs: [expect.objectContaining({ id: t.bill.id })]
+    });
+    // A wrong link can be taken back while the sync has not accepted it.
+    expect(await t.unlink()).toEqual({ unlinked: true });
+    expect(await t.linkedBill()).toBeNull();
+    expect(await t.unlink()).toEqual({ unlinked: false });
+  });
+
+  test("a link the sync has accepted is not removed", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+    await t.sync();
+
+    // Ramp now holds the bill as synced to this invoice.
+    expect(await t.options()).toEqual({ canLink: false, canUnlink: false });
+    await expect(t.unlink()).rejects.toThrow("has not yet accepted");
+    expect(await t.linkedBill()).toBe(t.bill.id);
+  });
+
+  test("a bill the sync brought in is not unlinked from its invoice", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    await t.sync();
+    const [invoice] = await t.invoices();
+
+    await expect(
+      unlinkRampBillFromInvoice(t.db, {
+        companyId: t.companyId,
+        invoiceId: invoice!.id
+      })
+    ).rejects.toThrow("has not yet accepted");
+    expect(await t.mappedInvoice()).toBe(invoice!.id);
+  });
+
+  test("a Draft invoice is not linked to a Ramp bill", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    const draft = await stageOrResumeRampBill(t.db, {
+      ...t.args,
+      sourceId: crypto.randomUUID(),
+      supplierReference: `${t.token}-draft`
+    });
+    await t.mapping.unlink("bill", draft.invoiceRowId, "ramp");
+
+    await expect(t.link(t.bill.id, draft.invoiceRowId)).rejects.toThrow(
+      "Only a posted invoice"
+    );
+    expect(await t.mapping.getEntityId("ramp", t.bill.id, "bill")).toBeNull();
+  });
+
+  test("a bill already linked to another invoice is refused, naming that invoice", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+    const second = await stageOrResumeRampBill(t.db, {
+      ...t.args,
+      sourceId: crypto.randomUUID(),
+      supplierReference: `${t.token}-second`
+    });
+    await t.mapping.unlink("bill", second.invoiceRowId, "ramp");
+    await t.setStatus(second.invoiceRowId, "Open");
+
+    await expect(t.link(t.bill.id, second.invoiceRowId)).rejects.toThrow(
+      `already linked to ${t.invoice.invoiceId}`
+    );
+    expect(await t.linkedBill()).toBe(t.bill.id);
+  });
+
+  test("an invoice already linked to a Ramp bill is not linked to another", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await t.link();
+
+    await expect(t.link(crypto.randomUUID())).rejects.toThrow(
+      `already linked to Ramp bill ${t.bill.id}`
+    );
+    expect(await t.linkedBill()).toBe(t.bill.id);
+  });
+
+  test("no invoice is linked while Ramp does not send its bills to Carbon", async ({
+    db,
+    client
+  }) => {
+    const t = await createEnteredInvoice(db, client);
+    await seed(t, (trx) =>
+      trx
+        .updateTable("companyIntegration")
+        .set({ metadata: JSON.stringify({ pullBills: "false" }) })
+        .where("companyId", "=", t.companyId)
+        .where("id", "=", "ramp")
+        .execute()
+    );
+
+    await expect(t.link()).rejects.toThrow("does not send its bills");
+    expect(await t.options()).toEqual({ canLink: false, canUnlink: false });
+    expect(await t.linkedBill()).toBeNull();
   });
 });

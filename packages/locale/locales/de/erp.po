@@ -16100,6 +16100,9 @@ msgstr "In Bearbeitung"
 msgid "In Progress"
 msgstr "In Bearbeitung"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr ""
+
 msgid "In Review"
 msgstr "In Überprüfung"
 
@@ -18149,6 +18152,9 @@ msgstr "Link außerhalb des Unternehmens"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Verknüpfen Sie diesen Carbon-Kunden mit einem davon, oder erstellen Sie einen separaten Stripe-Kunden."
 
+msgid "Link to Ramp bill"
+msgstr ""
+
 msgid "Link to sales order line"
 msgstr "Mit Kundenauftragsposition verknüpfen"
 
@@ -18180,6 +18186,9 @@ msgstr "Verknüpfter Datensatz"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Mit einem gemeinsamen Abschnitt verknüpft. Bearbeiten Sie ihn in der Bibliothek, um ihn überall zu aktualisieren."
+
+msgid "Linked to Ramp bill"
+msgstr ""
 
 msgid "Links"
 msgstr "Links"
@@ -25619,6 +25628,9 @@ msgstr "Ramp erlaubt nur eine Verbindung. Trennen Sie das andere System in Ramp,
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp hat die Verbindung autorisiert, sie konnte jedoch nicht gespeichert werden. Versuchen Sie erneut, die Verbindung herzustellen."
+
+msgid "Ramp bill link or ID"
+msgstr ""
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "Ramp wurde verbunden, aber die Einrichtung wurde nicht abgeschlossen"
@@ -33207,6 +33219,9 @@ msgstr "Das Angebot wird mit einem Revisionssuffix kopiert"
 msgid "The Ramp connection expired"
 msgstr "Die Ramp-Verbindung ist abgelaufen"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr ""
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "Der Satz gilt von dieser Periode bis zum Ende des Jahres"
 
@@ -35368,6 +35383,9 @@ msgstr "Unbegrenzte Datensätze"
 msgid "Unlink"
 msgstr "Verknüpfung aufheben"
 
+msgid "Unlink from Ramp bill"
+msgstr ""
+
 msgid "Unlink job from sales order?"
 msgstr "Fertigungsauftrag von Kundenauftrag trennen?"
 
@@ -35376,6 +35394,9 @@ msgstr "Retoure von der Bestellung trennen?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "RMA vom Kundenauftrag abkoppeln?"
+
+msgid "Unlinked from Ramp bill"
+msgstr ""
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35802,6 +35823,9 @@ msgstr "Berechnete Kosten für {0} verwenden"
 
 msgid "Use the record's value"
 msgstr "Wert des Datensatzes verwenden"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr ""
 
 msgid "Used by"
 msgstr "Verwendet von"

@@ -16100,6 +16100,9 @@ msgstr "Em andamento"
 msgid "In Progress"
 msgstr "Em Andamento"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr ""
+
 msgid "In Review"
 msgstr "Em Revisão"
 
@@ -18149,6 +18152,9 @@ msgstr "vínculo fora da empresa"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Vincule este cliente Carbon a um deles ou crie um cliente Stripe separado."
 
+msgid "Link to Ramp bill"
+msgstr ""
+
 msgid "Link to sales order line"
 msgstr "Vincular à linha do pedido de venda"
 
@@ -18180,6 +18186,9 @@ msgstr "Registro Vinculado"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Vinculado a uma seção compartilhada. Edite-a na biblioteca para atualizá-la em todos os lugares."
+
+msgid "Linked to Ramp bill"
+msgstr ""
 
 msgid "Links"
 msgstr "Links"
@@ -25619,6 +25628,9 @@ msgstr "Ramp permite apenas um. Desconecte o outro sistema no Ramp ou conecte o 
 
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "O Ramp autorizou a conexão, mas não foi possível salvá-la. Tente conectar novamente."
+
+msgid "Ramp bill link or ID"
+msgstr ""
 
 msgid "Ramp connected but setup didn't finish"
 msgstr "O Ramp foi conectado, mas a configuração não foi concluída"
@@ -33207,6 +33219,9 @@ msgstr "A cotação será copiada com um sufixo de revisão"
 msgid "The Ramp connection expired"
 msgstr "A conexão com o Ramp está vencida"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr ""
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "A taxa se aplica deste período até o final do ano"
 
@@ -35368,6 +35383,9 @@ msgstr "Registros ilimitados"
 msgid "Unlink"
 msgstr "Desvinculação"
 
+msgid "Unlink from Ramp bill"
+msgstr ""
+
 msgid "Unlink job from sales order?"
 msgstr "Desvincular ordem de produção do pedido de venda?"
 
@@ -35376,6 +35394,9 @@ msgstr "Desvincular a devolução do pedido de compra?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "Desvincular a RMA do pedido de venda?"
+
+msgid "Unlinked from Ramp bill"
+msgstr ""
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -35802,6 +35823,9 @@ msgstr "Usar o custo calculado para {0}"
 
 msgid "Use the record's value"
 msgstr "Usar o valor do registro"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr ""
 
 msgid "Used by"
 msgstr "Usado por"

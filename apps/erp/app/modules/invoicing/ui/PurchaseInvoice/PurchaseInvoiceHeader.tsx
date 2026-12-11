@@ -25,9 +25,11 @@ import {
   LuCheckCheck,
   LuCoins,
   LuHandCoins,
+  LuLink,
   LuShoppingCart,
   LuTicketX,
-  LuTrash
+  LuTrash,
+  LuUnlink
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
 import { useAuditLog } from "~/components/AuditLog";
@@ -58,6 +60,9 @@ import { path } from "~/utils/path";
 import { isPurchaseInvoiceLocked } from "../../invoicing.models";
 import PurchaseInvoicePostModal from "./PurchaseInvoicePostModal";
 import PurchaseInvoicePostToLedgerModal from "./PurchaseInvoicePostToLedgerModal";
+import PurchaseInvoiceRampBillModal, {
+  PurchaseInvoiceRampBillUnlinkModal
+} from "./PurchaseInvoiceRampBillModal";
 import PurchaseInvoiceRoundingModal from "./PurchaseInvoiceRoundingModal";
 import PurchaseInvoiceVoidModal from "./PurchaseInvoiceVoidModal";
 
@@ -77,6 +82,8 @@ const PurchaseInvoiceHeader = () => {
   const postingModal = useDisclosure();
   const voidModal = useDisclosure();
   const roundingModal = useDisclosure();
+  const rampBillModal = useDisclosure();
+  const rampBillUnlinkModal = useDisclosure();
   const postToLedgerModal = useDisclosure();
   // The Post to GL dialog's facts as of its last opening, kept after it
   // closes. The post makes the invoice ineligible, and the page's
@@ -120,10 +127,13 @@ const PurchaseInvoiceHeader = () => {
         externalId: string | null;
         metadata: { deepLink?: string } | null;
       } | null;
+      /** Decided by the server, which decides again on the write. */
+      rampBillLink: { canLink: boolean; canUnlink: boolean };
     } & DocumentForceDeleteData
   >(path.to.purchaseInvoice(invoiceId));
   const rampMapping = routeData?.rampMapping ?? null;
   const rampDeepLink = rampMapping?.metadata?.deepLink ?? null;
+  const rampBillLink = routeData?.rampBillLink;
 
   const isSupplierApproved = useMemo(
     () =>
@@ -275,6 +285,30 @@ const PurchaseInvoiceHeader = () => {
           >
             <DropdownMenuIcon icon={<LuCoins />} />
             <Trans>Adjust for Rounding</Trans>
+          </DropdownMenuItem>
+        </>
+      )}
+      {(rampBillLink?.canLink || rampBillLink?.canUnlink) && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={
+              !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+            }
+            onClick={
+              rampBillLink.canLink
+                ? rampBillModal.onOpen
+                : rampBillUnlinkModal.onOpen
+            }
+          >
+            <DropdownMenuIcon
+              icon={rampBillLink.canLink ? <LuLink /> : <LuUnlink />}
+            />
+            {rampBillLink.canLink ? (
+              <Trans>Link to Ramp bill</Trans>
+            ) : (
+              <Trans>Unlink from Ramp bill</Trans>
+            )}
           </DropdownMenuItem>
         </>
       )}
@@ -495,6 +529,16 @@ const PurchaseInvoiceHeader = () => {
           onClose={roundingModal.onClose}
         />
       )}
+      <PurchaseInvoiceRampBillModal
+        open={rampBillModal.isOpen}
+        invoiceId={invoiceId}
+        onClose={rampBillModal.onClose}
+      />
+      <PurchaseInvoiceRampBillUnlinkModal
+        open={rampBillUnlinkModal.isOpen}
+        invoiceId={invoiceId}
+        onClose={rampBillUnlinkModal.onClose}
+      />
       <ConfirmDelete
         isOpen={deleteModal.isOpen}
         action={path.to.deletePurchaseInvoice(invoiceId)}

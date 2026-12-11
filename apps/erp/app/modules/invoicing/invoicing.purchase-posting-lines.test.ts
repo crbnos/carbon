@@ -13,6 +13,7 @@ import {
   buildPurchaseInvoicePostingLines,
   calculatePurchasePostingAmounts,
   type InvoicedPurchaseOrderLine,
+  pastDatedPurchaseInvoiceRefusal,
   type PurchaseInvoiceItem,
   type PurchaseInvoiceJournalLine,
   type PurchaseInvoicePostingLine,
@@ -907,5 +908,82 @@ describe("recoverable purchase tax", () => {
       amount: debit("liability", 200),
       quantity: 1
     });
+  });
+});
+
+// A past posting date is safe only when the post writes no record that
+// holds its own date, and never clears GR/IR before the receipt credited it.
+describe("pastDatedPurchaseInvoiceRefusal", () => {
+  type Line = Parameters<typeof pastDatedPurchaseInvoiceRefusal>[0][number];
+  const ordered = (clearing: Line["clearing"]): Line => ({
+    invoiceLineType: "Part",
+    projectId: null,
+    purchaseOrderLineId: "po-line-1",
+    clearing
+  });
+  const matched = { variance: 0, receivedOn: "2026-03-10" };
+
+  test.each<[string, Line]>([
+    ["goods received at the receipt's price", ordered(matched)],
+    [
+      "goods received on the posting date",
+      ordered({ ...matched, receivedOn: "2026-03-31" })
+    ],
+    ["goods not yet received", ordered(null)],
+    [
+      "a service",
+      {
+        ...ordered(null),
+        invoiceLineType: "Service",
+        purchaseOrderLineId: null
+      }
+    ],
+    [
+      "a G/L line",
+      {
+        ...ordered(null),
+        invoiceLineType: "G/L Account",
+        purchaseOrderLineId: null
+      }
+    ]
+  ])("an invoice for %s may post on a past date", (_name, line) => {
+    expect(pastDatedPurchaseInvoiceRefusal([line], "2026-03-31")).toBeNull();
+  });
+
+  test.each<[string, Line, string]>([
+    [
+      "a line that receives stock itself",
+      { ...ordered(null), purchaseOrderLineId: null },
+      "An invoice with a line that receives stock posts today."
+    ],
+    [
+      "a price that differs from its receipt",
+      ordered({ ...matched, variance: 20 }),
+      "An invoice whose price differs from its receipt changes inventory cost, so it posts today."
+    ],
+    [
+      "goods received after the posting date",
+      ordered({ ...matched, receivedOn: "2026-04-01" }),
+      "An invoice posts on or after the day its goods were received (2026-04-01)."
+    ],
+    [
+      "a fixed asset",
+      { ...ordered(null), invoiceLineType: "Fixed Asset" },
+      "An invoice that buys a fixed asset posts today."
+    ],
+    [
+      "a lease",
+      { ...ordered(null), invoiceLineType: "Lease" },
+      "An invoice that pays a lease posts today."
+    ],
+    [
+      "a project charge",
+      { ...ordered(matched), projectId: "project-1" },
+      "An invoice that charges a project posts today."
+    ]
+  ])("an invoice with %s posts today", (_name, line, reason) => {
+    expect(
+      pastDatedPurchaseInvoiceRefusal([ordered(matched), line], "2026-03-31")
+    ).toBe(reason);
   });
 });

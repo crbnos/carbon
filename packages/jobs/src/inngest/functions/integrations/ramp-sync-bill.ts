@@ -12,6 +12,7 @@ import {
 import { round } from "@carbon/database/precision";
 import {
   codeSelections,
+  isPostedRampBill,
   type RampBill,
   type RampClient,
   resolveRampSupplier
@@ -22,7 +23,6 @@ import { stripSpecialCharacters } from "@carbon/utils/string";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import {
-  isPostedRampBill,
   type RampBillLine,
   stageOrResumeRampBill
 } from "./ramp-sync-bill-stage";

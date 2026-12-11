@@ -945,6 +945,14 @@ export const purchaseInvoiceRoundingValidator = z.object({
   targetTotal: zfd.numeric(z.number({ error: "Amount to match is required" }))
 });
 
+/** Linking a posted purchase invoice to the Ramp bill it is. */
+export const purchaseInvoiceRampBillValidator = z.object({
+  rampBill: z
+    .string()
+    .trim()
+    .min(1, { message: "Ramp bill link or ID is required" })
+});
+
 /** Posting a purchase invoice: the day it posts on, and whether its receipt
  *  waits for serial or batch numbers. */
 export const purchaseInvoicePostValidator = z.object({
