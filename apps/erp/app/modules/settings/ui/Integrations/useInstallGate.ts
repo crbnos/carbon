@@ -29,8 +29,9 @@ type GatedIntegration = {
  * - `comingSoon`: the install is withheld (a company that installed it keeps it).
  * - `conflictsWith`: another integration holds the provider role, and a database
  *   trigger allows one active per role, so the install would fail after consent.
- * - `needsModeChoice`: an OAuth install whose mode decides the scopes it asks
- *   for, or whose environment and app are chosen before consent (`connectStep`).
+ * - `needsInstallDialog`: an OAuth install whose mode decides the scopes it
+ *   asks for, or whose environment and app are chosen before consent
+ *   (`connectStep`).
  * - `connectStep`: that second choice, with what the dialog needs to offer it.
  */
 export function useInstallGate(
@@ -49,7 +50,7 @@ export function useInstallGate(
       comingSoon: false,
       conflictsWith: null,
       modes: [] as InstallMode[],
-      needsModeChoice: false,
+      needsInstallDialog: false,
       connectStep: undefined
     };
   }
@@ -81,8 +82,8 @@ export function useInstallGate(
           redirectUri: integration.oauth.redirectUri
         }
       : undefined;
-  const needsModeChoice =
+  const needsInstallDialog =
     !!integration.oauth && (modes.length > 0 || !!connectStep);
 
-  return { comingSoon, conflictsWith, modes, needsModeChoice, connectStep };
+  return { comingSoon, conflictsWith, modes, needsInstallDialog, connectStep };
 }

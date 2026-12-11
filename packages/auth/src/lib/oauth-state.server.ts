@@ -66,19 +66,21 @@ type StoredOAuthState = OAuthStatePayload &
 
 type StoredOAuthStates = Record<string, StoredOAuthState>;
 
-const EXTRA_KEYS = [
-  "mode",
-  "name",
-  "connectionId",
-  "environment",
-  "clientId",
-  "pendingAppId"
-] as const satisfies readonly (keyof OAuthStateExtras)[];
+// A Record, so an extra added to the type and not here fails to compile:
+// it would be dropped from the stored state and from `sameExtras`.
+const EXTRA_KEYS = Object.keys({
+  mode: true,
+  name: true,
+  connectionId: true,
+  environment: true,
+  clientId: true,
+  pendingAppId: true
+} satisfies Record<keyof OAuthStateExtras, true>) as (keyof OAuthStateExtras)[];
 
 function extrasOf(stored: StoredOAuthState): OAuthStateExtras {
-  return Object.fromEntries(
-    EXTRA_KEYS.map((key) => [key, stored[key]])
-  ) as OAuthStateExtras;
+  const extras: OAuthStateExtras = {};
+  for (const key of EXTRA_KEYS) extras[key] = stored[key];
+  return extras;
 }
 
 /** A state issued for other extras is never handed to a connect for these. */

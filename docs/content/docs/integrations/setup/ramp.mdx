@@ -153,9 +153,13 @@ vendors:write
 | --- | --- |
 | *Another system is connected to Ramp as its accounting system* | Your other accounting system already holds Ramp's one spot. Uninstall Ramp in Carbon, then connect again and pick **Another system posts my ledger**. Or disconnect the other system in Ramp, then open the Ramp integration in Carbon and save its settings. |
 | *Ramp denied the connection* | Ramp refused access, for example because it was cancelled. Connect again and allow access, signed in as an Admin or Business Owner. |
+| *No Ramp environment chosen* | The connect didn't say Production or Sandbox. Press **Install** on the Ramp card and choose one. |
+| *Couldn't start the Ramp connection* | Carbon couldn't save your Ramp app before sending you to Ramp. Connect again. |
+| *Ramp is connected to another environment* | Ramp is installed in Production or Sandbox already. Uninstall Ramp in Carbon, then connect it in the other environment. |
+| *Couldn't read your Ramp app* | Carbon couldn't read the client secret it stored for this connect. Connect again. |
 | *The Ramp connection expired* | Carbon couldn't match this sign-in to one you started: it took over an hour, finished in another browser or Carbon account, or someone started another Ramp connection in the meantime. Start again from **Settings → Integrations**. |
 | *Ramp rejected the authorization* | Ramp refused the app's credentials. With your own app, check its client secret and that its redirect URL matches the one Carbon shows, and that the app belongs to the environment you picked. |
-| *Your Ramp app is missing* | Enter both the client ID and the client secret of your Ramp app. |
+| *Your Ramp app is missing* | Enter both the client ID and the client secret of your Ramp app, as Ramp shows them. |
 | *Carbon's Ramp app isn't available here* | Carbon's app connects to Ramp production only, and only when your Carbon has one. Use your own Ramp app. |
 | A bill didn't reach Ramp, and **Sync Activity** says the supplier *needs a contact email*, *a country* or *a two-letter state* | Add the missing detail to the supplier in Carbon. The bill is retried on the next sync. |
 | *Ramp connected but setup didn't finish* | Open the Ramp integration and save its settings to finish setup. If that fails too, uninstall Ramp and connect again. |
@@ -164,10 +168,13 @@ vendors:write
 
 The mode, the environment and the app are fixed for the install. The Ramp
 integration's settings show all three. To change any of them, uninstall Ramp in
-Carbon and connect again.
+Carbon and connect again. While Ramp is installed, Carbon refuses a connect in
+the other environment.
 
-Ramp's sandbox and production share nothing. When you connect in the other
-environment, Carbon forgets what pointed into the old one:
+Uninstalling removes Carbon's webhook from Ramp, and its accounting connection
+when Carbon is your accounting system. Ramp's sandbox and production share
+nothing, so when you then connect in the other environment, Carbon forgets what
+pointed into the old one:
 
 - The **Entity ID** setting.
 - The chart of accounts, cost centers and projects it sent to Ramp. Carbon sends
@@ -175,7 +182,8 @@ environment, Carbon forgets what pointed into the old one:
 - The vendors, purchase orders and payment requests it sent. Carbon finds or
   creates them again in the new environment. A payment request that was already
   **Sent** stays Sent and isn't sent again.
-- The **Sync Activity** warnings about items from the old environment.
+- Every **Sync Activity** entry about items from the old environment, whatever
+  its status.
 
 Charges, bills, reimbursements and payments already in Carbon stay. If you switch
 back, Carbon doesn't import them twice. Reconnecting in the same environment keeps

@@ -6987,6 +6987,9 @@ msgstr "Клиент Carbon не найден"
 msgid "Carbon column"
 msgstr "Столбец Carbon"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon не смог прочитать сохранённый клиентский секрет. Подключите Ramp снова."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon настроена так, как работает ваша организация, данные загружены, и ваша команда уверенно ею пользуется. Когда это так, вы готовы к запуску."
 
@@ -8443,6 +8446,9 @@ msgstr "Подключите обработчик Otherwise к узлу для �
 msgid "Connect the outside tools your company already runs on"
 msgstr "Подключить внешние инструменты, которые уже использует ваша организация"
 
+msgid "Connect this integration first"
+msgstr "Сначала подключите эту интеграцию"
+
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Подключите вашего поставщика удостоверений, вставив либо URL его метаданных, либо его необработанный XML-файл метаданных — ровно один из двух."
 
@@ -9320,6 +9326,9 @@ msgstr "Не удалось загрузить целевые значения �
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Не удалось загрузить налоговые ставки поставщика — проверьте соединение и перезагрузите."
+
+msgid "Couldn't read your Ramp app"
+msgstr "Не удалось прочитать ваше приложение Ramp"
 
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "Не удалось перепланировать задание. Пожалуйста, попробуйте еще раз."
@@ -13126,8 +13135,8 @@ msgstr "Введите дебеты как положительные значе
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Укажите, сколько из партии {lotSize} прошло контроль. Принятое количество готово к размещению. Остальное задержано до закрытия NCR."
 
-msgid "Enter its client ID and client secret, then connect again."
-msgstr "Введите его Client ID и клиентский секрет, затем подключитесь снова."
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Введите Client ID и клиентский секрет так, как их показывает Ramp, затем подключитесь снова."
 
 msgid "Enter number…"
 msgstr "Введите число…"
@@ -24410,6 +24419,9 @@ msgstr "Нажмите '/' для команд"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "Нажмите «/» для команд или {mentionChar}, чтобы упомянуть деталь"
 
+msgid "Press Install on its card to connect it."
+msgstr "Нажмите «Установить» на её карточке, чтобы подключить её."
+
 msgid "Prev"
 msgstr "Пред"
 
@@ -24697,6 +24709,10 @@ msgstr "Проблемы с продуктом во время гиперпом�
 msgid "Product support"
 msgstr "Поддержка продукта"
 
+msgid "Production"
+msgstr "Производство"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "Производство"
 
@@ -25609,6 +25625,9 @@ msgstr "Ramp отклонил подключение"
 
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp не вернул код авторизации"
+
+msgid "Ramp is connected to another environment"
+msgstr "Ramp подключён к другой среде"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp отклонил авторизацию"
@@ -28143,6 +28162,10 @@ msgstr "Стандарт выборочного контроля"
 
 msgid "Sampling standard updated"
 msgstr "Нормальный выборочный контроль обновлен"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "Тестовая среда"
 
 msgid "Satisfied by"
 msgstr "Удовлетворяется"
@@ -33852,6 +33875,9 @@ msgstr "У этого плана контроля нет рабочих инст
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Эту интеграцию нельзя подключить в этом экземпляре Carbon."
 
+msgid "This integration can't be connected this way"
+msgstr "Эту интеграцию нельзя подключить таким способом"
+
 msgid "This integration isn't available yet"
 msgstr "Эта интеграция пока недоступна"
 
@@ -35190,6 +35216,9 @@ msgstr "Сначала удалите {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Сначала удалите {conflictsWith}"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Удалите Ramp, затем подключите его в нужной среде."
 
 msgid "Uninvoiced Shipments"
 msgstr "Неотфактурованные отгрузки"

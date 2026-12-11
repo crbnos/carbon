@@ -6987,6 +6987,9 @@ msgstr "कार्बन क्लाइंट नहीं मिला"
 msgid "Carbon column"
 msgstr "कार्बन कॉलम"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon सहेजा गया क्लाइंट सीक्रेट नहीं पढ़ सका। Ramp को फिर से कनेक्ट करें।"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon को आपकी कंपनी के तरीके से कॉन्फ़िगर किया गया है, आपका डेटा लोड किया गया है, और आपकी टीम इसे उपयोग करने में आत्मविश्वास रखती है। जब यह सच हो, तो आप लाइव जाने के लिए तैयार हैं।"
 
@@ -8443,6 +8446,9 @@ msgstr "कोई शर्त मेल नहीं खाने पर चल
 msgid "Connect the outside tools your company already runs on"
 msgstr "उन बाहरी उपकरणों को कनेक्ट करें जो आपकी कंपनी पहले से चला रही है"
 
+msgid "Connect this integration first"
+msgstr "पहले इस एकीकरण को कनेक्ट करें"
+
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "अपने आइडेंटिटी प्रदाता को जोड़ें इसके मेटाडेटा URL या इसके कच्चे मेटाडेटा XML को पेस्ट करके — इन दोनों में से केवल एक।"
 
@@ -9320,6 +9326,9 @@ msgstr "प्रदाता के आयाम लक्ष्य लोड �
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "प्रदाता की कर दरें लोड नहीं हो सकीं — कनेक्शन की जांच करें और पुनः लोड करें।"
+
+msgid "Couldn't read your Ramp app"
+msgstr "आपका Ramp ऐप पढ़ा नहीं जा सका"
 
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "कार्य पुनर्निर्धारित नहीं हो सका। कृपया पुनः प्रयास करें।"
@@ -13126,8 +13135,8 @@ msgstr "डेबिट्स को सकारात्मक और क्�
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "बताएँ कि {lotSize} के लॉट में से कितना उत्तीर्ण हुआ। स्वीकृत मात्रा पुटअवे के लिए तैयार है। बाकी इसकी NCR बंद होने तक रोका रहता है।"
 
-msgid "Enter its client ID and client secret, then connect again."
-msgstr "इसका क्लाइंट ID और क्लाइंट सीक्रेट दर्ज करें, फिर दोबारा कनेक्ट करें।"
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "क्लाइंट ID और क्लाइंट सीक्रेट वैसे ही दर्ज करें जैसे Ramp उन्हें दिखाता है, फिर दोबारा कनेक्ट करें।"
 
 msgid "Enter number…"
 msgstr "संख्या दर्ज करें…"
@@ -24410,6 +24419,9 @@ msgstr "आदेशों के लिए '/' दबाएं"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "कमांड के लिए '/' दबाएं या पार्ट का उल्लेख करने के लिए {mentionChar} दबाएं"
 
+msgid "Press Install on its card to connect it."
+msgstr "इसे कनेक्ट करने के लिए इसके कार्ड पर इंस्टॉल करें दबाएँ।"
+
 msgid "Prev"
 msgstr "पिछला"
 
@@ -24697,6 +24709,10 @@ msgstr "हाइपरकेयर के दौरान उत्पाद �
 msgid "Product support"
 msgstr "उत्पाद समर्थन"
 
+msgid "Production"
+msgstr "उत्पादन"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "उत्पादन"
 
@@ -25609,6 +25625,9 @@ msgstr "Ramp ने कनेक्शन अस्वीकार कर दि
 
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp ने प्राधिकरण कोड नहीं लौटाया"
+
+msgid "Ramp is connected to another environment"
+msgstr "Ramp किसी दूसरे परिवेश से कनेक्ट है"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp ने प्राधिकरण अस्वीकार कर दिया"
@@ -28143,6 +28162,10 @@ msgstr "नमूना मानक"
 
 msgid "Sampling standard updated"
 msgstr "नमूनाकरण सामान्य अपडेट किया गया"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "सैंडबॉक्स"
 
 msgid "Satisfied by"
 msgstr "द्वारा संतुष्ट"
@@ -33852,6 +33875,9 @@ msgstr "इस निरीक्षण योजना में कोई क�
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "यह एकीकरण इस Carbon इंस्टेंस पर कनेक्ट नहीं किया जा सकता।"
 
+msgid "This integration can't be connected this way"
+msgstr "इस एकीकरण को इस तरह कनेक्ट नहीं किया जा सकता"
+
 msgid "This integration isn't available yet"
 msgstr "यह एकीकरण अभी उपलब्ध नहीं है"
 
@@ -35190,6 +35216,9 @@ msgstr "पहले {0} को अनइंस्टॉल करें"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "पहले {conflictsWith} को अनइंस्टॉल करें"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Ramp को अनइंस्टॉल करें, फिर उसे अपने चुने हुए परिवेश में कनेक्ट करें।"
 
 msgid "Uninvoiced Shipments"
 msgstr "बिना चालान वाले शिपमेंट"

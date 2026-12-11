@@ -8,18 +8,18 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
 import { Ramp } from "@carbon/ee";
 import {
+  discardPendingOAuthApp,
   type PendingOAuthApp,
   readPendingOAuthApp
 } from "@carbon/ee/integrations/pending-app";
 import {
   buildRampClient,
-  clearRampEnvironmentRows,
   exchangeRampOAuthCode,
   isRampSeatConflict,
-  patchRampOAuthCredentials,
   planRampCallbackApp,
-  readStoredRampEnvironment,
-  resolveConnectedProviderName
+  RampEnvironmentLockedError,
+  resolveConnectedProviderName,
+  saveRampOAuthConnection
 } from "@carbon/ee/ramp.server";
 import { rampOnInstall } from "@carbon/ee/ramp/hooks.server";
 import { getLogger } from "@carbon/logger";
@@ -100,8 +100,8 @@ async function readAccountingConnectionProvider(
  * `state` after the user approves. The signed state names the environment and
  * the app: the deployment's, or the company's own, whose secret the connect
  * staged in the vault. We exchange the code at that environment with that app,
- * store the tokens, the environment and the own app (the vault holds the
- * secrets via the atomic integration-state patch), and run the install converge
+ * store the tokens, the environment and the own app (`saveRampOAuthConnection`;
+ * the vault holds the secrets), and run the install converge
  * (chart-of-accounts push, connection, webhook, initial sync). Nothing about
  * the live connection changes before the exchange succeeds. Account mapping
  * happens afterwards in the integration's Details drawer.
@@ -110,6 +110,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { userId, companyId } = await authorize(request, {
     "settings.integrations": "Edit"
   });
+  const db = getDatabaseClient();
 
   const url = new URL(request.url);
   const searchParams = Object.fromEntries(url.searchParams.entries());
@@ -126,12 +127,35 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return connectionFailed("invalid-state", consumedState.cookie);
   }
 
+  // The state is spent, so the own app this connect staged can no longer be
+  // used: every failure from here removes it, unless a later connect has
+  // staged its own since.
+  const statePayload = consumedState.payload ?? {};
+  const failed = async (reason: IntegrationErrorCode<"ramp">) => {
+    if (statePayload.pendingAppId) {
+      try {
+        await discardPendingOAuthApp(
+          db,
+          companyId,
+          Ramp.id,
+          statePayload.pendingAppId
+        );
+      } catch (error) {
+        logger.error("Could not discard the pending Ramp app", {
+          companyId,
+          error
+        });
+      }
+    }
+    return connectionFailed(reason, consumedState.cookie);
+  };
+
   if (searchParams.error) {
     logger.error("Ramp authorization refused", {
       error: searchParams.error,
       errorDescription: searchParams.error_description
     });
-    return connectionFailed("denied", consumedState.cookie);
+    return failed("denied");
   }
 
   const rampAuthResponse = oAuthCallbackSchema.safeParse(searchParams);
@@ -139,21 +163,24 @@ export async function loader({ request }: LoaderFunctionArgs) {
     logger.error("Invalid Ramp auth response", {
       params: Object.keys(searchParams)
     });
-    return connectionFailed("invalid-response", consumedState.cookie);
+    return failed("invalid-response");
   }
 
   const { code } = rampAuthResponse.data;
 
   // The environment and app come off the SIGNED state; an own app's secret
   // from the vault, staged by the connect that issued this state.
-  const statePayload = consumedState.payload ?? {};
-  const serviceRole = getCarbonServiceRole();
   let pending: PendingOAuthApp | null = null;
   if (statePayload.clientId) {
     try {
-      pending = await readPendingOAuthApp(serviceRole, companyId, Ramp.id);
+      pending = await readPendingOAuthApp(
+        getCarbonServiceRole(),
+        companyId,
+        Ramp.id
+      );
     } catch (error) {
       logger.error("Could not read the pending Ramp app", { companyId, error });
+      return failed("app-unreadable");
     }
   }
   const target = planRampCallbackApp(statePayload, pending);
@@ -162,7 +189,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       companyId,
       reason: target.error
     });
-    return connectionFailed(target.error, consumedState.cookie);
+    return failed(target.error);
   }
 
   // The redirect_uri sent to Ramp's token endpoint MUST byte-for-byte match the
@@ -180,7 +207,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     exchanged = await exchangeRampOAuthCode(code, redirectUri, target);
   } catch (error) {
     logger.error("Ramp token exchange failed", { error, companyId });
-    return connectionFailed("token-exchange", consumedState.cookie);
+    return failed("token-exchange");
   }
 
   const { credentials, grantedScopes } = exchanged;
@@ -200,38 +227,25 @@ export async function loader({ request }: LoaderFunctionArgs) {
     credentials
   );
 
-  // Ids from one Ramp environment do not exist in the other. A connect that
-  // moves the company's Ramp state to the other environment removes what names
-  // the old one's objects; a reconnect in the same environment keeps all of it.
-  // The rows go first: if the credential write then fails, the stored
-  // environment is still the old one, so the next connect clears again, and
-  // every removed link is re-found or re-created at Ramp.
-  let environmentChanged: boolean;
   try {
-    environmentChanged =
-      (await readStoredRampEnvironment(serviceRole, companyId)) !==
-      credentials.environment;
-    if (environmentChanged) {
-      await clearRampEnvironmentRows(getDatabaseClient(), companyId);
-    }
-  } catch (error) {
-    logger.error("Failed to clear the previous Ramp environment's state", {
-      error,
-      companyId
-    });
-    return connectionFailed("save-failed", consumedState.cookie);
-  }
-
-  try {
-    await patchRampOAuthCredentials(serviceRole, companyId, {
+    await saveRampOAuthConnection(db, companyId, {
       credentials,
       grantedScopes,
       syncMode,
       accountingConnectionProvider,
-      environmentChanged,
       updatedBy: userId
     });
   } catch (error) {
+    if (error instanceof RampEnvironmentLockedError) {
+      logger.error(
+        "Ramp connect refused — the install is in another environment",
+        {
+          companyId,
+          environment: error.environment
+        }
+      );
+      return failed("environment-locked");
+    }
     // The one-active-per-role trigger raises 23505. Ramp's authorization
     // already succeeded at this point, so the honest report is "another spend
     // integration holds the slot", not a generic save failure.
@@ -239,10 +253,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       logger.error("Ramp connect refused — a spend integration is active", {
         companyId
       });
-      return connectionFailed("role-conflict", consumedState.cookie);
+      return failed("role-conflict");
     }
     logger.error("Failed to save Ramp integration", { error, companyId });
-    return connectionFailed("save-failed", consumedState.cookie);
+    return failed("save-failed");
   }
 
   try {

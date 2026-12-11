@@ -6987,6 +6987,9 @@ msgstr "Carbon-Client nicht gefunden"
 msgid "Carbon column"
 msgstr "Carbon-Spalte"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon konnte das gespeicherte Client-Secret nicht lesen. Verbinden Sie Ramp erneut."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon ist so konfiguriert, wie Ihr Unternehmen läuft, Ihre Daten sind geladen, und Ihr Team nutzt es sicher. Wenn das der Fall ist, sind Sie bereit, live zu gehen."
 
@@ -8443,6 +8446,9 @@ msgstr "Verbinden Sie das Otherwise-Handle mit einem Knoten, um auszuführen, we
 msgid "Connect the outside tools your company already runs on"
 msgstr "Verbinden Sie die externen Tools, die Ihr Unternehmen bereits nutzt"
 
+msgid "Connect this integration first"
+msgstr "Verbinden Sie diese Integration zuerst"
+
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Verbinden Sie Ihren Identitätsanbieter, indem Sie entweder seine Metadaten-URL oder sein Rohmetadaten-XML einfügen — genau eins von beiden."
 
@@ -9320,6 +9326,9 @@ msgstr "Die Dimensionsziele des Providers konnten nicht geladen werden — über
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Die Steuersätze des Anbieters konnten nicht geladen werden — überprüfen Sie die Verbindung und laden Sie neu."
+
+msgid "Couldn't read your Ramp app"
+msgstr "Ihre Ramp-App konnte nicht gelesen werden"
 
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "Der Auftrag konnte nicht umgeplant werden. Bitte versuchen Sie es erneut."
@@ -13126,8 +13135,8 @@ msgstr "Geben Sie Sollbeträge als positive und Habenbeträge als negative Betr�
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Geben Sie an, wie viel der Charge von {lotSize} bestanden hat. Die angenommene Menge ist bereit zur Einlagerung. Der Rest bleibt gesperrt, bis seine NCR abgeschlossen ist."
 
-msgid "Enter its client ID and client secret, then connect again."
-msgstr "Geben Sie die Client-ID und das Client-Secret der App ein und verbinden Sie sich dann erneut."
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Geben Sie die Client-ID und das Client-Secret so ein, wie Ramp sie anzeigt, und verbinden Sie sich dann erneut."
 
 msgid "Enter number…"
 msgstr "Zahl eingeben…"
@@ -24410,6 +24419,9 @@ msgstr "Drücke '/' für Befehle"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "‚/‘ für Befehle oder {mentionChar} eingeben, um ein Teil zu erwähnen"
 
+msgid "Press Install on its card to connect it."
+msgstr "Klicken Sie auf ihrer Karte auf „Installieren“, um sie zu verbinden."
+
 msgid "Prev"
 msgstr "Zurück"
 
@@ -24697,6 +24709,10 @@ msgstr "Produktprobleme während der Hypercare"
 msgid "Product support"
 msgstr "Produktunterstützung"
 
+msgid "Production"
+msgstr "Produktion"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "Produktion"
 
@@ -25609,6 +25625,9 @@ msgstr "Ramp hat die Verbindung abgelehnt"
 
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp hat keinen Autorisierungscode zurückgegeben"
+
+msgid "Ramp is connected to another environment"
+msgstr "Ramp ist mit einer anderen Umgebung verbunden"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp hat die Autorisierung abgelehnt"
@@ -28143,6 +28162,10 @@ msgstr "Stichprobenstandard"
 
 msgid "Sampling standard updated"
 msgstr "Stichprobenprüfung Normal aktualisiert"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "Sandbox"
 
 msgid "Satisfied by"
 msgstr "Erfüllt von"
@@ -33852,6 +33875,9 @@ msgstr "Dieser Prüfplan hat keine Arbeitsanweisungen."
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Diese Integration kann auf dieser Carbon-Instanz nicht verbunden werden."
 
+msgid "This integration can't be connected this way"
+msgstr "Diese Integration kann so nicht verbunden werden"
+
 msgid "This integration isn't available yet"
 msgstr "Diese Integration ist noch nicht verfügbar"
 
@@ -35190,6 +35216,9 @@ msgstr "Deinstallieren Sie {0} zuerst"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Deinstallieren Sie {conflictsWith} zuerst"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Deinstallieren Sie Ramp und verbinden Sie es dann in der gewünschten Umgebung."
 
 msgid "Uninvoiced Shipments"
 msgstr "Nicht fakturierte Lieferungen"

@@ -7,8 +7,13 @@ import { isBrowser } from "@carbon/utils/ssr";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
+import { getPath } from "../integrations/secrets";
 import { WebhookUrl } from "../integrations/webhook-url";
-import { rampEnvironmentOf, rampHosts } from "./hosts";
+import {
+  RAMP_CARBON_APP_ENVIRONMENT,
+  rampHosts,
+  storedRampEnvironment
+} from "./hosts";
 // Client-bundle safe: `modes` value-imports only the pure `spend/types` leaf;
 // everything else it touches is type-only and erased.
 import {
@@ -31,14 +36,10 @@ const SANDBOX = rampHosts("sandbox");
 
 /** The stored environment and own app of an install, for display. */
 function resolveRampConnectTarget(metadata: unknown) {
-  const credentials = ((metadata ?? {}) as { credentials?: unknown })
-    .credentials as { environment?: unknown; clientId?: unknown } | undefined;
+  const clientId = getPath(metadata, "credentials.clientId");
   return {
-    environment: rampEnvironmentOf(credentials?.environment),
-    clientId:
-      typeof credentials?.clientId === "string" && credentials.clientId
-        ? credentials.clientId
-        : undefined
+    environment: storedRampEnvironment(metadata),
+    clientId: typeof clientId === "string" && clientId ? clientId : undefined
   };
 }
 
@@ -78,9 +79,6 @@ const RampSettingsSchema = z.object({
 export const Ramp = defineIntegration({
   name: "Ramp",
   id: "ramp",
-  // Offered without RAMP_CLIENT_ID: a company can connect through its own Ramp
-  // app (`connectStep`), and then the deployment's app is simply not offered.
-  active: true,
   category: "Spend Management",
   providerRole: "spend" as const,
   logo: Logo,
@@ -122,7 +120,7 @@ export const Ramp = defineIntegration({
       },
       { id: "sandbox", label: "Sandbox", authUrl: SANDBOX.authorizeUrl }
     ],
-    carbonAppEnvironment: "production"
+    carbonAppEnvironment: RAMP_CARBON_APP_ENVIRONMENT
   },
   resolveConnectTarget: resolveRampConnectTarget,
   /**

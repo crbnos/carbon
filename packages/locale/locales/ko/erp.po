@@ -6987,6 +6987,9 @@ msgstr "Carbon 클라이언트를 찾을 수 없음"
 msgid "Carbon column"
 msgstr "Carbon 열"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon이 저장된 클라이언트 시크릿을 읽을 수 없습니다. Ramp를 다시 연결하세요."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon은 회사가 운영하는 방식으로 구성되고, 데이터가 로드되며, 팀이 확신을 가지고 사용할 때입니다. 그럴 때 실제 운영을 시작할 준비가 완료됩니다."
 
@@ -8443,6 +8446,9 @@ msgstr "조건이 일치하지 않을 때 실행할 노드에 Otherwise 핸들�
 msgid "Connect the outside tools your company already runs on"
 msgstr "회사에서 이미 사용 중인 외부 도구 연결"
 
+msgid "Connect this integration first"
+msgstr "먼저 이 연동을 연결하세요"
+
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "메타데이터 URL 또는 원본 메타데이터 XML 중 정확히 하나를 붙여넣어 자격 증명 공급자를 연결합니다."
 
@@ -9320,6 +9326,9 @@ msgstr "제공자의 차원 대상을 로드할 수 없습니다 — 연결을 �
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "제공자의 세금 요율을 로드할 수 없습니다. 연결을 확인하고 다시 로드하세요."
+
+msgid "Couldn't read your Ramp app"
+msgstr "Ramp 앱을 읽을 수 없습니다"
 
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "작업 일정을 변경할 수 없습니다. 다시 시도하세요."
@@ -13126,8 +13135,8 @@ msgstr "차변을 양수로, 대변을 음수로 입력하세요. CSV는 account
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "{lotSize}개 로트 중 통과한 수량을 입력하세요. 수락 수량은 적치할 수 있습니다. 나머지는 NCR이 종료될 때까지 보류됩니다."
 
-msgid "Enter its client ID and client secret, then connect again."
-msgstr "클라이언트 ID와 클라이언트 시크릿을 입력한 후 다시 연결하세요."
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Ramp에 표시된 그대로 클라이언트 ID와 클라이언트 시크릿을 입력한 후 다시 연결하세요."
 
 msgid "Enter number…"
 msgstr "숫자 입력…"
@@ -24410,6 +24419,9 @@ msgstr "'/'를 눌러 명령어 표시"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "명령은 '/', 부품 언급은 {mentionChar}를 누르세요"
 
+msgid "Press Install on its card to connect it."
+msgstr "연결하려면 해당 카드에서 설치를 누르세요."
+
 msgid "Prev"
 msgstr "이전"
 
@@ -24699,6 +24711,10 @@ msgstr "제품 지원"
 
 msgid "Production"
 msgstr "생산"
+
+msgctxt "provider environment"
+msgid "Production"
+msgstr "운영"
 
 msgid "Production Dashboard"
 msgstr "생산 대시보드"
@@ -25609,6 +25625,9 @@ msgstr "Ramp에서 연결을 거부했습니다"
 
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp에서 인증 코드를 반환하지 않았습니다"
+
+msgid "Ramp is connected to another environment"
+msgstr "Ramp가 다른 환경에 연결되어 있습니다"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp에서 인증을 거부했습니다"
@@ -28143,6 +28162,10 @@ msgstr "샘플링 표준"
 
 msgid "Sampling standard updated"
 msgstr "샘플링 보통 검사가 업데이트되었습니다"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "샌드박스"
 
 msgid "Satisfied by"
 msgstr "충족 대상"
@@ -33852,6 +33875,9 @@ msgstr "이 검사 계획에는 작업 표준서가 없습니다."
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "이 Carbon 인스턴스에서는 이 연동을 연결할 수 없습니다."
 
+msgid "This integration can't be connected this way"
+msgstr "이 연동은 이 방법으로 연결할 수 없습니다"
+
 msgid "This integration isn't available yet"
 msgstr "이 연동은 아직 사용할 수 없습니다"
 
@@ -35190,6 +35216,9 @@ msgstr "먼저 {0}을(를) 제거하세요"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "먼저 {conflictsWith}를 제거하세요"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Ramp를 제거한 후 원하는 환경에서 연결하세요."
 
 msgid "Uninvoiced Shipments"
 msgstr "미청구 출하"

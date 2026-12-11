@@ -7,13 +7,18 @@
 // The Ramp connect start and OAuth callback, end to end but for Ramp's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
+import { rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import { type Company, USER } from "@tests/helpers/company";
-import { testId } from "@tests/helpers/database";
+import { type Db, testId } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test as base } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { afterEach, beforeEach, vi } from "vitest";
-import { action as connectAction } from "~/routes/api+/integrations.$id.connect";
+import {
+  action as connectAction,
+  loader as connectLoader
+} from "~/routes/api+/integrations.$id.connect";
 import { loader } from "~/routes/api+/integrations.ramp.oauth";
 
 type Answer = (path: string, method: string) => Response | undefined;
@@ -103,7 +108,26 @@ type Callback = (options?: {
 /** What the connect route answered: where it sent the browser, and the state. */
 type Started = { location: URL; cookie: string; state: string };
 
-type Connect = (form: Record<string, string>) => Promise<Started>;
+type Connect = (
+  form: Record<string, string>,
+  options?: { integrationId?: string }
+) => Promise<Started>;
+
+const connectRequest = (
+  form: Record<string, string>,
+  cookie: string,
+  integrationId = "ramp"
+) => ({
+  request: new Request(
+    `http://localhost/api/integrations/${integrationId}/connect`,
+    {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: new URLSearchParams({ mode: "provider", ...form })
+    }
+  ),
+  params: { id: integrationId }
+});
 
 /** A session that may edit integrations. */
 const test = base
@@ -155,21 +179,28 @@ const test = base
   })
   /** The connect step's form, posted to the connect route. */
   .extend("startConnect", async ({ session }): Promise<Connect> => {
-    return async (form) => {
-      const response = (await connectAction({
-        request: new Request("http://localhost/api/integrations/ramp/connect", {
-          method: "POST",
-          headers: { Cookie: session.headers.Cookie },
-          body: new URLSearchParams({ mode: "provider", ...form })
-        }),
-        params: { id: "ramp" }
-      } as never)) as Response;
+    return async (form, { integrationId }: { integrationId?: string } = {}) => {
+      const response = (await connectAction(
+        connectRequest(form, session.headers.Cookie, integrationId) as never
+      )) as Response;
       const location = new URL(response.headers.get("Location")!);
       return {
         location,
         cookie: response.headers.get("Set-Cookie") ?? "",
         state: location.searchParams.get("state") ?? ""
       };
+    };
+  })
+  /** Uninstalls as the route does: the row is inactive when the hook runs. */
+  .extend("uninstall", async ({ company }) => {
+    return async () => {
+      await company.db
+        .updateTable("companyIntegration")
+        .set({ active: false })
+        .where("id", "=", "ramp")
+        .where("companyId", "=", company.companyId)
+        .execute();
+      await rampOnUninstall(company.companyId);
     };
   });
 
@@ -182,13 +213,18 @@ async function stored(company: Company) {
     .where("companyId", "=", company.companyId)
     .executeTakeFirst();
   if (!row) return undefined;
-  const metadata = (await resolveIntegrationSecrets(
-    getTestServiceRoleClient(),
-    company.companyId,
-    "ramp",
-    row.metadata as never,
+  // A row whose last secret was removed has no vault entry left to read.
+  const metadata = (
     row.secretRef
-  )) as Record<string, unknown>;
+      ? await resolveIntegrationSecrets(
+          getTestServiceRoleClient(),
+          company.companyId,
+          "ramp",
+          row.metadata as never,
+          row.secretRef
+        )
+      : row.metadata
+  ) as Record<string, unknown>;
   return { active: row.active, metadata, column: JSON.stringify(row.metadata) };
 }
 
@@ -293,12 +329,19 @@ test("answers each failure with its own code", async ({
   await failsWith("install-failed", "provider");
 
   ramp = () => undefined;
-  // Another spend integration holds the company's one active slot.
-  saveError = { status: 409, code: "23505" };
-  await failsWith("role-conflict");
-  saveError = { status: 500, code: "XX000" };
+  await loseVaultEntry(company);
   await failsWith("save-failed");
 });
+
+/** Points the row at a vault entry that does not exist: the save fails. */
+async function loseVaultEntry(company: Company) {
+  await company.db
+    .updateTable("companyIntegration")
+    .set({ secretRef: crypto.randomUUID() })
+    .where("id", "=", "ramp")
+    .where("companyId", "=", company.companyId)
+    .execute();
+}
 
 const ownApp = { clientId: "own-app", clientSecret: "own-app-secret" };
 const sandboxOwnApp = { environment: "sandbox", app: "own", ...ownApp };
@@ -358,6 +401,72 @@ test("refuses a connect step that names no usable environment or app", async ({
   expect(await refusal({ ...sandboxOwnApp, mode: "nonsense" })).toBe(
     "invalid-mode"
   );
+  // The client id rides the state cookie, which a browser drops past 4 KB.
+  expect(await refusal({ ...sandboxOwnApp, clientId: "a".repeat(257) })).toBe(
+    "app-required"
+  );
+  expect(await stored(company)).toBeUndefined();
+});
+
+// The connect step's choice is posted, never read off a link.
+test("starts a connect with a connect step only from its form", async ({
+  company,
+  session
+}) => {
+  const response = (await connectLoader({
+    request: new Request(
+      "http://localhost/api/integrations/ramp/connect?mode=provider",
+      { headers: { Cookie: session.headers.Cookie } }
+    ),
+    params: { id: "ramp" }
+  } as never)) as Response;
+
+  expect(
+    new URL(response.headers.get("Location")!).searchParams.get("error")
+  ).toBe("invalid-environment");
+  expect(response.headers.get("Set-Cookie")).toBeNull();
+  expect(await stored(company)).toBeUndefined();
+});
+
+test("refuses a posted connect for an integration without a connect step", async ({
+  startConnect
+}) => {
+  for (const integrationId of ["xero", "paperless-parts"]) {
+    const { location, cookie } = await startConnect(sandboxOwnApp, {
+      integrationId
+    });
+    expect(location.searchParams.get("error")).toBe("not-oauth");
+    expect(cookie).toBe("");
+  }
+});
+
+test("refuses a caller who may not edit integrations, staging nothing", async ({
+  company
+}) => {
+  const viewer = await employeeSession(company, [
+    { module: "Settings", page: "settings.integrations", level: "View" }
+  ]);
+  const refused = await connectAction(
+    connectRequest(sandboxOwnApp, viewer.headers.Cookie) as never
+  ).then(
+    () => undefined,
+    (thrown: unknown) => thrown as Response
+  );
+
+  expect(refused?.status).toBe(302);
+  expect(refused?.headers.get("Location")).not.toContain("ramp.com");
+  expect(await stored(company)).toBeUndefined();
+});
+
+test("sends nobody to consent when the own app could not be staged", async ({
+  company,
+  startConnect
+}) => {
+  saveError = { status: 500, code: "XX000" };
+  const { location, cookie } = await startConnect(sandboxOwnApp);
+
+  expect(location.searchParams.get("error")).toBe("connect-failed");
+  expect(cookie).toBe("");
   expect(await stored(company)).toBeUndefined();
 });
 
@@ -396,6 +505,7 @@ test("connects through the own app at the sandbox and drops its pending entry", 
 // A second connect replaces the pending app; the first callback must not
 // exchange its code with an app its consent was not given to.
 test("refuses a callback whose pending app was replaced or never staged", async ({
+  company,
   startConnect,
   callback
 }) => {
@@ -404,6 +514,45 @@ test("refuses a callback whose pending app was replaced or never staged", async 
 
   expect((await callback({ started: first })).location).toBe(
     `${INTEGRATIONS}?integration=ramp&error=app-missing`
+  );
+  expect(calls).toEqual([]);
+  // The later connect can still finish.
+  expect((await stored(company))!.metadata.pendingApp).toMatchObject({
+    clientId: "other-app"
+  });
+});
+
+// The state is spent, so its own app can never be used.
+test("removes the staged app of a connect that ends without a connection", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  await callback({
+    started: await startConnect(sandboxOwnApp),
+    query: { error: "access_denied" }
+  });
+  expect((await stored(company))!.metadata).not.toHaveProperty("pendingApp");
+
+  ramp = (path) => (isToken(path) ? refused() : undefined);
+  await callback({ started: await startConnect(sandboxOwnApp) });
+  const row = await stored(company);
+  expect(row!.metadata).not.toHaveProperty("pendingApp");
+  expect(row!.active).toBe(false);
+});
+
+// A vault that cannot be read is not the same as a replaced app: connecting
+// again may well work.
+test("says the staged app could not be read when its vault entry is gone", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  const started = await startConnect(sandboxOwnApp);
+  await loseVaultEntry(company);
+
+  expect((await callback({ started })).location).toBe(
+    `${INTEGRATIONS}?integration=ramp&error=app-unreadable`
   );
   expect(calls).toEqual([]);
 });
@@ -418,7 +567,7 @@ test("leaves the live connection untouched when the code exchange fails", async 
 
   ramp = (path) => (isToken(path) ? refused() : undefined);
   const { location } = await callback({
-    started: await startConnect(sandboxOwnApp)
+    started: await startConnect({ ...sandboxOwnApp, environment: "production" })
   });
 
   expect(location).toBe(
@@ -428,6 +577,27 @@ test("leaves the live connection untouched when the code exchange fails", async 
     before!.metadata.credentials
   );
 });
+
+/** Links of what Carbon sent to Ramp, or set up there: ids of one environment. */
+const OUTBOUND_LINKS = [
+  "account",
+  "costCenter",
+  "costCenterField",
+  "paymentRequest",
+  "project",
+  "projectField",
+  "purchaseOrder",
+  "vendor"
+];
+/** Links of what Carbon imported: they guard against importing it twice. */
+const IMPORTED_LINKS = [
+  "bill",
+  "cardBillPayment",
+  "charge",
+  "merchant",
+  "payment",
+  "reimbursement"
+];
 
 /** Ramp-side ids of a connected company, and the links of what it imported. */
 async function seedRampState(company: Company) {
@@ -450,7 +620,7 @@ async function seedRampState(company: Company) {
   await company.db
     .insertInto("externalIntegrationMapping")
     .values(
-      ["vendor", "account", "charge"].map((entityType) => ({
+      [...OUTBOUND_LINKS, ...IMPORTED_LINKS].map((entityType) => ({
         entityType,
         entityId: testId(),
         integration: "ramp",
@@ -483,7 +653,6 @@ async function rampState(company: Company) {
       .select("entityType")
       .where("companyId", "=", company.companyId)
       .where("integration", "=", "ramp")
-      .orderBy("entityType")
       .execute(),
     company.db
       .selectFrom("accountingSyncOperation")
@@ -498,20 +667,22 @@ async function rampState(company: Company) {
     webhookSecret: metadata.webhookSecret,
     entityId: metadata.entityId,
     cursors: metadata.cursors,
-    mappings: mappings.map((m) => m.entityType),
+    mappings: mappings.map((m) => m.entityType).sort(),
     inbox: inbox.length
   };
 }
 
 // Ramp ids from one environment do not exist in the other. Links of what
 // Carbon imported stay: they guard against importing it twice.
-test("clears the old environment's ids when the connection moves to the sandbox", async ({
+test("clears the old environment's ids when an uninstalled connection moves to the sandbox", async ({
   company,
   startConnect,
-  callback
+  callback,
+  uninstall
 }) => {
   await callback();
   await seedRampState(company);
+  await uninstall();
 
   await callback({ started: await startConnect(sandboxOwnApp) });
 
@@ -521,7 +692,7 @@ test("clears the old environment's ids when the connection moves to the sandbox"
     webhookSecret: "webhook-secret",
     entityId: undefined,
     cursors: undefined,
-    mappings: ["charge"],
+    mappings: [...IMPORTED_LINKS].sort(),
     inbox: 0
   });
 });
@@ -532,7 +703,7 @@ const seededRampState = {
   webhookSecret: "old-webhook-secret",
   entityId: "entity-old",
   cursors: { repaymentsRepaidAt: "2026-09-01T00:00:00Z" },
-  mappings: ["account", "charge", "vendor"],
+  mappings: [...OUTBOUND_LINKS, ...IMPORTED_LINKS].sort(),
   inbox: 1
 };
 
@@ -578,3 +749,171 @@ test("keeps every id when a connection stored without an environment is renewed 
 
   expect(await rampState(company)).toEqual(seededRampState);
 });
+
+// A connect that moved a live install would forget Carbon's accounting
+// connection and webhook at Ramp, which only an uninstall removes.
+test("refuses to move a live install to the other environment before consent", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  await callback();
+  await seedRampState(company);
+  calls = [];
+
+  const { location, cookie } = await startConnect(sandboxOwnApp);
+
+  expect(location.searchParams.get("error")).toBe("environment-locked");
+  expect(cookie).toBe("");
+  expect(calls).toEqual([]);
+  expect((await stored(company))!.metadata).not.toHaveProperty("pendingApp");
+  expect(await rampState(company)).toEqual(seededRampState);
+});
+
+// A connect started before another one installed Ramp elsewhere.
+test("refuses to move a live install to the other environment after consent", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  const production = await startConnect({
+    environment: "production",
+    app: "carbon"
+  });
+  await callback({ started: await startConnect(sandboxOwnApp) });
+  await seedRampState(company);
+
+  expect((await callback({ started: production })).location).toBe(
+    `${INTEGRATIONS}?integration=ramp&error=environment-locked`
+  );
+  expect(await rampState(company)).toEqual(seededRampState);
+  expect((await stored(company))!.metadata.credentials).toMatchObject({
+    environment: "sandbox",
+    clientId: "own-app"
+  });
+});
+
+// Tokens issued to Carbon's app cannot be refreshed with the company's.
+test("forgets the company's own app when it reconnects through Carbon's", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  const productionOwnApp = { ...sandboxOwnApp, environment: "production" };
+  await callback({ started: await startConnect(productionOwnApp) });
+  rampRequests = [];
+
+  await callback({
+    started: await startConnect({ environment: "production", app: "carbon" })
+  });
+
+  expect(rampRequests[0]).toEqual({
+    host: "api.ramp.com",
+    path: "/developer/v1/token",
+    authorization: `Basic ${Buffer.from("client:secret").toString("base64")}`
+  });
+  const { credentials } = (await stored(company))!.metadata as {
+    credentials: Record<string, unknown>;
+  };
+  expect(credentials).not.toHaveProperty("clientId");
+  expect(credentials).not.toHaveProperty("clientSecret");
+});
+
+// The removal and the save commit together: a save the database refuses
+// leaves every id of the old environment in place.
+test("keeps the old environment's ids when the move's save fails", async ({
+  company,
+  startConnect,
+  callback,
+  uninstall
+}) => {
+  await callback({ started: await startConnect(sandboxOwnApp) });
+  await seedRampState(company);
+  await uninstall();
+  const before = await rampState(company);
+  await loseVaultEntry(company);
+
+  expect(
+    (
+      await callback({
+        started: await startConnect({
+          environment: "production",
+          app: "carbon"
+        })
+      })
+    ).location
+  ).toBe(`${INTEGRATIONS}?integration=ramp&error=save-failed`);
+  expect(
+    await company.db
+      .selectFrom("externalIntegrationMapping")
+      .select("entityType")
+      .where("companyId", "=", company.companyId)
+      .where("integration", "=", "ramp")
+      .execute()
+      .then((rows) => rows.map((row) => row.entityType).sort())
+  ).toEqual(before.mappings);
+});
+
+// Two connects in different environments finish at once: the second reads
+// what the first saved, so it is refused instead of saving production
+// credentials over the sandbox's ids.
+test("serializes two connects that finish at once in different environments", async ({
+  company,
+  startConnect,
+  callback,
+  uninstall,
+  connect
+}) => {
+  await callback();
+  await seedRampState(company);
+  await uninstall();
+  const sandbox = await startConnect(sandboxOwnApp);
+  const production = await startConnect({
+    environment: "production",
+    app: "carbon"
+  });
+
+  const holder = await connect();
+  const { rows } = await sql<{
+    pid: number;
+  }>`SELECT pg_backend_pid() AS pid`.execute(holder);
+  const blocker = rows[0]!.pid;
+  const finished = await holder.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${company.companyId}\x1framp`}, 0))`.execute(
+      trx
+    );
+    const first = callback({ started: sandbox });
+    await vi.waitUntil(async () => (await waiting(company.db, blocker)) === 1, {
+      timeout: 15_000,
+      interval: 20
+    });
+    const second = callback({ started: production });
+    await vi.waitUntil(async () => (await waiting(company.db, blocker)) === 2, {
+      timeout: 15_000,
+      interval: 20
+    });
+    return [first, second] as const;
+  });
+
+  expect(
+    (await Promise.all(finished)).map((result) => result.location)
+  ).toEqual([
+    INTEGRATIONS,
+    `${INTEGRATIONS}?integration=ramp&error=environment-locked`
+  ]);
+  expect((await stored(company))!.metadata.credentials).toMatchObject({
+    environment: "sandbox"
+  });
+  expect((await rampState(company)).mappings).toEqual(
+    [...IMPORTED_LINKS].sort()
+  );
+});
+
+/** How many connections wait on a lock `blocker` holds. */
+async function waiting(monitor: Db, blocker: number) {
+  const { rows } = await sql<{ count: number }>`
+    SELECT count(*)::int AS count FROM pg_stat_activity
+    WHERE ${blocker} = ANY(pg_blocking_pids(pid))
+  `.execute(monitor);
+  return rows[0]!.count;
+}

@@ -6987,6 +6987,9 @@ msgstr "Carbonクライアントが見つかりません"
 msgid "Carbon column"
 msgstr "Carbonカラム"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "保存したクライアントシークレットを Carbon が読み取れませんでした。Ramp をもう一度接続してください。"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbonが会社の運用方法に従って構成されており、データがロードされ、チームがそれを自信を持って使用できるようになります。その場合、本番環境へのリリースの準備ができています。"
 
@@ -8443,6 +8446,9 @@ msgstr "条件に一致しないときに実行するノードにOtherwiseハン
 msgid "Connect the outside tools your company already runs on"
 msgstr "会社がすでに実行している外部ツールに接続"
 
+msgid "Connect this integration first"
+msgstr "先にこの連携を接続してください"
+
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "IDプロバイダーのメタデータURLまたは生のメタデータXMLを貼り付けて接続します。どちらか一つだけを入力してください。"
 
@@ -9320,6 +9326,9 @@ msgstr "プロバイダーのディメンションターゲットを読み込め
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "プロバイダーの税率を読み込めませんでした。接続を確認してリロードしてください。"
+
+msgid "Couldn't read your Ramp app"
+msgstr "Ramp アプリを読み取れませんでした"
 
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "ジョブを再スケジュールできませんでした。もう一度お試しください。"
@@ -13126,8 +13135,8 @@ msgstr "借方を正の数で、貸方を負の数で入力してください。
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "{lotSize} のロットのうち合格した数量を入力してください。承諾数量は格納できます。残りは NCR がクローズされるまで保留されます。"
 
-msgid "Enter its client ID and client secret, then connect again."
-msgstr "そのクライアント ID とクライアントシークレットを入力し、もう一度接続してください。"
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Ramp に表示されているとおりにクライアント ID とクライアントシークレットを入力し、もう一度接続してください。"
 
 msgid "Enter number…"
 msgstr "数字を入力..."
@@ -24410,6 +24419,9 @@ msgstr "コマンドを実行するには「/」を押してください"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "'/' でコマンド、{mentionChar} で部品をメンション"
 
+msgid "Press Install on its card to connect it."
+msgstr "接続するには、そのカードの「インストール」を押してください。"
+
 msgid "Prev"
 msgstr "前へ"
 
@@ -24699,6 +24711,10 @@ msgstr "製品サポート"
 
 msgid "Production"
 msgstr "生産"
+
+msgctxt "provider environment"
+msgid "Production"
+msgstr "本番環境"
 
 msgid "Production Dashboard"
 msgstr "生産ダッシュボード"
@@ -25609,6 +25625,9 @@ msgstr "Ramp が接続を拒否しました"
 
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp が認可コードを返しませんでした"
+
+msgid "Ramp is connected to another environment"
+msgstr "Ramp は別の環境に接続されています"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp が認可を拒否しました"
@@ -28143,6 +28162,10 @@ msgstr "抜取検査基準"
 
 msgid "Sampling standard updated"
 msgstr "抜取検査水準が更新されました"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "サンドボックス"
 
 msgid "Satisfied by"
 msgstr "～により満たされる"
@@ -33852,6 +33875,9 @@ msgstr "この検査計画には作業手順書がありません。"
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "この連携はこのCarbonインスタンスでは接続できません。"
 
+msgid "This integration can't be connected this way"
+msgstr "この連携はこの方法では接続できません"
+
 msgid "This integration isn't available yet"
 msgstr "この連携はまだご利用いただけません"
 
@@ -35190,6 +35216,9 @@ msgstr "{0}をアンインストールしてください"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "まず{conflictsWith}をアンインストールしてください"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Ramp をアンインストールしてから、使用する環境で接続してください。"
 
 msgid "Uninvoiced Shipments"
 msgstr "未請求の出荷"

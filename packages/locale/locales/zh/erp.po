@@ -6987,6 +6987,9 @@ msgstr "找不到 Carbon 客户端"
 msgid "Carbon column"
 msgstr "Carbon 列"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon 无法读取其保存的客户端密钥。请重新连接 Ramp。"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon已按照您的公司运营方式进行配置，您的数据已加载，您的团队对其使用有信心。当这一切都实现时，您就可以准备上线了。"
 
@@ -8443,6 +8446,9 @@ msgstr "将 Otherwise 句柄连接到节点，以便在没有条件匹配时运�
 msgid "Connect the outside tools your company already runs on"
 msgstr "连接您的公司已在使用的外部工具"
 
+msgid "Connect this integration first"
+msgstr "请先连接此集成"
+
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "通过粘贴身份提供商的元数据 URL 或原始元数据 XML(两者中恰好一个)来连接您的身份提供商。"
 
@@ -9320,6 +9326,9 @@ msgstr "无法加载提供商的维度目标 — 检查连接并重新加载。"
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "无法加载提供商的税率——检查连接并重新加载。"
+
+msgid "Couldn't read your Ramp app"
+msgstr "无法读取您的 Ramp 应用"
 
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "无法重新安排作业。请重试。"
@@ -13126,8 +13135,8 @@ msgstr "输入借方为正数，贷方为负数。CSV 需要包含以下列：ac
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "请输入 {lotSize} 批次中通过的数量。接受数量可以上架。其余部分保持冻结，直到其 NCR 关闭。"
 
-msgid "Enter its client ID and client secret, then connect again."
-msgstr "输入其客户端 ID 和客户端密钥，然后重新连接。"
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "按 Ramp 显示的内容输入客户端 ID 和客户端密钥，然后重新连接。"
 
 msgid "Enter number…"
 msgstr "输入数字…"
@@ -24410,6 +24419,9 @@ msgstr "按 '/' 查看命令"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "按“/”使用命令，或输入 {mentionChar} 提及零件"
 
+msgid "Press Install on its card to connect it."
+msgstr "在其卡片上点击“安装”以连接。"
+
 msgid "Prev"
 msgstr "上一页"
 
@@ -24697,6 +24709,10 @@ msgstr "超级护理期间的产品问题"
 msgid "Product support"
 msgstr "产品支持"
 
+msgid "Production"
+msgstr "生产"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "生产"
 
@@ -25609,6 +25625,9 @@ msgstr "Ramp 拒绝了连接"
 
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp 未返回授权代码"
+
+msgid "Ramp is connected to another environment"
+msgstr "Ramp 已连接到另一个环境"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp 拒绝了授权"
@@ -28143,6 +28162,10 @@ msgstr "抽样正常检验"
 
 msgid "Sampling standard updated"
 msgstr "抽样正常检验已更新"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "沙盒"
 
 msgid "Satisfied by"
 msgstr "由...满足"
@@ -33852,6 +33875,9 @@ msgstr "此检验计划没有作业指导书。"
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "此集成无法在此 Carbon 实例上连接。"
 
+msgid "This integration can't be connected this way"
+msgstr "无法以这种方式连接此集成"
+
 msgid "This integration isn't available yet"
 msgstr "此集成尚不可用"
 
@@ -35190,6 +35216,9 @@ msgstr "请先卸载 {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "先卸载 {conflictsWith}"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "卸载 Ramp，然后在所需环境中连接。"
 
 msgid "Uninvoiced Shipments"
 msgstr "未开票发货"

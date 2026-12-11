@@ -9,15 +9,17 @@ import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import {
   getIntegrationIdsByRole,
   integrations,
-  type OAuthConnectStep
+  type OAuthConfig,
+  type OAuthConnectStep,
+  type OAuthConnectTarget
 } from "@carbon/ee";
 import { stagePendingOAuthApp } from "@carbon/ee/integrations/pending-app";
 import { getLogger } from "@carbon/logger";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { integrationConnectValidator } from "~/modules/settings/settings.models";
 import {
   buildIntegrationOAuthUrl,
-  type IntegrationConnectAppRequest,
   type IntegrationRole,
   isIntegrationInstallWithheld,
   planIntegrationConnect,
@@ -33,18 +35,21 @@ export const config = {
 
 const logger = getLogger("erp", "integrations", "connect");
 
-type OAuthDescriptor = {
-  authUrl: string;
-  clientId: string;
-  redirectUri: string;
-  scopes: readonly string[];
-};
+function refused(
+  integrationId: string | undefined,
+  error: string,
+  conflictsWith?: string
+) {
+  const search = new URLSearchParams({ error });
+  if (integrationId) search.set("integration", integrationId);
+  if (conflictsWith) search.set("conflictsWith", conflictsWith);
+  return redirectExternal(`${getAppUrl()}${path.to.integrations}?${search}`);
+}
 
-function refused(integrationId: string | undefined, error: string) {
-  const integration = integrationId ? `&integration=${integrationId}` : "";
-  return redirectExternal(
-    `${getAppUrl()}${path.to.integrations}?error=${error}${integration}`
-  );
+type Caller = Awaited<ReturnType<typeof authorizeConnect>>;
+
+function authorizeConnect(request: Request) {
+  return authorize(request, { "settings.integrations": "Edit" });
 }
 
 /**
@@ -53,23 +58,17 @@ function refused(integrationId: string | undefined, error: string) {
  * withheld, its role slot is free, and the mode names one it declares.
  */
 async function prepareConnect(
-  request: Request,
+  { userId, companyId, client, email }: Caller,
   integrationId: string | undefined,
-  requestedMode: string | null
+  requestedMode: string | undefined
 ) {
-  const { userId, companyId, client, email } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
-
   const integration = integrations.find((i) => i.id === integrationId);
   if (!integration || !integrationId) {
     return { refusal: refused(undefined, "not-found") };
   }
 
-  const oauth =
-    "oauth" in integration
-      ? (integration.oauth as OAuthDescriptor | undefined)
-      : undefined;
+  const oauth: OAuthConfig | undefined =
+    "oauth" in integration ? integration.oauth : undefined;
   if (!oauth) return { refusal: refused(integrationId, "not-oauth") };
 
   if (
@@ -87,14 +86,24 @@ async function prepareConnect(
   // database enforces this too (`companyIntegration_single_active_role`), but
   // reaching that refusal AFTER the customer has authorized at the provider
   // leaves them with a live grant and no install.
+  // Read as the service role, like the rest of this route's reads of the
+  // integration rows. A failed read must not pass as a free slot.
   const role = (integration as { providerRole?: IntegrationRole }).providerRole;
   const existing = takesRoleSlot(role)
-    ? await client
+    ? await getCarbonServiceRole()
         .from("companyIntegration")
         .select("id")
         .eq("companyId", companyId)
         .eq("active", true)
     : null;
+  if (existing?.error) {
+    logger.error("Failed to read the company's active integrations", {
+      companyId,
+      integrationId,
+      error: existing.error
+    });
+    return { refusal: refused(integrationId, "connect-failed") };
+  }
 
   const plan = planIntegrationConnect({
     integrationId,
@@ -105,24 +114,28 @@ async function prepareConnect(
           modes?: Array<{ id: string; scopes: readonly string[] }>;
         }
       ).modes ?? [],
-    requestedMode,
+    requestedMode: requestedMode ?? null,
     roleIds: takesRoleSlot(role) ? getIntegrationIdsByRole(role) : [],
     activeIds: (existing?.data ?? []).map((row) => row.id)
   });
   if ("error" in plan) {
-    const conflict = plan.conflictsWith
-      ? `&conflictsWith=${plan.conflictsWith}`
-      : "";
-    return { refusal: refused(integrationId, `${plan.error}${conflict}`) };
+    return {
+      refusal: refused(integrationId, plan.error, plan.conflictsWith)
+    };
   }
 
+  const { connectStep, resolveConnectTarget } = integration as {
+    connectStep?: OAuthConnectStep;
+    resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
+  };
   return {
-    userId,
-    companyId,
     integrationId,
     oauth,
     plan,
-    connectStep: (integration as { connectStep?: OAuthConnectStep }).connectStep
+    connectStep:
+      connectStep && resolveConnectTarget
+        ? { step: connectStep, resolveConnectTarget }
+        : undefined
   };
 }
 
@@ -141,13 +154,14 @@ async function prepareConnect(
  * An integration with a connect step starts with the POST below instead.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
+  const caller = await authorizeConnect(request);
   const prepared = await prepareConnect(
-    request,
+    caller,
     params.id,
-    new URL(request.url).searchParams.get("mode")
+    new URL(request.url).searchParams.get("mode") ?? undefined
   );
   if ("refusal" in prepared) return prepared.refusal;
-  const { integrationId, userId, companyId, oauth, plan } = prepared;
+  const { integrationId, oauth, plan } = prepared;
 
   // Its environment and app are chosen in the connect step and posted.
   if (prepared.connectStep) {
@@ -160,8 +174,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { state, cookie } = await issueOAuthState(
     {
       integrationId,
-      userId,
-      companyId,
+      userId: caller.userId,
+      companyId: caller.companyId,
       mode: plan.mode
     },
     request
@@ -189,36 +203,52 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  * live connection is untouched until the callback's code exchange succeeds.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
-  const form = await request.formData();
-  const text = (name: string) => {
-    const value = form.get(name);
-    return typeof value === "string" ? value : null;
-  };
+  const caller = await authorizeConnect(request);
+  const { userId, companyId } = caller;
+  const form = integrationConnectValidator.safeParse(await request.formData());
+  if (!form.success) return refused(params.id, "connect-failed");
 
-  const prepared = await prepareConnect(request, params.id, text("mode"));
+  const prepared = await prepareConnect(caller, params.id, form.data.mode);
   if ("refusal" in prepared) return prepared.refusal;
-  const { integrationId, userId, companyId, oauth, plan, connectStep } =
-    prepared;
+  const { integrationId, oauth, plan, connectStep } = prepared;
   if (!connectStep) return refused(integrationId, "not-oauth");
 
-  const requested: IntegrationConnectAppRequest = {
-    environment: text("environment"),
-    app: text("app"),
-    clientId: text("clientId"),
-    clientSecret: text("clientSecret")
-  };
+  const serviceRole = getCarbonServiceRole();
+  const installed = await serviceRole
+    .from("companyIntegration")
+    .select("active, metadata")
+    .eq("id", integrationId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (installed.error) {
+    logger.error("Failed to read the company's install before a connect", {
+      companyId,
+      integrationId,
+      error: installed.error
+    });
+    return refused(integrationId, "connect-failed");
+  }
+
   const app = planIntegrationConnectApp({
-    step: connectStep,
+    step: connectStep.step,
     carbonClientId: oauth.clientId,
-    ...requested
+    installed: installed.data
+      ? {
+          active: installed.data.active === true,
+          environment: connectStep.resolveConnectTarget(installed.data.metadata)
+            .environment
+        }
+      : undefined,
+    ...form.data
   });
   if ("error" in app) return refused(integrationId, app.error);
 
-  const pendingAppId = app.ownApp ? crypto.randomUUID() : undefined;
-  if (app.ownApp && pendingAppId) {
+  let pendingAppId: string | undefined;
+  if (app.ownApp) {
+    pendingAppId = crypto.randomUUID();
     try {
       await stagePendingOAuthApp(
-        getCarbonServiceRole(),
+        serviceRole,
         companyId,
         integrationId,
         { id: pendingAppId, environment: app.environment, ...app.ownApp },
