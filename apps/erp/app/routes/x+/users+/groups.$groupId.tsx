@@ -23,7 +23,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const groupWithMembers = await api.users.getGroupMembers({ groupId });
 
   if (groupWithMembers.error) {
-    redirect(
+    throw redirect(
       path.to.groups,
       await flash(
         request,

@@ -7,6 +7,7 @@ import {
   DEFAULT_MCP_ENDPOINT
 } from "@/components/api/config-constants";
 import type { JsonSchemaNode } from "@/components/api/schema-table";
+import type { ToolClass } from "@/lib/tools-data";
 
 /**
  * Request samples for one Carbon API operation, in both transports it is reachable
@@ -126,10 +127,17 @@ function indent(json: string, spaces: number): string {
   return json.split("\n").join(`\n${pad}`);
 }
 
+export const MCP_CALL_TOOL: Record<ToolClass, string> = {
+  READ: "call_read_tool",
+  WRITE: "call_write_tool",
+  DESTRUCTIVE: "call_destructive_tool"
+};
+
 export function buildOperationSamples(
   toolName: string,
   moduleSlug: string,
   schema: unknown,
+  classification: ToolClass,
   httpPath?: string
 ): Record<SampleKey, string> {
   const args = exampleArgs(schema);
@@ -171,10 +179,10 @@ response = requests.post(
 
 data = response.json()`;
 
-  // MCP reaches the same operation through the call_tool meta-tool, where the tool
-  // name keeps its module prefix.
+  // MCP reaches the same operation through the call tool of its classification,
+  // where the tool name keeps its module prefix.
   const mcp = `// POST ${DEFAULT_MCP_ENDPOINT}
-call_tool(${JSON.stringify({ name: toolName, arguments: args }, null, 2)})`;
+${MCP_CALL_TOOL[classification]}(${JSON.stringify({ name: toolName, arguments: args }, null, 2)})`;
 
   const go = `package main
 

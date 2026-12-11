@@ -5026,7 +5026,10 @@ export const scanKanban = defineServiceFn({
   }
 });
 /**
- * Delete batch property
+ * Delete an item's batch property.
+ *
+ * @remarks
+ * Removes the batch property with this `id`.
  *
  * @mcp destructive
  */
@@ -5053,7 +5056,10 @@ export const deleteBatchProperty = defineServiceFn({
 });
 
 /**
- * Delete kanban
+ * Delete a kanban.
+ *
+ * @remarks
+ * Removes the kanban with `kanbanId`.
  *
  * @mcp destructive
  */
@@ -5073,10 +5079,11 @@ export const deleteKanban = defineServiceFn({
 });
 
 /**
- * Delete receipt
+ * Delete a receipt that is not posted.
  *
  * @remarks
- * A posted receipt cannot be deleted; void it instead.
+ * Removes the receipt and its lines. A posted receipt is refused: void it
+ * instead.
  *
  * @mcp destructive
  */
@@ -5108,10 +5115,11 @@ export const deleteReceipt = defineServiceFn({
 });
 
 /**
- * Delete receipt line
+ * Delete a line of a Draft receipt.
  *
  * @remarks
- * Only a Draft receipt's lines can be deleted.
+ * Removes the receipt line with `receiptLineId`. Refused when its receipt is
+ * not Draft.
  *
  * @mcp destructive
  */
@@ -5145,10 +5153,11 @@ export const deleteReceiptLine = defineServiceFn({
 });
 
 /**
- * Delete shipment
+ * Delete a shipment that is not posted.
  *
  * @remarks
- * A posted shipment cannot be deleted; void it instead.
+ * Removes the shipment and its lines, and takes its tags off the serials and
+ * batches assigned to it. A posted shipment is refused: void it instead.
  *
  * @mcp destructive
  */
@@ -5184,10 +5193,11 @@ export const deleteShipment = defineServiceFn({
 });
 
 /**
- * Delete shipment line
+ * Delete a line of a Draft shipment.
  *
  * @remarks
- * Only a Draft shipment's lines can be deleted.
+ * Removes the shipment line with `shipmentLineId`, and takes its tags off the
+ * serials and batches assigned to it. Refused when its shipment is not Draft.
  *
  * @mcp destructive
  */
@@ -5226,7 +5236,12 @@ export const deleteShipmentLine = defineServiceFn({
 });
 
 /**
- * Delete shipping method
+ * Take a shipping method out of use.
+ *
+ * @remarks
+ * Sets the shipping method with `shippingMethodId` inactive. The record is
+ * not deleted. Inactive methods are left out of `getShippingMethods` and
+ * `getShippingMethodsList`.
  *
  * @mcp destructive
  */
@@ -5249,10 +5264,11 @@ export const deleteShippingMethod = defineServiceFn({
 });
 
 /**
- * Delete stock transfer
+ * Delete a Draft stock transfer.
  *
  * @remarks
- * Only a Draft transfer can be deleted: reopen a locked one first.
+ * Removes the transfer and its lines. Only a Draft transfer can be deleted:
+ * reopen a locked one first.
  *
  * @mcp destructive
  */
@@ -5276,10 +5292,11 @@ export const deleteStockTransfer = defineServiceFn({
 });
 
 /**
- * Delete stock transfer line
+ * Delete a line of a Draft stock transfer.
  *
  * @remarks
- * Only a line of a Draft transfer can be deleted: reopen a locked one first.
+ * Removes the line with `stockTransferLineId`. Only a line of a Draft
+ * transfer can be deleted: reopen a locked one first.
  *
  * @mcp destructive
  */
@@ -5319,7 +5336,10 @@ export const deleteStockTransferLine = defineServiceFn({
 });
 
 /**
- * Delete warehouse transfer
+ * Delete a warehouse transfer.
+ *
+ * @remarks
+ * Removes the transfer with `transferId` and its lines.
  *
  * @mcp destructive
  */
@@ -5342,11 +5362,17 @@ export const deleteWarehouseTransfer = defineServiceFn({
 });
 
 /**
- * Keyset-paginated item-ledger activity for the per-item Activity panel
+ * List an item's ledger entries at a location, newest first.
  *
  * @remarks
- * A page of `rows`, newest first. `hasMore` says another page lies beyond
- * it: send the last row's `entryNumber` to read it.
+ * Returns a page of 20 `rows`. `hasMore` says another page lies beyond it:
+ * send the last row's `entryNumber` to read it.
+ *
+ * @param itemId - The item.
+ * @param locationId - The location.
+ * @param entryNumber - The entry to page from. Left out, the page starts at the newest entry.
+ * @param direction - `older` (the default) reads entries before `entryNumber`; `newer` reads entries after it. Rows come back newest first either way.
+ * @param inclusive - Include the entry `entryNumber` itself.
  *
  * @mcp read
  */
@@ -5371,9 +5397,14 @@ export const getItemLedgerActivity = defineServiceFn({
 });
 
 /**
- * On-hand quantity of an item at a location right after ledger entry
- * `entryNumber` (omit it for on-hand now), on the same definition as the
- * inventory table's On Hand column.
+ * Get an item's on-hand quantity at a location.
+ *
+ * @remarks
+ * With `entryNumber`, the quantity right after that ledger entry. Without it,
+ * the quantity on hand now. It follows the same definition as the On Hand
+ * column of the inventory table.
+ *
+ * @param entryNumber - The ledger entry to read the balance after.
  *
  * @mcp read
  */
@@ -5396,7 +5427,10 @@ export const getItemLedgerBalance = defineServiceFn({
 });
 
 /**
- * Get batch properties
+ * List the batch properties of items.
+ *
+ * @remarks
+ * Returns the batch properties of the items in `itemIds`, in sort order.
  *
  * @mcp read
  */
@@ -5416,7 +5450,12 @@ export const getBatchProperties = defineServiceFn({
 });
 
 /**
- * Get inventory items
+ * List items with their stock quantities at a location.
+ *
+ * @remarks
+ * `locationId` is required. Each row gives the item's quantities on hand, on
+ * hold and rejected there, and its planning settings. `search` matches the
+ * item name and readable id.
  *
  * @mcp read
  */
@@ -5446,7 +5485,15 @@ export const getInventoryItems = defineServiceFn({
 });
 
 /**
- * Get inventory valuation
+ * Value inventory by item and location.
+ *
+ * @remarks
+ * Each row gives the quantities on hand, on hold and rejected, the unit cost
+ * and the total value. It needs access to accounting reports, not only
+ * inventory.
+ *
+ * @param asOfDate - Value stock as of this date (YYYY-MM-DD). Left out, as of now.
+ * @param locationId - Only this location. Left out, every location.
  *
  * @mcp read
  */
@@ -5470,7 +5517,15 @@ export const getInventoryValuation = defineServiceFn({
 });
 
 /**
- * Get inventory valuation tie out
+ * Compare the inventory value to the general ledger.
+ *
+ * @remarks
+ * One row per inventory account (raw materials and finished goods): the
+ * subledger value, the ledger balance and the variance. It returns no rows
+ * when accounting has no default accounts. It needs access to accounting
+ * reports.
+ *
+ * @param asOfDate - Compare as of this date (YYYY-MM-DD). Left out, as of today.
  *
  * @mcp read
  */
@@ -5490,7 +5545,14 @@ export const getInventoryValuationTieOut = defineServiceFn({
 });
 
 /**
- * Creates a draft GL journal that clears the inventory valuation variance
+ * Create a draft journal that clears the inventory valuation variance.
+ *
+ * @remarks
+ * For `asOfDate`, books each account's variance against the inventory
+ * adjustment variance account. Nothing posts: the journal is created Draft.
+ * Refused when there is no variance.
+ *
+ * @param asOfDate - The date to reconcile as of (YYYY-MM-DD). It is also the journal's posting date.
  *
  * @mcp
  */
@@ -5511,7 +5573,11 @@ export const createInventoryReconciliationJournal = defineServiceFn({
 });
 
 /**
- * Get kanbans
+ * List the kanbans at a location.
+ *
+ * @remarks
+ * `locationId` is required. `search` matches the kanban id, its name and the
+ * item.
  *
  * @mcp read
  */
@@ -5541,7 +5607,7 @@ export const getKanbans = defineServiceFn({
 });
 
 /**
- * Get kanban
+ * Get a kanban by id, as the kanban list shows it.
  *
  * @mcp read
  */
@@ -5561,7 +5627,11 @@ export const getKanban = defineServiceFn({
 });
 
 /**
- * Get kanban projected quantities
+ * Get the projected stock of Transfer kanbans.
+ *
+ * @remarks
+ * For each kanban in `kanbanIds`, the quantity at its To storage unit: on
+ * hand plus the open transfers into it.
  *
  * @mcp read
  */
@@ -5581,7 +5651,8 @@ export const getKanbanProjectedQuantities = defineServiceFn({
 });
 
 /**
- * Get stock transfer
+ * Get a stock transfer's header by id. Its lines come from
+ * `getStockTransferLines`.
  *
  * @mcp read
  */
@@ -5601,7 +5672,10 @@ export const getStockTransfer = defineServiceFn({
 });
 
 /**
- * Get stock transfer lines
+ * List the lines of a stock transfer.
+ *
+ * @remarks
+ * Sorted by item.
  *
  * @mcp read
  */
@@ -5621,7 +5695,12 @@ export const getStockTransferLines = defineServiceFn({
 });
 
 /**
- * Get stock transfers
+ * List stock transfers.
+ *
+ * @remarks
+ * `search` matches the transfer id. `locationId` limits to one location. A
+ * `source` filter of `Kanban` or `Manual` picks transfers a kanban raised or
+ * not.
  *
  * @mcp read
  */
@@ -5650,7 +5729,11 @@ export const getStockTransfers = defineServiceFn({
 });
 
 /**
- * Get receipts
+ * List receipts.
+ *
+ * @remarks
+ * `search` matches the receipt id and the source document. A receipt with no
+ * source document is not listed.
  *
  * @mcp read
  */
@@ -5678,7 +5761,7 @@ export const getReceipts = defineServiceFn({
 });
 
 /**
- * Get receipt
+ * Get a receipt's header by id. Its lines come from `getReceiptLines`.
  *
  * @mcp read
  */
@@ -5698,7 +5781,7 @@ export const getReceipt = defineServiceFn({
 });
 
 /**
- * Get receipt lines
+ * List the lines of a receipt.
  *
  * @mcp read
  */
@@ -5718,9 +5801,11 @@ export const getReceiptLines = defineServiceFn({
 });
 
 /**
- * The documents around a receipt that its own row does not name: the purchase
- * invoices raised against its supplier interaction, and, for a customer
- * return, the customer it came back from.
+ * List the documents around a receipt that its own row does not name.
+ *
+ * @remarks
+ * Returns the purchase invoices raised against its supplier interaction and,
+ * for a customer return, the customer it came back from.
  *
  * @mcp read
  */
@@ -5741,7 +5826,7 @@ export const getReceiptRelatedItems = defineServiceFn({
 });
 
 /**
- * Get receipt tracking
+ * List the serials and batches tagged with a receipt.
  *
  * @mcp read
  */
@@ -5761,10 +5846,10 @@ export const getReceiptTracking = defineServiceFn({
 });
 
 /**
- * Get receipt files
+ * List the files attached to receipt lines.
  *
  * @remarks
- * The files attached to each receipt line in `lineIds`, at most 200 lines a
+ * Returns the files of each receipt line in `lineIds`, at most 200 lines a
  * call.
  *
  * @mcp read
@@ -5786,7 +5871,10 @@ export const getReceiptFiles = defineServiceFn({
 });
 
 /**
- * Get serial numbers for item
+ * List the serial units of an item.
+ *
+ * @remarks
+ * Every status. Units that expire soonest come first, then the oldest.
  *
  * @mcp read
  */
@@ -5805,7 +5893,11 @@ export const getSerialNumbersForItem = defineServiceFn({
 });
 
 /**
- * Available tracked entities for an item at a location, one row per entity, with its bin, on-hand, and FEFO/FIFO order keys — for the shared TrackedEntityPicker
+ * List the serials and lots of an item that can be picked at a location.
+ *
+ * @remarks
+ * One row per serial or lot, with its storage unit, its on-hand quantity and
+ * the keys that order it by first-expired and first-in.
  *
  * @mcp read
  */
@@ -5832,7 +5924,11 @@ export const getAvailableTrackedEntities = defineServiceFn({
 });
 
 /**
- * The configured tracked-entity pick order for an item at a location, used as the picker's default sort
+ * Get the order in which an item's serials or lots are picked at a location.
+ *
+ * @remarks
+ * Returns the pick method set for the item at the location, or `Default` when
+ * none is set.
  *
  * @mcp read
  */
@@ -5848,7 +5944,11 @@ export const getPickOrder = defineServiceFn({
 });
 
 /**
- * Get batch numbers for item
+ * List the batches of an item.
+ *
+ * @remarks
+ * Batches with a quantity of 1 or more. Batches that expire soonest come
+ * first, then the oldest.
  *
  * @mcp read
  */
@@ -5870,7 +5970,10 @@ export const getBatchNumbersForItem = defineServiceFn({
 });
 
 /**
- * Get storage units list
+ * List the active storage units.
+ *
+ * @remarks
+ * Returns the id and name of each unit, by name.
  *
  * @mcp read
  */
@@ -5886,7 +5989,10 @@ export const getStorageUnitsList = defineServiceFn({
 });
 
 /**
- * Get storage units list for location
+ * List the active storage units at a location.
+ *
+ * @remarks
+ * Returns the id and name of each unit, by name.
  *
  * @mcp read
  */
@@ -5906,7 +6012,10 @@ export const getStorageUnitsListForLocation = defineServiceFn({
 });
 
 /**
- * Get storage units tree for location
+ * List the active storage units at a location with their tree position.
+ *
+ * @remarks
+ * Each row gives the unit's `parentId`, its `depth` and its `ancestorPath`.
  *
  * @mcp read
  */
@@ -5926,7 +6035,7 @@ export const getStorageUnitsTreeForLocation = defineServiceFn({
 });
 
 /**
- * Get storage unit
+ * Get a storage unit by id.
  *
  * @mcp read
  */
@@ -5946,7 +6055,11 @@ export const getStorageUnit = defineServiceFn({
 });
 
 /**
- * Get effective work center id
+ * Get the work center a storage unit belongs to.
+ *
+ * @remarks
+ * The unit's own work center, or else the nearest one up its parent chain. It
+ * is null when none is set.
  *
  * @mcp read
  */
@@ -5969,7 +6082,10 @@ export const getEffectiveWorkCenterId = defineServiceFn({
 });
 
 /**
- * Get storage unit roots
+ * List the top-level storage units at a location.
+ *
+ * @remarks
+ * `locationId` is required. `search` matches the unit name.
  *
  * @mcp read
  */
@@ -5999,7 +6115,10 @@ export const getStorageUnitRoots = defineServiceFn({
 });
 
 /**
- * Get storage unit children
+ * List the direct children of a storage unit.
+ *
+ * @remarks
+ * Sorted by name.
  *
  * @mcp read
  */
@@ -6019,7 +6138,11 @@ export const getStorageUnitChildren = defineServiceFn({
 });
 
 /**
- * Get storage unit subtrees
+ * List the storage units below given root units.
+ *
+ * @remarks
+ * Returns the units at the location, below the top level and down to depth
+ * `maxDepth`, whose path runs through a unit in `rootIds`.
  *
  * @mcp read
  */
@@ -6045,7 +6168,10 @@ export const getStorageUnitSubtrees = defineServiceFn({
 });
 
 /**
- * Get storage unit parent ids with children
+ * List the ids of storage units that have children.
+ *
+ * @remarks
+ * Limited to one location.
  *
  * @mcp read
  */
@@ -6065,7 +6191,11 @@ export const getStorageUnitParentIdsWithChildren = defineServiceFn({
 });
 
 /**
- * Search storage units with ancestors
+ * Search storage units by name, with their ancestors.
+ *
+ * @remarks
+ * Returns the matching units and every unit above them as `rows`, and the ids
+ * to expand to show each match as `expandedParentIds`.
  *
  * @mcp read
  */
@@ -6086,7 +6216,11 @@ export const searchStorageUnitsWithAncestors = defineServiceFn({
 });
 
 /**
- * Get stock movements
+ * List stock movements.
+ *
+ * @remarks
+ * One row per item ledger entry. `search` matches the item, its description,
+ * the location, the storage unit and the serial or batch number.
  *
  * @mcp read
  */
@@ -6114,7 +6248,11 @@ export const getStockMovements = defineServiceFn({
 });
 
 /**
- * Get shipments
+ * List shipments.
+ *
+ * @remarks
+ * `search` matches the shipment id and the source document. A shipment with
+ * no source document is not listed.
  *
  * @mcp read
  */
@@ -6142,7 +6280,7 @@ export const getShipments = defineServiceFn({
 });
 
 /**
- * Get shipment
+ * Get a shipment's header by id. Its lines come from `getShipmentLines`.
  *
  * @mcp read
  */
@@ -6162,7 +6300,10 @@ export const getShipment = defineServiceFn({
 });
 
 /**
- * Get shipment lines
+ * List the lines of a shipment.
+ *
+ * @remarks
+ * Each line includes its fulfillments and their jobs.
  *
  * @mcp read
  */
@@ -6182,7 +6323,11 @@ export const getShipmentLines = defineServiceFn({
 });
 
 /**
- * Get shipment related items
+ * List the sales invoices related to a shipment.
+ *
+ * @remarks
+ * Returns the invoices raised for the shipment or for its sales order's
+ * opportunity. Both ids must belong to this company.
  *
  * @mcp read
  */
@@ -6212,7 +6357,7 @@ export const getShipmentRelatedItems = defineServiceFn({
 });
 
 /**
- * Get shipment tracking
+ * List the serials and batches tagged with a shipment.
  *
  * @mcp read
  */
@@ -6232,7 +6377,11 @@ export const getShipmentTracking = defineServiceFn({
 });
 
 /**
- * Get rental shipment lines
+ * List the rental lines of a shipment.
+ *
+ * @remarks
+ * Returns the units shipped against rental agreement lines, with the meter
+ * reading out.
  *
  * @mcp read
  */
@@ -6252,7 +6401,11 @@ export const getRentalShipmentLines = defineServiceFn({
 });
 
 /**
- * Get rental receipt lines
+ * List the rental lines of a receipt.
+ *
+ * @remarks
+ * Returns the units received back against rental agreement lines, with the
+ * meter reading, notes and whether the unit goes out of service.
  *
  * @mcp read
  */
@@ -6272,7 +6425,7 @@ export const getRentalReceiptLines = defineServiceFn({
 });
 
 /**
- * Get shipping method
+ * Get a shipping method by id.
  *
  * @mcp read
  */
@@ -6292,7 +6445,10 @@ export const getShippingMethod = defineServiceFn({
 });
 
 /**
- * Get shipping methods
+ * List active shipping methods.
+ *
+ * @remarks
+ * `search` matches the name and the carrier.
  *
  * @mcp read
  */
@@ -6320,7 +6476,7 @@ export const getShippingMethods = defineServiceFn({
 });
 
 /**
- * Get shipping methods list
+ * List the id and name of active shipping methods.
  *
  * @mcp read
  */
@@ -6339,7 +6495,7 @@ export const getShippingMethodsList = defineServiceFn({
 });
 
 /**
- * Get shipping terms list
+ * List the id and name of active shipping terms.
  *
  * @mcp read
  */
@@ -6355,7 +6511,11 @@ export const getShippingTermsList = defineServiceFn({
 });
 
 /**
- * Get tracked entities
+ * List serials and batches.
+ *
+ * @remarks
+ * Reserved ones are left out. `search` matches the entity id, its number, its
+ * source document and the item.
  *
  * @mcp read
  */
@@ -6383,7 +6543,10 @@ export const getTrackedEntities = defineServiceFn({
 });
 
 /**
- * Get tracked entities by make method id
+ * List the serial units of a job make method.
+ *
+ * @remarks
+ * In the order they were created, which is stable.
  *
  * @mcp read
  */
@@ -6403,9 +6566,7 @@ export const getTrackedEntitiesByMakeMethodId = defineServiceFn({
 });
 
 /**
- * Get tracked entity
- *
- * @param trackedEntityId - The id of the serial or lot, sent as `trackedEntityId`: this read takes no `id` field.
+ * Get a serial or batch by id.
  *
  * @mcp read
  */
@@ -6425,11 +6586,13 @@ export const getTrackedEntity = defineServiceFn({
 });
 
 /**
- * Manual override of a tracked entity's expirationDate
+ * Set or clear the expiration date of a serial or batch.
  *
  * @remarks
  * An empty or missing `expirationDate` clears it. The `reason` is kept in the
  * entity's override history.
+ *
+ * @param reason - Why the date changes, 3 to 500 characters.
  *
  * @mcp
  */
@@ -6499,7 +6662,11 @@ export const mergeTrackedEntities = defineServiceFn({
 });
 
 /**
- * Get warehouse transfers
+ * List warehouse transfers.
+ *
+ * @remarks
+ * `search` matches the transfer id and the reference. Each row names its from
+ * and to locations.
  *
  * @mcp read
  */
@@ -6527,7 +6694,10 @@ export const getWarehouseTransfers = defineServiceFn({
 });
 
 /**
- * Get warehouse transfer
+ * Get a warehouse transfer by id.
+ *
+ * @remarks
+ * Includes its from and to locations.
  *
  * @mcp read
  */
@@ -6547,7 +6717,11 @@ export const getWarehouseTransfer = defineServiceFn({
 });
 
 /**
- * The documents a warehouse transfer has raised: the shipments that send it out of the source location and the receipts that take it in at the destination
+ * List the shipments and receipts of a warehouse transfer.
+ *
+ * @remarks
+ * The shipments send the stock out of the source location. The receipts take
+ * it in at the destination.
  *
  * @mcp read
  */
@@ -6564,7 +6738,7 @@ export const getWarehouseTransferRelatedItems = defineServiceFn({
 });
 
 /**
- * Get warehouse transfer line
+ * Get one line of a warehouse transfer.
  *
  * @mcp read
  */
@@ -6585,7 +6759,10 @@ export const getWarehouseTransferLine = defineServiceFn({
 });
 
 /**
- * Get warehouse transfer lines
+ * List the lines of a warehouse transfer.
+ *
+ * @remarks
+ * Each line includes its item and its from and to storage units.
  *
  * @mcp read
  */
@@ -6605,7 +6782,12 @@ export const getWarehouseTransferLines = defineServiceFn({
 });
 
 /**
- * Get stock movement effective quantity
+ * Get a stock movement's quantity after its corrections.
+ *
+ * @remarks
+ * Follows the corrections of the movement `itemLedgerId` back to the
+ * original, then adds the quantities of every correction. Returns the
+ * original's id as `rootId` and the total as `effectiveQuantity`.
  *
  * @mcp read
  */
@@ -6625,12 +6807,7 @@ export const getStockMovementEffectiveQuantity = defineServiceFn({
 });
 
 /**
- * Correct stock movement
- *
- * @remarks
- * Books one opposite movement so the posted movement's quantity becomes
- * `correctedQuantity` (signed, as the ledger stores it), dated with the
- * original and posted into its accounting period.
+ * Correct a posted stock movement.
  *
  * @mcp
  */
@@ -6646,7 +6823,10 @@ export const correctStockMovement = defineServiceFn({
 });
 
 /**
- * Get inventory counts
+ * List inventory counts.
+ *
+ * @remarks
+ * `search` matches the count id.
  *
  * @mcp read
  */
@@ -6674,7 +6854,7 @@ export const getInventoryCounts = defineServiceFn({
 });
 
 /**
- * Get inventory count
+ * Get an inventory count's header by id.
  *
  * @mcp read
  */
@@ -6694,7 +6874,10 @@ export const getInventoryCount = defineServiceFn({
 });
 
 /**
- * Get inventory count lines
+ * List the lines of an inventory count.
+ *
+ * @remarks
+ * `search` matches the item name and readable id.
  *
  * @mcp read
  */
@@ -6790,7 +6973,11 @@ export const getInventoryCountGroups = defineServiceFn({
 });
 
 /**
- * Get inventory count line summary
+ * Count the uncounted lines and the lines with a variance.
+ *
+ * @remarks
+ * Returns `uncounted` (lines with no counted quantity) and `variances`
+ * (counted lines whose variance is not 0).
  *
  * @mcp read
  */
@@ -6807,7 +6994,10 @@ export const getInventoryCountLineSummary = defineServiceFn({
 });
 
 /**
- * Get inventory count movements
+ * List the stock movements an inventory count posted.
+ *
+ * @remarks
+ * In posting order.
  *
  * @mcp read
  */
@@ -6827,7 +7017,11 @@ export const getInventoryCountMovements = defineServiceFn({
 });
 
 /**
- * Delete inventory count
+ * Delete an inventory count.
+ *
+ * @remarks
+ * Removes the count with this `id`. A posted count is refused: correct its
+ * stock movements instead.
  *
  * @mcp destructive
  */
@@ -6866,11 +7060,7 @@ export const deleteInventoryCount = defineServiceFn({
 });
 
 /**
- * Update inventory count line
- *
- * @remarks
- * Records the caller's count of one line; leaving out `countedQuantity`
- * clears it. Only a Draft count's lines change.
+ * Record the counted quantity of a count line.
  *
  * @mcp
  */
@@ -7209,15 +7399,17 @@ export const updateInventoryCountStatus = defineServiceFn({
 });
 
 /**
- * Update batch property order
+ * Set the sort position of a batch property.
+ *
+ * @remarks
+ * Sets `sortOrder` on the property with this `id`.
  *
  * @mcp
  */
 export const updateBatchPropertyOrder = defineServiceFn({
   input: z.looseObject({
     id: z.string().min(1),
-    sortOrder: z.number().min(0),
-    batchPropertyGroupId: z.string().nullable().optional()
+    sortOrder: z.number().min(0)
   }),
   permission: itemRule("Edit", {
     id: "id",
@@ -7241,10 +7433,11 @@ export const updateBatchPropertyOrder = defineServiceFn({
 });
 
 /**
- * Upsert batch property
+ * Create or update an item's batch property.
  *
  * @remarks
- * A `list` property needs its `listOptions`; another type keeps none.
+ * With `id`, changes that property. Without it, creates one on `itemId`. A
+ * `list` property needs its `listOptions`; another type keeps none.
  *
  * @mcp
  */
@@ -7426,10 +7619,12 @@ export const updateKanban = defineServiceFn({
 });
 
 /**
- * Create a storage unit
+ * Create a storage unit at a location.
  *
  * @remarks
- * Upsert storage unit
+ * `parentId` nests it under another unit. `workCenterId` makes it lineside
+ * for that work center. A kit rack cannot be assigned to a work center,
+ * directly or through its parent.
  *
  * @mcp
  */
@@ -7470,10 +7665,11 @@ export const createStorageUnit = defineServiceFn({
 });
 
 /**
- * Update a storage unit
+ * Change a storage unit.
  *
  * @remarks
- * Upsert storage unit
+ * Changes the storage unit with `id`. A key left out keeps its value. A kit
+ * rack cannot be assigned to a work center, directly or through its parent.
  *
  * @mcp
  */
@@ -7531,10 +7727,10 @@ export const updateStorageUnit = defineServiceFn({
 });
 
 /**
- * Create a shipping method
+ * Create a shipping method.
  *
  * @remarks
- * Upsert shipping method
+ * It needs a `name` and a `carrier`.
  *
  * @mcp
  */
@@ -7559,10 +7755,10 @@ export const createShippingMethod = defineServiceFn({
 });
 
 /**
- * Update a shipping method
+ * Change a shipping method.
  *
  * @remarks
- * Upsert shipping method
+ * Changes the shipping method with `id`.
  *
  * @mcp
  */
@@ -7713,7 +7909,7 @@ export const updateStockTransferLine = defineServiceFn({
 });
 
 /**
- * Get storage unit descendants
+ * List a storage unit and every unit below it.
  *
  * @mcp read
  */
@@ -7735,7 +7931,10 @@ export const getStorageUnitDescendants = defineServiceFn({
 });
 
 /**
- * Expand storage unit ids with descendants
+ * Add the descendants of storage units to a list of ids.
+ *
+ * @remarks
+ * Returns `storageUnitIds` plus the id of every unit below them.
  *
  * @mcp read
  */
@@ -7751,7 +7950,10 @@ export const expandStorageUnitIdsWithDescendants = defineServiceFn({
 });
 
 /**
- * Get storage type usage
+ * Show which storage units use a storage type.
+ *
+ * @remarks
+ * Returns the number of units that have the type and the first five.
  *
  * @mcp read
  */
@@ -7771,11 +7973,12 @@ export const getStorageTypeUsage = defineServiceFn({
 });
 
 /**
- * Delete storage type with cascade
+ * Delete a storage type.
  *
  * @remarks
  * A storage type that storage units still have is deleted only with
- * `cascade`, which takes it off those units in the same transaction.
+ * `cascade`, which takes it off those units in the same transaction and needs
+ * permission to edit storage units. Without `cascade`, the call is refused.
  *
  * @mcp destructive
  */
@@ -7827,7 +8030,10 @@ export const deleteStorageTypeWithCascade = defineServiceFn({
 });
 
 /**
- * Get storage types
+ * List storage types.
+ *
+ * @remarks
+ * `search` matches the name.
  *
  * @mcp read
  */
@@ -7855,7 +8061,7 @@ export const getStorageTypes = defineServiceFn({
 });
 
 /**
- * Get storage type
+ * Get a storage type by id.
  *
  * @mcp read
  */
@@ -7875,7 +8081,7 @@ export const getStorageType = defineServiceFn({
 });
 
 /**
- * Get storage types list
+ * List the id and name of every storage type.
  *
  * @mcp read
  */
@@ -7891,10 +8097,11 @@ export const getStorageTypesList = defineServiceFn({
 });
 
 /**
- * Create a storage type
+ * Create a storage type.
  *
  * @remarks
- * Upsert storage type
+ * A storage type is a label on storage units. With `nonNettable`, every
+ * storage unit of this type is non-nettable.
  *
  * @mcp
  */
@@ -7920,10 +8127,10 @@ export const createStorageType = defineServiceFn({
 });
 
 /**
- * Update a storage type
+ * Change a storage type.
  *
  * @remarks
- * Upsert storage type
+ * Changes the storage type with `id`.
  *
  * @mcp
  */
@@ -7957,7 +8164,10 @@ export const updateStorageType = defineServiceFn({
 });
 
 /**
- * Get shelf life for items
+ * Get the shelf-life rule of items.
+ *
+ * @remarks
+ * For each item in `itemIds` that has one, returns its `mode` and `days`.
  *
  * @mcp read
  */
@@ -7978,7 +8188,11 @@ export const getShelfLifeForItems = defineServiceFn({
 });
 
 /**
- * Map of trackedEntityId → expirationDate (or null) for a set of ids
+ * Get the expiration dates of serials and batches.
+ *
+ * @remarks
+ * Returns a map of tracked entity id to expiration date, null when it has
+ * none.
  *
  * @mcp read
  */
@@ -8008,7 +8222,11 @@ export const getTrackedEntityExpirations = defineServiceFn({
 });
 
 /**
- * Get picking lists
+ * List picking lists.
+ *
+ * @remarks
+ * `search` matches the picking list id. `status`, `assignee` and `locationId`
+ * narrow the list.
  *
  * @mcp read
  */
@@ -8039,7 +8257,7 @@ export const getPickingLists = defineServiceFn({
 });
 
 /**
- * Get picking list
+ * Get a picking list's header by id, with its location and assignee.
  *
  * @mcp read
  */
@@ -8059,7 +8277,12 @@ export const getPickingList = defineServiceFn({
 });
 
 /**
- * Get picks by job material
+ * Get what has been picked for each material of a job.
+ *
+ * @remarks
+ * Returns picks keyed by job material id, one entry per item and picking
+ * list, with the quantity to pick and the quantity picked net of returns.
+ * Cancelled lists and lines are left out.
  *
  * @mcp read
  */
@@ -8079,7 +8302,7 @@ export const getPicksByJobMaterial = defineServiceFn({
 });
 
 /**
- * Get picking list lines
+ * List the lines of a picking list.
  *
  * @mcp read
  */
@@ -8099,7 +8322,10 @@ export const getPickingListLines = defineServiceFn({
 });
 
 /**
- * The documents around a picking list that its own row doesn't name: the jobs its lines pick for, with their status
+ * List the jobs a picking list picks for.
+ *
+ * @remarks
+ * Returns each job's id, readable id, status and item.
  *
  * @mcp read
  */
@@ -8116,8 +8342,11 @@ export const getPickingListRelatedItems = defineServiceFn({
 });
 
 /**
- * Warehouse on-hand for each line of a picking list: every bin but lineside,
- * the unassigned bin included, keyed by picking list line id.
+ * Get the warehouse stock available for each line of a picking list.
+ *
+ * @remarks
+ * Counts every storage unit but lineside ones, including stock in no storage
+ * unit. Keyed by picking list line id.
  *
  * @mcp read
  */
@@ -8137,7 +8366,12 @@ export const getPickingListAvailability = defineServiceFn({
 });
 
 /**
- * The recommended tracked entities (serial/batch lots) for each tracked picking line, in pick order — surfaced as at-a-glance subtext before the picker opens
+ * Get the recommended serials and lots for the tracked lines of a picking
+ * list.
+ *
+ * @remarks
+ * Returns, keyed by picking list line id, the serials or lots to pick for each
+ * tracked line, in pick order.
  *
  * @mcp read
  */
@@ -8157,7 +8391,10 @@ export const getPickingListRecommendations = defineServiceFn({
 });
 
 /**
- * Get picking list line
+ * Get a picking list line by id.
+ *
+ * @remarks
+ * Includes the item, the job, the operation and the storage unit.
  *
  * @mcp read
  */
@@ -8177,7 +8414,10 @@ export const getPickingListLine = defineServiceFn({
 });
 
 /**
- * Delete picking list
+ * Delete a picking list.
+ *
+ * @remarks
+ * Removes the picking list and its lines.
  *
  * @mcp destructive
  */
@@ -8200,7 +8440,12 @@ export const deletePickingList = defineServiceFn({
 });
 
 /**
- * Get picking schedule
+ * List the job operations with materials to pick at a location.
+ *
+ * @remarks
+ * `locationId` is required. Each row gives the job, the part, the operation,
+ * its work center and due date, how many parts to pick and the total
+ * quantity. `search` narrows the rows.
  *
  * @mcp read
  */
@@ -8222,7 +8467,19 @@ export const getPickingSchedule = defineServiceFn({
 });
 
 /**
- * Generate picking list
+ * Create a Draft picking list for the materials of job operations.
+ *
+ * @remarks
+ * Creates a Draft picking list with its lines for the materials of the job
+ * operations in `jobOperationIds`, to pick at `locationId`. It may create the
+ * lineside storage unit of an operation's work center. It is refused when
+ * there is nothing to pick. The list and its lines are saved together or not
+ * at all.
+ *
+ * @param jobOperationIds - The job operations to pick materials for.
+ * @param locationId - The location to pick from.
+ * @param assignee - The user the list is assigned to.
+ * @param dueDate - The date the picking is due (YYYY-MM-DD).
  *
  * @mcp destructive
  */
@@ -8247,11 +8504,12 @@ export const generatePickingList = defineServiceFn({
 });
 
 /**
- * Create a warehouse transfer between locations
+ * Create a Draft warehouse transfer between locations.
  *
  * @remarks
- * Create a Draft warehouse transfer between locations. Generates sequence ID
- * automatically. Its status moves only through `setWarehouseTransferStatus`.
+ * Creates the transfer from `fromLocationId` to `toLocationId` with the next
+ * transfer number. Add lines with `createWarehouseTransferLine`. Its status
+ * moves only through `setWarehouseTransferStatus`.
  *
  * @mcp
  */
@@ -8279,7 +8537,7 @@ export const insertWarehouseTransfer = defineServiceFn({
 });
 
 /**
- * Update an existing warehouse transfer
+ * Change a Draft warehouse transfer's header.
  *
  * @remarks
  * Only a Draft transfer's header changes: reopen it first. Its status moves

@@ -1032,7 +1032,11 @@ export const unlinkLinearIssue = defineServiceFn({
   }
 });
 /**
- * Delete saved view
+ * Delete a saved table view.
+ *
+ * @remarks
+ * Removes the view with `viewId`. Fails when no view with that id can be
+ * deleted by the caller.
  *
  * @mcp destructive
  */
@@ -1051,7 +1055,15 @@ export const deleteSavedView = defineServiceFn({
 });
 
 /**
- * Get base64 image from supabase
+ * Get a stored image as a base64 data URL.
+ *
+ * @remarks
+ * Reads the file at `path` from the company's private storage and answers
+ * `data:<mime>;base64,...`. A HEIC or HEIF image comes back as JPEG. Answers
+ * null when the file is missing, or when `path` is a demo-template image.
+ *
+ * @param path - The storage path. Its first segment is the owning company's
+ *   id.
  *
  * @mcp read
  */
@@ -1122,7 +1134,7 @@ export const getPlanningPeriods = defineServiceFn({
 });
 
 /**
- * Get countries
+ * List every country, sorted by name.
  *
  * @mcp read
  */
@@ -1136,7 +1148,7 @@ export const getCountries = defineServiceFn({
 });
 
 /**
- * Get every ISO currency code and its name
+ * List every ISO currency code with its name, sorted by name.
  *
  * @mcp read
  */
@@ -1150,7 +1162,12 @@ export const getCurrencyCodes = defineServiceFn({
 });
 
 /**
- * The item's CAD model in the same shape the line views expose it, so it drops straight into `<CadModel modelUpload={...} />`
+ * Get an item's CAD model: its id, name, storage path, size and thumbnail path.
+ *
+ * @remarks
+ * Answers `itemId`, `modelId`, `modelName`, `modelPath`, `modelSize` and
+ * `thumbnailPath`. Every field but `itemId` is null when the item has no
+ * model.
  *
  * @mcp read
  */
@@ -1166,7 +1183,13 @@ export const getModelByItemId = defineServiceFn({
 });
 
 /**
- * Get notes
+ * List the active notes on a document, oldest first, with their authors.
+ *
+ * @remarks
+ * Each note carries its text, `createdAt` and the author's id, full name and
+ * avatar.
+ *
+ * @param documentId - The id of the record the notes are on.
  *
  * @mcp read
  */
@@ -1182,7 +1205,9 @@ export const getNotes = defineServiceFn({
 });
 
 /**
- * Get tags list
+ * List the company's tag names, sorted by name.
+ *
+ * @param table - Only tags for this table. Leave out for all tags.
  *
  * @mcp read
  */
@@ -1202,7 +1227,13 @@ export const getTagsList = defineServiceFn({
 });
 
 /**
- * Insert note
+ * Add a note to a document.
+ *
+ * @remarks
+ * Answers the new note.
+ *
+ * @param documentId - The id of the record to add the note to.
+ * @param note - The note text.
  *
  * @mcp
  */
@@ -1221,7 +1252,12 @@ export const insertNote = defineServiceFn({
 });
 
 /**
- * Insert tag
+ * Create a tag for a table.
+ *
+ * @remarks
+ * Answers the new tag.
+ *
+ * @param table - The table the tag applies to.
  *
  * @mcp
  */
@@ -1244,7 +1280,7 @@ export const insertTag = defineServiceFn({
 });
 
 /**
- * Get external link
+ * Get an external link by id.
  *
  * @mcp read
  */
@@ -1260,7 +1296,10 @@ export const getExternalLink = defineServiceFn({
 });
 
 /**
- * Get customer portals
+ * List the company's customer portals.
+ *
+ * @remarks
+ * `search` matches the customer's name.
  *
  * @mcp read
  */
@@ -1288,7 +1327,7 @@ export const getCustomerPortals = defineServiceFn({
 });
 
 /**
- * Get customer portal
+ * Get a customer portal by id, with its customer's id and name.
  *
  * @mcp read
  */
@@ -1308,7 +1347,15 @@ export const getCustomerPortal = defineServiceFn({
 });
 
 /**
- * Upsert saved view
+ * Create or change a saved table view.
+ *
+ * @remarks
+ * With `id`, changes that view. Without it, creates a view and puts it last
+ * in the order. A view holds the filters, sorts, column pinning, visibility
+ * and order of a table.
+ *
+ * @param id - The view to change. Leave out to create a new one.
+ * @param table - The table the view belongs to.
  *
  * @mcp
  */
@@ -1350,7 +1397,9 @@ export const upsertSavedView = defineServiceFn({
  *
  * @remarks
  * All or nothing: an id that is not one of the caller's views in the company
- * refuses the whole reorder.
+ * refuses the whole reorder. Answers how many views were updated.
+ *
+ * @param updates - One entry per view: its `id` and the new `sortOrder`.
  *
  * @mcp
  */
@@ -1379,7 +1428,13 @@ export const updateSavedViewOrder = defineServiceFn({
 });
 
 /**
- * Get enforcement rules
+ * List the company's enforcement rules of one family, sorted by name.
+ *
+ * @remarks
+ * `search` matches the rule name.
+ *
+ * @param family - `storage` or `sales`.
+ * @param targetType - Only rules that target `item` or `workCenter`.
  *
  * @mcp read
  */
@@ -1410,7 +1465,9 @@ export const getEnforcementRules = defineServiceFn({
 });
 
 /**
- * Get enforcement rule
+ * Get an enforcement rule by id and family.
+ *
+ * @param family - `storage` or `sales`.
  *
  * @mcp read
  */
@@ -1434,7 +1491,13 @@ export const getEnforcementRule = defineServiceFn({
 });
 
 /**
- * Pin counts per rule id
+ * Count the items and work centers each enforcement rule is assigned to, by rule id.
+ *
+ * @remarks
+ * Answers an object keyed by rule id. A rule with no assignments is not in
+ * it.
+ *
+ * @param ruleIds - The rules to count.
  *
  * @mcp read
  */
