@@ -3783,12 +3783,19 @@ export async function updateCustomerContact(
     }
   }
 
-  if (customerContact.customFields) {
+  // The location is saved whether or not custom fields come with it; left
+  // out, it keeps its value.
+  const writesLocation = customerContact.customerLocationId !== undefined;
+  if (customerContact.customFields || writesLocation) {
     const customFieldUpdate = await client
       .from("customerContact")
       .update({
-        customFields: customerContact.customFields,
-        customerLocationId: customerContact.customerLocationId
+        ...(customerContact.customFields
+          ? { customFields: customerContact.customFields }
+          : {}),
+        ...(writesLocation
+          ? { customerLocationId: customerContact.customerLocationId }
+          : {})
       })
       .eq("contactId", customerContact.contactId);
 
@@ -3829,22 +3836,22 @@ export async function updateCustomerLocation(
     customFields?: NonNullable<Json>;
   }
 ) {
+  // The name is the location's own column: saved whether or not custom
+  // fields or a tax code come with it.
   const writesTaxCode = customerLocation.taxCodeId !== undefined;
-  if (customerLocation.customFields || writesTaxCode) {
-    const locationUpdate = await client
-      .from("customerLocation")
-      .update({
-        name: customerLocation.name,
-        ...(customerLocation.customFields
-          ? { customFields: customerLocation.customFields }
-          : {}),
-        ...(writesTaxCode ? { taxCodeId: customerLocation.taxCodeId } : {})
-      })
-      .eq("addressId", customerLocation.addressId);
+  const locationUpdate = await client
+    .from("customerLocation")
+    .update({
+      name: customerLocation.name,
+      ...(customerLocation.customFields
+        ? { customFields: customerLocation.customFields }
+        : {}),
+      ...(writesTaxCode ? { taxCodeId: customerLocation.taxCodeId } : {})
+    })
+    .eq("addressId", customerLocation.addressId);
 
-    if (locationUpdate.error) {
-      return locationUpdate;
-    }
+  if (locationUpdate.error) {
+    return locationUpdate;
   }
   return client
     .from("address")

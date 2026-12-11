@@ -3368,12 +3368,19 @@ export async function updateSupplierContact(
     }
   }
 
-  if (supplierContact.customFields) {
+  // The location is saved whether or not custom fields come with it; left
+  // out, it keeps its value.
+  const writesLocation = supplierContact.supplierLocationId !== undefined;
+  if (supplierContact.customFields || writesLocation) {
     const customFieldUpdate = await client
       .from("supplierContact")
       .update({
-        customFields: supplierContact.customFields,
-        supplierLocationId: supplierContact.supplierLocationId
+        ...(supplierContact.customFields
+          ? { customFields: supplierContact.customFields }
+          : {}),
+        ...(writesLocation
+          ? { supplierLocationId: supplierContact.supplierLocationId }
+          : {})
       })
       .eq("contactId", supplierContact.contactId);
 
@@ -3412,18 +3419,20 @@ export async function updateSupplierLocation(
     customFields?: NonNullable<Json>;
   }
 ) {
-  if (supplierLocation.customFields) {
-    const customFieldUpdate = await client
-      .from("supplierLocation")
-      .update({
-        name: supplierLocation.name,
-        customFields: supplierLocation.customFields
-      })
-      .eq("addressId", supplierLocation.addressId);
+  // The name is the location's own column: saved whether or not custom
+  // fields come with it.
+  const locationUpdate = await client
+    .from("supplierLocation")
+    .update({
+      name: supplierLocation.name,
+      ...(supplierLocation.customFields
+        ? { customFields: supplierLocation.customFields }
+        : {})
+    })
+    .eq("addressId", supplierLocation.addressId);
 
-    if (customFieldUpdate.error) {
-      return customFieldUpdate;
-    }
+  if (locationUpdate.error) {
+    return locationUpdate;
   }
   return client
     .from("address")
