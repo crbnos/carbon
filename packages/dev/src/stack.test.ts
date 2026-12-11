@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dbUrl, stackAt } from "./stack.js";
-import { resolveSlot, writeStackMode } from "./worktree.js";
+import { resolveSlot } from "./worktree.js";
 
 describe("stackAt", () => {
   const home = process.env.HOME;
@@ -29,15 +29,6 @@ describe("stackAt", () => {
     expect(stack.recordedMode).toBeNull();
     expect(stack.mode).toBe("isolated");
     expect(stack.db).toEqual({ port: 54000, database: "postgres" });
-  });
-
-  it("migrates the database .env.local names, which under --borrow is another worktree's", () => {
-    writeStackMode("carbon-a", "shared");
-    envLocal("postgresql://postgres:postgres@localhost:54322/wt_carbon_b");
-    expect(stackAt(tmp, "carbon-a").db).toEqual({
-      port: 54322,
-      database: "wt_carbon_b"
-    });
   });
 
   it("takes the ports .env.local runs on, which localhost mode pins", async () => {

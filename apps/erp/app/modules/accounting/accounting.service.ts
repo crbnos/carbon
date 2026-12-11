@@ -2230,7 +2230,7 @@ export async function requireGroupAccountingCutover(
 }
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/2026-08-09-dimensional-pivot-reporting.md
+// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 // RPCs defined in migration 20260809184714_dimensional-pivot-reporting.sql.
 
 /**
@@ -7895,11 +7895,47 @@ export async function updateJournalEntry(
     .eq("status", "Draft");
 }
 
+/**
+ * The result of deleting a Draft-only record. A delete that removed nothing
+ * is refused, never reported as done: a record in another status is named by
+ * its status; a missing one, or a Draft the caller may not delete, fails as
+ * not applied.
+ */
+async function draftDeleted(
+  noun: string,
+  deleted: { data: { id: string }[] | null; error: PostgrestError | null },
+  readStatus: () => PromiseLike<{ data: { status: string } | null }>
+) {
+  if (deleted.error || (deleted.data?.length ?? 0) > 0) {
+    return { data: null, error: deleted.error };
+  }
+  const current = await readStatus();
+  if (current.data && current.data.status !== "Draft") {
+    return {
+      data: null,
+      error: ruleError(
+        `Only a Draft ${noun} can be deleted; this one is ${current.data.status}.`
+      )
+    };
+  }
+  const missing = await requireAffected(Promise.resolve(deleted));
+  return { data: null, error: missing.error };
+}
+
 export async function deleteJournalEntry(
   client: SupabaseClient<Database>,
   id: string
 ) {
-  return client.from("journal").delete().eq("id", id).eq("status", "Draft");
+  return draftDeleted(
+    "journal entry",
+    await client
+      .from("journal")
+      .delete()
+      .eq("id", id)
+      .eq("status", "Draft")
+      .select("id"),
+    () => client.from("journal").select("status").eq("id", id).maybeSingle()
+  );
 }
 
 export async function upsertJournalEntryLine(
@@ -8761,7 +8797,16 @@ export async function deleteFixedAsset(
   client: SupabaseClient<Database>,
   id: string
 ) {
-  return client.from("fixedAsset").delete().eq("id", id).eq("status", "Draft");
+  return draftDeleted(
+    "fixed asset",
+    await client
+      .from("fixedAsset")
+      .delete()
+      .eq("id", id)
+      .eq("status", "Draft")
+      .select("id"),
+    () => client.from("fixedAsset").select("status").eq("id", id).maybeSingle()
+  );
 }
 
 /** Not published: it takes the lines from the caller. `accounting_createDepreciationRun` calculates them. */
@@ -9114,11 +9159,17 @@ export async function deleteDepreciationRun(
   client: SupabaseClient<Database>,
   id: string
 ) {
-  return client
-    .from("depreciationRun")
-    .delete()
-    .eq("id", id)
-    .eq("status", "Draft");
+  return draftDeleted(
+    "depreciation run",
+    await client
+      .from("depreciationRun")
+      .delete()
+      .eq("id", id)
+      .eq("status", "Draft")
+      .select("id"),
+    () =>
+      client.from("depreciationRun").select("status").eq("id", id).maybeSingle()
+  );
 }
 
 // -- Depreciation --

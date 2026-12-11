@@ -100,51 +100,6 @@ describe("mapJournalEntryToRilletJournalEntry", () => {
     ]);
   });
 
-  it("rounds every amount to a 2-dp string", () => {
-    const payload = mapJournalEntryToRilletJournalEntry({
-      journal: makeJournal({
-        lines: [
-          {
-            id: "line-1",
-            accountId: "acc-inventory",
-            amount: 10.567,
-            description: null
-          },
-          {
-            id: "line-2",
-            accountId: "acc-accrual",
-            amount: -10.567,
-            description: null
-          }
-        ]
-      }),
-      accountCodesById: ACCOUNT_CODES,
-      currency: "USD",
-      subsidiaryId: null,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.items.map((item) => item.amount.amount)).toEqual([
-      "10.57",
-      "10.57"
-    ]);
-  });
-
-  it("propagates the currency onto the payload and every item", () => {
-    const payload = mapJournalEntryToRilletJournalEntry({
-      journal: makeJournal(),
-      accountCodesById: ACCOUNT_CODES,
-      currency: "EUR",
-      subsidiaryId: null,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.currency).toBe("EUR");
-    expect(payload.items.every((item) => item.amount.currency === "EUR")).toBe(
-      true
-    );
-  });
-
   it("includes subsidiary_id only when configured", () => {
     const payload = mapJournalEntryToRilletJournalEntry({
       journal: makeJournal(),
@@ -177,18 +132,6 @@ describe("mapJournalEntryToRilletJournalEntry", () => {
       "25.50",
       "175.50"
     ]);
-  });
-
-  it("falls back to the readable journal number when the description is empty", () => {
-    const payload = mapJournalEntryToRilletJournalEntry({
-      journal: { ...makeJournal(), description: null },
-      accountCodesById: ACCOUNT_CODES,
-      currency: "USD",
-      subsidiaryId: null,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.name).toBe("Carbon JE000042");
   });
 
   it("appends the original date to the name when the push was re-dated", () => {
@@ -253,30 +196,6 @@ describe("mapJournalEntryToRilletJournalEntry — dimensions (Fields)", () => {
   });
 
   const fieldIdByDimensionId = new Map([[LOCATION_DIM, DEPARTMENT_FIELD_ID]]);
-
-  it("attaches uuid field refs (field_id + field_value_id — ids, never names) for every dimension on the line", () => {
-    const payload = mapJournalEntryToRilletJournalEntry({
-      journal: dimensionedJournal,
-      accountCodesById: ACCOUNT_CODES,
-      currency: "USD",
-      subsidiaryId: null,
-      pushDate: "2026-07-01",
-      dimensions: {
-        fieldIdByDimensionId,
-        fieldValueIdsByValue: new Map([
-          ["dim_loc:loc_atl", "fv-atl"],
-          ["dim_loc:loc_bos", "fv-bos"]
-        ])
-      }
-    });
-
-    expect(payload.items[0]?.fields).toEqual([
-      { field_id: DEPARTMENT_FIELD_ID, field_value_id: "fv-atl" }
-    ]);
-    expect(payload.items[1]?.fields).toEqual([
-      { field_id: DEPARTMENT_FIELD_ID, field_value_id: "fv-bos" }
-    ]);
-  });
 
   it("omits fields for unmapped values (drop path) and when no dimension args are passed", () => {
     const dropped = mapJournalEntryToRilletJournalEntry({

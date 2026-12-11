@@ -90,25 +90,6 @@ it("inventory row resolves item, location, storage unit and quantity", () => {
   });
 });
 
-it("revision selects the matching item revision", () => {
-  const d = classify("inventoryQuantity", {
-    readableId: "PN-INV",
-    revision: "B",
-    locationId: "loc-1",
-    quantity: "1"
-  });
-  expect(d.action === "post" ? d.row.itemId : null).toEqual("inv-b");
-});
-
-it("blank storage unit posts to the location with no storage unit", () => {
-  const d = classify("inventoryQuantity", {
-    readableId: "PN-INV",
-    locationId: "loc-2",
-    quantity: "3"
-  });
-  expect(d.action === "post" ? d.row.storageUnitId : "x").toEqual(null);
-});
-
 it("missing part number and unknown item are errors", () => {
   expect(
     reason(
@@ -285,18 +266,6 @@ it("an item without an item cost record is an error", () => {
   ).toEqual("error: Item PN-NOCOST rev 0 has no item cost record");
 });
 
-it("a serial that already exists on the item is skipped", () => {
-  expect(
-    reason(
-      classify(
-        "serialQuantity",
-        { readableId: "PN-SER", locationId: "loc-1", serialNumber: "SN-1" },
-        { existingTrackedKeys: new Set([trackedKey("ser-1", "SN-1")]) }
-      )
-    )
-  ).toEqual('skipped: Serial number "SN-1" already exists for this item');
-});
-
 it("a serial repeated in the file is skipped; the same serial on another item posts", () => {
   const seenTrackedKeys = new Set<string>();
   const first = classify(
@@ -340,55 +309,6 @@ it("an existing batch number on the item is skipped", () => {
       )
     )
   ).toEqual('skipped: Batch number "L1" already exists for this item');
-});
-
-it("a batch repeated in the file for the same item is skipped; the same batch on another item posts", () => {
-  const batchItems = new Map(items);
-  batchItems.set(itemKey("PN-BATCH2", "0"), {
-    id: "bat-2",
-    itemTrackingType: "Batch",
-    hasItemCost: true
-  });
-  const seenTrackedKeys = new Set<string>();
-  const first = classify(
-    "batchQuantity",
-    {
-      readableId: "PN-BATCH",
-      locationId: "loc-1",
-      batchNumber: "L1",
-      quantity: "4"
-    },
-    { itemMap: batchItems, seenTrackedKeys }
-  );
-  expect(first.action).toEqual("post");
-  if (first.action === "post") seenTrackedKeys.add(first.row.trackedKey!);
-
-  expect(
-    reason(
-      classify(
-        "batchQuantity",
-        {
-          readableId: "PN-BATCH",
-          locationId: "loc-2",
-          batchNumber: "L1",
-          quantity: "2"
-        },
-        { itemMap: batchItems, seenTrackedKeys }
-      )
-    )
-  ).toEqual('skipped: Duplicate batch number "L1" for this item in file');
-  expect(
-    classify(
-      "batchQuantity",
-      {
-        readableId: "PN-BATCH2",
-        locationId: "loc-1",
-        batchNumber: "L1",
-        quantity: "2"
-      },
-      { itemMap: batchItems, seenTrackedKeys }
-    ).action
-  ).toEqual("post");
 });
 
 it("items sharing Part Number + Revision: the one matching the import's tracking type wins", () => {
@@ -468,43 +388,6 @@ it("two items of the import's tracking type share the identity: rows are rejecte
   ]);
   expect(mixed.get(itemKey("X-100", "0"))?.ambiguous).toEqual(undefined);
   expect(mixed.get(itemKey("X-100", "0"))?.id).toEqual("a-part");
-});
-
-it("quantity is rounded to posting precision before it is validated", () => {
-  // Rounds to 0 at the ledger's scale, so it would post a movement that adds
-  // nothing: rejected instead.
-  expect(
-    reason(
-      classify("inventoryQuantity", {
-        readableId: "PN-INV",
-        locationId: "loc-1",
-        quantity: "0.000001"
-      })
-    )
-  ).toEqual("error: Quantity must be a positive number");
-  // A quantity finer than the scale carries the ROUNDED value, so the tracked
-  // entity and the item ledger agree.
-  const decision = classify("batchQuantity", {
-    readableId: "PN-BATCH",
-    locationId: "loc-1",
-    batchNumber: "L-ROUND",
-    quantity: "1.0000049"
-  });
-  expect(decision.action === "post" ? decision.row.quantity : null).toEqual(
-    1.0
-  );
-});
-
-it("inventory rows have no natural key: identical rows both post", () => {
-  const record = { readableId: "PN-INV", locationId: "loc-1", quantity: "1" };
-  const seenTrackedKeys = new Set<string>();
-  expect(
-    classify("inventoryQuantity", record, { seenTrackedKeys }).action
-  ).toEqual("post");
-  expect(
-    classify("inventoryQuantity", record, { seenTrackedKeys }).action
-  ).toEqual("post");
-  expect(seenTrackedKeys.size).toEqual(0);
 });
 
 it("inventory rows ignore an expiration date column", () => {

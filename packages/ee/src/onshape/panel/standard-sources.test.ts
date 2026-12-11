@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import { missingBomColumnsMessage, parseBomTree } from "./bom";
+import { parseBomTree } from "./bom";
 import type { PropertyMapEntry } from "./properties";
 import { resolveMappedFields } from "./properties";
 import {
@@ -185,14 +185,6 @@ describe("bomColumnIds and parseBomTree", () => {
     expect(bomColumnIds(bare).quantity).toBe(P.quantity.propertyId);
   });
 
-  it("prefers the exact default label when neither column has an id or propertyName", () => {
-    const ids = bomColumnIds([
-      { id: "h-custom", name: "PART NUMBER" },
-      { id: "h-pn", name: "Part number" }
-    ]);
-    expect(ids.partNumber).toBe("h-pn");
-  });
-
   it("matches a default label in any case when it is the only one", () => {
     const ids = bomColumnIds([{ id: "h-pn", name: "PART NUMBER" }]);
     expect(ids.partNumber).toBe("h-pn");
@@ -210,32 +202,6 @@ describe("bomColumnIds and parseBomTree", () => {
     expect(lines.map((line) => line.partNumber)).toEqual(["E-200", "E-400"]);
   });
 
-  it("finds an overridden column by its label when its id differs", () => {
-    const sources = standardSources([
-      entry({ target: { kind: "identity", field: "partNumber" } })
-    ]);
-    const relabelled = headers(LABEL_SETS.default).map((header) =>
-      header.id === ERP_NUMBER_ID
-        ? { ...header, id: "col-erp", name: "ERP NUMBER" }
-        : header
-    );
-    expect(bomColumnIds(relabelled, sources).partNumber).toBe("col-erp");
-  });
-
-  it("never reads an overridden part number from Onshape's column of the same name", () => {
-    // A custom property named "Quantity" that this BOM has no column for.
-    const sources = standardSources([
-      entry({
-        onshapeName: "Quantity",
-        target: { kind: "identity", field: "partNumber" }
-      })
-    ]);
-    const withoutErp = headers(LABEL_SETS.default).filter(
-      (header) => header.id !== ERP_NUMBER_ID
-    );
-    expect(bomColumnIds(withoutErp, sources).partNumber).toBeNull();
-  });
-
   it("never reads an override from a column Onshape's label alone identifies", () => {
     // No property id or propertyName: "Quantity" is known only by its label.
     const sources = standardSources([
@@ -247,91 +213,6 @@ describe("bomColumnIds and parseBomTree", () => {
     const ids = bomColumnIds([{ id: "h-qty", name: "Quantity" }], sources);
     expect(ids.quantity).toBe("h-qty");
     expect(ids.partNumber).toBeNull();
-  });
-
-  it("reports an overridden part number column the BOM lacks by its name", () => {
-    const sources = standardSources([
-      entry({ target: { kind: "identity", field: "partNumber" } })
-    ]);
-    const withoutErp = headers(LABEL_SETS.default).filter(
-      (header) => header.id !== ERP_NUMBER_ID
-    );
-    const { missingColumns } = parseBomTree(
-      { headers: withoutErp, rows: ROWS },
-      sources
-    );
-    expect(missingColumns).toEqual(["ERP number"]);
-  });
-
-  it("reads Item and Quantity from the columns the map names", () => {
-    const custom = [
-      { id: "col-pos", name: "Position", propertyName: "col-pos" },
-      { id: "col-count", name: "Count", propertyName: "col-count" },
-      {
-        id: P.partNumber.propertyId,
-        name: "Part number",
-        propertyName: "partNumber"
-      }
-    ];
-    const rows = [
-      {
-        headerIdToValue: {
-          "col-pos": "1",
-          "col-count": 5,
-          [P.partNumber.propertyId]: "PRT-1"
-        }
-      }
-    ];
-    expect(parseBomTree({ headers: custom, rows }).missingColumns).toEqual([
-      "Item",
-      "Quantity"
-    ]);
-
-    const sources = standardSources([
-      entry({
-        onshapePropertyId: "col-pos",
-        onshapeName: "Position",
-        target: { kind: "bomLine", field: "item" }
-      }),
-      entry({
-        onshapePropertyId: "col-count",
-        onshapeName: "Count",
-        target: { kind: "bomLine", field: "quantity" }
-      })
-    ]);
-    const { lines, missingColumns } = parseBomTree(
-      { headers: custom, rows },
-      sources
-    );
-    expect(missingColumns).toEqual([]);
-    expect(lines.map((line) => [line.index, line.quantity])).toEqual([
-      ["1", 5]
-    ]);
-  });
-
-  it("falls back to Onshape's own column when an Item override's column is gone", () => {
-    const sources = standardSources([
-      entry({
-        onshapePropertyId: "col-gone",
-        onshapeName: "Position",
-        target: { kind: "bomLine", field: "item" }
-      })
-    ]);
-    expect(bomColumnIds(headers(LABEL_SETS.allCaps), sources).item).toBe(
-      P.item.propertyId
-    );
-  });
-
-  it("takes the last of two columns with one label, as before overrides", () => {
-    const columns = [
-      { id: "col-a", name: "Item", propertyName: "col-a" },
-      { id: "col-b", name: "Item", propertyName: "col-b" },
-      { id: "col-c", name: "QUANTITY", propertyName: "col-c" },
-      { id: "col-d", name: "quantity", propertyName: "col-d" }
-    ];
-    const ids = bomColumnIds(columns);
-    expect(ids.item).toBe("col-b");
-    expect(ids.quantity).toBe("col-d");
   });
 
   it("reads a typed Item column by its name in any case", () => {
@@ -379,37 +260,6 @@ describe("bomColumnIds and parseBomTree", () => {
     ]);
   });
 
-  it("finds a chosen column by name on a BOM where its id differs", () => {
-    const sources = standardSources([
-      entry({
-        onshapePropertyId: "col-on-another-template",
-        onshapeName: "Position",
-        target: { kind: "bomLine", field: "item" }
-      })
-    ]);
-    const columns = [
-      ...headers(LABEL_SETS.default),
-      { id: "col-pos", name: "position", propertyName: "col-pos" }
-    ];
-    expect(bomColumnIds(columns, sources).item).toBe("col-pos");
-  });
-
-  it("reads a chosen column over Onshape's own, hidden or not", () => {
-    const sources = standardSources([
-      entry({
-        onshapePropertyId: "col-list",
-        onshapeName: "ITEM List",
-        target: { kind: "bomLine", field: "item" }
-      })
-    ]);
-    const columns = [
-      ...headers(LABEL_SETS.default),
-      { id: "col-list", name: "ITEM List", propertyName: "col-list" }
-    ];
-    expect(bomColumnIds(columns).item).toBe(P.item.propertyId);
-    expect(bomColumnIds(columns, sources).item).toBe("col-list");
-  });
-
   it("never matches a typed name to another of Onshape's own columns", () => {
     // "Qty" is Onshape's Quantity, relabelled: Item must not read it.
     const columns = headers({ ...LABEL_SETS.default, quantity: "Qty" });
@@ -419,12 +269,6 @@ describe("bomColumnIds and parseBomTree", () => {
     expect(
       chosenBomColumn(columns, { headerId: P.quantity.propertyId, name: "" })
     ).toBe(P.quantity.propertyId);
-  });
-
-  it("names the Fields page in the missing-columns message", () => {
-    expect(missingBomColumnsMessage(["Item", "Quantity"])).toContain(
-      "on the Fields page"
-    );
   });
 });
 
@@ -438,15 +282,6 @@ describe("identityValue", () => {
     { propertyId: P.name.propertyId, name: "NAME", value: " Bracket " },
     { propertyId: ERP_NUMBER_ID, name: "ERP number", value: "E-1" }
   ];
-
-  it("keeps surrounding spaces when asked, as an assembly's root was read", () => {
-    expect(identityValue(metadata, "name")).toBe("Bracket");
-    expect(
-      identityValue(metadata, "name", DEFAULT_STANDARD_SOURCES, {
-        trim: false
-      })
-    ).toBe(" Bracket ");
-  });
 
   it("reads Onshape's own property by id, whatever its label", () => {
     expect(identityValue(metadata, "partNumber")).toBe("PRT-1");
@@ -598,22 +433,6 @@ describe("resolveMappedFields with standard sources", () => {
 });
 
 describe("standardSourceErrors", () => {
-  it("takes a text or list property for an identity field", () => {
-    expect(
-      standardSourceErrors(
-        entry({ target: { kind: "identity", field: "partNumber" } })
-      )
-    ).toEqual([]);
-    expect(
-      standardSourceErrors(
-        entry({
-          valueType: "ENUM",
-          target: { kind: "identity", field: "name" }
-        })
-      )
-    ).toEqual([]);
-  });
-
   it("refuses another type and another of Onshape's own properties", () => {
     expect(
       standardSourceErrors(

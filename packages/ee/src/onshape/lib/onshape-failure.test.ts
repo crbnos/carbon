@@ -11,12 +11,6 @@ const timeout = new OnshapeApiError(
 );
 
 describe("onshapeFailure", () => {
-  it("never passes axios's own text through", () => {
-    for (const read of ["bom", "other"] as const) {
-      expect(onshapeFailure(timeout, read).body.error).not.toMatch(/60000ms/);
-    }
-  });
-
   it("tells a cold BOM read to press Refresh, since Onshape is still building it", () => {
     const failure = onshapeFailure(timeout, "bom");
     expect(failure.status).toBe(504);

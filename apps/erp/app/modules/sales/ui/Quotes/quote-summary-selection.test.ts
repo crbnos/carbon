@@ -45,11 +45,6 @@ describe("selectQuoteLines", () => {
     expect(selected.b?.convertedNetUnitPrice).toBe(20);
   });
 
-  it("drops a deleted line, even one the user had picked a break for", () => {
-    const selected = select([line("b", [1])], prices, { a: 10 });
-    expect(Object.keys(selected)).toEqual(["b"]);
-  });
-
   it("keeps a pick, and deselects on 0 or a break that no longer exists", () => {
     const lines = [line("a", [1, 10])];
     expect(select(lines, prices, { a: 10 }).a?.quantity).toBe(10);

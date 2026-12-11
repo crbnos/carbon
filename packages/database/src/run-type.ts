@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The two period runs on one engine (spec `.ai/specs/2026-10-11-lessee-leases.md`
+// The two period runs on one engine (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`
 // §6). A schedule row belongs to the lease run when it comes from a rental
 // agreement (operating rent, sales-type interest) or a lessee lease; every
 // other row (service-dated invoice lines, contracts) belongs to the revenue

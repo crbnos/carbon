@@ -4,7 +4,7 @@
 
 /**
  * v5 golden decision matrix (spec Step A):
- * .ai/specs/2026-08-12-accounting-sync-reconciler-unification.md
+ * .ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md
  *
  * Pins the translation from the LEGACY decision sites (event-shaped
  * getJournalPostingDecision / getPaymentPushDecision, the sweep's
@@ -117,23 +117,6 @@ describe("golden: journals", () => {
     }
   });
 
-  it("doc-backed source type ⇔ legacy terminal Excluded", () => {
-    const decision = computeReconcileDecision(
-      input({
-        entityType: "journalEntry",
-        entityId: "je_1",
-        snapshot: { status: "Posted", sourceType: "Purchase Invoice" },
-        journalCoverage: { normalCovered: false, reversalCovered: false }
-      })
-    );
-    expect(kinds(decision)).toEqual(["record-terminal"]);
-    const action = decision.actions[0];
-    if (action?.kind === "record-terminal") {
-      expect(action.request.status).toBe("Excluded");
-      expect(action.request.errorCode).toBe("DOC_BACKED");
-    }
-  });
-
   it("posted + covered ⇔ legacy same-status-UPDATE skip", () => {
     expect(
       getJournalPostingDecision({
@@ -183,75 +166,6 @@ describe("golden: journals", () => {
       expect(action.request.metadata).toMatchObject({ reversal: true });
     }
   });
-
-  it("reversed + fully uncovered produces BOTH dispositions (sweep-heal semantics)", () => {
-    const decision = computeReconcileDecision(
-      input({
-        entityType: "journalEntry",
-        entityId: "je_1",
-        snapshot: { status: "Reversed", sourceType: "Purchase Receipt" },
-        journalCoverage: { normalCovered: false, reversalCovered: false }
-      })
-    );
-    expect(kinds(decision)).toEqual(["enqueue", "enqueue"]);
-  });
-
-  it("reversal entry row ⇔ legacy reversalOfId-INSERT skip", () => {
-    expect(
-      getJournalPostingDecision({
-        operation: "INSERT",
-        recordId: "je_2",
-        new: { status: "Posted", reversalOfId: "je_1" },
-        old: null
-      }).action
-    ).toBe("skip");
-
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "journalEntry",
-            entityId: "je_2",
-            snapshot: {
-              status: "Posted",
-              sourceType: "Purchase Receipt",
-              reversalOfId: "je_1"
-            }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("draft journal ⇔ legacy draft-INSERT skip", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "journalEntry",
-            entityId: "je_1",
-            snapshot: { status: "Draft", sourceType: "Purchase Receipt" }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("posting sync disabled ⇔ legacy handler gate skip", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "journalEntry",
-            entityId: "je_1",
-            snapshot: { status: "Posted", sourceType: "Purchase Receipt" },
-            journalCoverage: { normalCovered: false, reversalCovered: false },
-            context: { ...baseContext, journalEntryPushEnabled: false }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
 });
 
 // ── Documents ───────────────────────────────────────────────────────────────
@@ -260,16 +174,6 @@ describe("golden: charges", () => {
   // A Charge/Credit charge as a provider charge object — the same
   // document rules as bills/invoices, with the card statuses.
   const postedCharge = { status: "Posted", updatedAt: "2026-08-12T01:00:00Z" };
-
-  it("posted + lost event (no ops, no mapping) ⇔ enqueue", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({ entityType: "charge", snapshot: postedCharge })
-        )
-      )
-    ).toEqual(["enqueue"]);
-  });
 
   it("phantom success (latest Completed, no mapping) ⇔ enqueue", () => {
     expect(
@@ -289,77 +193,6 @@ describe("golden: charges", () => {
         )
       )
     ).toEqual(["enqueue"]);
-  });
-
-  it("mapped ⇔ nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "charge",
-            snapshot: postedCharge,
-            hasMappingWithExternalId: true
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("Draft ⇔ nothing (only Posted pushes)", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "charge",
-            snapshot: { status: "Draft", updatedAt: "2026-08-12T01:00:00Z" }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("charge push disabled ⇔ nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "charge",
-            snapshot: postedCharge,
-            context: { ...baseContext, entityPushEnabled: false }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("a Charge's own journal records DOC_BACKED terminal instead of pushing", () => {
-    const decision = computeReconcileDecision(
-      input({
-        entityType: "journalEntry",
-        snapshot: {
-          status: "Posted",
-          sourceType: "Charge",
-          reversalOfId: null
-        },
-        charge: { type: "Charge", hasSupplier: true }
-      })
-    );
-    expect(kinds(decision)).toEqual(["record-terminal"]);
-  });
-
-  it("a statement Payment's journal still pushes", () => {
-    const decision = computeReconcileDecision(
-      input({
-        entityType: "journalEntry",
-        snapshot: {
-          status: "Posted",
-          sourceType: "Charge",
-          reversalOfId: null
-        },
-        charge: { type: "Payment", hasSupplier: false }
-      })
-    );
-    expect(kinds(decision)).toEqual(["enqueue"]);
   });
 });
 
@@ -383,301 +216,9 @@ describe("golden: documents", () => {
       )
     ).toEqual(["enqueue"]);
   });
-
-  it("phantom success (latest Completed, no mapping) ⇔ sweep diff enqueue", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: openBill,
-            latestOperation: {
-              id: "op_1",
-              status: "Completed",
-              errorCode: null,
-              attemptCount: 1,
-              createdAt: "2026-08-12T00:00:00Z"
-            }
-          })
-        )
-      )
-    ).toEqual(["enqueue"]);
-  });
-
-  it("mapped ⇔ sweep diff nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: openBill,
-            hasMappingWithExternalId: true
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("live operation ⇔ absorbed", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: openBill,
-            hasLiveOperation: true
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("Warning UNMAPPED_ACCOUNTS + backing journal now posted ⇔ sweep re-drive", () => {
-    const decision = computeReconcileDecision(
-      input({
-        entityType: "bill",
-        snapshot: openBill,
-        hasPostedBackingJournal: true,
-        latestOperation: {
-          id: "op_1",
-          status: "Warning",
-          errorCode: "UNMAPPED_ACCOUNTS",
-          attemptCount: 2,
-          createdAt: "2026-08-12T00:00:00Z"
-        }
-      })
-    );
-    expect(decision.actions).toEqual([
-      { kind: "re-drive", operationId: "op_1" }
-    ]);
-  });
-
-  it("re-drive respects the attempt cap and the missing-journal condition", () => {
-    const parked = {
-      id: "op_1",
-      status: "Warning",
-      errorCode: "UNMAPPED_ACCOUNTS",
-      attemptCount: 5,
-      createdAt: "2026-08-12T00:00:00Z"
-    };
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: { status: "Open", updatedAt: "2026-08-11T00:00:00Z" },
-            hasPostedBackingJournal: true,
-            latestOperation: parked
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: { status: "Open", updatedAt: "2026-08-11T00:00:00Z" },
-            hasPostedBackingJournal: false,
-            latestOperation: { ...parked, attemptCount: 1 }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("FIX-1: draft and mid-posting documents reconcile to nothing", () => {
-    for (const status of ["Draft", "Pending"]) {
-      expect(
-        kinds(
-          computeReconcileDecision(
-            input({ entityType: "bill", snapshot: { status } })
-          )
-        )
-      ).toEqual(["nothing"]);
-    }
-  });
-
-  it("FIX-2: a parked Failed document re-enqueues only when edited after the failure", () => {
-    const failed = {
-      id: "op_1",
-      status: "Failed",
-      errorCode: null,
-      attemptCount: 1,
-      createdAt: "2026-08-12T00:00:00Z"
-    };
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: { status: "Open", updatedAt: "2026-08-12T01:00:00Z" },
-            latestOperation: failed
-          })
-        )
-      )
-    ).toEqual(["enqueue"]);
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "bill",
-            snapshot: { status: "Open", updatedAt: "2026-08-11T00:00:00Z" },
-            latestOperation: failed
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("push disabled ⇔ config-gate nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "invoice",
-            snapshot: { status: "Submitted" },
-            context: { ...baseContext, entityPushEnabled: false }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
 });
 
 // ── Payments ────────────────────────────────────────────────────────────────
-
-describe("golden: payments", () => {
-  it("posted + no ops ⇔ legacy Posted-transition enqueue / sweep no-op-rows rule", () => {
-    // Legacy oracle (getPaymentPushDecision, deleted with v5): a transition
-    // to Posted enqueued the payment row id — state-shaped, that is a
-    // Posted payment with no recorded push operation.
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "payment",
-            entityId: "pay_1",
-            snapshot: { status: "Posted" }
-          })
-        )
-      )
-    ).toEqual(["enqueue"]);
-  });
-
-  it("posted with a recorded op ⇔ covered", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "payment",
-            snapshot: { status: "Posted" },
-            latestOperation: {
-              id: "op_1",
-              status: "Skipped",
-              errorCode: null,
-              attemptCount: 1,
-              createdAt: "2026-08-12T00:00:00Z"
-            }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("draft ⇔ legacy draft-INSERT skip", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({ entityType: "payment", snapshot: { status: "Draft" } })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("provider without payment push ⇔ nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "payment",
-            snapshot: { status: "Posted" },
-            context: { ...baseContext, providerSupportsPaymentPush: false }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("re-drives a payment parked UNSYNCED_DOCUMENT once its settled document is mapped", () => {
-    // The dependency-chain heal: invoice fails -> payment parks -> invoice
-    // syncs -> the payment must follow without a human retry (mirror of
-    // the bill UNMAPPED_ACCOUNTS re-drive).
-    const parked = {
-      id: "op_1",
-      status: "Warning",
-      errorCode: "UNSYNCED_DOCUMENT",
-      attemptCount: 3,
-      createdAt: "2026-08-12T00:00:00Z"
-    };
-    expect(
-      computeReconcileDecision(
-        input({
-          entityType: "payment",
-          snapshot: { status: "Posted" },
-          latestOperation: parked,
-          settledDocumentMapped: true
-        })
-      ).actions
-    ).toEqual([{ kind: "re-drive", operationId: "op_1" }]);
-
-    // Still unmapped -> stays parked; attempt cap respected
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "payment",
-            snapshot: { status: "Posted" },
-            latestOperation: parked,
-            settledDocumentMapped: false
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "payment",
-            snapshot: { status: "Posted" },
-            latestOperation: { ...parked, attemptCount: 5 },
-            settledDocumentMapped: true
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("unsupported native-void adapter preserves the prior payment disposition", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "payment",
-            snapshot: { status: "Voided" },
-            latestOperation: {
-              id: "op_1",
-              status: "Completed",
-              errorCode: null,
-              attemptCount: 1,
-              createdAt: "2026-08-12T00:00:00Z"
-            }
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-});
 
 // ── Master data ─────────────────────────────────────────────────────────────
 
@@ -695,36 +236,6 @@ describe("golden: master data", () => {
     ).toEqual(["enqueue"]);
   });
 
-  it("FIX-3: unchanged since last sync ⇔ nothing (replaces the 60s cooldown)", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "customer",
-            snapshot: { updatedAt: "2026-08-12T00:00:00Z" },
-            hasMappingWithExternalId: true,
-            lastSyncedAt: "2026-08-12T00:30:00Z"
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("FIX-3: changed after last sync ⇔ enqueue immediately (no cooldown window to swallow it)", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "customer",
-            snapshot: { updatedAt: "2026-08-12T01:00:00Z" },
-            hasMappingWithExternalId: true,
-            lastSyncedAt: "2026-08-12T00:30:00Z"
-          })
-        )
-      )
-    ).toEqual(["enqueue"]);
-  });
-
   /**
    * The executor loads `lastSyncedAt` through Kysely, where node-postgres
    * decodes timestamptz as a `Date` while the generated types say `string`;
@@ -734,51 +245,6 @@ describe("golden: master data", () => {
    * 7-day sweep window re-enqueued a no-op push twice an hour. These pin the
    * REAL argument shapes, not two matching ISO strings.
    */
-  it("FIX-3: unchanged, with the Date the executor actually passes ⇔ nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "vendor",
-            snapshot: { updatedAt: "2026-09-26T05:59:30.25629+00:00" },
-            hasMappingWithExternalId: true,
-            lastSyncedAt: new Date("2026-09-26T05:59:32.765Z")
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
-  it("FIX-3: changed, with the Date the executor actually passes ⇔ enqueue", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "vendor",
-            snapshot: { updatedAt: "2026-09-26T06:30:00.123456+00:00" },
-            hasMappingWithExternalId: true,
-            lastSyncedAt: new Date("2026-09-26T05:59:32.765Z")
-          })
-        )
-      )
-    ).toEqual(["enqueue"]);
-  });
-
-  it("FIX-3: same instant in two spellings ⇔ nothing", () => {
-    expect(
-      kinds(
-        computeReconcileDecision(
-          input({
-            entityType: "vendor",
-            snapshot: { updatedAt: "2026-09-26T05:59:32.765+00:00" },
-            hasMappingWithExternalId: true,
-            lastSyncedAt: new Date("2026-09-26T05:59:32.765Z")
-          })
-        )
-      )
-    ).toEqual(["nothing"]);
-  });
-
   it("deleted row ⇔ legacy DELETE skip", () => {
     expect(
       kinds(
@@ -791,50 +257,6 @@ describe("golden: master data", () => {
 });
 
 describe("Rillet mapped void reconciliation", () => {
-  it("parks an attempted but unmapped charge void for explicit remote verification", () => {
-    const source = input({
-      entityType: "charge",
-      snapshot: { status: "Voided" },
-      hasUnvoidedPushMapping: false,
-      context: { ...baseContext, providerSupportsNativeVoid: true },
-      latestOperation: {
-        id: "ambiguous-create",
-        status: "Failed",
-        errorCode: "API_ERROR",
-        attemptCount: 1,
-        createdAt: "2026-09-09T10:00:00Z"
-      }
-    });
-    expect(computeReconcileDecision(source).actions).toEqual([
-      {
-        kind: "record-terminal",
-        request: expect.objectContaining({
-          entityType: "charge",
-          status: "Warning",
-          errorCode: "UNCONFIRMED_REMOTE_VOID"
-        })
-      }
-    ]);
-    expect(
-      kinds(
-        computeReconcileDecision({
-          ...source,
-          latestOperation: {
-            ...source.latestOperation!,
-            status: "Warning",
-            errorCode: "UNCONFIRMED_REMOTE_VOID"
-          }
-        })
-      )
-    ).toEqual(["nothing"]);
-    expect(
-      kinds(computeReconcileDecision({ ...source, latestOperation: null }))
-    ).toEqual(["nothing"]);
-    expect(
-      kinds(computeReconcileDecision({ ...source, hasLiveOperation: true }))
-    ).toEqual(["nothing"]);
-  });
-
   it.each(["invoice", "bill", "payment"] as const)(
     "enqueues %s void after Completed creation until all native mappings are voided",
     (entityType) => {

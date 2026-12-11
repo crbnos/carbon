@@ -2154,6 +2154,18 @@ msgstr "एक मैनुअल पेग इस परियोजना क�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "एक सामग्री एक भौतिक आइटम है जो एक पार्ट बनाने के लिए उपयोग की जाती है जिसे कई जॉब में उपयोग किया जा सकता है"
 
+msgid "A material request is created"
+msgstr "सामग्री अनुरोध बनाया जाता है"
+
+msgid "A material request is deleted"
+msgstr "सामग्री अनुरोध हटाया जाता है"
+
+msgid "A material request's location changes"
+msgstr "सामग्री अनुरोध का स्थान बदलता है"
+
+msgid "A material request's status changes"
+msgstr "सामग्री अनुरोध की स्थिति बदलती है"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "एक माप उपकरण (कैलिपर, माइक्रोमीटर, पिन गेज, CMM) जिसे एक रिकॉर्ड के रूप में ट्रैक किया जाता है और एक आवर्ती अंशांकन शेड्यूल का पालन किया जाता है।"
 
@@ -6776,6 +6788,9 @@ msgstr "केवल सक्रिय ब्रेक को अक्षम �
 msgid "Can't download this file"
 msgstr "इस फ़ाइल को डाउनलोड नहीं कर सकते"
 
+msgid "Can't post on this date"
+msgstr "इस तिथि पर पोस्ट नहीं किया जा सकता"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0} नाम की फ़ाइल अपलोड नहीं की जा सकती"
@@ -11174,6 +11189,9 @@ msgstr "डिलीवर किया गया"
 msgid "Delivered on"
 msgstr "को डिलीवर किया गया"
 
+msgid "Delivered quantity"
+msgstr "वितरित मात्रा"
+
 msgid "Deliveries"
 msgstr "डिलीवरी"
 
@@ -11234,6 +11252,9 @@ msgstr "मांग पूर्वानुमान = खुले विक�
 
 msgid "Demand Forecasts"
 msgstr "मांग पूर्वानुमान"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "मांग पूर्वानुमान उस नए सप्ताह में स्थानांतरित किए जाते हैं जिसके साथ उनके सात में से छह दिन साझा होते हैं।"
 
 msgid "Demand projection"
 msgstr "मांग प्रक्षेपण"
@@ -11588,6 +11609,9 @@ msgstr "खारिज की गई {changed} योजना क्रिय�
 
 msgid "Dismissed 1 planning action"
 msgstr "1 योजना कार्रवाई को खारिज किया गया"
+
+msgid "Dismissed reason"
+msgstr "खारिज करने का कारण"
 
 msgid "Dispatch"
 msgstr "रखरखाव कार्य"
@@ -17160,6 +17184,9 @@ msgstr "जॉब लॉक है"
 msgid "Job make method"
 msgstr "जॉब निर्माण विधि"
 
+msgid "Job material"
+msgstr "जॉब सामग्री"
+
 msgid "Job material issues"
 msgstr "जॉब सामग्री निर्गम"
 
@@ -18962,6 +18989,9 @@ msgstr "सामग्री की खरीद"
 
 msgid "Material Quantity"
 msgstr "सामग्री की मात्रा"
+
+msgid "Material request"
+msgstr "सामग्री अनुरोध"
 
 msgid "Material return timing updated"
 msgstr "सामग्री रिटर्न समय अपडेट किया गया"
@@ -23212,6 +23242,9 @@ msgstr "मूल आइटम। (यदि आप नीचे दिए ग�
 msgid "Parent Storage Unit"
 msgstr "मूल भंडारण इकाई"
 
+msgid "Parent tracked entity"
+msgstr "मूल ट्रैक की गई इकाई"
+
 msgid "Pareto by Type"
 msgstr "प्रकार के अनुसार पेरेटो"
 
@@ -24075,6 +24108,15 @@ msgstr "योजना टाइम फ़ेंस (दिन)"
 
 msgid "Planning time fence days"
 msgstr "योजना टाइम फ़ेंस (दिन)"
+
+msgid "Planning Week"
+msgstr "योजना सप्ताह"
+
+msgid "Planning week start updated"
+msgstr "योजना सप्ताह की शुरुआत अपडेट की गई"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "योजना सप्ताह की शुरुआत अपडेट की गई, लेकिन MRP नहीं चला। योजना पृष्ठ पर पुनः गणना करें।"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "सुझाए गए पुनः भरण मात्रा पर योजना की निचली सीमा; एक आपूर्तिकर्ता के MOQ से अलग, जो आपूर्तिकर्ता-भाग रिकॉर्ड पर रहता है।"
@@ -27094,6 +27136,12 @@ msgstr "इसे NCR पूरा करने से पहले हल क�
 
 msgid "Resolved"
 msgstr "समाधान किया गया"
+
+msgid "Resolved at"
+msgstr "हल होने का समय"
+
+msgid "Resolved by"
+msgstr "हल करने वाला"
 
 msgid "Resolved Price"
 msgstr "समाधान की गई कीमत"
@@ -32352,6 +32400,9 @@ msgstr "वह तारीख़ जब यह ऑपरेशन शेड्�
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "वह तारीख जब आपको ग्राहक से यह आरएफक्यू प्राप्त हुआ था। डिफ़ॉल्ट रूप से आज की तारीख होगी।"
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "वह दिन जिससे MRP, सामग्री योजना, उत्पादन योजना, मांग पूर्वानुमान और योजना क्रय आदेशों के सप्ताह शुरू होते हैं। कैलेंडर सप्ताहों के साथ सोमवार ISO 8601 सप्ताह देता है।"
+
 msgid "The deadline to send your quote to the customer."
 msgstr "ग्राहक को अपना उद्धरण भेजने की समय सीमा।"
 
@@ -33937,9 +33988,6 @@ msgstr "यह PIN फिर से नहीं दिखाया जाएग
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "यह PIN फिर से नहीं दिखाया जाएगा। यदि यह खो गया है, तो इसे ऑपरेटर सूची से रीसेट करें।"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "यह PIN फिर से नहीं दिखाया जाएगा। MES टर्मिनल पर कंसोल मोड से बाहर निकलने के लिए आपको इसकी आवश्यकता होगी।"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "एक पाठ आंकड़ा बदल रहा है, इसलिए यह पूर्वावलोकन रोका गया है।"
@@ -36459,6 +36507,9 @@ msgstr "सप्ताह क्रमांकन ‘सेटिंग्स 
 
 msgid "Weeks Open"
 msgstr "हफ्ते खुले"
+
+msgid "Weeks start on"
+msgstr "सप्ताह शुरू होते हैं"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "सप्ताह सोमवार से शुरू होते हैं। सप्ताह 1 वह सप्ताह है जिसमें वर्ष का पहला गुरुवार पड़ता है, ताकि कोई सप्ताह कभी विभाजित न हो: शुक्रवार 1 जनवरी 2027 वर्ष 2026 के सप्ताह 53 में आता है।"

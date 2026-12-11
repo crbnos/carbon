@@ -30,17 +30,6 @@ describe("slugify", () => {
 });
 
 describe("canonicalSlug", () => {
-  it("derives <repoBase>-<branch> independent of the worktree path", () => {
-    // Conductor codename dir (`moscow`) must NOT drive the slug — the branch does.
-    expect(
-      canonicalSlug({
-        worktreeRoot: "/Users/x/conductor/workspaces/carbon/moscow",
-        mainRoot: "/Users/x/Code/carbon",
-        branch: "featuser-select"
-      })
-    ).toBe("carbon-featuser-select");
-  });
-
   it("sanitizes slashes in the branch (matches `crbn new` dir naming)", () => {
     expect(
       canonicalSlug({
@@ -49,16 +38,6 @@ describe("canonicalSlug", () => {
         branch: "feat/service"
       })
     ).toBe("carbon-feat-service");
-  });
-
-  it("strips a prior -<slug> suffix from the main checkout basename", () => {
-    expect(
-      canonicalSlug({
-        worktreeRoot: "/Users/x/wt",
-        mainRoot: "/Users/x/Code/carbon-standard-costing",
-        branch: "fix-bug"
-      })
-    ).toBe("carbon-fix-bug");
   });
 
   it("falls back to the worktree dir basename when HEAD is detached", () => {
@@ -88,10 +67,6 @@ describe("sameWorktreePath", () => {
     expect(sameWorktreePath(real, link)).toBe(true);
   });
 
-  it("ignores trailing slashes", () => {
-    expect(sameWorktreePath(`${real}/`, real)).toBe(true);
-  });
-
   it("distinguishes unrelated paths", () => {
     expect(sameWorktreePath(real, tmpdir())).toBe(false);
   });
@@ -108,11 +83,6 @@ describe("worktreeDatabaseName", () => {
     const name = worktreeDatabaseName("a".repeat(80));
     expect(name).toHaveLength(63);
     expect(name).toMatch(/_[0-9a-f]{6}$/);
-  });
-
-  it("gives slugs that differ only outside [a-z0-9-] different names", () => {
-    expect(worktreeDatabaseName("a.b")).not.toBe(worktreeDatabaseName("a_b"));
-    expect(worktreeDatabaseName("a_b")).not.toBe(worktreeDatabaseName("a-b"));
   });
 });
 

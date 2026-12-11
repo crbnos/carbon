@@ -4,8 +4,6 @@
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-04
 > Tracking issue: crbnos/carbon#1048
-> Readiness finding: `.ai/specs/2026-07-03-public-company-readiness.md` GAP-1
-> Research: `.ai/research/public-company-compliance.md` (§ASC 606 answers, §NetSuite ARM)
 > Phasing note (2026-09-22): Phase 1 of this model (recognition schedule, run, deferral/accrual core, deposits, straight-line by date range) is specified in `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I, which also uses a `revenueRecognitionRun` batch instead of the Draft-journal hook below; arrangements, SSP allocation, modifications and POC remain this spec's later phases on that substrate.
 > Scope note (2026-10-02): the revenue arrangement of Phases 2–3 — contract lines with their own revenue schedules, recognized independently of billing, with contract asset / liability per line — is being delivered from the billing side by `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III (AR contracts), without SSP allocation, POC or contract-combination rules, which stay with this spec.
 
@@ -84,7 +82,7 @@ Corrections are reversal-only, inheriting the period-closing spec's rules (rever
 Editing an approved arrangement's sales order (line added/removed, qty/price change) triggers `reallocateArrangement`:
 - **Prospective (separate-contract treatment):** a *new* line for a distinct good/service priced within `sspTolerancePercent` of its SSP becomes a new element with its own allocation; existing elements untouched.
 - **Cumulative catch-up:** everything else — re-run relative-SSP allocation over the updated transaction price; posted schedule rows are immutable; unposted rows regenerate; the difference between the new required-cumulative and posted-to-date lands as catch-up lines in the next recognition run, in the current open period.
-- The system proposes the treatment from the rules above; an accountant with `update: accounting` can override before confirming; the choice + before/after allocation snapshot is audit-logged (`.ai/rules/audit-log-system.md`).
+- The system proposes the treatment from the rules above; an accountant with `update: accounting` can override before confirming; the choice + before/after allocation snapshot is audit-logged (`.claude/rules/audit-log-system.md`).
 
 ### Reports (all read schedules + `journalLine`, tie to GL)
 
@@ -120,7 +118,7 @@ Per the period-closing spec §NetSuite-style close checklist: this feature **see
 | 11 | EAC source | `jobMaterial`/`jobOperation` estimate math via `getJobCostProgress` RPC, floored at actuals | Same numbers the Estimates-vs-Actuals UI shows planners; floor prevents >100% |
 | 12 | Deferral timing | Billing defers to 2160; recognition run releases; contract asset via auto-reversing reclass | NetSuite ARM pattern exactly; keeps 2160 credit-normal and 1145 roll-forwardable |
 | 13 | Deposits | `payment.salesOrderId` → post to existing 2110 `prepaymentAccount`; application relieves to AR | Reuses seeded account + AR/AP payment machinery (`20260630093809`); no new document type |
-| 14 | Control accounts | New `accountDefault.deferredRevenueAccount` (→2160) + `contractAssetAccount` (→ new 1145), seeded + backfilled, resolved by id | `.ai/lessons.md` control-account rule |
+| 14 | Control accounts | New `accountDefault.deferredRevenueAccount` (→2160) + `contractAssetAccount` (→ new 1145), seeded + backfilled, resolved by id | Control-account rule |
 | 15 | Recognition journal surface | Generate Draft JE, post via existing `postJournalEntry` | Inherits period gate, immutability, numbering, and future MW-2 approval for free — no parallel poster |
 
 ## Data Model Changes
@@ -295,7 +293,7 @@ Routes (new, `apps/erp/app/routes/x+/accounting+/`): `revenue-arrangements.tsx` 
 - **SSP catalog** settings page; **item form** gains the recognition-method select; **sales order line** form gains service dates (visible when method = Straight Line).
 - **Sales order** side panel: arrangement status card (accounting-linked, read-only for sales roles); **payment form** gains optional Sales Order (deposit) field.
 - **Reports**: three report pages per §Reports, CSV export via the standard table-export surface.
-- Flash messages on all transitions per `.ai/rules/flash-system.md`.
+- Flash messages on all transitions per `.claude/rules/flash-system.md`.
 
 ## Acceptance Criteria
 
@@ -342,6 +340,6 @@ Routes (new, `apps/erp/app/routes/x+/accounting+/`): `revenue-arrangements.tsx` 
 
 ## Changelog
 
-- 2026-07-04: Created — full ASC 606 model per Brad's 2026-07-04 scope resolution ("the more complete plan", incl. SSP allocation). Grounded in codebase exploration (post-sales-invoice revenue posting, dead 2160 seed, accountDefault/prepayment plumbing, job WIP-by-documentId costing, close-job, jobMaterial/jobOperation estimates, AR/AP payment tables) and `.ai/research/public-company-compliance.md` (NetSuite ARM vocabulary and reclass pattern). Registers into the period-closing spec's checklist substrate. Two new blocking questions (POC COGS timing; ship-before-bill recognition) recorded unchecked.
+- 2026-07-04: Created — full ASC 606 model per Brad's 2026-07-04 scope resolution ("the more complete plan", incl. SSP allocation). Grounded in codebase exploration (post-sales-invoice revenue posting, dead 2160 seed, accountDefault/prepayment plumbing, job WIP-by-documentId costing, close-job, jobMaterial/jobOperation estimates, AR/AP payment tables) and research on NetSuite ARM vocabulary and the reclass pattern. Registers into the period-closing spec's checklist substrate. Two new blocking questions (POC COGS timing; ship-before-bill recognition) recorded unchecked.
 - 2026-07-04: Remaining open questions resolved under the program ambition heuristic (ambitious scope now; back-out valves at plan stage).
 - 2026-09-22: Phased. Phase 1 (schedule/run/deferral/accrual core, deposits, straight-line by date range) moved to `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I; rentals are that phase's first consumer. SSP allocation, arrangements, modifications and POC remain here as later phases and post through the same run.

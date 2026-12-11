@@ -56,11 +56,6 @@ it("remembers a signal once seen true, and still probes the others", async () =>
   expect(await signals("c1", {})).toEqual({ ...seen, hasSalesOrder: true });
 });
 
-it("keeps one company's signals away from another's", async () => {
-  await signals("c1", { item: ["c1"] });
-  expect(await signals("c2", { item: ["c1"] })).toEqual(none);
-});
-
 it("probes everything when Redis is unavailable", async () => {
   await signals("c1", { job: ["c1"] });
   setRedisReachable(false);

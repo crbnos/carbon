@@ -27,12 +27,12 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)`. Return a `CarbonError` to roll back.
 - In a route that needs the context itself (a stream, a building block that takes `ctx`), build it with `serviceContext(auth)`. A caller with no session (a public share link) uses `systemContext(...)`.
 - Publish an operation with `@mcp` only when it is safe with nothing but its input. The API runs the gate and `run`, nothing the route does around the call.
-- Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp destructive` to force DESTRUCTIVE.
+- Use `@mcp read` on a read gated on `"employee"`, or gated on View with a name that does not start with a read verb (`get`, `list`, `search`, `check`, `preview`, `suggest`, `expand`). Use `@mcp write` on a write gated on View alone whose name starts with one. Use `@mcp destructive` to force DESTRUCTIVE.
 - Write the TSDoc: the summary line is the title, `@remarks` the description, `@param name - text` an input field.
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.
 - Use `.single()` when exactly one row is expected and `.maybeSingle()` for zero or one.
-- Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: "exact" }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
+- Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: listCount(args) }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
 - Read an unpaginated full list (a select dropdown) with `fetchAllFromTable` from `@carbon/database`.
 - Name building blocks `get{Thing}`, `get{Things}` (paged), `get{Things}List` (full), `upsert{Thing}`, `insert{Thing}` (no update path), `delete{Thing}`.
 - After an insert or update, return the row with `.select("id")` (or `"id, name"`) and `.single()`.

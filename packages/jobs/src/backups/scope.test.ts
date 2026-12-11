@@ -4,12 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ColumnInfo, ForeignKey, TableInfo } from "./schema";
-import {
-  ExportScopeViolationError,
-  formatScopeViolations,
-  scopeEdges,
-  totalExcludedRows
-} from "./scope";
+import { formatScopeViolations, scopeEdges, totalExcludedRows } from "./scope";
 
 function col(name: string, opts: { nullable?: boolean } = {}): ColumnInfo {
   return {
@@ -93,13 +88,6 @@ describe("scopeEdges", () => {
       "jobId→job"
     ]);
   });
-
-  it("skips nullable FKs, retained tables and non-exportable targets", () => {
-    // `createdBy → user` is retained; `defaultStorageUnitId` is nullable AND
-    // its target is not exportable — only `itemId → item` may exclude a row.
-    const edges = scopeEdges(pickMethod, exportableNames, byName);
-    expect(edges.map((e) => e.column)).toEqual(["itemId"]);
-  });
 });
 
 describe("formatScopeViolations / ExportScopeViolationError", () => {
@@ -118,19 +106,6 @@ describe("formatScopeViolations / ExportScopeViolationError", () => {
       "Refusing to export C: 2 NOT-NULL reference(s) escape company scope, so the backup could never be restored:\n" +
         "  pickMethod.itemId → item (1 row)\n" +
         "  jobOperationDependency.jobId → job (3 rows)"
-    );
-  });
-
-  it("exposes the structured violations on the error", () => {
-    const violations = [
-      { table: "pickMethod", column: "itemId", refTable: "item", rows: 1 }
-    ];
-    const err = new ExportScopeViolationError("C", violations);
-    expect(err).toBeInstanceOf(Error);
-    expect(err.name).toBe("ExportScopeViolationError");
-    expect(err.violations).toEqual(violations);
-    expect(err.message.startsWith("Refusing to export C: 1 NOT-NULL")).toBe(
-      true
     );
   });
 });

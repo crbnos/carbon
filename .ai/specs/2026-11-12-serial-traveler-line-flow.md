@@ -1,6 +1,6 @@
 # Serial traveler and line flow
 
-> Status: in-progress
+> Status: Slice 1 implemented (on main). Slices 2 and 3 are not built.
 > Author: Dane Albaugh
 > Date: 2026-11-12
 
@@ -8,7 +8,7 @@
 
 One printed label follows a serial unit from the pick in Warehouse 1 to the finished good. An operator scans the label on any MES screen. MES follows the unit's genealogy to the unit it is now part of, and opens the right operation. Around the scan, slice 1 adds the line flow. It makes a picking list at job release and prints travelers at the pick. It prints a finished-good label at the last operation. It adds a "Need material" signal and a line feeder screen. An optional rule blocks completion until the operator scans in every traced part. Slice 2 links each job to its MRP suggestion and its releaser, and creates jobs below safety stock. Slice 3 adds defect pattern dashboards. This spec defers capacity scenarios.
 
-Shareable process page: https://claude.ai/artifact/GKoCC7X4s8rKMo8pcbHJHf. Run record: `.ai/runs/2026-11-12-serial-traveler.md`. Plan: `.ai/plans/2026-11-12-serial-traveler-line-flow.md`.
+Shareable process page: https://claude.ai/artifact/GKoCC7X4s8rKMo8pcbHJHf.
 
 ## Overview diagram
 
@@ -263,7 +263,7 @@ Deviations: the traveler route resolves through genealogy, where the kanban rout
 | Settings → Production: a "Line Flow" card with 3 toggles | Settings card with switches | The "Shop Floor" card in `production.tsx` |
 | Settings → Serial Numbers drawer: "Print label on completion" | Form switch | The Timing field in `ItemSerialSequenceForm.tsx` |
 
-Each UI task in the plan names its precedent and passes the screenshot check (`.ai/lessons.md` → "Every UI task names its precedent screen").
+Each UI task in the plan names its precedent and passes the screenshot check.
 
 ## Test data
 
@@ -320,7 +320,7 @@ Slice 3:
 | A changed default QR breaks a scanner flow outside MES that reads raw IDs | Low | Only the default template changes. The IssueMaterialModal Scan tab reads both shapes. |
 | Picking list generation fails at release, so Carbon releases the job without picks | Med | The release stays. Carbon writes a job note and logs the error, and the planner can create the list by hand. |
 | The shortage function is slow on a busy location | Low | It reads one location's open operations and station bins. The indexes it needs exist. |
-| A large dataset change breaks `db:check:datasets` | Med | Add `motor-line` as a copy; run the check and a real `db:seed:dev`, as `.ai/lessons.md` says. |
+| A large dataset change breaks `db:check:datasets` | Med | Add `motor-line` as a copy; run the check and a real `db:seed:dev`. |
 | The tier changes for lots and serial splits alter how the other datasets load | Med | Each change runs only when the new optional field is set. `db:check:datasets` runs for all datasets. |
 
 ## Open Questions

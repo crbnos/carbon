@@ -2154,6 +2154,18 @@ msgstr "수동 고정은 이 프로젝트를 위한 계획 그룹의 발주를 �
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "자재는 부품을 만드는 데 사용되는 물리적 품목으로 여러 작업 지시에서 사용할 수 있습니다."
 
+msgid "A material request is created"
+msgstr "자재 요청이 생성됨"
+
+msgid "A material request is deleted"
+msgstr "자재 요청이 삭제됨"
+
+msgid "A material request's location changes"
+msgstr "자재 요청의 사업장이 변경됨"
+
+msgid "A material request's status changes"
+msgstr "자재 요청의 상태가 변경됨"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "계측기(캘리퍼, 마이크로미터, 핀 게이지, CMM)로 기록으로 추적되며 반복되는 교정 일정을 유지합니다."
 
@@ -6776,6 +6788,9 @@ msgstr "유일하게 활성화된 휴게시간은 비활성화할 수 없습니�
 msgid "Can't download this file"
 msgstr "이 파일을 다운로드할 수 없습니다"
 
+msgid "Can't post on this date"
+msgstr "이 날짜로 전기할 수 없습니다"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0}이라는 이름의 파일을 업로드할 수 없습니다"
@@ -11174,6 +11189,9 @@ msgstr "배송됨"
 msgid "Delivered on"
 msgstr "배송일"
 
+msgid "Delivered quantity"
+msgstr "납품 수량"
+
 msgid "Deliveries"
 msgstr "배송"
 
@@ -11234,6 +11252,9 @@ msgstr "소요량 예측 = 미결 수주, 활동 중인 작업 지시, 및 생�
 
 msgid "Demand Forecasts"
 msgstr "소요량 예측"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "소요량 예측은 7일 중 6일이 겹치는 새 주로 이동합니다."
 
 msgid "Demand projection"
 msgstr "소요량 예상"
@@ -11588,6 +11609,9 @@ msgstr "{changed}개 계획 작업 거절됨"
 
 msgid "Dismissed 1 planning action"
 msgstr "1개 계획 조치 무시"
+
+msgid "Dismissed reason"
+msgstr "기각 사유"
 
 msgid "Dispatch"
 msgstr "유지보수 지시"
@@ -17160,6 +17184,9 @@ msgstr "작업 잠김"
 msgid "Job make method"
 msgstr "작업 지시 생산 방법"
 
+msgid "Job material"
+msgstr "작업 지시 자재"
+
 msgid "Job material issues"
 msgstr "작업 지시 자재 불출"
 
@@ -18962,6 +18989,9 @@ msgstr "자재 구매"
 
 msgid "Material Quantity"
 msgstr "자재 수량"
+
+msgid "Material request"
+msgstr "자재 요청"
 
 msgid "Material return timing updated"
 msgstr "자재 반납 시간 업데이트"
@@ -23212,6 +23242,9 @@ msgstr "상위 품목. (아래의 상위 부품 중 하나를 클릭하면, 이 
 msgid "Parent Storage Unit"
 msgstr "상위 보관 단위"
 
+msgid "Parent tracked entity"
+msgstr "상위 추적 대상"
+
 msgid "Pareto by Type"
 msgstr "유형별 파레토"
 
@@ -24075,6 +24108,15 @@ msgstr "계획 타임 펜스 (일)"
 
 msgid "Planning time fence days"
 msgstr "계획 타임 펜스 (일)"
+
+msgid "Planning Week"
+msgstr "계획 주"
+
+msgid "Planning week start updated"
+msgstr "계획 주 시작 요일을 업데이트했습니다"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "계획 주 시작 요일을 업데이트했지만 MRP는 실행되지 않았습니다. 계획 페이지에서 재계산하세요."
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "계획에서 제안하는 보충 수량의 하한선으로, 공급업체-부품 레코드에 있는 공급업체의 MOQ와는 별개입니다."
@@ -27094,6 +27136,12 @@ msgstr "NCR을 완료하기 전에 이를 해결합니다: 모든 행에는 대�
 
 msgid "Resolved"
 msgstr "해결됨"
+
+msgid "Resolved at"
+msgstr "처리 일시"
+
+msgid "Resolved by"
+msgstr "처리자"
 
 msgid "Resolved Price"
 msgstr "확정 가격"
@@ -32352,6 +32400,9 @@ msgstr "작업을 일정에 맞게 유지하기 위해 이 작업이 완료되�
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "고객으로부터 이 RFQ를 받은 날짜입니다. 기본값은 오늘입니다."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "MRP, 자재 계획, 생산 계획, 소요량 예측, 계획 발주서의 주가 시작되는 요일입니다. 달력 주와 함께 월요일을 사용하면 ISO 8601 주가 됩니다."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "고객에게 견적을 보내야 하는 마감일입니다."
 
@@ -33937,9 +33988,6 @@ msgstr "이 PIN은 다시 표시되지 않습니다."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "이 PIN은 다시 표시되지 않습니다. 분실한 경우 작업자 목록에서 재설정하세요."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "이 PIN은 다시 표시되지 않습니다. MES 터미널에서 콘솔 모드를 종료할 때 필요합니다."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "숫자 옆의 텍스트가 그 의미를 바꾸고 있어 이 미리보기는 일시 중지되었습니다."
@@ -36459,6 +36507,9 @@ msgstr "주 번호는 설정 → 회사에서 지정합니다."
 
 msgid "Weeks Open"
 msgstr "미결 주수"
+
+msgid "Weeks start on"
+msgstr "주 시작 요일"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "주는 월요일에 시작합니다. 1주차는 그 해 첫 목요일이 속한 주이므로 한 주가 나뉘지 않습니다. 예: 2027년 1월 1일(금요일)은 2026년 53주차에 속합니다."

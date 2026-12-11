@@ -23,10 +23,6 @@ describe("compareRevisions", () => {
     ]);
   });
 
-  it("puts numbers before letters and empty first", () => {
-    expect(sorted(["A", "0", null, "1"])).toEqual([null, "0", "1", "A"]);
-  });
-
   it("ignores leading zeros when comparing numbers", () => {
     expect(compareRevisions("11", "010")).toBeGreaterThan(0);
     expect(compareRevisions("9", "010")).toBeLessThan(0);

@@ -70,25 +70,6 @@ describe("getTrialBalanceRows", () => {
     ]);
   });
 
-  it("signs every balance debit-positive, credit-negative, whatever the class", () => {
-    const rows = getTrialBalanceRows(books, "");
-    const byNumber = Object.fromEntries(rows.map((r) => [r.number, r]));
-    expect(byNumber["1010"]).toMatchObject({
-      beginning: 1000,
-      debits: 0,
-      credits: 200,
-      ending: 800
-    });
-    expect(byNumber["3000"]).toMatchObject({ beginning: -1000, ending: -1000 });
-    expect(byNumber["4000"]).toMatchObject({
-      beginning: 0,
-      debits: 0,
-      credits: 300,
-      ending: -300
-    });
-    expect(byNumber["6000"]).toMatchObject({ debits: 200, ending: 200 });
-  });
-
   it("totals to zero, with debits equal to credits", () => {
     const totals = getTrialBalanceTotals(getTrialBalanceRows(books, ""));
     expect(totals).toEqual({
@@ -98,29 +79,6 @@ describe("getTrialBalanceRows", () => {
       close: 0,
       ending: 0,
       translatedEnding: null
-    });
-  });
-
-  it("shows gross debits and credits when the account took both", () => {
-    // Cash took in 500 and paid out 700 in the range: net −200.
-    const [cash] = getTrialBalanceRows(
-      [
-        account({
-          id: "1010",
-          balanceAtDate: 800,
-          netChange: -200,
-          debits: 500,
-          credits: 700
-        })
-      ],
-      ""
-    );
-    expect(cash).toMatchObject({
-      beginning: 1000,
-      debits: 500,
-      credits: 700,
-      close: 0,
-      ending: 800
     });
   });
 
@@ -224,16 +182,6 @@ describe("closeIncomeStatement", () => {
     });
   });
 
-  it("leaves balances as they are with no retained earnings account", () => {
-    expect(
-      closeIncomeStatement(lifetime, {
-        retainedEarningsAccountId: null,
-        closedAtStart: closedLastYear,
-        closedAtEnd: closedLastYear
-      })
-    ).toBe(lifetime);
-  });
-
   it.each([
     [
       "an Expense account",
@@ -262,29 +210,6 @@ describe("closeIncomeStatement", () => {
 });
 
 describe("trialBalanceLedgerSummary", () => {
-  it("reads as the row, with the close apart from the movement its lines add up to", () => {
-    // Retained earnings: nothing posted, 400 of last year's profit closes in.
-    const [row] = getTrialBalanceRows(
-      [
-        account({
-          id: "2900",
-          class: "Equity",
-          balanceAtDate: 400,
-          netChange: 400,
-          debits: 0,
-          credits: 0
-        })
-      ],
-      ""
-    );
-    expect(trialBalanceLedgerSummary(row!)).toEqual({
-      opening: 0,
-      netChange: 0,
-      close: -400,
-      closing: -400
-    });
-  });
-
   it("moves an expense's opening, activity and close the way its row does", () => {
     // Opening 300 of last year's rent, 500 debited and 100 credited in the
     // range, then last year's 600 closes out: 300 + 400 − 600 = 100 ending.

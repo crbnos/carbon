@@ -302,7 +302,7 @@ export const stripeCustomerChoiceValidator = z.object({
   )
 });
 
-export const salesInvoicePostValidator = z
+export const salesInvoicePostOptionsValidator = z
   .object({
     notification: z.enum(["Email", "Stripe", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
@@ -358,6 +358,13 @@ export const salesInvoiceSendValidator = z.object({
   ),
   cc: z.array(z.string()).optional()
 });
+
+/** The screen requires a chosen date. API and MCP callers may omit it. */
+export const salesInvoicePostValidator =
+  salesInvoicePostOptionsValidator.safeExtend({
+    postingDate: z.iso.date({ message: "Choose an invoice date" }),
+    expectedDueDate: z.iso.date({ message: "Review the invoice due date" })
+  });
 
 export const salesInvoiceShipmentValidator = z.object({
   id: z.string(),
@@ -982,7 +989,7 @@ export function purchaseInvoiceRoundingAmount(
 }
 
 // --- Payment requests ---------------------------------------------------------
-// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 export {
   canTransitionPaymentRequest,

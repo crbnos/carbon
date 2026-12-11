@@ -31,6 +31,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // the company calendar.
   const periods = await getOrCreatePeriods(
     getDatabaseClient(),
+    companyId,
     datetime.today(await getCompanyTimeZone(client, companyId)),
     WEEKS_TO_PROJECT
   );

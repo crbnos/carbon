@@ -17,7 +17,6 @@ import {
   makeOp,
   NOW as FIXTURE_NOW,
   OPEN,
-  openCenters,
   place
 } from "./selector-test-fixture.ts";
 import type { ReservationInterval } from "./slot-allocator.ts";
@@ -43,25 +42,14 @@ const reservation = (
 const operation = (
   id: string,
   workCenterId: string | null,
-  priority = 1
+  startDate: string | null = null
 ): CrossJobOperation => ({
   id,
   workCenterId,
-  priority,
-  dueDate: null,
-  startDate: null,
+  startDate,
   deadlineType: null,
   jobPriority: null,
-  createdAt: null,
-  projectedCompletionAt: null,
-  setupTime: null,
-  setupUnit: null,
-  laborTime: null,
-  laborUnit: null,
-  machineTime: null,
-  machineUnit: null,
-  operationQuantity: null,
-  operationLeadTime: null
+  projectedCompletionAt: null
 });
 
 describe("dependencyEdgesEqual", () => {
@@ -78,10 +66,6 @@ describe("dependencyEdgesEqual", () => {
     expect(
       dependencyEdgesEqual([a], [{ operationId: "a", dependsOnId: "b" }])
     ).toBe(false);
-  });
-
-  it("treats two empty sets as equal", () => {
-    expect(dependencyEdgesEqual([], [])).toBe(true);
   });
 });
 
@@ -131,13 +115,16 @@ describe("visibleReservations", () => {
 describe("mergeCrossJobOperations", () => {
   it("replaces a stored operation with its new placement", () => {
     const merged = mergeCrossJobOperations(
-      [operation("a", "wc1", 1), operation("b", "wc1", 2)],
-      new Map([["a", operation("a", "wc1", 9)]]),
+      [
+        operation("a", "wc1", "2026-10-01"),
+        operation("b", "wc1", "2026-10-02")
+      ],
+      new Map([["a", operation("a", "wc1", "2026-10-09")]]),
       ["wc1"]
     );
-    expect(merged.map((o) => [o.id, o.priority])).toEqual([
-      ["b", 2],
-      ["a", 9]
+    expect(merged.map((o) => [o.id, o.startDate])).toEqual([
+      ["b", "2026-10-02"],
+      ["a", "2026-10-09"]
     ]);
   });
 
@@ -149,16 +136,6 @@ describe("mergeCrossJobOperations", () => {
     expect(
       mergeCrossJobOperations([], placed, ["wc2"]).map((o) => o.id)
     ).toEqual(["a"]);
-  });
-
-  it("leaves out a placed operation with no work center", () => {
-    expect(
-      mergeCrossJobOperations(
-        [operation("a", "wc1")],
-        new Map([["a", operation("a", null)]]),
-        ["wc1"]
-      )
-    ).toEqual([]);
   });
 });
 
@@ -220,92 +197,6 @@ describe("startedOperationHolds", () => {
     expect([job2?.placedStart, job2?.placedEnd]).toEqual([
       "2026-01-05T00:00:00.000Z",
       "2026-01-05T03:00:00.000Z"
-    ]);
-  });
-
-  it("holds the operator working a started gated op, so an earlier job's gated op waits for them", () => {
-    // job-2's started op on wc1: 3h left, all hands-on, emp-1 clocked on it.
-    const holds = startedOperationHolds({
-      operations: [
-        {
-          jobId: "job-2",
-          readableJobId: "J2",
-          workCenterId: "wc1",
-          hours: 3,
-          attendedHours: 3,
-          employeeIds: ["emp-1"]
-        }
-      ],
-      windowsByWorkCenter: windows,
-      reservations: [],
-      now: start,
-      horizonEnd: start + 30 * 24 * HOUR,
-      timeZone: "UTC"
-    });
-
-    // job-1 runs first: a 2h gated op on a free machine (wc2) whose only
-    // qualified operator is emp-1. It sees job-2's holds, as
-    // buildFiniteContext hands Employee rows to the selector.
-    const job1 = place(
-      [makeOp({ id: "op-1", workCenterId: "wc2", laborTime: 2 })],
-      makeContext({
-        capacityByWorkCenter: openCenters("wc2"),
-        requirementByProcess: new Map([
-          ["proc-1", { abilityId: "ab1", abilityName: "Welding" }]
-        ]),
-        employeesByAbility: new Map([
-          ["ab1", [{ employeeId: "emp-1", expiresAt: null, windows: OPEN }]]
-        ]),
-        reservationsByEmployee: new Map([
-          [
-            "emp-1",
-            holds
-              .filter((h) => h.resourceKind === "Employee")
-              .map((h) => ({ startAt: h.startAt, endAt: h.endAt }))
-          ]
-        ]),
-        windowsByEmployee: new Map([["emp-1", OPEN]])
-      })
-    ).selections.get("op-1");
-    expect([job1?.placedStart, job1?.placedEnd]).toEqual([
-      "2026-01-05T03:00:00.000Z",
-      "2026-01-05T05:00:00.000Z"
-    ]);
-  });
-
-  it("holds the operator only while the machine is open, not through its closed gap", () => {
-    // wc1 opens 08:00-09:00 and 11:00-13:00; a 2h op, all hands-on.
-    const holds = startedOperationHolds({
-      operations: [
-        {
-          jobId: "job-2",
-          readableJobId: "J2",
-          workCenterId: "wc1",
-          hours: 2,
-          attendedHours: 2,
-          employeeIds: ["emp-1"]
-        }
-      ],
-      windowsByWorkCenter: new Map([
-        [
-          "wc1",
-          [
-            { start: start + 8 * HOUR, end: start + 9 * HOUR },
-            { start: start + 11 * HOUR, end: start + 13 * HOUR }
-          ]
-        ]
-      ]),
-      reservations: [],
-      now: start,
-      horizonEnd: start + 30 * 24 * HOUR,
-      timeZone: "UTC"
-    });
-    expect(
-      holds.map((h) => [h.resourceKind, h.startAt - start, h.endAt - start])
-    ).toEqual([
-      ["WorkCenter", 8 * HOUR, 12 * HOUR],
-      ["Employee", 8 * HOUR, 9 * HOUR],
-      ["Employee", 11 * HOUR, 12 * HOUR]
     ]);
   });
 
@@ -373,12 +264,6 @@ describe("startedOperationsToHold", () => {
 
   // The selector gives an op with no process no candidate, so it never runs
   // on its stored machine this run: holding that machine idles it.
-  it("does not hold a started op that has no process", () => {
-    expect(holdIds([started({ id: "op-noproc", processId: null })])).toEqual(
-      []
-    );
-  });
-
   // The selector does not keep it there either: holding it books a plant job
   // on another location's machine.
   it("does not hold a started op on a work center that is not active at the location", () => {

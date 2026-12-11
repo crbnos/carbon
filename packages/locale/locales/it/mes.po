@@ -1296,6 +1296,9 @@ msgstr "Ogni ordine di produzione nel lotto di produzione segue questi passi. Re
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Ogni unità ha un verdetto: {passes} superate e {fails} fallite. Il lotto si chiude con ogni unità indirizzata al suo esito."
 
+msgid "Exit console mode"
+msgstr "Esci dalla modalità console"
+
 msgid "Expand characteristics table"
 msgstr "Espandi tabella delle caratteristiche"
 

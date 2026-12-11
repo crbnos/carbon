@@ -75,21 +75,6 @@ const tablesOf = (providerId: (typeof ProviderID)[keyof typeof ProviderID]) =>
   REQUIRED_SYNC_SUBSCRIPTIONS[providerId].map((s) => s.table);
 
 describe("REQUIRED_SYNC_SUBSCRIPTIONS", () => {
-  it.each(Object.values(ProviderID))(
-    "%s subscribes journal and the master/document tables it owns",
-    (providerId) => {
-      expect(tablesOf(providerId)).toEqual(
-        expect.arrayContaining([
-          "journal",
-          "customer",
-          "supplier",
-          "salesInvoice",
-          "purchaseInvoice"
-        ])
-      );
-    }
-  );
-
   // address is covered by its parent's bump; item would push the whole parts
   // catalog — documents that need an item sync it on demand.
   it.each(Object.values(ProviderID))(

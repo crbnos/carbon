@@ -2154,6 +2154,18 @@ msgstr "Ручное резервирование резервирует зак�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Материал — это физический элемент, применяемый при изготовлении деталей и используемый в нескольких производственных заказах"
 
+msgid "A material request is created"
+msgstr "Создана заявка на материал"
+
+msgid "A material request is deleted"
+msgstr "Заявка на материал удалена"
+
+msgid "A material request's location changes"
+msgstr "Изменилась площадка заявки на материал"
+
+msgid "A material request's status changes"
+msgstr "Изменился статус заявки на материал"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Средство измерения (кронциркуль, микрометр, щуп, CMM) отслеживаемое как запись и регулярно проходящее калибровку по графику."
 
@@ -6776,6 +6788,9 @@ msgstr "Невозможно отключить единственный акт�
 msgid "Can't download this file"
 msgstr "Невозможно скачать этот файл"
 
+msgid "Can't post on this date"
+msgstr "Нельзя провести этой датой"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Невозможно загрузить файл с именем {0}"
@@ -11174,6 +11189,9 @@ msgstr "Доставлено"
 msgid "Delivered on"
 msgstr "Доставлено"
 
+msgid "Delivered quantity"
+msgstr "Поставленное количество"
+
 msgid "Deliveries"
 msgstr "Поставки"
 
@@ -11234,6 +11252,9 @@ msgstr "Прогноз потребности = Спрос, разложенны
 
 msgid "Demand Forecasts"
 msgstr "Прогнозы потребностей"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Прогнозы потребностей перемещаются на новую неделю, у которой с ними совпадают шесть из семи дней."
 
 msgid "Demand projection"
 msgstr "Проекция потребности"
@@ -11588,6 +11609,9 @@ msgstr "Отклонено {changed} действий планирования"
 
 msgid "Dismissed 1 planning action"
 msgstr "Отклонено 1 действие планирования"
+
+msgid "Dismissed reason"
+msgstr "Причина отклонения"
 
 msgid "Dispatch"
 msgstr "Заявка на техобслуживание"
@@ -17160,6 +17184,9 @@ msgstr "Задание заблокировано"
 msgid "Job make method"
 msgstr "Метод производства заказа"
 
+msgid "Job material"
+msgstr "Материал заказа"
+
 msgid "Job material issues"
 msgstr "Списание материалов заказа"
 
@@ -18962,6 +18989,9 @@ msgstr "Закупки материалов"
 
 msgid "Material Quantity"
 msgstr "Количество материала"
+
+msgid "Material request"
+msgstr "Заявка на материал"
 
 msgid "Material return timing updated"
 msgstr "Время возврата материала обновлено"
@@ -23212,6 +23242,9 @@ msgstr "Номенклатура-родители. (Если вы откроет
 msgid "Parent Storage Unit"
 msgstr "Родительская Единица хранения"
 
+msgid "Parent tracked entity"
+msgstr "Родительский отслеживаемый объект"
+
 msgid "Pareto by Type"
 msgstr "Парето по типам"
 
@@ -24075,6 +24108,15 @@ msgstr "Временная граница планирования (дни)"
 
 msgid "Planning time fence days"
 msgstr "Временная граница планирования (дни)"
+
+msgid "Planning Week"
+msgstr "Неделя планирования"
+
+msgid "Planning week start updated"
+msgstr "Начало недели планирования обновлено"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Начало недели планирования обновлено, но MRP не был запущен. Пересчитайте на странице планирования."
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Нижняя граница планирования предлагаемого количества пополнения; отличается от минимального количества заказа поставщика, которое находится в карточке поставщик-номенклатура."
@@ -27094,6 +27136,12 @@ msgstr "Решите эти вопросы перед завершением NCR
 
 msgid "Resolved"
 msgstr "Решено"
+
+msgid "Resolved at"
+msgstr "Дата решения"
+
+msgid "Resolved by"
+msgstr "Решил"
 
 msgid "Resolved Price"
 msgstr "Разрешённая цена"
@@ -32352,6 +32400,9 @@ msgstr "Дата, к которой должна быть завершена о�
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "Дата получения этого запроса цен от покупателя. По умолчанию установлена сегодня."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "День, с которого начинаются недели MRP, Планирования материалов, Планирования производства, Прогнозов потребностей и заказов поставщику из Планирования. Понедельник с календарными неделями даёт недели по ISO 8601."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "Крайний срок для отправки вашего коммерческого предложения покупателю."
 
@@ -33937,9 +33988,6 @@ msgstr "Этот PIN больше не будет показан."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Этот PIN больше не будет показан. Если он потеряется, сбросьте его из списка операторов."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Этот PIN больше не будет показан. Он вам понадобится для выхода из режима консоли на терминалах MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Предпросмотр приостановлен, потому что текст меняет числовое значение."
@@ -36459,6 +36507,9 @@ msgstr "Недели нумеруются в Настройках → Орган
 
 msgid "Weeks Open"
 msgstr "Недель открыто"
+
+msgid "Weeks start on"
+msgstr "Недели начинаются в"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Недели начинаются в понедельник. Неделя 1 — это неделя, в которой приходится первый четверг года, поэтому неделя никогда не делится: пятница 1 января 2027 года относится к 53-й неделе 2026 года."

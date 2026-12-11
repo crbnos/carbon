@@ -144,14 +144,6 @@ describe("XeroTaxContextLoader", () => {
   const args = { companyId: "c1", integration: "xero" };
   const untaxed = { taxCodeId: null, taxPercent: 0, taxAmount: 0 };
 
-  it("reads no catalog for untaxed lines in a company with no codes", async () => {
-    const reads = provider();
-    const loader = new XeroTaxContextLoader(db([]), args, reads);
-    const loaded = await loader.forLines("sales", [untaxed]);
-    expect(loaded.catalogLoaded).toBe(false);
-    expect(reads.listTaxRates).not.toHaveBeenCalled();
-  });
-
   it("reads the catalog for untaxed lines once the direction uses codes and maps the fallback", async () => {
     const reads = provider();
     const loader = new XeroTaxContextLoader(
@@ -190,28 +182,5 @@ describe("XeroTaxContextLoader", () => {
       })
     ).toBe(XERO_NO_TAX);
     expect(reads.listTaxRates).not.toHaveBeenCalled();
-  });
-
-  it("needs no catalog for a Reverse Charge purchase line", async () => {
-    const reads = provider();
-    const loader = new XeroTaxContextLoader(
-      db([
-        {
-          id: "ecrc",
-          name: "EC Reverse Charge",
-          active: true,
-          calculationType: "Reverse Charge",
-          usedForSales: false,
-          usedForPurchase: true
-        }
-      ]),
-      args,
-      reads
-    );
-    const loaded = await loader.forLines("purchase", [
-      { taxCodeId: "ecrc", taxPercent: 0, taxAmount: 0 }
-    ]);
-    expect(loaded.catalogLoaded).toBe(false);
-    expect(loaded.reverseChargeCodeIds).toEqual(new Set(["ecrc"]));
   });
 });

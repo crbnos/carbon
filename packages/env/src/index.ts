@@ -424,6 +424,7 @@ export const DEFAULT_LANGUAGE = getEnv("DEFAULT_LANGUAGE") ?? "en";
  * browser prod: warning), so an invalid/absent value never throws.
  */
 export const LOG_LEVEL = getEnv("LOG_LEVEL");
+export const QUERY_DEVTOOLS = getEnv("QUERY_DEVTOOLS");
 
 export const RATE_LIMIT = parseInt(getEnv("RATE_LIMIT") || "10", 10);
 
@@ -491,6 +492,7 @@ export function getBrowserEnv() {
     ONSHAPE_V2_CLIENT_ID,
     POSTHOG_API_HOST,
     POSTHOG_PROJECT_PUBLIC_KEY,
+    QUERY_DEVTOOLS,
     QUICKBOOKS_CLIENT_ID,
     RAMP_CLIENT_ID,
     SUPABASE_ANON_KEY,

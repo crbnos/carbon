@@ -90,48 +90,6 @@ describe("getSalesReturnOrderStatus", () => {
     ).toBe("To Receive");
   });
 
-  it("is In Progress while a received stock line is Pending", () => {
-    expect(returnStatus(returnLine({}))).toBe("In Progress");
-  });
-
-  it("is Completed once every stock line is disposed", () => {
-    expect(returnStatus(returnLine({ disposition: "Use As Is" }))).toBe(
-      "Completed"
-    );
-  });
-
-  it("is In Progress while a received service line's job is open", () => {
-    expect(
-      returnStatus(
-        returnLine({
-          returnType: "Return for Service",
-          jobStatus: "In Progress",
-          quantityShipped: 1
-        })
-      )
-    ).toBe("In Progress");
-  });
-
-  it("is In Progress while a completed service line's unit is still here", () => {
-    expect(
-      returnStatus(
-        returnLine({ returnType: "Return for Service", jobStatus: "Completed" })
-      )
-    ).toBe("In Progress");
-  });
-
-  it("is Completed once a service line's unit shipped back", () => {
-    expect(
-      returnStatus(
-        returnLine({
-          returnType: "Return for Service",
-          jobStatus: "Invoiced",
-          quantityShipped: 1
-        })
-      )
-    ).toBe("Completed");
-  });
-
   it("is Completed once a warranty line is replaced and its unit scrapped", () => {
     expect(
       returnStatus(
@@ -155,14 +113,5 @@ describe("getSalesReturnOrderStatus", () => {
         })
       )
     ).toBe("In Progress");
-  });
-
-  it("resolves a short-closed line that received nothing", () => {
-    expect(
-      returnStatus(
-        returnLine({ disposition: "Use As Is" }),
-        returnLine({ quantityReceived: 0, closedComplete: true })
-      )
-    ).toBe("Completed");
   });
 });

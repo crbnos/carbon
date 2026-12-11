@@ -27,7 +27,9 @@ import {
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   journalReference,
+  otherPlanningWeekIsoDay,
   type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
@@ -150,6 +152,7 @@ import {
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   type CalendarWindow,
   closeHolidays,
   downtimeOutages,
@@ -204,9 +207,9 @@ import {
   validateSubAssemblies
 } from "@carbon/viewer/assembly";
 import {
+  getDayOfWeek,
   parseDate,
   parseDateTime,
-  startOfWeek,
   toCalendarDateTime
 } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -282,6 +285,7 @@ import {
   type cameraSchema,
   type deadlineTypes,
   type DemandProjectionRow,
+  demandProjectionFormSpan,
   demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
@@ -533,7 +537,9 @@ export async function convertSalesOrderLinesToJobs(
           dueDate,
           startDate: dueDate
             ? parseDate(dueDate)
-                .subtract({ days: manufacturing.data?.leadTime ?? 7 })
+                .subtract({
+                  days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS
+                })
                 .toString()
             : undefined,
           itemId: line.itemId,
@@ -2018,7 +2024,9 @@ export async function getJobMakeMethodById(
 ) {
   return client
     .from("jobMakeMethod")
-    .select("*, ...item(itemType:type, methodRevision:revision)")
+    .select(
+      "*, ...item(itemType:type, methodRevision:revision, thumbnailPath, modelUpload(id, thumbnailPath))"
+    )
     .eq("id", jobMakeMethodId)
     .eq("companyId", companyId)
     .single();
@@ -4062,9 +4070,12 @@ export async function requestMrpRun(ctx: ServiceContext, reason: string) {
  * planning pages list MRP's stored suggestions, so without a run they kept
  * the old ones until the next scheduled run. Every run is company-wide.
  * `reason` (what changed) is only logged. A failed run is logged and never
- * fails the change.
+ * fails the change; false tells the caller it did not run.
  */
-export async function replanAfterChange(ctx: ServiceContext, reason?: string) {
+export async function replanAfterChange(
+  ctx: ServiceContext,
+  reason?: string
+): Promise<boolean> {
   const mrp = await runMRP(ctx.asSystem.supabase, ctx.asSystem.pg, {
     type: "company",
     id: ctx.company.id,
@@ -4077,7 +4088,9 @@ export async function replanAfterChange(ctx: ServiceContext, reason?: string) {
       reason,
       error: mrp.error
     });
+    return false;
   }
+  return true;
 }
 
 /**
@@ -4957,7 +4970,7 @@ export async function insertJob(
     .eq("companyId", input.companyId)
     .maybeSingle();
 
-  const leadTime = replenishment.data?.leadTime ?? 7;
+  const leadTime = replenishment.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS;
   const scrapPercentage = replenishment.data?.scrapPercentage ?? 0;
 
   const dueDate = input.dueDate ?? null;
@@ -8436,7 +8449,7 @@ export async function notifyScheduleInputsChanged(
   }
 }
 
-// --- Job operation batching (spec: .ai/specs/2026-08-21-job-operation-batching.md) ---
+// --- Job operation batching (spec: .ai/specs/implemented/2026-08-21-job-operation-batching.md) ---
 // Execution lives in MES (the operation view's batch mode); ERP composes
 // batches on the schedule board, mutates them via the batch-operations server fn,
 // and lists past/active batches at /x/production/batches.
@@ -13611,6 +13624,7 @@ export async function convertPlannedOrdersForActions(
 
   return withTransaction(db, async (trx) => {
     const calendar = await readConversionCalendar(trx, {
+      companyId: args.companyId,
       periodIds: [...new Set(keys.map((key) => key.periodId))],
       asOf: args.asOf
     });
@@ -13810,12 +13824,15 @@ export async function convertPlannedOrdersForActions(
  */
 async function readConversionCalendar(
   db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
-  args: { periodIds: string[]; asOf?: string }
+  args: { companyId: string; periodIds: string[]; asOf?: string }
 ): Promise<ConversionCalendar> {
   if (args.periodIds.length === 0) {
     return { weeks: [], today: null, earlierWeekIds: [] };
   }
   const asOf = args.asOf;
+  const otherDay = otherPlanningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
   const rows = await db
     .selectFrom("period")
     .select(["id", "startDate", "endDate"])
@@ -13823,8 +13840,19 @@ async function readConversionCalendar(
     .where((eb) =>
       eb.or([
         eb("id", "in", args.periodIds),
+        // the company's week holding today, not the other grid's
         ...(asOf
-          ? [eb.and([eb("startDate", "<=", asOf), eb("endDate", ">=", asOf)])]
+          ? [
+              eb.and([
+                eb("startDate", "<=", asOf),
+                eb("endDate", ">=", asOf),
+                eb(
+                  sql<number>`EXTRACT(ISODOW FROM "startDate")`,
+                  "<>",
+                  otherDay
+                )
+              ])
+            ]
           : [])
       ])
     )
@@ -13838,7 +13866,8 @@ async function readConversionCalendar(
   }));
   const holdsToday = (week: ConversionWeek) =>
     !!asOf && week.startDate <= asOf && week.endDate >= asOf;
-  // one current week: a settled action's own if it holds today
+  // one current week: a settled action's own if it holds today, else the
+  // company's own week
   const current =
     all.find((week) => holdsToday(week) && args.periodIds.includes(week.id)) ??
     all.find(holdsToday);
@@ -14027,11 +14056,14 @@ export class PlannedOrderOutsideHorizonError extends Error {
 }
 
 /**
- * The due dates no weekly `period` holds. A planned order belongs to the week
- * of its due date, so it cannot move to one of these.
+ * The due dates none of the company's weekly periods holds. A planned order
+ * belongs to the week of its due date, so it cannot move to one of these.
+ * Weeks starting on `otherDay` are the other start day's grid
+ * (`otherPlanningWeekIsoDay`) and do not count.
  */
 async function plannedOrderDueDatesWithoutWeek(
   db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  otherDay: 1 | 7,
   dueDates: string[]
 ): Promise<string[]> {
   const dates = [...new Set(dueDates)];
@@ -14042,6 +14074,7 @@ async function plannedOrderDueDatesWithoutWeek(
     WHERE NOT EXISTS (
       SELECT 1 FROM "period" p
       WHERE p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
         AND p."startDate" <= d
         AND p."endDate" >= d
     )
@@ -14073,6 +14106,9 @@ export async function updatePlannedOrders(
         sql`(${edit.id}::text, ${edit.quantity ?? null}::numeric, ${edit.dueDate ?? null}::date)`
     )
   );
+  const otherDay = otherPlanningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
   const query = sql<{ id: string }>`
     UPDATE "plannedOrder" po
     SET "quantity" = COALESCE(v."quantity", po."quantity"),
@@ -14087,6 +14123,7 @@ export async function updatePlannedOrders(
           ELSE (
             SELECT p."id" FROM "period" p
             WHERE p."periodType" = 'Week'
+              AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
               AND p."startDate" <= v."dueDate"
               AND p."endDate" >= v."dueDate"
             ORDER BY p."startDate" DESC, p."id"
@@ -14111,6 +14148,7 @@ export async function updatePlannedOrders(
     await lockCompanyPlanning(trx, args.companyId);
     const outside = await plannedOrderDueDatesWithoutWeek(
       trx,
+      otherDay,
       args.edits.flatMap((edit) => (edit.dueDate ? [edit.dueDate] : []))
     );
     if (outside.length > 0) throw new PlannedOrderOutsideHorizonError(outside);
@@ -14392,6 +14430,7 @@ async function applyPlannedOrderPlanningActions(
     const outside = new Set(
       await plannedOrderDueDatesWithoutWeek(
         trx,
+        otherPlanningWeekIsoDay(await getPlanningWeekStartDay(trx, companyId)),
         [...edits.values()].flatMap((edit) =>
           edit.dueDate ? [edit.dueDate] : []
         )
@@ -29176,7 +29215,7 @@ export async function triggerRework(
   // `jobId` and `companyId` both arrive in the payload, and nothing proved
   // they belong together. Without this, a request pairing one company's id
   // with another company's job writes rows attributed to the wrong tenant.
-  // See .ai/specs/2026-08-25-backup-durability.md Part 3.
+  // See .ai/specs/implemented/2026-08-25-backup-durability.md Part 3.
   const job = await db
     .selectFrom("job")
     .select(["id", "companyId"])
@@ -32072,35 +32111,35 @@ export async function getJobCorrections(
 
 // --- Demand projections -------------------------------------------------------
 
-/** The weeks a demand forecast form shows, from this week on. */
-const DEMAND_PROJECTION_WEEKS = 52;
-
 /**
- * The weeks the demand forecast forms show, in date order: the new form
- * counts its weeks from the company's today, the edit form from the
- * location's, so both forms' weeks are here (one more when those weeks
- * differ). A week a write takes is one of these, and a delete clears them.
+ * The weeks the demand forecast forms show, in date order: the weeks of both
+ * forms (`demandProjectionFormSpan`). A week a write takes is one of these,
+ * and a delete clears them.
  */
 export async function demandProjectionFormWeeks(
   ctx: ServiceContext,
   locationId: string
 ) {
-  const [companyToday, locationToday] = await Promise.all([
+  const [companyToday, locationToday, weekStartDay] = await Promise.all([
     getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id).then((tz) =>
       datetime.today(tz)
     ),
     getLocationTimeZone(ctx.asCaller.supabase, locationId, ctx.company.id).then(
       (tz) => datetime.today(tz)
-    )
+    ),
+    getPlanningWeekStartDay(ctx.asSystem.pg, ctx.company.id)
   ]);
-  const sameWeek =
-    startOfWeek(companyToday, "en-US").compare(
-      startOfWeek(locationToday, "en-US")
-    ) === 0;
+  const span = demandProjectionFormSpan(
+    companyToday,
+    locationToday,
+    weekStartDay
+  );
   return getOrCreatePeriods(
     ctx.asSystem.pg,
-    companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
-    DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
+    ctx.company.id,
+    span.from,
+    span.weeks,
+    weekStartDay
   );
 }
 
@@ -32192,6 +32231,56 @@ export async function planDemandProjections(
 }
 
 /**
+ * The refusal of a demand projection write whose weeks are no longer the
+ * company's, else null: the planning week start day changed between the read
+ * of the form weeks and the write. Call it after the write. The read waits
+ * for a change in flight (`setPlanningWeekStartDay` holds the settings row),
+ * so a change either committed before it, and the weeks are the old day's, or
+ * starts after it, and moves the rows written. A row the write left on an
+ * old-day week is deleted: no screen and no MRP run reads it.
+ */
+export async function refuseDemandProjectionsOnOldWeeks(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string },
+  weeks: { periodId: string; weekStart: string }[]
+): Promise<CarbonError | null> {
+  const db = ctx.asSystem.pg;
+  // A key share waits for the change's row lock, not for MRP's write of the
+  // row's other columns.
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", ctx.company.id)
+    .forKeyShare()
+    .executeTakeFirst();
+  // A week of the other start day's grid, as every read of weeks by date
+  // leaves it out (`otherPlanningWeekIsoDay`).
+  const otherDay = otherPlanningWeekIsoDay(
+    settings?.planningWeekStartDay ?? "Sunday"
+  );
+  const stale = weeks.filter(
+    (week) =>
+      (getDayOfWeek(parseDate(week.weekStart), "en-US") || 7) === otherDay
+  );
+  if (stale.length === 0) return null;
+  await db
+    .deleteFrom("demandProjection")
+    .where("companyId", "=", ctx.company.id)
+    .where("itemId", "=", input.itemId)
+    .where("locationId", "=", input.locationId)
+    .where(
+      "periodId",
+      "in",
+      stale.map((week) => week.periodId)
+    )
+    .execute();
+  return ctx.error(
+    "conflict",
+    "The planning week start day changed during the save. Reload the forecast and check its weeks."
+  );
+}
+
+/**
  * Delete an item's demand projections at a location in `formWeeks`, in one
  * DELETE; returns those weeks, each with a quantity of 0. The caller has
  * checked that the item and the location are the company's.
@@ -32215,15 +32304,18 @@ export async function clearDemandProjections(
         deleted.error
       );
     }
-    return {
-      itemId: input.itemId,
-      locationId: input.locationId,
-      weeks: formWeeks.map((week) => ({
-        weekStart: week.startDate,
-        periodId: week.id,
-        quantity: 0
-      }))
-    };
+    const weeks = formWeeks.map((week) => ({
+      weekStart: week.startDate,
+      periodId: week.id,
+      quantity: 0
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }
@@ -32247,15 +32339,18 @@ export async function writeDemandProjections(
         written.error
       );
     }
-    return {
-      itemId: input.itemId,
-      locationId: input.locationId,
-      weeks: rows.map((row) => ({
-        weekStart: row.weekStart,
-        periodId: row.periodId,
-        quantity: row.forecastQuantity
-      }))
-    };
+    const weeks = rows.map((row) => ({
+      weekStart: row.weekStart,
+      periodId: row.periodId,
+      quantity: row.forecastQuantity
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }
@@ -33615,6 +33710,7 @@ export async function createAutoJobs(
   const today = datetime.today(timeZone);
   const weeks = await getOrCreatePeriods(
     ctx.asSystem.pg,
+    companyId,
     today,
     PLANNING_WEEKS
   );

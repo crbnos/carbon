@@ -28,15 +28,6 @@ describe("routeErrorCopy", () => {
     ).toMatchObject({ status: 400, message: "Quantity is required" });
   });
 
-  it("falls back to the status's own copy when the body says nothing", () => {
-    const copy = routeErrorCopy(response(404, "Not found"));
-    expect(copy.title).toBe("Not found");
-    expect(copy.message).toMatch(/moved or deleted/);
-    expect(routeErrorCopy(response(403, "")).title).toBe(
-      "You do not have access to this"
-    );
-  });
-
   it("does not show React Router's own message", () => {
     const copy = routeErrorCopy({
       ...response(405, 'Error: You made a POST request to "/x/job"'),

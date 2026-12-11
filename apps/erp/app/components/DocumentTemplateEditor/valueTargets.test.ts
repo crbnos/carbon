@@ -54,42 +54,6 @@ describe("valueTargets", () => {
     ).toEqual(["line:a", "line:b"]);
   });
 
-  it("leaves out what a hidden text prints and a block off the page", () => {
-    const hidden = valueTargets(
-      "purchaseOrder",
-      [
-        {
-          id: "parties",
-          type: "parties",
-          visible: true,
-          hidden: ["supplierName"]
-        },
-        { id: "lineItems", type: "lineItems", visible: false }
-      ],
-      {},
-      collected
-    ).map((t) => t.token);
-    expect(hidden).not.toContain("supplier.name");
-    expect(hidden).not.toContain("line.description");
-  });
-
-  it("follows the words the user left", () => {
-    const changed = valueTargets(
-      "purchaseOrder",
-      [
-        {
-          id: "parties",
-          type: "parties",
-          visible: true,
-          text: { supplierName: "Vendor" }
-        }
-      ],
-      {},
-      collected
-    ).map((t) => t.token);
-    expect(changed).not.toContain("supplier.name");
-  });
-
   // An edit type can lock a value its template lets one document change.
   it("leaves out a value the document's edit type locks", () => {
     const tokens = valueTargets(

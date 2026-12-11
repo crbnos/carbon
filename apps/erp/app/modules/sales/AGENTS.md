@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/sales
 cd apps/erp && pnpm exec vitest list app/modules/sales
 ```
 
-- Browser flows: none yet. `tests/e2e/` has no sales folder and no sales records. When one exists it is run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/sales/`; what a test can make and do: `tests/e2e/records/sales/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Rental and contract math is pure and tested in `packages/database/src/`: `rental-periods.test.ts`, `lessor-lease.test.ts`, `contract-schedule.test.ts`, `contract-revenue-schedule.test.ts`, `contract-position.test.ts`, `price-trace.test.ts`.
 - Rental and contract postings are tested with inventory and invoicing: `tests/integration/inventory/post-shipment/`, `tests/integration/inventory/post-receipt/`, `tests/integration/invoicing/post-sales-invoice/`, and `apps/erp/app/modules/invoicing/invoicing.rental-posting.test.ts`.
 - Sales rules: `packages/ee/src/rules/sales/` and `packages/utils/src/sales-rules.test.ts`.
@@ -79,12 +79,12 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Pricing: `apps/erp/app/modules/sales/docs/quote-discount-system.md`
-- RMAs: `.ai/specs/2026-08-07-rma-module.md`
+- RMAs: `.ai/specs/implemented/2026-08-07-rma-module.md`
 - Rentals and service contracts: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
 - Rental delivery and return: `.ai/specs/2026-10-07-rental-shipments-and-receipts.md`
-- Project contracts: `.ai/specs/2026-10-21-project-contracts.md`
+- Project contracts: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Contract financing: `packages/ee/src/contract-financing/AGENTS.md`
-- Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+- Delivery date check: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md`
 
 ## Feature guides
 

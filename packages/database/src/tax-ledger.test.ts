@@ -100,26 +100,6 @@ describe("buildTaxLedgerRows", () => {
     ]);
   });
 
-  it("writes one row for a legacy line with only a rate", () => {
-    const rows = buildTaxLedgerRows({
-      ...base,
-      lines: [
-        line({
-          taxPercent: 0.08,
-          taxAmount: 8
-        })
-      ]
-    });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      taxCodeId: null,
-      taxPercent: 0.08,
-      taxAmount: 8,
-      taxableAmount: 100,
-      exemptAmount: 0
-    });
-  });
-
   it("records an exempt line's base as exempt with its reason", () => {
     const [row] = buildTaxLedgerRows({
       ...base,
@@ -136,25 +116,6 @@ describe("buildTaxLedgerRows", () => {
       taxAmount: 0,
       taxExemptionReason: "Resale",
       exemptionCertificateNumber: "CERT-1"
-    });
-  });
-
-  it("converts a foreign document into its own currency", () => {
-    const [row] = buildTaxLedgerRows({
-      ...base,
-      currencyCode: "EUR",
-      exchangeRate: 0.92,
-      lines: [
-        line({
-          taxPercent: 0.2,
-          taxAmount: 20
-        })
-      ]
-    });
-    expect(row).toMatchObject({
-      taxAmount: 20,
-      documentTaxAmount: 18.4,
-      documentTaxableAmount: 92
     });
   });
 

@@ -99,21 +99,37 @@ describe("planningPurchaseOrderWeek", () => {
   const asOf = parseDate("2026-10-06");
 
   it("starts the week on Sunday, as the planning grid does", () => {
-    expect(planningPurchaseOrderWeek("2026-10-10", asOf)).toBe("2026-10-04");
-    expect(planningPurchaseOrderWeek("2026-10-11", asOf)).toBe("2026-10-11");
+    expect(planningPurchaseOrderWeek("2026-10-10", asOf, "Sunday")).toBe(
+      "2026-10-04"
+    );
+    expect(planningPurchaseOrderWeek("2026-10-11", asOf, "Sunday")).toBe(
+      "2026-10-11"
+    );
   });
 
   it("puts each week of a recurring buy in its own week", () => {
     expect(
       ["2026-10-07", "2026-11-01", "2026-11-29"].map((date) =>
-        planningPurchaseOrderWeek(date, asOf)
+        planningPurchaseOrderWeek(date, asOf, "Sunday")
       )
     ).toEqual(["2026-10-04", "2026-11-01", "2026-11-29"]);
   });
 
+  it("starts the week on Monday when planning weeks start on Monday", () => {
+    expect(planningPurchaseOrderWeek("2026-10-11", asOf, "Monday")).toBe(
+      "2026-10-05"
+    );
+    expect(planningPurchaseOrderWeek("2026-10-12", asOf, "Monday")).toBe(
+      "2026-10-12"
+    );
+    expect(planningPurchaseOrderWeek(null, asOf, "Monday")).toBe("2026-10-05");
+  });
+
   it("puts a late or undated order in the current week", () => {
-    expect(planningPurchaseOrderWeek("2026-09-20", asOf)).toBe("2026-10-04");
-    expect(planningPurchaseOrderWeek(null, asOf)).toBe("2026-10-04");
+    expect(planningPurchaseOrderWeek("2026-09-20", asOf, "Sunday")).toBe(
+      "2026-10-04"
+    );
+    expect(planningPurchaseOrderWeek(null, asOf, "Sunday")).toBe("2026-10-04");
   });
 });
 
@@ -139,21 +155,36 @@ describe("findPlanningPurchaseOrder", () => {
   it("reuses the PO that already has a line in the week", () => {
     const candidates = [po("oct", ["2026-10-07"]), po("nov", ["2026-11-03"])];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-11-01"), asOf)?.id
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-11-01"),
+        asOf,
+        "Sunday"
+      )?.id
     ).toBe("nov");
   });
 
   it("does not add a later week to an open PO", () => {
     const candidates = [po("oct", ["2026-10-07"])];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-11-01"), asOf)
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-11-01"),
+        asOf,
+        "Sunday"
+      )
     ).toBeUndefined();
   });
 
   it("matches a late line to the current week", () => {
     const candidates = [po("late", [null, "2026-09-28"])];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-10-04"), asOf)?.id
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-10-04"),
+        asOf,
+        "Sunday"
+      )?.id
     ).toBe("late");
   });
 
@@ -163,7 +194,12 @@ describe("findPlanningPurchaseOrder", () => {
       po("newer", ["2026-10-08"])
     ];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-10-04"), asOf)?.id
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-10-04"),
+        asOf,
+        "Sunday"
+      )?.id
     ).toBe("older");
   });
 
@@ -173,7 +209,12 @@ describe("findPlanningPurchaseOrder", () => {
       po("other", ["2026-10-07"], { supplierId: "sup2" })
     ];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-10-04"), asOf)
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-10-04"),
+        asOf,
+        "Sunday"
+      )
     ).toBeUndefined();
   });
 
@@ -183,10 +224,20 @@ describe("findPlanningPurchaseOrder", () => {
   it("never reuses a PO with lines in several weeks", () => {
     const candidates = [po("mixed", ["2026-10-04", "2026-11-01"])];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-10-04"), asOf)
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-10-04"),
+        asOf,
+        "Sunday"
+      )
     ).toBeUndefined();
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-11-01"), asOf)
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-11-01"),
+        asOf,
+        "Sunday"
+      )
     ).toBeUndefined();
   });
 
@@ -196,13 +247,23 @@ describe("findPlanningPurchaseOrder", () => {
       po("week", ["2026-10-04", null, "2026-10-09"])
     ];
     expect(
-      findPlanningPurchaseOrder(candidates, target("2026-10-04"), asOf)?.id
+      findPlanningPurchaseOrder(
+        candidates,
+        target("2026-10-04"),
+        asOf,
+        "Sunday"
+      )?.id
     ).toBe("week");
   });
 
   it("never reuses a PO with no lines", () => {
     expect(
-      findPlanningPurchaseOrder([po("empty", [])], target("2026-10-04"), asOf)
+      findPlanningPurchaseOrder(
+        [po("empty", [])],
+        target("2026-10-04"),
+        asOf,
+        "Sunday"
+      )
     ).toBeUndefined();
   });
 });

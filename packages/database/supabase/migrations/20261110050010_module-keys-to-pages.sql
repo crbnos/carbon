@@ -1,4 +1,4 @@
--- Phase 3 of page-level permissions (.ai/specs/2026-10-18-page-level-permissions.md):
+-- Phase 3 of page-level permissions (.ai/specs/implemented/2026-10-18-page-level-permissions.md):
 -- no module key decides access. A module key passes only with a module grant,
 -- so a person with page grants alone was refused by every check below. Each
 -- check now names the page of what it guards; a module grant still covers it.

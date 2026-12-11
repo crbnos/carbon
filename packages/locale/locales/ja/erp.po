@@ -2154,6 +2154,18 @@ msgstr "手動ペグは、このプロジェクトの計画グループの発注
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "材料は部品を製造するために使用される物理的品目で、複数の製造指図にわたって使用できます"
 
+msgid "A material request is created"
+msgstr "材料要求が作成される"
+
+msgid "A material request is deleted"
+msgstr "材料要求が削除される"
+
+msgid "A material request's location changes"
+msgstr "材料要求の拠点が変更される"
+
+msgid "A material request's status changes"
+msgstr "材料要求のステータスが変更される"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "キャリパー、マイクロメーター、ピンゲージ、CMM などの測定器で、レコードとして追跡され、定期的な校正スケジュールに従います。"
 
@@ -6776,6 +6788,9 @@ msgstr "唯一の有効な休止を無効にすることはできません。別
 msgid "Can't download this file"
 msgstr "このファイルをダウンロードできません"
 
+msgid "Can't post on this date"
+msgstr "この日付では計上できません"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "名前が {0} のファイルはアップロードできません"
@@ -11174,6 +11189,9 @@ msgstr "配送済"
 msgid "Delivered on"
 msgstr "配送日"
 
+msgid "Delivered quantity"
+msgstr "納品数量"
+
 msgid "Deliveries"
 msgstr "納品"
 
@@ -11234,6 +11252,9 @@ msgstr "所要量予測 = 処理中の受注、進行中の製造指図、およ
 
 msgid "Demand Forecasts"
 msgstr "所要量予測"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "所要量予測は、7日のうち6日が重なる新しい週に移動します。"
 
 msgid "Demand projection"
 msgstr "所要量計画"
@@ -11588,6 +11609,9 @@ msgstr "計画アクション{changed}件を却下しました"
 
 msgid "Dismissed 1 planning action"
 msgstr "1 計画処理を破棄"
+
+msgid "Dismissed reason"
+msgstr "却下理由"
 
 msgid "Dispatch"
 msgstr "保全指示"
@@ -17160,6 +17184,9 @@ msgstr "ジョブはロック済み"
 msgid "Job make method"
 msgstr "ジョブ製造方法"
 
+msgid "Job material"
+msgstr "指図材料"
+
 msgid "Job material issues"
 msgstr "指図材料出庫"
 
@@ -18962,6 +18989,9 @@ msgstr "材料の購買"
 
 msgid "Material Quantity"
 msgstr "材料数量"
+
+msgid "Material request"
+msgstr "材料要求"
 
 msgid "Material return timing updated"
 msgstr "材料の返却タイミングが更新されました"
@@ -23212,6 +23242,9 @@ msgstr "親アイテム。(下の親部品のいずれかをクリックする�
 msgid "Parent Storage Unit"
 msgstr "親保管ユニット"
 
+msgid "Parent tracked entity"
+msgstr "親の追跡対象"
+
 msgid "Pareto by Type"
 msgstr "タイプ別パレート"
 
@@ -24075,6 +24108,15 @@ msgstr "計画タイムフェンス（日数）"
 
 msgid "Planning time fence days"
 msgstr "計画タイムフェンス（日数）"
+
+msgid "Planning Week"
+msgstr "計画週"
+
+msgid "Planning week start updated"
+msgstr "計画週の開始曜日を更新しました"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "計画週の開始曜日を更新しました。ただし MRP は実行されていません。計画ページで再計算してください。"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "計画の発注提案数量の下限。仕入先部品レコードにある仕入先のMOQとは別。"
@@ -27094,6 +27136,12 @@ msgstr "NCRを完了する前にこれらを解決してください。すべて
 
 msgid "Resolved"
 msgstr "解決済"
+
+msgid "Resolved at"
+msgstr "解決日時"
+
+msgid "Resolved by"
+msgstr "解決者"
 
 msgid "Resolved Price"
 msgstr "解決済み価格"
@@ -32352,6 +32400,9 @@ msgstr "このオペレーションをスケジュール通りに完了させる
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "得意先からこのRFQを受け取った日付。デフォルトは今日です。"
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "MRP、材料計画、生産計画、所要量予測、計画発注書の週が始まる曜日です。月曜日と暦週を組み合わせると ISO 8601 の週になります。"
+
 msgid "The deadline to send your quote to the customer."
 msgstr "見積を得意先に送信する期限。"
 
@@ -33937,9 +33988,6 @@ msgstr "このPINは再度表示されません。"
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "このPINは再度表示されません。紛失した場合は、作業者リストからリセットしてください。"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "このPINは再度表示されません。MES 端末でコンソールモードを終了するときに必要です。"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "テキストが数値を変更しているため、このプレビューは一時停止しています。"
@@ -36459,6 +36507,9 @@ msgstr "週の番号付けは「設定」→「会社」で行います。"
 
 msgid "Weeks Open"
 msgstr "開いている週数"
+
+msgid "Weeks start on"
+msgstr "週の開始曜日"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "週は月曜日に始まります。第1週は、その年の最初の木曜日を含む週です。そのため、1つの週が分割されることはありません。例えば、2027年1月1日（金）は2026年の第53週に含まれます。"

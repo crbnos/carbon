@@ -22,7 +22,6 @@ const mockApiKeys: ApiKey[] = [
   {
     id: "mock-1",
     name: "Production",
-    keyHash: "",
     keyPreview: "a1b2",
     permission: [
       { module: "Sales", page: null, level: "Edit" },
@@ -43,7 +42,6 @@ const mockApiKeys: ApiKey[] = [
   {
     id: "mock-2",
     name: "Staging",
-    keyHash: "",
     keyPreview: "9c4e",
     permission: [
       { module: "Sales", page: null, level: "View" },
@@ -62,7 +60,6 @@ const mockApiKeys: ApiKey[] = [
   {
     id: "mock-3",
     name: "CI Pipeline",
-    keyHash: "",
     keyPreview: "f0a1",
     permission: [{ module: "Production", page: null, level: "View" }],
     scopes: {},
@@ -78,7 +75,6 @@ const mockApiKeys: ApiKey[] = [
   {
     id: "mock-4",
     name: "Reporting",
-    keyHash: "",
     keyPreview: "7d2b",
     permission: [
       { module: "Sales", page: null, level: "View" },

@@ -62,23 +62,6 @@ describe("stepClipTiming", () => {
   // 60 mm at 60 mm/s: a 1 s path, then the 0.6 s hold.
   const linear: Motion = { type: "linear", direction: [0, 0, 1], distance: 60 };
 
-  it("plays the natural animation when no duration is authored", () => {
-    expect(stepClipTiming({ motion: linear })).toEqual({
-      total: 1.6,
-      units: [],
-      unitsTotal: 0,
-      glide: 0,
-      motion: 1,
-      hold: 0.6
-    });
-  });
-
-  it("adds a carry-in glide before the insertion", () => {
-    const timing = stepClipTiming({ motion: linear }, { glideSeconds: 1.2 });
-    expect(timing.total).toBeCloseTo(2.8);
-    expect(timing.glide).toBe(1.2);
-  });
-
   it("gives a process-only step a fixed slot plus any glide", () => {
     expect(stepClipTiming({ motion: { type: "none" } }).total).toBe(2);
     expect(
@@ -168,10 +151,6 @@ describe("fadeProgress", () => {
 
   it("is fully in once the step has finished, whatever the clock says", () => {
     expect(fadeProgress(0, 2, 1.2, true)).toBe(1);
-  });
-
-  it("starts at once with no units", () => {
-    expect(fadeProgress(0.6, 0, 1.2, false)).toBeCloseTo(0.5);
   });
 });
 

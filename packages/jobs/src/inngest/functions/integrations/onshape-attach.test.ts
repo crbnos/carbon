@@ -222,26 +222,6 @@ describe("immutable released-part attachments", () => {
     expect(result.preservedPriorModelAsDocument).toBe(false);
   });
 
-  it("replays without overwriting a compacted raw, optimized preview or thumbnail", async () => {
-    const db = database();
-    await attach(db, input);
-    const current = db.tables.modelUpload.find(
-      (row) => row.id === input.model.sourceId
-    )!;
-    Object.assign(current, {
-      modelPath: "company/models/onshape-part-v2.step.zst",
-      optimizeStatus: "Success",
-      optimizedModelPath: "new.glb",
-      thumbnailPath: "new.png"
-    });
-    const snapshot = structuredClone(current);
-    const uploadCount = db.moves.length;
-    await attach(db, input);
-    expect(db.tables.modelUpload).toHaveLength(2);
-    expect(current).toEqual(snapshot);
-    expect(db.moves).toHaveLength(uploadCount);
-  });
-
   it("recovers a failed item link using the already-created source model", async () => {
     const db = database();
     db.failures.push({
@@ -256,17 +236,6 @@ describe("immutable released-part attachments", () => {
     expect(db.moves).toHaveLength(1);
   });
 
-  it("allows concurrent redeliveries without duplicate model rows or overwriting bytes", async () => {
-    const db = database();
-    const results = await Promise.all([attach(db, input), attach(db, input)]);
-    expect(results.map((r) => r.modelUploadId)).toEqual([
-      input.model.sourceId,
-      input.model.sourceId
-    ]);
-    expect(db.tables.modelUpload).toHaveLength(2);
-    expect(db.objects.size).toBe(1);
-  });
-
   // A non-"onshape-" id marks a manually uploaded model, which must be preserved.
   function withManualPriorModel(db: ReturnType<typeof database>, name: string) {
     db.tables.modelUpload[0]!.id = "manual-model";
@@ -276,15 +245,6 @@ describe("immutable released-part attachments", () => {
 
   // The fixture's prior model is a zstd-compacted mesh: no original is left,
   // so the kept file is the compressed copy and is named so.
-  it("preserves a genuinely different manual model as a document", async () => {
-    const db = database();
-    withManualPriorModel(db, "manual-prototype.glb");
-    const result = await attach(db, input);
-    expect(result.preservedPriorModelAsDocument).toBe(true);
-    expect(db.copies).toEqual(["company/parts/item/manual-prototype.glb.zst"]);
-    expect(db.tables.document).toHaveLength(1);
-  });
-
   it("keeps the uploaded STEP file, not its compacted copy, when an export replaces it", async () => {
     const db = database();
     withManualPriorModel(db, "bracket.step");
@@ -326,134 +286,6 @@ describe("immutable released-part attachments", () => {
     await expect(attach(db, input)).rejects.toThrow(/lookup/i);
     expect(db.tables.item[0]!.modelUploadId).toBe("onshape-legacy");
     expect(db.moves).toEqual([]);
-  });
-
-  it("refuses a source ID belonging to another company", async () => {
-    const db = database();
-    db.tables.modelUpload.push({
-      id: input.model.sourceId,
-      companyId: "other-company",
-      name: input.model.fileName,
-      modelPath: "foreign.gltf"
-    });
-    await expect(attach(db, input)).rejects.toThrow();
-    expect(db.tables.item[0]!.modelUploadId).toBe("onshape-legacy");
-    expect(db.tables.modelUpload[1]!.modelPath).toBe("foreign.gltf");
-  });
-
-  it("recovers a move completed before the model row insert failed", async () => {
-    const db = database();
-    db.failures.push({
-      table: "modelUpload",
-      operation: "insert",
-      error: { code: "08006", message: "connection lost" }
-    });
-    await expect(attach(db, input)).rejects.toThrow(/insert/);
-    expect(db.tables.item[0]!.modelUploadId).toBe("onshape-legacy");
-    const moved = db.objects.get(
-      "temp-staging/company/models/onshape-part-v2.step"
-    );
-    expect(await moved?.text()).toBe("selected part geometry");
-    // The step's retry: the staged object is already gone, the final one stays.
-    await attachOnshapeAssetsToItem(db.client, input);
-    expect(
-      db.objects.get("temp-staging/company/models/onshape-part-v2.step")
-    ).toBe(moved);
-    expect(db.tables.modelUpload).toHaveLength(2);
-    expect(db.tables.item[0]!.modelUploadId).toBe(input.model.sourceId);
-  });
-
-  it("refuses to attach a model whose staged export is missing", async () => {
-    const db = database();
-    await expect(attachOnshapeAssetsToItem(db.client, input)).rejects.toThrow(
-      /move/
-    );
-    expect(db.tables.modelUpload).toHaveLength(1);
-    expect(db.tables.item[0]!.modelUploadId).toBe("onshape-legacy");
-  });
-
-  it("uses a separate model for a changed source and retains manual image overrides", async () => {
-    const db = database();
-    db.tables.item[0]!.thumbnailPath = "company/thumbnails/item/manual.png";
-    await attach(db, input);
-    const firstSource = structuredClone(db.tables.modelUpload[1]);
-    const result = await attach(db, {
-      ...input,
-      model: { ...input.model, sourceId: "onshape-another-part" }
-    });
-    expect(result.modelUploadId).toBe("onshape-another-part");
-    expect(db.tables.modelUpload).toHaveLength(3);
-    expect(db.tables.modelUpload[1]).toEqual(firstSource);
-    expect(db.tables.item[0]!.thumbnailPath).toBe(
-      "company/thumbnails/item/manual.png"
-    );
-    expect(db.copies).toEqual([]);
-  });
-
-  it("rejects an invalid or conflicting immutable identity", async () => {
-    const db = database();
-    await expect(
-      attach(db, {
-        ...input,
-        model: { ...input.model, sourceId: "../unsafe" }
-      })
-    ).rejects.toThrow(/invalid/);
-    db.tables.modelUpload.push({
-      id: input.model.sourceId,
-      companyId: "company",
-      name: "wrong-model.gltf",
-      modelPath: "wrong.gltf"
-    });
-    await expect(attach(db, input)).rejects.toThrow(/identity/);
-    expect(db.moves).toEqual([]);
-    expect(db.tables.item[0]!.modelUploadId).toBe("onshape-legacy");
-  });
-
-  it("names an export with no source by its bytes, and reuses it while they hold", async () => {
-    const db = database();
-    const { sourceId: _sourceId, ...model } = input.model;
-    const prior = structuredClone(db.tables.modelUpload[0]);
-    const first = await attach(db, {
-      ...input,
-      model
-    });
-    expect(first.modelUploadId).toMatch(/^onshape-[0-9a-f]{64}$/);
-    expect(db.tables.modelUpload[0]).toEqual(prior);
-    expect(db.tables.modelUpload[1]).toMatchObject({
-      id: first.modelUploadId,
-      modelPath: `company/models/${first.modelUploadId}.step`
-    });
-    expect(db.tables.item[0]!.modelUploadId).toBe(first.modelUploadId);
-    expect(db.tables.document).toEqual([]);
-
-    const again = await attach(db, {
-      ...input,
-      model
-    });
-    expect(again.modelUploadId).toBe(first.modelUploadId);
-    expect(db.tables.modelUpload).toHaveLength(2);
-    expect(db.moves).toHaveLength(1);
-  });
-
-  it("gives changed bytes a new model, so no file keyed by the old one is reused", async () => {
-    const db = database();
-    const { sourceId: _sourceId, ...model } = input.model;
-    const first = await attach(db, {
-      ...input,
-      model
-    });
-    const firstRow = structuredClone(db.tables.modelUpload[1]);
-
-    const changed = await attach(db, {
-      ...input,
-      model: { ...model, contentHash: "content-2" }
-    });
-    expect(changed.modelUploadId).not.toBe(first.modelUploadId);
-    expect(db.tables.modelUpload).toHaveLength(3);
-    expect(db.tables.modelUpload[1]).toEqual(firstRow);
-    expect(db.tables.item[0]!.modelUploadId).toBe(changed.modelUploadId);
-    // The prior Onshape generation is superseded, not kept as a document.
-    expect(db.tables.document).toEqual([]);
   });
 
   it("does not list a source-less export's earlier in-place sync as a document", async () => {

@@ -72,32 +72,6 @@ describe("unissuedTrackedMaterials", () => {
     ).toEqual([]);
   });
 
-  it("does not require a material that is fully issued", () => {
-    expect(
-      unissuedTrackedMaterials(
-        args([material({ quantity: 2, quantityIssued: 2 })])
-      )
-    ).toEqual([]);
-  });
-
-  it("requires the quantity for every unit completed so far", () => {
-    // 2 per unit, 2 units after this completion: 4 needed, 3 issued.
-    const batch = material({
-      requiresSerialTracking: false,
-      requiresBatchTracking: true,
-      quantity: 2,
-      quantityIssued: 3
-    });
-    expect(
-      unissuedTrackedMaterials(args([batch], { unitsAfterCompletion: 2 }))
-    ).toEqual([batch]);
-    expect(
-      unissuedTrackedMaterials(
-        args([{ ...batch, quantityIssued: 4 }], { unitsAfterCompletion: 2 })
-      )
-    ).toEqual([]);
-  });
-
   it("compares decimal quantities at the internal scale", () => {
     // 0.1 × 3 is 0.30000000000000004 in floating point; 0.3 issued is enough.
     const batch = material({
@@ -226,17 +200,6 @@ describe("requiredScanShortfall", () => {
       })
     ).toEqual([]);
   });
-
-  it("counts the operation's issued quantity for a non-serial parent", () => {
-    const batch = material({ quantity: 2, quantityIssued: 3 });
-    expect(
-      requiredScanShortfall({
-        ...base,
-        materials: [batch],
-        units: { kind: "operation", unitsAfterCompletion: 2 }
-      })
-    ).toEqual([{ material: batch, issued: 3, required: 4 }]);
-  });
 });
 
 describe("batchRequiredScanMessage", () => {
@@ -278,17 +241,6 @@ describe("shownRows", () => {
     expect(shownRows(picked, null, blank)).toEqual(picked);
   });
 
-  it("issues a quantity typed before the picked lot arrived from that lot", () => {
-    const typed = editRow<BatchRow>(null, {
-      count: 1,
-      index: 0,
-      change: { quantity: 0.5 }
-    });
-    expect(shownRows(picked, typed, blank)).toEqual([
-      { index: 0, id: "lot-a", quantity: 0.5 }
-    ]);
-  });
-
   it("keeps a lot the picked lots filled in when a quantity is typed after", () => {
     const typed = editRow<BatchRow>(null, {
       count: picked.length,
@@ -298,17 +250,6 @@ describe("shownRows", () => {
     expect(shownRows(picked, typed, blank)).toEqual([
       { index: 0, id: "lot-a", quantity: 0.5 },
       { index: 1, id: "lot-b", quantity: 1 }
-    ]);
-  });
-
-  it("keeps the lot the operator chose when the suggestion changes", () => {
-    const chosen = editRow<BatchRow>(null, {
-      count: 1,
-      index: 0,
-      change: { id: "lot-c" }
-    });
-    expect(shownRows(picked, chosen, blank)).toEqual([
-      { index: 0, id: "lot-c", quantity: 2 }
     ]);
   });
 

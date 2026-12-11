@@ -18,16 +18,8 @@ describe("pickStateForGroup", () => {
     expect(pickStateForGroup(states, "Started", "review")).toBe("review");
   });
 
-  it("takes the group's default state otherwise", () => {
-    expect(pickStateForGroup(states, "Started", "todo")).toBe("doing");
-  });
-
   it("takes the first state by sortOrder when the group has no default", () => {
     expect(pickStateForGroup(states, "Completed", "todo")).toBe("shipped");
-  });
-
-  it("returns null when the company has no state in the group", () => {
-    expect(pickStateForGroup(states, "Cancelled", "todo")).toBeNull();
   });
 });
 

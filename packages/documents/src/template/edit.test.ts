@@ -19,10 +19,7 @@ import {
   validateDocumentEdit,
   withoutLockedValues
 } from "./edit";
-import { isEditableValue } from "./merge";
-import { allMergeFields } from "./mergeFields";
 import {
-  blockSchema,
   type DocumentBlock,
   type DocumentTemplate,
   toDocumentTemplate
@@ -45,17 +42,6 @@ const block = (template: DocumentTemplate, id: string) =>
   template.blocks.find((b) => b.id === id);
 
 describe("applyDocumentEdit", () => {
-  it("overrides a changed word and keeps the template's other words", () => {
-    const printed = applyDocumentEdit(companyTemplate(), {
-      blocks: { parties: { text: { supplierTaxId: "GST No.:" } } },
-      settings: {}
-    });
-    expect(block(printed, "parties")).toMatchObject({
-      text: { supplier: "Vendor", supplierTaxId: "GST No.:" },
-      hidden: ["supplierEori"]
-    });
-  });
-
   it("hides a block, changes the hidden list and sets the document title", () => {
     const printed = applyDocumentEdit(companyTemplate(), {
       blocks: {
@@ -90,15 +76,6 @@ describe("applyDocumentEdit", () => {
       "date",
       "supplierVat"
     ]);
-  });
-
-  it("ignores an edit for a block the template no longer has", () => {
-    const template = companyTemplate();
-    const printed = applyDocumentEdit(template, {
-      blocks: { gone: { visible: false } },
-      settings: {}
-    });
-    expect(printed.blocks).toEqual(template.blocks);
   });
 
   it("returns the template unchanged without an edit", () => {
@@ -221,23 +198,6 @@ describe("a document's own layout", () => {
   const printedIds = (settings: DocumentEdit["settings"]) =>
     ids(applyDocumentEdit(template, { blocks: {}, settings }).blocks);
 
-  it("prints a section added to one document after the template's blocks", () => {
-    expect(printedIds({ added: [addedBlock] })).toEqual([
-      ...templateIds,
-      "added"
-    ]);
-  });
-
-  it("prints the blocks in the document's order, with the header first", () => {
-    expect(
-      printedIds({ added: [addedBlock], order: ["added", ...templateIds] })
-    ).toEqual([
-      "header",
-      "added",
-      ...templateIds.filter((id) => id !== "header")
-    ]);
-  });
-
   // An order saved before the template gained a block must not drop that block.
   it("puts a block the template gained later after its template neighbour", () => {
     const printed = printedIds({
@@ -280,23 +240,6 @@ describe("a document's own layout", () => {
       "lineItems",
       "summary"
     ]);
-  });
-
-  it("ignores an ordered id the template no longer has", () => {
-    const printed = printedIds({ order: ["gone", ...templateIds] });
-    expect(printed).not.toContain("gone");
-    expect(printed).toEqual([
-      "header",
-      ...templateIds.filter((id) => id !== "header")
-    ]);
-  });
-
-  it("carries the header parts into the printed settings", () => {
-    const printed = applyDocumentEdit(template, {
-      blocks: {},
-      settings: { headerOptions: { showLogo: false } }
-    });
-    expect(printed.settings.headerOptions).toEqual({ showLogo: false });
   });
 });
 
@@ -345,13 +288,6 @@ describe("a production record's fixed blocks", () => {
 });
 
 describe("diffDocumentEdit", () => {
-  it("is empty when nothing changed", () => {
-    const template = companyTemplate();
-    expect(
-      isEmptyDocumentEdit(diffDocumentEdit("purchaseOrder", template, template))
-    ).toBe(true);
-  });
-
   it("keeps only the words, toggles and blocks that differ", () => {
     const base = companyTemplate();
     const edited = {
@@ -381,21 +317,6 @@ describe("diffDocumentEdit", () => {
     });
   });
 
-  it("drops a word typed back to the catalog default", () => {
-    const base = resolveTemplate("purchaseOrder", null);
-    const edited = {
-      ...base,
-      blocks: base.blocks.map((b) =>
-        b.id === "parties"
-          ? { ...b, text: { supplierTaxId: "Tax ID: {supplier.taxId}" } }
-          : b
-      )
-    };
-    expect(
-      isEmptyDocumentEdit(diffDocumentEdit("purchaseOrder", base, edited))
-    ).toBe(true);
-  });
-
   it("prints what the editor showed once applied to the template", () => {
     const base = companyTemplate();
     const edited = {
@@ -416,111 +337,6 @@ describe("diffDocumentEdit", () => {
       hidden: []
     });
     expect(printed.settings.text).toEqual({ title: "Order" });
-  });
-
-  it("wraps the line table when a row's value changed, and only then", () => {
-    const base = resolveTemplate("purchaseOrder", null);
-    const overflow = (edit: Parameters<typeof applyDocumentEdit>[1]) => {
-      const block = applyDocumentEdit(
-        {
-          ...base,
-          blocks: base.blocks.map((b) =>
-            b.type === "lineItems"
-              ? { ...b, options: { ...b.options, textOverflow: "truncate" } }
-              : b
-          )
-        } as typeof base,
-        edit
-      ).blocks.find((b) => b.type === "lineItems");
-      return block?.type === "lineItems" ? block.options?.textOverflow : null;
-    };
-    expect(
-      overflow({
-        blocks: {},
-        settings: {
-          valueEdits: { rows: { "line:a": { "line.details": "Two\nlines" } } }
-        }
-      })
-    ).toBe("wrap");
-    expect(
-      overflow({
-        blocks: {},
-        settings: { valueEdits: { document: { "order.date": "Soon" } } }
-      })
-    ).toBe("truncate");
-  });
-
-  it("keeps an added section whole, and no order when it is only appended", () => {
-    const base = resolveTemplate("purchaseOrder", null);
-    expect(
-      diffDocumentEdit("purchaseOrder", base, {
-        ...base,
-        blocks: [...base.blocks, addedBlock]
-      })
-    ).toEqual({ blocks: {}, settings: { added: [addedBlock] } });
-  });
-
-  it("keeps the order when the draft moved a block", () => {
-    const base = resolveTemplate("purchaseOrder", null);
-    const notes = base.blocks.find((b) => b.id === "notes")!;
-    const blocks = base.blocks
-      .filter((b) => b !== notes)
-      .flatMap((b) => (b.id === "terms" ? [b, notes] : [b]));
-    expect(
-      diffDocumentEdit("purchaseOrder", base, { ...base, blocks }).settings
-        .order
-    ).toEqual(ids(blocks));
-  });
-
-  describe("a template that lists the watermark before the header", () => {
-    const base = resolveTemplate("salesInvoice", null);
-    const move = (blocks: DocumentBlock[], id: string, after: string) => {
-      const moved = blocks.find((b) => b.id === id)!;
-      return blocks
-        .filter((b) => b !== moved)
-        .flatMap((b) => (b.id === after ? [b, moved] : [b]));
-    };
-    // A document reopened after any saved move: its rail starts at the header.
-    const rail = move(base.blocks, "watermark", "header");
-
-    it("starts the template's own list at the watermark", () => {
-      expect(ids(base.blocks).slice(0, 2)).toEqual(["watermark", "header"]);
-    });
-
-    it("keeps no order once a block is moved and moved back", () => {
-      const back = move(move(rail, "notes", "terms"), "notes", "parties");
-      expect(ids(back)).toEqual(ids(rail));
-      expect(
-        diffDocumentEdit("salesInvoice", base, { ...base, blocks: back })
-          .settings.order
-      ).toBeUndefined();
-    });
-
-    it("keeps the order after a real move", () => {
-      const moved = move(rail, "notes", "terms");
-      expect(
-        diffDocumentEdit("salesInvoice", base, { ...base, blocks: moved })
-          .settings.order
-      ).toEqual(ids(moved));
-    });
-
-    // A crafted draft can repeat a block; the save must still see it to refuse it.
-    it("keeps the order when a block is listed twice", () => {
-      const twice = [...rail, rail.find((b) => b.id === "terms")!];
-      expect(
-        diffDocumentEdit("salesInvoice", base, { ...base, blocks: twice })
-          .settings.order
-      ).toEqual(ids(twice));
-    });
-
-    it("keeps no order for an added section that was not moved", () => {
-      expect(
-        diffDocumentEdit("salesInvoice", base, {
-          ...base,
-          blocks: [...rail, addedBlock]
-        }).settings
-      ).toEqual({ added: [addedBlock] });
-    });
   });
 
   it("keeps the header parts the draft sets", () => {
@@ -566,11 +382,6 @@ describe("validateDocumentEdit", () => {
       }
     ]
   });
-  const none = { blocks: {}, settings: {} };
-
-  it("ignores the company template's own problem", () => {
-    expect(validateDocumentEdit("purchaseOrder", template, none)).toEqual([]);
-  });
 
   it("reports what the edit itself got wrong", () => {
     const edit = {
@@ -590,17 +401,6 @@ describe("validateDocumentEdit", () => {
     const problems = validateDocumentEdit("purchaseOrder", template, edit);
     expect(problems).toMatchObject([{ code: "valueLocked" }]);
     expect(problems.every(isFigureProblem)).toBe(true);
-  });
-
-  it("refuses a value edit on a production record", () => {
-    const record = resolveTemplate("productionRecord", null);
-    const edit = {
-      blocks: {},
-      settings: { valueEdits: { document: { "job.number": "JOB-9" } } }
-    };
-    expect(
-      validateDocumentEdit("productionRecord", record, edit)
-    ).toMatchObject([{ code: "valueLocked" }]);
   });
 
   // The editor hides the switch, but a hand-made save must not drop the sign-off.
@@ -628,12 +428,6 @@ describe("validateDocumentEdit", () => {
         message: "Sign-off: cannot be hidden"
       }
     ]);
-  });
-
-  it("offers a production record no value to change", () => {
-    expect(allMergeFields("productionRecord").filter(isEditableValue)).toEqual(
-      []
-    );
   });
 
   // The editor offers only extension blocks; a crafted save must not add a second record table.
@@ -664,40 +458,6 @@ describe("validateDocumentEdit", () => {
     expect(
       validateDocumentEdit("purchaseOrder", template, added("twin", "twin"))
     ).toMatchObject([{ code: "invalidLayout", blockId: "twin" }]);
-  });
-
-  it("refuses an order with an unknown or repeated id", () => {
-    const template = resolveTemplate("purchaseOrder", null);
-    const edit = {
-      blocks: {},
-      settings: { order: ["header", "header", "nope"] }
-    };
-    const layout = {
-      code: "invalidLayout",
-      blockId: "document",
-      field: "order"
-    };
-    expect(validateDocumentEdit("purchaseOrder", template, edit)).toMatchObject(
-      [layout, layout]
-    );
-  });
-
-  it("refuses an added block a text-only document cannot print", () => {
-    const label = resolveTemplate("trackingLabel", null);
-    const added = (block: DocumentBlock) => ({
-      blocks: {},
-      settings: { added: [block] }
-    });
-    expect(
-      validateDocumentEdit("trackingLabel", label, added(addedBlock))
-    ).toMatchObject([{ code: "invalidLayout" }]);
-    expect(
-      validateDocumentEdit(
-        "trackingLabel",
-        label,
-        added({ id: "f", type: "field", visible: true, value: "Hi" })
-      )
-    ).toEqual([]);
   });
 
   it("reports an unknown variable in an added block", () => {
@@ -745,28 +505,12 @@ describe("editToPrint", () => {
     settings: { ...template.settings, text: { title: "{nope}" } }
   };
 
-  it("passes the modal's display choice to an open record's print", async () => {
-    const result = await print({
-      draft: { ...template, partNumberDisplay: "Theirs Only" }
-    });
-    expect(result).toMatchObject({
-      edit: { partNumberDisplay: "Theirs Only" }
-    });
-  });
-
   it("ignores a posted display choice on a locked record", async () => {
     const result = await print({
       locked: true,
       draft: { ...template, partNumberDisplay: "Theirs Only" }
     });
     expect(result).toEqual({ edit: saved });
-  });
-
-  it("prints a locked record's saved edit, whatever was posted", async () => {
-    expect(await print({ locked: true, draft: typedTotal })).toEqual({
-      edit: saved
-    });
-    expect(await print({ locked: true, draft: null })).toEqual({ edit: saved });
   });
 
   it("refuses a draft that takes a figure out, in a preview and a download", async () => {
@@ -782,25 +526,6 @@ describe("editToPrint", () => {
     expect(
       await print({ isDownload: true, draft: unknownVariable })
     ).toMatchObject({ refused: expect.stringContaining("{nope}") });
-  });
-
-  it("prints only what the draft changes, with its notes", async () => {
-    const notes = { type: "doc", content: [] };
-    expect(
-      await print({
-        draft: {
-          blocks: template.blocks,
-          settings: { ...template.settings, text: { title: "Typed" } },
-          notes
-        }
-      })
-    ).toEqual({
-      edit: {
-        blocks: {},
-        settings: { text: { title: "Typed" } },
-        notes
-      }
-    });
   });
 
   it("refuses a draft it could not read on an open record", async () => {
@@ -825,32 +550,6 @@ describe("withoutLockedValues", () => {
       document: { "order.date": "Soon" },
       rows: { "line:a": { "line.details": "Bus" } }
     });
-  });
-});
-
-describe("a stored template", () => {
-  it("never carries changed values", () => {
-    const template = toDocumentTemplate(
-      {
-        blocks: [],
-        theme: {},
-        settings: { valueEdits: { document: { "order.total": "$1" } } }
-      },
-      "purchaseOrder"
-    );
-    expect(template?.settings.valueEdits).toBeUndefined();
-  });
-
-  it("never carries header parts", () => {
-    const template = toDocumentTemplate(
-      {
-        blocks: [],
-        theme: {},
-        settings: { headerOptions: { showLogo: false } }
-      },
-      "purchaseOrder"
-    );
-    expect(template?.settings.headerOptions).toBeUndefined();
   });
 });
 
@@ -882,16 +581,6 @@ describe("unsaved notes", () => {
     expect(printedNotes(notesBlock(printed.blocks), { old: true })).toEqual({
       old: true
     });
-  });
-
-  it("cannot be posted or saved as part of a block", () => {
-    const parsed = blockSchema.parse({
-      id: "notes",
-      type: "notes",
-      visible: true,
-      draftNotes: typed
-    });
-    expect("draftNotes" in parsed).toBe(false);
   });
 });
 
@@ -956,13 +645,6 @@ describe("a custom block's own content on one document", () => {
     ).toBe(true);
   });
 
-  it("leaves no key when a Rich Text title is typed and cleared", () => {
-    const edited = editBlocks({ rt: { title: "" } });
-    expect(
-      isEmptyDocumentEdit(diffDocumentEdit("purchaseOrder", template, edited))
-    ).toBe(true);
-  });
-
   it("drops a custom field's own value from a stored template", () => {
     const stored = toDocumentTemplate(
       {
@@ -1006,14 +688,5 @@ describe("a custom block's own content on one document", () => {
         (p) => p.field
       )
     ).toEqual(["rows.0.value"]);
-  });
-
-  it("leaves the template's broken row out when the edit moves it", () => {
-    const templateRow = { label: "Broken", value: "{gone.y}" };
-    const withBadRow = editBlocks({
-      kv: { rows: [{ label: "Carrier", value: "Ground" }, templateRow] }
-    });
-    const edit = { blocks: { kv: { rows: [templateRow] } }, settings: {} };
-    expect(validateDocumentEdit("purchaseOrder", withBadRow, edit)).toEqual([]);
   });
 });

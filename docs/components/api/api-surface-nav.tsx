@@ -86,7 +86,7 @@ function OperationLabel({ text }: { text: string }) {
  *  module. Finding one goes through the global palette (the button above opens it
  *  on the API surface); this tree is for browsing. Operation slugs are the oRPC
  *  operation ids, so each row links to `/api/operations/<slug>` — the same surface MCP
- *  `call_tool` and HTTP reach. */
+ *  the MCP call tools and HTTP reach. */
 export function ApiSurfaceNav({ operations }: { operations: ToolNavModule[] }) {
   const pathname = usePathname();
   const parts = pathname.split("/");

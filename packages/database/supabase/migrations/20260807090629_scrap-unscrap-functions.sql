@@ -4,7 +4,7 @@
 -- (20260119120000); operationQuantity carries the planned-scrap allowance.
 -- The old predicate (complete + reworked + scrapped >= target) let scrapped
 -- units consume good-target capacity, auto-Done-ing operations short — even
--- within planned scrap. Spec: .ai/specs/2026-08-06-scrap-unscrap-flow.md
+-- within planned scrap. Spec: .ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md
 -- (Brad, 2026-08-07).
 --
 -- Forked verbatim from the newest definition

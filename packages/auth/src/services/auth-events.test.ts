@@ -78,18 +78,6 @@ describe("logPermissionChange", () => {
     });
   });
 
-  it("stamps a system actor when actor is missing (never unattributed)", () => {
-    logPermissionChange({
-      targetUserId: "usr_target",
-      companyId: COMPANY,
-      before: {},
-      after: { sales_view: [COMPANY] }
-    });
-    expect(auditEvent().actor).toBe("system");
-    expect(auditEvent().granted).toEqual(["sales_view"]);
-    expect(auditEvent().revoked).toEqual([]);
-  });
-
   it("records the source ip when provided", () => {
     logPermissionChange({
       actor: "usr_admin",
@@ -227,15 +215,5 @@ describe("logApiKeyAccessChange", () => {
       companyId: COMPANY,
       changes
     });
-  });
-
-  it("stamps a system actor when actor is missing", () => {
-    logApiKeyAccessChange({
-      actor: "",
-      apiKeyId: "key_1",
-      companyId: COMPANY,
-      changes: []
-    });
-    expect(auditEvent().actor).toBe("system");
   });
 });

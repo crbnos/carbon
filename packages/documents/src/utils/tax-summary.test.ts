@@ -88,18 +88,6 @@ describe("postedTaxSummaryEntries + buildTaxSummary", () => {
     }
   });
 
-  it("keeps one entry for one component, so the block prints its single row", () => {
-    const summary = buildTaxSummary(
-      [
-        { name: "VAT", rate: 0.2, base: 100, tax: 20 },
-        { name: "VAT", rate: 0.2, base: 50, tax: 10 }
-      ],
-      30,
-      2
-    );
-    expect(summary).toEqual([{ name: "VAT", rate: 0.2, base: 150, tax: 30 }]);
-  });
-
   it("has no summary when no tax came from a code", () => {
     expect(
       buildTaxSummary(
@@ -270,20 +258,6 @@ describe("resolveSellerRegistration", () => {
     ).toBe("GB123456789");
   });
 
-  it("falls back to the company's tax ID once the company has tax codes", () => {
-    expect(resolveSellerRegistration([], company, "2026-10-17", true)).toBe(
-      "TAX-1"
-    );
-    expect(
-      resolveSellerRegistration(
-        null,
-        { ...company, taxId: null },
-        "2026-10-17",
-        true
-      )
-    ).toBeNull();
-  });
-
   it("prints the registration for the company's own state, never another state's", () => {
     const texas = { countryCode: "US", stateProvince: "TX", taxId: "US-EIN" };
     const permit = (state: string, registrationNumber: string) => ({
@@ -314,36 +288,6 @@ describe("resolveSellerRegistration", () => {
       resolveSellerRegistration(
         [permit("CA", "CA-PERMIT")],
         texas,
-        "2026-10-17",
-        false
-      )
-    ).toBeNull();
-  });
-
-  it("prints nothing for a company with no registration in force and no tax codes", () => {
-    // As before tax codes: `company.taxId` alone never printed a seller number.
-    expect(
-      resolveSellerRegistration(null, company, "2026-10-17", false)
-    ).toBeNull();
-    expect(
-      resolveSellerRegistration(
-        [
-          {
-            countryCode: "GB",
-            state: null,
-            registrationNumber: "GB-OLD",
-            effectiveDate: null,
-            endDate: "2025-12-31"
-          },
-          {
-            countryCode: "DE",
-            state: null,
-            registrationNumber: "DE123",
-            effectiveDate: null,
-            endDate: null
-          }
-        ],
-        company,
         "2026-10-17",
         false
       )

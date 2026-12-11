@@ -56,17 +56,20 @@ const childRowInput = z.object({
 // --- Customer assets -------------------------------------------------------------
 
 /**
- * Get customer assets
+ * List the units at customers, with warranty dates and open service job counts.
  *
  * @remarks
- * The units at customers: one row per shipped or registered serial
- * (`assetType` Sale) and one per unit out on rent on a rental agreement
- * (Rental). A rented unit has no warranty and no service jobs; once
- * returned it leaves the list. The warranty
- * status is read on the company's today.
+ * One row per shipped or registered serial (`assetType` Sale) and one per
+ * unit out on rent on a rental agreement (Rental). A rented unit has no
+ * warranty and no service jobs; once returned it leaves the list. Each row
+ * carries its count of open service jobs. The warranty status is read on the
+ * company's today. Newest first.
  *
  * @param search - Part of the serial number.
+ * @param customerId - Only the units of this customer.
+ * @param itemId - Only units of this item.
  * @param assetType - Sale or Rental; left out, both.
+ * @param warrantyStatus - In warranty: the labor warranty has not ended. Labor ended: the labor warranty ended but the parts warranty runs. Expired: both ended. Any of the three returns Sale units only.
  *
  * @mcp read
  */
@@ -107,7 +110,13 @@ export const getCustomerAssets = defineServiceFn({
 });
 
 /**
- * Get customer asset
+ * Get one customer asset with its serial, item, customer, site and shipment.
+ *
+ * @remarks
+ * A sold or registered unit at a customer, with its warranty end dates and
+ * open service jobs.
+ *
+ * @param id - The customer asset's id.
  *
  * @mcp read
  */
@@ -162,11 +171,11 @@ export const registerCustomerAsset = defineServiceFn({
 });
 
 /**
- * Save the fields a service manager edits on a customer asset.
+ * Change the site, warranty end dates and notes of a customer asset.
  *
  * @remarks
- * The site, the two warranty end dates and the notes. A field left out keeps
- * its value; null clears the site or a date.
+ * The site, the two warranty end dates and the notes of the asset with `id`.
+ * A field left out keeps its value; null clears the site or a date.
  *
  * @mcp
  */
@@ -215,7 +224,12 @@ export const updateCustomerAssetNotes = defineServiceFn({
 // --- Service jobs: reads -----------------------------------------------------
 
 /**
- * Get service jobs
+ * List the company's service jobs with customer, asset, item and assignee.
+ *
+ * @remarks
+ * Newest first.
+ *
+ * @param search - Part of the job number.
  *
  * @mcp read
  */
@@ -246,7 +260,9 @@ export const getServiceJobs = defineServiceFn({
 });
 
 /**
- * Get service job
+ * Get one service job with its customer, asset and warranty, item, assignee and source RMA line.
+ *
+ * @param jobId - The service job's id, not its number.
  *
  * @mcp read
  */
@@ -262,7 +278,12 @@ export const getServiceJob = defineServiceFn({
 });
 
 /**
- * Get service job time entries
+ * List the time entries logged on a service job, newest day first.
+ *
+ * @remarks
+ * Each entry carries the employee who worked it.
+ *
+ * @param jobId - The service job's id, not its number.
  *
  * @mcp read
  */
@@ -278,7 +299,13 @@ export const getServiceJobTime = defineServiceFn({
 });
 
 /**
- * Get service job parts and charges
+ * List the parts and charges on a service job, in the order they were added.
+ *
+ * @remarks
+ * A charge paid by a reimbursement or supplier invoice line carries that
+ * document's number.
+ *
+ * @param jobId - The service job's id, not its number.
  *
  * @mcp read
  */
@@ -294,7 +321,9 @@ export const getServiceJobItems = defineServiceFn({
 });
 
 /**
- * Get service job estimate lines
+ * List the lines of a service job's estimate, in sort order.
+ *
+ * @param jobId - The service job's id, not its number.
  *
  * @mcp read
  */
@@ -365,7 +394,12 @@ export const getServiceBacklog = defineServiceFn({
 });
 
 /**
- * Get the service jobs of a customer asset
+ * List the service jobs of one customer asset, newest first.
+ *
+ * @remarks
+ * Returns each job's number, status, coverage, work site, problem and dates.
+ *
+ * @param customerAssetId - The customer asset's id.
  *
  * @mcp read
  */

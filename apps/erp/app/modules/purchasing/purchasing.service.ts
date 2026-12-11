@@ -3312,92 +3312,152 @@ export async function reopenPurchaseOrderAsRevision(
   return Number(result.numUpdatedRows ?? 0);
 }
 
-export async function updateSupplierContact(
+/** A contact's person fields: left out keeps the stored value, null clears it. */
+type ContactPerson = {
+  firstName?: string;
+  lastName?: string;
+  title?: string;
+  email?: string | null;
+  mobilePhone?: string;
+  homePhone?: string;
+  workPhone?: string;
+  notes?: string;
+};
+
+/**
+ * Why a supplier contact's details cannot be saved, or null when they can: it
+ * would have neither a name nor an email, or no email while the company
+ * requires one. Read-only; `updateSupplierContact` writes.
+ */
+export async function supplierContactRefusal(
   client: SupabaseClient<Database>,
   supplierContact: {
     contactId: string;
     companyId: string;
-    contact: z.infer<typeof supplierContactValidator>;
+    contact: ContactPerson;
+  }
+) {
+  if (supplierContact.contact.email?.trim()) return null;
+  const [owner, settings] = await Promise.all([
+    client
+      .from("supplierContact")
+      .select("contact(firstName, lastName, email)")
+      .eq("contactId", supplierContact.contactId)
+      .eq("companyId", supplierContact.companyId)
+      .maybeSingle(),
+    client
+      .from("companySettings")
+      .select("requireSupplierContactEmail")
+      .eq("id", supplierContact.companyId)
+      .maybeSingle()
+  ]);
+  if (owner.error) return owner.error;
+  if (settings.error) return settings.error;
+  // A field left out of the update keeps the stored value; a blank one
+  // clears it.
+  const stored = owner.data?.contact;
+  const { contact } = supplierContact;
+  const merged = {
+    firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
+    lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
+    email: "email" in contact ? contact.email : stored?.email
+  };
+  if (
+    !hasContactNameOrEmail({
+      firstName: merged.firstName ?? undefined,
+      lastName: merged.lastName ?? undefined,
+      email: merged.email ?? undefined
+    })
+  ) {
+    return ruleError(contactNameOrEmailMessage.message);
+  }
+  if (settings.data?.requireSupplierContactEmail && !merged.email?.trim()) {
+    return ruleError(SUPPLIER_CONTACT_EMAIL_REQUIRED);
+  }
+  return null;
+}
+
+/**
+ * Saves a supplier contact: its link's location and custom fields, then the
+ * person. Only a contact linked to a supplier of `companyId` is written; any
+ * other contact id returns null and writes nothing. Run it in a transaction:
+ * the writes go together.
+ */
+export async function updateSupplierContact(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  supplierContact: {
+    contactId: string;
+    contact: ContactPerson;
     supplierLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
-  if (!supplierContact.contact.email?.trim()) {
-    const [owner, settings] = await Promise.all([
-      client
-        .from("supplierContact")
-        .select("contact(firstName, lastName, email)")
-        .eq("contactId", supplierContact.contactId)
-        .eq("companyId", supplierContact.companyId)
-        .maybeSingle(),
-      client
-        .from("companySettings")
-        .select("requireSupplierContactEmail")
-        .eq("id", supplierContact.companyId)
-        .maybeSingle()
-    ]);
-    if (owner.error) return { data: null, error: owner.error };
-    if (settings.error) return { data: null, error: settings.error };
-    // A field left out of the update keeps the stored value; a blank one
-    // clears it.
-    const stored = owner.data?.contact;
-    const { contact } = supplierContact;
-    const merged = {
-      firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
-      lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-      email: "email" in contact ? contact.email : stored?.email
-    };
-    const email = merged.email;
-    if (
-      !hasContactNameOrEmail({
-        firstName: merged.firstName ?? undefined,
-        lastName: merged.lastName ?? undefined,
-        email: email ?? undefined
-      })
-    ) {
-      return {
-        data: null,
-        error: ruleError(contactNameOrEmailMessage.message)
-      };
-    }
-    if (settings.data?.requireSupplierContactEmail && !email?.trim()) {
-      return {
-        data: null,
-        error: ruleError(SUPPLIER_CONTACT_EMAIL_REQUIRED)
-      };
-    }
-  }
+  const { contactId, supplierLocationId, customFields } = supplierContact;
+  // Left out, the location and custom fields keep their values.
+  const linkFields = {
+    ...(customFields ? { customFields } : {}),
+    ...(supplierLocationId !== undefined ? { supplierLocationId } : {})
+  };
+  const link =
+    Object.keys(linkFields).length > 0
+      ? await db
+          .updateTable("supplierContact")
+          .set(linkFields)
+          .where("contactId", "=", contactId)
+          .where("companyId", "=", companyId)
+          .returning("id")
+          .executeTakeFirst()
+      : await db
+          .selectFrom("supplierContact")
+          .select("id")
+          .where("contactId", "=", contactId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+  if (!link) return null;
 
-  if (supplierContact.customFields) {
-    const customFieldUpdate = await client
-      .from("supplierContact")
-      .update({
-        customFields: supplierContact.customFields,
-        supplierLocationId: supplierContact.supplierLocationId
-      })
-      .eq("contactId", supplierContact.contactId);
-
-    if (customFieldUpdate.error) {
-      return customFieldUpdate;
-    }
-  }
-  // The contact id is the row key and the location is set on supplierContact
-  // above; neither is a contact column.
+  // Only the person's own columns: a field left out (undefined) keeps its
+  // value, a null clears it.
   const {
-    contactId: _contactId,
-    supplierLocationId: _supplierLocationId,
-    ...contact
+    firstName,
+    lastName,
+    title,
+    email,
+    mobilePhone,
+    homePhone,
+    workPhone,
+    notes
   } = supplierContact.contact;
-  return client
-    .from("contact")
-    .update(sanitize(contact))
-    .eq("id", supplierContact.contactId)
-    .select("id")
-    .single();
+  const person = {
+    firstName,
+    lastName,
+    title,
+    email,
+    mobilePhone,
+    homePhone,
+    workPhone,
+    notes
+  };
+  if (Object.values(person).some((value) => value !== undefined)) {
+    await db
+      .updateTable("contact")
+      .set(person)
+      .where("id", "=", contactId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return { id: contactId };
 }
 
+/**
+ * Saves a supplier location's name and custom fields, then its address. Only
+ * the address of a supplier location of `companyId` is written; any other
+ * address id returns null and writes nothing. Run it in a transaction: the
+ * writes go together.
+ */
 export async function updateSupplierLocation(
-  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
   supplierLocation: {
     addressId: string;
     name: string;
@@ -3412,25 +3472,23 @@ export async function updateSupplierLocation(
     customFields?: NonNullable<Json>;
   }
 ) {
-  if (supplierLocation.customFields) {
-    const customFieldUpdate = await client
-      .from("supplierLocation")
-      .update({
-        name: supplierLocation.name,
-        customFields: supplierLocation.customFields
-      })
-      .eq("addressId", supplierLocation.addressId);
+  const { addressId, name, address, customFields } = supplierLocation;
+  const location = await db
+    .updateTable("supplierLocation")
+    .set({ name, ...(customFields ? { customFields } : {}) })
+    .where("addressId", "=", addressId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .executeTakeFirst();
+  if (!location) return null;
 
-    if (customFieldUpdate.error) {
-      return customFieldUpdate;
-    }
-  }
-  return client
-    .from("address")
-    .update(sanitize(supplierLocation.address))
-    .eq("id", supplierLocation.addressId)
-    .select("id")
-    .single();
+  await db
+    .updateTable("address")
+    .set(sanitize(address))
+    .where("id", "=", addressId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return { id: addressId };
 }
 
 export async function updateSupplierPayment(
@@ -7846,7 +7904,7 @@ export async function createSupplierInteractionLineDocumentUploadUrl(
 }
 
 // ----------------------------------------------------------------------
-// Leases (lessee, ASC 842; spec `.ai/specs/2026-10-11-lessee-leases.md`).
+// Leases (lessee, ASC 842; spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
 // Lifecycle changes — activate, modify, terminate, purchase, cancel — go
 // through the `post-lease` server function; invoices are drafted by
 // `create-lease-invoices`. These are the plain reads and the Draft writes.
@@ -13714,7 +13772,7 @@ export async function purchase(
 }
 /**
  * Payload contract and pure blockers for `post-lease` (a lessee lease, spec
- * `.ai/specs/2026-10-11-lessee-leases.md`). No I/O, so the server function's
+ * `.ai/specs/implemented/2026-10-11-lessee-leases.md`). No I/O, so the server function's
  * decisions can be pinned without a database.
  */
 
@@ -13834,7 +13892,7 @@ export function activateBlocker(args: {
   }
   return null;
 }
-// The lifecycle of a lessee lease (spec `.ai/specs/2026-10-11-lessee-leases.md`).
+// The lifecycle of a lessee lease (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
 // A lease holds one or more assets (`leaseLine`); each asset is a separate
 // lease component (ASC 842-10-15-28) with its own classification,
 // measurement, payment rows and schedule. Each action is ONE transaction that

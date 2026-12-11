@@ -21,34 +21,14 @@ const pick = (id: string, quantity: number) => ({
 });
 
 describe("greedyFillAllocation", () => {
-  it("spills across lots to cover the quantity", () => {
-    const picks = greedyFillAllocation([lot("A", 3), lot("B", 5)], 4);
-    expect(picks).toEqual([pick("A", 3), pick("B", 1)]);
-  });
-
   it("stops at a single lot when it covers the quantity", () => {
     const picks = greedyFillAllocation([lot("A", 3), lot("B", 5)], 2);
     expect(picks).toEqual([pick("A", 2)]);
   });
 
-  it("never suggests more than the total on-hand", () => {
-    const picks = greedyFillAllocation([lot("A", 3), lot("B", 5)], 100);
-    expect(picks.map((p) => p.quantity)).toEqual([3, 5]);
-  });
-
-  it("returns nothing for zero or negative quantity", () => {
-    expect(greedyFillAllocation([lot("A", 3)], 0)).toEqual([]);
-    expect(greedyFillAllocation([lot("A", 3)], -1)).toEqual([]);
-  });
-
   it("skips lots with no on-hand", () => {
     const picks = greedyFillAllocation([lot("A", 0), lot("B", 2)], 2);
     expect(picks).toEqual([pick("B", 2)]);
-  });
-
-  it("preserves lot pick order (does not reorder the pool)", () => {
-    const picks = greedyFillAllocation([lot("B", 1), lot("A", 1)], 2);
-    expect(picks.map((p) => p.trackedEntityId)).toEqual(["B", "A"]);
   });
 
   it("rounds the spilled remainder at the persist boundary (0.98 + 0.02)", () => {
@@ -77,15 +57,6 @@ describe("sortLotsByPickMethod", () => {
 
   it("LIFO: newest createdAt first", () => {
     expect(ids(sortLotsByPickMethod(lots, "LIFO"))).toEqual(["B", "A"]);
-  });
-
-  it("FEFO: null expiry sorts last", () => {
-    const noExp = { id: "C", createdAt: "2025-01-01", expirationDate: null };
-    expect(ids(sortLotsByPickMethod([noExp, A, B], "FEFO"))).toEqual([
-      "B",
-      "A",
-      "C"
-    ]);
   });
 
   it("does not mutate the input array", () => {

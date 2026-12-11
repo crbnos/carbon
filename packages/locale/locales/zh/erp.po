@@ -2154,6 +2154,18 @@ msgstr "手动预留为此项目预留计划组的订单。MRP 在每次运行�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "原材料是用于制造零件的物质物品，可跨多个工单使用。"
 
+msgid "A material request is created"
+msgstr "物料申请已创建"
+
+msgid "A material request is deleted"
+msgstr "物料申请已删除"
+
+msgid "A material request's location changes"
+msgstr "物料申请的地点变更"
+
+msgid "A material request's status changes"
+msgstr "物料申请的状态变更"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "一个测量仪器（游标卡尺、千分尺、塞规、CMM）作为记录进行追踪，并按照周期性校准计划进行维护。"
 
@@ -6776,6 +6788,9 @@ msgstr "无法禁用唯一的启用休息时间。请添加另一个休息时间
 msgid "Can't download this file"
 msgstr "无法下载此文件"
 
+msgid "Can't post on this date"
+msgstr "无法在此日期过账"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "无法上传名为 {0} 的文件"
@@ -11174,6 +11189,9 @@ msgstr "已交付"
 msgid "Delivered on"
 msgstr "交付于"
 
+msgid "Delivered quantity"
+msgstr "已交付数量"
+
 msgid "Deliveries"
 msgstr "交付"
 
@@ -11234,6 +11252,9 @@ msgstr "需求预测 = 来自未结销售订单、启用工单和生产预测的
 
 msgid "Demand Forecasts"
 msgstr "需求预测"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "需求预测会移动到与其七天中有六天重叠的新周。"
 
 msgid "Demand projection"
 msgstr "需求预测"
@@ -11588,6 +11609,9 @@ msgstr "已取消 {changed} 个计划操作"
 
 msgid "Dismissed 1 planning action"
 msgstr "已驳回1个计划操作"
+
+msgid "Dismissed reason"
+msgstr "驳回原因"
 
 msgid "Dispatch"
 msgstr "维护工单"
@@ -17160,6 +17184,9 @@ msgstr "工单已锁定"
 msgid "Job make method"
 msgstr "工单制造方法"
 
+msgid "Job material"
+msgstr "工单物料"
+
 msgid "Job material issues"
 msgstr "工单物料领料"
 
@@ -18962,6 +18989,9 @@ msgstr "物料采购"
 
 msgid "Material Quantity"
 msgstr "原材料数量"
+
+msgid "Material request"
+msgstr "物料申请"
 
 msgid "Material return timing updated"
 msgstr "原材料退货时间已更新"
@@ -23212,6 +23242,9 @@ msgstr "父级物料。（如果您点击下面的一个父级零件，您将看
 msgid "Parent Storage Unit"
 msgstr "父存储单元"
 
+msgid "Parent tracked entity"
+msgstr "父追踪实体"
+
 msgid "Pareto by Type"
 msgstr "按类型的帕累托"
 
@@ -24075,6 +24108,15 @@ msgstr "计划时界（天）"
 
 msgid "Planning time fence days"
 msgstr "计划时界（天）"
+
+msgid "Planning Week"
+msgstr "计划周"
+
+msgid "Planning week start updated"
+msgstr "计划周起始日已更新"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "计划周起始日已更新，但 MRP 未运行。请在计划页面上点击“重新计算”。"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "计划对建议补货数量的下限；不同于供应商的最小订购量 (MOQ)，该值位于供应商-物料记录上。"
@@ -27094,6 +27136,12 @@ msgstr "在完成NCR之前解决这些问题：每一行必须有一个非待处
 
 msgid "Resolved"
 msgstr "已解决"
+
+msgid "Resolved at"
+msgstr "解决时间"
+
+msgid "Resolved by"
+msgstr "解决人"
 
 msgid "Resolved Price"
 msgstr "已解决价格"
@@ -32352,6 +32400,9 @@ msgstr "此操作必须完成的日期以保持工作按计划进行。固定它
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "您从客户收到此询价单的日期。默认为今天。"
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "MRP、物料规划、生产计划、需求预测和计划采购订单的周从这一天开始。星期一加日历周即为 ISO 8601 周。"
+
 msgid "The deadline to send your quote to the customer."
 msgstr "向客户发送报价的截止日期。"
 
@@ -33937,9 +33988,6 @@ msgstr "此PIN将不再显示。"
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "此PIN将不再显示。如果丢失，可从操作员列表中重置。"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "此PIN将不再显示。您需要它来在MES终端上退出控制台模式。"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "由于某段文字改变了数值，此预览已暂停。"
@@ -36459,6 +36507,9 @@ msgstr "周编号在“设置”→“公司”中设置。"
 
 msgid "Weeks Open"
 msgstr "未结周数"
+
+msgid "Weeks start on"
+msgstr "每周起始日"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "周从周一开始。第1周是包含当年第一个周四的那一周，因此一周不会被拆分：2027年1月1日（周五）属于2026年第53周。"

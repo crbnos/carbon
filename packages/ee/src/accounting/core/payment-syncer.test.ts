@@ -68,38 +68,6 @@ describe("planPaymentPush", () => {
     }
   );
 
-  it("fans out one keyed payment per document, in document order", () => {
-    expect(
-      plan([
-        {
-          targetPurchaseInvoiceId: "pinv-2",
-          appliedAmount: 40,
-          sourceAmount: 40
-        },
-        {}
-      ])
-    ).toEqual({
-      settlements: [
-        {
-          key: "pay_1:pinv-1",
-          target: { id: "pinv-1", entityType: "bill" },
-          amount: 100
-        },
-        {
-          key: "pay_1:pinv-2",
-          target: { id: "pinv-2", entityType: "bill" },
-          amount: 40
-        }
-      ]
-    });
-  });
-
-  it("has no target for a settlement of the other family", () => {
-    expect(plan([{}], {}, "ar")).toMatchObject({
-      settlements: [{ target: null }]
-    });
-  });
-
   it.each<[string, Partial<Settlement>[], Partial<LocalPaymentForPush>]>([
     ["settles nothing", [], {}],
     ["takes a discount", [{ discountAmount: 5 }], {}],

@@ -1,4 +1,4 @@
--- Picked-material return timing (spec: .ai/specs/2026-08-04-picked-material-return-timing.md)
+-- Picked-material return timing (spec: .ai/specs/implemented/2026-08-04-picked-material-return-timing.md)
 --
 -- 1. companySettings.returnPickedMaterialTiming: when unconsumed picked material
 --    flushes back from the work-center lineside bin to the warehouse — at job

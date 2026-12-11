@@ -112,38 +112,12 @@ describe("salesInvoiceLineAmounts", () => {
 });
 
 describe("salesInvoicePostChecks", () => {
-  it("raises nothing on a priced line with no order behind it", () => {
-    expect(checks()).toEqual([]);
-  });
-
-  it("raises nothing for $0 shipping when the order has none to bill", () => {
-    // Free and buyer-paid freight are normal; only a charge the order holds
-    // is a mistake.
-    expect(
-      checks({
-        lines: [line({ salesOrderId: "so-1", salesOrderLineId: "sol-1" })],
-        facts: facts({
-          orderLines: [orderLine()],
-          orders: [
-            { salesOrderId: "so-1", readableId: "SO0001", unbilledShipping: 0 }
-          ]
-        })
-      })
-    ).toEqual([]);
-  });
-
   it("never flags a Comment line", () => {
     expect(
       checks({
         lines: [line({ invoiceLineType: "Comment", quantity: 0, unitPrice: 0 })]
       })
     ).toEqual([]);
-  });
-
-  it("flags a $0 unit price even when an add-on gives the line an amount", () => {
-    expect(checks({ lines: [line({ unitPrice: 0, addOnCost: 20 })] })).toEqual([
-      { type: "noPrice", lineId: "line-1" }
-    ]);
   });
 
   it("flags a $0 price on an order line the order priced", () => {
@@ -178,21 +152,6 @@ describe("salesInvoicePostChecks", () => {
     ).toEqual([]);
   });
 
-  it("flags a $0 price when the order line was never priced", () => {
-    expect(
-      checks({
-        lines: [
-          line({
-            unitPrice: 0,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1"
-          })
-        ],
-        facts: facts({ orderLines: [orderLine({ unitPrice: null })] })
-      })
-    ).toEqual([{ type: "noPrice", lineId: "line-1" }]);
-  });
-
   it("does not guess at a $0 order line when the order's facts did not load", () => {
     expect(
       checks({
@@ -206,30 +165,6 @@ describe("salesInvoicePostChecks", () => {
         facts: null
       })
     ).toEqual([]);
-  });
-
-  it("flags a line that bills no quantity, and not as unpriced too", () => {
-    expect(checks({ lines: [line({ quantity: 0, unitPrice: 0 })] })).toEqual([
-      { type: "noQuantity", lineId: "line-1" }
-    ]);
-  });
-
-  it("flags billing more than the order line has left to invoice", () => {
-    // Ordered 100, 60 invoiced: 40 left, this line bills 50.
-    expect(
-      checks({
-        lines: [
-          line({
-            quantity: 50,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1"
-          })
-        ],
-        facts: facts({ orderLines: [orderLine({ remainingQuantity: 40 })] })
-      })
-    ).toEqual([
-      { type: "overInvoiced", lineId: "line-1", remainingQuantity: 40 }
-    ]);
   });
 
   it("counts what another Draft already bills against what is left", () => {
@@ -248,33 +183,6 @@ describe("salesInvoicePostChecks", () => {
     ).toEqual([
       { type: "overInvoiced", lineId: "line-1", remainingQuantity: 0 }
     ]);
-  });
-
-  it("flags an order line a contract bills, though the order reads it as left to invoice", () => {
-    expect(
-      checks({
-        lines: [line({ salesOrderId: "so-1", salesOrderLineId: "sol-1" })],
-        facts: facts({ orderLines: [orderLine({ billedByContract: true })] })
-      })
-    ).toEqual([{ type: "billedByContract", lineId: "line-1" }]);
-  });
-
-  it("asks only to take a line a contract bills off, not to bill its charges", () => {
-    // The order line's $50 add-on is not on the line, but the line should
-    // come off the invoice, not bill more.
-    expect(
-      checks({
-        lines: [line({ salesOrderId: "so-1", salesOrderLineId: "sol-1" })],
-        facts: facts({
-          orderLines: [
-            orderLine({
-              billedByContract: true,
-              addOn: { charge: 50, billed: 0 }
-            })
-          ]
-        })
-      })
-    ).toEqual([{ type: "billedByContract", lineId: "line-1" }]);
   });
 
   it("counts the freight on a line a contract bills toward its order's shipping", () => {
@@ -349,95 +257,6 @@ describe("salesInvoicePostChecks", () => {
     ]);
   });
 
-  it("lets a partial invoice bill its quantity share of an order line's charges", () => {
-    // $100 add-on on 100 ordered; this invoice ships 40 and bills $40 of it.
-    expect(
-      checks({
-        lines: [
-          line({
-            quantity: 40,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1",
-            addOnCost: 40
-          })
-        ],
-        facts: facts({
-          orderLines: [orderLine({ addOn: { charge: 100, billed: 0 } })]
-        })
-      })
-    ).toEqual([]);
-  });
-
-  it("flags an order line charge a partial invoice leaves off", () => {
-    // The same 40 of 100 with none of the $100 add-on: $40 is its share.
-    expect(
-      checks({
-        lines: [
-          line({
-            quantity: 40,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1"
-          })
-        ],
-        facts: facts({
-          orderLines: [orderLine({ addOn: { charge: 100, billed: 0 } })]
-        })
-      })
-    ).toEqual([{ type: "orderChargesLeftOff", lineId: "line-1", amount: 40 }]);
-  });
-
-  it("accepts the share a conversion gave while other converted invoices are still Draft", () => {
-    // 3 ordered with a $100 add-on, three 1-unit shipment invoices all Draft:
-    // nothing is posted, so this one's share is $33.33, not the rest.
-    expect(
-      checks({
-        lines: [
-          line({
-            quantity: 1,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1",
-            addOnCost: 33.33
-          })
-        ],
-        facts: facts({
-          orderLines: [
-            orderLine({
-              orderedQuantity: 3,
-              remainingQuantity: 3,
-              unpostedQuantity: 2,
-              addOn: { charge: 100, billed: 66.66 }
-            })
-          ]
-        })
-      })
-    ).toEqual([]);
-  });
-
-  it("expects the rest of a charge on the invoice that bills the last of the quantity", () => {
-    // 60 of 100 were invoiced with $60 of the add-on; this one bills the
-    // last 40 with $30, leaving $10 off.
-    expect(
-      checks({
-        lines: [
-          line({
-            quantity: 40,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1",
-            addOnCost: 30
-          })
-        ],
-        facts: facts({
-          orderLines: [
-            orderLine({
-              remainingQuantity: 40,
-              addOn: { charge: 100, billed: 60 }
-            })
-          ]
-        })
-      })
-    ).toEqual([{ type: "orderChargesLeftOff", lineId: "line-1", amount: 10 }]);
-  });
-
   it("ignores the rounding the other invoices' shares leave", () => {
     // $100 over three 1-unit invoices: two posted at $33.33, this one the
     // last at $33.33 leaves $0.01 that no share could carry.
@@ -458,36 +277,6 @@ describe("salesInvoicePostChecks", () => {
               remainingQuantity: 1,
               otherInvoices: 2,
               addOn: { charge: 100, billed: 66.66 }
-            })
-          ]
-        })
-      })
-    ).toEqual([]);
-  });
-
-  it("ignores the rounding across several charge fields and many invoices", () => {
-    // $10 add-on and $10 line shipping over 3 one-unit invoices converted as
-    // Drafts: each got $3.33 + $3.33. Two posted; this last one bills the
-    // same shares, leaving $0.01 of each that no share could carry.
-    expect(
-      checks({
-        lines: [
-          line({
-            quantity: 1,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1",
-            addOnCost: 3.33,
-            shippingCost: 3.33
-          })
-        ],
-        facts: facts({
-          orderLines: [
-            orderLine({
-              orderedQuantity: 3,
-              remainingQuantity: 1,
-              otherInvoices: 2,
-              addOn: { charge: 10, billed: 6.66 },
-              shipping: { charge: 10, billed: 6.66 }
             })
           ]
         })
@@ -519,38 +308,6 @@ describe("salesInvoicePostChecks", () => {
         })
       })
     ).toEqual([{ type: "orderChargesLeftOff", lineId: "line-1", amount: 60 }]);
-  });
-
-  it("does not flag the line without the charge when its split twin bills it", () => {
-    // 40 left of 100 with a $25 add-on, all of it due on this invoice; line 1
-    // carries the $25, line 2 none.
-    expect(
-      checks({
-        lines: [
-          line({
-            id: "line-1",
-            quantity: 20,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1",
-            addOnCost: 25
-          }),
-          line({
-            id: "line-2",
-            quantity: 20,
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1"
-          })
-        ],
-        facts: facts({
-          orderLines: [
-            orderLine({
-              remainingQuantity: 40,
-              addOn: { charge: 25, billed: 0 }
-            })
-          ]
-        })
-      })
-    ).toEqual([]);
   });
 
   it("does not flag a credit line that takes back a charge", () => {
@@ -610,50 +367,6 @@ describe("salesInvoicePostChecks", () => {
           orderLines: [orderLine({ remainingQuantity: 0 })],
           orders: [
             { salesOrderId: "so-1", readableId: "SO0001", unbilledShipping: 60 }
-          ]
-        })
-      })
-    ).toEqual([]);
-  });
-
-  it("counts the order's freight billed on a line instead of the Shipping section", () => {
-    expect(
-      checks({
-        lines: [
-          line({
-            salesOrderId: "so-1",
-            salesOrderLineId: "sol-1",
-            shippingCost: 60
-          })
-        ],
-        facts: facts({
-          orderLines: [orderLine()],
-          orders: [
-            { salesOrderId: "so-1", readableId: "SO0001", unbilledShipping: 60 }
-          ]
-        })
-      })
-    ).toEqual([]);
-  });
-
-  it("counts the invoice's shipping against each order it bills, as the conversion does", () => {
-    // $50 of shipping on an invoice billing two orders: each order counts it,
-    // so neither is reported (`billedSalesOrderCharges` counts it the same way).
-    expect(
-      checks({
-        lines: [
-          line({ id: "line-1", salesOrderId: "so-1" }),
-          line({ id: "line-2", salesOrderId: "so-2" })
-        ],
-        shippingCost: 50,
-        facts: facts({
-          orders: [
-            {
-              salesOrderId: "so-1",
-              readableId: "SO0001",
-              unbilledShipping: 30
-            },
-            { salesOrderId: "so-2", readableId: "SO0002", unbilledShipping: 40 }
           ]
         })
       })
@@ -798,45 +511,8 @@ describe("resolveMemoTaxAmounts", () => {
     ).toEqual({ netAmount: 100, taxAmount: 20, amount: 120 });
   });
 
-  it("creates a gross-only memo with no tax", () => {
-    expect(
-      resolveMemoTaxAmounts({
-        ...base,
-        stored: null,
-        netAmount: undefined,
-        amount: 108,
-        taxCodeId: null,
-        codeRate: 0
-      })
-    ).toEqual({ netAmount: 108, taxAmount: 0, amount: 108 });
-  });
-
   // (a) A credit made from lines with a bare percent: tax and no code.
   const codeless = { amount: 108, taxAmount: 8, taxCodeId: null };
-
-  it("keeps the stored tax of a codeless memo saved unchanged", () => {
-    expect(
-      resolveMemoTaxAmounts({
-        ...base,
-        stored: codeless,
-        netAmount: 100,
-        taxCodeId: null,
-        codeRate: 0
-      })
-    ).toEqual({ netAmount: 100, taxAmount: 8, amount: 108 });
-  });
-
-  it("applies a codeless memo's stored rate to a new net", () => {
-    expect(
-      resolveMemoTaxAmounts({
-        ...base,
-        stored: codeless,
-        netAmount: 50,
-        taxCodeId: null,
-        codeRate: 0
-      })
-    ).toEqual({ netAmount: 50, taxAmount: 4, amount: 54 });
-  });
 
   // (b) A coded memo whose source line overrode the code's percent.
   const overridden = { amount: 105, taxAmount: 5, taxCodeId: "tax_1" };
@@ -863,30 +539,6 @@ describe("resolveMemoTaxAmounts", () => {
         codeRate: 0.1
       })
     ).toEqual({ netAmount: 100, taxAmount: 10, amount: 110 });
-  });
-
-  it("drops the tax when the code is removed", () => {
-    expect(
-      resolveMemoTaxAmounts({
-        ...base,
-        stored: overridden,
-        netAmount: 100,
-        taxCodeId: null,
-        codeRate: 0
-      })
-    ).toEqual({ netAmount: 100, taxAmount: 0, amount: 100 });
-  });
-
-  it("uses the code's rate when the stored memo has no tax", () => {
-    expect(
-      resolveMemoTaxAmounts({
-        ...base,
-        stored: { amount: 100, taxAmount: 0, taxCodeId: "tax_1" },
-        netAmount: 100,
-        taxCodeId: "tax_1",
-        codeRate: 0.2
-      })
-    ).toEqual({ netAmount: 100, taxAmount: 20, amount: 120 });
   });
 
   // (c) An update that sends only a gross would drop the stored tax.

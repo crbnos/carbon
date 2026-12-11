@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Database, getCompanyTimeZone } from "@carbon/database";
+import {
+  type Database,
+  getCompanyTimeZone,
+  getPlanningWeekStartDay,
+  type WeekStartDay
+} from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -274,7 +279,10 @@ export async function checkDeliveryDates(args: {
   if (lines.length === 0) return [];
 
   const locationIds = Array.from(new Set(lines.map((l) => l.locationId)));
-  const todayByLocation = await locationTodays(db, companyId, locationIds);
+  const [todayByLocation, weekStartDay] = await Promise.all([
+    locationTodays(db, companyId, locationIds),
+    getPlanningWeekStartDay(db, companyId)
+  ]);
 
   const itemIds = Array.from(new Set(lines.map((l) => l.itemId)));
   const [leadTimes, makeable] = await Promise.all([
@@ -312,6 +320,7 @@ export async function checkDeliveryDates(args: {
   const inputs = buildDecisionInputs({
     lines,
     todayByLocation,
+    weekStartDay,
     leadTimes,
     canMake,
     supplyAndDemand,
@@ -377,6 +386,7 @@ export async function checkDeliveryDates(args: {
 export function buildDecisionInputs(args: {
   lines: DeliveryDateLine[];
   todayByLocation: Map<string, string>;
+  weekStartDay: WeekStartDay;
   leadTimes: Map<string, { own: number; cumulative: number }>;
   canMake: Set<string>;
   supplyAndDemand: Map<string, SupplyAndDemand>;
@@ -421,7 +431,7 @@ export function buildDecisionInputs(args: {
         : undefined;
     let stock: DeliveryDecisionInput["stock"];
     if (flows) {
-      const weeks = weekStarts(todayIso, fenceDate);
+      const weeks = weekStarts(todayIso, fenceDate, args.weekStartDay);
       const weekly = {
         onHand: flows.onHand,
         supply: flows.supply,

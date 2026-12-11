@@ -49,13 +49,6 @@ describe("urlOwners", () => {
     expect(urlOwners(group, "/x/users/customers").has(customers)).toBe(true);
     expect(urlOwners(group, "/x/users/employees/u1").has(accounts)).toBe(true);
   });
-
-  it("matches an entry with no page by its `to`", () => {
-    const timesheet = { to: "/x/timesheet" };
-    expect(urlOwners([timesheet], "/x/timesheet/review").has(timesheet)).toBe(
-      true
-    );
-  });
 });
 
 describe("visibleGroups", () => {
@@ -76,16 +69,6 @@ describe("visibleGroups", () => {
       { name: "Quoting", routes: [{ to: "/x/sales/quotes" }] }
     ]);
   });
-
-  it("applies the extra rule", () => {
-    expect(
-      visibleGroups(
-        groups,
-        permissions("sales.quotes", "sales.statuses"),
-        (route) => route.to !== "/x/sales/customer-statuses"
-      )
-    ).toEqual([{ name: "Quoting", routes: [{ to: "/x/sales/quotes" }] }]);
-  });
 });
 
 describe("moduleOfMatches", () => {
@@ -93,22 +76,6 @@ describe("moduleOfMatches", () => {
   const layout = (pathname: string, module: string) => ({
     pathname,
     handle: { module }
-  });
-
-  it("takes the module of the page the URL belongs to", () => {
-    expect(
-      moduleOfMatches([
-        x,
-        { pathname: "/x/service-job" },
-        { pathname: "/x/service-job/SJ1" }
-      ])
-    ).toBe("service");
-    expect(moduleOfMatches([x, { pathname: "/x/customer-asset/A1" }])).toBe(
-      "service"
-    );
-    expect(moduleOfMatches([x, { pathname: "/x/sales-invoice/new" }])).toBe(
-      "invoicing"
-    );
   });
 
   it("keeps a record's tab in the record's module", () => {

@@ -25,7 +25,7 @@ Assume the model executing a skill is **much less capable than you** and has zer
 ## Frontmatter contract (hard requirements)
 
 - The file **starts** with `---` on line 1. Nothing above it — an HTML comment above the frontmatter breaks description parsing and the comment leaks into the skill list. Attribution comments go **below** the closing `---`.
-- `name:` must equal the directory name exactly (letters, numbers, hyphens). The installer symlinks by directory name; a mismatch disconnects the skill.
+- `name:` must equal the directory name exactly (letters, numbers, hyphens). A harness lists the skill by its folder and pnpm links a skill under its folder name, so a mismatch names the skill twice (the `skill-frontmatter` check fails it).
 - `description:` ≤1024 chars, third person. Formula: _what it does and produces_ + _"Use when …" concrete triggers_ + _when NOT to use, pointing at the sibling skill that applies_. The description is the only thing the model sees before deciding to load the skill — triggers matter more than elegance.
 
 ## House template
@@ -83,7 +83,7 @@ Command conventions every skill must respect: scoped typecheck only (`pnpm exec 
 2. Write the skill per the template. Verify every reference (rule 6).
 3. **Cold-read test.** Dispatch a subagent with only the skill text and a realistic task; watch where it stalls, improvises, or misreads. Every stall is a gap in the skill, not a flaw in the executor. Fix and repeat.
 4. Confirm the skill is listed (`ls .agents/skills`). The `skill-frontmatter` check fails a `SKILL.md` that does not open with frontmatter or whose `name:` differs from its folder.
-5. Update `.claude/skills/README.md` (the index) and, if the skill belongs in a pipeline, the root `AGENTS.md` Workflows table.
+5. Update `.claude/skills/README.md` (the index) and, if the skill belongs in a pipeline, the Skills list in the root `AGENTS.md` Task Router.
 
 ## Editing rules
 

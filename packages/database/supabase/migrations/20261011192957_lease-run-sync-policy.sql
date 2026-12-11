@@ -2,7 +2,7 @@
 -- as source type 'Lease Run', not 'Revenue Recognition'. Give each accounting
 -- integration's 'Lease Run' the setting its 'Revenue Recognition' had, so those
 -- journals keep syncing exactly as before. A row that already has 'Lease Run' keeps it.
--- Spec: .ai/specs/2026-10-11-lessee-leases.md §6.
+-- Spec: .ai/specs/implemented/2026-10-11-lessee-leases.md §6.
 --
 -- `companyIntegration.metadata` is `json`, NOT `jsonb`: cast for the edit and back.
 UPDATE "companyIntegration"

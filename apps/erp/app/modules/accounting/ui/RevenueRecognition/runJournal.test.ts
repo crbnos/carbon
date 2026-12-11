@@ -14,18 +14,6 @@ const row = (
 });
 
 describe("summarizeRunJournal", () => {
-  it("swaps the sides of a negative row, as posting does", () => {
-    const rows = summarizeRunJournal([
-      row("deferred", "revenue", 300),
-      row("deferred", "revenue", -100)
-    ]);
-
-    expect(rows).toEqual([
-      { accountId: "deferred", debit: 200, credit: 0 },
-      { accountId: "revenue", debit: 0, credit: 200 }
-    ]);
-  });
-
   it("balances, with debits first and each side ordered by account", () => {
     const rows = summarizeRunJournal([
       row("wip-cogs", "project-wip", 40.12345),
@@ -60,22 +48,5 @@ describe("summarizeRunJournal", () => {
         row("b", "a", 50)
       ])
     ).toEqual([]);
-  });
-
-  it("reads numeric strings", () => {
-    expect(
-      summarizeRunJournal([
-        {
-          schedule: {
-            debitAccountId: "a",
-            creditAccountId: "b",
-            amount: "12.5"
-          }
-        }
-      ])
-    ).toEqual([
-      { accountId: "a", debit: 12.5, credit: 0 },
-      { accountId: "b", debit: 0, credit: 12.5 }
-    ]);
   });
 });

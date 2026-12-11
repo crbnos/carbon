@@ -1,14 +1,14 @@
 # Field Service: service orders on serials in stock and in the field
 
 > Status: archived (superseded)
-> Superseded by (2026-10-23): `.ai/specs/2026-10-22-service-jobs-and-returns.md`. That spec removes service orders, visits, service projects, coverage per charge and depot repair. Service jobs and the RMA replace them.
-> Former status: Implemented. Phases A, B, C and D implemented (2026-10-09, plans `.ai/plans/2026-10-09-field-service-phase-a.md`, `…-phase-b.md`, `…-phase-c.md` and `…-phase-d.md`); browser verification of all 4 is still due. Every open question is resolved (Q1 answered 2026-10-08).
+> Superseded by (2026-10-23): `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md`. That spec removes service orders, visits, service projects, coverage per charge and depot repair. Service jobs and the RMA replace them.
+> Former status: Implemented. Phases A, B, C and D implemented (2026-10-09); browser verification of all 4 is still due. Every open question is resolved (Q1 answered 2026-10-08).
 > Author: Brad (with Claude)
 > Date: 2026-10-08
-> Research: `.ai/research/field-service.md` (SAP S/4HANA Service and FSM, D365 Field Service, Business Central, IFS, Salesforce Field Service, Epicor) and `.ai/research/serial-service-cost-treatment.md` (capitalize or expense)
+> Research: `.ai/research/field-service.md` (SAP S/4HANA Service and FSM, D365 Field Service, Business Central, IFS, Salesforce Field Service, Epicor)
 > Builds on:
 > - `.ai/specs/2026-10-03-projects.md`: labor categories and `projectLedger` (Phase 1a), part links and *Build from part* (Phase 1b), and *Service projects* (shipped with Phase A here)
-> - the RMA module (`20260908142501_returns-module.sql`, `.ai/specs/2026-08-07-rma-module.md`)
+> - the RMA module (`20260908142501_returns-module.sql`, `.ai/specs/implemented/2026-08-07-rma-module.md`)
 > - contracts on main (`20261006221301_contracts.sql`)
 > - the per-serial cost layer (`20261006220601_serial-cost-layer.sql`)
 
@@ -662,10 +662,10 @@ Phase D: the contract project roll-up
 
 Each phase gets its own plan with `/plan`:
 
-1. **Phase A: customer assets, field visits, the work tree, components, coverage, invoicing, the phone pages.** It needs projects Phases 1a and 1b. It ships the projects spec's Service projects. **Implemented 2026-10-09** (plan `.ai/plans/2026-10-09-field-service-phase-a.md`, Tasks 1–30); browser verification (Task 31) is deferred.
-2. **Phase B: depot repair through the RMA.** **Implemented 2026-10-09** (plan `.ai/plans/2026-10-09-field-service-phase-b.md`, Tasks 1–12); browser verification (Task 13) is deferred.
-3. **Phase C: refurbishment of a serial in stock.** **Implemented 2026-10-09** (plan `.ai/plans/2026-10-09-field-service-phase-c.md`, Tasks 1–10); browser verification (Task 11) is deferred.
-4. **Phase D: the contract project roll-up.** **Implemented 2026-10-09** (plan `.ai/plans/2026-10-09-field-service-phase-d.md`, Tasks 1–7); browser verification (Task 8) is deferred.
+1. **Phase A: customer assets, field visits, the work tree, components, coverage, invoicing, the phone pages.** It needs projects Phases 1a and 1b. It ships the projects spec's Service projects. **Implemented 2026-10-09** (Tasks 1–30); browser verification (Task 31) is deferred.
+2. **Phase B: depot repair through the RMA.** **Implemented 2026-10-09** (Tasks 1–12); browser verification (Task 13) is deferred.
+3. **Phase C: refurbishment of a serial in stock.** **Implemented 2026-10-09** (Tasks 1–10); browser verification (Task 11) is deferred.
+4. **Phase D: the contract project roll-up.** **Implemented 2026-10-09** (Tasks 1–7); browser verification (Task 8) is deferred.
 
 ## Implementation notes (Phase A)
 
@@ -741,13 +741,13 @@ The plan's *Execution notes* record each deviation. These change the design abov
 
 ## Open Questions
 
-> Autonomous run (2026-10-08), then resolved with Brad. Brad decided the four questions from `.ai/research/serial-service-cost-treatment.md`, the status of shipped serials, and Q1.
+> Autonomous run (2026-10-08), then resolved with Brad. Brad decided the four cost-treatment questions, the status of shipped serials, and Q1.
 
 Resolved with Brad (2026-10-08):
 
 - [x] **Q1: a new `Service` permission module (RBAC)** — **Answer:** yes, because modules follow job roles. Every user with `sales_view` gets `service_view`, and the Admin employee type gets full `service_*`. Companies grant the rest. Technicians write their own visits and charges through owner rules, as timecard entries allow. A full copy of `sales_*` was rejected: it would give every salesperson dispatch and repair rights.
 - [x] **Shipped serial status** — **Answer:** stays `Consumed`.
-- [x] **Capitalize or expense** — **Answer:** decided by ownership. See `.ai/research/serial-service-cost-treatment.md`.
+- [x] **Capitalize or expense** — **Answer:** decided by ownership.
 - [x] **Condition field / refurbished SKU** — **Answer:** neither.
 - [x] **Warranty** — **Answer:** expensed when incurred.
 - [x] **Sale price for the cap** — **Answer:** the best option. The author chose the item's `unitSalePrice` with an order override.
@@ -767,11 +767,11 @@ Resolved autonomously (2026-10-08), open to veto:
 
 ## Changelog
 
-- 2026-10-08: Created autonomously after research (`.ai/research/field-service.md`, `.ai/research/serial-service-cost-treatment.md`) and a map of Carbon's RMA, shipment, job, cost layer, invoicing, contracts, maintenance and mobile touchpoints. Covers Brad's two cases (a serial in stock, a shipped serial). Q1 (the permission module) is open.
+- 2026-10-08: Created autonomously after research (`.ai/research/field-service.md`) and a map of Carbon's RMA, shipment, job, cost layer, invoicing, contracts, maintenance and mobile touchpoints. Covers Brad's two cases (a serial in stock, a shipped serial). Q1 (the permission module) is open.
 - 2026-10-08: The order owns a work tree (Brad). Each service order now owns a project of type Service (projects spec, *Service projects*). Time, parts and expenses go to any node as timesheet entries, project issues and expense entries, each with a coverage. The `serviceOrderLine` table, `post-service-order` and `post-service-part` are gone. Prices live on billable items. The tree builds from the subject serial's build history, the item's make method or a service template. A part issued to a node is installed (`customerAssetComponent`), with its own parts warranty, and coverage checks it. Invoices follow the tree, with fixed-price nodes. **Print estimate** is new. Phase A now needs projects Phase 1b.
 - 2026-10-08: Modules follow job roles (Brad). New *Who uses what* section. Q1 resolved: a Service module; `sales_view` → `service_view`, and full rights for the Admin employee type only. The order's Service project stays hidden from Projects, the dimension picker and the Ramp sync. The customer Assets tab shows with `service_view`.
 - 2026-10-09: Corrections from the Phase A planning research. The site comes from the sales order, not the shipment. `post-sales-invoice` must skip stock and COGS on lines that billable items stamp. Visit RLS follows `timeCardEntry` (owner rules), not `maintenanceDispatchEvent`. The account and default follow `revenue-recognition-core`. The demo datasets have no shipped serials, so the datasets register customer assets by hand.
-- 2026-10-09: Phase A implemented (`.ai/plans/2026-10-09-field-service-phase-a.md`, Tasks 1–30). Browser verification (Task 31) is deferred. Decisions 37–42 record the plan's choices, and *Implementation notes (Phase A)* records the main changes found during the run.
-- 2026-10-09: Phase C implemented (`.ai/plans/2026-10-09-field-service-phase-c.md`, Tasks 1–10). Browser verification (Task 11) is deferred. Decisions 48–53 record the plan's decisions C1–C6. Step 2 of *Refurbishment completion* and decision 16 now name the layer `calculateCOGS` takes next, not "the oldest layer". *Implementation notes (Phase C)* records the main changes found during the run.
-- 2026-10-09: Phase B implemented (`.ai/plans/2026-10-09-field-service-phase-b.md`, Tasks 1–12). Browser verification (Task 13) is deferred. Decisions 43–47 record the plan's decisions B1–B5. The link is `serviceOrder.salesReturnOrderLineId`, not `salesReturnOrderLine.serviceOrderId`. *Implementation notes (Phase B)* records the main changes found during the run.
-- 2026-10-09: Phase D implemented (`.ai/plans/2026-10-09-field-service-phase-d.md`, Tasks 1–7). Browser verification (Task 8) is deferred. Decisions 54–55 record the plan's decisions. *Implementation notes (Phase D)* records the main changes found during the run. All 4 phases are implemented, so the spec moved to `.ai/specs/implemented/`.
+- 2026-10-09: Phase A implemented (Tasks 1–30). Browser verification (Task 31) is deferred. Decisions 37–42 record the plan's choices, and *Implementation notes (Phase A)* records the main changes found during the run.
+- 2026-10-09: Phase C implemented (Tasks 1–10). Browser verification (Task 11) is deferred. Decisions 48–53 record the plan's decisions C1–C6. Step 2 of *Refurbishment completion* and decision 16 now name the layer `calculateCOGS` takes next, not "the oldest layer". *Implementation notes (Phase C)* records the main changes found during the run.
+- 2026-10-09: Phase B implemented (Tasks 1–12). Browser verification (Task 13) is deferred. Decisions 43–47 record the plan's decisions B1–B5. The link is `serviceOrder.salesReturnOrderLineId`, not `salesReturnOrderLine.serviceOrderId`. *Implementation notes (Phase B)* records the main changes found during the run.
+- 2026-10-09: Phase D implemented (Tasks 1–7). Browser verification (Task 8) is deferred. Decisions 54–55 record the plan's decisions. *Implementation notes (Phase D)* records the main changes found during the run. All 4 phases are implemented, so the spec moved to `.ai/specs/implemented/`.

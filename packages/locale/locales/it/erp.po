@@ -2154,6 +2154,18 @@ msgstr "Un fissaggio manuale riserva un ordine del gruppo di pianificazione per 
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Un materiale è un articolo fisico utilizzato per realizzare un componente che può essere utilizzato su più ordini di produzione"
 
+msgid "A material request is created"
+msgstr "Una richiesta di materiale viene creata"
+
+msgid "A material request is deleted"
+msgstr "Una richiesta di materiale viene eliminata"
+
+msgid "A material request's location changes"
+msgstr "L'ubicazione di una richiesta di materiale cambia"
+
+msgid "A material request's status changes"
+msgstr "Lo stato di una richiesta di materiale cambia"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Uno strumento di misura (calibro, micrometro, calibro di spessore, CMM) tracciato come un record e sottoposto a un programma di taratura ricorrente."
 
@@ -6776,6 +6788,9 @@ msgstr "Impossibile disabilitare l'unica pausa Attiva. Aggiungi un'altra pausa o
 msgid "Can't download this file"
 msgstr "Impossibile scaricare questo file"
 
+msgid "Can't post on this date"
+msgstr "Impossibile registrare in questa data"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Impossibile caricare un file denominato {0}"
@@ -11174,6 +11189,9 @@ msgstr "Consegnato"
 msgid "Delivered on"
 msgstr "Consegnato il"
 
+msgid "Delivered quantity"
+msgstr "Quantità consegnata"
+
 msgid "Deliveries"
 msgstr "Consegne"
 
@@ -11234,6 +11252,9 @@ msgstr "Previsione di fabbisogno = fabbisogno esploso da BOM da ordini di vendit
 
 msgid "Demand Forecasts"
 msgstr "Previsioni di fabbisogno"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Le previsioni di fabbisogno vengono spostate nella nuova settimana che condivide sei dei loro sette giorni."
 
 msgid "Demand projection"
 msgstr "Proiezione di fabbisogno"
@@ -11588,6 +11609,9 @@ msgstr "Rifiutate {changed} azioni di pianificazione"
 
 msgid "Dismissed 1 planning action"
 msgstr "Dismessa 1 azione di pianificazione"
+
+msgid "Dismissed reason"
+msgstr "Motivo dell'annullamento"
 
 msgid "Dispatch"
 msgstr "Intervento di manutenzione"
@@ -17160,6 +17184,9 @@ msgstr "Lavoro bloccato"
 msgid "Job make method"
 msgstr "Metodo di produzione dell'ordine"
 
+msgid "Job material"
+msgstr "Materiale dell'ordine"
+
 msgid "Job material issues"
 msgstr "Scarichi materiali dell'ordine"
 
@@ -18962,6 +18989,9 @@ msgstr "Acquisti di materiali"
 
 msgid "Material Quantity"
 msgstr "Quantità Materiale"
+
+msgid "Material request"
+msgstr "Richiesta di materiale"
 
 msgid "Material return timing updated"
 msgstr "Tempistica restituzione materiale aggiornata"
@@ -23212,6 +23242,9 @@ msgstr "Articoli padre. (Se fai clic su uno degli articoli padre di seguito, ved
 msgid "Parent Storage Unit"
 msgstr "Unità di stoccaggio padre"
 
+msgid "Parent tracked entity"
+msgstr "Entità tracciata padre"
+
 msgid "Pareto by Type"
 msgstr "Pareto per Tipo"
 
@@ -24075,6 +24108,15 @@ msgstr "Orizzonte di blocco della pianificazione (giorni)"
 
 msgid "Planning time fence days"
 msgstr "Orizzonte di blocco della pianificazione (giorni)"
+
+msgid "Planning Week"
+msgstr "Settimana di pianificazione"
+
+msgid "Planning week start updated"
+msgstr "Inizio della settimana di pianificazione aggiornato"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Inizio della settimana di pianificazione aggiornato, ma MRP non è stato eseguito. Ricalcola da una pagina di pianificazione."
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Limite inferiore della pianificazione su una quantità di rifornimento suggerita; distinto dal MOQ di un fornitore, che risiede nel record della parte del fornitore."
@@ -27094,6 +27136,12 @@ msgstr "Risolvi questi prima di completare l'NCR: ogni riga deve avere una dispo
 
 msgid "Resolved"
 msgstr "Risolto"
+
+msgid "Resolved at"
+msgstr "Risolta il"
+
+msgid "Resolved by"
+msgstr "Risolta da"
 
 msgid "Resolved Price"
 msgstr "Prezzo Risolto"
@@ -32352,6 +32400,9 @@ msgstr "La data entro cui deve terminare questa operazione per mantenere il lavo
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "La data in cui hai ricevuto questa RFQ dal cliente. Per impostazione predefinita è oggi."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "Il giorno in cui iniziano le settimane di MRP, Pianificazione del materiale, Pianificazione della produzione, Previsioni di fabbisogno e ordini di acquisto da Pianificazione. Lunedì con le settimane di calendario dà settimane ISO 8601."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "Il termine per inviare il preventivo al cliente."
 
@@ -33937,9 +33988,6 @@ msgstr "Questo PIN non verrà più visualizzato."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Questo PIN non verrà più visualizzato. Se viene smarrito, reimpostalo dall'elenco degli operatori."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Questo PIN non verrà più visualizzato. Ne avrai bisogno per uscire dalla modalità console sui terminali MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Questa anteprima è in pausa perché un testo modifica un valore."
@@ -36459,6 +36507,9 @@ msgstr "Le settimane sono numerate in Impostazioni → Azienda."
 
 msgid "Weeks Open"
 msgstr "Settimane Aperte"
+
+msgid "Weeks start on"
+msgstr "Le settimane iniziano di"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Le settimane iniziano il lunedì. La settimana 1 è quella che contiene il primo giovedì dell'anno, quindi una settimana non viene mai spezzata: venerdì 1 gennaio 2027 appartiene alla settimana 53 del 2026."

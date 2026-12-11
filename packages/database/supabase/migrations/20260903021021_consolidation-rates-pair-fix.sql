@@ -4,7 +4,7 @@
 -- explicit target-per-source pair ratios. The target currency becomes a real
 -- parameter — the old shape implied a target it never named, which is the
 -- root defect this refactor exists to remove.
--- Spec: .ai/specs/2026-09-02-currency-exchange-rate-refactor.md
+-- Spec: .ai/specs/implemented/2026-09-02-currency-exchange-rate-refactor.md
 
 -- CREATE OR REPLACE with a new parameter would create an overload (the
 -- attach_event_trigger trap); drop the old signature first.

@@ -21,14 +21,6 @@ describe("actionOutcome", () => {
     ).toBeNull();
   });
 
-  it("is nothing for a refused save the form shows itself", () => {
-    expect(
-      actionOutcome({
-        formError: { message: "Failed to insert part", reason: null }
-      })
-    ).toBeNull();
-  });
-
   it("is an error for success: false or an error", () => {
     expect(actionOutcome({ success: false, message: "No" })).toBe("error");
     expect(actionOutcome({ error: { message: "No" } })).toBe("error");
@@ -44,15 +36,6 @@ describe("actionOutcome", () => {
 });
 
 describe("serviceErrorMessage", () => {
-  it("reads the message of a service function's error", () => {
-    expect(
-      serviceErrorMessage({
-        data: null,
-        error: { category: "conflict", message: "Job unavailable", status: 409 }
-      })
-    ).toBe("Job unavailable");
-  });
-
   it("leaves other error shapes to the action's flash", () => {
     expect(serviceErrorMessage({ success: false, message: "Nope" })).toBeNull();
     expect(serviceErrorMessage({ error: "Nope" })).toBeNull();

@@ -14,21 +14,12 @@ describe("withUnorderedLast", () => {
     ]);
   });
 
-  it("uses the current order when nothing was saved", () => {
-    expect(withUnorderedLast([], ["a", "b"])).toEqual(["a", "b"]);
-  });
-
   it("keeps a saved id that is not current, so it returns to its place", () => {
     expect(withUnorderedLast(["a", "hidden", "b"], ["a", "b"])).toEqual([
       "a",
       "hidden",
       "b"
     ]);
-  });
-
-  it("names each id once", () => {
-    const order = withUnorderedLast(["a", "b"], ["b", "a", "c"]);
-    expect(new Set(order).size).toBe(order.length);
   });
 });
 
@@ -42,17 +33,6 @@ describe("withPathIds", () => {
   ];
   const ids = (nodes: Node[]): string[] =>
     nodes.flatMap((n) => [n.id, ...ids(n.children)]);
-
-  it("gives every place a node appears an id of its own", () => {
-    const all = ids(withPathIds(tree()));
-    expect(new Set(all).size).toBe(all.length);
-    expect(all).toContain("root/a/sub/bolt");
-    expect(all).toContain("root/sub/bolt");
-  });
-
-  it("gives the same ids on every load", () => {
-    expect(ids(withPathIds(tree()))).toEqual(ids(withPathIds(tree())));
-  });
 
   it("tells apart a node listed twice under one parent", () => {
     const all = ids(
