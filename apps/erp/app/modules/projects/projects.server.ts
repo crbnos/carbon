@@ -2981,7 +2981,7 @@ export const getProjectElementComments = defineServiceFn({
  * @remarks
  * `content` is the editor's JSON document, as a string.
  *
- * @mcp
+ * @mcp write
  */
 export const insertProjectElementComment = defineServiceFn({
   input: projectElementCommentValidator,

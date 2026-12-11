@@ -4,7 +4,7 @@
 
 import { encodeCsv } from "@carbon/files/csv";
 
-// call_tool result formatting for the MCP surface ONLY — the HTTP API, the
+// Call tool result formatting for the MCP surface ONLY — the HTTP API, the
 // in-app agent, and the workflow dispatcher consume callOperation's structured
 // data untouched. Everything here trades bytes for nothing an agent needs:
 // compact JSON (indentation roughly doubles whitespace tokens on row arrays),
@@ -87,7 +87,7 @@ export type McpResultOptions = {
 };
 
 /**
- * Serialize a call_tool result for the MCP text response.
+ * Serialize a call tool result for the MCP text response.
  *
  * A list of records is CSV, written by `encodeCsv` (`@carbon/files/csv`): the
  * column names once, then one line per record. On 100 real inventory rows that

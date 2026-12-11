@@ -27,7 +27,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)`. Return a `CarbonError` to roll back.
 - In a route that needs the context itself (a stream, a building block that takes `ctx`), build it with `serviceContext(auth)`. A caller with no session (a public share link) uses `systemContext(...)`.
 - Publish an operation with `@mcp` only when it is safe with nothing but its input. The API runs the gate and `run`, nothing the route does around the call.
-- Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp destructive` to force DESTRUCTIVE.
+- Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp write` on a write gated on View alone. Use `@mcp destructive` to force DESTRUCTIVE.
 - Write the TSDoc: the summary line is the title, `@remarks` the description, `@param name - text` an input field.
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.

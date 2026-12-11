@@ -31,7 +31,8 @@ const ctx = {
 async function connect(
   entry: Record<string, unknown> = {
     name: "sales_getCustomer",
-    module: "sales"
+    module: "sales",
+    classification: "READ"
   },
   isList = false,
   era: "legacy" | "modern" = "legacy"
@@ -71,7 +72,7 @@ describe("serveMcpRequest", () => {
     expect(client.getInstructions()).toContain("search_tools");
 
     const result = await client.callTool({
-      name: "call_tool",
+      name: "call_read_tool",
       arguments: { name: "sales_getCustomer", arguments: { customerId: "c" } }
     });
     expect(result.content).toEqual([
@@ -80,6 +81,7 @@ describe("serveMcpRequest", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "call_destructive_tool",
+      "call_read_tool",
       "call_tool",
       "describe_tool",
       "search_tools"
@@ -113,8 +115,74 @@ describe("serveMcpRequest", () => {
     );
     expect(response.headers.get("content-type")).toContain("application/json");
     const body = await response.json();
-    expect(body.result.tools).toHaveLength(4);
+    expect(body.result.tools).toHaveLength(5);
   });
+
+  // A client sets approval per tool: reads run unasked only if no write can
+  // reach the read-only tool.
+  it("marks only the reads and the lookups read-only, and only deletes destructive", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const hints = Object.fromEntries(
+      tools.map((tool) => [
+        tool.name,
+        [tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint]
+      ])
+    );
+    expect(hints).toEqual({
+      call_read_tool: [true, false],
+      call_tool: [false, false],
+      call_destructive_tool: [false, true],
+      describe_tool: [true, false],
+      search_tools: [true, false]
+    });
+  });
+
+  it.each([
+    { label: "READ", classification: "READ", runs: "call_read_tool" },
+    { label: "WRITE", classification: "WRITE", runs: "call_tool" },
+    {
+      label: "DESTRUCTIVE",
+      classification: "DESTRUCTIVE",
+      runs: "call_destructive_tool"
+    },
+    { label: "unclassified", classification: undefined, runs: "call_tool" }
+  ])(
+    "runs $label operations only through $runs",
+    async ({ classification, runs }) => {
+      const client = await connect({
+        name: "sales_postThing",
+        module: "sales",
+        classification
+      });
+      for (const tool of [
+        "call_read_tool",
+        "call_tool",
+        "call_destructive_tool"
+      ]) {
+        callOperation.mockClear();
+        const result = await client.callTool({
+          name: tool,
+          arguments: { name: "sales_postThing", arguments: {} }
+        });
+        if (tool === runs) {
+          expect(result.isError).toBeFalsy();
+          expect(callOperation).toHaveBeenCalledTimes(1);
+        } else {
+          expect(result).toMatchObject({
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: `Error: sales_postThing is ${classification ?? "unclassified"}: call it with ${runs}. Nothing was called.`
+              }
+            ]
+          });
+          expect(callOperation).not.toHaveBeenCalled();
+        }
+      }
+    }
+  );
 
   it("refuses a subscription instead of holding the request open", async () => {
     const client = await connect(undefined, false, "modern");

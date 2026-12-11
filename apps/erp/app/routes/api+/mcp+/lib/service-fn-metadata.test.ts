@@ -74,6 +74,7 @@ export const router = { production };
 
 /** The tools of one published function; a test names what differs. */
 const published = ({
+  name = "postRun",
   summary = "Post a run.",
   tag = "@mcp",
   permission = `{ "production.jobs": "Edit" }`,
@@ -84,7 +85,14 @@ const published = ({
   files = {}
 }: Partial<
   Record<
-    "summary" | "tag" | "permission" | "schema" | "input" | "result" | "before",
+    | "name"
+    | "summary"
+    | "tag"
+    | "permission"
+    | "schema"
+    | "input"
+    | "result"
+    | "before",
     string
   >
 > & { files?: Record<string, string> }) =>
@@ -98,7 +106,7 @@ ${before}
  *
  * ${tag}
  */
-export const postRun = defineServiceFn({
+export const ${name} = defineServiceFn({
   input: ${schema},
   permission: ${permission},
   async run(_ctx, input: ${input}) {
@@ -167,6 +175,33 @@ describe("buildServiceFnTools", () => {
     expect(read(`{ "settings.apiKeys": "View" }`)[0]?.classification).toBe(
       "READ"
     );
+  });
+
+  // A View gate lets anyone who sees a record comment on it; the comment is
+  // still a write, and a READ tool may run with no one asked.
+  it("publishes a write gated on View alone as WRITE when tagged @mcp write", () => {
+    const write = (permission: string) =>
+      published({ name: "insertComment", tag: "@mcp write", permission })[0]
+        ?.classification;
+    expect(write(`{ "production.jobs": "View" }`)).toBe("WRITE");
+    expect(write(`{ "production.jobs": "Full" }`)).toBe("DESTRUCTIVE");
+  });
+
+  it("refuses a function named as a write that would publish as READ", () => {
+    const view = `{ "production.jobs": "View" }`;
+    for (const name of ["insertComment", "upsertNote", "deleteNote"]) {
+      expect(() => published({ name, permission: view })).toThrow(
+        "named as a write but gated on View alone"
+      );
+    }
+    expect(
+      published({ name: "insertionReport", permission: view })[0]
+        ?.classification
+    ).toBe("READ");
+    expect(
+      published({ name: "updateRun", tag: "@mcp read", permission: view })[0]
+        ?.classification
+    ).toBe("READ");
   });
 
   // A row rule comes from a helper call: the reader takes the pages from

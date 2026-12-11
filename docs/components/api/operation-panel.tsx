@@ -7,7 +7,7 @@
 /* Request panel for a Carbon API operation.
  *
  * An operation is reachable over two transports — plain HTTP (`POST /api/v1/…`) and
- * the MCP `call_tool` meta-tool — so the transport is a tab, and HTTP additionally
+ * the MCP call tool of its classification — so the transport is a tab, and HTTP additionally
  * gets a language picker. Chrome, copy button and language `<select>` mirror the Data
  * API's `code-panel.tsx` so both surfaces read as one product; samples run through the
  * same `applyConfig`, so the host/API-key configurator drives these too.
@@ -94,11 +94,13 @@ export function OperationPanel({
   samples,
   highlighted,
   httpPath,
+  mcpTool,
   responseHtml
 }: {
   samples: Record<SampleKey, string>;
   highlighted: Record<SampleKey, string>;
   httpPath: string;
+  mcpTool: string;
   /** Shiki HTML for the success envelope. */
   responseHtml?: string;
 }) {
@@ -134,7 +136,7 @@ export function OperationPanel({
               </button>
             ))}
             <span className="ml-1.5 truncate font-mono text-ed-12 text-ed-text-muted">
-              {transport === "http" ? `POST ${httpPath}` : "call_tool"}
+              {transport === "http" ? `POST ${httpPath}` : mcpTool}
             </span>
           </div>
           {transport === "http" && (
