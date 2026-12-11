@@ -6798,6 +6798,9 @@ msgstr "유일하게 활성화된 휴게시간은 비활성화할 수 없습니�
 msgid "Can't download this file"
 msgstr "이 파일을 다운로드할 수 없습니다"
 
+msgid "Can't post on this date"
+msgstr "이 날짜로 전기할 수 없습니다"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0}이라는 이름의 파일을 업로드할 수 없습니다"
@@ -34050,9 +34053,6 @@ msgstr "이 PIN은 다시 표시되지 않습니다."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "이 PIN은 다시 표시되지 않습니다. 분실한 경우 작업자 목록에서 재설정하세요."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "이 PIN은 다시 표시되지 않습니다. MES 터미널에서 콘솔 모드를 종료할 때 필요합니다."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "숫자 옆의 텍스트가 그 의미를 바꾸고 있어 이 미리보기는 일시 중지되었습니다."

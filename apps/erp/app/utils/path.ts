@@ -412,6 +412,12 @@ export const path = {
         ),
       root: api,
       salesCustomerOverride: `${api}/sales/customer-override`,
+      salesInvoicePostingDate: (
+        invoiceId: string,
+        date: string,
+        refresh?: string
+      ) =>
+        `${generatePath(`${api}/sales-invoice/${invoiceId}/posting-date`)}?${new URLSearchParams({ date, ...(refresh && { refresh }) })}`,
       salesInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/sales-invoice/${invoiceId}/${lineId}/account`),
       salesInvoicePostFacts: (invoiceId: string) =>
@@ -1289,6 +1295,7 @@ export const path = {
         `${MES_URL}/x/start/${id}?type=${type}`,
       mesJobOperationsForJob: (jobId: string) =>
         `${MES_URL}/x/operations?search=${encodeURIComponent(jobId)}`,
+      mesMaterialRequests: `${MES_URL}/x/material-requests`,
       mesServiceJob: (id: string) => `${MES_URL}/x/service/${id}`
     },
     externalCustomer: (id: string) => generatePath(`/share/customer/${id}`),

@@ -1296,6 +1296,9 @@ msgstr "Cada ordem de produção no lote de produção segue estas etapas. Regis
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Cada unidade tem um veredicto: {passes} aprovada(s) e {fails} reprovada(s). O lote fecha com cada unidade encaminhada para seu próprio resultado."
 
+msgid "Exit console mode"
+msgstr "Sair do modo console"
+
 msgid "Expand characteristics table"
 msgstr "Expandir tabela de características"
 

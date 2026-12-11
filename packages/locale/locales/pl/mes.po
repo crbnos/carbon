@@ -1296,6 +1296,9 @@ msgstr "Każde zlecenie produkcyjne w partii produkcyjnej następuje po tych kro
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Każda sztuka ma wyrok: {passes} zaliczonych i {fails} niezaliczonych. Partia zamyka się, każda sztuka kierowana jest do jej wyniku."
 
+msgid "Exit console mode"
+msgstr "Wyjdź z trybu konsoli"
+
 msgid "Expand characteristics table"
 msgstr "Rozwiń tabelę cech"
 

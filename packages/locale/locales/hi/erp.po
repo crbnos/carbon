@@ -6798,6 +6798,9 @@ msgstr "केवल सक्रिय ब्रेक को अक्षम �
 msgid "Can't download this file"
 msgstr "इस फ़ाइल को डाउनलोड नहीं कर सकते"
 
+msgid "Can't post on this date"
+msgstr "इस तिथि पर पोस्ट नहीं किया जा सकता"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0} नाम की फ़ाइल अपलोड नहीं की जा सकती"
@@ -34050,9 +34053,6 @@ msgstr "यह PIN फिर से नहीं दिखाया जाएग
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "यह PIN फिर से नहीं दिखाया जाएगा। यदि यह खो गया है, तो इसे ऑपरेटर सूची से रीसेट करें।"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "यह PIN फिर से नहीं दिखाया जाएगा। MES टर्मिनल पर कंसोल मोड से बाहर निकलने के लिए आपको इसकी आवश्यकता होगी।"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "एक पाठ आंकड़ा बदल रहा है, इसलिए यह पूर्वावलोकन रोका गया है।"

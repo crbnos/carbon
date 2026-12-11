@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCompanyId, setCompanyId } from "@carbon/auth/company.server";
 import { updateCompanySession } from "@carbon/auth/session.server";
 import type { NotificationEvent } from "@carbon/notifications";
-import { redirect } from "@carbon/utils/redirect";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { getCompanies } from "~/modules/settings/settings.service";
 import {
@@ -41,14 +41,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const companyId = url.searchParams.get("companyId");
 
   let redirectTo: string;
+  let external = false;
   if (page === "notification-settings") {
     // Email footer link — no document, but the company-switch below still applies.
     redirectTo = path.to.accountSettings("notifications");
   } else if (event && documentId) {
     // The same target as the topbar row (`notificationTarget`).
-    redirectTo =
-      notificationTarget(event, documentId, documentType)?.path ??
-      path.to.authenticatedRoot;
+    const target = notificationTarget(event, documentId, documentType);
+    redirectTo = target?.path ?? path.to.authenticatedRoot;
+    external = target?.external ?? false;
   } else if (companyId) {
     redirectTo = path.to.authenticatedRoot;
   } else {
@@ -74,7 +75,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         matchedCompany.companyGroupId ?? ""
       );
       const companyIdCookie = setCompanyId(companyId);
-      throw redirect(redirectTo, {
+      throw (external ? redirectExternal : redirect)(redirectTo, {
         headers: [
           ["Set-Cookie", sessionCookie],
           ["Set-Cookie", companyIdCookie]
@@ -83,5 +84,5 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }
   }
 
-  throw redirect(redirectTo);
+  throw external ? redirectExternal(redirectTo) : redirect(redirectTo);
 }

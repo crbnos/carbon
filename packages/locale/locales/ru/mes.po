@@ -1296,6 +1296,9 @@ msgstr "Каждый производственный заказ в серии �
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Каждая единица имеет результат: {passes} пройдено и {fails} отклонено. Партия закрывается с распределением каждой единицы по её результату."
 
+msgid "Exit console mode"
+msgstr "Выйти из режима консоли"
+
 msgid "Expand characteristics table"
 msgstr "Развернуть таблицу характеристик"
 

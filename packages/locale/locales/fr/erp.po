@@ -6798,6 +6798,9 @@ msgstr "Impossible de désactiver le seul palier actif. Ajoutez un autre palier 
 msgid "Can't download this file"
 msgstr "Impossible de télécharger ce fichier"
 
+msgid "Can't post on this date"
+msgstr "Impossible de comptabiliser à cette date"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Impossible de téléverser un fichier nommé {0}"
@@ -34050,9 +34053,6 @@ msgstr "Ce code PIN ne sera plus affiché."
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Ce code PIN ne sera plus affiché. Si vous l'avez oublié, réinitialisez-le à partir de la liste des opérateurs."
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Ce code PIN ne sera plus affiché. Vous en aurez besoin pour quitter le mode console sur les terminaux MES."
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "Cet aperçu est en pause car un texte modifie un chiffre."

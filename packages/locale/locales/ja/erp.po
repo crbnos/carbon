@@ -6798,6 +6798,9 @@ msgstr "唯一の有効な休止を無効にすることはできません。別
 msgid "Can't download this file"
 msgstr "このファイルをダウンロードできません"
 
+msgid "Can't post on this date"
+msgstr "この日付では計上できません"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "名前が {0} のファイルはアップロードできません"
@@ -34050,9 +34053,6 @@ msgstr "このPINは再度表示されません。"
 
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "このPINは再度表示されません。紛失した場合は、作業者リストからリセットしてください。"
-
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "このPINは再度表示されません。MES 端末でコンソールモードを終了するときに必要です。"
 
 msgid "This preview is paused because a text changes a figure."
 msgstr "テキストが数値を変更しているため、このプレビューは一時停止しています。"

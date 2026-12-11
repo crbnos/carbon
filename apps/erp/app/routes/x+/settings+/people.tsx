@@ -207,10 +207,7 @@ export default function PeopleSettingsRoute() {
                   <Copy text={generatedPin} />
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
-                  <Trans>
-                    This PIN will not be shown again. You will need it to exit
-                    console mode on MES terminals.
-                  </Trans>
+                  <Trans>This PIN will not be shown again.</Trans>
                 </p>
               </VStack>
             </ModalBody>
