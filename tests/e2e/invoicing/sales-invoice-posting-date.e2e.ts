@@ -115,15 +115,26 @@ test("a payment term changed after preview requires a fresh due date and a secon
   await dialog.sees("Due Date", net30);
   await expect(post).toBeEnabled();
 
-  // Accounting changes the actual term in a second tab while the invoice
-  // still shows the Net 30 preview the user is about to confirm.
-  await terms.fill("daysDue", 0);
-  await terms.press("Save", { saves: true });
-  await expect(terms.named(term)).toBeVisible();
-  await dialog.sees(net30);
+  // Run the term edit after the browser has submitted its confirmation and
+  // before the server receives it. A background refetch may otherwise show
+  // the new due date before the click, which is already safe to confirm.
+  await page.route(
+    (url) =>
+      url.pathname.replace(/\.data$/, "") ===
+      `/x/sales-invoice/${invoice.id}/post`,
+    async (route) => {
+      try {
+        await terms.fill("daysDue", 0);
+        await terms.press("Save", { saves: true });
+        await expect(terms.named(term)).toBeVisible();
+      } finally {
+        await route.continue();
+      }
+    },
+    { times: 1 }
+  );
 
-  // Hold only the post-conflict refresh so the disabled state is observable.
-  // Both previews and both submissions go to the real application.
+  // Hold the real refresh to observe Post while the new due date is loading.
   const isRefresh = (url: URL) =>
     url.pathname === `/api/sales-invoice/${invoice.id}/posting-date` &&
     url.searchParams.has("refresh");
