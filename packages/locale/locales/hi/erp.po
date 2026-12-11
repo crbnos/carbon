@@ -12420,6 +12420,9 @@ msgstr "घंटे संपादित करें…"
 msgid "Edit Inspection Plan"
 msgstr "निरीक्षण योजना संपादित करें"
 
+msgid "Edit invoice document"
+msgstr "चालान दस्तावेज़ संपादित करें"
+
 msgid "Edit Item Group"
 msgstr "आइटम ग्रुप संपादित करें"
 
@@ -28999,11 +29002,17 @@ msgstr "आमंत्रण भेजें"
 msgid "Send Invites"
 msgstr "आमंत्रण भेजें"
 
+msgid "Send invoice"
+msgstr "चालान भेजें"
+
 msgid "Send Notifications"
 msgstr "सूचनाएं भेजें"
 
 msgid "Send order confirmation"
 msgstr "ऑर्डर पुष्टि भेजें"
+
+msgid "Send queued at"
+msgstr "भेजने के लिए कतार में लगाया गया समय"
 
 msgid "Send Reminder"
 msgstr "अनुस्मारक भेजें"
@@ -29037,6 +29046,9 @@ msgstr "दोषपूर्ण इकाइयों को उन्हें
 
 msgid "Sending invoice"
 msgstr "चालान भेज रहे हैं"
+
+msgid "Sending…"
+msgstr "भेजा जा रहा है…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"

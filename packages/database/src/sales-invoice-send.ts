@@ -38,9 +38,11 @@ const sendLockKey = ({ companyId, invoiceId }: Invoice) =>
  * Post share no other lock, so each can read an unsent invoice and send it:
  * the customer got the invoice twice. Under the lock, `send` must read
  * `sentAt` again (another sender can finish between a caller's first read
- * and the lock) and skip a sent invoice. Nothing about the invoice changes
- * while a send is in flight: `sentAt` means the invoice was sent, and a
- * sender that dies or hangs leaves it unsent, for a retry or a Send.
+ * and the lock) and skip a sent invoice. A sender that queues a send stamps
+ * `sendQueuedAt` before the job takes the lock, so the invoice reads
+ * "Sending…"; the job clears it when the send ends, sent or not. `sentAt`
+ * means the invoice was sent, and a sender that dies or hangs leaves it
+ * unsent, for a retry or a Send.
  */
 export async function withSalesInvoiceSendLock<T>(
   db: Kysely<KyselyDatabase>,

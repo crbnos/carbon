@@ -12420,6 +12420,9 @@ msgstr "Modifier les heures…"
 msgid "Edit Inspection Plan"
 msgstr "Modifier le plan de contrôle"
 
+msgid "Edit invoice document"
+msgstr "Modifier le document de facture"
+
 msgid "Edit Item Group"
 msgstr "Modifier le groupe d'articles"
 
@@ -28999,11 +29002,17 @@ msgstr "Envoyer une invitation"
 msgid "Send Invites"
 msgstr "Envoyer les invitations"
 
+msgid "Send invoice"
+msgstr "Envoyer la facture"
+
 msgid "Send Notifications"
 msgstr "Envoyer des notifications"
 
 msgid "Send order confirmation"
 msgstr "Envoyer la confirmation de commande"
+
+msgid "Send queued at"
+msgstr "Envoi en file d'attente à"
 
 msgid "Send Reminder"
 msgstr "Envoyer un rappel"
@@ -29037,6 +29046,9 @@ msgstr "Renvoi des unités défectueuses à une opération antérieure pour corr
 
 msgid "Sending invoice"
 msgstr "Envoi de la facture"
+
+msgid "Sending…"
+msgstr "Envoi en cours…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Envoie ce document pour approbation avant qu'il ne puisse devenir actif."

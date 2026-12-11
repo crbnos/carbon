@@ -12420,6 +12420,9 @@ msgstr "编辑工时…"
 msgid "Edit Inspection Plan"
 msgstr "编辑检验计划"
 
+msgid "Edit invoice document"
+msgstr "编辑发票文件"
+
 msgid "Edit Item Group"
 msgstr "编辑项目组"
 
@@ -28999,11 +29002,17 @@ msgstr "发送邀请"
 msgid "Send Invites"
 msgstr "发送邀请"
 
+msgid "Send invoice"
+msgstr "发送发票"
+
 msgid "Send Notifications"
 msgstr "发送通知"
 
 msgid "Send order confirmation"
 msgstr "发送订单确认"
+
+msgid "Send queued at"
+msgstr "发送排队于"
 
 msgid "Send Reminder"
 msgstr "发送提醒"
@@ -29037,6 +29046,9 @@ msgstr "将有缺陷的单位送回较早的操作进行更正，而不是报废
 
 msgid "Sending invoice"
 msgstr "正在发送发票"
+
+msgid "Sending…"
+msgstr "发送中…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "在文件启用前发送进行审批。"

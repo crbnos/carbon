@@ -12420,6 +12420,9 @@ msgstr "Изменить часы…"
 msgid "Edit Inspection Plan"
 msgstr "Изменить план контроля"
 
+msgid "Edit invoice document"
+msgstr "Изменить документ счета-фактуры"
+
 msgid "Edit Item Group"
 msgstr "Изменить группу номенклатуры"
 
@@ -28999,11 +29002,17 @@ msgstr "Отправить приглашение"
 msgid "Send Invites"
 msgstr "Отправить приглашения"
 
+msgid "Send invoice"
+msgstr "Отправить счет-фактуру"
+
 msgid "Send Notifications"
 msgstr "Отправлять уведомления"
 
 msgid "Send order confirmation"
 msgstr "Отправлять подтверждение заказа"
+
+msgid "Send queued at"
+msgstr "Отправка в очереди с"
 
 msgid "Send Reminder"
 msgstr "Отправить напоминание"
@@ -29037,6 +29046,9 @@ msgstr "Отправка дефектных единиц на более ран�
 
 msgid "Sending invoice"
 msgstr "Отправка счета-фактуры"
+
+msgid "Sending…"
+msgstr "Отправка…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Отправляет этот документ на утверждение перед тем, как он сможет стать активным."

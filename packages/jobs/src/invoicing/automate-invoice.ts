@@ -24,7 +24,8 @@ import { getDocumentType, storage } from "@carbon/files";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import {
   loadSalesInvoiceDocument,
-  renderSalesInvoicePdf
+  renderSalesInvoicePdf,
+  type SalesInvoiceDocument
 } from "@carbon/lib/sales-invoice-document.server";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
@@ -404,22 +405,25 @@ export async function postSalesInvoiceUnattended(args: {
   return { outcome: "held", reason };
 }
 
-/** CC: the customer's default CC, else the company's, plus the receivables
- *  mailbox — de-duplicated, never repeating the recipient. */
+/** CC: the person's chosen CC alone when set; else the customer's default
+ *  CC, else the company's, plus the receivables mailbox — de-duplicated,
+ *  never repeating the recipient. */
 export function invoiceEmailCc(args: {
   to: string;
   customerDefaultCc: string[] | null;
   companyDefaultCc: string[] | null;
   receivablesEmail: string | null;
+  chosen?: string[] | null;
 }): string[] {
   const base =
     args.customerDefaultCc && args.customerDefaultCc.length > 0
       ? args.customerDefaultCc
       : (args.companyDefaultCc ?? []);
-  const all = [
-    ...base,
-    ...(args.receivablesEmail ? [args.receivablesEmail] : [])
-  ]
+  const all = (
+    args.chosen
+      ? args.chosen
+      : [...base, ...(args.receivablesEmail ? [args.receivablesEmail] : [])]
+  )
     .map((email) => email.trim())
     .filter(Boolean);
   const seen = new Set([args.to.toLowerCase()]);
@@ -450,7 +454,7 @@ async function stampSendError(
 ): Promise<EmailOutcome> {
   const stamped = await client
     .from("salesInvoice")
-    .update({ sendError })
+    .update({ sendError, sendQueuedAt: null })
     .eq("id", invoiceId)
     .eq("companyId", companyId);
   if (stamped.error) {
@@ -541,6 +545,26 @@ async function readInvoiceOwnerId(
   return ownerId && ownerId !== "system" ? ownerId : null;
 }
 
+/** Loads a posted invoice's document and renders its PDF, filing nothing. */
+async function renderInvoicePdf(args: {
+  client: Client;
+  companyId: string;
+  companyGroupId: string;
+  invoiceId: string;
+}): Promise<{ document: SalesInvoiceDocument; pdf: Buffer }> {
+  const { client, companyId, companyGroupId, invoiceId } = args;
+  const document = await loadSalesInvoiceDocument({
+    client,
+    taxClient: client,
+    companyId,
+    companyGroupId,
+    invoiceId,
+    locale: "en-US"
+  });
+  const pdf = await renderSalesInvoicePdf(document.pdfProps);
+  return { document, pdf };
+}
+
 /**
  * Renders a posted invoice's PDF and files it on the invoice, as a manual
  * Post does: in the company bucket under the invoice's opportunity (the
@@ -557,15 +581,12 @@ async function fileInvoicePdf(args: {
 }) {
   const { client, companyId, companyGroupId, invoiceId, opportunityId } = args;
 
-  const document = await loadSalesInvoiceDocument({
+  const { document, pdf } = await renderInvoicePdf({
     client,
-    taxClient: client,
     companyId,
     companyGroupId,
-    invoiceId,
-    locale: "en-US"
+    invoiceId
   });
-  const pdf = await renderSalesInvoicePdf(document.pdfProps);
 
   const path = `${companyId}/${
     opportunityId
@@ -696,19 +717,30 @@ export async function attachPostedInvoicePdf(args: {
 }
 
 /**
- * Emails a posted invoice to its invoice contact with the PDF attached, From
- * the company's name at the platform address and Reply-To the receivables
- * mailbox (else the agreement's owner). Stamps `sentAt`/`sentTo` on success
- * and `sendError` on any failure, so a failed send shows in Needs Review.
+ * Emails a posted invoice to its invoice contact, or the contact a person
+ * chose, with the PDF attached, From the company's name at the platform
+ * address and Reply-To the receivables mailbox (else the agreement's owner).
+ * Stamps `sentAt`/`sentTo` on success and `sendError` on any failure, so a
+ * failed send shows in Needs Review; either way it clears `sendQueuedAt`, so
+ * the invoice stops reading "Sending…".
  * Idempotent: an invoice with `sentAt` is never sent twice, and the send
  * runs under the invoice's send lock (`waitForSalesInvoiceSendLock`), so of
  * two callers at once the second waits, then finds the invoice sent.
+ *
+ * @param args.recipient - The contact and CC a person chose. The CC replaces
+ *   the default CC and the receivables mailbox.
+ * @param args.file - False when the invoice's post already filed its PDF:
+ *   the PDF is rendered for the attachment only.
  */
 export async function emailPostedInvoice(args: {
   client: Client;
   db: Kysely<KyselyDatabase>;
   companyId: string;
   invoiceId: string;
+  /** The person's choice; absent = the invoice's stored contact and the default CC. */
+  recipient?: { customerContactId: string; cc: string[] };
+  /** False when the invoice's post already filed its PDF. Default true. */
+  file?: boolean;
 }): Promise<EmailOutcome> {
   return waitForSalesInvoiceSendLock(args.db, args, () =>
     emailLockedInvoice(args)
@@ -720,6 +752,8 @@ async function emailLockedInvoice(args: {
   client: Client;
   companyId: string;
   invoiceId: string;
+  recipient?: { customerContactId: string; cc: string[] };
+  file?: boolean;
 }): Promise<EmailOutcome> {
   const { client, companyId, invoiceId } = args;
 
@@ -735,11 +769,13 @@ async function emailLockedInvoice(args: {
   if (!invoice.data || invoice.data.sentAt) return { emailed: false };
   if (!isPostedSalesInvoice(invoice.data.status)) return { emailed: false };
 
-  const contact = invoice.data.invoiceCustomerContactId
+  const customerContactId =
+    args.recipient?.customerContactId ?? invoice.data.invoiceCustomerContactId;
+  const contact = customerContactId
     ? await client
         .from("customerContact")
         .select("contact(email, firstName, lastName)")
-        .eq("id", invoice.data.invoiceCustomerContactId)
+        .eq("id", customerContactId)
         .eq("companyId", companyId)
         .maybeSingle()
     : null;
@@ -773,13 +809,21 @@ async function emailLockedInvoice(args: {
       throw new Error("The company has no company group");
     }
 
-    const { document, pdf } = await fileInvoicePdf({
-      client,
-      companyId,
-      companyGroupId: company.data.companyGroupId,
-      invoiceId,
-      opportunityId: invoice.data.opportunityId
-    });
+    const { document, pdf } =
+      args.file === false
+        ? await renderInvoicePdf({
+            client,
+            companyId,
+            companyGroupId: company.data.companyGroupId,
+            invoiceId
+          })
+        : await fileInvoicePdf({
+            client,
+            companyId,
+            companyGroupId: company.data.companyGroupId,
+            invoiceId,
+            opportunityId: invoice.data.opportunityId
+          });
 
     const receivablesEmail = settings.data?.accountsReceivableEmail || null;
     const replyTo = receivablesEmail ?? ownerEmail ?? undefined;
@@ -787,7 +831,8 @@ async function emailLockedInvoice(args: {
       to: recipient.email,
       customerDefaultCc: customer.data?.defaultCc ?? null,
       companyDefaultCc: settings.data?.defaultCustomerCc ?? null,
-      receivablesEmail
+      receivablesEmail,
+      chosen: args.recipient?.cc ?? null
     });
 
     const template = SalesInvoiceEmail({
@@ -839,7 +884,12 @@ async function emailLockedInvoice(args: {
     const sentTo = [recipient.email, ...cc].join(", ");
     const stamped = await client
       .from("salesInvoice")
-      .update({ sentAt: datetime.timestamp(), sentTo, sendError: null })
+      .update({
+        sentAt: datetime.timestamp(),
+        sentTo,
+        sendError: null,
+        sendQueuedAt: null
+      })
       .eq("id", invoiceId)
       .eq("companyId", companyId);
     if (stamped.error) {

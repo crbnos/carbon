@@ -649,6 +649,7 @@ const SalesInvoicePostBody = ({
             <SelectControlled
               label={t`Send Via`}
               name="notification"
+              isOptional={false}
               options={[
                 {
                   label: "None",

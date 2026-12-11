@@ -1198,4 +1198,16 @@ export type Events = {
       resend?: boolean;
     };
   };
+
+  // Email one posted invoice to the contact and CC a person chose.
+  "carbon/sales-invoice.email": {
+    data: {
+      companyId: string;
+      invoiceId: string;
+      /** The contact the person chose, not the invoice's stored contact. */
+      customerContactId: string;
+      /** Exactly the CC the person chose. */
+      cc: string[];
+    };
+  };
 };

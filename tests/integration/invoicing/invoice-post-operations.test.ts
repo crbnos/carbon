@@ -6,21 +6,28 @@
 // the invoice, what a failed post gives back, and a failure after the post.
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import type { Database } from "@carbon/database";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
+import { createClient } from "@supabase/supabase-js";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
   postSuppliesInvoice
 } from "@tests/helpers/documents";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
 import { createReimbursement } from "@tests/helpers/reimbursement";
-import { getTestServiceRoleClient } from "@tests/helpers/supabase";
+import { getTestServiceRoleClient, localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
   payReimbursement,
   postPurchaseInvoice,
   postSalesInvoice,
+  sendSalesInvoice,
   updatePurchaseInvoice,
   voidPurchaseInvoice,
   voidSalesInvoice
@@ -33,13 +40,39 @@ import {
 
 const client = getTestServiceRoleClient();
 
+/** The service role, with the posted PDF's upload answered here: the test
+ *  stack runs no storage, and a send follows only a filed PDF. */
+const filingClient = (() => {
+  const env = localEnv();
+  return createClient<Database>(
+    `http://127.0.0.1:${env.PORT_API}`,
+    env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: {
+        fetch: async (input, init) => {
+          const { pathname } = new URL(
+            input instanceof Request ? input.url : String(input)
+          );
+          return pathname.startsWith("/storage/v1/object/")
+            ? Response.json({ Id: "1", Key: pathname })
+            : fetch(input, init);
+        }
+      }
+    }
+  );
+})();
+
 /** The operation's context, as the system on behalf of the test user. */
-function contextOf(f: Pick<Company, "db" | "companyId" | "groupId">) {
+function contextOf(
+  f: Pick<Company, "db" | "companyId" | "groupId">,
+  system = client
+) {
   return createServiceContext({
     actor: { type: "system", onBehalfOf: USER },
     company: { id: f.companyId, groupId: f.groupId },
     caller: client,
-    system: () => client,
+    system: () => system,
     pg: () => f.db,
     kv: () => {
       throw new Error("No post operation reads the cache");
@@ -103,7 +136,7 @@ async function salesInvoice(
 function salesInvoiceRow(company: Company, invoiceId: string) {
   return company.db
     .selectFrom("salesInvoice")
-    .select(["status", "postingDate", "sendError"])
+    .select(["status", "postingDate", "sendError", "sentAt", "sendQueuedAt"])
     .where("id", "=", invoiceId)
     .executeTakeFirstOrThrow();
 }
@@ -266,6 +299,157 @@ test("a send that fails after the post keeps the invoice posted, stamps the erro
   expect(row.status).toBe("Submitted");
   expect(row.postingDate).toBe(company.today);
   expect(row.sendError).toEqual(expect.any(String));
+});
+
+/** A contact of the invoice's customer with an email, as a person picks it. */
+async function emailableContact(company: Company) {
+  const customerContactId = `${company.prefix}-contact-buyer`;
+  await seed(company, async (trx) => {
+    const contact = await trx
+      .insertInto("contact")
+      .values({
+        email: "buyer@buyer.com",
+        firstName: "Bea",
+        lastName: "Buyer",
+        isCustomer: true,
+        companyId: company.companyId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("customerContact")
+      .values({
+        id: customerContactId,
+        customerId: company.customerId,
+        contactId: contact.id,
+        companyId: company.companyId
+      })
+      .execute();
+  });
+  return customerContactId;
+}
+
+const emailEvents = (company: Company, invoiceId: string) =>
+  receivedEvents({ invoiceId, companyId: company.companyId }).filter(
+    (event) => event.name === "carbon/sales-invoice.email"
+  );
+
+// "Emailed" means the mail server took it: the post only hands the send on.
+test("an Email post queues the send: the invoice reads Sending, not Emailed, and the email job gets the chosen contact and CC", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const customerContact = await emailableContact(company);
+
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "Email",
+    customerContact,
+    cc: ["cc@buyer.com"]
+  });
+
+  expect(posted.error).toBeNull();
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    status: "Submitted",
+    sentAt: null,
+    sendError: null,
+    sendQueuedAt: expect.anything()
+  });
+  expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
+    {
+      companyId: company.companyId,
+      invoiceId,
+      customerContactId: customerContact,
+      cc: ["cc@buyer.com"]
+    }
+  ]);
+});
+
+test("a send the job runner refuses reads Not sent", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const customerContact = await emailableContact(company);
+
+  await refusingEvents({ invoiceId }, () =>
+    postSalesInvoice(contextOf(company, filingClient), {
+      invoiceId,
+      notification: "Email",
+      customerContact
+    })
+  );
+
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    status: "Submitted",
+    sentAt: null,
+    sendError: "Failed to send email",
+    sendQueuedAt: null
+  });
+});
+
+test("a posted invoice never sent is sent to the chosen contact and CC", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const customerContact = await emailableContact(company);
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    customerContact,
+    cc: ["cc@buyer.com"]
+  });
+
+  expect(sent.error).toBeNull();
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    sentAt: null,
+    sendError: null,
+    sendQueuedAt: expect.anything()
+  });
+  expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
+    {
+      companyId: company.companyId,
+      invoiceId,
+      customerContactId: customerContact,
+      cc: ["cc@buyer.com"]
+    }
+  ]);
+});
+
+test("an invoice already emailed is refused a second send", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const customerContact = await emailableContact(company);
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId
+  });
+  expect(posted.error).toBeNull();
+  await seed(company, (trx) =>
+    trx
+      .updateTable("salesInvoice")
+      .set({ sentAt: "2026-12-10T08:00:00Z", sentTo: "buyer@buyer.com" })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    customerContact,
+    cc: []
+  });
+
+  expect(sent.error?.category).toBe("rule");
+  expect(emailEvents(company, invoiceId)).toEqual([]);
 });
 
 test("a purchase invoice whose post fails goes back to Draft with the posting's refusal", async ({

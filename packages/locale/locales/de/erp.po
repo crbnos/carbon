@@ -12420,6 +12420,9 @@ msgstr "Stunden bearbeiten…"
 msgid "Edit Inspection Plan"
 msgstr "Prüfplan bearbeiten"
 
+msgid "Edit invoice document"
+msgstr "Rechnungsdokument bearbeiten"
+
 msgid "Edit Item Group"
 msgstr "Artikelgruppe bearbeiten"
 
@@ -28999,11 +29002,17 @@ msgstr "Einladung senden"
 msgid "Send Invites"
 msgstr "Einladungen senden"
 
+msgid "Send invoice"
+msgstr "Rechnung senden"
+
 msgid "Send Notifications"
 msgstr "Benachrichtigungen senden"
 
 msgid "Send order confirmation"
 msgstr "Auftragsbestätigung senden"
+
+msgid "Send queued at"
+msgstr "Versand in Warteschlange seit"
 
 msgid "Send Reminder"
 msgstr "Erinnerung senden"
@@ -29037,6 +29046,9 @@ msgstr "Defekte Einheiten zur Korrektur an einen früheren Arbeitsschritt zurüc
 
 msgid "Sending invoice"
 msgstr "Rechnung wird versendet"
+
+msgid "Sending…"
+msgstr "Wird gesendet…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Sendet dieses Dokument zur Genehmigung, bevor es aktiv werden kann."

@@ -12420,6 +12420,9 @@ msgstr "Saatleri düzenle…"
 msgid "Edit Inspection Plan"
 msgstr "Kontrol Planı Düzenle"
 
+msgid "Edit invoice document"
+msgstr "Fatura belgesini düzenle"
+
 msgid "Edit Item Group"
 msgstr "Ürün Grubunu Düzenle"
 
@@ -28999,11 +29002,17 @@ msgstr "Davet Gönder"
 msgid "Send Invites"
 msgstr "Davet Gönder"
 
+msgid "Send invoice"
+msgstr "Faturayı gönder"
+
 msgid "Send Notifications"
 msgstr "Bildirim Gönder"
 
 msgid "Send order confirmation"
 msgstr "Sipariş onayı gönder"
+
+msgid "Send queued at"
+msgstr "Gönderim kuyrukta olduğu an"
 
 msgid "Send Reminder"
 msgstr "Hatırlatıcı Gönder"
@@ -29037,6 +29046,9 @@ msgstr "Hatalı ürünleri hurdalanması yerine, daha önceki bir operasyona dü
 
 msgid "Sending invoice"
 msgstr "Fatura gönderiliyor"
+
+msgid "Sending…"
+msgstr "Gönderiliyor…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."

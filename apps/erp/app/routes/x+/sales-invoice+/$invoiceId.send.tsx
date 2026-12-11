@@ -5,13 +5,18 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
+import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 
-/** Re-sends a posted invoice whose send failed. */
+/** Sends a posted invoice to the contact and CC chosen in the Send dialog. */
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator().request(args, { params: ["invoiceId"] });
+  const input = await validator(salesInvoiceSendValidator).request(args, {
+    params: ["invoiceId"]
+  });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   return api.invoicing.sendSalesInvoice({
-    invoiceId: input.params.invoiceId
+    invoiceId: input.params.invoiceId,
+    customerContact: input.data.customerContact,
+    cc: input.data.cc
   });
 }

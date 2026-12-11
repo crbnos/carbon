@@ -597,20 +597,30 @@ export const voidSalesInvoice = defineServiceFn({
 });
 
 /**
- * Send a posted sales invoice again, after its send failed.
+ * Send a posted sales invoice that was not sent, or whose send failed
  *
  * @remarks
  * Refused for an invoice that is not posted, is voided, or was already sent.
- * Queues invoice automation with `resend`: it sends through Stripe when the
- * invoice's recurring source sends via Stripe, otherwise by email.
+ * With `customerContact`, emails the invoice to that contact and `cc`: the
+ * invoice reads "Sending…" until the mail server accepts or refuses it.
+ * Without it, queues invoice automation with `resend`: it sends through
+ * Stripe when the invoice's recurring source sends via Stripe, otherwise by
+ * email to the invoice's contact.
+ *
+ * @param customerContact - The customer contact to email. It must have an email address.
+ * @param cc - Who else gets a copy, instead of the default CC.
  *
  * @mcp
  */
 export const sendSalesInvoice = defineServiceFn({
-  input: z.object({ invoiceId: z.string() }),
+  input: z.object({
+    invoiceId: z.string(),
+    customerContact: z.string().optional(),
+    cc: z.array(z.string()).optional()
+  }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
-  async run(ctx, { invoiceId }) {
+  async run(ctx, { invoiceId, customerContact, cc }) {
     const companyId = ctx.company.id;
     const invoice = await ctx.asCaller.supabase
       .from("salesInvoice")
@@ -633,6 +643,29 @@ export const sendSalesInvoice = defineServiceFn({
     }
     if (invoice.data.sentAt) {
       return ctx.error("rule", "This invoice has already been sent");
+    }
+
+    if (customerContact) {
+      if (
+        !(await customerContactHasEmail(
+          ctx.asSystem.supabase,
+          customerContact,
+          companyId
+        ))
+      ) {
+        return ctx.error("rule", "The contact has no email address");
+      }
+      const warning = await service.queueSalesInvoiceEmail(
+        ctx.asSystem.supabase,
+        {
+          companyId,
+          invoiceId,
+          customerContactId: customerContact,
+          cc: cc ?? []
+        }
+      );
+      if (warning) return ctx.error("rule", warning);
+      return { invoiceId };
     }
 
     try {

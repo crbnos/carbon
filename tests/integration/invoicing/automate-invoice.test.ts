@@ -255,7 +255,14 @@ const posted = (company: Company, row: InvoiceRow = {}) =>
 const invoiceOf = (company: Company) =>
   company.db
     .selectFrom("salesInvoice")
-    .select(["status", "automationHoldReason", "sentAt", "sentTo", "sendError"])
+    .select([
+      "status",
+      "automationHoldReason",
+      "sentAt",
+      "sentTo",
+      "sendError",
+      "sendQueuedAt"
+    ])
     .where("id", "=", invoiceId(company))
     .executeTakeFirstOrThrow();
 
@@ -724,13 +731,22 @@ const email = (
   t: TwoCompanies,
   { client } = jobClient(),
   f: Company = t.company,
-  db = f.db
+  db = f.db,
+  {
+    recipient,
+    file
+  }: {
+    recipient?: { customerContactId: string; cc: string[] };
+    file?: boolean;
+  } = {}
 ) =>
   emailPostedInvoice({
     client,
     db,
     companyId: t.company.companyId,
-    invoiceId: invoiceId(f)
+    invoiceId: invoiceId(f),
+    recipient,
+    file
   });
 
 const receivables = (company: Company, address: string) =>
@@ -870,6 +886,68 @@ test("mail the server refuses is said on the invoice", async ({
     result,
     (result as { sendError: string }).sendError
   );
+});
+
+/** A send a person started: the invoice reads "Sending…" until the job ends it. */
+const queueSend = (company: Company) =>
+  change(company, "salesInvoice", invoiceId(company), {
+    sendQueuedAt: "2026-12-10T08:00:00Z"
+  });
+
+test("an email to a chosen contact and CC goes to both, files no PDF, and ends the send queue", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await receivables(f, "ar@acme.com");
+  await put(f, "contact", {
+    id: `${f.prefix}-chosen`,
+    companyId: f.companyId,
+    email: "chosen@buyer.com",
+    firstName: "Cho",
+    lastName: "Sen",
+    isCustomer: true
+  });
+  await put(f, "customerContact", {
+    id: `${f.prefix}-chosen-customer-contact`,
+    customerId: f.customerId,
+    contactId: `${f.prefix}-chosen`,
+    companyId: f.companyId
+  });
+  await queueSend(f);
+
+  await email(companies, jobClient(), f, f.db, {
+    recipient: {
+      customerContactId: `${f.prefix}-chosen-customer-contact`,
+      cc: ["cc@buyer.com"]
+    },
+    file: false
+  });
+
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["chosen@buyer.com", "cc@buyer.com"]
+  ]);
+  expect(await invoiceOf(f)).toMatchObject({
+    sentAt: expect.anything(),
+    sentTo: "chosen@buyer.com, cc@buyer.com",
+    sendError: null,
+    sendQueuedAt: null
+  });
+  expect(await documentsOf(f)).toHaveLength(0);
+});
+
+test("mail the server refuses ends the send queue and says it on the invoice", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await queueSend(company);
+  smtp.refusal = "550 mailbox unavailable";
+  await email(companies);
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: expect.stringContaining("550 mailbox unavailable"),
+    sendQueuedAt: null
+  });
 });
 
 // Without `sentAt` it reads as unsent, and a Send would email it again.

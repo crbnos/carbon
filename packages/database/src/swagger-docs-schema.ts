@@ -32226,6 +32226,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32399,6 +32402,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -32524,6 +32530,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
           },
           {
             $ref: "#/parameters/body.salesInvoice"
@@ -90787,6 +90796,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoices.invoiceCustomerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendQueuedAt"
           },
           {
             $ref: "#/parameters/select"
@@ -161416,6 +161428,10 @@ export default {
         customerContractId: {
           format: "text",
           type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -188904,6 +188920,10 @@ export default {
         },
         invoiceCustomerName: {
           format: "text",
+          type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -223245,6 +223265,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesInvoice.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customFieldTable": {
       name: "customFieldTable",
       description: "customFieldTable",
@@ -253836,6 +253862,12 @@ export default {
     },
     "rowFilter.salesInvoices.invoiceCustomerName": {
       name: "invoiceCustomerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.sendQueuedAt": {
+      name: "sendQueuedAt",
       required: false,
       in: "query",
       type: "string"

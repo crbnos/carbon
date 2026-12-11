@@ -49,6 +49,24 @@ describe("invoiceEmailCc", () => {
   ])("copies %s", (_, overrides, cc) => {
     expect(base(overrides)).toEqual(cc);
   });
+
+  // The person chose the CC in the Send dialog: no default is added behind them.
+  it("a chosen CC replaces the customer's and the company's default CC and the receivables mailbox", () => {
+    expect(
+      base({
+        customerDefaultCc: ["boss@buyer.com"],
+        chosen: ["cc@buyer.com"]
+      })
+    ).toEqual(["cc@buyer.com"]);
+  });
+
+  it("a chosen CC never repeats the recipient, and drops duplicates in any case", () => {
+    expect(
+      base({
+        chosen: ["AP@buyer.com", "cc@buyer.com", " CC@buyer.com ", " "]
+      })
+    ).toEqual(["cc@buyer.com"]);
+  });
 });
 
 describe("isPostedSalesInvoice", () => {

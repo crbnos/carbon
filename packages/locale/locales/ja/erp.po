@@ -12420,6 +12420,9 @@ msgstr "時間を編集…"
 msgid "Edit Inspection Plan"
 msgstr "検査計画を編集"
 
+msgid "Edit invoice document"
+msgstr "請求書の文書を編集"
+
 msgid "Edit Item Group"
 msgstr "アイテムグループを編集"
 
@@ -28999,11 +29002,17 @@ msgstr "招待を送信"
 msgid "Send Invites"
 msgstr "招待を送信"
 
+msgid "Send invoice"
+msgstr "請求書を送信"
+
 msgid "Send Notifications"
 msgstr "通知を送信"
 
 msgid "Send order confirmation"
 msgstr "注文確認を送信"
+
+msgid "Send queued at"
+msgstr "送信キュー待ち日時"
 
 msgid "Send Reminder"
 msgstr "リマインダーを送信"
@@ -29037,6 +29046,9 @@ msgstr "不良ユニットをスクラップするのではなく、以前の操
 
 msgid "Sending invoice"
 msgstr "請求書を送信中"
+
+msgid "Sending…"
+msgstr "送信中…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"

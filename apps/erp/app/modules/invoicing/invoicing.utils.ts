@@ -625,3 +625,65 @@ export function daysPastDue(asOfDate: string, dateDue: string | null) {
   if (!dateDue) return null;
   return Math.max(0, parseDate(asOfDate).compare(parseDate(dateDue)));
 }
+
+/** The columns that say whether an invoice went out. */
+export type SalesInvoiceSendFields = {
+  status: string | null;
+  postingDate: string | null;
+  automationHoldReason: string | null;
+  sentAt: string | null;
+  sentTo: string | null;
+  sendError: string | null;
+  sendQueuedAt: string | null;
+};
+
+export type SalesInvoiceSendState =
+  | "Emailed"
+  | "Sent via Stripe"
+  | "Sending"
+  | "Not sent"
+  | "Unsent";
+
+/** How a posted invoice's send stands; null before the post and once voided. */
+export function salesInvoiceSendState(
+  invoice: SalesInvoiceSendFields
+): SalesInvoiceSendState | null {
+  if (invoice.status === "Voided") return null;
+  // Posted, as the header reads it: the post stamps a posting date.
+  if (invoice.postingDate === null) return null;
+  // A Stripe send stamps `sentTo: "Stripe"`: Stripe emailed it, not Carbon.
+  if (invoice.sentAt) {
+    return invoice.sentTo === "Stripe" ? "Sent via Stripe" : "Emailed";
+  }
+  // A queued send clears the last error, so an error beside a queue is older.
+  if (invoice.sendQueuedAt) return "Sending";
+  if (invoice.sendError) return "Not sent";
+  return "Unsent";
+}
+
+export type SalesInvoiceState =
+  | "Draft"
+  | "Needs Review"
+  | "Posted"
+  | "Voided"
+  | Exclude<SalesInvoiceSendState, "Unsent">;
+
+/** The one label a billing period shows for its invoice. */
+export function salesInvoiceState(
+  invoice: SalesInvoiceSendFields
+): SalesInvoiceState {
+  if (invoice.status === "Voided") return "Voided";
+  const sendState = salesInvoiceSendState(invoice);
+  if (sendState === null) {
+    return invoice.status === "Draft" && invoice.automationHoldReason
+      ? "Needs Review"
+      : "Draft";
+  }
+  return sendState === "Unsent" ? "Posted" : sendState;
+}
+
+/** A posted invoice not yet emailed and not sending can be sent. */
+export function canSendSalesInvoice(invoice: SalesInvoiceSendFields): boolean {
+  const sendState = salesInvoiceSendState(invoice);
+  return sendState === "Unsent" || sendState === "Not sent";
+}
