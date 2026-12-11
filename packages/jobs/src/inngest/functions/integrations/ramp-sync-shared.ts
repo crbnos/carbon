@@ -441,20 +441,16 @@ export async function getRampCurrencyDecimals(
   return validated.value;
 }
 
-/** The rate on `asOf` (a bill's own date) when given, else today's. */
 export async function getRampExchangeRate(
   ctx: RampSyncContext,
-  currencyCode: string,
-  asOf?: string | null
+  currencyCode: string
 ): Promise<number> {
   if (currencyCode === ctx.baseCurrency) return 1;
-  const cacheKey = asOf ? `${currencyCode}:${asOf}` : currencyCode;
-  const cached = ctx.exchangeRateCache.get(cacheKey);
+  const cached = ctx.exchangeRateCache.get(currencyCode);
   if (cached !== undefined) return cached;
   const { data, error } = await ctx.client.rpc("get_exchange_rate", {
     p_company_id: ctx.companyId,
-    p_currency_code: currencyCode,
-    ...(asOf ? { p_as_of: asOf } : {})
+    p_currency_code: currencyCode
   });
   if (error) {
     throw new Error(
@@ -463,7 +459,7 @@ export async function getRampExchangeRate(
   }
   const validated = validateRampExchangeRate(data, currencyCode);
   if (!validated.ok) throw new Error(validated.error);
-  ctx.exchangeRateCache.set(cacheKey, validated.value);
+  ctx.exchangeRateCache.set(currencyCode, validated.value);
   return validated.value;
 }
 

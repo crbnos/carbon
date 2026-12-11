@@ -19,6 +19,7 @@ import {
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { stripSpecialCharacters } from "@carbon/utils/string";
+import { parseDate } from "@internationalized/date";
 import {
   isPostedRampBill,
   type RampBillLine,
@@ -172,11 +173,45 @@ async function buildBillLines(
 /**
  * The day a Ramp bill belongs to: the accounting date its user set in Ramp,
  * else the supplier's invoice date. Null leaves the post on today's date.
+ *
+ * A value that is not a calendar date is passed over. The posting refuses one
+ * before its body runs, which leaves the claimed invoice Pending for good.
  */
 export function rampBillPostingDate(
   bill: Pick<RampBill, "accounting_date" | "issued_at">
 ): string | null {
-  return (bill.accounting_date ?? bill.issued_at)?.slice(0, 10) || null;
+  for (const value of [bill.accounting_date, bill.issued_at]) {
+    const day = value?.slice(0, 10);
+    if (!day) continue;
+    try {
+      return parseDate(day).toString();
+    } catch {
+      // Not YYYY-MM-DD: try the next date.
+    }
+  }
+  return null;
+}
+
+/** A dated post that did not go through, as `postRampInvoiceOn` observed it. */
+type FailedRampPost = {
+  fail: string;
+  /** The invoice's status read back after the post. */
+  status?: string;
+  postError?: string;
+  /** The post answered with a refusal (a 4xx), not a failure. */
+  refused?: boolean;
+};
+
+/**
+ * Whether a dated post that did not go through is tried again on today's
+ * date: only when the post refused it and returned the invoice to Draft. A
+ * failure (a lost connection, a deadlock) says nothing about the date, so the
+ * bill keeps its own date for the next run.
+ */
+export function postsTodayInstead(
+  dated: Pick<FailedRampPost, "status" | "refused">
+): boolean {
+  return dated.status === "Draft" && dated.refused === true;
 }
 
 /**
@@ -187,7 +222,8 @@ export function rampBillPostingDate(
  * With a `postingDate` the invoice posts on that day. When the post refuses
  * the date (a locked or closed period, a date before the cutover, a line that
  * keeps today's date) it has returned the invoice to Draft, and the invoice
- * posts today instead; `datedToday` carries the reason.
+ * posts today instead; `datedToday` carries the reason. A post that failed is
+ * not tried on today's date (`postsTodayInstead`).
  */
 export async function postRampInvoice(
   ctx: RampSyncContext,
@@ -195,7 +231,7 @@ export async function postRampInvoice(
   postingDate?: string | null
 ): Promise<{ readableId: string; datedToday?: string } | { fail: string }> {
   const dated = await postRampInvoiceOn(ctx, invoiceRowId, postingDate);
-  if (!postingDate || !("fail" in dated) || dated.status !== "Draft") {
+  if (!postingDate || !("fail" in dated) || !postsTodayInstead(dated)) {
     return dated;
   }
   const today = await postRampInvoiceOn(ctx, invoiceRowId, null);
@@ -208,9 +244,7 @@ async function postRampInvoiceOn(
   ctx: RampSyncContext,
   invoiceRowId: string,
   postingDate: string | null | undefined
-): Promise<
-  { readableId: string } | { fail: string; status?: string; postError?: string }
-> {
+): Promise<{ readableId: string } | FailedRampPost> {
   const info = await ctx.client
     .from("purchaseInvoice")
     .select("invoiceId, status")
@@ -247,6 +281,7 @@ async function postRampInvoiceOn(
   }
 
   let postError: string | undefined;
+  let refused = false;
   try {
     const posted = await posting(
       "post-purchase-invoice",
@@ -262,6 +297,10 @@ async function postRampInvoiceOn(
       }
     );
     postError = posted.error?.message;
+    refused =
+      posted.error !== null &&
+      posted.error.status >= 400 &&
+      posted.error.status < 500;
   } catch (error) {
     postError = error instanceof Error ? error.message : String(error);
   }
@@ -273,7 +312,7 @@ async function postRampInvoiceOn(
     .maybeSingle();
   const outcome = observedPost(readableId, observed, postError);
   return "fail" in outcome
-    ? { ...outcome, status: observed.data?.status, postError }
+    ? { ...outcome, status: observed.data?.status, postError, refused }
     : outcome;
 }
 
@@ -438,11 +477,7 @@ async function syncBill(
     const currencyCode = wireAmount?.currency_code ?? bill.currency_code;
     if (!currencyCode) throw new Error("Ramp bill has no verified currency");
     const decimals = await getRampCurrencyDecimals(ctx, currencyCode);
-    const exchangeRate = await getRampExchangeRate(
-      ctx,
-      currencyCode,
-      rampBillPostingDate(bill)
-    );
+    const exchangeRate = await getRampExchangeRate(ctx, currencyCode);
     const total = await normalizeVerifiedMinorAmount(
       ctx,
       bill.amount,
@@ -536,7 +571,13 @@ async function syncBill(
           }
         : {})
     });
-    const billDate = rampBillPostingDate(bill);
+    // A line on a purchase order or a project keeps today's date by rule, so
+    // asking for the bill's date would only be refused: post it once, today.
+    const billDate = built.lines.some(
+      (line) => line.purchaseOrderLineId || line.projectId
+    )
+      ? null
+      : rampBillPostingDate(bill);
     const posted = await postRampInvoice(ctx, staged.invoiceRowId, billDate);
     if ("fail" in posted) throw new Error(posted.fail);
     if (staged.status === "Draft") {
