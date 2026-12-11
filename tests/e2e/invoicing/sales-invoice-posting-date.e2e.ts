@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getTestId } from "@carbon/testing";
-import { expect } from "@carbon/testing/helpers";
+import { createUi, expect, unique } from "@carbon/testing/helpers";
 import { formatDate } from "@carbon/utils/date";
 import { parseDate } from "@internationalized/date";
 import { inDays, thisMonthStart } from "../records/made-up.ts";
@@ -85,56 +85,77 @@ test("posting an order invoice defaults to its draft issue date, previews its du
   );
 });
 
-test("a stale due date requires a refreshed preview and a second confirmation", async ({
+test("a payment term changed after preview requires a fresh due date and a second confirmation", async ({
   carbon,
   page
 }) => {
+  const term = unique("Invoice term");
   const customer = await carbon.customer.create();
   const { name: service } = await carbon.service.create();
-  const invoice = await carbon.salesInvoice.create({ customer });
-  await invoice.addLine({ service, quantity: 1, unitPrice: 100 });
+  const accounting = await page.context().newPage();
+  const terms = createUi(accounting);
+  await accounting.goto(
+    new URL("/x/accounting/payment-terms/new", page.url()).href
+  );
+  await terms.fill("name", term);
+  await terms.fill("daysDue", 30);
+  await terms.press("Save", { saves: true });
+  await terms.press(term);
 
+  const invoice = await carbon.salesInvoice.create({
+    customer,
+    paymentTerm: term
+  });
+  await invoice.addLine({ service, quantity: 1, unitPrice: 100 });
   const today = inDays(0);
   const net30 = inDays(30);
-  const previewPath = `/api/sales-invoice/${invoice.id}/posting-date`;
-  // Simulate an earlier preview computed when this Net 30 invoice was
-  // prepaid. The real post must compare the exact date shown in the dialog.
-  const freshPreview = Promise.withResolvers<void>();
-  let firstRead = true;
-  await page.route(
-    (url) => url.pathname === previewPath,
-    async (route) => {
-      if (firstRead) {
-        firstRead = false;
-        await route.fulfill({
-          json: { data: { postingDate: today, dateDue: today }, error: null }
-        });
-      } else {
-        await freshPreview.promise;
-        await route.continue();
-      }
-    }
-  );
-
   const dialog = carbon.ui.dialog("salesInvoice.post");
   const post = dialog.named("Post Invoice");
+  await carbon.ui.action("salesInvoice.post").tap();
+  await dialog.sees("Due Date", net30);
+  await expect(post).toBeEnabled();
+
+  // Accounting changes the actual term in a second tab while the invoice
+  // still shows the Net 30 preview the user is about to confirm.
+  await terms.fill("daysDue", 0);
+  await terms.press("Save", { saves: true });
+  await expect(terms.named(term)).toBeVisible();
+  await dialog.sees(net30);
+
+  // Hold only the post-conflict refresh so the disabled state is observable.
+  // Both previews and both submissions go to the real application.
+  const isRefresh = (url: URL) =>
+    url.pathname === `/api/sales-invoice/${invoice.id}/posting-date` &&
+    url.searchParams.has("refresh");
+  const releaseRefresh = Promise.withResolvers<void>();
+  await page.route(isRefresh, async (route) => {
+    await releaseRefresh.promise;
+    await route.continue();
+  });
   try {
-    await carbon.ui.action("salesInvoice.post").tap();
-    await dialog.sees("Due Date", today);
-    await expect(post).toBeEnabled();
-    const refreshing = page.waitForRequest(
-      (request) => new URL(request.url()).pathname === previewPath
-    );
-    await post.click();
-    await refreshing;
+    await Promise.all([
+      page.waitForRequest((request) => isRefresh(new URL(request.url()))),
+      post.click()
+    ]);
     await expect(post).toBeDisabled();
   } finally {
-    freshPreview.resolve();
+    releaseRefresh.resolve();
   }
-
-  await dialog.sees(/Review the updated due date before posting/, net30);
+  await dialog.sees(
+    /Review the updated due date before posting/,
+    "Due Date",
+    today
+  );
+  await accounting.goto(
+    new URL(`/x/sales-invoice/${invoice.id}`, page.url()).href
+  );
+  await terms.status().sees("Draft");
+  await accounting.close();
   await dialog.submit();
   await invoice.assert.hasStatus("Submitted");
+  await expect(page.getByTestId(getTestId("field", "dateDue"))).toContainText(
+    formatDate(today)
+  );
   await invoice.assert.hasJournal(
     { "1110": { debit: 100 }, "4010": { credit: 100 } },
     today
