@@ -7,11 +7,15 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 
-/** Sends a posted invoice to the contact and CC chosen in the Send dialog. */
+/**
+ * Sends a posted invoice to the contact and CC chosen in the Send dialog.
+ * With no contact it retries the way the invoice's recurring source sends
+ * (Stripe's Send, which opens no dialog).
+ */
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(salesInvoiceSendValidator).request(args, {
-    params: ["invoiceId"]
-  });
+  const input = await validator(
+    salesInvoiceSendValidator.partial({ customerContact: true })
+  ).request(args, { params: ["invoiceId"] });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   return api.invoicing.sendSalesInvoice({

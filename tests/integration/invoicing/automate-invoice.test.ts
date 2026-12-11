@@ -21,9 +21,9 @@ import {
   INVOICE_SEND_STRIPE_NOT_CONNECTED,
   invoiceSentStampFailed,
   postSalesInvoiceUnattended,
-  resolveInvoiceAutomation,
   sendPostedInvoiceViaStripe
 } from "@packages/jobs/src/invoicing/automate-invoice";
+import { resolveInvoiceAutomation } from "@packages/lib/src/invoice-automation.server";
 import { stripe } from "@packages/stripe/src/stripe.server";
 import { createClient } from "@supabase/supabase-js";
 import { type TwoCompanies } from "@tests/helpers/callers";

@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { resolveInvoiceAutomation } from "@carbon/lib/invoice-automation.server";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
   postSalesInvoiceUnattended,
-  resolveInvoiceAutomation,
   sendPostedInvoiceViaStripe
 } from "../../../invoicing/automate-invoice";
 import { inngest } from "../../client";

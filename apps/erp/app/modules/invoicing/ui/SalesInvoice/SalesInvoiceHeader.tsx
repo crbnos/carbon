@@ -5,6 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { usePrinting } from "@carbon/printing/ui";
+import { useAction } from "@carbon/query";
 import {
   Button,
   DropdownMenu,
@@ -16,6 +17,7 @@ import {
   HStack,
   MENU_ITEM_SHORTCUTS,
   Status,
+  toast,
   useDisclosure
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
@@ -65,6 +67,7 @@ import {
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { getPayInvoiceHref } from "~/modules/invoicing/ui/Payment/PaymentForm";
 import type { SalesInvoicePostFactsResponse } from "~/routes/api+/sales-invoice.$invoiceId.post-facts";
+import type { action as sendAction } from "~/routes/x+/sales-invoice+/$invoiceId.send";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import SalesInvoicePostModal, {
@@ -147,6 +150,7 @@ const SalesInvoiceHeader = () => {
       defaultCc: string[];
       orgHasCredits: boolean;
       stripeInvoiceUrl: string | null;
+      sendsViaStripe: boolean;
     } & DocumentForceDeleteData
   >(path.to.salesInvoice(invoiceId));
 
@@ -167,6 +171,12 @@ const SalesInvoiceHeader = () => {
   const sentTo = salesInvoice.sentTo ?? "";
   const sentDate = formatDate(salesInvoice.sentAt);
   const sendState = salesInvoiceSendState(salesInvoice);
+  // A Stripe source's Send retries through Stripe, with no dialog; anything
+  // else is emailed to the contact the dialog picks.
+  const sendsViaStripe = routeData.sendsViaStripe;
+  const stripeSendFetcher = useAction<typeof sendAction>({
+    onSuccess: () => toast.success(t`Sending invoice`)
+  });
 
   const [relatedDocs, setRelatedDocs] = useState<{
     salesOrders: { id: string; readableId: string }[];
@@ -476,20 +486,34 @@ const SalesInvoiceHeader = () => {
                 </DropdownMenu>
               </RecordAction>
             )}
-            {canSendSalesInvoice(salesInvoice) && canEmail && (
-              <RecordAction slot="overflow">
-                <Button
-                  variant="secondary"
-                  leftIcon={<LuSend />}
-                  isDisabled={
-                    !permissions.has({ "invoicing.salesInvoices": "Edit" })
-                  }
-                  onClick={sendDisclosure.onOpen}
-                >
-                  <Trans>Send</Trans>
-                </Button>
-              </RecordAction>
-            )}
+            {canSendSalesInvoice(salesInvoice) &&
+              (sendsViaStripe || canEmail) && (
+                <RecordAction slot="overflow">
+                  <Button
+                    variant="secondary"
+                    leftIcon={<LuSend />}
+                    isLoading={stripeSendFetcher.state !== "idle"}
+                    isDisabled={
+                      stripeSendFetcher.state !== "idle" ||
+                      !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                    }
+                    onClick={
+                      sendsViaStripe
+                        ? () =>
+                            stripeSendFetcher.submit(
+                              {},
+                              {
+                                method: "post",
+                                action: path.to.salesInvoiceSend(invoiceId)
+                              }
+                            )
+                        : sendDisclosure.onOpen
+                    }
+                  >
+                    <Trans>Send</Trans>
+                  </Button>
+                </RecordAction>
+              )}
             {hasPdfPrinter && (
               <RecordAction slot="overflow">
                 <PrintButton

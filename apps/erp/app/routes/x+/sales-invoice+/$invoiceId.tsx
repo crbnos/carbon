@@ -9,6 +9,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { createMappingService } from "@carbon/ee/accounting";
 import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
+import { resolveInvoiceAutomation } from "@carbon/lib/invoice-automation.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
@@ -25,6 +26,7 @@ import { DocumentForceDeleteBanner } from "~/components/ForceDelete/DocumentForc
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
 import { getCurrencyByCode } from "~/modules/accounting/accounting.service";
 import { getDocumentForceDeleteData } from "~/modules/invoicing/invoicing.service";
+import { canSendSalesInvoice } from "~/modules/invoicing/invoicing.utils";
 import SalesInvoiceExplorer from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceExplorer";
 import SalesInvoiceHeader from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceHeader";
 import SalesInvoiceProperties from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceProperties";
@@ -159,6 +161,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
+  // Send goes out the way the invoice's recurring source sends: a Stripe
+  // source retries through Stripe, anything else opens the email dialog.
+  let sendsViaStripe = false;
+  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data)) {
+    try {
+      sendsViaStripe =
+        (await resolveInvoiceAutomation(serviceRole, companyId, invoiceId)) ===
+        "Post and Send via Stripe";
+    } catch (err) {
+      logger.error("Failed to read the invoice's send mode", {
+        companyId,
+        invoiceId,
+        error: err
+      });
+    }
+  }
+
   // A delivery invoice of a financed contract: the liquidation the
   // government will take from it. Degrades to null without the feature.
   let expectedLiquidation: number | null = null;
@@ -203,6 +222,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     defaultCc,
     orgHasCredits,
     stripeInvoiceUrl,
+    sendsViaStripe,
     // The tax a new line opens with (customer, ship-to, no item).
     resolvedTax: tax.data
       ? {
