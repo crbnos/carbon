@@ -60,7 +60,8 @@ export function RequestPurchase({
   });
   if (isRequested) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      // Beside "Add stock to a bin": centred on the button, not on its foot.
+      <p className="flex items-center gap-2 text-sm text-muted-foreground md:self-center">
         <LuCheck aria-hidden className="size-4" />
         <Trans>Purchasing has been asked for this part.</Trans>
       </p>
