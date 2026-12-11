@@ -82,7 +82,7 @@ describe("serveMcpRequest", () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "call_destructive_tool",
       "call_read_tool",
-      "call_tool",
+      "call_write_tool",
       "describe_tool",
       "search_tools"
     ]);
@@ -131,42 +131,24 @@ describe("serveMcpRequest", () => {
     );
     expect(hints).toEqual({
       call_read_tool: [true, false],
-      call_tool: [false, false],
+      call_write_tool: [false, false],
       call_destructive_tool: [false, true],
       describe_tool: [true, false],
       search_tools: [true, false]
     });
   });
 
-  // call_tool keeps running reads, so a client or prompt written before
-  // call_read_tool existed still works (and asks, as it did then).
   it.each([
-    {
-      label: "READ",
-      classification: "READ",
-      through: "call_read_tool and call_tool",
-      runs: ["call_read_tool", "call_tool"]
-    },
-    {
-      label: "WRITE",
-      classification: "WRITE",
-      through: "call_tool",
-      runs: ["call_tool"]
-    },
+    { label: "READ", classification: "READ", runs: "call_read_tool" },
+    { label: "WRITE", classification: "WRITE", runs: "call_write_tool" },
     {
       label: "DESTRUCTIVE",
       classification: "DESTRUCTIVE",
-      through: "call_destructive_tool",
-      runs: ["call_destructive_tool"]
+      runs: "call_destructive_tool"
     },
-    {
-      label: "unclassified",
-      classification: undefined,
-      through: "call_tool",
-      runs: ["call_tool"]
-    }
+    { label: "unclassified", classification: undefined, runs: "call_write_tool" }
   ])(
-    "runs $label operations only through $through",
+    "runs $label operations only through $runs",
     async ({ classification, runs }) => {
       const client = await connect({
         name: "sales_postThing",
@@ -175,7 +157,7 @@ describe("serveMcpRequest", () => {
       });
       for (const tool of [
         "call_read_tool",
-        "call_tool",
+        "call_write_tool",
         "call_destructive_tool"
       ]) {
         callOperation.mockClear();
@@ -183,7 +165,7 @@ describe("serveMcpRequest", () => {
           name: tool,
           arguments: { name: "sales_postThing", arguments: {} }
         });
-        if (runs.includes(tool)) {
+        if (tool === runs) {
           expect(result.isError).toBeFalsy();
           expect(callOperation).toHaveBeenCalledTimes(1);
         } else {
@@ -192,7 +174,7 @@ describe("serveMcpRequest", () => {
             content: [
               {
                 type: "text",
-                text: `Error: sales_postThing is ${classification ?? "unclassified"}: call it with ${runs[0]}. Nothing was called.`
+                text: `Error: sales_postThing is ${classification ?? "unclassified"}: call it with ${runs}. Nothing was called.`
               }
             ]
           });
@@ -201,6 +183,59 @@ describe("serveMcpRequest", () => {
       }
     }
   );
+
+  // A session that listed its tools before call_write_tool existed still
+  // calls call_tool; a new session never sees it.
+  it("keeps the unlisted call_tool running reads and writes, with a deprecation notice", async () => {
+    for (const [classification, era] of [
+      ["READ", "legacy"],
+      ["WRITE", "modern"]
+    ] as const) {
+      const client = await connect(
+        { name: "sales_postThing", module: "sales", classification },
+        false,
+        era
+      );
+      const { tools } = await client.listTools();
+      expect(tools.map((tool) => tool.name)).not.toContain("call_tool");
+
+      callOperation.mockClear();
+      const result = await client.callTool({
+        name: "call_tool",
+        arguments: { name: "sales_postThing", arguments: {} }
+      });
+      expect(result.isError).toBeFalsy();
+      expect(callOperation).toHaveBeenCalledTimes(1);
+      expect(result.content).toEqual([
+        { type: "text", text: "# sales_postThing.csv\r\nid\r\ncust_1" },
+        {
+          type: "text",
+          text: expect.stringContaining("call_tool is deprecated")
+        }
+      ]);
+    }
+  });
+
+  it("refuses a DESTRUCTIVE operation through the unlisted call_tool", async () => {
+    const client = await connect({
+      name: "sales_deleteThing",
+      module: "sales",
+      classification: "DESTRUCTIVE"
+    });
+    const result = await client.callTool({
+      name: "call_tool",
+      arguments: { name: "sales_deleteThing", arguments: {} }
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: "text",
+        text: "Error: sales_deleteThing is DESTRUCTIVE: call it with call_destructive_tool. Nothing was called."
+      },
+      { type: "text", text: expect.stringContaining("call_tool is deprecated") }
+    ]);
+    expect(callOperation).not.toHaveBeenCalled();
+  });
 
   it("refuses a subscription instead of holding the request open", async () => {
     const client = await connect(undefined, false, "modern");

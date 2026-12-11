@@ -32,8 +32,9 @@ ${toolMetadata.totalTools} operations across ${toolMetadata.modules} modules (${
 1. search_tools({ query: "purchase orders" }): ranked search. Takes an exact operation name, or abbreviations like PO, RMA, BOM, NCR; filter with module or classification (READ, WRITE, DESTRUCTIVE).
 2. describe_tool({ names: ["sales_getCustomers", "sales_upsertCustomer"] }): input and response types, up to 10 per call. Simple reads need no describe: search lists their required parameters.
 3. call_read_tool({ name: "sales_getCustomers", arguments: { limit: 10 }, fields: ["id", "name"] }): run a READ operation. "arguments" is a JSON object of the parameters describe_tool lists, flat.
-4. call_tool: the same, for a WRITE operation (one that creates or changes). It also runs READ operations, but call_read_tool is the one marked read-only, so use it for reads.
-5. call_destructive_tool: the same, for a DESTRUCTIVE operation (one that deletes or removes). The other call tools refuse those, and call_read_tool refuses WRITE operations.
+4. call_write_tool: the same, for a WRITE operation (one that creates or changes).
+5. call_destructive_tool: the same, for a DESTRUCTIVE operation (one that deletes or removes).
+Each call tool refuses the other classifications.
 
 - companyId and userId come from your credential; never pass them.
 - A list of records comes back as CSV: a header row, then one line per record. An empty cell is null or empty, and a nested value is JSON in its cell. A single record is compact JSON with null fields omitted.

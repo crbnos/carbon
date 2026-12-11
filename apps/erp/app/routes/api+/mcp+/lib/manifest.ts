@@ -77,9 +77,9 @@ const TOOLS = [
     readOnly: true
   },
   {
-    name: "call_tool",
+    name: "call_write_tool",
     description:
-      "Call a WRITE operation (one that creates or changes) by name with its arguments, exactly as call_read_tool does. call_read_tool refuses these, so a client can ask before one runs. It also runs READ operations, but is not marked read-only.",
+      "Call a WRITE operation (one that creates or changes) by name with its arguments, exactly as call_read_tool does. call_read_tool refuses these, so a client can ask before one runs.",
     readOnly: false
   },
   {
@@ -151,7 +151,7 @@ export function buildMcpManifest(origin: string) {
         tools: TOOLS,
         operations: {
           description:
-            "search_tools, describe_tool, call_read_tool, call_tool and call_destructive_tool reach every ERP operation Carbon exposes, each classified READ, WRITE or DESTRUCTIVE.",
+            "search_tools, describe_tool, call_read_tool, call_write_tool and call_destructive_tool reach every ERP operation Carbon exposes, each classified READ, WRITE or DESTRUCTIVE and run by the call tool of its classification.",
           total: toolMetadata.totalTools,
           modules: MODULES,
           classifications: CLASSIFICATIONS

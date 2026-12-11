@@ -129,7 +129,7 @@ function indent(json: string, spaces: number): string {
 
 export const MCP_CALL_TOOL: Record<ToolClass, string> = {
   READ: "call_read_tool",
-  WRITE: "call_tool",
+  WRITE: "call_write_tool",
   DESTRUCTIVE: "call_destructive_tool"
 };
 
