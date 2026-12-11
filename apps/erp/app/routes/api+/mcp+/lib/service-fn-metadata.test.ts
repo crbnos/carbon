@@ -147,6 +147,7 @@ describe("buildServiceFnTools", () => {
 
   it("publishes a paged result as a list the function pages", () => {
     const [jobs] = published({
+      name: "getRuns",
       permission: `{ "production.jobs": "View" }`,
       result: `{ rows: [{ id: "j1" }], count: 1 as number | null }`
     });
@@ -160,6 +161,7 @@ describe("buildServiceFnTools", () => {
   it("refuses a paged result whose rows are not a list", () => {
     expect(() =>
       published({
+        name: "getRuns",
         permission: `{ "production.jobs": "View" }`,
         result: `{ rows: { id: "j1" }, count: 1 as number | null }`
       })
@@ -177,31 +179,42 @@ describe("buildServiceFnTools", () => {
     );
   });
 
-  // A View gate lets anyone who sees a record comment on it; the comment is
-  // still a write, and a READ tool may run with no one asked.
-  it("publishes a write gated on View alone as WRITE when tagged @mcp write", () => {
+  // A READ tool may run with no one asked, and a View gate lets anyone who
+  // sees a record comment on it, so the gate alone never makes a READ.
+  it("publishes a function gated on View alone as READ only when its name says it reads", () => {
+    const view = `{ "production.jobs": "View" }`;
+    const classify = (name: string, tag = "@mcp") =>
+      published({ name, tag, permission: view })[0]?.classification;
+    for (const name of [
+      "getRun",
+      "listRuns",
+      "searchRuns",
+      "checkRunDate",
+      "previewRunPosting",
+      "suggestRunCodes",
+      "expandRunIds"
+    ]) {
+      expect(classify(name)).toBe("READ");
+    }
+    for (const name of [
+      "insertComment",
+      "setWatch",
+      "approveRun",
+      "logRunNote",
+      "getter",
+      "runReport"
+    ]) {
+      expect(classify(name)).toBe("WRITE");
+    }
+    expect(classify("runReport", "@mcp read")).toBe("READ");
+  });
+
+  it("publishes a read-named write gated on View alone as WRITE when tagged @mcp write", () => {
     const write = (permission: string) =>
-      published({ name: "insertComment", tag: "@mcp write", permission })[0]
+      published({ name: "getOrCreateWatch", tag: "@mcp write", permission })[0]
         ?.classification;
     expect(write(`{ "production.jobs": "View" }`)).toBe("WRITE");
     expect(write(`{ "production.jobs": "Full" }`)).toBe("DESTRUCTIVE");
-  });
-
-  it("refuses a function named as a write that would publish as READ", () => {
-    const view = `{ "production.jobs": "View" }`;
-    for (const name of ["insertComment", "upsertNote", "deleteNote"]) {
-      expect(() => published({ name, permission: view })).toThrow(
-        "named as a write but gated on View alone"
-      );
-    }
-    expect(
-      published({ name: "insertionReport", permission: view })[0]
-        ?.classification
-    ).toBe("READ");
-    expect(
-      published({ name: "updateRun", tag: "@mcp read", permission: view })[0]
-        ?.classification
-    ).toBe("READ");
   });
 
   // A row rule comes from a helper call: the reader takes the pages from

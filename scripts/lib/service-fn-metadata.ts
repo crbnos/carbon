@@ -647,23 +647,29 @@ function alternativesOf(gate: AnyGate): [string, string][][] {
   );
 }
 
+/**
+ * A READ operation runs through call_read_tool, which clients may allow
+ * unasked, so READ is inferred only when the gate is View alone AND the name
+ * says it reads. A View gate alone does not: anyone who sees a record may
+ * comment on it. Any other name is WRITE unless tagged `@mcp read`, so a
+ * write never becomes READ by its name; at worst a read asks first.
+ */
+const READ_VERB = /^(get|list|search|check|preview|suggest|expand)[A-Z]/;
+
 function classify(
+  name: string,
   actions: PermissionAction[],
   docs: Pick<LeafDocs, "read" | "write" | "destructive">
 ): Classification {
   if (docs.read) return "READ";
   if (docs.destructive || actions.includes("delete")) return "DESTRUCTIVE";
   if (docs.write) return "WRITE";
-  return actions.length > 0 && actions.every((a) => a === "view")
+  return actions.length > 0 &&
+    actions.every((a) => a === "view") &&
+    READ_VERB.test(name)
     ? "READ"
     : "WRITE";
 }
-
-/**
- * Verbs the service naming convention gives a function that changes data
- * (`insert{Thing}`, `upsert{Thing}`, `delete{Thing}`).
- */
-const WRITE_VERB = /^(create|insert|update|upsert|delete)[A-Z]/;
 
 /**
  * The compiler orders a union's members by where their types are declared, so
@@ -768,19 +774,7 @@ export function buildServiceFnTools(
         `${where}: @mcp read on a function whose permission names ${writes.join(", ")}; drop "read" or gate it on view`
       );
     }
-    const classification = classify(actions, docs);
-    if (
-      classification === "READ" &&
-      !docs.read &&
-      WRITE_VERB.test(leaf.path.at(-1)!)
-    ) {
-      // A READ tool runs through call_read_tool, which clients may allow
-      // unasked; a View gate alone (anyone who sees a record may comment on
-      // it) does not make a write a read.
-      throw new Error(
-        `${where}: named as a write but gated on View alone, so it would publish as READ; tag it "@mcp write", or "@mcp read" if it changes nothing`
-      );
-    }
+    const classification = classify(leaf.path.at(-1)!, actions, docs);
     const { input, response: returned } = schemasOf(program, leaf);
     const rows = pagedRows(returned);
     if (rows && ![rows.type].flat().includes("array")) {
