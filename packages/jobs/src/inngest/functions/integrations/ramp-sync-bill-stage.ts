@@ -71,20 +71,29 @@ export async function stageOrResumeRampBill(
       );
     }
     const mapping = createMappingService(tx, args.companyId);
-    const mappedId = await mapping.getEntityId("ramp", args.sourceId, "bill");
+    const invoiceOf = (id: string | null | undefined) =>
+      id
+        ? tx
+            .selectFrom("purchaseInvoice")
+            .selectAll()
+            .where("id", "=", id)
+            .where("companyId", "=", args.companyId)
+            .forUpdate()
+            .executeTakeFirst()
+        : undefined;
+    let mappedId = await mapping.getEntityId("ramp", args.sourceId, "bill");
+    let existing = await invoiceOf(mappedId);
+    // Only a Draft can be deleted, so a mapping to a missing invoice names a
+    // deleted Draft: release it, and the bill stages again.
+    if (mappedId && !existing) {
+      await mapping.unlink("bill", mappedId, "ramp");
+      mappedId = null;
+    }
     const explicitId = mappedId ?? args.carbonBornInvoiceId;
-    let existing = explicitId
-      ? await tx
-          .selectFrom("purchaseInvoice")
-          .selectAll()
-          .where("id", "=", explicitId)
-          .where("companyId", "=", args.companyId)
-          .forUpdate()
-          .executeTakeFirst()
-      : undefined;
+    existing ??= await invoiceOf(explicitId);
     if (explicitId && !existing)
       throw new Error(
-        "Mapped Ramp bill invoice does not exist in this company"
+        "The invoice Carbon sent to Ramp as this bill no longer exists in this company"
       );
     if (!existing && args.supplierReference) {
       const candidates = await tx
@@ -113,19 +122,20 @@ export async function stageOrResumeRampBill(
           `Ramp bill invoice is ${existing.status}, not safely postable`
         );
       }
-      if (
-        existing.supplierId !== args.supplierId ||
-        existing.currencyCode !== args.currencyCode ||
+      const differs = [
+        existing.supplierId !== args.supplierId && "supplier",
+        existing.currencyCode !== args.currencyCode && "currency",
         !rampBillMatchesInvoice(
           {
             supplierReference: existing.supplierReference,
             invoiceNumber: existing.invoiceId
           },
           args.supplierReference
-        )
-      ) {
+        ) && "invoice number"
+      ].filter(Boolean);
+      if (differs.length > 0) {
         throw new Error(
-          "Existing Ramp bill invoice identity or currency does not match"
+          `Existing Ramp bill invoice identity or currency does not match: its ${differs.join(", ")} differs from the Ramp bill`
         );
       }
       const otherSource = await mapping.getExternalId(

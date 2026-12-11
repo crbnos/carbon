@@ -33902,6 +33902,9 @@ msgstr "This invitation to join {0} has expired. You can request a new invite to
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "This invoice has no usable due date — choose one for Stripe."
 
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "This invoice posts today, not on its invoice date:"
+
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 

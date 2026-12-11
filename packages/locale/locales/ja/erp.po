@@ -33902,6 +33902,9 @@ msgstr "この{0}への参加への招待は期限切れです。新しい招待
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "この請求書は使用可能な支払期日がありません。Stripe 用に 1 つ選択してください。"
 
+msgid "This invoice posts today, not on its invoice date:"
+msgstr ""
+
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "この請求書は {currencyCode} の為替レートとして 1 を使用していますが、本日の為替レートは {currentRate} です"
 

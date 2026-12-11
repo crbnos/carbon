@@ -33902,6 +33902,9 @@ msgstr "{0} grubuna katılma davetinizin süresi doldu. Yeni bir davet talebinde
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Bu faturanın kullanılabilir bir son tarihi yok — Stripe için birini seçin."
 
+msgid "This invoice posts today, not on its invoice date:"
+msgstr ""
+
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Bu fatura {currencyCode} için 1 kur kullanıyor, ancak bugünkü kur ise {currentRate}"
 

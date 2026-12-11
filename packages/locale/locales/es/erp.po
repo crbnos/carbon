@@ -33902,6 +33902,9 @@ msgstr "Esta invitación para unirse a {0} ha vencido. Puedes solicitar que se e
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Esta factura no tiene una fecha de vencimiento utilizable: elija una para Stripe."
 
+msgid "This invoice posts today, not on its invoice date:"
+msgstr ""
+
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Esta factura usa un tipo de cambio de 1 para {currencyCode}, pero el tipo de cambio de hoy es {currentRate}"
 

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { observedPost } from "./ramp-sync-bill";
+import { observedPost, rampBillPostingDate } from "./ramp-sync-bill";
 
 // Staging, posting and confirming are in the ERP's database tests
 // (ramp-sync-bill.test.ts).
@@ -44,5 +44,24 @@ describe("observedPost", () => {
     ]
   ])("answers for %s", (_, observed, postError, outcome) => {
     expect(observedPost("PI-1", observed, postError)).toEqual(outcome);
+  });
+});
+
+// A bill belongs to the period its accountant chose in Ramp, not the day it synced.
+describe("rampBillPostingDate", () => {
+  it.each([
+    [
+      "the accounting date over the invoice date",
+      { accounting_date: "2026-11-26", issued_at: "2026-11-20T00:00:00Z" },
+      "2026-11-26"
+    ],
+    [
+      "the invoice date when no accounting date is set",
+      { accounting_date: null, issued_at: "2026-11-20T00:00:00Z" },
+      "2026-11-20"
+    ],
+    ["no date when the bill has neither", { issued_at: null }, null]
+  ])("gives %s", (_case, bill, date) => {
+    expect(rampBillPostingDate(bill)).toBe(date);
   });
 });

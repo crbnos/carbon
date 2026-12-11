@@ -33902,6 +33902,9 @@ msgstr "이 {0}에 가입하라는 초대가 만료되었습니다. 새 초대�
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "이 송장에는 사용 가능한 마감일이 없습니다 — Stripe를 위해 하나를 선택하세요."
 
+msgid "This invoice posts today, not on its invoice date:"
+msgstr ""
+
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "이 송장은 {currencyCode}에 대해 환율 1을 사용하고 있지만, 오늘 환율은 {currentRate}입니다"
 

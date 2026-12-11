@@ -31,6 +31,12 @@ their vendors there. Two things to know:
 
 - **Each draft bill is sent once.** If you change the invoice in Carbon afterwards,
   update the bill in Ramp too.
+- **A paid invoice sends no bill.** When a payment in Carbon settles an invoice, its
+  open payment requests are cancelled before they reach Ramp. If Ramp already holds
+  the draft bill, Sync Activity asks you to discard it in Ramp.
+- **A bill from Ramp posts on its own date.** Carbon posts it on the bill's
+  accounting date in Ramp, or its invoice date. If that period is locked or closed,
+  the bill posts today and Sync Activity says why.
 - **Suppliers need contact details.** To create a vendor in Ramp, a supplier needs a
   contact email and a country on one of its locations (plus a state for US
   suppliers). Without them, that supplier's bills don't reach Ramp. Carbon doesn't

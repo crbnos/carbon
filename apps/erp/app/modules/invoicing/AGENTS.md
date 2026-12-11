@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/invoicing
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```
 
-- Browser flows: `tests/e2e/invoicing/`; what a test can make and do: `tests/e2e/records/invoicing/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/invoicing/`; what a test can make and do: `tests/e2e/records/invoicing/`. CI runs them only on demand (a `/e2e` comment), so a rule proven only there can break unseen.
 - Invoice posting, the cutover and the tax ledger are tested with accounting: `tests/integration/accounting/always-post-invoice.test.ts`, `tests/integration/accounting/tax-ledger.test.ts`, `tests/integration/accounting/activate-accounting/`.
 - Charges and reimbursements post from accounting: `tests/integration/accounting/post-charge/`, `tests/integration/accounting/post-reimbursement-transaction.test.ts`.
 - Rounding adjustment: `tests/integration/purchasing/purchase-invoice-rounding.test.ts`.
@@ -34,7 +34,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Posting and its claim: `postSalesInvoice`, `postPurchaseInvoice` in `invoicing.server.ts`.
 - What a payment may apply to, per payee: `replaceInvoiceSettlements` (`invoicing.server.ts`).
 - The payment journal and its locks: `postPaymentTransaction` (`invoicing.service.ts`).
-- Invoice dates: `backdatedIssueDate` for opening AR, `previewSalesInvoicePostingDate` for orders.
+- Invoice dates: `backdatedIssueDate` (opening AR), `previewSalesInvoicePostingDate`, `previewPurchaseInvoicePostingDate`.
 - Memo tax legs: `planMemoTax` (`invoicing.service.ts`).
 - A posted line's account: `changeInvoiceLineAccount` (`invoicing.service.ts`).
 - The emergency delete: `decideDocumentForceDelete` (`invoicing.server.ts`).

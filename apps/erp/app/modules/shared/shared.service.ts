@@ -17460,7 +17460,7 @@ export function voidPostingDate(args: {
 }
 
 /**
- * The past date a sales invoice asked to post on once
+ * The past date a sales or purchase invoice asked to post on once
  * accounting is enabled, or null when it posts today. The date may not be
  * after today or before the accounting cutover, and needs Edit on Journal
  * Entries. Before accounting is enabled an invoice keeps the opening rules
@@ -17470,7 +17470,7 @@ export function voidPostingDate(args: {
  *   before accounting is enabled.
  * @throws ForbiddenError without Edit on Journal Entries.
  */
-export async function pastSalesPostingDate(
+export async function pastInvoicePostingDate(
   ctx: Pick<ServiceContext, "can" | "company">,
   db: Kysely<DB>,
   args: {
@@ -17492,7 +17492,7 @@ export async function pastSalesPostingDate(
   }
   if (postingStatus !== "Posted") {
     throw new InvalidInputError(
-      "Accounting is not enabled. An order invoice posts on today's date."
+      "Accounting is not enabled. An invoice posts on today's date."
     );
   }
   const cutoverDate = await readAccountingCutoverDate(db, ctx.company.id);

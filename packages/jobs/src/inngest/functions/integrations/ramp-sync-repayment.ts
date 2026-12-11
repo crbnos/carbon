@@ -21,7 +21,9 @@ import {
   getRampCurrencyDecimals,
   normalizeVerifiedMinorAmount,
   type RampSyncContext,
+  recordRampFamilyFailure,
   recordRampSyncFailures,
+  resolveRampFamilyFailure,
   resolveRampSyncOperations
 } from "./ramp-sync-shared";
 
@@ -293,12 +295,14 @@ export async function syncRampRepayments(
         }
       }
     }
+    await resolveRampFamilyFailure(ctx, "repayments");
   } catch (familyError) {
     logger.error("Ramp repayments drain failed", {
       companyId,
       error: familyError
     });
     recordRampFamilyError(result, familyError);
+    await recordRampFamilyFailure(ctx, "repayments", familyError);
   }
 
   // Advance the cursor to min(max(processed), min(failed) - 1s) so failed

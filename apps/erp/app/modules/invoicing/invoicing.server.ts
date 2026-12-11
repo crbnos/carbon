@@ -1126,6 +1126,39 @@ export const updatePurchaseInvoiceField = defineServiceFn({
 });
 
 /**
+ * Check a posting date for a purchase invoice, without posting.
+ *
+ * @remarks
+ * Today is accepted when its accounting period is open. A past date also
+ * needs accounting enabled, Edit on Journal Entries, a date on or after the
+ * accounting cutover in an open period, and an invoice with nothing that
+ * keeps today's date (stock it receives or revalues, a fixed asset, a lease
+ * or a project). A refusal is returned as an error with its reason. On
+ * success, returns the posting date. The post makes every check again.
+ *
+ * @param invoiceId - The purchase invoice id.
+ * @param postingDate - The date to check, YYYY-MM-DD.
+ *
+ * @mcp read
+ */
+export const checkPurchaseInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string(),
+    postingDate: z.iso.date()
+  }),
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "check-purchase-invoice-posting-date", () =>
+      service.previewPurchaseInvoicePostingDate(ctx, input)
+    );
+  }
+});
+
+/**
  * Post a Draft purchase invoice.
  *
  * @remarks
@@ -1140,7 +1173,7 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  * may queue a Ramp payment-request push (when the post made a Ready request)
  * and fires the purchase-invoice-posted workflow.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. That invoice may not receive or revalue stock, buy a fixed asset, pay a lease or charge a project; those post today. The invoice keeps its date issued (this date when it has none) and due date. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset, and the invoice keeps its date issued (this date when it has none, or a later one) and due date.
  *
  * @mcp
  */
@@ -1184,6 +1217,25 @@ export const postPurchaseInvoice = defineServiceFn({
       { kind: "supplier", id: invoiceSupplier.data.supplierId }
     );
     if (contactRequired) return ctx.error("rule", contactRequired);
+
+    // A date the post would refuse is refused before the claim. The post
+    // checks it again. Before accounting is enabled the opening-invoice rules
+    // of the post decide a past date.
+    if (
+      postingDate &&
+      (await journalPostingStatus(ctx.asSystem.pg, companyId)) === "Posted"
+    ) {
+      const dateCheck = await run(
+        ctx,
+        "check-purchase-invoice-posting-date",
+        () =>
+          service.previewPurchaseInvoicePostingDate(ctx, {
+            invoiceId,
+            postingDate
+          })
+      );
+      if (dateCheck instanceof CarbonError) return dateCheck;
+    }
 
     // The funds gate (approved, released orders within their approved
     // amounts) runs in the posting itself, so Ramp's bill sync and every

@@ -947,6 +947,11 @@ export const purchaseInvoiceRoundingValidator = z.object({
 
 /** Posting a pre-cutover purchase invoice to the GL: the journal's date and,
  *  when part of it is already in the opening balance, the offset account. */
+export const purchaseInvoicePostValidator = z.object({
+  postingDate: z.iso.date({ message: "Choose a posting date" }),
+  skipReceiptPost: zfd.checkbox({ trueValue: "true" })
+});
+
 export const purchaseInvoicePostToLedgerValidator = z.object({
   postingDate: z.string().min(1, { message: "Posting date is required" }),
   openingOffsetAccountId: zfd.text(z.string().optional())

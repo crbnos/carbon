@@ -461,6 +461,7 @@ const PurchaseInvoiceHeader = () => {
       <PurchaseInvoicePostModal
         isOpen={postingModal.isOpen}
         invoiceId={invoiceId}
+        dateIssued={purchaseInvoice.dateIssued ?? null}
         onClose={postingModal.onClose}
         linesToReceive={linesNotAssociatedWithPO}
       />

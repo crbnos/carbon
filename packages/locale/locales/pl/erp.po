@@ -33902,6 +33902,9 @@ msgstr "To zaproszenie do dołączenia do {0} wygasło. Możesz poprosić o wys�
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Ta faktura nie ma użytecznego terminu — wybierz jeden dla Stripe."
 
+msgid "This invoice posts today, not on its invoice date:"
+msgstr ""
+
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Ta faktura używa kursu 1 dla {currencyCode}, ale dzisiejszy kurs wynosi {currentRate}"
 

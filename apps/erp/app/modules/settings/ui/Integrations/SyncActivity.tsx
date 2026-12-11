@@ -218,7 +218,10 @@ const ENTITY_LABELS: Record<string, string> = {
   billPayment: "Bill Payment",
   paymentRequest: "Payment Request",
   // One row per Ramp sync type (the entity id) whose confirm Ramp rejected.
-  syncConfirm: "Ramp Confirmation"
+  syncConfirm: "Ramp Confirmation",
+  // One row per Ramp inbound family (the entity id) that could not run.
+  rampFamily: "Ramp Sync",
+  billPostingDate: "Bill Posting Date"
 };
 
 /**

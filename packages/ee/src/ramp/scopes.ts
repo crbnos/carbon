@@ -105,3 +105,17 @@ export const RAMP_PUSH_ONLY_OAUTH_SCOPES = [
   ...RAMP_PUSH_ONLY_SCOPES,
   "offline_access"
 ] as const;
+
+/**
+ * The scopes a mode needs that the grant lacks. A grant with no scopes
+ * recorded (an install older than `grantedScopes`) is not judged.
+ */
+export function missingRampScopes(
+  mode: "provider" | "push-only",
+  granted: readonly string[] | undefined
+): string[] {
+  if (!granted?.length) return [];
+  const required: readonly string[] =
+    mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES;
+  return required.filter((scope) => !granted.includes(scope));
+}

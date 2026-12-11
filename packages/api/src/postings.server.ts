@@ -127,7 +127,10 @@ export type PostingContract = {
     };
     output: unknown;
   };
-  "post-purchase-invoice": { input: { invoiceId: string }; output: unknown };
+  "post-purchase-invoice": {
+    input: { invoiceId: string; postingDate?: string };
+    output: unknown;
+  };
   "post-receipt": { input: { receiptId: string }; output: unknown };
   "post-shipment": {
     input: { type: "post" | "void"; shipmentId: string; postingDate?: string };

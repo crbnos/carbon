@@ -348,9 +348,9 @@ export async function createOrResumeRampPayment(
 
 /**
  * The date a Ramp bill payment posts on. A payment cannot predate the invoice
- * it settles, and a Ramp bill posts in Carbon on the day it syncs, which can
- * be after Ramp paid it. So it is the later of the two, and a retry sends the
- * same date.
+ * it settles, and a Ramp bill whose own date was refused posts in Carbon on
+ * the day it syncs, which can be after Ramp paid it. So it is the later of the
+ * two, and a retry sends the same date.
  */
 export function rampPaymentDate(
   paidDate: string | null | undefined,

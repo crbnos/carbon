@@ -7,13 +7,15 @@
 
 import type { Database } from "@carbon/database";
 import type { RampBill } from "@carbon/ee/ramp.server";
+import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
   type RampBillDraft,
   stageOrResumeRampBill
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill-stage";
+import { resolveSyncProvider } from "@packages/jobs/src/inngest/functions/integrations/sync-provider";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { seed, USER } from "@tests/helpers/company";
+import { seed, stampCutover, USER } from "@tests/helpers/company";
 import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { loseNextOutcome, rampApi, createRamp } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
@@ -617,5 +619,201 @@ describe("Ramp bill staging (Postgres)", () => {
         supplierReference: "Another bill"
       })
     ).rejects.toThrow("already reserved");
+  });
+});
+
+describe("Ramp bills in Sync Activity", () => {
+  /** The company's Ramp rows of one entity type. */
+  const activity = (t: BillFixture, entityType: string) =>
+    t.db
+      .selectFrom("accountingSyncOperation")
+      .select(["entityId", "status", "errorCode", "errorMessage"])
+      .where("companyId", "=", t.companyId)
+      .where("integration", "=", "ramp")
+      .where("entityType", "=", entityType)
+      .execute();
+
+  /** A bill no line of which is coded, which fails until `recode`. */
+  async function createUncodedBill(db: Db, client: SupabaseClient<Database>) {
+    const t = await createBill(db, client);
+    const line = t.bill.line_items![0]!;
+    const coding = line.accounting_field_selections;
+    line.accounting_field_selections = [];
+    return {
+      ...t,
+      recode: () => {
+        line.accounting_field_selections = coding;
+      },
+      /** The bill's row, as a click or an older drain left it. */
+      leaveRow: (set: {
+        status: "Pending" | "Failed";
+        errorMessage?: string;
+      }) =>
+        t.db
+          .updateTable("accountingSyncOperation")
+          .set(set)
+          .where("companyId", "=", t.companyId)
+          .where("entityType", "=", "bill")
+          .where("entityId", "=", t.token)
+          .execute()
+    };
+  }
+
+  test("a retried bill row reaches the bill family and clears when the bill imports", async ({
+    db,
+    client
+  }) => {
+    const t = await createUncodedBill(db, client);
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
+    await t.leaveRow({ status: "Pending" });
+
+    // The push drain of the same run: the row is a pull, so it is not its work.
+    const resolved = (await resolveSyncProvider(client, t.companyId, "ramp"))!;
+    const drained = await drainSyncOperations({
+      client,
+      database: t.db,
+      companyId: t.companyId,
+      integration: "ramp",
+      provider: resolved.provider,
+      integrationMetadata: resolved.metadata,
+      only: resolved.drainOnly
+    });
+
+    expect(drained).toMatchObject({ claimed: 0, failed: 0 });
+    expect(await activity(t, "bill")).toEqual([
+      expect.objectContaining({ entityId: t.token, status: "Pending" })
+    ]);
+
+    t.recode();
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+    expect(await activity(t, "bill")).toEqual([]);
+  });
+
+  test("a stale failed row is replaced by the current reason", async ({
+    db,
+    client
+  }) => {
+    const t = await createUncodedBill(db, client);
+    await t.sync();
+    const reason = (await activity(t, "bill"))[0]?.errorMessage;
+    expect(reason).not.toBe("An older failure");
+    await t.leaveRow({ status: "Failed", errorMessage: "An older failure" });
+
+    await t.sync();
+
+    expect(await activity(t, "bill")).toEqual([
+      expect.objectContaining({
+        entityId: t.token,
+        status: "Warning",
+        errorMessage: reason
+      })
+    ]);
+
+    await t.leaveRow({ status: "Failed" });
+    t.recode();
+    await t.sync();
+    expect(await activity(t, "bill")).toEqual([]);
+  });
+
+  test("a request bill whose request is gone fails by name", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    t.bill.remote_id = "preq_gone";
+
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
+
+    expect(await t.invoices()).toEqual([]);
+    expect(await activity(t, "bill")).toEqual([
+      expect.objectContaining({
+        entityId: t.token,
+        errorMessage: "Payment request preq_gone no longer exists"
+      })
+    ]);
+  });
+
+  test("shows a family Ramp refuses for a missing scope until it runs again", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).pathname === "/developer/v1/bills") {
+        return Response.json(
+          {
+            error_v2: {
+              error_code: "DEVELOPER_7100",
+              message: "These scopes are not allowed for this token"
+            }
+          },
+          { status: 403 }
+        );
+      }
+      return api.fetch(input, init);
+    });
+
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
+    expect(await activity(t, "rampFamily")).toEqual([
+      expect.objectContaining({
+        entityId: "bills",
+        status: "Warning",
+        errorCode: "RAMP_SCOPE_MISSING"
+      })
+    ]);
+
+    vi.mocked(globalThis.fetch).mockImplementation(api.fetch);
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+    expect(await activity(t, "rampFamily")).toEqual([]);
+  });
+
+  /** The posted invoice's dates, and the note Sync Activity keeps about them. */
+  const dated = async (t: BillFixture) => ({
+    invoice: await t.db
+      .selectFrom("purchaseInvoice")
+      .select([
+        sql<string>`"postingDate"::text`.as("postingDate"),
+        sql<string>`"dateIssued"::text`.as("dateIssued")
+      ])
+      .where("companyId", "=", t.companyId)
+      .executeTakeFirstOrThrow(),
+    notes: (await activity(t, "billPostingDate")).map((row) => row.errorMessage)
+  });
+
+  // The accountant sets the bill's period in Ramp; the sync day is an accident.
+  test("a bill posts on the accounting date Ramp gives it, and keeps its invoice date", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    await stampCutover(t);
+    t.bill.accounting_date = t.cutoverDate;
+
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+
+    expect(await dated(t)).toEqual({
+      invoice: { postingDate: t.cutoverDate, dateIssued: "2026-09-10" },
+      notes: []
+    });
+  });
+
+  test("a bill dated before the cutover posts today and says why", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    await stampCutover(t);
+
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+
+    expect(await dated(t)).toEqual({
+      invoice: { postingDate: t.today, dateIssued: "2026-09-10" },
+      notes: [
+        expect.stringMatching(
+          /posted today, not on 2026-09-10: .*before the accounting cutover/
+        )
+      ]
+    });
   });
 });

@@ -107,6 +107,7 @@ import {
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
   createAutomaticPaymentRequest,
+  fitPaymentRequestsToBalance,
   PaymentRequestRefusal,
   releasePaymentRequestsOfPayment
 } from "@carbon/database/payment-requests";
@@ -346,7 +347,7 @@ import {
   PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR,
   partyDimensionValues,
   partyDimensionValuesFrom,
-  pastSalesPostingDate,
+  pastInvoicePostingDate,
   purchaseTaxLedgerLines,
   refuseClosedPostingPeriod,
   refuseLineRateMismatches,
@@ -10415,7 +10416,7 @@ async function salesInvoicePostingDueDate(
 
 /**
  * What posting a sales invoice on `postingDate` would be refused for, without
- * posting: the date rules (`pastSalesPostingDate`), the period, and the lines
+ * posting: the date rules (`pastInvoicePostingDate`), the period, and the lines
  * that keep an invoice on today's date. Posting checks the effects again
  * and holds the selected period open until commit.
  *
@@ -10452,7 +10453,7 @@ export async function previewSalesInvoicePostingDate(
       "Accounting is not enabled, so an invoice posts on today's date here."
     );
   }
-  const postingDate = await pastSalesPostingDate(ctx, db, {
+  const postingDate = await pastInvoicePostingDate(ctx, db, {
     requested: args.postingDate,
     today,
     postingStatus
@@ -10763,7 +10764,7 @@ export async function postSalesInvoice(
               });
         const pastSalesDate =
           postingStatus === "Posted"
-            ? await pastSalesPostingDate(ctx, db, {
+            ? await pastInvoicePostingDate(ctx, db, {
                 requested: requestedPostingDate,
                 today,
                 postingStatus
@@ -17058,6 +17059,16 @@ export function postPaymentTransaction(
       .where("companyId", "=", companyId)
       .where("status", "in", paymentStatus.from("Posted", ["Draft"]))
       .execute();
+    // The invoices owe less now: a request for the old balance must not
+    // reach Ramp as a second bill.
+    if (targetColumn === "targetPurchaseInvoiceId") {
+      await fitPaymentRequestsToBalance(trx, {
+        companyId,
+        userId,
+        paymentId,
+        purchaseInvoiceIds: targetIds
+      });
+    }
     return { journalId };
   });
 }
@@ -19111,6 +19122,86 @@ export const postPurchaseInvoicePermission = {
   "invoicing.purchaseInvoices": "Edit"
 } satisfies PermissionRule<z.output<typeof postPurchaseInvoiceInput>>;
 
+/**
+ * What keeps a purchase invoice on today's date once accounting is enabled.
+ * A line that receives or revalues stock, buys a fixed asset, pays a lease
+ * or charges a project writes records that hold their own date. Expense,
+ * service and G/L lines may post on the day the supplier issued the invoice.
+ */
+function pastDatedPurchaseInvoiceRefusal(
+  lines: {
+    invoiceLineType: Enums["payableLineType"];
+    projectId: string | null;
+  }[]
+): string | null {
+  if (lines.some((line) => line.invoiceLineType === "Fixed Asset")) {
+    return "An invoice that buys a fixed asset posts today.";
+  }
+  if (lines.some((line) => line.invoiceLineType === "Lease")) {
+    return "An invoice that pays a lease posts today.";
+  }
+  if (lines.some((line) => !!line.projectId)) {
+    return "An invoice that charges a project posts today.";
+  }
+  if (
+    lines.some(
+      (line) =>
+        isItemLineType(line.invoiceLineType) &&
+        line.invoiceLineType !== "Service"
+    )
+  ) {
+    return "An invoice with a line that receives or revalues stock posts today.";
+  }
+  return null;
+}
+
+/**
+ * Checks a posting date for a purchase invoice without posting: the date
+ * rules (`pastInvoicePostingDate`), the period, and the lines that keep an
+ * invoice on today's date. Posting checks them again and holds the selected
+ * period open until commit.
+ *
+ * @throws InvalidInputError, ForbiddenError as the post would refuse.
+ */
+export async function previewPurchaseInvoicePostingDate(
+  ctx: ServiceContext,
+  args: { invoiceId: string; postingDate: string }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+  const postingStatus = await journalPostingStatus(db, companyId);
+  if (args.postingDate === today) {
+    if (postingStatus === "Posted") {
+      await refuseClosedPostingPeriod(db, companyId, today);
+    }
+    return { postingDate: today };
+  }
+  if (postingStatus !== "Posted") {
+    throw new InvalidInputError(
+      "Accounting is not enabled, so an invoice posts on today's date here."
+    );
+  }
+  const postingDate = await pastInvoicePostingDate(ctx, db, {
+    requested: args.postingDate,
+    today,
+    postingStatus
+  });
+  if (!postingDate) return { postingDate: today };
+  await refuseClosedPostingPeriod(db, companyId, postingDate);
+  const lines = await db
+    .selectFrom("purchaseInvoiceLine")
+    .select(["invoiceLineType", "projectId"])
+    .where("companyId", "=", companyId)
+    .where("invoiceId", "=", args.invoiceId)
+    .execute();
+  const refusal = pastDatedPurchaseInvoiceRefusal(lines);
+  if (refusal) throw new InvalidInputError(refusal);
+  return { postingDate };
+}
+
 /** Posts or voids a purchase invoice: receipts, cost, ledger and journal rows. */
 export async function postPurchaseInvoice(
   ctx: ServiceContext,
@@ -19931,12 +20022,31 @@ export async function postPurchaseInvoice(
     if (companyRecord.error) throw new Error("Failed to fetch company");
     const companyGroupId = companyRecord.data.companyGroupId;
 
-    const backdatedTo = backdatedPostingDate(ctx, {
-      requested: requestedPostingDate,
-      today,
-      postingStatus
-    });
-    const postingDate = backdatedTo ?? today;
+    // Before accounting is enabled a past date loads an opening invoice
+    // (`backdatedPostingDate`). After it, a past date is the day the supplier
+    // issued the invoice: it books in that day's open period.
+    const backdatedTo =
+      postingStatus === "Posted"
+        ? null
+        : backdatedPostingDate(ctx, {
+            requested: requestedPostingDate,
+            today,
+            postingStatus
+          });
+    const pastDate =
+      postingStatus === "Posted"
+        ? await pastInvoicePostingDate(ctx, db, {
+            requested: requestedPostingDate,
+            today,
+            postingStatus
+          })
+        : null;
+    const postingDate = backdatedTo ?? pastDate ?? today;
+    const requestedPeriodDate =
+      postingStatus === "Posted" ? requestedPostingDate : undefined;
+    if (requestedPeriodDate) {
+      await refuseClosedPostingPeriod(db, companyId, requestedPeriodDate);
+    }
 
     const [
       purchaseInvoice,
@@ -19982,11 +20092,19 @@ export async function postPurchaseInvoice(
       throw new Error("Failed to fetch purchaseInvoice");
     if (!purchaseInvoice.data)
       throw new NotFoundError("Purchase invoice not found");
+    // The supplier's own date is kept; an invoice with none takes the past
+    // date it posts on.
     const dateIssued = backdatedTo
       ? backdatedIssueDate(purchaseInvoice.data.dateIssued, backdatedTo)
-      : purchaseInvoice.data.dateIssued;
+      : (purchaseInvoice.data.dateIssued ?? pastDate);
     if (purchaseInvoiceLines.error)
       throw new Error("Failed to fetch receipt lines");
+    if (pastDate) {
+      const refusal = pastDatedPurchaseInvoiceRefusal(
+        purchaseInvoiceLines.data
+      );
+      if (refusal) throw new InvalidInputError(refusal);
+    }
 
     // Funds are released only against approved, released purchase orders
     // whose totals are within their approved amounts. Here, not in the
@@ -20027,7 +20145,7 @@ export async function postPurchaseInvoice(
     const taxCodes = await loadTaxCodesInForce(db, {
       companyId,
       taxCodeIds: purchaseInvoiceLines.data.map((line) => line.taxCodeId),
-      taxPointDate: dateIssued ?? today,
+      taxPointDate: dateIssued ?? postingDate,
       document: "purchase invoice"
     });
     const linesWithTax = withPurchaseTax(purchaseInvoiceLines.data, taxCodes);
@@ -20951,9 +21069,25 @@ export async function postPurchaseInvoice(
       });
     }
 
+    // The line rule above decides from the lines; this holds it to what the
+    // post would in fact write.
+    if (
+      pastDate &&
+      (receiptLineInserts.length > 0 ||
+        itemLedgerInserts.length > 0 ||
+        costLedgerInserts.length > 0 ||
+        fixedAssetWrites.staged ||
+        posting.projectDrafts.length > 0)
+    ) {
+      throw new InvalidInputError(
+        "An invoice that receives stock, buys a fixed asset or charges a project posts today."
+      );
+    }
+
     // A Provisional journal has no accounting period.
-    const accountingPeriodId =
-      postingStatus === "Posted"
+    // Hold an explicitly chosen date's period open until commit.
+    const currentPeriodId =
+      postingStatus === "Posted" && !requestedPeriodDate
         ? await getCurrentAccountingPeriod(companyId, db, postingDate)
         : null;
 
@@ -20968,6 +21102,9 @@ export async function postPurchaseInvoice(
     await db.transaction().execute(async (trx) => {
       await lockPostable(trx, "purchaseInvoice", invoiceId, companyId);
       await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+      const accountingPeriodId = requestedPeriodDate
+        ? await confirmInvoicePostingPeriod(trx, companyId, requestedPeriodDate)
+        : currentPeriodId;
 
       // The gate above ran before this transaction. Lock the invoice's orders
       // and check again: an edit that sent one back to approval in between
@@ -21525,13 +21662,13 @@ export async function postPurchaseInvoice(
           : undefined;
       const dateDue = purchaseInvoice.data?.dateDue
         ? null
-        : calculateDueDate(dateIssued ?? today, paymentTerm);
+        : calculateDueDate(dateIssued ?? postingDate, paymentTerm);
 
       await trx
         .updateTable("purchaseInvoice")
         .set({
           ...(dateDue ? { dateDue } : {}),
-          ...(backdatedTo ? { dateIssued } : {}),
+          ...(backdatedTo || pastDate ? { dateIssued } : {}),
           postingDate,
           status: "Open"
         })
