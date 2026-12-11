@@ -120,7 +120,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? await client
           .from("salesInvoiceLine")
           .select(
-            "id, salesInvoice!salesInvoiceLine_invoiceId_fkey(id, invoiceId, status, automationHoldReason)"
+            "id, salesInvoice!salesInvoiceLine_invoiceId_fkey(id, invoiceId, status, postingDate, automationHoldReason, sentAt, sentTo, sendError, sendQueuedAt)"
           )
           .eq("companyId", companyId)
           .in("id", invoiceLineIds)
@@ -178,7 +178,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         id: line.salesInvoice.id,
         invoiceId: line.salesInvoice.invoiceId,
         status: line.salesInvoice.status,
-        automationHoldReason: line.salesInvoice.automationHoldReason
+        postingDate: line.salesInvoice.postingDate,
+        automationHoldReason: line.salesInvoice.automationHoldReason,
+        sentAt: line.salesInvoice.sentAt,
+        sentTo: line.salesInvoice.sentTo,
+        sendError: line.salesInvoice.sendError,
+        sendQueuedAt: line.salesInvoice.sendQueuedAt
       };
     }
   }

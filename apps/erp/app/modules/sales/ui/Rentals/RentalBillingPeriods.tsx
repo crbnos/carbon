@@ -14,15 +14,14 @@ import {
   Td,
   Th,
   Thead,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Tr
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
+import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
+import SalesInvoiceStateBadge from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStateBadge";
 import { path } from "~/utils/path";
 import RentalStatus from "./RentalStatus";
 import type {
@@ -111,6 +110,9 @@ const RentalBillingPeriods = ({
                 const invoice = period.salesInvoiceLineId
                   ? invoiceLinks[period.salesInvoiceLineId]
                   : undefined;
+                const invoiceState = invoice
+                  ? salesInvoiceState(invoice)
+                  : null;
                 return (
                   <Tr key={period.id}>
                     <Td>
@@ -143,26 +145,23 @@ const RentalBillingPeriods = ({
                       <RentalStatus status={period.status} />
                     </Td>
                     <Td>
-                      {invoice ? (
+                      {invoice && invoiceState ? (
                         <HStack spacing={2}>
                           <Hyperlink
                             to={path.to.salesInvoiceDetails(invoice.id)}
                           >
                             {invoice.invoiceId ?? t`Invoice`}
                           </Hyperlink>
-                          {invoice.status === "Draft" &&
-                            invoice.automationHoldReason && (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Badge variant="orange">
-                                    <Trans>Needs Review</Trans>
-                                  </Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  {invoice.automationHoldReason}
-                                </TooltipContent>
-                              </Tooltip>
-                            )}
+                          <SalesInvoiceStateBadge
+                            state={invoiceState}
+                            tooltip={
+                              invoiceState === "Needs Review"
+                                ? invoice.automationHoldReason
+                                : invoiceState === "Not sent"
+                                  ? invoice.sendError
+                                  : null
+                            }
+                          />
                         </HStack>
                       ) : period.memo ? (
                         // An early return is credited on a credit memo.

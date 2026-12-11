@@ -57,7 +57,12 @@ export type RentalInvoiceLinks = Record<
     id: string;
     invoiceId: string | null;
     status: string | null;
+    postingDate: string | null;
     automationHoldReason: string | null;
+    sentAt: string | null;
+    sentTo: string | null;
+    sendError: string | null;
+    sendQueuedAt: string | null;
   }
 >;
 
