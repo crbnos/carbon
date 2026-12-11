@@ -123495,13 +123495,13 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
             $ref: "#/parameters/select"
@@ -123878,13 +123878,13 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -124215,13 +124215,13 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -205004,8 +205004,8 @@ export default {
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
         "pickMadePartsOnRelease",
-        "planningWeekStartDay",
-        "planReorderPointItemsFromStock"
+        "planReorderPointItemsFromStock",
+        "planningWeekStartDay"
       ],
       properties: {
         id: {
@@ -205568,12 +205568,6 @@ export default {
           format: "boolean",
           type: "boolean"
         },
-        planningWeekStartDay: {
-          default: "Sunday",
-          enum: ["Sunday", "Monday"],
-          format: 'public."weekStartDay"',
-          type: "string"
-        },
         planReorderPointItemsFromStock: {
           default: false,
           format: "boolean",
@@ -205582,6 +205576,12 @@ export default {
         operationIdleTimeoutMinutes: {
           format: "integer",
           type: "integer"
+        },
+        planningWeekStartDay: {
+          default: "Sunday",
+          enum: ["Sunday", "Monday"],
+          format: 'public."weekStartDay"',
+          type: "string"
         }
       },
       type: "object"
@@ -272538,12 +272538,6 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.companySettings.planningWeekStartDay": {
-      name: "planningWeekStartDay",
-      required: false,
-      in: "query",
-      type: "string"
-    },
     "rowFilter.companySettings.planReorderPointItemsFromStock": {
       name: "planReorderPointItemsFromStock",
       required: false,
@@ -272552,6 +272546,12 @@ export default {
     },
     "rowFilter.companySettings.operationIdleTimeoutMinutes": {
       name: "operationIdleTimeoutMinutes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planningWeekStartDay": {
+      name: "planningWeekStartDay",
       required: false,
       in: "query",
       type: "string"
