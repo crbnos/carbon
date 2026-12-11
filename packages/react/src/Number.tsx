@@ -113,7 +113,8 @@ const NumberInput = forwardRef<HTMLInputElement, InputProps>(
         isReadOnly={isDisabled || isReadOnly}
         isDisabled={isDisabled}
         className={cn(
-          "pr-6 max-md:[&:has(~[data-number-stepper])]:pr-[92px]",
+          // pr-8 leaves a gap before the 24px stepper; a long placeholder ends in "…" there.
+          "pr-8 text-ellipsis max-md:[&:has(~[data-number-stepper])]:pr-[92px]",
           className
         )}
         onFocus={(e) => {
