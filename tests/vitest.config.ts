@@ -39,7 +39,8 @@ const ALONE = [
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"
 ];
-// What Postgres decides alone: the .sql files, run with psql.
+// The .sql files, run with psql in a Postgres of their own, so their locks
+// hold up none of the tests beside them: one file, its files one at a time.
 const SQL_FILES = "integration/sql/sql.test.ts";
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,
@@ -180,7 +181,7 @@ export default defineConfig({
         test: {
           name: "parallel",
           include: ["integration/**/*.test.ts"],
-          exclude: [...configDefaults.exclude, ...ALONE, SQL_FILES],
+          exclude: [...configDefaults.exclude, ...ALONE],
           ...database,
           setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: DATABASE_WORKERS,
@@ -190,27 +191,12 @@ export default defineConfig({
       {
         ...app,
         test: {
-          name: "alone",
+          name: "sequential",
           include: ALONE,
           ...database,
           setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: 1,
           sequence: { groupOrder: 2 }
-        }
-      },
-      {
-        test: {
-          name: "sql",
-          include: [SQL_FILES],
-          // Beside the rest: they run in a Postgres of their own
-          // (CARBON_TEST_SQL_POSTGRES), so their locks hold up none of the
-          // other tests. One test file, so one worker, and its files run one
-          // at a time, as they would hold up each other. Vitest wants the
-          // same maxWorkers for the projects of one group.
-          maxWorkers: DATABASE_WORKERS,
-          // As their own statement_timeout.
-          testTimeout: 120_000,
-          sequence: { groupOrder: 1 }
         }
       }
     ],

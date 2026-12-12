@@ -66,10 +66,13 @@ const passes = (output: string | null) => {
   ).toBeNull();
 };
 
+// As their own statement_timeout.
+const TIMEOUT = 120_000;
+
 // Outside `crbn test` there is no Postgres for them, and they are skipped.
 describe.skipIf(!container)("SQL", () => {
   // It makes what the tests read: it is no test.
-  beforeAll(async () => passes(await psql("setup.sql")));
+  beforeAll(async () => passes(await psql("setup.sql")), TIMEOUT);
 
-  test.each(files)("%s", async (file) => passes(await psql(file)));
+  test.each(files)("%s", async (file) => passes(await psql(file)), TIMEOUT);
 });
