@@ -429,8 +429,8 @@ msgstr "Ersatzteil hinzufügen"
 msgid "Add stock to a bin"
 msgstr "Bestand zu einem Lagerplatz hinzufügen"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Vorhandenen Bestand einem Lagerplatz hinzufügen und dann von dort liefern."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "Zu Lagerplatz hinzufügen"
@@ -1417,6 +1417,9 @@ msgstr "Ergebnis konnte nicht gespeichert werden"
 
 msgid "Failed to save the hours"
 msgstr "Fehler beim Speichern der Stunden"
+
+msgid "Failed to send to purchasing"
+msgstr ""
 
 msgid "Failed to submit the week"
 msgstr "Fehler beim Einreichen der Woche"
@@ -2904,6 +2907,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "Einkauf"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "Qualität"
 
@@ -3109,6 +3115,9 @@ msgstr "Anforderung verworfen"
 
 msgid "Request material"
 msgstr "Material anfordern"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Einen 6-stelligen Code aus einer Authentifizierungs-App bei der Anmeldung erforderlich."
@@ -3456,6 +3465,9 @@ msgstr "Senden"
 
 msgid "Send to Carbon"
 msgstr "An Carbon senden"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "Separate Chargen"

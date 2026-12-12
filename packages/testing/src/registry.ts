@@ -92,6 +92,7 @@ export const TestRegistry = {
     "location",
     "login",
     "maintenanceDispatch",
+    "materialRequest",
     "memo",
     "method.material",
     "onboarding.company",
