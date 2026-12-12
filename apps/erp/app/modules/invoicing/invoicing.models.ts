@@ -351,6 +351,14 @@ export const salesInvoicePostOptionsValidator = z
     }
   );
 
+/** The invoice's Send dialog: the contact to email and who else gets a copy. */
+export const salesInvoiceSendValidator = z.object({
+  customerContact: zfd.text(
+    z.string({ error: "Customer contact is required" })
+  ),
+  cc: z.array(z.string()).optional()
+});
+
 /** The screen requires a chosen date. API and MCP callers may omit it. */
 export const salesInvoicePostValidator =
   salesInvoicePostOptionsValidator.safeExtend({

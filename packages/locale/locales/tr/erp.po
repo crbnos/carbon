@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# gün gecikme} other {# gün gecikme}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# gün} other {# gün}}"
 
@@ -6254,9 +6255,6 @@ msgstr "Faturalandırılmış"
 
 msgid "Billed Externally"
 msgstr "Harici Olarak Faturalandırıldı"
-
-msgid "Billed On"
-msgstr "Faturalandığı Tarih"
 
 msgid "Billed through"
 msgstr "Faturalandığı tarih"
@@ -12514,6 +12512,9 @@ msgstr "Saatleri düzenle…"
 
 msgid "Edit Inspection Plan"
 msgstr "Kontrol Planı Düzenle"
+
+msgid "Edit invoice document"
+msgstr "Fatura belgesini düzenle"
 
 msgid "Edit Item Group"
 msgstr "Ürün Grubunu Düzenle"
@@ -29227,11 +29228,17 @@ msgstr "Davet Gönder"
 msgid "Send Invites"
 msgstr "Davet Gönder"
 
+msgid "Send invoice"
+msgstr "Faturayı gönder"
+
 msgid "Send Notifications"
 msgstr "Bildirim Gönder"
 
 msgid "Send order confirmation"
 msgstr "Sipariş onayı gönder"
+
+msgid "Send queued at"
+msgstr "Gönderim kuyrukta olduğu an"
 
 msgid "Send Reminder"
 msgstr "Hatırlatıcı Gönder"
@@ -29244,6 +29251,9 @@ msgstr "Tedarikçilere RFQ Gönder"
 
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
+
+msgid "Send via"
+msgstr "Gönderim yolu"
 
 msgid "Send Via"
 msgstr "Gönderim Yolu"
@@ -29265,6 +29275,9 @@ msgstr "Hatalı ürünleri hurdalanması yerine, daha önceki bir operasyona dü
 
 msgid "Sending invoice"
 msgstr "Fatura gönderiliyor"
+
+msgid "Sending…"
+msgstr "Gönderiliyor…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."
@@ -32641,6 +32654,9 @@ msgstr "Sabah saatleri, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "Sekiz disiplin kalite yöntemi, uygunsuzluk iş akışının görevleriyle modellenmiş olup sabit kodlanmamıştır."
 
+msgid "The email did not go out"
+msgstr "E-posta gönderilmedi"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Bu maliyet merkezi için sorumlu çalışan — satın alma siparişi onayları açık olduğunda, ona karşı kaydedilen harcamaların onaylayanı olur."
 
@@ -34476,9 +34492,6 @@ msgstr "Mutabakat Kontrolü"
 
 msgid "Tie-Out unavailable"
 msgstr "Uzlaştırma kullanılamıyor"
-
-msgid "Tier"
-msgstr "Kademe"
 
 msgid "tight"
 msgstr "dar"

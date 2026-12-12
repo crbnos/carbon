@@ -36,6 +36,7 @@
     "./email.server": "./src/email.server.ts",
     "./events": "./src/events.ts",
     "./inngest": "./src/inngest/client.ts",
+    "./invoice-automation.server": "./src/invoice-automation.server.ts",
     "./party-contact": "./src/party-contact.ts",
     "./packing-slip-document.server": "./src/packing-slip-document.server.tsx",
     "./party-contact.server": "./src/party-contact.server.ts",

@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {缺# 天} other {缺# 天}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# 天} other {# 天}}"
 
@@ -6254,9 +6255,6 @@ msgstr "已计费"
 
 msgid "Billed Externally"
 msgstr "已外部计费"
-
-msgid "Billed On"
-msgstr "开票日期"
 
 msgid "Billed through"
 msgstr "已计费至"
@@ -12514,6 +12512,9 @@ msgstr "编辑工时…"
 
 msgid "Edit Inspection Plan"
 msgstr "编辑检验计划"
+
+msgid "Edit invoice document"
+msgstr "编辑发票文件"
 
 msgid "Edit Item Group"
 msgstr "编辑项目组"
@@ -29227,11 +29228,17 @@ msgstr "发送邀请"
 msgid "Send Invites"
 msgstr "发送邀请"
 
+msgid "Send invoice"
+msgstr "发送发票"
+
 msgid "Send Notifications"
 msgstr "发送通知"
 
 msgid "Send order confirmation"
 msgstr "发送订单确认"
+
+msgid "Send queued at"
+msgstr "发送排队于"
 
 msgid "Send Reminder"
 msgstr "发送提醒"
@@ -29244,6 +29251,9 @@ msgstr "向供应商发送询价单"
 
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
+
+msgid "Send via"
+msgstr "通过以下方式发送"
 
 msgid "Send Via"
 msgstr "通过以下方式发送"
@@ -29265,6 +29275,9 @@ msgstr "将有缺陷的单位送回较早的操作进行更正，而不是报废
 
 msgid "Sending invoice"
 msgstr "正在发送发票"
+
+msgid "Sending…"
+msgstr "发送中…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "在文件启用前发送进行审批。"
@@ -32641,6 +32654,9 @@ msgstr "早晨时刻，{name}。"
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "八大纪律质量方法，通过不合格工作流的任务建模，而非硬编码。"
 
+msgid "The email did not go out"
+msgstr "邮件未发送"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "对此成本中心负责的员工 — 当启用采购订单审批时，他们是针对其发生的支出的批准人。"
 
@@ -34476,9 +34492,6 @@ msgstr "对账"
 
 msgid "Tie-Out unavailable"
 msgstr "结账检验不可用"
-
-msgid "Tier"
-msgstr "档次"
 
 msgid "tight"
 msgstr "紧张"

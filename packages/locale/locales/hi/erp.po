@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# दिन की कमी} other {# दिन की कमी}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# दिन} other {# दिन}}"
 
@@ -6254,9 +6255,6 @@ msgstr "बिल किया गया"
 
 msgid "Billed Externally"
 msgstr "बाहरी रूप से चालान किया गया"
-
-msgid "Billed On"
-msgstr "चालान दिनांक"
 
 msgid "Billed through"
 msgstr "बिल किया गया"
@@ -12514,6 +12512,9 @@ msgstr "घंटे संपादित करें…"
 
 msgid "Edit Inspection Plan"
 msgstr "निरीक्षण योजना संपादित करें"
+
+msgid "Edit invoice document"
+msgstr "चालान दस्तावेज़ संपादित करें"
 
 msgid "Edit Item Group"
 msgstr "आइटम ग्रुप संपादित करें"
@@ -29227,11 +29228,17 @@ msgstr "आमंत्रण भेजें"
 msgid "Send Invites"
 msgstr "आमंत्रण भेजें"
 
+msgid "Send invoice"
+msgstr "चालान भेजें"
+
 msgid "Send Notifications"
 msgstr "सूचनाएं भेजें"
 
 msgid "Send order confirmation"
 msgstr "ऑर्डर पुष्टि भेजें"
+
+msgid "Send queued at"
+msgstr "भेजने के लिए कतार में लगाया गया समय"
 
 msgid "Send Reminder"
 msgstr "अनुस्मारक भेजें"
@@ -29244,6 +29251,9 @@ msgstr "आपूर्तिकर्ताओं को RFQ भेजें"
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
+
+msgid "Send via"
+msgstr "के माध्यम से भेजें"
 
 msgid "Send Via"
 msgstr "के माध्यम से भेजें"
@@ -29265,6 +29275,9 @@ msgstr "दोषपूर्ण इकाइयों को उन्हें
 
 msgid "Sending invoice"
 msgstr "चालान भेज रहे हैं"
+
+msgid "Sending…"
+msgstr "भेजा जा रहा है…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
@@ -32641,6 +32654,9 @@ msgstr "सुबह के शुरुआती घंटे, {name}।"
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "आठ-अनुशासन गुणवत्ता विधि, गैर-अनुरूपता वर्कफ़्लो के कार्यों के साथ मॉडल किया गया, हार्ड-कोडेड नहीं।"
 
+msgid "The email did not go out"
+msgstr "ईमेल नहीं भेजा गया"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "वह कर्मचारी जो इस लागत केंद्र के लिए जिम्मेदार है — जब क्रय आदेश अनुमोदन चालू होते हैं, तो वे इसके विरुद्ध पोस्ट किए गए खर्च के लिए अनुमोदक होते हैं।"
 
@@ -34476,9 +34492,6 @@ msgstr "टाई-आउट"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Out उपलब्ध नहीं है"
-
-msgid "Tier"
-msgstr "स्तर"
 
 msgid "tight"
 msgstr "तंग"

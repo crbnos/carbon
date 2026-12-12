@@ -32226,6 +32226,12 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32399,6 +32405,12 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -32524,6 +32536,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
           },
           {
             $ref: "#/parameters/body.salesInvoice"
@@ -91000,6 +91018,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoices.invoiceCustomerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendVia"
           },
           {
             $ref: "#/parameters/select"
@@ -161949,6 +161973,14 @@ export default {
         customerContractId: {
           format: "text",
           type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        sendVia: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -189646,6 +189678,14 @@ export default {
           type: "string"
         },
         invoiceCustomerName: {
+          format: "text",
+          type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        sendVia: {
           format: "text",
           type: "string"
         }
@@ -224069,6 +224109,18 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesInvoice.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoice.sendVia": {
+      name: "sendVia",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customFieldTable": {
       name: "customFieldTable",
       description: "customFieldTable",
@@ -254936,6 +254988,18 @@ export default {
     },
     "rowFilter.salesInvoices.invoiceCustomerName": {
       name: "invoiceCustomerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.sendVia": {
+      name: "sendVia",
       required: false,
       in: "query",
       type: "string"

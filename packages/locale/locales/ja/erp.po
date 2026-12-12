@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 日の不足} other {# 日の不足}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# 日} other {# 日}}"
 
@@ -6254,9 +6255,6 @@ msgstr "請求済み"
 
 msgid "Billed Externally"
 msgstr "請求済み（外部）"
-
-msgid "Billed On"
-msgstr "請求日"
 
 msgid "Billed through"
 msgstr "請求対象"
@@ -12514,6 +12512,9 @@ msgstr "時間を編集…"
 
 msgid "Edit Inspection Plan"
 msgstr "検査計画を編集"
+
+msgid "Edit invoice document"
+msgstr "請求書の文書を編集"
 
 msgid "Edit Item Group"
 msgstr "アイテムグループを編集"
@@ -29227,11 +29228,17 @@ msgstr "招待を送信"
 msgid "Send Invites"
 msgstr "招待を送信"
 
+msgid "Send invoice"
+msgstr "請求書を送信"
+
 msgid "Send Notifications"
 msgstr "通知を送信"
 
 msgid "Send order confirmation"
 msgstr "注文確認を送信"
+
+msgid "Send queued at"
+msgstr "送信キュー待ち日時"
 
 msgid "Send Reminder"
 msgstr "リマインダーを送信"
@@ -29244,6 +29251,9 @@ msgstr "仕入先に見積依頼を送信"
 
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
+
+msgid "Send via"
+msgstr "経由で送信"
 
 msgid "Send Via"
 msgstr "経由で送信"
@@ -29265,6 +29275,9 @@ msgstr "不良ユニットをスクラップするのではなく、以前の操
 
 msgid "Sending invoice"
 msgstr "請求書を送信中"
+
+msgid "Sending…"
+msgstr "送信中…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"
@@ -32641,6 +32654,9 @@ msgstr "早朝の時間、{name}。"
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "8つの規律品質法。ハードコーディングではなく、不適合ワークフローのタスクでモデル化されています。"
 
+msgid "The email did not go out"
+msgstr "メールは送信されませんでした"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "この原価センターの責任者である従業員 — 発注書承認がオンの場合、彼らはそれに対して転記された支出の承認者です。"
 
@@ -34476,9 +34492,6 @@ msgstr "照合"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Outは利用できません"
-
-msgid "Tier"
-msgstr "ティア"
 
 msgid "tight"
 msgstr "逼迫"

@@ -36,6 +36,7 @@ cd packages/database && pnpm exec vitest list src/access
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
 - Where a status may move: its machine in `src/lifecycle/<table>.ts` (`./lifecycle`).
+- A sales invoice's send: its lock and the only writers of its send columns (`sendQueuedAt`, `sentAt`, `sentTo`, `sendError`, `sendVia`), in `src/sales-invoice-send.ts`. The ERP and the jobs call these; neither writes the columns itself.
 
 ## Domain terms
 

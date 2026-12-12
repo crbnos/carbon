@@ -51,11 +51,18 @@ export function useDocumentEditModal(
 }
 
 /** The "Edit document" item next to a record's "PDF" item. */
-export function EditDocumentMenuItem({ onSelect }: { onSelect: () => void }) {
+export function EditDocumentMenuItem({
+  onSelect,
+  children
+}: {
+  onSelect: () => void;
+  /** The label; "Edit document" when omitted. */
+  children?: ReactNode;
+}) {
   return (
     <DropdownMenuItem onSelect={onSelect}>
       <DropdownMenuIcon icon={<LuFilePen />} />
-      <Trans>Edit document</Trans>
+      {children ?? <Trans>Edit document</Trans>}
     </DropdownMenuItem>
   );
 }

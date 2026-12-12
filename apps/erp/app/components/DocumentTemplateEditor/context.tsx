@@ -8,6 +8,7 @@ import {
   DEFAULT_HEADER_OPTIONS,
   type DocumentBlock,
   type DocumentBlockType,
+  type DocumentEditType,
   type DocumentSettings,
   type DocumentTemplateType,
   type DocumentTheme,
@@ -113,6 +114,9 @@ export interface DocumentMode {
   partNumbersLocked?: boolean;
   /** The item lines a pick sets. */
   partNumberLineCount?: number;
+  /** Which document's edit this is: what it may change (`editLockedTokens`)
+   *  and how it is checked (`validateDocumentEdit`) follow from it. */
+  editType: DocumentEditType;
 }
 
 /** The persisted shape — what `isDirty` compares and what `save` writes. */
@@ -343,7 +347,7 @@ export function draftProblems(
   const draft = { blocks: s.blocks, settings: s.settings };
   return s.document
     ? validateDocumentEdit(
-        s.documentType,
+        s.document.editType,
         s.document.template,
         diffDocumentEdit(s.documentType, s.document.template, draft)
       )

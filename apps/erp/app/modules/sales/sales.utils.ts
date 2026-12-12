@@ -7,6 +7,11 @@ import type { PageGate } from "@carbon/database/access";
 import { invoiceLinePricing } from "@carbon/database/contract-schedule";
 import { equals, round } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
+import {
+  type DocumentEdit,
+  type ValueEdits,
+  withoutLockedValueEdits
+} from "@carbon/documents/template";
 import { getFileExtension } from "@carbon/files";
 import type { LeasePaymentTerms, Timing } from "@carbon/utils/lessor-lease";
 import {
@@ -15,6 +20,7 @@ import {
   leasePaymentTerms,
   rentalTermMonths
 } from "@carbon/utils/lessor-lease";
+import { rentLinePeriodText } from "@carbon/utils/rental-invoice-plan";
 import type {
   DefaultRentalRates,
   RateUnit,
@@ -1435,4 +1441,64 @@ export function contractInvoiceTotals(args: {
       taxPercents
     };
   });
+}
+
+/** One drafted invoice line, as the agreement's edit needs it. */
+export type RentalInvoiceEditLine = {
+  /** The invoice line's id: the key of its row in the invoice's edit. */
+  id: string;
+  rentalAgreementLineId: string | null;
+  rentalLineType: Database["public"]["Enums"]["rentalInvoiceLineType"] | null;
+  /** Carbon's text for the line: a rent line's period. */
+  description: string | null;
+};
+
+/**
+ * The agreement edit's values as one drafted invoice prints them: each rent
+ * line of a unit with a saved row gets every value of that row. Changed wording
+ * prints the line's period (not its unit) below it, unless the row sets its own
+ * Line Details.
+ * The values the edit type locks, the invoice's dates among them, are dropped.
+ */
+export function rentalInvoiceValueEdits(
+  edits: ValueEdits | undefined,
+  lines: RentalInvoiceEditLine[]
+): ValueEdits {
+  const rows: Record<string, Record<string, string>> = {};
+  for (const line of lines) {
+    if (line.rentalLineType !== "Rent") continue;
+    const saved = edits?.rows?.[`line:${line.rentalAgreementLineId}`];
+    if (!saved) continue;
+    // The wording names the unit, so its details are the period alone; a line
+    // with no period (a Draft agreement's sample) gets none.
+    const period =
+      "line.description" in saved &&
+      !("line.details" in saved) &&
+      line.description
+        ? rentLinePeriodText(line.description)
+        : null;
+    rows[`line:${line.id}`] = period
+      ? { ...saved, "line.details": period }
+      : saved;
+  }
+  return withoutLockedValueEdits("rentalAgreementInvoice", {
+    document: edits?.document,
+    rows
+  });
+}
+
+/** An agreement's invoice edit as one invoice with these lines prints it. */
+export function rentalAgreementInvoiceEdit(
+  edit: DocumentEdit | null,
+  lines: RentalInvoiceEditLine[]
+): DocumentEdit | null {
+  const valueEdits = edit?.settings.valueEdits;
+  if (!edit || !valueEdits) return edit;
+  return {
+    ...edit,
+    settings: {
+      ...edit.settings,
+      valueEdits: rentalInvoiceValueEdits(valueEdits, lines)
+    }
+  };
 }

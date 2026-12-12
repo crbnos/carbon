@@ -39,7 +39,7 @@ import {
   resolveSalesOrderShipTo
 } from "@carbon/ee/rules.server";
 import { storage } from "@carbon/files";
-import { trigger } from "@carbon/jobs";
+import { salesInvoiceSendsViaStripe } from "@carbon/lib/invoice-automation.server";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -70,7 +70,6 @@ import {
   resolvePurchaseLineTax
 } from "~/modules/purchasing/purchasing.service";
 import {
-  customerContactHasEmail,
   deleteRentalCreditMemoReleasingPeriods,
   deleteSalesInvoiceLineReleasingRentals,
   deleteSalesInvoiceReleasingRentals,
@@ -605,24 +604,40 @@ export const voidSalesInvoice = defineServiceFn({
 });
 
 /**
- * Send a posted sales invoice again, after its send failed.
+ * Send a posted sales invoice that was not sent, or whose send failed
  *
  * @remarks
  * Refused for an invoice that is not posted, is voided, or was already sent.
- * Queues invoice automation with `resend`: it sends through Stripe when the
- * invoice's recurring source sends via Stripe, otherwise by email.
+ * The invoice reads "Sending…" until the send ends. Without `via`, it goes the
+ * way the invoice is sent: through Stripe when its own post was sent via
+ * Stripe or its contract or rental agreement sends via Stripe, else by email.
+ * A contact or CC for an invoice sent via Stripe is refused unless `via` is
+ * "Email", so a send never switches a Stripe customer to email by accident.
+ *
+ * @param via - "Email" or "Stripe" to choose the channel; absent: the invoice's own.
+ * @param customerContact - The customer contact to email, else the invoice's contact. It must have an email address. Not for a send via Stripe.
+ * @param cc - Who else gets a copy, instead of the default CC. Absent: the default CC and the receivables mailbox. Not for a send via Stripe.
+ * @param locale - Formats the emailed PDF and email, as Post's does.
  *
  * @mcp
  */
 export const sendSalesInvoice = defineServiceFn({
-  input: z.object({ invoiceId: z.string() }),
+  input: z.object({
+    invoiceId: z.string(),
+    via: z.enum(["Email", "Stripe"]).optional(),
+    customerContact: z.string().optional(),
+    cc: z.array(z.string()).optional(),
+    locale: z.string().default("en-US")
+  }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
-  async run(ctx, { invoiceId }) {
+  async run(ctx, { invoiceId, via, customerContact, cc, locale }) {
     const companyId = ctx.company.id;
     const invoice = await ctx.asCaller.supabase
       .from("salesInvoice")
-      .select("id, status, postingDate, sentAt")
+      .select(
+        "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
+      )
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .maybeSingle();
@@ -643,12 +658,85 @@ export const sendSalesInvoice = defineServiceFn({
       return ctx.error("rule", "This invoice has already been sent");
     }
 
-    try {
-      await trigger("invoice-automate", { companyId, invoiceId, resend: true });
-    } catch (err) {
-      return ctx.error("internal", "Failed to send invoice", err);
+    const choosesRecipients = customerContact !== undefined || cc !== undefined;
+    if (via === "Stripe" && choosesRecipients) {
+      return ctx.error(
+        "validation",
+        "A send via Stripe goes to the Stripe customer: it takes no contact or CC"
+      );
     }
-    return { invoiceId };
+    const viaStripe =
+      via !== undefined
+        ? via === "Stripe"
+        : await salesInvoiceSendsViaStripe(
+            ctx.asSystem.supabase,
+            companyId,
+            invoice.data
+          ).catch((cause: unknown) => ({ cause }));
+    if (typeof viaStripe === "object") {
+      return ctx.error(
+        "internal",
+        "Failed to read how the invoice is sent",
+        viaStripe.cause
+      );
+    }
+    // Its contact would switch a customer who pays through Stripe to email:
+    // only an explicit "Email" does that.
+    if (viaStripe && choosesRecipients) {
+      return ctx.error(
+        "rule",
+        'This invoice is sent via Stripe. To email it to a contact instead, send it with via "Email"'
+      );
+    }
+
+    const sender = {
+      companyId,
+      invoiceId,
+      locale,
+      senderUserId: ctx.auditUserId
+    };
+    let started: service.SalesInvoiceSendStart;
+    if (viaStripe) {
+      started = await service.queueSalesInvoiceStripeSend(
+        ctx.asSystem.supabase,
+        sender
+      );
+    } else {
+      const customerContactId =
+        customerContact ?? invoice.data.invoiceCustomerContactId;
+      if (!customerContactId) {
+        return ctx.error("rule", "Choose a contact to email the invoice to");
+      }
+      const refusal = await service.invoiceContactRefusal(
+        ctx.asSystem.supabase,
+        {
+          companyId,
+          customerContactId,
+          invoiceCustomerId:
+            invoice.data.invoiceCustomerId ?? invoice.data.customerId
+        }
+      );
+      if (refusal === "notTheCustomers") {
+        return ctx.error(
+          "rule",
+          "The contact is not one of the invoice customer's contacts"
+        );
+      }
+      if (refusal === "noEmail") {
+        return ctx.error("rule", "The contact has no email address");
+      }
+      started = await service.queueSalesInvoiceEmail(ctx.asSystem.supabase, {
+        ...sender,
+        customerContactId,
+        cc: cc ?? null
+      });
+    }
+
+    if (started.started) return { invoiceId };
+    if ("refused" in started) {
+      return ctx.error("rule", "This invoice has already been sent");
+    }
+    return ctx.error("internal", started.failed, started.cause);
   }
 });
 /**
@@ -756,7 +844,7 @@ export const postSalesInvoice = defineServiceFn({
     // fails CLOSED: a party with no id is not checked at all.
     const invoiceCustomer = await client
       .from("salesInvoice")
-      .select("customerId")
+      .select("customerId, invoiceCustomerId")
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .maybeSingle();
@@ -814,19 +902,28 @@ export const postSalesInvoice = defineServiceFn({
       return check;
     }
 
-    if (
-      notification === "Email" &&
-      (!customerContact ||
-        !(await customerContactHasEmail(
-          serviceRole,
-          customerContact,
-          companyId
-        )))
-    ) {
-      return ctx.error(
-        "rule",
-        "Invoice not posted — the invoice contact has no email address"
-      );
+    if (notification === "Email") {
+      const refusal = customerContact
+        ? await service.invoiceContactRefusal(serviceRole, {
+            companyId,
+            customerContactId: customerContact,
+            invoiceCustomerId:
+              invoiceCustomer.data.invoiceCustomerId ??
+              invoiceCustomer.data.customerId
+          })
+        : "noEmail";
+      if (refusal === "notTheCustomers") {
+        return ctx.error(
+          "rule",
+          "Invoice not posted — the contact is not one of the invoice customer's contacts"
+        );
+      }
+      if (refusal === "noEmail") {
+        return ctx.error(
+          "rule",
+          "Invoice not posted — the invoice contact has no email address"
+        );
+      }
     }
 
     let stripeSend: StripeSendContext | null = null;

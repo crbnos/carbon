@@ -16,6 +16,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - Who may read an edit, and that no role can write one or a template: `tests/integration/sql/document-edit-authz.test.sql`.
 - A production record's edit: one per job, saved on any status and after Confirm, printed by every version, deleted with the job: `tests/integration/production/production-record-document-edit.test.ts`.
+- A rental agreement's invoice edit: the sample invoice, the copy onto each drafted invoice (every saved row value on each rent line, a user's Line Details kept, charge lines unchanged, no saved Issue Date or Due Date), a later change leaving drafted invoices as they were, deleted with the agreement: `tests/integration/sales/rental-agreement-invoice-edit.test.ts`.
 - Every word each sample document prints: `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
 - The tracking label in ZPL: `packages/documents/src/zpl/productLabelZPL.test.ts`.
 
@@ -26,7 +27,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - The approval block prints nothing while the order is unapproved, and its signature comes from the approval's recorded file (`getPurchaseOrderApproval`).
 - The document preview route needs update rights on the record's module and answers 404 for a record of another company (`renderDocumentWithEdit`).
 - A save that changed the notes reloads the page, because each record page's Notes box keeps its own copy.
-- A conversion starts with no edits; only a quote revision copies them (`copyDocumentEdit`).
+- A conversion starts with no edits; only a quote revision copies them (`copyDocumentEdit`). A rental agreement's drafted invoice is not a conversion: see How it connects → sales.
 
 ## Where to start reading
 
@@ -45,6 +46,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Values are variables — a value prints from a text (`Date: {order.date}`), not from code. Images, QR codes, barcodes, signatures, rich text, custom field blocks, the tax label, the footer id and registration line stay code. The Production Record prints every value from code, because it is evidence: its texts hold only the words around them.
 - Figure — money or a quantity (`amount: true` in `mergeFields.ts`). A text may not drop one or put a number or sign beside one. Fixed values (numbers, revisions, units, serials) cannot be retyped by one document either.
 - Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft. An edit cannot hide a block that `BLOCK_META` marks not hideable: the save refuses it (`validateDocumentEdit`). `settings.added` holds the sections only this document has, whole; `settings.order` holds every block id in print order; `settings.headerOptions` holds the header parts. The `documentEdit` columns have no comment: `documentEditSchema` is where these keys are defined. The save refuses an added built-in block and an order with an unknown or repeated id (`validateDocumentEdit`).
+- Edit type — what a `documentEdit` row edits (`DOCUMENT_EDIT_TYPES`). Each edit type prints with the template `documentEditTemplateType` names. A rental agreement's edit (`rentalAgreementInvoice`) prints with the sales invoice template. An edit type can lock more values than its template (`editLockedTokens`): the agreement's edit cannot change the Issue Date or the Due Date, because each drafted invoice has its own. The editor does not offer them, the save refuses them, and a read drops them.
 - Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
 - Label size — not in the template: a print-time choice (`labelSizes`).
 
@@ -62,7 +64,8 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - settings — `saveDocumentTemplate`, `saveDocumentEdit`, `getDocumentEditor` (`settings.server.ts`); the server saves both tables as the system after it validates.
 - file routes — every page document's renderer applies the edit, so the PDF, the PDF saved at send time and the email attachment print the same words (`.claude/rules/pdf-generation-patterns.md`).
 - printing — the queued `trackingLabel` uses the company template (`renderItemBuiltIn`, `packages/printing/docs/printing-system.md`).
-- sales — a quote revision copies the edit in the transaction that makes it (`copyDocumentEdit`) and rewrites its row keys (`rewriteValueEditRowKeys`), as a company restore does.
+- sales — a quote revision copies the edit in the transaction that makes it (`copyDocumentEdit`, whose `valueEdits` rewrites its row keys with `rewriteValueEditRowKeys`), as a company restore does.
+- sales — a rental agreement has one invoice edit (`documentId` is the agreement's id). Each invoice the agreement drafts gets a copy in the drafting transaction (`copyDocumentEdit`, whose `valueEdits` is `rentalInvoiceValueEdits`). Each unit row goes, with every saved value, to each rent line of that unit (`rentalInvoiceValueEdits`). Changed wording prints the line's period below it, unless the row sets its own Line Details. The copy drops the Issue Date and the Due Date. The Next Invoice preview and the editor's sample print with the same mapping (`rentalAgreementInvoiceEdit`).
 - production — a job has one production record edit (`documentId` is the job's id), never locked. The live record and every version print the company template with it (`renderProductionRecordPdf`).
 - MES — reads templates through `apps/mes/app/services/inventory.service.ts`.
 

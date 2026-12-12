@@ -22,7 +22,6 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import type { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
-import { formatDate } from "@carbon/utils/date";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -57,8 +56,13 @@ import { usePanels } from "~/components/Layout/Panels";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { useIntegrations } from "~/hooks/useIntegrations";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
+import {
+  canSendSalesInvoice,
+  salesInvoiceStateBesideStatus
+} from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { getPayInvoiceHref } from "~/modules/invoicing/ui/Payment/PaymentForm";
 import type { SalesInvoicePostFactsResponse } from "~/routes/api+/sales-invoice.$invoiceId.post-facts";
@@ -68,6 +72,8 @@ import { path } from "~/utils/path";
 import SalesInvoicePostModal, {
   type SalesInvoicePostResult
 } from "./SalesInvoicePostModal";
+import SalesInvoiceSendModal from "./SalesInvoiceSendModal";
+import SalesInvoiceStateBadge from "./SalesInvoiceStateBadge";
 import SalesInvoiceStatus from "./SalesInvoiceStatus";
 import SalesInvoiceVoidModal from "./SalesInvoiceVoidModal";
 
@@ -81,6 +87,9 @@ const SalesInvoiceHeader = () => {
   const voidModal = useDisclosure();
   const deleteModal = useDisclosure();
   const forceDeleteModal = useDisclosure();
+  const sendDisclosure = useDisclosure();
+  const integrations = useIntegrations();
+  const canEmail = integrations.has("email");
   const { trigger: auditLogTrigger, drawer: auditLogDrawer } = useAuditLog({
     entityType: "salesInvoice",
     // @ts-expect-error TS2322 - TODO: fix type
@@ -140,6 +149,9 @@ const SalesInvoiceHeader = () => {
       defaultCc: string[];
       orgHasCredits: boolean;
       stripeInvoiceUrl: string | null;
+      sendsViaStripe: boolean;
+      /** The server's time the page loaded at: the send state's clock. */
+      asOf: string;
     } & DocumentForceDeleteData
   >(path.to.salesInvoice(invoiceId));
 
@@ -153,21 +165,18 @@ const SalesInvoiceHeader = () => {
   const isVoided = salesInvoice.status === "Voided";
 
   // Invoice automation outcome: a held draft waits for review; a posted
-  // invoice was either sent (emailed or via Stripe) or failed to send (and
-  // can be re-sent).
-  const sendFetcher = useAction<typeof sendAction>({
+  // invoice was either sent (emailed or via Stripe), is sending, failed to
+  // send, or was never sent (the last two can be sent from here).
+  const besideStatus = salesInvoiceStateBesideStatus(
+    salesInvoice,
+    routeData.asOf
+  );
+  // A Stripe source's Send retries through Stripe, with no dialog; anything
+  // else is emailed to the contact the dialog picks.
+  const sendsViaStripe = routeData.sendsViaStripe;
+  const stripeSendFetcher = useAction<typeof sendAction>({
     onSuccess: () => toast.success(t`Sending invoice`)
   });
-  const isPostedNotVoided = isPosted && !isVoided;
-  const holdReason =
-    salesInvoice.status === "Draft" ? salesInvoice.automationHoldReason : null;
-  const sentTo = salesInvoice.sentTo ?? "";
-  const sentDate = formatDate(salesInvoice.sentAt);
-  const showEmailed = isPostedNotVoided && !!salesInvoice.sentAt;
-  // A Stripe send stamps `sentTo: "Stripe"` — Stripe emailed it, not Carbon.
-  const sentViaStripe = sentTo === "Stripe";
-  const showNotSent =
-    isPostedNotVoided && !!salesInvoice.sendError && !salesInvoice.sentAt;
 
   const [relatedDocs, setRelatedDocs] = useState<{
     salesOrders: { id: string; readableId: string }[];
@@ -345,25 +354,8 @@ const SalesInvoiceHeader = () => {
   const statusBadges = (
     <>
       <SalesInvoiceStatus status={salesInvoice.status} />
-      {holdReason && (
-        <Status color="orange" tooltip={holdReason}>
-          <Trans>Needs Review</Trans>
-        </Status>
-      )}
-      {showEmailed &&
-        (sentViaStripe ? (
-          <Status color="green" tooltip={t`On ${sentDate}`}>
-            <Trans>Sent via Stripe</Trans>
-          </Status>
-        ) : (
-          <Status color="green" tooltip={t`To ${sentTo} on ${sentDate}`}>
-            <Trans>Emailed</Trans>
-          </Status>
-        ))}
-      {showNotSent && (
-        <Status color="red" tooltip={salesInvoice.sendError}>
-          <Trans>Not sent</Trans>
-        </Status>
+      {besideStatus && (
+        <SalesInvoiceStateBadge state={besideStatus} invoice={salesInvoice} />
       )}
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a
@@ -478,30 +470,34 @@ const SalesInvoiceHeader = () => {
                 </DropdownMenu>
               </RecordAction>
             )}
-            {showNotSent && (
-              <RecordAction slot="overflow">
-                <Button
-                  variant="secondary"
-                  leftIcon={<LuSend />}
-                  isLoading={sendFetcher.state !== "idle"}
-                  isDisabled={
-                    sendFetcher.state !== "idle" ||
-                    !permissions.has({ "invoicing.salesInvoices": "Edit" })
-                  }
-                  onClick={() =>
-                    sendFetcher.submit(
-                      {},
-                      {
-                        method: "post",
-                        action: path.to.salesInvoiceSend(invoiceId)
-                      }
-                    )
-                  }
-                >
-                  <Trans>Send</Trans>
-                </Button>
-              </RecordAction>
-            )}
+            {canSendSalesInvoice(salesInvoice, routeData.asOf) &&
+              (sendsViaStripe || canEmail) && (
+                <RecordAction slot="overflow">
+                  <Button
+                    variant="secondary"
+                    leftIcon={<LuSend />}
+                    isLoading={stripeSendFetcher.state !== "idle"}
+                    isDisabled={
+                      stripeSendFetcher.state !== "idle" ||
+                      !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                    }
+                    onClick={
+                      sendsViaStripe
+                        ? () =>
+                            stripeSendFetcher.submit(
+                              {},
+                              {
+                                method: "post",
+                                action: path.to.salesInvoiceSend(invoiceId)
+                              }
+                            )
+                        : sendDisclosure.onOpen
+                    }
+                  >
+                    <Trans>Send</Trans>
+                  </Button>
+                </RecordAction>
+              )}
             {hasPdfPrinter && (
               <RecordAction slot="overflow">
                 <PrintButton
@@ -581,7 +577,7 @@ const SalesInvoiceHeader = () => {
 
       <SalesInvoicePostModal
         invoiceId={invoiceId}
-        customerId={salesInvoice.invoiceCustomerId}
+        customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
         dateIssued={salesInvoice.dateIssued}
         paymentTerm={routeData.paymentTerm}
@@ -591,6 +587,14 @@ const SalesInvoiceHeader = () => {
         postFacts={postFacts.facts}
         postFactsFailed={postFacts.failed}
         fetcher={postFetcher}
+        defaultCc={routeData?.defaultCc ?? []}
+      />
+      <SalesInvoiceSendModal
+        open={sendDisclosure.isOpen}
+        onClose={sendDisclosure.onClose}
+        invoiceId={invoiceId}
+        customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
+        customerContactId={salesInvoice.invoiceCustomerContactId}
         defaultCc={routeData?.defaultCc ?? []}
       />
       {postRules.violationModal}

@@ -1371,7 +1371,9 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     sentAt: { kind: "primitive", of: "date" },
     sentTo: { kind: "primitive", of: "string" },
     sendError: { kind: "primitive", of: "string" },
-    customerContractId: { kind: "primitive", of: "string" }
+    customerContractId: { kind: "primitive", of: "string" },
+    sendQueuedAt: { kind: "primitive", of: "date" },
+    sendVia: { kind: "primitive", of: "string" }
   },
   salesOrder: {
     id: { kind: "primitive", of: "string" },

@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# giorno di ritardo} other {# giorni di ritardo}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# giorno} other {# giorni}}"
 
@@ -6254,9 +6255,6 @@ msgstr "Fatturato"
 
 msgid "Billed Externally"
 msgstr "Fatturato Esternamente"
-
-msgid "Billed On"
-msgstr "Fatturato il"
 
 msgid "Billed through"
 msgstr "Fatturato fino a"
@@ -12514,6 +12512,9 @@ msgstr "Modifica ore…"
 
 msgid "Edit Inspection Plan"
 msgstr "Modifica Piano di controllo"
+
+msgid "Edit invoice document"
+msgstr "Modifica documento fattura"
 
 msgid "Edit Item Group"
 msgstr "Modifica Gruppo Articoli"
@@ -29227,11 +29228,17 @@ msgstr "Invia Invito"
 msgid "Send Invites"
 msgstr "Invia inviti"
 
+msgid "Send invoice"
+msgstr "Invia fattura"
+
 msgid "Send Notifications"
 msgstr "Invia notifiche"
 
 msgid "Send order confirmation"
 msgstr "Invia conferma d'ordine"
+
+msgid "Send queued at"
+msgstr "Invio in coda alle"
 
 msgid "Send Reminder"
 msgstr "Invia promemoria"
@@ -29244,6 +29251,9 @@ msgstr "Invia RFQ ai Fornitori"
 
 msgid "Send to Carbon"
 msgstr "Invia a Carbon"
+
+msgid "Send via"
+msgstr "Invia tramite"
 
 msgid "Send Via"
 msgstr "Invia tramite"
@@ -29265,6 +29275,9 @@ msgstr "Invio di unità difettose a un'operazione precedente per la correzione a
 
 msgid "Sending invoice"
 msgstr "Invio della fattura"
+
+msgid "Sending…"
+msgstr "Invio in corso…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Invia questo documento per l'approvazione prima che possa diventare attivo."
@@ -32641,6 +32654,9 @@ msgstr "Le prime ore, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "Il metodo della qualità a otto discipline, modellato con le attività del flusso di lavoro della non conformità piuttosto che hard-coded."
 
+msgid "The email did not go out"
+msgstr "L'email non è stata inviata"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Il dipendente responsabile di questo centro di costo — quando le approvazioni degli ordini di acquisto sono attivate, è l'approvatore della spesa registrata contro di esso."
 
@@ -34476,9 +34492,6 @@ msgstr "Riconciliazione"
 
 msgid "Tie-Out unavailable"
 msgstr "Riconciliazione non disponibile"
-
-msgid "Tier"
-msgstr "Fascia"
 
 msgid "tight"
 msgstr "stretto"

@@ -10,7 +10,7 @@ import {
   equals
 } from "@carbon/database/precision";
 import { memoAmounts } from "@carbon/database/tax-components";
-import { parseDate } from "@internationalized/date";
+import { now, parseAbsolute, parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { flatChargeShare } from "../shared/shared.utils";
 
@@ -624,4 +624,117 @@ export function agingCsvTable({
 export function daysPastDue(asOfDate: string, dateDue: string | null) {
   if (!dateDue) return null;
   return Math.max(0, parseDate(asOfDate).compare(parseDate(dateDue)));
+}
+
+/** The columns an invoice's state is read from: select them with this. */
+export const SALES_INVOICE_SEND_COLUMNS =
+  "status, postingDate, automationHoldReason, sentAt, sentTo, sendError, sendQueuedAt, sendVia" as const;
+
+/** The columns that say whether an invoice went out. */
+export type SalesInvoiceSendFields = {
+  status: string | null;
+  postingDate: string | null;
+  automationHoldReason: string | null;
+  sentAt: string | null;
+  sentTo: string | null;
+  sendError: string | null;
+  sendQueuedAt: string | null;
+  sendVia: string | null;
+};
+
+export type SalesInvoiceSendState =
+  | "Emailed"
+  | "Sent via Stripe"
+  | "Sending"
+  | "Not sent"
+  | "Unsent";
+
+/**
+ * How long a queued invoice email may take before the send counts as failed.
+ * The email job's two retries end well inside it. Past it the invoice reads
+ * "Not sent" and offers Send again; a late job cannot email twice, as it
+ * re-reads `sentAt` under the invoice's send lock.
+ */
+export const SALES_INVOICE_SEND_TIMEOUT_MINUTES = 15;
+
+/**
+ * How a posted invoice's send stands at `asOf` (an ISO instant); null before
+ * the post and once voided.
+ */
+export function salesInvoiceSendState(
+  invoice: SalesInvoiceSendFields,
+  asOf: string = now("UTC").toAbsoluteString()
+): SalesInvoiceSendState | null {
+  if (invoice.status === "Voided") return null;
+  // Posted, as the header reads it: the post stamps a posting date.
+  if (invoice.postingDate === null) return null;
+  if (invoice.sentAt) {
+    return invoice.sendVia === "Stripe" ? "Sent via Stripe" : "Emailed";
+  }
+  // A queued send clears the last error, so an error beside a queue is older.
+  // A queue nothing ended in time (the job never ran, or its failure write
+  // failed) is a failed send. The salesInvoices view's needsReview counts it
+  // too, with the same 15 minutes.
+  if (invoice.sendQueuedAt) {
+    const deadline = parseAbsolute(invoice.sendQueuedAt, "UTC").add({
+      minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES
+    });
+    return deadline.compare(parseAbsolute(asOf, "UTC")) < 0
+      ? "Not sent"
+      : "Sending";
+  }
+  // As the view's needsReview reads it: an empty error is still an error.
+  if (invoice.sendError !== null) return "Not sent";
+  return "Unsent";
+}
+
+export type SalesInvoiceState =
+  | "Draft"
+  | "Pending"
+  | "Needs Review"
+  | "Posted"
+  | "Voided"
+  | Exclude<SalesInvoiceSendState, "Unsent">;
+
+/** The one label a billing period shows for its invoice at `asOf`. */
+export function salesInvoiceState(
+  invoice: SalesInvoiceSendFields,
+  asOf?: string
+): SalesInvoiceState {
+  if (invoice.status === "Voided") return "Voided";
+  const sendState = salesInvoiceSendState(invoice, asOf);
+  if (sendState === null) {
+    // A post that crashed can leave its claim Pending until automation puts it back.
+    if (invoice.status === "Pending") return "Pending";
+    return invoice.status === "Draft" && invoice.automationHoldReason
+      ? "Needs Review"
+      : "Draft";
+  }
+  return sendState === "Unsent" ? "Posted" : sendState;
+}
+
+/**
+ * The state a badge beside the invoice's own status adds at `asOf`, or null
+ * when the status already says it (Draft, Pending, a plain post, Voided).
+ */
+export function salesInvoiceStateBesideStatus(
+  invoice: SalesInvoiceSendFields,
+  asOf?: string
+): SalesInvoiceState | null {
+  const state = salesInvoiceState(invoice, asOf);
+  return state === "Draft" ||
+    state === "Pending" ||
+    state === "Posted" ||
+    state === "Voided"
+    ? null
+    : state;
+}
+
+/** A posted invoice not yet emailed and not sending can be sent. */
+export function canSendSalesInvoice(
+  invoice: SalesInvoiceSendFields,
+  asOf?: string
+): boolean {
+  const sendState = salesInvoiceSendState(invoice, asOf);
+  return sendState === "Unsent" || sendState === "Not sent";
 }

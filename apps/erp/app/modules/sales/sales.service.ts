@@ -223,6 +223,7 @@ import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
 import {
+  copyDocumentEdit,
   getCompany,
   getCompanySettings
 } from "~/modules/settings/settings.service";
@@ -371,6 +372,7 @@ import {
   priceListOverrideScopes,
   priceOverrideScopeError,
   QUOTE_BASE_PRICE_SOURCES,
+  rentalInvoiceValueEdits,
   resolvePreservedQuoteLinePriceFields,
   saveIsCurrent,
   toMatchedRule,
@@ -17399,6 +17401,82 @@ function pendingRentalPeriods(
     .where("p.status", "=", "Pending");
 }
 
+/**
+ * The sample invoice the agreement's Edit invoice document shows: one rent
+ * line per unit, keyed by the unit, priced and worded from its next Pending
+ * period. A unit with no Pending period (a Draft agreement) shows its name at 0.
+ */
+export async function getRentalAgreementSampleInvoiceLines(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; rentalAgreementId: string }
+): Promise<{
+  asOf: string | null;
+  lines: {
+    id: string;
+    /** The unit's own id: each sample line is its unit's rent line. */
+    rentalAgreementLineId: string;
+    rentalLineType: "Rent";
+    description: string;
+    unitPrice: number;
+    taxPercent: number;
+    taxCodeId: string | null;
+  }[];
+}> {
+  const { companyId, rentalAgreementId } = args;
+  const [agreement, units, periods] = await Promise.all([
+    db
+      .selectFrom("rentalAgreement")
+      .select(["billingCycle", "taxPercent", "taxCodeId", "exchangeRate"])
+      .where("id", "=", rentalAgreementId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("rentalAgreementLine as l")
+      .leftJoin("fixedAsset as fa", (join) =>
+        join
+          .onRef("fa.id", "=", "l.fixedAssetId")
+          .onRef("fa.companyId", "=", "l.companyId")
+      )
+      .select(["l.id", "fa.name as assetName", "fa.serialNumber"])
+      .where("l.rentalAgreementId", "=", rentalAgreementId)
+      .where("l.companyId", "=", companyId)
+      .orderBy("l.createdAt")
+      .orderBy("l.id")
+      .execute(),
+    pendingRentalPeriods(db, companyId, rentalAgreementId)
+      .where("p.isAdjustment", "=", false)
+      .orderBy("p.periodStart")
+      .execute()
+  ]);
+  if (!agreement) return { asOf: null, lines: [] };
+
+  // Periods come in `periodStart` order, so the first per line is its next.
+  const nextPeriod = new Map<string, (typeof periods)[number]>();
+  for (const period of periods) {
+    if (!nextPeriod.has(period.rentalAgreementLineId)) {
+      nextPeriod.set(period.rentalAgreementLineId, period);
+    }
+  }
+
+  const lines = units.map((unit) => {
+    const period = nextPeriod.get(unit.id);
+    return {
+      id: unit.id,
+      rentalAgreementLineId: unit.id,
+      rentalLineType: "Rent" as const,
+      description: period
+        ? rentLineDescription({ ...period, cycle: agreement.billingCycle })
+        : (unit.assetName ?? unit.serialNumber ?? ""),
+      unitPrice: period
+        ? toBaseAmount(period.amount, agreement.exchangeRate)
+        : 0,
+      taxPercent: agreement.taxPercent,
+      taxCodeId: agreement.taxCodeId
+    };
+  });
+  return { asOf: periods[0]?.periodStart ?? null, lines };
+}
+
 /** An agreement's unbilled charges dated on or before `asOf`. */
 function dueRentalCharges(
   db: Kysely<KyselyDatabase>,
@@ -18322,7 +18400,7 @@ async function insertRentalInvoice(
     })
     .execute();
 
-  await trx
+  const insertedLines = await trx
     .insertInto("salesInvoiceLine")
     .values(
       lines.map((line, index) => ({
@@ -18341,6 +18419,7 @@ async function insertRentalInvoice(
         createdBy: userId
       }))
     )
+    .returning(["id", "rentalAgreementLineId", "rentalLineType", "description"])
     .execute();
 
   // Stamp what was billed with the line that billed it.
@@ -18373,6 +18452,15 @@ async function insertRentalInvoice(
     .where("sil.invoiceId", "=", invoice.id)
     .where("c.companyId", "=", companyId)
     .execute();
+
+  // In the drafting transaction, before any post, PDF or email reads it.
+  await copyDocumentEdit(trx, {
+    companyId,
+    from: { documentType: "rentalAgreementInvoice", documentId: agreement.id },
+    to: { documentType: "salesInvoice", documentId: invoice.id },
+    userId,
+    valueEdits: (edits) => rentalInvoiceValueEdits(edits, insertedLines)
+  });
 
   return invoice.id;
 }

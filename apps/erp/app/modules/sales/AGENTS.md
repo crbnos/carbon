@@ -37,6 +37,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 - An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
 - Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).
 - Every contract lifecycle change: `postCustomerContract` (`sales.service.ts`).
+- How a drafted rental invoice prints: `insertRentalInvoice` copies the agreement's invoice edit with `copyDocumentEdit` (`settings.service.ts`) and `rentalInvoiceValueEdits`.
 
 ## Domain terms
 

@@ -33,6 +33,7 @@ import type {
 } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
+import { SALES_INVOICE_SEND_COLUMNS } from "~/modules/invoicing/invoicing.utils";
 import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import { previewContractInvoiceTotals } from "~/modules/sales/sales.service";
 import type {
@@ -249,7 +250,7 @@ export async function loader({
     salesInvoiceIds.length > 0
       ? client
           .from("salesInvoice")
-          .select("id, invoiceId, status, automationHoldReason")
+          .select(`id, invoiceId, ${SALES_INVOICE_SEND_COLUMNS}`)
           .eq("companyId", companyId)
           .in("id", salesInvoiceIds)
       : Promise.resolve({ data: [], error: null }),

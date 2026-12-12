@@ -4,9 +4,14 @@
 
 import type { Database } from "@carbon/database";
 import type { SalesInvoiceEmail } from "@carbon/documents/email";
-import { ensureFont, SalesInvoicePDF } from "@carbon/documents/pdf";
+import {
+  ensureFont,
+  SalesInvoicePDF,
+  salesInvoiceEmailSummary
+} from "@carbon/documents/pdf";
 import type { DocumentEdit } from "@carbon/documents/template";
 import {
+  applyDocumentEdit,
   collectSectionIds,
   resolveTemplate,
   templateShowsThumbnails
@@ -358,12 +363,7 @@ export async function loadSalesInvoiceDocument(args: {
     pdfProps,
     email: {
       company: emailCompany,
-      currencyDecimals,
-      salesInvoice: salesInvoice.data,
-      salesInvoiceLines: lines,
-      salesInvoiceLocations: salesInvoiceLocations.data,
-      salesInvoiceShipment: salesInvoiceShipment.data,
-      paymentTerms: paymentTerms.data ?? []
+      summary: salesInvoiceEmailSummary(pdfProps)
     },
     invoiceReadableId,
     fileName: `${company.data.name} - ${invoiceReadableId}.pdf`
@@ -400,8 +400,9 @@ export type UnsavedSalesInvoice = {
 /**
  * The PDF props of an invoice that exists only in memory — a preview of what
  * a billing run will draft. Reads the company, the customer, its location and
- * contact, and the company's sales invoice template (no per-document edit:
- * there is no document). Writes nothing.
+ * contact, and the company's sales invoice template, with `edit` on top when
+ * given (a rental agreement's invoice edit: there is no invoice of its own).
+ * Writes nothing.
  */
 export async function loadUnsavedSalesInvoiceDocument(args: {
   client: Client;
@@ -411,6 +412,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
   companyGroupId: string;
   locale: string;
   invoice: UnsavedSalesInvoice;
+  edit?: DocumentEdit | null;
 }): Promise<{ pdfProps: SalesInvoicePDFProps; fileName: string }> {
   const { client, taxClient, companyId, companyGroupId, locale, invoice } =
     args;
@@ -422,7 +424,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
     location,
     contact,
     currency,
-    templateConfig
+    companyTemplate
   ] = await Promise.all([
     loadCompanyInvoiceData(client, companyId),
     client
@@ -462,6 +464,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
       .maybeSingle(),
     getCompanyTemplate(client, { companyId, documentType: "salesInvoice" })
   ]);
+  const templateConfig = applyDocumentEdit(companyTemplate, args.edit ?? null);
 
   const { company, companySettings, arBillingAddress, terms } = companyData;
   // A failed address or contact read would print an invoice with no Bill To.

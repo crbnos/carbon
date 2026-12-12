@@ -18,6 +18,7 @@ import {
   renderSalesInvoicePdf
 } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderPackingSlip } from "~/modules/inventory/packing-slip.pdf";
 import { renderStockTransferPdf } from "~/modules/inventory/stock-transfer.pdf";
@@ -34,9 +35,12 @@ import {
 import { renderIssuePdf } from "~/modules/quality/quality.pdf";
 import {
   renderQuotePdf,
+  renderRentalInvoicePreviewPdf,
   renderSalesOrderPdf,
   renderSalesReturnOrderPdf
 } from "~/modules/sales/sales.pdf";
+import { getRentalAgreementSampleInvoiceLines } from "~/modules/sales/sales.service";
+import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import {
   buildPreviewProps,
@@ -110,7 +114,13 @@ export async function templatePreviewProps(
   return { ...sample, company: company.data ?? sample.company, locale };
 }
 
-function pdfResponse({ body, fileName }: { body: Buffer; fileName: string }) {
+function pdfResponse({
+  body,
+  fileName
+}: {
+  body: Uint8Array;
+  fileName: string;
+}) {
   return new Response(new Uint8Array(body), {
     status: 200,
     headers: new Headers({
@@ -266,6 +276,29 @@ export async function renderDocumentWithEdit(
           source,
           locale,
           edit,
+          valueCollector
+        })
+      );
+    }
+    case "rentalAgreementInvoice": {
+      // `documentId` is the agreement's row id: a sample of its next invoice.
+      const { asOf, lines } = await getRentalAgreementSampleInvoiceLines(
+        getDatabaseClient(),
+        { companyId, rentalAgreementId: id }
+      );
+      return pdfResponse(
+        await renderRentalInvoicePreviewPdf(client, {
+          companyId,
+          companyGroupId,
+          locale,
+          rentalAgreementId: id,
+          asOf:
+            asOf ??
+            datetime
+              .today(await getCompanyTimeZone(client, companyId))
+              .toString(),
+          lines,
+          agreementEdit: edit,
           valueCollector
         })
       );

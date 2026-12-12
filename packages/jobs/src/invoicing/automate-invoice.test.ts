@@ -2,8 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { SALES_INVOICE_SEND_FAILED } from "@carbon/database/sales-invoice-send";
 import { describe, expect, it } from "vitest";
-import { invoiceEmailCc, isPostedSalesInvoice } from "./automate-invoice";
+import {
+  invoiceEmailCc,
+  isPostedSalesInvoice,
+  sendErrorText
+} from "./automate-invoice";
 
 // Posting, filing and sending are in the ERP's database tests
 // (automate-invoice.test.ts).
@@ -49,6 +54,24 @@ describe("invoiceEmailCc", () => {
   ])("copies %s", (_, overrides, cc) => {
     expect(base(overrides)).toEqual(cc);
   });
+
+  // The person chose the CC in the Send dialog: no default is added behind them.
+  it("a chosen CC replaces the customer's and the company's default CC and the receivables mailbox", () => {
+    expect(
+      base({
+        customerDefaultCc: ["boss@buyer.com"],
+        chosen: ["cc@buyer.com"]
+      })
+    ).toEqual(["cc@buyer.com"]);
+  });
+
+  it("a chosen CC never repeats the recipient, and drops duplicates in any case", () => {
+    expect(
+      base({
+        chosen: ["AP@buyer.com", "cc@buyer.com", " CC@buyer.com ", " "]
+      })
+    ).toEqual(["cc@buyer.com"]);
+  });
 });
 
 describe("isPostedSalesInvoice", () => {
@@ -61,5 +84,25 @@ describe("isPostedSalesInvoice", () => {
     ["Paid", true]
   ] as const)("reads %s as posted: %s", (status, posted) => {
     expect(isPostedSalesInvoice(status)).toBe(posted);
+  });
+});
+
+describe("sendErrorText", () => {
+  it("says why a refused connection failed, from each address tried", () => {
+    const refused = new AggregateError([
+      new Error("connect ECONNREFUSED 127.0.0.1:2500"),
+      new Error("connect EHOSTUNREACH ::1:2500")
+    ]);
+    expect(sendErrorText(refused)).toBe(
+      "connect ECONNREFUSED 127.0.0.1:2500; connect EHOSTUNREACH ::1:2500"
+    );
+  });
+
+  it.each([
+    ["an error with no message", new Error("")],
+    ["an empty text", "  "],
+    ["nothing", undefined]
+  ])("is never empty: %s reads as the email not going out", (_, error) => {
+    expect(sendErrorText(error)).toBe(SALES_INVOICE_SEND_FAILED);
   });
 });

@@ -23,8 +23,9 @@ import type { SalesInvoiceData, SalesInvoiceLocations } from "./blocks";
 import { buildSalesInvoiceVars, salesInvoiceBlockRegistry } from "./blocks";
 import { documentChrome } from "./blocks/documentChrome";
 import { DocumentPage } from "./blocks/DocumentPage";
+import { salesInvoiceVarsInput } from "./salesInvoiceSummary";
 
-interface SalesInvoicePDFProps extends PDF {
+export interface SalesInvoicePDFProps extends PDF {
   valueCollector?: ValueCollector;
   salesInvoice: Database["public"]["Views"]["salesInvoices"]["Row"];
   salesInvoiceLines: Database["public"]["Views"]["salesInvoiceLines"]["Row"][];
@@ -56,31 +57,32 @@ interface SalesInvoicePDFProps extends PDF {
   sellerRegistration?: string | null;
 }
 
-const SalesInvoicePDF = ({
-  valueCollector,
-  accountsReceivableBillingAddress,
-  company,
-  companySettings,
-  meta,
-  salesInvoice,
-  salesInvoiceShipment,
-  salesInvoiceLines,
-  salesInvoiceLocations,
-  salesOrderIds,
-  terms,
-  paymentTerms,
-  shippingMethods,
-  shippingTerms,
-  thumbnails,
-  locale,
-  currencyDecimals,
-  template,
-  sections = {},
-  taxSummary = [],
-  invoiceMessages = [],
-  sellerRegistration = null,
-  partNumberDisplayDraft
-}: SalesInvoicePDFProps) => {
+const SalesInvoicePDF = (props: SalesInvoicePDFProps) => {
+  const {
+    valueCollector,
+    accountsReceivableBillingAddress,
+    company,
+    companySettings,
+    meta,
+    salesInvoice,
+    salesInvoiceShipment,
+    salesInvoiceLines,
+    salesInvoiceLocations,
+    salesOrderIds,
+    terms,
+    paymentTerms,
+    shippingMethods,
+    shippingTerms,
+    thumbnails,
+    locale,
+    currencyDecimals,
+    template,
+    sections = {},
+    taxSummary = [],
+    invoiceMessages = [],
+    sellerRegistration = null,
+    partNumberDisplayDraft
+  } = props;
   const currencyCode = salesInvoice.currencyCode ?? company.baseCurrencyCode;
   const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
   // The unit-price COLUMN is a rate, not a settlement amount — see
@@ -92,21 +94,7 @@ const SalesInvoicePDF = ({
 
   const values = documentValues(settings.valueEdits, valueCollector);
   const vars = values.document(
-    buildSalesInvoiceVars({
-      salesInvoice,
-      salesInvoiceLines,
-      salesInvoiceLocations,
-      salesInvoiceShipment,
-      salesOrderIds,
-      paymentTerms,
-      shippingMethods,
-      shippingTerms,
-      company,
-      currencyCode,
-      locale,
-      numberFormatter,
-      sellerRegistration
-    })
+    buildSalesInvoiceVars(salesInvoiceVarsInput(props))
   );
   const chrome = documentChrome({
     texts: salesInvoiceTexts.document,

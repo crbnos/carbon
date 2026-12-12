@@ -5,6 +5,7 @@
 import type { DocumentBlock, TextEntry } from "@carbon/documents/template";
 import {
   allMergeFields,
+  editLockedTokens,
   getTextEntries,
   isHideable
 } from "@carbon/documents/template";
@@ -292,18 +293,23 @@ function WordEditor({
   const documentValues = useEditorStore((s) =>
     s.document ? s.documentValues : null
   );
+  const editType = useEditorStore((s) => s.document?.editType);
   const [editing, setEditing] = useState<{
     token: string;
     chip: HTMLElement;
   } | null>(null);
   const valuesHere = useMemo(
     () =>
-      documentValues
-        ? valueTargets(documentType, blocks, settings, documentValues).filter(
-            (target) => target.scope === scope
-          )
+      documentValues && editType
+        ? valueTargets(
+            documentType,
+            blocks,
+            settings,
+            documentValues,
+            editLockedTokens(editType)
+          ).filter((target) => target.scope === scope)
         : [],
-    [documentValues, documentType, blocks, settings, scope]
+    [documentValues, documentType, blocks, settings, scope, editType]
   );
   const editableTokens = useMemo(
     () => new Set(valuesHere.map((target) => target.token)),

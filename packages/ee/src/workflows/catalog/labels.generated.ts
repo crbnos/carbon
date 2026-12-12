@@ -510,6 +510,8 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "entity.salesInvoice.paymentTermId": msg`Payment term`,
   "entity.salesInvoice.postingDate": msg`Posting date`,
   "entity.salesInvoice.sendError": msg`Send error`,
+  "entity.salesInvoice.sendQueuedAt": msg`Send queued at`,
+  "entity.salesInvoice.sendVia": msg`Send via`,
   "entity.salesInvoice.sentAt": msg`Sent at`,
   "entity.salesInvoice.sentTo": msg`Sent to`,
   "entity.salesInvoice.shipmentId": msg`Shipment`,

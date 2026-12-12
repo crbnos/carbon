@@ -45,6 +45,7 @@ const taskToEvent = {
   recalculate: "carbon/recalculate",
   "schedule-inputs-changed": "carbon/schedule.inputs.changed",
   "sales-order.delivery-date-check": "carbon/sales-order.delivery-date-check",
+  "sales-invoice-email": "carbon/sales-invoice.email",
   "send-email": "carbon/send-email",
   "send-slack": "carbon/send-slack",
   "slack-document-assignment-update": "carbon/slack-document-assignment-update",

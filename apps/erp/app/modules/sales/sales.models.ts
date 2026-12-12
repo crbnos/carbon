@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
 import {
   quoteStatus,
+  rentalAgreementStatus,
   salesOrderStatus,
   salesReturnOrderStatus,
   salesRfqStatus
@@ -1587,6 +1588,13 @@ export const rentalAgreementStatuses = [
   "Closed",
   "Cancelled"
 ] as const;
+
+/** A Closed or Cancelled agreement's invoice edit is read-only. */
+export function isRentalAgreementLocked(
+  status: string | null | undefined
+): boolean {
+  return rentalAgreementStatus.is("locked", status);
+}
 
 export const rentalAgreementLineStatuses = [
   "Pending",

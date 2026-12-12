@@ -135,7 +135,10 @@ const SCALE_AFTER_FIGURE = /^\p{Cf}*[kKmMbB](?![\p{L}\p{N}])/u;
  * Empty means the texts are fine.
  */
 export function validateTemplateText(
-  template: Pick<DocumentTemplate, "documentType" | "blocks" | "settings">
+  template: Pick<DocumentTemplate, "documentType" | "blocks" | "settings"> & {
+    /** The values one document cannot change; the document type's by default. */
+    locked?: ReadonlySet<string>;
+  }
 ): TextProblem[] {
   const { documentType } = template;
   const known = new Set(getMergeFields(documentType).map((f) => f.token));
@@ -314,7 +317,7 @@ export function validateTemplateText(
     ...Object.keys(valueEdits?.document ?? {}),
     ...Object.values(valueEdits?.rows ?? {}).flatMap(Object.keys)
   ];
-  for (const token of lockedTokens(documentType)) {
+  for (const token of template.locked ?? lockedTokens(documentType)) {
     if (changedTokens.includes(token)) {
       problems.push({
         blockId: "document",

@@ -18,6 +18,7 @@ import {
   type DocumentSettings,
   type DocumentTheme,
   diffDocumentEdit,
+  documentEditTemplateType,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -2167,7 +2168,8 @@ export const getDocumentEditor = defineServiceFn({
     if (!record.data) {
       return ctx.error("notFound", "The document could not be found");
     }
-    const termsField = DOCUMENT_TERMS_FIELD[documentType];
+    const templateType = documentEditTemplateType(documentType);
+    const termsField = DOCUMENT_TERMS_FIELD[templateType];
     const [template, edit, terms, partNumberLines, customFieldSchemas] =
       await Promise.all([
         getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
@@ -2186,7 +2188,7 @@ export const getDocumentEditor = defineServiceFn({
         // A custom field block's panel names the field it prints.
         getCustomFieldsSchemas(client, {
           companyId: ctx.company.id,
-          table: documentType
+          table: templateType
         })
       ]);
     if (customFieldSchemas.error) {
@@ -2222,7 +2224,7 @@ export const getDocumentEditor = defineServiceFn({
       edit,
       termsSeed,
       sections: Object.values(sections),
-      customFields: customFieldNames(customFieldSchemas.data, documentType)
+      customFields: customFieldNames(customFieldSchemas.data, templateType)
     };
   }
 });
@@ -2277,7 +2279,8 @@ export const saveDocumentEdit = defineServiceFn({
       companyId: ctx.company.id,
       documentType
     });
-    const edit = diffDocumentEdit(documentType, template, {
+    const templateType = documentEditTemplateType(documentType);
+    const edit = diffDocumentEdit(templateType, template, {
       blocks: input.blocks as DocumentBlock[],
       settings: input.settings as DocumentSettings
     });

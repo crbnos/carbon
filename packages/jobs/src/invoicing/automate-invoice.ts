@@ -13,18 +13,31 @@ import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { salesInvoiceStatus } from "@carbon/database/lifecycle";
-import { waitForSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
+import {
+  endSalesInvoiceSendQueue,
+  markSalesInvoiceSendFailed,
+  markSalesInvoiceSent,
+  SALES_INVOICE_SEND_FAILED,
+  type SalesInvoiceSendVia,
+  waitForSalesInvoiceSendLock
+} from "@carbon/database/sales-invoice-send";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
 import {
   dedupeViolations,
   evaluateSalesRulesForSalesDocument
 } from "@carbon/ee/rules.server";
-import { getDocumentType, storage } from "@carbon/files";
+import { getDocumentType, isStoredDocumentPdf, storage } from "@carbon/files";
+import {
+  getInvoiceContractId,
+  getInvoiceRentalAgreementId,
+  resolveInvoiceAutomation
+} from "@carbon/lib/invoice-automation.server";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import {
   loadSalesInvoiceDocument,
-  renderSalesInvoicePdf
+  renderSalesInvoicePdf,
+  type SalesInvoiceDocument
 } from "@carbon/lib/sales-invoice-document.server";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
@@ -73,83 +86,6 @@ export type PostOutcome =
 export type EmailOutcome =
   | { emailed: true; sentTo: string }
   | { emailed: false; sendError?: string };
-
-/** The contract an invoice was drafted from, or null. */
-async function getInvoiceContractId(
-  client: Client,
-  companyId: string,
-  invoiceId: string
-): Promise<string | null> {
-  const invoice = await client
-    .from("salesInvoice")
-    .select("customerContractId")
-    .eq("id", invoiceId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (invoice.error) throw new Error(invoice.error.message);
-  return invoice.data?.customerContractId ?? null;
-}
-
-/** The rental agreement an invoice bills, or null. */
-async function getInvoiceRentalAgreementId(
-  client: Client,
-  companyId: string,
-  invoiceId: string
-): Promise<string | null> {
-  const line = await client
-    .from("salesInvoiceLine")
-    .select("rentalAgreementId")
-    .eq("invoiceId", invoiceId)
-    .eq("companyId", companyId)
-    .not("rentalAgreementId", "is", null)
-    .limit(1)
-    .maybeSingle();
-  if (line.error) throw new Error(line.error.message);
-  return line.data?.rentalAgreementId ?? null;
-}
-
-/**
- * The automation mode for an invoice: its recurring source's effective mode —
- * the contract's when it was drafted from one, else its rental agreement's.
- * Null when the invoice has no recurring source (nothing to automate).
- */
-export async function resolveInvoiceAutomation(
-  client: Client,
-  companyId: string,
-  invoiceId: string
-): Promise<InvoiceAutomation | null> {
-  const customerContractId = await getInvoiceContractId(
-    client,
-    companyId,
-    invoiceId
-  );
-  if (customerContractId) {
-    const contract = await client
-      .from("customerContracts")
-      .select("effectiveInvoiceAutomation")
-      .eq("id", customerContractId)
-      .eq("companyId", companyId)
-      .maybeSingle();
-    if (contract.error) throw new Error(contract.error.message);
-    return contract.data?.effectiveInvoiceAutomation ?? null;
-  }
-
-  const rentalAgreementId = await getInvoiceRentalAgreementId(
-    client,
-    companyId,
-    invoiceId
-  );
-  if (!rentalAgreementId) return null;
-
-  const agreement = await client
-    .from("rentalAgreements")
-    .select("effectiveInvoiceAutomation")
-    .eq("id", rentalAgreementId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (agreement.error) throw new Error(agreement.error.message);
-  return agreement.data?.effectiveInvoiceAutomation ?? null;
-}
 
 /** A drafted recurring invoice that invoice automation still has to run. */
 export type InvoiceToAutomate = {
@@ -386,7 +322,8 @@ export async function postSalesInvoiceUnattended(args: {
 
   // Not posted. The server function resets a failed post to Draft itself; put
   // back a claim it left Pending too, and say why on the invoice.
-  const reason = postError ?? observed.error?.message ?? "Posting failed";
+  // `||`: a refused connection throws an AggregateError with an empty message.
+  const reason = postError || observed.error?.message || "Posting failed";
   logger.error("Unattended posting failed", { companyId, invoiceId, reason });
   const released = await client
     .from("salesInvoice")
@@ -404,22 +341,25 @@ export async function postSalesInvoiceUnattended(args: {
   return { outcome: "held", reason };
 }
 
-/** CC: the customer's default CC, else the company's, plus the receivables
- *  mailbox — de-duplicated, never repeating the recipient. */
+/** CC: the person's chosen CC alone when set; else the customer's default
+ *  CC, else the company's, plus the receivables mailbox — de-duplicated,
+ *  never repeating the recipient. */
 export function invoiceEmailCc(args: {
   to: string;
   customerDefaultCc: string[] | null;
   companyDefaultCc: string[] | null;
   receivablesEmail: string | null;
+  chosen?: string[] | null;
 }): string[] {
   const base =
     args.customerDefaultCc && args.customerDefaultCc.length > 0
       ? args.customerDefaultCc
       : (args.companyDefaultCc ?? []);
-  const all = [
-    ...base,
-    ...(args.receivablesEmail ? [args.receivablesEmail] : [])
-  ]
+  const all = (
+    args.chosen
+      ? args.chosen
+      : [...base, ...(args.receivablesEmail ? [args.receivablesEmail] : [])]
+  )
     .map((email) => email.trim())
     .filter(Boolean);
   const seen = new Set([args.to.toLowerCase()]);
@@ -442,25 +382,73 @@ function storageFileName(fileName: string) {
 export const invoiceSentStampFailed = (sentTo: string, error: string) =>
   `Sent to ${sentTo}, but recording the send failed: ${error}`;
 
+/** What a failed send says on the invoice, never empty: an empty send error
+ *  reads as no error, so the invoice would show neither "Not sent" nor Send.
+ *  A refused connection is an AggregateError whose own message is empty: one
+ *  inner error per address tried says why. */
+export function sendErrorText(error: unknown): string {
+  const message =
+    error instanceof AggregateError && !error.message
+      ? error.errors.map(sendErrorText).join("; ")
+      : error instanceof Error
+        ? error.message
+        : String(error ?? "");
+  return message.trim() || SALES_INVOICE_SEND_FAILED;
+}
+
 async function stampSendError(
   client: Client,
   companyId: string,
   invoiceId: string,
-  sendError: string
+  sendError: string,
+  /** The queue this send ends: a newer one, queued since, owns the invoice's state. */
+  queuedAt?: string
 ): Promise<EmailOutcome> {
-  const stamped = await client
-    .from("salesInvoice")
-    .update({ sendError })
-    .eq("id", invoiceId)
-    .eq("companyId", companyId);
-  if (stamped.error) {
+  sendError = sendErrorText(sendError);
+  const error = await markSalesInvoiceSendFailed(
+    client,
+    { companyId, invoiceId },
+    { sendError, queuedAt }
+  );
+  if (error) {
     logger.error("Failed to record an invoice send error", {
       companyId,
       invoiceId,
-      error: stamped.error
+      error
     });
   }
   return { emailed: false, sendError };
+}
+
+/** Records a send that went out. A failed stamp is a send error, not a clean
+ *  send: without `sentAt` the invoice reads as unsent and a Send would send it
+ *  again, so it must show in Needs Review. */
+async function stampSent(
+  client: Client,
+  companyId: string,
+  invoiceId: string,
+  sent: { sentTo: string; sendVia: SalesInvoiceSendVia },
+  queuedAt?: string
+): Promise<EmailOutcome> {
+  const error = await markSalesInvoiceSent(
+    client,
+    { companyId, invoiceId },
+    { ...sent, sentAt: datetime.timestamp() }
+  );
+  if (!error) return { emailed: true, sentTo: sent.sentTo };
+  logger.error("Invoice sent but the sent stamp failed", {
+    companyId,
+    invoiceId,
+    sendVia: sent.sendVia,
+    error
+  });
+  return stampSendError(
+    client,
+    companyId,
+    invoiceId,
+    invoiceSentStampFailed(sent.sentTo, error.message),
+    queuedAt
+  );
 }
 
 /** The recurring source's owner — the contract's or agreement's salesperson,
@@ -489,14 +477,64 @@ async function readInvoiceOwnerEmail(
   invoiceId: string
 ): Promise<string | null> {
   const ownerId = await readInvoiceOwnerId(client, companyId, invoiceId);
-  if (!ownerId) return null;
+  return ownerId ? readUserEmail(client, ownerId) : null;
+}
+
+async function readUserEmail(
+  client: Client,
+  userId: string
+): Promise<string | null> {
   const user = await client
     .from("user")
     .select("email")
-    .eq("id", ownerId)
+    .eq("id", userId)
     .maybeSingle();
   if (user.error) throw user.error;
   return user.data?.email || null;
+}
+
+/** The email of the person who sent the invoice. Best-effort, as the owner's. */
+async function getSenderEmail(
+  client: Client,
+  companyId: string,
+  invoiceId: string,
+  userId: string
+): Promise<string | null> {
+  try {
+    return await readUserEmail(client, userId);
+  } catch (error) {
+    logger.error("Failed to read the invoice sender", {
+      companyId,
+      invoiceId,
+      error
+    });
+    return null;
+  }
+}
+
+/** Whether the invoice has its PDF filed: a post that failed to file it has none. */
+async function hasFiledInvoicePdf(
+  client: Client,
+  companyId: string,
+  invoiceId: string,
+  /** The invoice's number, which names its PDF. */
+  readableId: string | null
+): Promise<boolean> {
+  if (!readableId) return false;
+  const filed = await client
+    .from("document")
+    .select("name")
+    .eq("companyId", companyId)
+    .eq("sourceDocument", "Sales Invoice")
+    .eq("sourceDocumentId", invoiceId);
+  if (filed.error) throw new Error(filed.error.message);
+  // Only the invoice's own PDF, not a file a person attached: a Post files
+  // it as `storedDocumentPdfName`, this job as `<company> - <number>.pdf`.
+  return filed.data.some(
+    ({ name }) =>
+      isStoredDocumentPdf(name, [readableId]) ||
+      name.endsWith(` - ${readableId}.pdf`)
+  );
 }
 
 /** The recurring source's owner as a user id — the contract's or agreement's
@@ -541,6 +579,27 @@ async function readInvoiceOwnerId(
   return ownerId && ownerId !== "system" ? ownerId : null;
 }
 
+/** Loads a posted invoice's document and renders its PDF, filing nothing. */
+async function renderInvoicePdf(args: {
+  client: Client;
+  companyId: string;
+  companyGroupId: string;
+  invoiceId: string;
+  locale: string;
+}): Promise<{ document: SalesInvoiceDocument; pdf: Buffer }> {
+  const { client, companyId, companyGroupId, invoiceId, locale } = args;
+  const document = await loadSalesInvoiceDocument({
+    client,
+    taxClient: client,
+    companyId,
+    companyGroupId,
+    invoiceId,
+    locale
+  });
+  const pdf = await renderSalesInvoicePdf(document.pdfProps);
+  return { document, pdf };
+}
+
 /**
  * Renders a posted invoice's PDF and files it on the invoice, as a manual
  * Post does: in the company bucket under the invoice's opportunity (the
@@ -554,18 +613,17 @@ async function fileInvoicePdf(args: {
   companyGroupId: string;
   invoiceId: string;
   opportunityId: string | null;
+  locale: string;
 }) {
   const { client, companyId, companyGroupId, invoiceId, opportunityId } = args;
 
-  const document = await loadSalesInvoiceDocument({
+  const { document, pdf } = await renderInvoicePdf({
     client,
-    taxClient: client,
     companyId,
     companyGroupId,
     invoiceId,
-    locale: "en-US"
+    locale: args.locale
   });
-  const pdf = await renderSalesInvoicePdf(document.pdfProps);
 
   const path = `${companyId}/${
     opportunityId
@@ -681,7 +739,9 @@ export async function attachPostedInvoicePdf(args: {
       companyId,
       companyGroupId: company.data.companyGroupId,
       invoiceId,
-      opportunityId: invoice.data.opportunityId
+      opportunityId: invoice.data.opportunityId,
+      // An unattended run has no person's locale.
+      locale: "en-US"
     });
     return { attached: true };
   } catch (error) {
@@ -696,19 +756,35 @@ export async function attachPostedInvoicePdf(args: {
 }
 
 /**
- * Emails a posted invoice to its invoice contact with the PDF attached, From
- * the company's name at the platform address and Reply-To the receivables
- * mailbox (else the agreement's owner). Stamps `sentAt`/`sentTo` on success
- * and `sendError` on any failure, so a failed send shows in Needs Review.
+ * Emails a posted invoice to its invoice contact, or the contact a person
+ * chose, with the PDF attached, From the company's name at the platform
+ * address and Reply-To the receivables mailbox (else the agreement's owner,
+ * else the person who sent it, who also gets a blind copy).
+ * Stamps `sentAt`/`sentTo` on success and `sendError` on any failure, so a
+ * failed send shows in Needs Review; either way it clears `sendQueuedAt`, so
+ * the invoice stops reading "Sending…".
  * Idempotent: an invoice with `sentAt` is never sent twice, and the send
  * runs under the invoice's send lock (`waitForSalesInvoiceSendLock`), so of
  * two callers at once the second waits, then finds the invoice sent.
+ *
+ * @param args.recipient - The contact and CC a person chose. The CC replaces
+ *   the default CC and the receivables mailbox.
+ * @param args.senderUserId - The person who posted or sent it.
+ * @param args.queuedAt - The `sendQueuedAt` this send ends; a failure leaves
+ *   a newer queue alone.
+ * @param args.locale - The person's locale for the PDF and email; an
+ *   unattended run has none and formats in en-US.
  */
 export async function emailPostedInvoice(args: {
   client: Client;
   db: Kysely<KyselyDatabase>;
   companyId: string;
   invoiceId: string;
+  /** The person's choice; absent = the invoice's stored contact and the default CC. */
+  recipient?: { customerContactId: string; cc: string[] | null };
+  locale?: string;
+  senderUserId?: string;
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   return waitForSalesInvoiceSendLock(args.db, args, () =>
     emailLockedInvoice(args)
@@ -720,8 +796,15 @@ async function emailLockedInvoice(args: {
   client: Client;
   companyId: string;
   invoiceId: string;
+  recipient?: { customerContactId: string; cc: string[] | null };
+  locale?: string;
+  senderUserId?: string;
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   const { client, companyId, invoiceId } = args;
+  const locale = args.locale ?? "en-US";
+  const fail = (sendError: string) =>
+    stampSendError(client, companyId, invoiceId, sendError, args.queuedAt);
 
   const invoice = await client
     .from("salesInvoice")
@@ -735,64 +818,80 @@ async function emailLockedInvoice(args: {
   if (!invoice.data || invoice.data.sentAt) return { emailed: false };
   if (!isPostedSalesInvoice(invoice.data.status)) return { emailed: false };
 
-  const contact = invoice.data.invoiceCustomerContactId
+  const customerContactId =
+    args.recipient?.customerContactId ?? invoice.data.invoiceCustomerContactId;
+  const contact = customerContactId
     ? await client
         .from("customerContact")
         .select("contact(email, firstName, lastName)")
-        .eq("id", invoice.data.invoiceCustomerContactId)
+        .eq("id", customerContactId)
         .eq("companyId", companyId)
         .maybeSingle()
     : null;
   const recipient = contact?.data?.contact;
-  if (!recipient?.email) {
-    return stampSendError(client, companyId, invoiceId, INVOICE_SEND_NO_EMAIL);
-  }
+  if (!recipient?.email) return fail(INVOICE_SEND_NO_EMAIL);
 
   try {
-    const [company, settings, customer, ownerEmail] = await Promise.all([
-      client
-        .from("company")
-        .select("name, companyGroupId")
-        .eq("id", companyId)
-        .single(),
-      client
-        .from("companySettings")
-        .select("accountsReceivableEmail, defaultCustomerCc")
-        .eq("id", companyId)
-        .single(),
-      client
-        .from("customer")
-        .select("defaultCc")
-        .eq("id", invoice.data.customerId)
-        .eq("companyId", companyId)
-        .maybeSingle(),
-      getInvoiceOwnerEmail(client, companyId, invoiceId)
-    ]);
+    const [company, settings, customer, ownerEmail, senderEmail, filed] =
+      await Promise.all([
+        client
+          .from("company")
+          .select("name, companyGroupId")
+          .eq("id", companyId)
+          .single(),
+        client
+          .from("companySettings")
+          .select("accountsReceivableEmail, defaultCustomerCc")
+          .eq("id", companyId)
+          .single(),
+        client
+          .from("customer")
+          .select("defaultCc")
+          .eq("id", invoice.data.customerId)
+          .eq("companyId", companyId)
+          .maybeSingle(),
+        getInvoiceOwnerEmail(client, companyId, invoiceId),
+        args.senderUserId
+          ? getSenderEmail(client, companyId, invoiceId, args.senderUserId)
+          : null,
+        hasFiledInvoicePdf(client, companyId, invoiceId, invoice.data.invoiceId)
+      ]);
     if (company.error) throw new Error(company.error.message);
     if (!company.data.companyGroupId) {
       throw new Error("The company has no company group");
     }
 
-    const { document, pdf } = await fileInvoicePdf({
-      client,
-      companyId,
-      companyGroupId: company.data.companyGroupId,
-      invoiceId,
-      opportunityId: invoice.data.opportunityId
-    });
+    // Filed once, by the post or an earlier run: an unfiled one is filed here.
+    const { document, pdf } = filed
+      ? await renderInvoicePdf({
+          client,
+          companyId,
+          companyGroupId: company.data.companyGroupId,
+          invoiceId,
+          locale
+        })
+      : await fileInvoicePdf({
+          client,
+          companyId,
+          companyGroupId: company.data.companyGroupId,
+          invoiceId,
+          opportunityId: invoice.data.opportunityId,
+          locale
+        });
 
     const receivablesEmail = settings.data?.accountsReceivableEmail || null;
-    const replyTo = receivablesEmail ?? ownerEmail ?? undefined;
+    const replyTo = receivablesEmail ?? ownerEmail ?? senderEmail ?? undefined;
     const cc = invoiceEmailCc({
       to: recipient.email,
       customerDefaultCc: customer.data?.defaultCc ?? null,
       companyDefaultCc: settings.data?.defaultCustomerCc ?? null,
-      receivablesEmail
+      receivablesEmail,
+      chosen: args.recipient?.cc ?? null
     });
 
     const template = SalesInvoiceEmail({
       ...document.email,
-      locale: "en-US",
+      locale,
       recipient: {
         email: recipient.email,
         firstName: recipient.firstName ?? undefined,
@@ -812,6 +911,14 @@ async function emailLockedInvoice(args: {
       document: true,
       to: recipient.email,
       cc: cc.length > 0 ? cc : undefined,
+      // The sender's own copy, as a person's send always gave them.
+      bcc:
+        senderEmail &&
+        ![recipient.email, ...cc].some(
+          (email) => email.toLowerCase() === senderEmail.toLowerCase()
+        )
+          ? senderEmail
+          : undefined,
       replyTo,
       subject: `Invoice ${document.invoiceReadableId} from ${company.data.name}`,
       html,
@@ -823,54 +930,24 @@ async function emailLockedInvoice(args: {
       data: null,
       error: error instanceof Error ? error : new Error(String(error))
     }));
-    if (sent.error) {
-      return stampSendError(client, companyId, invoiceId, sent.error.message);
-    }
+    if (sent.error) return fail(sendErrorText(sent.error));
     // No transport: nothing left the building, so it is not "sent".
-    if (!sent.data) {
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        INVOICE_SEND_NOT_CONFIGURED
-      );
-    }
+    if (!sent.data) return fail(INVOICE_SEND_NOT_CONFIGURED);
 
-    const sentTo = [recipient.email, ...cc].join(", ");
-    const stamped = await client
-      .from("salesInvoice")
-      .update({ sentAt: datetime.timestamp(), sentTo, sendError: null })
-      .eq("id", invoiceId)
-      .eq("companyId", companyId);
-    if (stamped.error) {
-      // The email went out, but without `sentAt` the invoice reads as unsent
-      // and a Send would email it again: say so on the invoice (it shows in
-      // Needs Review) instead of reporting a clean send.
-      logger.error("Invoice emailed but the sent stamp failed", {
-        companyId,
-        invoiceId,
-        error: stamped.error
-      });
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        invoiceSentStampFailed(sentTo, stamped.error.message)
-      );
-    }
-    return { emailed: true, sentTo };
+    return stampSent(
+      client,
+      companyId,
+      invoiceId,
+      { sentTo: [recipient.email, ...cc].join(", "), sendVia: "Email" },
+      args.queuedAt
+    );
   } catch (error) {
     logger.error("Emailing a posted invoice failed", {
       companyId,
       invoiceId,
       error
     });
-    return stampSendError(
-      client,
-      companyId,
-      invoiceId,
-      error instanceof Error ? error.message : String(error)
-    );
+    return fail(sendErrorText(error));
   }
 }
 
@@ -891,6 +968,8 @@ export async function sendPostedInvoiceViaStripe(args: {
   db: Kysely<KyselyDatabase>;
   companyId: string;
   invoiceId: string;
+  /** A person's Send: the queue this send ends. */
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   return waitForSalesInvoiceSendLock(args.db, args, () =>
     sendLockedInvoiceViaStripe(args)
@@ -904,8 +983,19 @@ async function sendLockedInvoiceViaStripe(args: {
   db: Kysely<KyselyDatabase>;
   companyId: string;
   invoiceId: string;
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   const { client, db, companyId, invoiceId } = args;
+  const fail = (sendError: string) =>
+    stampSendError(client, companyId, invoiceId, sendError, args.queuedAt);
+  const sentViaStripe = () =>
+    stampSent(
+      client,
+      companyId,
+      invoiceId,
+      { sentTo: "Stripe", sendVia: "Stripe" },
+      args.queuedAt
+    );
 
   // The view, for its `totalAmount`; `baseStatus` is the stored status.
   const invoice = await client
@@ -922,34 +1012,6 @@ async function sendLockedInvoiceViaStripe(args: {
   // with no send error — the digest counts it as posted.
   if ((invoice.data.totalAmount ?? 0) <= 0) return { emailed: false };
 
-  const stampSent = async () => {
-    const stamped = await client
-      .from("salesInvoice")
-      .update({
-        sentAt: datetime.timestamp(),
-        sentTo: "Stripe",
-        sendError: null
-      })
-      .eq("id", invoiceId)
-      .eq("companyId", companyId);
-    if (stamped.error) {
-      // A Send retry is safe here — the linked Stripe invoice stops a second
-      // send — but the invoice must not read as cleanly sent.
-      logger.error("Invoice sent via Stripe but the sent stamp failed", {
-        companyId,
-        invoiceId,
-        error: stamped.error
-      });
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        invoiceSentStampFailed("Stripe", stamped.error.message)
-      );
-    }
-    return { emailed: true, sentTo: "Stripe" } as const;
-  };
-
   try {
     // A Stripe invoice already linked means an earlier attempt sent it and
     // only the stamp was lost: a second send would bill the customer twice.
@@ -962,16 +1024,11 @@ async function sendLockedInvoiceViaStripe(args: {
       .eq("companyId", companyId)
       .maybeSingle();
     if (linked.error) throw new Error(linked.error.message);
-    if (linked.data?.externalId) return stampSent();
+    if (linked.data?.externalId) return sentViaStripe();
 
     const stripeAccountId = await getStripeConnectAccountId(client, companyId);
     if (!stripeAccountId) {
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        INVOICE_SEND_STRIPE_NOT_CONNECTED
-      );
+      return fail(INVOICE_SEND_STRIPE_NOT_CONNECTED);
     }
 
     // The view types every column nullable; the table's `customerId` is not.
@@ -981,12 +1038,7 @@ async function sendLockedInvoiceViaStripe(args: {
       ? await getLinkedStripeCustomerId(client, companyId, billingCustomerId)
       : null;
     if (!stripeCustomerId) {
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        INVOICE_SEND_NO_STRIPE
-      );
+      return fail(INVOICE_SEND_NO_STRIPE);
     }
 
     await sendPostedSalesInvoiceViaStripe({
@@ -1005,18 +1057,114 @@ async function sendLockedInvoiceViaStripe(args: {
           { metadata }
         )
     });
-    return stampSent();
+    return sentViaStripe();
   } catch (error) {
     logger.error("Sending a posted invoice via Stripe failed", {
       companyId,
       invoiceId,
       error
     });
-    return stampSendError(
-      client,
-      companyId,
-      invoiceId,
-      error instanceof Error ? error.message : String(error)
+    return fail(sendErrorText(error));
+  }
+}
+
+/**
+ * The Inngest step tools a run needs: a finished step's output is kept, and a
+ * retry of the run gets it back without running the step again. `run` returns
+ * `any` because Inngest wraps the result in `Jsonify<T>`; call sites annotate it.
+ */
+export type InvoiceAutomationSteps = {
+  run: (id: string, fn: () => unknown) => Promise<any>;
+};
+
+/**
+ * One `invoice-automate` run: posts a drafted invoice per its source's mode
+ * (or `mode`), files its PDF, and emails it or sends it through Stripe. A
+ * person's Send (`queuedAt`) ends its own queue whatever happened, or a run
+ * that sent nothing (a zero invoice, one not posted) would read "Sending…"
+ * until it timed out.
+ */
+export async function automateInvoice(
+  args: {
+    client: Client;
+    db: Kysely<KyselyDatabase>;
+    companyId: string;
+    invoiceId: string;
+    /** Absent: the invoice's recurring source's effective mode. */
+    mode?: InvoiceAutomation;
+    locale?: string;
+    senderUserId?: string;
+    queuedAt?: string;
+  },
+  step: InvoiceAutomationSteps
+) {
+  const { client, db, companyId, invoiceId, queuedAt } = args;
+  const result = await automateOnce();
+  if (queuedAt) {
+    await step.run("end-send-queue", async () => {
+      const error = await endSalesInvoiceSendQueue(
+        client,
+        { companyId, invoiceId },
+        queuedAt
+      );
+      if (error) {
+        logger.error("Failed to end an invoice send queue", {
+          companyId,
+          invoiceId,
+          error
+        });
+      }
+    });
+  }
+  return result;
+
+  async function automateOnce() {
+    const mode: InvoiceAutomation | null =
+      args.mode ??
+      (await step.run("resolve-mode", () =>
+        resolveInvoiceAutomation(client, companyId, invoiceId)
+      ));
+    if (!mode || !invoiceAutomationPosts(mode)) {
+      return { mode, outcome: "skipped" };
+    }
+
+    const posted: PostOutcome = await step.run("post", () =>
+      postSalesInvoiceUnattended({ client, db, companyId, invoiceId })
     );
+    // Every posted invoice gets its PDF, as a manual Post files one — also
+    // under a mode that sends nothing.
+    if (posted.outcome === "posted") {
+      await step.run("pdf", () =>
+        attachPostedInvoicePdf({ client, companyId, invoiceId })
+      );
+    }
+    if (posted.outcome === "posted" && mode === "Post and Send via Stripe") {
+      const sent: EmailOutcome = await step.run("stripe", () =>
+        sendPostedInvoiceViaStripe({
+          client,
+          db,
+          companyId,
+          invoiceId,
+          queuedAt
+        })
+      );
+      return { mode, posted, sent };
+    }
+    if (posted.outcome !== "posted" || mode !== "Post and Email") {
+      logger.info("Invoice automation finished", { invoiceId, ...posted });
+      return { mode, posted };
+    }
+    const emailed: EmailOutcome = await step.run("email", () =>
+      emailPostedInvoice({
+        client,
+        db,
+        companyId,
+        invoiceId,
+        locale: args.locale,
+        senderUserId: args.senderUserId,
+        queuedAt
+      })
+    );
+    return { mode, posted, emailed };
   }
 }

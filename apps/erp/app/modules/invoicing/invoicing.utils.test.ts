@@ -5,12 +5,17 @@
 import { describe, expect, it } from "vitest";
 import type {
   SalesInvoicePostCheckLine,
-  SalesInvoicePostFacts
+  SalesInvoicePostFacts,
+  SalesInvoiceSendFields
 } from "./invoicing.utils";
 import {
+  canSendSalesInvoice,
   resolveMemoTaxAmounts,
   salesInvoiceLineAmounts,
-  salesInvoicePostChecks
+  salesInvoicePostChecks,
+  salesInvoiceSendState,
+  salesInvoiceState,
+  salesInvoiceStateBesideStatus
 } from "./invoicing.utils";
 
 const line = (
@@ -565,5 +570,182 @@ describe("resolveMemoTaxAmounts", () => {
         codeRate: 0
       })
     ).toEqual({ netAmount: 120, taxAmount: 0, amount: 120 });
+  });
+});
+
+// One answer to "did this invoice go out", for the header and each billing
+// period: a queued send is not Emailed, and a stamped send wins over the rest.
+describe("salesInvoiceState", () => {
+  const invoice = (
+    overrides: Partial<SalesInvoiceSendFields> = {}
+  ): SalesInvoiceSendFields => ({
+    status: "Submitted",
+    postingDate: "2026-12-01",
+    automationHoldReason: null,
+    sentAt: null,
+    sentTo: null,
+    sendError: null,
+    sendQueuedAt: null,
+    sendVia: null,
+    ...overrides
+  });
+  const SENT_AT = "2026-12-02T09:00:00Z";
+  const QUEUED_AT = "2026-12-02T08:00:00Z";
+  const AS_OF = "2026-12-02T08:05:00Z";
+
+  const decide = (fields: SalesInvoiceSendFields, asOf = AS_OF) => ({
+    state: salesInvoiceState(fields, asOf),
+    sendState: salesInvoiceSendState(fields, asOf),
+    canSend: canSendSalesInvoice(fields, asOf)
+  });
+
+  it("a Draft is Draft, with no send state, and cannot be sent", () => {
+    expect(decide(invoice({ status: "Draft", postingDate: null }))).toEqual({
+      state: "Draft",
+      sendState: null,
+      canSend: false
+    });
+  });
+
+  it("a Draft held by automation needs review", () => {
+    expect(
+      decide(
+        invoice({
+          status: "Draft",
+          postingDate: null,
+          automationHoldReason: "A sales rule objects"
+        })
+      )
+    ).toEqual({ state: "Needs Review", sendState: null, canSend: false });
+  });
+
+  it("a post left Pending is Pending, not Draft, and cannot be sent", () => {
+    expect(decide(invoice({ status: "Pending", postingDate: null }))).toEqual({
+      state: "Pending",
+      sendState: null,
+      canSend: false
+    });
+  });
+
+  it("a send that failed with no message is Not sent and can be sent", () => {
+    expect(decide(invoice({ sendError: "" }))).toEqual({
+      state: "Not sent",
+      sendState: "Not sent",
+      canSend: true
+    });
+  });
+
+  it("a voided invoice is Voided, even when it was sent", () => {
+    expect(decide(invoice({ status: "Voided", sentAt: SENT_AT }))).toEqual({
+      state: "Voided",
+      sendState: null,
+      canSend: false
+    });
+  });
+
+  it("a posted invoice with no send is Posted and can be sent", () => {
+    expect(decide(invoice())).toEqual({
+      state: "Posted",
+      sendState: "Unsent",
+      canSend: true
+    });
+  });
+
+  it("a queued send is Sending and cannot be sent again", () => {
+    expect(decide(invoice({ sendQueuedAt: QUEUED_AT }))).toEqual({
+      state: "Sending",
+      sendState: "Sending",
+      canSend: false
+    });
+  });
+
+  it("a queued send stays Sending up to the timeout", () => {
+    expect(
+      decide(invoice({ sendQueuedAt: QUEUED_AT }), "2026-12-02T08:15:00Z")
+    ).toEqual({ state: "Sending", sendState: "Sending", canSend: false });
+  });
+
+  it("a queued send nothing ended within the timeout is Not sent and can be sent again", () => {
+    expect(
+      decide(invoice({ sendQueuedAt: QUEUED_AT }), "2026-12-02T08:16:00Z")
+    ).toEqual({ state: "Not sent", sendState: "Not sent", canSend: true });
+  });
+
+  it("a failed send is Not sent and can be sent again", () => {
+    expect(decide(invoice({ sendError: "550 mailbox unavailable" }))).toEqual({
+      state: "Not sent",
+      sendState: "Not sent",
+      canSend: true
+    });
+  });
+
+  it("a stamped send is Emailed", () => {
+    expect(decide(invoice({ sentAt: SENT_AT }))).toEqual({
+      state: "Emailed",
+      sendState: "Emailed",
+      canSend: false
+    });
+  });
+
+  it.each([
+    ["a Draft", { status: "Draft", postingDate: null }, null],
+    ["a post left Pending", { status: "Pending", postingDate: null }, null],
+    ["a plain post", {}, null],
+    ["a voided invoice", { status: "Voided" }, null],
+    [
+      "a held Draft",
+      { status: "Draft", postingDate: null, automationHoldReason: "Held" },
+      "Needs Review"
+    ],
+    ["a queued send", { sendQueuedAt: QUEUED_AT }, "Sending"],
+    ["a failed send", { sendError: "550" }, "Not sent"]
+  ] as const)(
+    "beside its status, %s adds only what the status does not say",
+    (_, fields, beside) => {
+      expect(salesInvoiceStateBesideStatus(invoice(fields), AS_OF)).toBe(
+        beside
+      );
+    }
+  );
+
+  it("a send stamped Stripe is Sent via Stripe", () => {
+    expect(
+      decide(invoice({ sentAt: SENT_AT, sentTo: "Stripe", sendVia: "Stripe" }))
+    ).toEqual({
+      state: "Sent via Stripe",
+      sendState: "Sent via Stripe",
+      canSend: false
+    });
+  });
+
+  it("a stamped send wins over a queue and an error", () => {
+    expect(
+      decide(
+        invoice({
+          sentAt: SENT_AT,
+          sendError: "550 mailbox unavailable",
+          sendQueuedAt: QUEUED_AT
+        })
+      )
+    ).toEqual({ state: "Emailed", sendState: "Emailed", canSend: false });
+  });
+
+  it("a queued send wins over an older error", () => {
+    expect(
+      decide(
+        invoice({
+          sendQueuedAt: QUEUED_AT,
+          sendError: "550 mailbox unavailable"
+        })
+      )
+    ).toEqual({ state: "Sending", sendState: "Sending", canSend: false });
+  });
+
+  it("a paid invoice that was emailed stays Emailed", () => {
+    expect(decide(invoice({ status: "Paid", sentAt: SENT_AT }))).toEqual({
+      state: "Emailed",
+      sendState: "Emailed",
+      canSend: false
+    });
   });
 });

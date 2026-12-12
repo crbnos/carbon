@@ -11,6 +11,7 @@ import type {
 import {
   applyDocumentEdit,
   documentEditSchema,
+  documentEditTemplateType,
   resolveTemplate,
   toDocumentTemplate,
   withoutLockedValues
@@ -62,11 +63,12 @@ export async function getCompanyTemplate(
   client: SupabaseClient<Database>,
   args: { companyId: string; documentType: DocumentEditType }
 ): Promise<DocumentTemplate> {
+  const templateType = documentEditTemplateType(args.documentType);
   const stored = await client
     .from("documentTemplate")
     .select("*")
     .eq("companyId", args.companyId)
-    .eq("documentType", args.documentType)
+    .eq("documentType", templateType)
     .maybeSingle();
   if (stored.error) {
     logger.error("Failed to read the document template", {
@@ -76,8 +78,8 @@ export async function getCompanyTemplate(
     throw new Error("The document template could not be read.");
   }
   return resolveTemplate(
-    args.documentType,
-    toDocumentTemplate(stored.data, args.documentType)
+    templateType,
+    toDocumentTemplate(stored.data, templateType)
   );
 }
 

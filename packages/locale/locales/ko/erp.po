@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 일 부족} other {# 일 부족}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {#일} other {#일}}"
 
@@ -6254,9 +6255,6 @@ msgstr "청구됨"
 
 msgid "Billed Externally"
 msgstr "외부 송장 발행"
-
-msgid "Billed On"
-msgstr "청구 날짜"
 
 msgid "Billed through"
 msgstr "청구 완료일"
@@ -12514,6 +12512,9 @@ msgstr "근무 시간 편집…"
 
 msgid "Edit Inspection Plan"
 msgstr "검사 계획 편집"
+
+msgid "Edit invoice document"
+msgstr "송장 문서 편집"
 
 msgid "Edit Item Group"
 msgstr "품목 그룹 편집"
@@ -29227,11 +29228,17 @@ msgstr "초대 보내기"
 msgid "Send Invites"
 msgstr "초대 보내기"
 
+msgid "Send invoice"
+msgstr "송장 보내기"
+
 msgid "Send Notifications"
 msgstr "알림 보내기"
 
 msgid "Send order confirmation"
 msgstr "주문 확인서 보내기"
+
+msgid "Send queued at"
+msgstr "전송 대기열 등록 시각"
 
 msgid "Send Reminder"
 msgstr "리마인더 보내기"
@@ -29244,6 +29251,9 @@ msgstr "공급업체에 RFQ 전송"
 
 msgid "Send to Carbon"
 msgstr "Carbon에 보내기"
+
+msgid "Send via"
+msgstr "전송 방법"
 
 msgid "Send Via"
 msgstr "전송 방법"
@@ -29265,6 +29275,9 @@ msgstr "불량 유닛을 폐기하는 대신 이전 공정작업으로 되돌려
 
 msgid "Sending invoice"
 msgstr "송장 전송 중"
+
+msgid "Sending…"
+msgstr "전송 중…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "이 문서를 활성화하기 전에 승인을 위해 전송합니다."
@@ -32641,6 +32654,9 @@ msgstr "이른 시간, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "8D 품질 기법으로, 하드코딩되지 않고 부적합 워크플로의 작업으로 모델링됩니다."
 
+msgid "The email did not go out"
+msgstr "이메일이 발송되지 않았습니다"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "이 원가 센터를 담당하는 직원으로, 발주서 승인이 켜져 있을 때는 이에 대해 전기된 지출의 승인자입니다."
 
@@ -34476,9 +34492,6 @@ msgstr "대사"
 
 msgid "Tie-Out unavailable"
 msgstr "동적 대조 불가능"
-
-msgid "Tier"
-msgstr "등급"
 
 msgid "tight"
 msgstr "빠듯함"

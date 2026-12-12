@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# day short} other {# days short}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# day} other {# days}}"
 
@@ -6254,9 +6255,6 @@ msgstr "Billed"
 
 msgid "Billed Externally"
 msgstr "Billed Externally"
-
-msgid "Billed On"
-msgstr "Billed On"
 
 msgid "Billed through"
 msgstr "Billed through"
@@ -12514,6 +12512,9 @@ msgstr "Edit hours…"
 
 msgid "Edit Inspection Plan"
 msgstr "Edit Inspection Plan"
+
+msgid "Edit invoice document"
+msgstr "Edit invoice document"
 
 msgid "Edit Item Group"
 msgstr "Edit Item Group"
@@ -29227,11 +29228,17 @@ msgstr "Send Invite"
 msgid "Send Invites"
 msgstr "Send Invites"
 
+msgid "Send invoice"
+msgstr "Send invoice"
+
 msgid "Send Notifications"
 msgstr "Send Notifications"
 
 msgid "Send order confirmation"
 msgstr "Send order confirmation"
+
+msgid "Send queued at"
+msgstr "Send queued at"
 
 msgid "Send Reminder"
 msgstr "Send Reminder"
@@ -29244,6 +29251,9 @@ msgstr "Send RFQ to Suppliers"
 
 msgid "Send to Carbon"
 msgstr "Send to Carbon"
+
+msgid "Send via"
+msgstr "Send via"
 
 msgid "Send Via"
 msgstr "Send Via"
@@ -29265,6 +29275,9 @@ msgstr "Sending defective units back to an earlier operation to be corrected ins
 
 msgid "Sending invoice"
 msgstr "Sending invoice"
+
+msgid "Sending…"
+msgstr "Sending…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Sends this document for approval before it can go active."
@@ -32641,6 +32654,9 @@ msgstr "The early hours, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 
+msgid "The email did not go out"
+msgstr "The email did not go out"
+
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 
@@ -34476,9 +34492,6 @@ msgstr "Tie-Out"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Out unavailable"
-
-msgid "Tier"
-msgstr "Tier"
 
 msgid "tight"
 msgstr "tight"

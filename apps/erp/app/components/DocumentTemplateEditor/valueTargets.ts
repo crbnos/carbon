@@ -38,11 +38,14 @@ export function valueTargets(
   documentType: DocumentTemplateType,
   blocks: DocumentBlock[],
   settings: Pick<DocumentSettings, "text" | "hidden" | "valueEdits">,
-  collected: CollectedValues
+  collected: CollectedValues,
+  /** What this document's edit type also locks (`editLockedTokens`): required,
+   *  or a rental agreement's edit would offer each invoice's own dates. */
+  locked: ReadonlySet<string>
 ): ValueTarget[] {
   const editable = new Set(
     allMergeFields(documentType)
-      .filter(isEditableValue)
+      .filter((field) => isEditableValue(field) && !locked.has(field.token))
       .map((field) => field.token)
   );
 

@@ -12,8 +12,10 @@ import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { endSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
 import {
   attachPostedInvoicePdf,
+  automateInvoice,
   emailPostedInvoice,
   INVOICE_POST_INTERRUPTED,
   INVOICE_SEND_NO_EMAIL,
@@ -21,9 +23,9 @@ import {
   INVOICE_SEND_STRIPE_NOT_CONNECTED,
   invoiceSentStampFailed,
   postSalesInvoiceUnattended,
-  resolveInvoiceAutomation,
   sendPostedInvoiceViaStripe
 } from "@packages/jobs/src/invoicing/automate-invoice";
+import { resolveInvoiceAutomation } from "@packages/lib/src/invoice-automation.server";
 import { stripe } from "@packages/stripe/src/stripe.server";
 import { createClient } from "@supabase/supabase-js";
 import { type TwoCompanies } from "@tests/helpers/callers";
@@ -255,7 +257,15 @@ const posted = (company: Company, row: InvoiceRow = {}) =>
 const invoiceOf = (company: Company) =>
   company.db
     .selectFrom("salesInvoice")
-    .select(["status", "automationHoldReason", "sentAt", "sentTo", "sendError"])
+    .select([
+      "status",
+      "automationHoldReason",
+      "sentAt",
+      "sentTo",
+      "sendError",
+      "sendQueuedAt",
+      "sendVia"
+    ])
     .where("id", "=", invoiceId(company))
     .executeTakeFirstOrThrow();
 
@@ -724,13 +734,25 @@ const email = (
   t: TwoCompanies,
   { client } = jobClient(),
   f: Company = t.company,
-  db = f.db
+  db = f.db,
+  {
+    recipient,
+    senderUserId,
+    queuedAt
+  }: {
+    recipient?: { customerContactId: string; cc: string[] | null };
+    senderUserId?: string;
+    queuedAt?: string;
+  } = {}
 ) =>
   emailPostedInvoice({
     client,
     db,
     companyId: t.company.companyId,
-    invoiceId: invoiceId(f)
+    invoiceId: invoiceId(f),
+    recipient,
+    senderUserId,
+    queuedAt
   });
 
 const receivables = (company: Company, address: string) =>
@@ -872,6 +894,174 @@ test("mail the server refuses is said on the invoice", async ({
   );
 });
 
+/** A send a person started: the invoice reads "Sending…" until the job ends it. */
+const queueSend = (company: Company) =>
+  change(company, "salesInvoice", invoiceId(company), {
+    sendQueuedAt: "2026-12-10T08:00:00Z"
+  });
+
+test("an email to a chosen contact and CC goes to both, files no other PDF, and ends the send queue", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  // The post filed the PDF.
+  await attach(companies, jobClient().client);
+  await receivables(f, "ar@acme.com");
+  await put(f, "contact", {
+    id: `${f.prefix}-chosen`,
+    companyId: f.companyId,
+    email: "chosen@buyer.com",
+    firstName: "Cho",
+    lastName: "Sen",
+    isCustomer: true
+  });
+  await put(f, "customerContact", {
+    id: `${f.prefix}-chosen-customer-contact`,
+    customerId: f.customerId,
+    contactId: `${f.prefix}-chosen`,
+    companyId: f.companyId
+  });
+  await queueSend(f);
+
+  await email(companies, jobClient(), f, f.db, {
+    recipient: {
+      customerContactId: `${f.prefix}-chosen-customer-contact`,
+      cc: ["cc@buyer.com"]
+    }
+  });
+
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["chosen@buyer.com", "cc@buyer.com"]
+  ]);
+  expect(await invoiceOf(f)).toMatchObject({
+    sentAt: expect.anything(),
+    sentTo: "chosen@buyer.com, cc@buyer.com",
+    sendError: null,
+    sendQueuedAt: null
+  });
+  expect(await documentsOf(f)).toHaveLength(1);
+});
+
+// A file a person attached shares the invoice's documents; only the PDF the
+// post or a send filed is the invoice's own.
+test("a file a person attached is not the invoice's PDF: a send still files it", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await seed(f, (trx) =>
+    trx
+      .insertInto("document")
+      .values({
+        path: `${f.companyId}/sales-invoice/${invoiceId(f)}/customer-po.pdf`,
+        name: "customer-po.pdf",
+        size: 1,
+        type: "PDF",
+        sourceDocument: "Sales Invoice",
+        sourceDocumentId: invoiceId(f),
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+
+  await email(companies);
+
+  expect(smtp.received).toHaveLength(1);
+  expect((await documentsOf(f)).map(({ name }) => name).sort()).toEqual(
+    [`${f.prefix} - INV-1.pdf`, "customer-po.pdf"].sort()
+  );
+});
+
+test("a person's send with no CC chosen copies the default CC and receivables", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await receivables(f, "ar@acme.com");
+
+  await email(companies, jobClient(), f, f.db, {
+    recipient: { customerContactId: `${f.prefix}-customer-contact`, cc: null }
+  });
+
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    [expect.any(String), "ops@acme.com", "ar@acme.com"]
+  ]);
+});
+
+test("a person's send of an invoice whose post filed no PDF files it", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await email(companies);
+  expect(smtp.received).toHaveLength(1);
+  expect(await documentsOf(f)).toMatchObject([
+    { sourceDocument: "Sales Invoice", sourceDocumentId: invoiceId(f) }
+  ]);
+});
+
+// With no receivables mailbox and no recurring source, the reply goes to the
+// person who sent it, who also gets a copy, as a person's send always did.
+test("a person's send with no other reply address replies to them and copies them", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  const sender = `${f.prefix}-sender`;
+  await put(f, "user", { id: sender, email: "sender@seller.com" });
+
+  expect(
+    await email(companies, jobClient(), f, f.db, { senderUserId: sender })
+  ).toEqual({ emailed: true, sentTo: "ap@buyer.com" });
+  expect(header("Reply-To")).toBe("sender@seller.com");
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["ap@buyer.com", "sender@seller.com"]
+  ]);
+});
+
+test("a send's failure ends only its own queue, not a newer Send's", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await change(f, "contact", `${f.prefix}-contact`, { email: null });
+  await change(f, "salesInvoice", invoiceId(f), {
+    sendQueuedAt: "2026-12-10T09:00:00Z"
+  });
+
+  await email(companies, jobClient(), f, f.db, {
+    queuedAt: "2026-12-10T08:00:00Z"
+  });
+  expect(await invoiceOf(f)).toMatchObject({
+    sendError: null,
+    sendQueuedAt: expect.anything()
+  });
+
+  await email(companies, jobClient(), f, f.db, {
+    queuedAt: "2026-12-10T09:00:00Z"
+  });
+  expect(await invoiceOf(f)).toMatchObject({
+    sendError: INVOICE_SEND_NO_EMAIL,
+    sendQueuedAt: null
+  });
+});
+
+test("mail the server refuses ends the send queue and says it on the invoice", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await queueSend(company);
+  smtp.refusal = "550 mailbox unavailable";
+  await email(companies);
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: expect.stringContaining("550 mailbox unavailable"),
+    sendQueuedAt: null
+  });
+});
+
 // Without `sentAt` it reads as unsent, and a Send would email it again.
 test("an email whose sent stamp failed is a send error in Needs Review, not a clean send", async ({
   companies,
@@ -893,12 +1083,18 @@ test("an email whose sent stamp failed is a send error in Needs Review, not a cl
 // Stripe
 // ---------------------------------------------------------------------------
 
-const viaStripe = (t: TwoCompanies, f: Company = t.company, db = f.db) =>
+const viaStripe = (
+  t: TwoCompanies,
+  f: Company = t.company,
+  db = f.db,
+  queuedAt?: string
+) =>
   sendPostedInvoiceViaStripe({
     client: jobClient().client,
     db,
     companyId: t.company.companyId,
-    invoiceId: invoiceId(f)
+    invoiceId: invoiceId(f),
+    queuedAt
   });
 
 /** A job's pool: the send lock holds one connection while the Stripe invoice
@@ -978,6 +1174,7 @@ test("a posted invoice goes through our Stripe account to its customer, and is s
   expect(await invoiceOf(f)).toMatchObject({
     sentAt: expect.anything(),
     sentTo: "Stripe",
+    sendVia: "Stripe",
     sendError: null
   });
   expect(await stripeLinksOf(f)).toEqual([{ externalId: "in_1" }]);
@@ -1129,6 +1326,88 @@ test("what Stripe refuses is said on the invoice", async ({
     "No such customer: cus_ours"
   );
   expect(await stripeLinksOf(company)).toEqual([]);
+});
+
+test("a Stripe send's failure ends only its own queue, not a newer Send's", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await change(company, "salesInvoice", invoiceId(company), {
+    sendQueuedAt: "2026-12-10T09:00:00Z"
+  });
+
+  await viaStripe(companies, company, company.db, "2026-12-10T08:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: null,
+    sendQueuedAt: expect.anything()
+  });
+
+  await viaStripe(companies, company, company.db, "2026-12-10T09:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: INVOICE_SEND_NO_STRIPE,
+    sendQueuedAt: null
+  });
+});
+
+test("a person's Send that sent nothing ends its own queue, not a newer Send's", async ({
+  company
+}) => {
+  await posted(company);
+  await change(company, "salesInvoice", invoiceId(company), {
+    sendQueuedAt: "2026-12-10T09:00:00Z"
+  });
+  const end = (queuedAt: string) =>
+    endSalesInvoiceSendQueue(
+      jobClient().client,
+      { companyId: company.companyId, invoiceId: invoiceId(company) },
+      queuedAt
+    );
+
+  await end("2026-12-10T08:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({
+    sendQueuedAt: expect.anything()
+  });
+  await end("2026-12-10T09:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({ sendQueuedAt: null });
+});
+
+test("a person's Stripe Send that sends nothing, as for a zero invoice, ends its own queue", async ({
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await linkStripe(company, "customer", company.customerId, "cus_ours");
+  await seed(company, async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .updateTable("salesInvoiceLine")
+      .set({ unitPrice: 0 })
+      .where("invoiceId", "=", invoiceId(company))
+      .execute();
+  });
+  await queueSend(company);
+
+  const run = await automateInvoice(
+    {
+      client: jobClient().client,
+      db: company.db,
+      companyId: company.companyId,
+      invoiceId: invoiceId(company),
+      mode: "Post and Send via Stripe",
+      queuedAt: "2026-12-10T08:00:00Z"
+    },
+    { run: async (_id, fn) => fn() }
+  );
+
+  expect(run).toMatchObject({ sent: { emailed: false } });
+  expect(stripeApi.requests).toEqual([]);
+  expect(await invoiceOf(company)).toMatchObject({
+    ...NOT_SENT,
+    sendError: null,
+    sendQueuedAt: null
+  });
 });
 
 test("another company's invoice is not sent through Stripe", async ({
