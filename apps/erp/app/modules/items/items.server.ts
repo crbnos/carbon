@@ -36,6 +36,7 @@ import { NotificationEvent } from "@carbon/notifications";
 import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
@@ -246,14 +247,10 @@ export const setItemSourcing = defineServiceFn({
           itemUpdate,
           cascade
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update item", cause })
     });
-    if (updated.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update item",
-        cause: updated.error
-      });
-    }
+    if (updated.isErr()) return updated.error;
     return { ids };
   }
 });
@@ -588,14 +585,10 @@ export const renameService = defineServiceFn({
           companyId: ctx.company.id,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update service name", cause })
     });
-    if (renaming.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update service name",
-        cause: renaming.error
-      });
-    }
+    if (renaming.isErr()) return renaming.error;
     const renamed = renaming.value;
     if (renamed.error)
       return new RuleRefusal({ message: renamed.error.message });
@@ -2483,10 +2476,7 @@ export const assertMethodOperationIsDraft = defineServiceFn({
     });
     if (draft.isErr()) {
       return new RuleRefusal({
-        message:
-          draft.error instanceof Error
-            ? draft.error.message
-            : "Failed to find method operation"
+        message: getErrorMessage(draft.error, "Failed to find method operation")
       });
     }
     return { operationId: input.operationId };
@@ -8128,14 +8118,13 @@ export const getBuildableQuantity = defineServiceFn({
         });
         return result ?? new NotFoundRefusal({ message: "Item not found" });
       },
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to calculate buildable quantity",
+          cause
+        })
     });
-    if (buildable.isErr()) {
-      return new InternalFailure({
-        message: "Failed to calculate buildable quantity",
-        cause: buildable.error
-      });
-    }
+    if (buildable.isErr()) return buildable.error;
     return buildable.value;
   }
 });

@@ -159,14 +159,10 @@ describe("importing a WBS file", () => {
 
     expect(result).toBeRefused({
       category: "internal",
-      // The message only repeats its cause, so the caller sees the generic
-      // one; the cause's text stays in the reason, for the log.
-      message: "Something went wrong",
-      reason: {
-        values: {
-          text: "The company has no Unstarted state (Settings → Projects)"
-        }
-      }
+      message: "Failed to import the WBS",
+      cause: expect.objectContaining({
+        message: "The company has no Unstarted state (Settings → Projects)"
+      })
     });
     expect((await elementsOf(f)).map((e) => e.readableId)).toEqual(["TP-1"]);
   });
@@ -270,10 +266,8 @@ describe("building elements from a template", () => {
 
     expect(result).toBeRefused({
       category: "internal",
-      // The message only repeats its cause, so the caller sees the generic
-      // one; the cause's text stays in the reason, for the log.
-      message: "Something went wrong",
-      reason: { values: { text: "The template was not found" } }
+      message: "The elements could not be created",
+      cause: expect.objectContaining({ message: "The template was not found" })
     });
     expect((await elementsOf(f)).map((e) => e.readableId)).toEqual(["TP-1"]);
   });

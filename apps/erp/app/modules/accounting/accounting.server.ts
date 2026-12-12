@@ -407,14 +407,13 @@ export const recalculateDepreciationRun = defineServiceFn({
           companyId,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to recalculate depreciation run",
+          cause
+        })
     });
-    if (recalculated.isErr()) {
-      return new InternalFailure({
-        message: "Failed to recalculate depreciation run",
-        cause: recalculated.error
-      });
-    }
+    if (recalculated.isErr()) return recalculated.error;
     const result = recalculated.value;
     return {
       id: depreciationRunId,
@@ -588,8 +587,10 @@ export const reverseDepreciationRun = defineServiceFn({
             cause: reversal.error
           });
     }
-    const reversed = reversal.value;
-    return { id: depreciationRunId, readableId: reversed.depreciationRunId };
+    return {
+      id: depreciationRunId,
+      readableId: reversal.value.depreciationRunId
+    };
   }
 });
 
@@ -2204,16 +2205,12 @@ export const updateCurrency = defineServiceFn({
           },
           overrideRate
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update currency", cause })
     });
-    if (updated.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update currency",
-        cause: updated.error
-      });
-    }
-    const saved = updated.value;
-    if (!saved) return new NotFoundRefusal({ message: "Currency not found" });
+    if (updated.isErr()) return updated.error;
+    if (!updated.value)
+      return new NotFoundRefusal({ message: "Currency not found" });
     return { currencyId: input.currencyId };
   }
 });

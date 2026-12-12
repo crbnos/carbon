@@ -3474,14 +3474,10 @@ export const reorderJobOperations = defineServiceFn({
           jobId,
           Object.entries(orders).map(([id, sortOrder]) => ({ id, sortOrder }))
         ),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update sort order", cause })
     });
-    if (reordered.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update sort order",
-        cause: reordered.error
-      });
-    }
+    if (reordered.isErr()) return reordered.error;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
@@ -6610,10 +6606,10 @@ export const syncAssemblyToOperation = defineServiceFn({
     });
     if (synced.isErr()) {
       return new RuleRefusal({
-        message:
-          synced.error instanceof Error
-            ? synced.error.message
-            : "Failed to sync assembly to BOP",
+        message: getErrorMessage(
+          synced.error,
+          "Failed to sync assembly to BOP"
+        ),
         cause: synced.error
       });
     }

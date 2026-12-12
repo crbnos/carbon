@@ -441,14 +441,13 @@ export const setSalesRfqStatus = defineServiceFn({
               event: NotificationEvent.SalesRfqReady,
               recipient: { type: "group", groupIds }
             }),
-          catch: (error) => error
+          catch: (cause) =>
+            new InternalFailure({
+              message: "Failed to send notification",
+              cause
+            })
         });
-        if (notified.isErr()) {
-          return new InternalFailure({
-            message: "Failed to send notification",
-            cause: notified.error
-          });
-        }
+        if (notified.isErr()) return notified.error;
       }
     }
 
@@ -1384,14 +1383,12 @@ export const finalizeAndSendQuote = defineServiceFn({
             sourceDocumentId: quoteId
           })
         ),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to generate PDF", cause })
     });
-    const pdf = attached.isOk()
-      ? attached.value
-      : new InternalFailure({
-          message: "Failed to generate PDF",
-          cause: attached.error
-        });
+    if (attached.isErr()) return attached.error;
+    // A failure it returns already names what failed.
+    const pdf = attached.value;
     if (pdf instanceof Error) return pdf;
 
     const finalized = await service.finalizeQuote(
@@ -1919,24 +1916,19 @@ export const acceptDigitalQuote = defineServiceFn({
           }),
         catch: (error) => error
       });
-      const pdf = attached.isOk()
-        ? attached.value
-        : attached.error instanceof Error
-          ? attached.error
-          : new Error(String(attached.error));
-      if (pdf instanceof Error) {
+      if (attached.isErr() || attached.value instanceof Error) {
         logger.error("Failed to generate PDF after digital quote acceptance", {
           companyId,
           salesOrderId,
-          error: pdf
+          error: attached.isErr() ? attached.error : attached.value
         });
       } else if (quote.emailOrderOnAcceptance) {
         await service.emailDigitalQuoteOrder(ctx, {
           salesOrderId,
           acceptedBy: input.acceptedBy,
           acceptedByEmail: input.acceptedByEmail,
-          documentFilePath: pdf.documentFilePath,
-          fileName: pdf.fileName
+          documentFilePath: attached.value.documentFilePath,
+          fileName: attached.value.fileName
         });
       }
     }
@@ -2508,14 +2500,10 @@ export const confirmSalesOrder = defineServiceFn({
           salesOrderId,
           locale: input.locale
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to generate PDF", cause })
     });
-    if (attached.isErr()) {
-      return new InternalFailure({
-        message: "Failed to generate PDF",
-        cause: attached.error
-      });
-    }
+    if (attached.isErr()) return attached.error;
     // A failure it returns already names what failed.
     const pdf = attached.value;
     if (pdf instanceof Error) return pdf;
@@ -3277,10 +3265,10 @@ export const confirmReturnOrder = defineServiceFn({
     if (confirmed.isErr()) {
       // Its refusals (a quantity over the source's cap) are thrown.
       return new RuleRefusal({
-        message:
-          confirmed.error instanceof Error
-            ? confirmed.error.message
-            : "Failed to confirm return order",
+        message: getErrorMessage(
+          confirmed.error,
+          "Failed to confirm return order"
+        ),
         cause: confirmed.error
       });
     }
@@ -3306,17 +3294,11 @@ export const confirmReturnOrder = defineServiceFn({
         ),
       catch: (error) => error
     });
-    const pdf = attached.isOk()
-      ? attached.value
-      : new InternalFailure({
-          message: "Failed to generate PDF",
-          cause: attached.error
-        });
-    if (pdf instanceof Error) {
+    if (attached.isErr() || attached.value instanceof Error) {
       logger.error("Failed to file the confirmed RMA's PDF", {
         companyId,
         salesReturnOrderId: id,
-        error: pdf
+        error: attached.isErr() ? attached.error : attached.value
       });
       return {
         salesReturnOrderId: id,
@@ -4726,8 +4708,7 @@ export const createContractFromSalesOrder = defineServiceFn({
         cause: created.error
       });
     }
-    const id = created.value;
-    return { id };
+    return { id: created.value };
   }
 });
 
@@ -6453,17 +6434,14 @@ export const sellRentalUnit = defineServiceFn({
           rentalAgreementId: id,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message:
+            "The purchase option was billed but its invoice was not drafted",
+          cause
+        })
     });
-    if (drafted.isErr()) {
-      return new InternalFailure({
-        message:
-          drafted.error instanceof Error
-            ? `The purchase option was billed but its invoice was not drafted: ${drafted.error.message}`
-            : "The purchase option was billed but its invoice was not drafted",
-        cause: drafted.error
-      });
-    }
+    if (drafted.isErr()) return drafted.error;
     const invoices: DraftedRentalInvoice[] = drafted.value.invoices;
 
     // Normally on a held charges invoice; anything automatable posts in the
@@ -12785,10 +12763,7 @@ export const generateContractBillableItems = defineServiceFn({
           error: generating.error
         });
         return new InternalFailure({
-          message: getErrorMessage(
-            generating.error,
-            "Failed to generate billable items"
-          ),
+          message: "Failed to generate billable items",
           cause: generating.error
         });
       }

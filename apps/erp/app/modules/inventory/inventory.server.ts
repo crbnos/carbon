@@ -449,14 +449,10 @@ export const postReceipt = defineServiceFn({
           companyId,
           receiptId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to post receipt", cause })
     });
-    if (postingState.isErr()) {
-      return new InternalFailure({
-        message: "Failed to post receipt",
-        cause: postingState.error
-      });
-    }
+    if (postingState.isErr()) return postingState.error;
     const checked = postingState.value;
     if (!checked) return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
     const { receipt, lines } = checked;
@@ -555,14 +551,10 @@ export const postReceipt = defineServiceFn({
           userId,
           checked
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to post receipt", cause })
     });
-    if (claimed.isErr()) {
-      return new InternalFailure({
-        message: "Failed to post receipt",
-        cause: claimed.error
-      });
-    }
+    if (claimed.isErr()) return claimed.error;
     const claim: service.ReceiptPostingClaim = claimed.value;
     if (!claim.claimed) {
       switch (claim.reason) {
@@ -945,14 +937,13 @@ export const updateReceiptLines = defineServiceFn({
             }
             return true;
           }),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({
+            message: "Failed to update receipt lines",
+            cause
+          })
       });
-      if (updatedLines.isErr()) {
-        return new InternalFailure({
-          message: "Failed to update receipt lines",
-          cause: updatedLines.error
-        });
-      }
+      if (updatedLines.isErr()) return updatedLines.error;
       if (!updatedLines.value) {
         return new RuleRefusal({ message: RECEIPT_LOCKED });
       }
@@ -1013,14 +1004,13 @@ export const updateReceiptLines = defineServiceFn({
             .execute();
           return true;
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to update receipt lines",
+          cause
+        })
     });
-    if (stored.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update receipt lines",
-        cause: stored.error
-      });
-    }
+    if (stored.isErr()) return stored.error;
     if (!stored.value) return new RuleRefusal({ message: RECEIPT_LOCKED });
     return { ids };
   }
@@ -1248,14 +1238,10 @@ export const setReceiptLineSerial = defineServiceFn({
           expiryDateScope: input.expiryDateScope,
           properties: input.properties
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update tracking", cause })
     });
-    if (saving.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update tracking",
-        cause: saving.error
-      });
-    }
+    if (saving.isErr()) return saving.error;
     const saved: service.ReceiptSerialBoxResult = saving.value;
 
     if (!saved.ok) {
@@ -1561,14 +1547,10 @@ export const setReceiptLineSerialProperties = defineServiceFn({
           itemId: line.itemId ?? "",
           properties: input.properties
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update tracking", cause })
     });
-    if (saving.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update tracking",
-        cause: saving.error
-      });
-    }
+    if (saving.isErr()) return saving.error;
     const saved = saving.value;
     if (!saved.ok) {
       switch (saved.reason) {
@@ -3314,8 +3296,7 @@ export const pickAllStockTransferLines = defineServiceFn({
       }
       throw picked.error;
     }
-    const pickedLineIds = picked.value;
-    return { stockTransferId, pickedLineIds };
+    return { stockTransferId, pickedLineIds: picked.value };
   }
 });
 
@@ -3341,14 +3322,13 @@ export const getTrackedStockAtLocation = defineServiceFn({
           companyId: ctx.company.id,
           locationId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to load serial and batch stock",
+          cause
+        })
     });
-    if (stock.isErr()) {
-      return new InternalFailure({
-        message: "Failed to load serial and batch stock",
-        cause: stock.error
-      });
-    }
+    if (stock.isErr()) return stock.error;
     return stock.value;
   }
 });
@@ -4219,16 +4199,15 @@ export const postInventoryCount = defineServiceFn({
         ),
       catch: (error) => error
     });
-    if (held.isErr()) {
-      logger.error("Failed to read the held stock a posted count moved", {
-        companyId: ctx.company.id,
-        inventoryCountId,
-        error: held.error
-      });
-    }
-    const heldStockWarnings: service.HeldStockWarning[] = held.isOk()
-      ? held.value
-      : [];
+    const heldStockWarnings: service.HeldStockWarning[] = held
+      .tapError((error) =>
+        logger.error("Failed to read the held stock a posted count moved", {
+          companyId: ctx.company.id,
+          inventoryCountId,
+          error
+        })
+      )
+      .unwrapOr([]);
     return { inventoryCountId, heldStockWarnings };
   }
 });
@@ -5601,14 +5580,10 @@ export const deleteReceiptLine = defineServiceFn({
           companyId: ctx.company.id,
           receiptLineId: input.receiptLineId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to delete receipt line", cause })
     });
-    if (deleting.isErr()) {
-      return new InternalFailure({
-        message: "Failed to delete receipt line",
-        cause: deleting.error
-      });
-    }
+    if (deleting.isErr()) return deleting.error;
     const deleted = deleting.value;
     if (deleted === "notFound") {
       return new NotFoundRefusal({

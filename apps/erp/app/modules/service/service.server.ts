@@ -599,14 +599,13 @@ export const updateServiceJob = defineServiceFn({
             updatedBy: ctx.auditUserId,
             laborBillRate: values.laborBillRate ?? null
           }),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({
+            message: "Failed to update the bill rate",
+            cause
+          })
       });
-      if (rated.isErr()) {
-        return new InternalFailure({
-          message: "Failed to update the bill rate",
-          cause: rated.error
-        });
-      }
+      if (rated.isErr()) return rated.error;
       return { ids };
     }
 
@@ -1332,14 +1331,10 @@ export const stopServiceJobClock = defineServiceFn({
           companyId: ctx.company.id,
           updatedBy: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to stop the clock", cause })
     });
-    if (stopping.isErr()) {
-      return new InternalFailure({
-        message: "Failed to stop the clock",
-        cause: stopping.error
-      });
-    }
+    if (stopping.isErr()) return stopping.error;
     const stopped = stopping.value;
 
     const postingError =

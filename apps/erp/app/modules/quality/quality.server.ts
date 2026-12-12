@@ -2048,14 +2048,10 @@ export const saveInspectionDocument = defineServiceFn({
             userId: ctx.auditUserId,
             parameters: submitted
           }),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to save parameters", cause })
       });
-      if (replaced.isErr()) {
-        return new InternalFailure({
-          message: "Failed to save parameters",
-          cause: replaced.error
-        });
-      }
+      if (replaced.isErr()) return replaced.error;
       parameters = replaced.value;
       if (!parameters) return service.inspectionDocumentWriteRefusal(ctx, id);
     }
@@ -2219,14 +2215,10 @@ export const attachInspectionDocumentModel = defineServiceFn({
           name,
           size
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to attach the model", cause })
     });
-    if (attaching.isErr()) {
-      return new InternalFailure({
-        message: "Failed to attach the model",
-        cause: attaching.error
-      });
-    }
+    if (attaching.isErr()) return attaching.error;
     const attached = attaching.value;
     if (!attached.ok) {
       switch (attached.reason) {
@@ -4838,14 +4830,13 @@ export const deleteInspectionDocument = defineServiceFn({
           input.id,
           ctx.company.id
         ),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to delete inspection plan",
+          cause
+        })
     });
-    if (deleting.isErr()) {
-      return new InternalFailure({
-        message: "Failed to delete inspection plan",
-        cause: deleting.error
-      });
-    }
+    if (deleting.isErr()) return deleting.error;
     const deleted = deleting.value;
     if (!deleted) {
       return new NotFoundRefusal({ message: "Inspection plan not found" });
@@ -4928,14 +4919,13 @@ export const createInspectionDocumentVersion = defineServiceFn({
           companyId: ctx.company.id,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to create a new version",
+          cause
+        })
     });
-    if (copied.isErr()) {
-      return new InternalFailure({
-        message: "Failed to create a new version",
-        cause: copied.error
-      });
-    }
+    if (copied.isErr()) return copied.error;
     const created = copied.value;
     if (!created) {
       return new NotFoundRefusal({ message: "Inspection plan not found" });
@@ -4966,14 +4956,10 @@ export const activateInspectionDocumentVersion = defineServiceFn({
           companyId: ctx.company.id,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to publish the version", cause })
     });
-    if (activating.isErr()) {
-      return new InternalFailure({
-        message: "Failed to publish the version",
-        cause: activating.error
-      });
-    }
+    if (activating.isErr()) return activating.error;
     const activated = activating.value;
     if (!activated) {
       return new NotFoundRefusal({ message: "Inspection plan not found" });

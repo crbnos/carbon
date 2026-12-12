@@ -298,17 +298,15 @@ export const createProject = defineServiceFn({
               userId: ctx.auditUserId,
               wbsTemplateKey
             }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message:
+            "Failed to create the project. Check that its identifier is not in use.",
+          cause
+        })
     });
-    if (created.isErr()) {
-      return new InternalFailure({
-        message:
-          "Failed to create the project. Check that its identifier is not in use.",
-        cause: created.error
-      });
-    }
-    const projectId = created.value;
-    return { projectId };
+    if (created.isErr()) return created.error;
+    return { projectId: created.value };
   }
 });
 
@@ -533,14 +531,13 @@ export const updateProjectStatus = defineServiceFn({
             userId: ctx.auditUserId,
             projectId
           }),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({
+            message: "Failed to create the assets under construction",
+            cause
+          })
       });
-      if (ensured.isErr()) {
-        return new InternalFailure({
-          message: "Failed to create the assets under construction",
-          cause: ensured.error
-        });
-      }
+      if (ensured.isErr()) return ensured.error;
     }
 
     const update = await service.updateProjectStatus(client, ctx.asSystem.pg, {
@@ -1537,14 +1534,10 @@ export const createProjectBaseline = defineServiceFn({
           name: input.name,
           source: "Manual"
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to take the baseline", cause })
     });
-    if (baseline.isErr()) {
-      return new InternalFailure({
-        message: "Failed to take the baseline",
-        cause: baseline.error
-      });
-    }
+    if (baseline.isErr()) return baseline.error;
     return baseline.value;
   }
 });
@@ -1635,14 +1628,13 @@ export const createProjectChangeRequest = defineServiceFn({
           title: input.title,
           reason: input.reason
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to open the change request",
+          cause
+        })
     });
-    if (opened.isErr()) {
-      return new InternalFailure({
-        message: "Failed to open the change request",
-        cause: opened.error
-      });
-    }
+    if (opened.isErr()) return opened.error;
     return opened.value;
   }
 });
@@ -1945,10 +1937,7 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             });
           }
           return new InternalFailure({
-            message:
-              reopened.error instanceof Error
-                ? reopened.error.message
-                : "Failed to reopen",
+            message: "Failed to reopen",
             cause: reopened.error
           });
         }
@@ -2200,17 +2189,10 @@ export const importProjectWbs = defineServiceFn({
           rows: input.rows,
           apply: input.apply
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to import the WBS", cause })
     });
-    if (imported.isErr()) {
-      return new InternalFailure({
-        message:
-          imported.error instanceof Error
-            ? imported.error.message
-            : "Failed to import the WBS",
-        cause: imported.error
-      });
-    }
+    if (imported.isErr()) return imported.error;
     return imported.value;
   }
 });
@@ -2241,16 +2223,11 @@ export const pinProjectWbsCodes = defineServiceFn({
           userId: ctx.auditUserId,
           projectId: input.projectId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to pin the WBS codes", cause })
     });
-    if (pinned.isErr()) {
-      return new InternalFailure({
-        message: "Failed to pin the WBS codes",
-        cause: pinned.error
-      });
-    }
-    const count = pinned.value;
-    return { count };
+    if (pinned.isErr()) return pinned.error;
+    return { count: pinned.value };
   }
 });
 
@@ -2284,16 +2261,11 @@ export const renumberProjectWbsSubtree = defineServiceFn({
           projectId: input.projectId,
           elementId: input.elementId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to renumber the WBS", cause })
     });
-    if (renumbered.isErr()) {
-      return new InternalFailure({
-        message: "Failed to renumber the WBS",
-        cause: renumbered.error
-      });
-    }
-    const count = renumbered.value;
-    return { count };
+    if (renumbered.isErr()) return renumbered.error;
+    return { count: renumbered.value };
   }
 });
 
@@ -3644,17 +3616,13 @@ export const buildElementsFromPart = defineServiceFn({
           ...service.toBuildFromPartArgs(data, ctx.company.id, projectId),
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "The elements could not be created",
+          cause
+        })
     });
-    if (built.isErr()) {
-      return new InternalFailure({
-        message: getErrorMessage(
-          built.error,
-          "The elements could not be created"
-        ),
-        cause: built.error
-      });
-    }
+    if (built.isErr()) return built.error;
     return built.value;
   }
 });
@@ -4985,10 +4953,10 @@ export const createTimesheetCorrection = defineServiceFn({
         error: corrected.error
       });
       return new RuleRefusal({
-        message:
-          corrected.error instanceof Error
-            ? corrected.error.message
-            : "Failed to correct the entry",
+        message: getErrorMessage(
+          corrected.error,
+          "Failed to correct the entry"
+        ),
         cause: corrected.error
       });
     }
@@ -5061,15 +5029,11 @@ export const acceptTimesheetReview = defineServiceFn({
         error: accepted.error
       });
       return new RuleRefusal({
-        message:
-          accepted.error instanceof Error
-            ? accepted.error.message
-            : "Failed to accept",
+        message: getErrorMessage(accepted.error, "Failed to accept"),
         cause: accepted.error
       });
     }
-    const acceptedIds = accepted.value;
-    return { acceptedIds };
+    return { acceptedIds: accepted.value };
   }
 });
 
@@ -5276,8 +5240,7 @@ export const updateTimesheetRequired = defineServiceFn({
         cause: saved.error
       });
     }
-    const updated = saved.value;
-    if (!updated) {
+    if (!saved.value) {
       return new RuleRefusal({
         message: "Set up the person's job before you change this"
       });

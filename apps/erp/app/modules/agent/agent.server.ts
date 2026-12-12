@@ -131,14 +131,10 @@ export const startAgentTurn = defineServiceFn({
             text: question,
             context
           }),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to save your message", cause })
       });
-      if (saved.isErr()) {
-        return new InternalFailure({
-          message: "Failed to save your message",
-          cause: saved.error
-        });
-      }
+      if (saved.isErr()) return saved.error;
       return null;
     };
     const loadHistory = async () => {

@@ -166,14 +166,10 @@ export const assignRecord = defineServiceFn({
           recipient: { type: "user", userId: assignee },
           from: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to notify user", cause })
     });
-    if (notified.isErr()) {
-      return new InternalFailure({
-        message: "Failed to notify user",
-        cause: notified.error
-      });
-    }
+    if (notified.isErr()) return notified.error;
     return { id };
   }
 });
@@ -509,14 +505,13 @@ export const createIssueFromSlack = defineServiceFn({
     // at install; `companyIntegration.slack` is only the installed flag.
     const connection = await Result.tryPromise({
       try: () => getSlackWorkspace(serviceRole, companyId),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to read the Slack connection",
+          cause
+        })
     });
-    if (connection.isErr()) {
-      return new InternalFailure({
-        message: "Failed to read the Slack connection",
-        cause: connection.error
-      });
-    }
+    if (connection.isErr()) return connection.error;
     const workspace = connection.value;
     if (workspace === null) {
       return new NotFoundRefusal({

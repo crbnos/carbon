@@ -58,6 +58,7 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -470,14 +471,13 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
           salesInvoiceLineId: lineId,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to delete sales invoice line",
+          cause
+        })
     });
-    if (deleted.isErr()) {
-      return new InternalFailure({
-        message: "Failed to delete sales invoice line",
-        cause: deleted.error
-      });
-    }
+    if (deleted.isErr()) return deleted.error;
     return { invoiceId, lineId };
   }
 });
@@ -553,14 +553,13 @@ export const deleteDraftSalesInvoice = defineServiceFn({
           invoiceId,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to delete sales invoice",
+          cause
+        })
     });
-    if (deleted.isErr()) {
-      return new InternalFailure({
-        message: "Failed to delete sales invoice",
-        cause: deleted.error
-      });
-    }
+    if (deleted.isErr()) return deleted.error;
     return { invoiceId };
   }
 });
@@ -673,14 +672,10 @@ export const sendSalesInvoice = defineServiceFn({
     const sent = await Result.tryPromise({
       try: () =>
         trigger("invoice-automate", { companyId, invoiceId, resend: true }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to send invoice", cause })
     });
-    if (sent.isErr()) {
-      return new InternalFailure({
-        message: "Failed to send invoice",
-        cause: sent.error
-      });
-    }
+    if (sent.isErr()) return sent.error;
     return { invoiceId };
   }
 });
@@ -818,18 +813,13 @@ export const postSalesInvoice = defineServiceFn({
           documentType: "salesInvoice",
           documentId: invoiceId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Invoice not posted — sales rule evaluation failed",
+          cause
+        })
     });
-    if (evaluated.isErr()) {
-      return new InternalFailure({
-        message: `Invoice not posted — ${
-          evaluated.error instanceof Error
-            ? evaluated.error.message
-            : "sales rule evaluation failed"
-        }`,
-        cause: evaluated.error
-      });
-    }
+    if (evaluated.isErr()) return evaluated.error;
     const found: SalesRuleCheck = evaluated.value;
     const check = {
       violations: dedupeViolations(found.violations),
@@ -877,15 +867,14 @@ export const postSalesInvoice = defineServiceFn({
           }),
         catch: (error) => error
       });
-      const preflight = preflighted.isOk()
-        ? preflighted.value
-        : ({
+      const preflight = preflighted.match({
+        ok: (value) => value,
+        err: (error) =>
+          ({
             ok: false,
-            message:
-              preflighted.error instanceof Error
-                ? preflighted.error.message
-                : "the Stripe preflight failed"
-          } as const);
+            message: getErrorMessage(error, "the Stripe preflight failed")
+          }) as const
+      });
       if (!preflight.ok) {
         return new RuleRefusal({
           message: `Invoice not posted — ${preflight.message}`
@@ -1516,14 +1505,13 @@ export const deleteDraftPurchaseInvoice = defineServiceFn({
           invoiceId,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to delete purchase invoice",
+          cause
+        })
     });
-    if (deleted.isErr()) {
-      return new InternalFailure({
-        message: "Failed to delete purchase invoice",
-        cause: deleted.error
-      });
-    }
+    if (deleted.isErr()) return deleted.error;
     return { invoiceId };
   }
 });
@@ -1556,14 +1544,13 @@ export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
           purchaseInvoiceLineId: lineId,
           userId: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to delete purchase invoice line",
+          cause
+        })
     });
-    if (deleted.isErr()) {
-      return new InternalFailure({
-        message: "Failed to delete purchase invoice line",
-        cause: deleted.error
-      });
-    }
+    if (deleted.isErr()) return deleted.error;
     return { invoiceId, lineId };
   }
 });
@@ -1796,10 +1783,10 @@ export const createPayment = defineServiceFn({
     });
     if (configured.isErr()) {
       return new RuleRefusal({
-        message:
-          configured.error instanceof Error
-            ? configured.error.message
-            : "Invalid currency configuration",
+        message: getErrorMessage(
+          configured.error,
+          "Invalid currency configuration"
+        ),
         cause: configured.error
       });
     }
@@ -2088,17 +2075,10 @@ export const deleteDraftMemo = defineServiceFn({
             memoId,
             userId: ctx.auditUserId
           }),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to delete memo", cause })
       });
-      if (deleted.isErr()) {
-        return new InternalFailure({
-          message:
-            deleted.error instanceof Error
-              ? deleted.error.message
-              : "Failed to delete memo",
-          cause: deleted.error
-        });
-      }
+      if (deleted.isErr()) return deleted.error;
       return { memoId, party };
     }
 
@@ -2247,17 +2227,10 @@ export const saveReimbursement = defineServiceFn({
           createdBy: ctx.auditUserId,
           lines
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to save coding lines", cause })
     });
-    if (savedLines.isErr()) {
-      return new InternalFailure({
-        message:
-          savedLines.error instanceof Error && savedLines.error.message
-            ? savedLines.error.message
-            : "Failed to save coding lines",
-        cause: savedLines.error
-      });
-    }
+    if (savedLines.isErr()) return savedLines.error;
     return { reimbursementId: header.id };
   }
 });
@@ -2442,10 +2415,10 @@ export const payReimbursement = defineServiceFn({
     });
     if (configured.isErr()) {
       return new RuleRefusal({
-        message:
-          configured.error instanceof Error
-            ? configured.error.message
-            : "Invalid currency configuration",
+        message: getErrorMessage(
+          configured.error,
+          "Invalid currency configuration"
+        ),
         cause: configured.error
       });
     }

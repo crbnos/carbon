@@ -1434,14 +1434,10 @@ export const updateCompanyDetails = defineServiceFn({
             ctx.company.id,
             { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
           ),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to update company", cause })
       });
-      if (changed.isErr()) {
-        return new InternalFailure({
-          message: "Failed to update company",
-          cause: changed.error
-        });
-      }
+      if (changed.isErr()) return changed.error;
     } else {
       // The base stays out of a plain save: written back, it would undo a
       // change committed after the read above and leave its moves behind.
@@ -1656,14 +1652,10 @@ export const updateSubsidiaryDetails = defineServiceFn({
             { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
             Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
           ),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to update subsidiary", cause })
       });
-      if (changed.isErr()) {
-        return new InternalFailure({
-          message: "Failed to update subsidiary",
-          cause: changed.error
-        });
-      }
+      if (changed.isErr()) return changed.error;
     } else {
       // As in `updateCompanyDetails`, the base stays out of a plain save.
       // Settings → Company owns `company`: written as the system, in the
@@ -2468,14 +2460,13 @@ export const saveDocumentTemplate = defineServiceFn({
           },
           header
         ),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to save document layout",
+          cause
+        })
     });
-    if (saved.isErr()) {
-      return new InternalFailure({
-        message: "Failed to save document layout",
-        cause: saved.error
-      });
-    }
+    if (saved.isErr()) return saved.error;
     return { documentType: template.documentType };
   }
 });
@@ -2772,14 +2763,10 @@ export const disconnectIntegrationConnection = defineServiceFn({
           id,
           ctx.auditUserId
         ),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to disconnect", cause })
     });
-    if (disconnected.isErr()) {
-      return new InternalFailure({
-        message: "Failed to disconnect",
-        cause: disconnected.error
-      });
-    }
+    if (disconnected.isErr()) return disconnected.error;
 
     // The card's badge is cached (five minutes while healthy) and its health is
     // computed from these rows, so without this Settings keeps saying "Healthy"
@@ -2844,14 +2831,13 @@ export const disableCompanyAuditLog = defineServiceFn({
     }
     const disabled = await Result.tryPromise({
       try: () => disableAuditLog(ctx.asCaller.supabase, ctx.company.id),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to disable audit logging",
+          cause
+        })
     });
-    if (disabled.isErr()) {
-      return new InternalFailure({
-        message: "Failed to disable audit logging",
-        cause: disabled.error
-      });
-    }
+    if (disabled.isErr()) return disabled.error;
     return { auditLogEnabled: false };
   }
 });
@@ -2864,14 +2850,13 @@ export const getAuditArchiveDownloadUrl = defineServiceFn({
     const signed = await Result.tryPromise({
       try: () =>
         getArchiveDownloadUrl(ctx.asSystem.supabase, archiveId, ctx.company.id),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to generate download URL",
+          cause
+        })
     });
-    if (signed.isErr()) {
-      return new InternalFailure({
-        message: "Failed to generate download URL",
-        cause: signed.error
-      });
-    }
+    if (signed.isErr()) return signed.error;
     return { url: signed.value };
   }
 });
@@ -2900,14 +2885,13 @@ export const getBillingPortalUrl = defineServiceFn({
           priceIds
         });
       },
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to access billing portal",
+          cause
+        })
     });
-    if (portal.isErr()) {
-      return new InternalFailure({
-        message: "Failed to access billing portal",
-        cause: portal.error
-      });
-    }
+    if (portal.isErr()) return portal.error;
     return { url: portal.value };
   }
 });

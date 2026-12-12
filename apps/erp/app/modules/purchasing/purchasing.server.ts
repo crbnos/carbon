@@ -63,6 +63,7 @@ import type { JSONContent } from "@carbon/react";
 import { colorNames } from "@carbon/utils/color";
 import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sanitize } from "@carbon/utils/supabase";
@@ -980,14 +981,10 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
           ],
           companyId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to send email", cause })
     });
-    if (sent.isErr()) {
-      return new InternalFailure({
-        message: "Failed to send email",
-        cause: sent.error
-      });
-    }
+    if (sent.isErr()) return sent.error;
     return { supplierQuoteId };
   }
 });
@@ -2272,12 +2269,9 @@ export const updatePurchaseOrders = defineServiceFn({
             companyId,
             amendableIds
           ),
-        catch: (error) => error
+        catch: failed
       });
-      const priorVersions = versions.isOk()
-        ? versions.value
-        : failed(versions.error);
-      if (isServiceError(priorVersions)) return priorVersions;
+      if (versions.isErr()) return versions.error;
 
       const update = await client
         .from("purchaseOrder")
@@ -2298,7 +2292,7 @@ export const updatePurchaseOrders = defineServiceFn({
                 userId: ctx.auditUserId,
                 purchaseOrderId: order.id,
                 previousTotal: order.total,
-                priorVersion: priorVersions.get(order.id)
+                priorVersion: versions.value.get(order.id)
               }
             ),
           catch: (error) => error
@@ -3868,14 +3862,10 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           }
           return null;
         },
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to send email", cause })
       });
-      if (sent.isErr()) {
-        return new InternalFailure({
-          message: "Failed to send email",
-          cause: sent.error
-        });
-      }
+      if (sent.isErr()) return sent.error;
       if (sent.value) return sent.value;
     }
     return { purchaseOrderId, needsApproval: false, budgetWarning };
@@ -5236,14 +5226,14 @@ export const applyPlanningActions = defineServiceFn({
               : [];
           return new Map(lines.map((line) => [line.id, line]));
         },
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({
+            message:
+              "Failed to read the planning actions' purchase order lines",
+            cause
+          })
       });
-      if (read.isErr()) {
-        return new InternalFailure({
-          message: "Failed to read the planning actions' purchase order lines",
-          cause: read.error
-        });
-      }
+      if (read.isErr()) return read.error;
       const lineById: Map<string, PlanningLine> = read.value;
 
       const mayDeleteLines = ctx.can({ "purchasing.purchaseOrders": "Full" });
@@ -5354,11 +5344,10 @@ export const applyPlanningActions = defineServiceFn({
           }
         );
         errors.push(
-          `Failed to apply planning actions: ${
-            lineActions.error instanceof Error
-              ? lineActions.error.message
-              : "unknown error"
-          }`
+          `Failed to apply planning actions: ${getErrorMessage(
+            lineActions.error,
+            "unknown error"
+          )}`
         );
       }
 

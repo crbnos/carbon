@@ -371,14 +371,10 @@ export const resendInvites = defineServiceFn({
               }
             }))
           ),
-        catch: (error) => error
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to reinvite users", cause })
       });
-      if (queued.isErr()) {
-        return new InternalFailure({
-          message: "Failed to reinvite users",
-          cause: queued.error
-        });
-      }
+      if (queued.isErr()) return queued.error;
       return { queued: true };
     }
 
@@ -407,18 +403,11 @@ export const resendInvites = defineServiceFn({
           companyId,
           revokedAt: revokedAt.get(userId) ?? null
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to refresh invite", cause })
     });
-    const refreshed = refresh.isOk()
-      ? refresh.value
-      : new InternalFailure({
-          message:
-            refresh.error instanceof Error
-              ? refresh.error.message
-              : "Failed to refresh invite",
-          cause: refresh.error
-        });
-    if (isServiceError(refreshed)) return refreshed;
+    if (refresh.isErr()) return refresh.error;
+    const refreshed = refresh.value;
     if ("failure" in refreshed) {
       return refusal(REFRESH_REFUSAL[refreshed.failure], {
         message: refreshed.message
@@ -590,14 +579,10 @@ export const deactivateUsers = defineServiceFn({
             payload: { id, type: "deactivate" as const, companyId, actorId, ip }
           }))
         ),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to deactivate users", cause })
     });
-    if (queued.isErr()) {
-      return new InternalFailure({
-        message: "Failed to deactivate users",
-        cause: queued.error
-      });
-    }
+    if (queued.isErr()) return queued.error;
     return {
       queued: true,
       message: "Success. Please check back in a few moments."
@@ -891,14 +876,10 @@ export const createGroup = defineServiceFn({
           companyId: ctx.company.id,
           members
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to create the group", cause })
     });
-    if (inserted.isErr()) {
-      return new InternalFailure({
-        message: "Failed to create the group",
-        cause: inserted.error
-      });
-    }
+    if (inserted.isErr()) return inserted.error;
     return { id: inserted.value };
   }
 });
@@ -941,14 +922,10 @@ export const updateGroup = defineServiceFn({
           companyId: ctx.company.id,
           members
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update group", cause })
     });
-    if (replaced.isErr()) {
-      return new InternalFailure({
-        message: "Failed to update group",
-        cause: replaced.error
-      });
-    }
+    if (replaced.isErr()) return replaced.error;
     if (!replaced.value) {
       return new NotFoundRefusal({ message: "Group not found" });
     }
@@ -1050,14 +1027,10 @@ export const resetConsoleOperatorPin = defineServiceFn({
           pin,
           updatedBy: ctx.auditUserId
         }),
-      catch: (error) => error
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to reset PIN", cause })
     });
-    if (pinned.isErr()) {
-      return new InternalFailure({
-        message: "Failed to reset PIN",
-        cause: pinned.error
-      });
-    }
+    if (pinned.isErr()) return pinned.error;
     return { pin };
   }
 });
