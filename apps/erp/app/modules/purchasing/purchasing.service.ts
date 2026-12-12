@@ -11,6 +11,7 @@ import {
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   ConflictRefusal,
+  ForbiddenRefusal,
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
@@ -93,9 +94,12 @@ import {
 } from "@carbon/documents/pdf";
 import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import {
+  approveRequest,
+  canApproveRequest,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getDocumentApproval,
+  getLowerTierApproverUserIds,
   isApprovalRequired,
   rejectRequest
 } from "@carbon/ee/approvals.server";
@@ -10819,6 +10823,193 @@ export async function releaseApprovedPurchaseOrder(
   }
 
   await updatePricesOnFinalize(ctx, purchaseOrderId);
+}
+
+export type PendingPurchaseOrderRequest = {
+  id: string;
+  amount: number | null;
+  requestedBy: string | null;
+};
+
+/** Decides `request`, the order's pending approval request (read by the
+ *  caller for this company), with the follow-ups `decidePurchaseOrderApproval`
+ *  documents. */
+export async function decidePendingPurchaseOrderRequest(
+  ctx: ServiceContext,
+  request: PendingPurchaseOrderRequest,
+  input: {
+    purchaseOrderId: string;
+    decision: "Approved" | "Rejected";
+    notification?: "Email" | "None";
+    supplierContact?: string;
+    cc?: string[];
+    locale?: string;
+  }
+) {
+  const { purchaseOrderId, decision } = input;
+  const approvalRequestId = request.id;
+  const system = ctx.asSystem.supabase;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const canApprove = await canApproveRequest(
+    system,
+    { amount: request.amount, documentType: "purchaseOrder", companyId },
+    userId
+  );
+  if (!canApprove) {
+    return new ForbiddenRefusal({
+      message: "You do not have permission to approve this request"
+    });
+  }
+
+  // The date can be cleared while the order waits for approval.
+  if (decision === "Approved") {
+    const promisedDateRule = await requiredPromisedDateRefusal(
+      ctx,
+      purchaseOrderId
+    );
+    if (promisedDateRule) {
+      return new RuleRefusal({ message: promisedDateRule });
+    }
+  }
+
+  if (
+    decision === "Approved" &&
+    input.notification === "Email" &&
+    !input.supplierContact
+  ) {
+    return new ValidationRefusal({
+      message: "Supplier contact is required for email"
+    });
+  }
+
+  if (
+    decision === "Approved" &&
+    input.notification === "Email" &&
+    input.supplierContact &&
+    !(await supplierContactHasEmail(system, input.supplierContact, companyId))
+  ) {
+    return new ValidationRefusal({
+      message:
+        "The supplier contact has no email address. Pick another contact, or send without email."
+    });
+  }
+
+  // An edit's rejection puts back the version that was approved.
+  const rejected =
+    decision === "Rejected"
+      ? await rejectPurchaseOrderApproval(ctx.asSystem.pg, {
+          approvalRequestId,
+          purchaseOrderId,
+          companyId,
+          userId
+        })
+      : null;
+  const decided =
+    rejected ??
+    (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));
+  if (decided.error && "code" in decided.error) {
+    return new ValidationRefusal({ message: decided.error.message });
+  }
+  if (decided.error) {
+    return new InternalFailure({
+      message: decided.error.message ?? "Failed to process approval decision",
+      cause: decided.error
+    });
+  }
+
+  const event =
+    decision === "Approved"
+      ? NotificationEvent.ApprovalApproved
+      : NotificationEvent.ApprovalRejected;
+  const requestedBy = request.requestedBy;
+  if (requestedBy && requestedBy !== userId) {
+    const notified = await Result.tryPromise({
+      try: () =>
+        trigger("notify", {
+          event,
+          companyId,
+          documentId: purchaseOrderId,
+          documentType: "purchaseOrder",
+          recipient: { type: "user", userId: requestedBy },
+          from: userId
+        }),
+      catch: (error) => error
+    });
+    if (notified.isErr()) {
+      logger.error("Failed to trigger approval decision notification", {
+        error: notified.error
+      });
+    }
+  }
+  // The approvers of every lower tier see spend that bypassed their tier.
+  const lowerTierNotified = await Result.tryPromise({
+    try: async () => {
+      const lowerTier = await getLowerTierApproverUserIds(
+        system,
+        "purchaseOrder",
+        companyId,
+        request.amount ?? undefined
+      );
+      const recipients = lowerTier.filter(
+        (id) => id !== requestedBy && id !== userId
+      );
+      if (recipients.length > 0) {
+        await trigger("notify", {
+          event,
+          companyId,
+          documentId: purchaseOrderId,
+          documentType: "purchaseOrder",
+          recipient: { type: "users", userIds: recipients },
+          from: userId
+        });
+      }
+    },
+    catch: (error) => error
+  });
+  if (lowerTierNotified.isErr()) {
+    logger.error(
+      "Failed to trigger lower-tier spend notification for purchase order",
+      { error: lowerTierNotified.error }
+    );
+  }
+
+  // The decision is committed: a failed follow-up is logged, never reported
+  // as a failed decision (a retry would skip the order and never release it).
+  if (decision === "Approved") {
+    const released = await Result.tryPromise({
+      try: () => releaseApprovedPurchaseOrder(ctx, input),
+      catch: (error) => error
+    });
+    if (released.isErr()) {
+      logger.error("Failed to release a purchase order after approval", {
+        purchaseOrderId,
+        error: released.error
+      });
+    }
+  }
+  // The rejection stands; the order is Rejected with the edit's values, and
+  // someone has to correct the lines or reopen it.
+  const warning =
+    rejected?.data?.versionKept && !rejected.data.restored
+      ? "Rejected, but the approved version could not be put back, so the order is Rejected with the edited values. Correct the lines, or reopen it."
+      : null;
+  return { purchaseOrderId, decision, warning };
+}
+/** Whether approval request `id` of the context's company is still pending.
+ *  A failed read answers true, so the caller reports a failure rather than a
+ *  skip. */
+export async function isPendingApprovalRequest(
+  ctx: ServiceContext,
+  id: string
+): Promise<boolean> {
+  const request = await ctx.asSystem.supabase
+    .from("approvalRequest")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  return request.error ? true : request.data?.status === "Pending";
 }
 
 // ── Purchasing planning ─────────────────────────────────────────────────────

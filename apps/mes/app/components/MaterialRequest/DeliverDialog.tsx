@@ -20,7 +20,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LuPlus, LuScanLine } from "react-icons/lu";
 import type {
   MaterialRequestBin,
@@ -34,7 +34,11 @@ import {
 } from "#/utils/materialRequestDelivery";
 import { path } from "#/utils/path";
 import { AddStock } from "./AddStock";
-import { DeliveryFooter, ExtraPartNotice } from "./DeliveryParts";
+import {
+  DeliveryFooter,
+  ExtraPartNotice,
+  RequestPurchase
+} from "./DeliveryParts";
 import {
   ACTION_KEYS,
   type MaterialRequestTarget,
@@ -63,12 +67,18 @@ export function DeliverBody({
     onSuccess: (data) => data.success && onClose()
   });
   const isClosingHere = useSubmittingTo(ACTION_KEYS.close, resolveAction);
-  const { query, request, delivery, bins, lots, closedElsewhere } =
-    useDialogRequest(
-      target.id,
-      (fetcher.isPending && fetcher.formAction === resolveAction) ||
-        isClosingHere
-    );
+  const {
+    query,
+    request,
+    delivery,
+    bins,
+    lots,
+    purchaseRequested,
+    closedElsewhere
+  } = useDialogRequest(
+    target.id,
+    (fetcher.isPending && fetcher.formAction === resolveAction) || isClosingHere
+  );
   const job = request?.jobOperation?.job?.jobId ?? t`the job`;
   const what = request?.item?.readableIdWithRevision ?? target.what;
   const isOpen = !!request && !!delivery && !closedElsewhere;
@@ -99,6 +109,7 @@ export function DeliverBody({
           target={target}
           request={request}
           lots={lots}
+          purchaseRequested={purchaseRequested}
           delivery={delivery}
           job={job}
           what={what}
@@ -110,6 +121,7 @@ export function DeliverBody({
           target={target}
           request={request}
           bins={bins}
+          purchaseRequested={purchaseRequested}
           delivery={delivery}
           job={job}
           what={what}
@@ -178,6 +190,7 @@ function OpenDelivery({
   target,
   request,
   bins,
+  purchaseRequested,
   delivery,
   job,
   what,
@@ -187,6 +200,7 @@ function OpenDelivery({
   target: MaterialRequestTarget;
   request: MaterialRequestForDelivery;
   bins: MaterialRequestBin[];
+  purchaseRequested: boolean;
   delivery: MaterialRequestDelivery;
   job: string;
   what: string;
@@ -229,6 +243,15 @@ function OpenDelivery({
             unit={unit}
             onQuantity={choice.setTypedQuantity}
             onAddStock={showsAddStock ? () => setIsAddingStock(true) : null}
+            // Out of stock: nothing here to draw from.
+            purchase={
+              draws && bins.length === 0 && !isAddingStock ? (
+                <RequestPurchase
+                  materialRequestId={target.id}
+                  isRequested={purchaseRequested}
+                />
+              ) : null
+            }
           />
           {stockItem && isAddingStock && (
             <AddStock
@@ -357,7 +380,8 @@ function DeliveryQuantity({
   quantity,
   unit,
   onQuantity,
-  onAddStock
+  onAddStock,
+  purchase
 }: {
   formId: string;
   materialRequestId: string;
@@ -368,6 +392,8 @@ function DeliveryQuantity({
   unit: string;
   onQuantity: (quantity: number | null) => void;
   onAddStock: (() => void) | null;
+  /** The way to ask purchasing, offered when no bin holds the part. */
+  purchase: ReactNode;
 }) {
   const { t } = useLingui();
   return (
@@ -411,6 +437,7 @@ function DeliveryQuantity({
           <Trans>Add stock to a bin</Trans>
         </Button>
       )}
+      {purchase}
     </div>
   );
 }
@@ -535,7 +562,8 @@ export function DeliveryInstructions({
   if (!hasBins) {
     return (
       <Trans>
-        Add the stock you have to a bin, then deliver it from there.
+        Add the stock you have to a bin, then deliver it from there. With none,
+        ask purchasing for it.
       </Trans>
     );
   }

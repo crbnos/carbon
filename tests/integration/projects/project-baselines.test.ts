@@ -49,15 +49,20 @@ async function addMilestone(f: ProjectCompany) {
     .executeTakeFirstOrThrow();
 }
 
-const completedAtOf = async (f: ProjectCompany, id: string) =>
+/** Whether the milestone was completed in the last minute: by the call. */
+const completedJustNow = async (f: ProjectCompany, id: string) =>
   (
     await f.db
       .selectFrom("projectMilestone")
-      .select("completedAt")
+      .select(
+        sql<boolean>`coalesce("completedAt" > now() - interval '1 minute', false)`.as(
+          "completedJustNow"
+        )
+      )
       .where("id", "=", id)
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow()
-  ).completedAt;
+  ).completedJustNow;
 
 test("takes a Manual baseline of the plan, numbered from the project's first", async ({
   db,
@@ -120,7 +125,7 @@ test("completing a milestone writes a baseline named for it", async ({
     projectId: f.projectId,
     baselineFailed: false
   });
-  expect(await completedAtOf(f, milestone.id)).not.toBeNull();
+  expect(await completedJustNow(f, milestone.id)).toBe(true);
   expect(await baselinesOf(f)).toMatchObject([
     {
       name: "Design review (completed)",
@@ -150,6 +155,6 @@ test("a milestone stays completed when its baseline cannot be written", async ({
   );
 
   expect(result).toBeOk({ id: milestone.id, baselineFailed: true });
-  expect(await completedAtOf(f, milestone.id)).not.toBeNull();
+  expect(await completedJustNow(f, milestone.id)).toBe(true);
   expect(await baselinesOf(f)).toEqual([]);
 });
