@@ -1497,7 +1497,7 @@ function JobPauseModal({
             isDisabled={pause.state !== "idle"}
             onClick={() => {
               pause.submit(
-                { status: "Paused", stopTimers: "true" },
+                { status: "Paused", stopRunningTimers: "true" },
                 { method: "post", action: path.to.jobStatus(job.id!) }
               );
             }}

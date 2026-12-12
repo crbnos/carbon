@@ -17,7 +17,7 @@ export const OUTSIDE_PROCESSING_REFUSAL =
 
 /** A Paused job is on hold: its operations stay on the floor, but no new time starts on them. */
 export const JOB_PAUSED_REFUSAL =
-  "This job is paused, so no new time can start on it";
+  "This job is paused. No time can be logged on it until it's resumed.";
 
 export type UnitLike = {
   id: string;

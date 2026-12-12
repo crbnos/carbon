@@ -15960,6 +15960,25 @@ export async function postEndedTimerEvents(
   return reasons;
 }
 
+/**
+ * The refusal of an unconfirmed pause: the timers it would stop, so the caller
+ * can confirm with `stopRunningTimers`.
+ */
+export function pauseStopsTimersRefusal(
+  timers: {
+    type: string | null;
+    jobOperation: { description: string | null } | null;
+    workCenter: { name: string | null } | null;
+  }[]
+): string {
+  const named = timers.map((timer) =>
+    [timer.jobOperation?.description, timer.type, timer.workCenter?.name]
+      .filter(Boolean)
+      .join(", ")
+  );
+  return `Pausing this job will stop its running timers: ${named.join("; ")}. Pause again with stopRunningTimers to confirm.`;
+}
+
 /** The timers running on a job's operations, oldest first: what a pause stops. */
 export async function getJobRunningTimers(
   client: SupabaseClient<Database>,

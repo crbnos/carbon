@@ -796,21 +796,47 @@ export const cancelJob = defineServiceFn({
  * @remarks
  * Only a Ready or In Progress job can be paused. A pause is a hold: the job
  * moves to Paused first, so no new time starts on it, then every timer still
- * running on its operations ends and its time is posted. A batch's shared
- * timer keeps running, since it covers other jobs' operations too. The job's
- * operations, picks and schedule stay as they are. As with a cancel, when the
- * timers cannot be stopped or their cost cannot be posted, the job stays
- * Paused and `warning` says so.
+ * running on its operations ends and its time is posted. Stopping those timers
+ * is confirmed first: without `stopRunningTimers`, a job with running timers
+ * is refused, nothing changes, and the refusal names each timer. A batch's
+ * shared timer keeps running, since it covers other jobs' operations too, and
+ * needs no confirmation. The job's operations, picks and schedule stay as they
+ * are. As with a cancel, when the timers cannot be stopped or their cost cannot
+ * be posted, the job stays Paused and `warning` says so.
+ *
+ * @param stopRunningTimers - Confirms that the pause stops the timers running on the job's operations.
  *
  * @mcp
  */
 export const pauseJob = defineServiceFn({
-  input: z.object({ jobId: z.string() }),
+  input: z.object({
+    jobId: z.string(),
+    stopRunningTimers: z.boolean().optional()
+  }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { jobId }) {
+  async run(ctx, { jobId, stopRunningTimers }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+    if (!stopRunningTimers) {
+      const running = await service.getJobRunningTimers(ctx.asCaller.supabase, {
+        jobId,
+        companyId
+      });
+      if (running.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read the job's running timers",
+          running.error
+        );
+      }
+      const stopping = running.data.filter(
+        (timer) => !timer.jobOperationBatchId
+      );
+      if (stopping.length > 0) {
+        return ctx.error("rule", service.pauseStopsTimersRefusal(stopping));
+      }
+    }
     const paused = await service.moveJobStatus(ctx, jobId, {
       from: ["Ready", "In Progress"],
       to: "Paused",

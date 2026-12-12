@@ -229,7 +229,7 @@ test("a kanban Start scan of a paused job opens its operation and writes no time
     `/x/operation/${op}`
   );
   expect(await toast(thrown)).toBe(
-    "This job is paused, so no new time can start on it"
+    "This job is paused. No time can be logged on it until it's resumed."
   );
   expect(await timers()).toEqual([]);
 });

@@ -147,7 +147,8 @@ describe("pausing and reopening a job", () => {
     );
 
     const result = await production.pauseJob(as.employee(JOBS), {
-      jobId: first.jobId
+      jobId: first.jobId,
+      stopRunningTimers: true
     });
 
     expect(result).toEqual({
@@ -175,6 +176,45 @@ describe("pausing and reopening a job", () => {
       .where("endTime", "=", "2026-12-08T09:00:00.000Z")
       .execute();
     expect(keptItsEnd).toEqual([{ id: ended.id }]);
+  });
+
+  // Stopping someone's timer is confirmed first, from the API as on the screen.
+  test("pausing a job with a running timer, unconfirmed, names the timer and changes nothing", async ({
+    as,
+    company
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    const [running] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .execute()
+    );
+
+    const result = await production.pauseJob(as.employee(JOBS), { jobId });
+
+    expect(result.error?.category).toBe("rule");
+    expect(result.error?.message).toContain("stopRunningTimers");
+    expect((await jobOf(company, jobId)).status).toBe("In Progress");
+    const stillRunning = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", running.id)
+      .where("endTime", "is", null)
+      .execute();
+    expect(stillRunning).toEqual([{ id: running.id }]);
   });
 
   for (const [operation, status] of [

@@ -21,8 +21,8 @@ const statusForm = z.object({
     "Closed",
     "Cancelled"
   ]),
-  // Pause only: the person pausing saw the running timers it stops.
-  stopTimers: z.literal("true").optional()
+  // Pause only: the person pausing confirmed the running timers it stops.
+  stopRunningTimers: z.literal("true").optional()
 });
 
 export async function action(args: ActionFunctionArgs) {
@@ -45,12 +45,13 @@ export async function action(args: ActionFunctionArgs) {
     case "Paused": {
       // A pause stops the job's running timers: list them first, so the
       // person pausing sees whose work stops, then pause on confirm.
-      if (!input.data.stopTimers) {
+      const stopRunningTimers = input.data.stopRunningTimers === "true";
+      if (!stopRunningTimers) {
         const timers = await api.production.getJobRunningTimers({ jobId });
         if (timers.error) return timers;
         if (timers.data.length > 0) return { runningTimers: timers.data };
       }
-      return api.production.pauseJob({ jobId });
+      return api.production.pauseJob({ jobId, stopRunningTimers });
     }
     case "Ready":
       return api.production.resumeJob({ jobId });
