@@ -317,7 +317,7 @@ describe("merging a batch's output lots", () => {
 
     const again = await merge();
 
-    expect(again.error?.category).toBe("rule");
+    expect(again).toBeRefused({ category: "rule" });
     expect(await outputs(company)).toEqual(before);
   });
 
@@ -328,12 +328,12 @@ describe("merging a batch's output lots", () => {
     const batch = await createActiveBatch(company);
     const before = await outputs(company);
 
-    const { error } = await mergeBatchOutputs(as.system(), {
+    const settled = await mergeBatchOutputs(as.system(), {
       batchId: batch.batchId,
       itemId: company.assemblyId
     });
 
-    expect(error?.category).toBe("rule");
+    expect(settled).toBeRefused({ category: "rule" });
     expect(await outputs(company)).toEqual(before);
   });
 });

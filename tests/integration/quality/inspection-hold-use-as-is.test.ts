@@ -254,8 +254,8 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
-    const issueId = rejected.data!.issueId!;
+    expect(rejected).toBeOk();
+    const issueId = rejected.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([]);
     expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
 
@@ -323,8 +323,8 @@ describe("Use As Is goes to Put Away", () => {
       acceptedQuantity: 6,
       createNcr: true
     });
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(partial).toBeOk();
+    const issueId = partial.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([
       { from: unitOf("part"), to: shelf, quantity: 6 }
     ]);
@@ -366,14 +366,14 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
-    const issueId = rejected.data!.issueId!;
+    expect(rejected).toBeOk();
+    const issueId = rejected.unwrap()!.issueId!;
     const other = await quality.rejectInspection(stackContext(), {
       id: second!.lotId,
       createNcr: false,
       reason: "Transit damage"
     });
-    expect(other.error).toBeNull();
+    expect(other).toBeOk();
     await seed(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
@@ -677,8 +677,8 @@ describe("Use As Is goes to Put Away", () => {
       id: lot,
       createNcr: true
     });
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(partial).toBeOk();
+    const issueId = partial.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([
       { from: unitOf("spl"), to: shelf, quantity: 1 }
     ]);
@@ -736,8 +736,8 @@ describe("Use As Is goes to Put Away", () => {
       id: lot,
       createNcr: true
     });
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(partial).toBeOk();
+    const issueId = partial.unwrap()!.issueId!;
     const row = await f.db
       .selectFrom("nonConformanceItem")
       .select("id")
@@ -839,7 +839,7 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
+    expect(rejected).toBeOk();
 
     await sample(lot, { [unit]: "Passed" });
     const accepted = await dispositionInspection(f.db, {
@@ -911,7 +911,7 @@ describe("Use As Is goes to Put Away", () => {
     expect(await receiptStatus(receiptId)).toBe("Put Away");
     return {
       receiptId,
-      issueId: rejected.data!.issueId!,
+      issueId: rejected.unwrap()!.issueId!,
       untrackedLotId: untracked.id
     };
   };

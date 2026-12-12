@@ -7,7 +7,13 @@
 // second always reads after the first commits.
 
 import type { ServiceContext, Settled } from "@carbon/api/service-fn.server";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  unwrap
+} from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -86,8 +92,8 @@ const statuses = async (db: Db, f: Company, jobId: string) =>
 
 /** Reviews the job and returns its version 1. */
 async function reviewed(f: Company, jobId: string) {
-  const { error } = await reviewOn(contextOn(f, f.db), jobId);
-  expect(error).toBeNull();
+  const settled = await reviewOn(contextOn(f, f.db), jobId);
+  expect(settled).toBeOk();
   const [v1] = await versionsOf(f.db, f, jobId);
   return v1!;
 }
@@ -135,12 +141,9 @@ test("a Review that waits behind the Confirm of its Reviewed version makes versi
       })
   );
 
-  expect(first).toEqual({
-    data: { recordId: v1.id, version: 1 },
-    error: null
-  });
-  expect(second.error).toBeNull();
-  expect(second.data?.version).toBe(2);
+  expect(first).toBeOk({ recordId: v1.id, version: 1 });
+  expect(second).toBeOk();
+  expect(unwrap(second).version).toBe(2);
   const versions = await versionsOf(f.db, f, jobId);
   expect(
     versions.map(({ version, status, correctionReason, previousRecordId }) => ({
@@ -163,7 +166,7 @@ test("a Review that waits behind the Confirm of its Reviewed version makes versi
       previousRecordId: v1.id
     }
   ]);
-  expect(versions[1]!.id).toBe(second.data!.recordId);
+  expect(versions[1]!.id).toBe(unwrap(second).recordId);
 });
 
 test("a Review with no reason that waits behind the Confirm of its Reviewed version is refused and writes nothing", async ({
@@ -186,9 +189,8 @@ test("a Review with no reason that waits behind the Confirm of its Reviewed vers
       })
   );
 
-  expect(first.error).toBeNull();
-  expect(second.data).toBeNull();
-  expect(second.error?.category).toBe("validation");
+  expect(first).toBeOk();
+  expect(second).toBeRefused({ category: "validation" });
   expect(await statuses(f.db, f, jobId)).toEqual([
     { version: 1, status: "Confirmed" }
   ]);
@@ -210,12 +212,8 @@ test("two Confirms of one Reviewed version at once confirm it once and refuse th
     confirm
   );
 
-  expect(first).toEqual({
-    data: { recordId: v1.id, version: 1 },
-    error: null
-  });
-  expect(second.data).toBeNull();
-  expect(second.error?.category).toBe("conflict");
+  expect(first).toBeOk({ recordId: v1.id, version: 1 });
+  expect(second).toBeRefused({ category: "conflict" });
   expect(await statuses(f.db, f, jobId)).toEqual([
     { version: 1, status: "Confirmed" }
   ]);
@@ -235,13 +233,14 @@ test("a Confirm after the Job's completed quantity changed since the review is r
       .execute()
   );
 
-  const { data, error } = await contextOn(f, f.db).transaction((tx) =>
+  const settled = await contextOn(f, f.db).transaction((tx) =>
     confirmProductionRecordVersion(tx, confirmArgs(jobId, v1))
   );
 
-  expect(data).toBeNull();
-  expect(error?.category).toBe("conflict");
-  expect(error?.message).toContain("The Job changed since the review");
+  expect(settled).toBeRefused({
+    category: "conflict",
+    message: expect.stringContaining("The Job changed since the review")
+  });
   expect(await statuses(f.db, f, jobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);
@@ -257,13 +256,13 @@ test("confirming version 2 supersedes the Confirmed version 1 in the same commit
   const confirmed = await contextOn(f, f.db).transaction((tx) =>
     confirmProductionRecordVersion(tx, confirmArgs(jobId, v1))
   );
-  expect(confirmed.error).toBeNull();
+  expect(confirmed).toBeOk();
   const correction = await reviewOn(
     contextOn(f, f.db),
     jobId,
     "Operator name corrected"
   );
-  expect(correction.error).toBeNull();
+  expect(correction).toBeOk();
   const v2 = (await versionsOf(f.db, f, jobId))[1]!;
 
   let seenBeforeCommit: Awaited<ReturnType<typeof statuses>> = [];
@@ -276,10 +275,7 @@ test("confirming version 2 supersedes the Confirmed version 1 in the same commit
     return confirm;
   });
 
-  expect(result).toEqual({
-    data: { recordId: v2.id, version: 2 },
-    error: null
-  });
+  expect(result).toBeOk({ recordId: v2.id, version: 2 });
   expect(seenBeforeCommit).toEqual([
     { version: 1, status: "Confirmed" },
     { version: 2, status: "Reviewed" }

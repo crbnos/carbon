@@ -3,9 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  CarbonError,
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  type ServiceError,
+  UnavailableRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import {
   type ErrorCategory,
-  type Result,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
 import {
@@ -52,6 +61,7 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import { Result } from "@carbon/database/postgrest";
 import { InviteEmail } from "@carbon/documents/email";
 import { isCompanyAdmin } from "@carbon/ee/approvals.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
@@ -710,9 +720,11 @@ export async function refuseForeignGroupMembers(
   ctx: ServiceContext,
   members: GroupMembers,
   groupId?: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (groupId && members.groupIds.includes(groupId)) {
-    return ctx.error("validation", "A group cannot be a member of itself");
+    return new ValidationRefusal({
+      message: "A group cannot be a member of itself"
+    });
   }
   if (members.userIds.length > 0) {
     const outside = await refuseUnlessCompanyUsers(ctx, members.userIds);
@@ -725,10 +737,13 @@ export async function refuseForeignGroupMembers(
       .eq("companyId", ctx.company.id)
       .in("id", chunk);
     if (groups.error) {
-      return ctx.error("internal", "Failed to read the groups", groups.error);
+      return new InternalFailure({
+        message: "Failed to read the groups",
+        cause: groups.error
+      });
     }
     if (groups.data.length !== chunk.length) {
-      return ctx.error("notFound", "Group not found");
+      return new NotFoundRefusal({ message: "Group not found" });
     }
   }
   return null;
@@ -839,7 +854,7 @@ export function isControlledInviteExpired(createdAt: string): boolean {
 export async function refuseEmailOutsideSso(
   ctx: ServiceContext,
   email: string
-): Promise<CarbonError<"rule" | "unavailable"> | null> {
+): Promise<(RuleRefusal | UnavailableRefusal) | null> {
   const companyId = ctx.company.id;
   const connection = await getSsoConnection(ctx.asSystem.supabase, companyId);
   if (connection.error) {
@@ -847,14 +862,14 @@ export async function refuseEmailOutsideSso(
       companyId,
       error: connection.error
     });
-    return ctx.error(
-      "unavailable",
-      "Could not verify the company's single sign-on configuration. Try again."
-    );
+    return new UnavailableRefusal({
+      message:
+        "Could not verify the company's single sign-on configuration. Try again."
+    });
   }
   if (!connection.data) return null;
   const refusal = uncoveredSsoDomainError(connection.data.domains ?? [], email);
-  return refusal ? ctx.error("rule", refusal) : null;
+  return refusal ? new RuleRefusal({ message: refusal }) : null;
 }
 
 /**
@@ -2154,7 +2169,7 @@ export async function convertConsoleOperatorToUser(
     employeeType: string;
     ip?: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const createdBy = ctx.auditUserId;
@@ -2183,7 +2198,7 @@ export async function convertConsoleOperatorToUser(
       userId,
       error: membership.error
     });
-    return ctx.error("notFound", "User is not a console operator");
+    return new NotFoundRefusal({ message: "User is not a console operator" });
   }
   if (targetEmployeeType.error || !targetEmployeeType.data) {
     logger.error("Employee type is not in the company", {
@@ -2191,7 +2206,7 @@ export async function convertConsoleOperatorToUser(
       employeeType,
       error: targetEmployeeType.error
     });
-    return ctx.error("notFound", "Employee type not found");
+    return new NotFoundRefusal({ message: "Employee type not found" });
   }
   // Verify the user is a console operator
   // Note: isConsoleOperator field added by migration 20260319000000_console-mode.sql
@@ -2202,7 +2217,7 @@ export async function convertConsoleOperatorToUser(
     .single();
 
   if (existingUser.error || !(existingUser.data as any)?.isConsoleOperator) {
-    return ctx.error("notFound", "User is not a console operator");
+    return new NotFoundRefusal({ message: "User is not a console operator" });
   }
 
   // Check email isn't already taken
@@ -2213,7 +2228,7 @@ export async function convertConsoleOperatorToUser(
     .maybeSingle();
 
   if (emailCheck.data) {
-    return ctx.error("conflict", "Email is already in use");
+    return new ConflictRefusal({ message: "Email is already in use" });
   }
 
   // Create Supabase Auth account with the same user ID
@@ -2225,11 +2240,10 @@ export async function convertConsoleOperatorToUser(
   });
 
   if (createAuth.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create the sign-in account",
-      createAuth.error
-    );
+    return new InternalFailure({
+      message: "Failed to create the sign-in account",
+      cause: createAuth.error
+    });
   }
 
   const written = await writeAccessGrants(
@@ -2272,7 +2286,7 @@ export async function convertConsoleOperatorToUser(
       error: written.error.cause ?? written.error.message,
       authCleanupError: removed.error
     });
-    return grantWriteRefusal(ctx, written.error);
+    return grantWriteRefusal(written.error);
   }
 
   // Create invite so user gets the magic link email
@@ -2444,7 +2458,8 @@ export async function emailAccountInvite(
       .eq("id", account.userId)
       .single()
   ]);
-  if (!sender) return ctx.error("internal", "Failed to load company or user");
+  if (!sender)
+    return new InternalFailure({ message: "Failed to load company or user" });
   await sendInviteEmail(ctx, {
     ...sender,
     email: account.email,
@@ -2462,16 +2477,15 @@ export async function emailAccountInvite(
 export function refuseUnlessCan(
   ctx: ServiceContext,
   required: PageGate
-): CarbonError | null {
+): ServiceError | null {
   const keyRefused = refuseKeyWithout(ctx, required);
   if (keyRefused) return keyRefused;
   if (ctx.can(required)) return null;
-  return ctx.error(
-    "forbidden",
-    `You need ${Object.entries(required)
+  return new ForbiddenRefusal({
+    message: `You need ${Object.entries(required)
       .map(([page, level]) => `${page}: ${level}`)
       .join(", ")} to do this`
-  );
+  });
 }
 
 type AccountRole = Database["public"]["Enums"]["role"];
@@ -2597,7 +2611,7 @@ function someIdNotIn(ties: CompanyTie[], userIds: string[]) {
 }
 
 function refused(category: ErrorCategory, message: string) {
-  return { data: null, error: new CarbonError(category, message) };
+  return Result.err(refusal(category, { message: message }));
 }
 
 export type RevocableInvite = {
@@ -2619,7 +2633,7 @@ export type RevocableInvite = {
 export function revocableInvites(
   ties: CompanyTie[],
   userIds: string[]
-): Result<RevocableInvite[]> {
+): Result<RevocableInvite[], ServiceError> {
   if (someIdNotIn(ties, userIds)) return refused("notFound", "User not found");
   const refusals: string[] = [];
   const invites: RevocableInvite[] = [];
@@ -2650,7 +2664,7 @@ export function revocableInvites(
       `Only a pending invite can be revoked: ${refusals.join("; ")}.`
     );
   }
-  return { data: invites, error: null };
+  return Result.ok(invites);
 }
 
 /**
@@ -2665,7 +2679,7 @@ export function revocableInvites(
 export function reinviteRevocations(
   ties: CompanyTie[],
   userIds: string[]
-): Result<Map<string, string | null>> {
+): Result<Map<string, string | null>, ServiceError> {
   if (someIdNotIn(ties, userIds)) return refused("notFound", "User not found");
   const active: string[] = [];
   const deactivatedContacts: string[] = [];
@@ -2692,7 +2706,7 @@ export function reinviteRevocations(
       `${deactivatedContacts.join(", ")}: the customer or supplier account was deactivated. Invite the contact again from the customer's or supplier's contacts.`
     );
   }
-  return { data: revokedAt, error: null };
+  return Result.ok(revokedAt);
 }
 
 function isTiedToCompany(tie: CompanyTie) {
@@ -2711,9 +2725,9 @@ function isTiedToCompany(tie: CompanyTie) {
 export function companyUsersRefusal(
   ties: CompanyTie[],
   userIds: string[]
-): CarbonError | null {
+): ServiceError | null {
   return someIdNotIn(ties.filter(isTiedToCompany), userIds)
-    ? new CarbonError("notFound", "User not found")
+    ? new NotFoundRefusal({ message: "User not found" })
     : null;
 }
 
@@ -2726,7 +2740,7 @@ export function companyUsersRefusal(
 export async function readRevocableInvites(
   ctx: ServiceContext,
   userIds: string[]
-): Promise<Result<RevocableInvite[]>> {
+): Promise<Result<RevocableInvite[], ServiceError>> {
   const ties = await readCompanyTies(
     ctx.asSystem.supabase,
     ctx.company.id,
@@ -2737,10 +2751,9 @@ export async function readRevocableInvites(
       ties.error.table === "user"
         ? "Failed to load users"
         : "Failed to read the invites";
-    return {
-      data: null,
-      error: ctx.error("internal", message, ties.error.cause)
-    };
+    return Result.err(
+      new InternalFailure({ message: message, cause: ties.error.cause })
+    );
   }
   return revocableInvites(ties.data, userIds);
 }
@@ -2753,7 +2766,7 @@ export async function readRevocableInvites(
 export async function readReinviteRevocations(
   ctx: ServiceContext,
   userIds: string[]
-): Promise<Result<Map<string, string | null>>> {
+): Promise<Result<Map<string, string | null>, ServiceError>> {
   const ties = await readCompanyTies(
     ctx.asSystem.supabase,
     ctx.company.id,
@@ -2764,10 +2777,9 @@ export async function readReinviteRevocations(
       ties.error.table === "invite"
         ? "Failed to read the invites"
         : "Failed to read the users";
-    return {
-      data: null,
-      error: ctx.error("internal", message, ties.error.cause)
-    };
+    return Result.err(
+      new InternalFailure({ message: message, cause: ties.error.cause })
+    );
   }
   return reinviteRevocations(ties.data, userIds);
 }
@@ -2807,9 +2819,9 @@ export async function stampPendingInvites(
   ctx: ServiceContext,
   invites: RevocableInvite[],
   revokedAt: string
-): Promise<Result<string[]>> {
+): Promise<Result<string[], ServiceError>> {
   const pending = invites.filter((invite) => invite.revokedAt === null);
-  if (pending.length === 0) return { data: [], error: null };
+  if (pending.length === 0) return Result.ok([]);
   const stamped = await ctx.asSystem.supabase
     .from("invite")
     .update({ revokedAt })
@@ -2822,12 +2834,14 @@ export async function stampPendingInvites(
     .is("revokedAt", null)
     .select("id");
   if (stamped.error) {
-    return {
-      data: null,
-      error: ctx.error("internal", "Failed to revoke invites", stamped.error)
-    };
+    return Result.err(
+      new InternalFailure({
+        message: "Failed to revoke invites",
+        cause: stamped.error
+      })
+    );
   }
-  return { data: stamped.data.map((invite) => invite.id), error: null };
+  return Result.ok(stamped.data.map((invite) => invite.id));
 }
 
 /**
@@ -2865,7 +2879,7 @@ export async function restoreStampedInvites(
 export async function deactivateRevokedUser(
   ctx: ServiceContext,
   userId: string
-): Promise<"done" | "queue" | CarbonError> {
+): Promise<"done" | "queue" | ServiceError> {
   const deactivated = await deactivateUser(
     ctx.asSystem.supabase,
     userId,
@@ -2881,11 +2895,10 @@ export async function deactivateRevokedUser(
   });
   if (deactivated === null) return "queue";
   if (!deactivated.success) {
-    return ctx.error(
-      "internal",
-      "Failed to deactivate user",
-      deactivated.message
-    );
+    return new InternalFailure({
+      message: "Failed to deactivate user",
+      cause: deactivated.message
+    });
   }
   if (CarbonEdition === Edition.Cloud) {
     await updateSubscriptionQuantityForCompany(ctx.company.id);
@@ -2903,7 +2916,7 @@ export async function deactivateRevokedUser(
 export async function queueRevokedDeactivations(
   ctx: ServiceContext,
   users: { id: string; revokedAt: string }[]
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (users.length === 0) return null;
   try {
     await batchTrigger(
@@ -2920,11 +2933,11 @@ export async function queueRevokedDeactivations(
       }))
     );
   } catch (cause) {
-    return ctx.error(
-      "internal",
-      "Revoked the invites, but deactivating their users may not have been queued: revoke them again to finish",
-      cause
-    );
+    return new InternalFailure({
+      message:
+        "Revoked the invites, but deactivating their users may not have been queued: revoke them again to finish",
+      cause: cause
+    });
   }
   return null;
 }
@@ -2969,7 +2982,7 @@ export async function auditRevokedInvites(
 export async function refuseUnlessCompanyEmployees(
   ctx: ServiceContext,
   userIds: string[]
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   for (const chunk of chunkArray([...new Set(userIds)], 100)) {
     const employees = await ctx.asSystem.supabase
       .from("employee")
@@ -2977,18 +2990,17 @@ export async function refuseUnlessCompanyEmployees(
       .in("id", chunk)
       .eq("companyId", ctx.company.id);
     if (employees.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the employees",
-        employees.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the employees",
+        cause: employees.error
+      });
     }
     if (employees.data.length !== chunk.length) {
       logger.warning("Bulk permission edit names users outside the company", {
         companyId: ctx.company.id,
         userIds: chunk
       });
-      return ctx.error("notFound", "Employee not found");
+      return new NotFoundRefusal({ message: "Employee not found" });
     }
   }
   return null;
@@ -3002,7 +3014,7 @@ export async function refuseUnlessCompanyEmployees(
 export async function refuseUnlessCompanyUsers(
   ctx: ServiceContext,
   userIds: string[]
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const ties = await readCompanyTies(
     ctx.asSystem.supabase,
     ctx.company.id,
@@ -3013,7 +3025,7 @@ export async function refuseUnlessCompanyUsers(
       ties.error.table === "invite"
         ? "Failed to read the invites"
         : "Failed to read the users";
-    return ctx.error("internal", message, ties.error.cause);
+    return new InternalFailure({ message: message, cause: ties.error.cause });
   }
   return companyUsersRefusal(ties.data, userIds);
 }
@@ -3031,7 +3043,7 @@ export async function refuseUninvitableContact(
   contact:
     | { role: "customer"; id: string; customerId: string }
     | { role: "supplier"; id: string; supplierId: string }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const companyId = ctx.company.id;
   const serviceRole = ctx.asSystem.supabase;
 
@@ -3046,7 +3058,10 @@ export async function refuseUninvitableContact(
       .eq("companyId", companyId)
       .maybeSingle();
     if (row.error) {
-      return ctx.error("internal", "Failed to read the contact", row.error);
+      return new InternalFailure({
+        message: "Failed to read the contact",
+        cause: row.error
+      });
     }
     if (row.data?.customerId === contact.customerId) {
       email = row.data.contact?.email ?? null;
@@ -3059,22 +3074,27 @@ export async function refuseUninvitableContact(
       .eq("companyId", companyId)
       .maybeSingle();
     if (row.error) {
-      return ctx.error("internal", "Failed to read the contact", row.error);
+      return new InternalFailure({
+        message: "Failed to read the contact",
+        cause: row.error
+      });
     }
     if (row.data?.supplierId === contact.supplierId) {
       email = row.data.contact?.email ?? null;
     }
   }
   if (email === undefined) {
-    return ctx.error(
-      "notFound",
-      contact.role === "customer"
-        ? "Customer contact not found"
-        : "Supplier contact not found"
-    );
+    return new NotFoundRefusal({
+      message:
+        contact.role === "customer"
+          ? "Customer contact not found"
+          : "Supplier contact not found"
+    });
   }
   if (!email) {
-    return ctx.error("validation", "The contact has no email address");
+    return new ValidationRefusal({
+      message: "The contact has no email address"
+    });
   }
 
   // The invite is upserted on (email, company): an open one, of any role,
@@ -3094,20 +3114,22 @@ export async function refuseUninvitableContact(
       .is("revokedAt", null)
   ]);
   if (user.error) {
-    return ctx.error("internal", "Failed to read the user", user.error);
+    return new InternalFailure({
+      message: "Failed to read the user",
+      cause: user.error
+    });
   }
   if (openInvites.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the invites",
-      openInvites.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the invites",
+      cause: openInvites.error
+    });
   }
   if (openInvites.data.length > 0) {
-    return ctx.error(
-      "conflict",
-      "This person already has a pending invite in the company: send it again or revoke it first"
-    );
+    return new ConflictRefusal({
+      message:
+        "This person already has a pending invite in the company: send it again or revoke it first"
+    });
   }
   if (!user.data) return null;
 
@@ -3133,17 +3155,15 @@ export async function refuseUninvitableContact(
           .maybeSingle()
   ]);
   if (member.error || account.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the accounts",
-      member.error ?? account.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the accounts",
+      cause: member.error ?? account.error
+    });
   }
   if (member.data || account.data) {
-    return ctx.error(
-      "conflict",
-      "This person already has an account in the company"
-    );
+    return new ConflictRefusal({
+      message: "This person already has an account in the company"
+    });
   }
   return null;
 }
@@ -3307,7 +3327,8 @@ export async function refusePinReset(ctx: ServiceContext, userId: string) {
       .executeTakeFirst(),
     readEffectiveAccess(ctx, userId)
   ]);
-  if (!row || !access) return ctx.error("notFound", "Operator not found");
+  if (!row || !access)
+    return new NotFoundRefusal({ message: "Operator not found" });
   const admin = access.some((page) => page.source === "admin");
   const actorIsAdmin =
     admin &&
@@ -3323,7 +3344,7 @@ export async function refusePinReset(ctx: ServiceContext, userId: string) {
     companyId: ctx.company.id,
     target: { ...row, admin, levels: access }
   });
-  return refusal ? ctx.error("forbidden", refusal) : null;
+  return refusal ? new ForbiddenRefusal({ message: refusal }) : null;
 }
 
 /**
@@ -3399,9 +3420,8 @@ export async function saveAccessGrants(
     employeeType?: string;
     ip?: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   return grantWriteRefusal(
-    ctx,
     writeAccessGrants(ctx.asCaller.supabase, ctx.asSystem.pg, {
       companyId: ctx.company.id,
       subject: accessSubject(subjectType, subjectId),
@@ -3421,13 +3441,13 @@ export async function writeEmployeeType(
     Parameters<typeof saveEmployeeType>[2],
     "employeeType" | "grants" | "ip"
   >
-): Promise<{ id: string } | CarbonError> {
+): Promise<{ id: string } | ServiceError> {
   const written = await saveEmployeeType(
     ctx.asCaller.supabase,
     ctx.asSystem.pg,
     { ...input, companyId: ctx.company.id, actorId: ctx.auditUserId }
   );
-  if (written.error) return grantWriteRefusal(ctx, written.error);
+  if (written.error) return grantWriteRefusal(written.error);
   return { id: written.id };
 }
 
@@ -3475,11 +3495,10 @@ export async function recordItarCertification(
     .select("id")
     .single();
   if (inserted.error || !inserted.data) {
-    return ctx.error(
-      "internal",
-      "Failed to record certification",
-      inserted.error
-    );
+    return new InternalFailure({
+      message: "Failed to record certification",
+      cause: inserted.error
+    });
   }
 
   // Best effort: a company without audit logging has no audit log table; the
@@ -3998,13 +4017,18 @@ export async function refuseAttributeValueChange(
   refusal: string
 ) {
   if (ctx.can({ "people.attributes": "Edit" })) return null;
-  if (ctx.auditUserId !== userId) return ctx.error("forbidden", refusal);
+  if (ctx.auditUserId !== userId)
+    return new ForbiddenRefusal({ message: refusal });
 
   const attribute = await getAttribute(ctx.asCaller.supabase, userAttributeId);
   if (attribute.error) {
-    return ctx.error("internal", "Failed to get attribute", attribute.error);
+    return new InternalFailure({
+      message: "Failed to get attribute",
+      cause: attribute.error
+    });
   }
-  if (!attribute.data?.canSelfManage) return ctx.error("forbidden", refusal);
+  if (!attribute.data?.canSelfManage)
+    return new ForbiddenRefusal({ message: refusal });
   return null;
 }
 

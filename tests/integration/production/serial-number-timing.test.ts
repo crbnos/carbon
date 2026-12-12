@@ -465,7 +465,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 2
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-001", quantity: 1 },
@@ -497,7 +497,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 2
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     // Received against the seed, which stays one unnumbered entity.
     expect(await units(f, job.makeMethodId)).toEqual([
@@ -545,7 +545,7 @@ describe("serial number timing", () => {
       quantityComplete: 3
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await units(f, job.makeMethodId)).toEqual([
       expect.objectContaining({ readableId: null, quantity: 2 })
     ]);
@@ -569,7 +569,7 @@ describe("serial number timing", () => {
       locationId: f.locationId
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await units(f, job.makeMethodId)).toEqual([
       expect.objectContaining({ readableId: null, quantity: 3 })
     ]);
@@ -664,12 +664,9 @@ describe("serial number timing", () => {
       { jobId: job.jobId, quantityComplete: 2 }
     );
 
-    expect(result).toEqual({
-      data: {
-        jobId: job.jobId,
-        warning: expect.any(String)
-      },
-      error: null
+    expect(result).toBeOk({
+      jobId: job.jobId,
+      warning: expect.any(String)
     });
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-001", quantity: 1 },
@@ -718,7 +715,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 4
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-001", quantity: 1 },
@@ -775,7 +772,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 3
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-002", quantity: 1 },
@@ -824,7 +821,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 3
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     // Received against the seed the replacement carries on.
     expect(await receivedUnits(f, job.jobId)).toEqual([
@@ -866,7 +863,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 3
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     // The finished unit on its own, the other two against the seed.
     const received = await receivedUnits(f, job.jobId);
@@ -903,14 +900,14 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 5
     });
-    expect(beyond.error?.category).toBe("rule");
+    expect(beyond).toBeRefused({ category: "rule" });
     expect(await receivedUnits(f, job.jobId)).toEqual([]);
 
     const result = await completeJob(contextFor(f), {
       jobId: job.jobId,
       quantityComplete: 4
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: null, quantity: 4 }
     ]);
@@ -928,7 +925,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 1
     });
-    expect(completed.error).toBeNull();
+    expect(completed).toBeOk();
     const received = (await units(f, job.makeMethodId)).find(
       (unit) => unit.readableId === "SN-001"
     );
@@ -1091,8 +1088,8 @@ describe("serial number timing", () => {
       jobIds: [job.jobId],
       purchaseOrdersBySupplierId: {}
     });
-    expect(released.error).toBeNull();
-    expect(released.data?.failure).toBeNull();
+    expect(released).toBeOk();
+    expect(released.unwrap().failure).toBeNull();
 
     expect(
       (await units(f, job.makeMethodId)).map((unit) => [
@@ -1167,9 +1164,9 @@ describe("serial number timing", () => {
       jobIds: releaseIds,
       purchaseOrdersBySupplierId: {}
     });
-    expect(released.error).toBeNull();
-    expect(released.data?.failure).toBeNull();
-    expect(released.data?.releasedJobIds).toEqual(releaseIds);
+    expect(released).toBeOk();
+    expect(released.unwrap().failure).toBeNull();
+    expect(released.unwrap().releasedJobIds).toEqual(releaseIds);
     expect(await rows(heldJob.jobId)).toEqual(before);
     expect((await rows(peerJob.jobId)).map((row) => row.readableId)).toEqual([
       "SN-001",

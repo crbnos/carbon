@@ -60,7 +60,7 @@ describe("requiring two-factor authentication", () => {
         as.employee({ "settings.security": "all" }),
         { requireMfa }
       );
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       return receivedEvents({ companyId: company.companyId }).map(
         ({ data }) => data.to
       );
@@ -112,12 +112,12 @@ describe("revoking an API key", () => {
     const their = await seedKey(otherCompany);
 
     const foreign = await revokeApiKey(ctx, { id: their.id });
-    expect(foreign.error?.category).toBe("notFound");
+    expect(foreign).toBeRefused({ category: "notFound" });
     expect(await keysOf(otherCompany, their.id)).toEqual([{ id: their.id }]);
     expect(del).not.toHaveBeenCalled();
 
     const result = await revokeApiKey(ctx, { id: our.id });
-    expect(result).toEqual({ data: { id: our.id }, error: null });
+    expect(result).toBeOk({ id: our.id });
     expect(await keysOf(company, our.id)).toEqual([]);
     expect(del.mock.calls.flat().join()).toContain(our.keyHash);
   });

@@ -127,7 +127,7 @@ export async function releaseAutoJobs({
     purchaseOrdersBySupplierId: plan.purchaseOrdersBySupplierId,
     source: "mrp"
   });
-  if (released.data && released.data.releasedJobIds.length > 0) {
+  if (released.isOk() && released.value.releasedJobIds.length > 0) {
     try {
       await runLocationSchedule({
         db: ctx.asSystem.pg,
@@ -145,7 +145,7 @@ export async function releaseAutoJobs({
     }
   }
 
-  const failure = released.error ?? released.data.failure;
+  const failure = released.isErr() ? released.error : released.value.failure;
   if (failure) {
     throw new Error(`Failed to release MRP-made jobs: ${failure.message}`);
   }

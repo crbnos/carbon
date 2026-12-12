@@ -4,6 +4,7 @@
 
 // Postgres leaves the key out of a refusal's detail under row-level security.
 // The columns then come from the constraint it named, in the real catalog.
+import { InternalFailure } from "@carbon/api/refusal";
 import { refusalDetail, defineServiceFn } from "@carbon/api/service-fn.server";
 import {
   databaseRefusal,
@@ -35,15 +36,19 @@ test("a write refused under row-level security names the field, the record and t
       // The premise: no column in what Postgres said.
       expect(error?.details).not.toContain("unitOfMeasureCode");
       return error
-        ? ctx.error("internal", "Failed to insert part", error)
+        ? new InternalFailure({
+            message: "Failed to insert part",
+            cause: error
+          })
         : { id };
     }
   });
 
-  const { error } = await create(as.system(), {
+  const settled = await create(as.system(), {
     id: "PART-1",
     unitOfMeasureCode: "NOPE"
   });
+  const error = settled.isErr() ? settled.error : null;
 
   expect(error).toMatchObject({
     category: "conflict",

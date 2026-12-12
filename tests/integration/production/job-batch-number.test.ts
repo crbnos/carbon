@@ -114,10 +114,7 @@ describe("updateJobBatchNumber", () => {
       value: "  SN-7 "
     });
 
-    expect(result).toEqual({
-      data: { id: unit, readableId: "SN-7" },
-      error: null
-    });
+    expect(result).toBeOk({ id: unit, readableId: "SN-7" });
     expect(await numberOf(unit)).toBe("SN-7");
   });
 
@@ -142,7 +139,7 @@ describe("updateJobBatchNumber", () => {
       value: "SN-8"
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await numberOf(unit)).toBe("SN-3");
   });
 
@@ -163,7 +160,7 @@ describe("updateJobBatchNumber", () => {
       value: "SN-9"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await numberOf(unit)).toBe("SN-4");
   });
 });

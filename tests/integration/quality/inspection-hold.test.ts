@@ -504,14 +504,14 @@ describe("goods-in inspection hold", () => {
       ).storageUnitId;
     const before = await unitOfLine();
 
-    expect((await setUnit(otherSiteUnit)).error?.message).toMatch(
-      /receipt's location/
-    );
-    expect((await setUnit("no-such-unit")).error?.message).toMatch(
-      /could not be found/
-    );
+    expect(await setUnit(otherSiteUnit)).toBeRefused({
+      message: expect.stringMatching(/receipt's location/)
+    });
+    expect(await setUnit("no-such-unit")).toBeRefused({
+      message: expect.stringMatching(/could not be found/)
+    });
     expect(await unitOfLine()).toBe(before);
-    expect((await setUnit(inspectionUnit)).error).toBeNull();
+    expect(await setUnit(inspectionUnit)).toBeOk();
     expect(await unitOfLine()).toBe(inspectionUnit);
   });
 

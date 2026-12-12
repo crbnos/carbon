@@ -592,13 +592,13 @@ describe("shipment from a partly built job", () => {
       field: "shippedQuantity",
       value: "3"
     });
-    expect(raised.error).toBeNull();
+    expect(raised).toBeOk();
 
     const result = await inventory.postShipment(ctx, {
       shipmentId: shipment.id,
       acknowledged: true
     });
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     const header = await f.db
       .selectFrom("shipment")
       .select(["status", "updatedAt"])
@@ -632,7 +632,7 @@ describe("shipment from a partly built job", () => {
       operationContext(client),
       { shipmentLineId: line.id }
     );
-    expect(deleted.error).toBeNull();
+    expect(deleted).toBeOk();
     expect(await unit(lineDelete, "SN-G1")).toMatchObject({ tagged: false });
   });
 
@@ -651,7 +651,7 @@ describe("shipment from a partly built job", () => {
     const deleted = await inventory.deleteShipment(operationContext(client), {
       shipmentId: shipment.id
     });
-    expect(deleted.error).toBeNull();
+    expect(deleted).toBeOk();
     expect(await unit(shipmentDelete, "SN-H1")).toMatchObject({
       tagged: false
     });

@@ -54,6 +54,6 @@ describe("updateShift", () => {
         sunday: false
       }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });

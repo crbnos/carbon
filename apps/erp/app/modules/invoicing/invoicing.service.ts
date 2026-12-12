@@ -10,6 +10,12 @@ import {
 } from "@carbon/api/errors";
 import { type PermissionRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { withStripe, loadProjectStock } from "@carbon/api/stock-stripes";
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -6579,10 +6585,13 @@ export async function unlockedSalesInvoice(
   if (refused) return refused;
   const invoice = await getSalesInvoice(ctx.asCaller.supabase, invoiceId);
   if (invoice.error) {
-    return ctx.error("internal", "Failed to load sales invoice", invoice.error);
+    return new InternalFailure({
+      message: "Failed to load sales invoice",
+      cause: invoice.error
+    });
   }
   if (isSalesInvoiceLocked(invoice.data.status)) {
-    return ctx.error("rule", message);
+    return new RuleRefusal({ message: message });
   }
   return null;
 }
@@ -6658,7 +6667,7 @@ export async function updateInvoiceField(
 ) {
   const party = INVOICE_PARTIES[table];
   if (field === party.partyField) {
-    if (!value) return ctx.error("validation", party.message);
+    if (!value) return new ValidationRefusal({ message: party.message });
     const currency = await partyCurrency(ctx, party.partyTable, value);
     if (currency instanceof Error) return currency;
     return writeDraftInvoices(
@@ -6693,16 +6702,15 @@ async function invoiceFieldChanges(
   // The panels' issue date is required: a cleared one would keep the due
   // date it set.
   if (field === "dateIssued" && !value) {
-    return ctx.error("validation", "Invoice date is required");
+    return new ValidationRefusal({ message: "Invoice date is required" });
   }
   // Each invoice's due date follows its own issue date and term.
   const [invoiceId] = ids;
   const setsDueDate = field === "dateIssued" || field === "paymentTermId";
   if (setsDueDate && (ids.length !== 1 || !invoiceId)) {
-    return ctx.error(
-      "validation",
-      "Set the issue date or payment term on one invoice at a time"
-    );
+    return new ValidationRefusal({
+      message: "Set the issue date or payment term on one invoice at a time"
+    });
   }
   const reference = INVOICE_FIELD_REFERENCES[field];
   if (value && reference) {
@@ -6719,11 +6727,10 @@ async function invoiceFieldChanges(
       value
     );
     if (rate.error) {
-      return ctx.error(
-        "internal",
-        "Failed to get the exchange rate",
-        rate.error
-      );
+      return new InternalFailure({
+        message: "Failed to get the exchange rate",
+        cause: rate.error
+      });
     }
     return { currencyCode: value, exchangeRate: rate.data };
   }
@@ -6746,10 +6753,13 @@ async function dueDateChanges(
     .eq("companyId", companyId)
     .maybeSingle();
   if (invoice.error) {
-    return ctx.error("internal", "Failed to load the invoice", invoice.error);
+    return new InternalFailure({
+      message: "Failed to load the invoice",
+      cause: invoice.error
+    });
   }
   if (!invoice.data) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   const changes = { [field]: value || null };
   // Read the term as the system: the write is gated on invoicing, and the
@@ -6789,10 +6799,13 @@ async function writeInvoiceDates(
     .eq("companyId", ctx.company.id)
     .select("id");
   if (update.error) {
-    return ctx.error("internal", "Failed to update the invoices", update.error);
+    return new InternalFailure({
+      message: "Failed to update the invoices",
+      cause: update.error
+    });
   }
   if (update.data.length === 0) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   return { ids: update.data.map((row) => row.id) };
 }
@@ -6817,10 +6830,10 @@ async function lockDraftInvoices(
     .forUpdate()
     .execute();
   if (invoices.length === 0) {
-    return tx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   if (invoices.some((invoice) => isSalesInvoiceLocked(invoice.status))) {
-    return tx.error("rule", LOCKED_INVOICE_MESSAGES[table]);
+    return new RuleRefusal({ message: LOCKED_INVOICE_MESSAGES[table] });
   }
   return invoices.map((invoice) => invoice.id);
 }
@@ -6836,7 +6849,7 @@ async function writeDraftInvoices(
   changes: Record<string, unknown>
 ) {
   if (ids.length === 0) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   const settled = await ctx.transaction(async (tx) => {
     const reached = await lockDraftInvoices(tx, table, ids);
@@ -6855,8 +6868,8 @@ async function writeDraftInvoices(
       .execute();
     return { ids: reached };
   });
-  if (settled.error) return settled.error;
-  return settled.data;
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }
 
 /**
@@ -6872,7 +6885,7 @@ export async function changeSalesInvoiceCustomer(
 ) {
   const companyId = ctx.company.id;
   if (ids.length === 0) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   const audit = {
     updatedBy: ctx.auditUserId,
@@ -6908,8 +6921,8 @@ export async function changeSalesInvoiceCustomer(
       .execute();
     return { ids: reached };
   });
-  if (settled.error) return settled.error;
-  return settled.data;
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }
 
 /**
@@ -6931,13 +6944,13 @@ export async function partyCurrency(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (party.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load the invoice party",
-      party.error
-    );
+    return new InternalFailure({
+      message: "Failed to load the invoice party",
+      cause: party.error
+    });
   }
-  if (!party.data) return ctx.error("notFound", `The ${table} was not found`);
+  if (!party.data)
+    return new NotFoundRefusal({ message: `The ${table} was not found` });
   if (!party.data.currencyCode) return null;
   const rate = await getExchangeRate(
     client,
@@ -6945,7 +6958,10 @@ export async function partyCurrency(
     party.data.currencyCode
   );
   if (rate.error) {
-    return ctx.error("internal", "Failed to get the exchange rate", rate.error);
+    return new InternalFailure({
+      message: "Failed to get the exchange rate",
+      cause: rate.error
+    });
   }
   return { currencyCode: party.data.currencyCode, exchangeRate: rate.data };
 }
@@ -7409,14 +7425,13 @@ export async function unlockedPurchaseInvoice(
   if (refused) return refused;
   const invoice = await getPurchaseInvoice(ctx.asCaller.supabase, invoiceId);
   if (invoice.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load purchase invoice",
-      invoice.error
-    );
+    return new InternalFailure({
+      message: "Failed to load purchase invoice",
+      cause: invoice.error
+    });
   }
   if (isPurchaseInvoiceLocked(invoice.data.status)) {
-    return ctx.error("rule", message);
+    return new RuleRefusal({ message: message });
   }
   return null;
 }
@@ -7602,7 +7617,7 @@ export async function adjustTieOut(
   // Adjusting entries only count once journals do (after the cutover).
   const settings = await getCompanySettings(client, companyId);
   if (!hasAccountingCutover(settings.data)) {
-    return ctx.error("rule", "Accounting is not set up");
+    return new RuleRefusal({ message: "Accounting is not set up" });
   }
 
   const date =
@@ -7623,18 +7638,17 @@ export async function adjustTieOut(
       : defaults.data?.payablesAccount;
   const offsetAccount = defaults.data?.roundingAccount;
   if (!controlAccount || !offsetAccount || variance === 0) {
-    return ctx.error("rule", `No ${side} variance to adjust`);
+    return new RuleRefusal({ message: `No ${side} variance to adjust` });
   }
 
   const journalEntry = await invokeCreate(ctx, {
     type: "journalEntry"
   });
   if (journalEntry.error || !journalEntry.data) {
-    return ctx.error(
-      "internal",
-      "Failed to create adjusting entry",
-      journalEntry.error
-    );
+    return new InternalFailure({
+      message: "Failed to create adjusting entry",
+      cause: journalEntry.error
+    });
   }
   const journalId = String(journalEntry.data.id);
   const description = `${side === "receivables" ? "AR" : "AP"} tie-out adjustment as of ${date}`;
@@ -7700,11 +7714,10 @@ export async function loadReimbursement(
     reimbursementId
   );
   if (reimbursement.error || !reimbursement.data) {
-    return ctx.error(
-      "internal",
-      "Failed to load reimbursement",
-      reimbursement.error
-    );
+    return new InternalFailure({
+      message: "Failed to load reimbursement",
+      cause: reimbursement.error
+    });
   }
   return reimbursement.data;
 }
@@ -27043,12 +27056,12 @@ export async function inPaymentRequestTx<R>(
       return await fn(tx.asSystem.pg);
     } catch (err) {
       if (err instanceof PaymentRequestRefusal) {
-        return ctx.error("rule", err.message);
+        return new RuleRefusal({ message: err.message });
       }
       throw err;
     }
   });
-  return settled.error ? settled.error : settled.data;
+  return settled.isErr() ? settled.error : settled.value;
 }
 
 /**

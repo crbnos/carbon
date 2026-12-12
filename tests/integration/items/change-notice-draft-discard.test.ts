@@ -42,7 +42,7 @@ async function noticeWithNewPart(
   ) => {
     const { id: affectedId } = unwrap(
       await items.addChangeNoticeAffectedItem(as.system(), input)
-    );
+    )!;
     return db
       .selectFrom("changeOrderAffectedItem")
       .select(["id", "newItemId", "draftMakeMethodId"])
@@ -133,7 +133,7 @@ test.for(["Version", "Revision"] as const)(
       changeNoticeId: id
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await left()).toEqual({
       notice: 0,
       affected: 0,
@@ -154,7 +154,7 @@ test.for(["Version", "Revision"] as const)(
       id: newPart.id
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(result).toBeRefused({ category: "conflict" });
     expect(await left()).toEqual(before);
   }
 );
@@ -194,12 +194,12 @@ test.for(["Version", "Replacement Part"] as const)(
         changeType
       });
 
-    expect((await change()).error?.category).toBe("conflict");
+    expect(await change()).toBeRefused({ category: "conflict" });
     expect({ left: await left(), affected: await affected() }).toEqual(before);
 
     // The refusal leaves nothing in the way once the draft is free.
     unwrap(await items.deleteMethodMaterial(as.system(), { id: use.id }));
-    expect((await change()).error).toBeNull();
+    expect(await change()).toBeOk();
     expect((await affected()).changeType).toBe(changeType);
   }
 );
@@ -271,7 +271,7 @@ test("a new part removed from its change notice can be added again", async ({
     }
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
 });
 
 test("a switch is refused when the item has another draft of the type it read", async ({
@@ -329,7 +329,7 @@ test("a switch is refused when the item has another draft of the type it read", 
   });
   const result = await stale.switching;
 
-  expect(result.error?.category).toBe("conflict");
+  expect(result).toBeRefused({ category: "conflict" });
   expect(
     await company.db
       .selectFrom("changeOrderAffectedItem")

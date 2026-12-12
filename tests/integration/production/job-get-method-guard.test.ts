@@ -99,7 +99,7 @@ describe("Get Method on a job with recorded production", () => {
       .where("jobOperation.jobId", "=", job.jobId)
       .execute();
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(events.map((row) => row.id)).toEqual([job.operationId]);
   });
 

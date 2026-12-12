@@ -96,7 +96,7 @@ describe("an invoice operation's gate", () => {
         lineId: "line-1",
         accountId: "acc-1"
       });
-      expect(result.error).toMatchObject({ category: "forbidden" });
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   });
 
@@ -117,7 +117,7 @@ describe("an invoice operation's gate", () => {
       field: "supplierReference"
     });
 
-    expect(sales.error).toMatchObject({ category: "forbidden" });
-    expect(purchase.error).toMatchObject({ category: "forbidden" });
+    expect(sales).toBeRefused({ category: "forbidden" });
+    expect(purchase).toBeRefused({ category: "forbidden" });
   });
 });

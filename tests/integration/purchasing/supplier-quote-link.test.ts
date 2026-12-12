@@ -93,7 +93,7 @@ describe("answering a supplier quote through its link", () => {
 
     const result = await answer(as.system(), id, [lineId]);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await pricesOf(company)).toEqual([
       {
         supplierQuoteId: id,
@@ -114,12 +114,12 @@ describe("answering a supplier quote through its link", () => {
 
     for (const lineId of [other.lineId, foreign.lineId]) {
       const result = await answer(as.system(), own.id, [own.lineId, lineId]);
-      expect(result.error?.category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
     }
     const foreignQuote = await answer(as.system(), foreign.id, [
       foreign.lineId
     ]);
-    expect(foreignQuote.error?.category).toBe("notFound");
+    expect(foreignQuote).toBeRefused({ category: "notFound" });
     expect(await pricesOf(company)).toEqual([]);
     expect(await pricesOf(otherCompany)).toEqual([]);
   });
@@ -177,15 +177,17 @@ describe("reopening a purchase order", () => {
         { purchaseOrderId, status: "Draft" }
       );
 
-    expect((await reopen(id, ["view", "update"])).error?.category).toBe(
-      "forbidden"
-    );
+    expect(await reopen(id, ["view", "update"])).toBeRefused({
+      category: "forbidden"
+    });
     expect(await statusOf(company)).toBe("To Receive");
 
     const full = ["view", "create", "update", "delete"] as const;
-    expect((await reopen(foreign, [...full])).error?.category).toBe("notFound");
+    expect(await reopen(foreign, [...full])).toBeRefused({
+      category: "notFound"
+    });
     expect(await statusOf(otherCompany)).toBe("To Receive");
-    expect((await reopen(id, [...full])).error).toBeNull();
+    expect(await reopen(id, [...full])).toBeOk();
     expect(await statusOf(company)).toBe("Draft");
   });
 
@@ -197,7 +199,7 @@ describe("reopening a purchase order", () => {
       { purchaseOrderId, status: "Draft", createRevision: true }
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await statusOf(company)).toBe("Needs Approval");
   });
 });

@@ -168,7 +168,7 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.admin
     });
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(await ownerOfOurGroup()).toBe(ids.owner);
   });
 
@@ -177,7 +177,7 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.outsider
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await ownerOfOurGroup()).toBe(ids.owner);
   });
 
@@ -186,7 +186,7 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.next
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await ownerOfOurGroup()).toBe(ids.next);
     const theirs = await db
       .selectFrom("companyGroup")
@@ -204,8 +204,8 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.owner
     });
 
-    expect(handed.error).toBeNull();
-    expect(result.error?.category).toBe("forbidden");
+    expect(handed).toBeOk();
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(await ownerOfOurGroup()).toBe(ids.next);
   });
 });

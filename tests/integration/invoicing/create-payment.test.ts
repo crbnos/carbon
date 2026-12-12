@@ -41,9 +41,10 @@ async function payInvoices(
     bankAccount: f.account("bank"),
     seedInvoiceIds: invoiceIds
   });
-  expect(result).toEqual({
-    data: { id: expect.any(String), paymentId: "PAY-1", warning: null },
-    error: null
+  expect(result).toBeOk({
+    id: expect.any(String),
+    paymentId: "PAY-1",
+    warning: null
   });
   return {
     payment: await f.db

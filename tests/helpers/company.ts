@@ -371,9 +371,20 @@ export async function createCompany(db: Db) {
   };
 }
 
-export function unwrap<T>(result: { data: T | null; error: Error | null }): T {
+/** The data of a building block's `{ data, error }`, or a service function's
+ *  value: throws its error, or fails naming the refusal. */
+export function unwrap<R extends { unwrap(): unknown }>(
+  result: R
+): ReturnType<R["unwrap"]>;
+export function unwrap<T>(result: { data: T | null; error: Error | null }): T;
+export function unwrap(
+  result: { unwrap(): unknown } | { data: unknown; error: Error | null }
+): unknown {
+  // A service function's Result: better-result's own unwrap, which names the
+  // refusal when it fails.
+  if ("unwrap" in result) return result.unwrap();
   if (result.error) throw result.error;
-  return result.data as T;
+  return result.data;
 }
 
 /** Gives the company a cutover on the first day of the current month and an

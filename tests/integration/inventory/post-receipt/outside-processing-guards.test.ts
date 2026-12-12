@@ -58,22 +58,23 @@ test("a job cannot be closed while its outside processing is still to receive", 
   const order = await outsideProcessingOrder(company, { thenInHouse: true });
   const ctx = operationContext(company, client, USER);
   const notCompleted = await closeJob(ctx, { jobId: order.jobId });
-  expect(notCompleted.error?.category).toBe("rule");
+  expect(notCompleted).toBeRefused({ category: "rule" });
   expect((await jobReceived(company, order.jobId)).status).toBe("In Progress");
 
   await receive(company, order.purchaseOrderId, 6);
   await completeJob(company, order.jobId);
 
   const refused = await closeJob(ctx, { jobId: order.jobId });
-  expect(refused.error?.category).toBe("rule");
+  expect(refused).toBeRefused({ category: "rule" });
   expect((await jobReceived(company, order.jobId)).status).toBe("Completed");
 
   // The rest comes in after the completion, so the close writes it off.
   await receive(company, order.purchaseOrderId, 4);
   const closed = await closeJob(ctx, { jobId: order.jobId });
-  expect(closed).toEqual({
-    data: { jobId: order.jobId, status: "Closed", warning: null },
-    error: null
+  expect(closed).toBeOk({
+    jobId: order.jobId,
+    status: "Closed",
+    warning: null
   });
   expect((await jobReceived(company, order.jobId)).status).toBe("Closed");
   expect(await wipAccount(company)).toBe(0);
@@ -151,7 +152,7 @@ test("a purchase order line sent with only an operation takes the operation's jo
   // The line keeps the job, so a receipt stays the job's cost after the
   // operation is deleted.
   const created = await createPurchaseOrderLine(ctx, line);
-  expect(created.error).toBeNull();
+  expect(created).toBeOk();
   const saved = await db
     .selectFrom("purchaseOrderLine")
     .select(["jobId", "jobOperationId"])
@@ -168,7 +169,7 @@ test("a purchase order line sent with only an operation takes the operation's jo
     ...line,
     jobId: other.jobId
   });
-  expect(refused.error?.category).toBe("validation");
+  expect(refused).toBeRefused({ category: "validation" });
   const lines = await db
     .selectFrom("purchaseOrderLine")
     .select("id")

@@ -4503,7 +4503,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Jährlich. Startet ab dem inkrementellen Kreditzins des Unternehmens"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Gleichzeitig wurde eine andere Änderung gespeichert. Versuchen Sie es erneut."
 
 msgid "Another company in the group has transactions"
 msgstr "Ein anderes Unternehmen in der Gruppe hat Transaktionen"
@@ -17109,7 +17109,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie diesen zuerst."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Er wird noch von einem anderen Datensatz verwendet; entfernen Sie diesen zuerst."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Die Lieferantenkonten werden nie berührt. Stornieren Sie zuerst die Lieferungen und Anzahlungen der Bestellung und entfernen Sie deren Positionen aus den Eingangsrechnungen. Bis dahin wird es abgelehnt."
@@ -32561,7 +32561,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Der gestrichelte Schwellenwert, unter den Sie den Bestand nicht fallen lassen möchten."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "Die Datenbank ist gerade nicht verfügbar. Versuchen Sie es gleich noch einmal."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "Das Datum, bis zu dem die Menge eines Fertigungsauftrags benötigt wird - der Maßstab, an dem Verspätungen gemessen werden, und (mit Deadline Type) die Reihenfolge, in der Fertigungsaufträge Kapazität beanspruchen. Kein Platzierungsanker; ein Fertigungsauftrag ohne Fälligkeitsdatum wird trotzdem geplant."
@@ -37800,7 +37800,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Ihre Begründung und die Entscheidung werden im Änderungsprotokoll gespeichert."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an."
 
 msgid "Your session was locked after inactivity."
 msgstr "Ihre Sitzung wurde nach Inaktivität gesperrt."

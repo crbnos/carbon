@@ -4503,7 +4503,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Anual. Começa a partir da taxa de empréstimo incremental da empresa."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Outra alteração foi salva ao mesmo tempo. Tente novamente."
 
 msgid "Another company in the group has transactions"
 msgstr "Outra empresa do grupo tem transações"
@@ -17109,7 +17109,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Ainda é usado por um registro «{table}»; remova esse primeiro."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Ainda é usado por outro registro; remova-o primeiro."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nunca mexe no lado do fornecedor nos livros contábeis. Anule primeiro as remessas e os adiantamentos do pedido e remova suas linhas das faturas de compra. A operação é recusada até que você faça isso."
@@ -32561,7 +32561,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "O limite tracejado abaixo do qual você não deseja que o inventário caia."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "O banco de dados não está disponível no momento. Tente novamente em instantes."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "A data em que a quantidade de uma ordem de produção é necessária — a medida contra a qual a latência é medida e (com Tipo de Prazo) a ordem em que as ordens de produção reivindicam capacidade. Não é uma âncora de colocação; uma ordem de produção sem data de vencimento ainda é programada."
@@ -37800,7 +37800,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Seu motivo e a decisão são mantidos no log de auditoria."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Sua sessão expirou. Entre novamente."
 
 msgid "Your session was locked after inactivity."
 msgstr "A sua sessão foi bloqueada após inatividade."

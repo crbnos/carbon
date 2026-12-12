@@ -48,6 +48,6 @@ export async function action({ request }: ActionFunctionArgs) {
   const result = await dissolveBatches(serviceContext(auth), {
     batchIds: ids
   });
-  if (result.error) return { success: false, message: result.error.message };
-  return { success: true, ...result.data };
+  if (result.isErr()) return { success: false, message: result.error.message };
+  return { success: true, ...result.value };
 }

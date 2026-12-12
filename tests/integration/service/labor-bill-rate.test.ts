@@ -59,12 +59,12 @@ describe("a service job's bill rate", () => {
       billingMethod: "Time and Materials",
       priority: "Medium"
     });
-    expect(created.error).toBeNull();
+    expect(created).toBeOk();
 
     const job = await f.db
       .selectFrom("serviceJob")
       .select("laborBillRate")
-      .where("id", "=", created.data!.id)
+      .where("id", "=", created.unwrap()!.id)
       .executeTakeFirstOrThrow();
     expect(Number(job.laborBillRate)).toBe(95);
   });
@@ -97,7 +97,7 @@ describe("a service job's bill rate", () => {
       field: "laborBillRate",
       value: "110"
     });
-    expect(changed.error).toBeNull();
+    expect(changed).toBeOk();
 
     const saved = await f.db
       .selectFrom("serviceJob")
@@ -127,8 +127,8 @@ describe("a service job's bill rate", () => {
       field: "laborBillRate",
       value: "110"
     });
-    expect(refused.error?.message).toBe(
-      "The bill rate is locked: the estimate was sent to the customer."
-    );
+    expect(refused).toBeRefused({
+      message: "The bill rate is locked: the estimate was sent to the customer."
+    });
   });
 });

@@ -397,7 +397,7 @@ test("the next run is for the month after the last, and no run is for one before
     "2999-01-31"
   ]) {
     const refused = await createDepreciationRun(f.ctx, { periodEnd });
-    expect(refused.error, periodEnd).toMatchObject({ category: "rule" });
+    expect(refused, periodEnd).toBeRefused({ category: "rule" });
   }
 
   // April builds on March: it is reversed first.
@@ -405,7 +405,7 @@ test("the next run is for the month after the last, and no run is for one before
   const refused = await reverseDepreciationRun(f.ctx, {
     depreciationRunId: march.id
   });
-  expect(refused.error).toMatchObject({ category: "rule" });
+  expect(refused).toBeRefused({ category: "rule" });
   expect((await f.asset("press")).book).toBe(1200);
 });
 
@@ -425,7 +425,7 @@ test("a Draft whose assets changed is refused until it is recalculated", async (
     .execute();
 
   const stale = await postDepreciationRun(f.ctx, { depreciationRunId: id });
-  expect(stale.error).toMatchObject({ category: "conflict" });
+  expect(stale).toBeRefused({ category: "conflict" });
   expect(await f.journals()).toEqual([]);
 
   expect(
@@ -449,11 +449,11 @@ test("a run posts once, and never for another company", async ({
   const foreign = await postDepreciationRun(other.ctx, {
     depreciationRunId: id
   });
-  expect(foreign.error).toMatchObject({ category: "notFound" });
+  expect(foreign).toBeRefused({ category: "notFound" });
   expect((await f.run(id)).status).toBe("Draft");
 
   unwrap(await postDepreciationRun(f.ctx, { depreciationRunId: id }));
   const again = await postDepreciationRun(f.ctx, { depreciationRunId: id });
-  expect(again.error).toMatchObject({ category: "conflict" });
+  expect(again).toBeRefused({ category: "conflict" });
   expect(await f.balances()).toEqual({ accumulated: -300, depreciation: 300 });
 });

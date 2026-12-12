@@ -15,6 +15,7 @@ import {
   withTransaction
 } from "@carbon/database/client";
 import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
@@ -2750,186 +2751,194 @@ async function writeStepRecords(
   }
 ): Promise<{ error: unknown; refusal: string | null }> {
   const { companyId, userId, records } = args;
-  try {
-    await withTransaction(db, async (trx) => {
-      const steps = await trx
-        .selectFrom("jobOperationStep")
-        .select(["id", "type", "operationId", "photoCaptures"])
-        .where("id", "in", [
-          ...new Set(records.map((r) => r.jobOperationStepId))
-        ])
-        .where("companyId", "=", companyId)
-        .forShare()
-        .execute();
-      const stepById = new Map(steps.map((step) => [step.id, step]));
+  const written = await Result.tryPromise({
+    try: () =>
+      withTransaction(db, async (trx) => {
+        const steps = await trx
+          .selectFrom("jobOperationStep")
+          .select(["id", "type", "operationId", "photoCaptures"])
+          .where("id", "in", [
+            ...new Set(records.map((r) => r.jobOperationStepId))
+          ])
+          .where("companyId", "=", companyId)
+          .forShare()
+          .execute();
+        const stepById = new Map(steps.map((step) => [step.id, step]));
 
-      // The records written again, locked before their photos are read: a
-      // photo a record already holds stays as it is, wherever it is stored.
-      const recordKey = (jobOperationStepId: string, index: number) =>
-        `${jobOperationStepId}\n${index}`;
-      const existingRecords = await trx
-        .selectFrom("jobOperationStepRecord")
-        .select(["id", "jobOperationStepId", "index"])
-        .where("companyId", "=", companyId)
-        .where((eb) =>
-          eb.or(
-            records.map((record) =>
-              eb.and([
-                eb("jobOperationStepId", "=", record.jobOperationStepId),
-                eb("index", "=", record.index)
-              ])
+        // The records written again, locked before their photos are read: a
+        // photo a record already holds stays as it is, wherever it is stored.
+        const recordKey = (jobOperationStepId: string, index: number) =>
+          `${jobOperationStepId}\n${index}`;
+        const existingRecords = await trx
+          .selectFrom("jobOperationStepRecord")
+          .select(["id", "jobOperationStepId", "index"])
+          .where("companyId", "=", companyId)
+          .where((eb) =>
+            eb.or(
+              records.map((record) =>
+                eb.and([
+                  eb("jobOperationStepId", "=", record.jobOperationStepId),
+                  eb("index", "=", record.index)
+                ])
+              )
             )
           )
-        )
-        .orderBy("id")
-        .forUpdate()
-        .execute();
-      const heldFiles =
-        existingRecords.length === 0
-          ? []
-          : await trx
-              .selectFrom("jobOperationStepRecordFile")
-              .select(["stepRecordId", "path", "photoCaptureId"])
-              .where(
-                "stepRecordId",
-                "in",
-                existingRecords.map((record) => record.id)
-              )
-              .where("companyId", "=", companyId)
-              .execute();
-      const heldByRecord = new Map(
-        existingRecords.map((existing) => [
-          recordKey(existing.jobOperationStepId, existing.index),
-          heldFiles.filter((file) => file.stepRecordId === existing.id)
-        ])
-      );
-
-      const submitted = records.map((record) =>
-        submittedStepFiles(record.files, record.value)
-      );
-      const stored = await findStoredContentTypes(trx, {
-        bucket: getCompanyPrivateBucket(companyId),
-        names: submitted.flat().map((file) => file.path)
-      });
-
-      const checked = records.map((record, i) => {
-        const step = stepById.get(record.jobOperationStepId);
-        if (
-          !step ||
-          (args.operationIds && !args.operationIds.has(step.operationId))
-        ) {
-          log.warning("writeStepRecords: step not found in company or batch", {
-            companyId,
-            jobOperationStepId: record.jobOperationStepId
-          });
-          throw new StepRecordRefusal(
-            args.operationIds
-              ? "A step is not part of this batch"
-              : "Job operation step not found"
-          );
-        }
-        const held =
-          heldByRecord.get(
-            recordKey(record.jobOperationStepId, record.index)
-          ) ?? [];
-        const sentFiles = submitted[i] ?? [];
-        // An older page sends no photos, or its one photo as the value
-        // (`submittedStepFiles`). With neither, its re-record keeps the
-        // record's photos; only the record window removes one.
-        const keepsHeldFiles =
-          args.keepUnsentValues && !record.filesSent && sentFiles.length === 0;
-        const files =
-          step.type !== "Inspection"
-            ? record.files
-            : keepsHeldFiles
-              ? held.filter((file) =>
-                  isCurrentStepFile(step.photoCaptures, file.photoCaptureId)
+          .orderBy("id")
+          .forUpdate()
+          .execute();
+        const heldFiles =
+          existingRecords.length === 0
+            ? []
+            : await trx
+                .selectFrom("jobOperationStepRecordFile")
+                .select(["stepRecordId", "path", "photoCaptureId"])
+                .where(
+                  "stepRecordId",
+                  "in",
+                  existingRecords.map((record) => record.id)
                 )
-              : sentFiles;
-        const check = checkStepFiles({
-          stepType: step.type,
-          photoCaptures: step.photoCaptures,
-          files,
-          stored,
-          held,
-          pathPrefix: `${companyId}/job/${step.operationId}/${step.id}/`
+                .where("companyId", "=", companyId)
+                .execute();
+        const heldByRecord = new Map(
+          existingRecords.map((existing) => [
+            recordKey(existing.jobOperationStepId, existing.index),
+            heldFiles.filter((file) => file.stepRecordId === existing.id)
+          ])
+        );
+
+        const submitted = records.map((record) =>
+          submittedStepFiles(record.files, record.value)
+        );
+        const stored = await findStoredContentTypes(trx, {
+          bucket: getCompanyPrivateBucket(companyId),
+          names: submitted.flat().map((file) => file.path)
         });
-        if (!check.ok) throw new StepRecordRefusal(check.refusal);
-        // The record window refuses an empty measurement; repeat it here.
-        if (
-          args.keepUnsentValues &&
-          step.type === "Measurement" &&
-          record.numericValue === undefined
-        ) {
-          throw new StepRecordRefusal("Enter the measurement");
-        }
-        // The operator chooses the result; a missing one is never a fail.
-        if (step.type === "Inspection" && record.booleanValue === undefined) {
-          throw new StepRecordRefusal("Choose Pass or Fail");
-        }
-        return { record, step, files: check.files };
-      });
 
-      const sent = (column: (typeof RECORD_VALUE_COLUMNS)[number]) =>
-        !args.keepUnsentValues || records.some((r) => r[column] !== undefined);
-      const written = await trx
-        .insertInto("jobOperationStepRecord")
-        .values(
-          checked.map(({ record, step }) => ({
-            jobOperationStepId: record.jobOperationStepId,
-            index: record.index,
-            // An Inspection photo lives only in its step files.
-            value: step.type === "Inspection" ? null : (record.value ?? null),
-            numericValue: record.numericValue ?? null,
-            booleanValue: record.booleanValue ?? null,
-            userValue: record.userValue ?? null,
-            companyId,
-            createdBy: userId
-          }))
-        )
-        .onConflict((oc) =>
-          oc.columns(["jobOperationStepId", "index"]).doUpdateSet((eb) => ({
-            ...Object.fromEntries(
-              RECORD_VALUE_COLUMNS.filter(sent).map((column) => [
-                column,
-                eb.ref(`excluded.${column}`)
-              ])
-            ),
-            createdBy: eb.ref("excluded.createdBy"),
-            updatedBy: eb.ref("excluded.createdBy"),
-            updatedAt: datetime.timestamp()
-          }))
-        )
-        .returning(["id", "jobOperationStepId"])
-        .execute();
-      const recordIdByStep = new Map(
-        written.map((row) => [row.jobOperationStepId, row.id])
-      );
+        const checked = records.map((record, i) => {
+          const step = stepById.get(record.jobOperationStepId);
+          if (
+            !step ||
+            (args.operationIds && !args.operationIds.has(step.operationId))
+          ) {
+            log.warning(
+              "writeStepRecords: step not found in company or batch",
+              {
+                companyId,
+                jobOperationStepId: record.jobOperationStepId
+              }
+            );
+            throw new StepRecordRefusal(
+              args.operationIds
+                ? "A step is not part of this batch"
+                : "Job operation step not found"
+            );
+          }
+          const held =
+            heldByRecord.get(
+              recordKey(record.jobOperationStepId, record.index)
+            ) ?? [];
+          const sentFiles = submitted[i] ?? [];
+          // An older page sends no photos, or its one photo as the value
+          // (`submittedStepFiles`). With neither, its re-record keeps the
+          // record's photos; only the record window removes one.
+          const keepsHeldFiles =
+            args.keepUnsentValues &&
+            !record.filesSent &&
+            sentFiles.length === 0;
+          const files =
+            step.type !== "Inspection"
+              ? record.files
+              : keepsHeldFiles
+                ? held.filter((file) =>
+                    isCurrentStepFile(step.photoCaptures, file.photoCaptureId)
+                  )
+                : sentFiles;
+          const check = checkStepFiles({
+            stepType: step.type,
+            photoCaptures: step.photoCaptures,
+            files,
+            stored,
+            held,
+            pathPrefix: `${companyId}/job/${step.operationId}/${step.id}/`
+          });
+          if (!check.ok) throw new StepRecordRefusal(check.refusal);
+          // The record window refuses an empty measurement; repeat it here.
+          if (
+            args.keepUnsentValues &&
+            step.type === "Measurement" &&
+            record.numericValue === undefined
+          ) {
+            throw new StepRecordRefusal("Enter the measurement");
+          }
+          // The operator chooses the result; a missing one is never a fail.
+          if (step.type === "Inspection" && record.booleanValue === undefined) {
+            throw new StepRecordRefusal("Choose Pass or Fail");
+          }
+          return { record, step, files: check.files };
+        });
 
-      await writeStepFiles(trx, {
-        companyId,
-        userId,
-        // Only an Inspection step's photos change: a step whose type has
-        // changed since keeps the photos it was recorded with.
-        records: checked.flatMap(({ step, files }) => {
-          const stepRecordId = recordIdByStep.get(step.id);
-          return stepRecordId && step.type === "Inspection"
-            ? [{ stepRecordId, files, photoCaptures: step.photoCaptures }]
-            : [];
-        })
-      });
-    });
-    return { error: null, refusal: null };
-  } catch (error) {
-    if (error instanceof StepRecordRefusal) {
-      return { error: null, refusal: error.message };
-    }
-    // The path is another record's photo.
-    if (classify(error)?.kind === "duplicate") {
-      return { error: null, refusal: "A photo is not part of this step" };
-    }
-    return { error, refusal: null };
+        const sent = (column: (typeof RECORD_VALUE_COLUMNS)[number]) =>
+          !args.keepUnsentValues ||
+          records.some((r) => r[column] !== undefined);
+        const written = await trx
+          .insertInto("jobOperationStepRecord")
+          .values(
+            checked.map(({ record, step }) => ({
+              jobOperationStepId: record.jobOperationStepId,
+              index: record.index,
+              // An Inspection photo lives only in its step files.
+              value: step.type === "Inspection" ? null : (record.value ?? null),
+              numericValue: record.numericValue ?? null,
+              booleanValue: record.booleanValue ?? null,
+              userValue: record.userValue ?? null,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .onConflict((oc) =>
+            oc.columns(["jobOperationStepId", "index"]).doUpdateSet((eb) => ({
+              ...Object.fromEntries(
+                RECORD_VALUE_COLUMNS.filter(sent).map((column) => [
+                  column,
+                  eb.ref(`excluded.${column}`)
+                ])
+              ),
+              createdBy: eb.ref("excluded.createdBy"),
+              updatedBy: eb.ref("excluded.createdBy"),
+              updatedAt: datetime.timestamp()
+            }))
+          )
+          .returning(["id", "jobOperationStepId"])
+          .execute();
+        const recordIdByStep = new Map(
+          written.map((row) => [row.jobOperationStepId, row.id])
+        );
+
+        await writeStepFiles(trx, {
+          companyId,
+          userId,
+          // Only an Inspection step's photos change: a step whose type has
+          // changed since keeps the photos it was recorded with.
+          records: checked.flatMap(({ step, files }) => {
+            const stepRecordId = recordIdByStep.get(step.id);
+            return stepRecordId && step.type === "Inspection"
+              ? [{ stepRecordId, files, photoCaptures: step.photoCaptures }]
+              : [];
+          })
+        });
+      }),
+    catch: (error) => error
+  });
+  if (written.isOk()) return { error: null, refusal: null };
+  const { error } = written;
+  if (error instanceof StepRecordRefusal) {
+    return { error: null, refusal: error.message };
   }
+  // The path is another record's photo.
+  if (classify(error)?.kind === "duplicate") {
+    return { error: null, refusal: "A photo is not part of this step" };
+  }
+  return { error, refusal: null };
 }
 
 /**

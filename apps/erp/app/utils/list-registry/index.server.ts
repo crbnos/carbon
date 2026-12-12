@@ -382,7 +382,7 @@ type ListService<TRow, TArgs> =
     }
   | {
       read: (
-        db: DatabaseClient,
+        client: DatabaseClient,
         companyId: string,
         args: TArgs
       ) => PromiseLike<Result<CountedRows<TRow>, DatabaseError>>;

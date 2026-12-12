@@ -25,7 +25,7 @@ describe("moveScheduleJob", () => {
       testContext({ actor: employee(held) }),
       { id: "j1", locationId: "loc1", columnId, priority: -2 }
     );
-    expect(result.error?.category).toBe(category);
+    expect(result).toBeRefused({ category: category });
   });
 });
 

@@ -31,7 +31,9 @@ const risk = {
 } as const;
 
 describe("a quality operation", () => {
-  it.each<[string, () => Promise<{ error: { category: string } | null }>]>([
+  it.each<
+    [string, () => Promise<{ isOk(): boolean; error?: { category: string } }>]
+  >([
     [
       "closing an issue by its status: closing posts its dispositions",
       () => setIssueStatus(ctx(), { id: "nc-1", status: "Closed" as never })

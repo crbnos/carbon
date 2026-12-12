@@ -239,10 +239,7 @@ test("a method takes another's lines in place of its own, without those of quant
     ...ALL_PARTS
   });
 
-  expect(result).toEqual({
-    data: { targetId, notice: undefined },
-    error: null
-  });
+  expect(result).toBeOk({ targetId, notice: undefined });
   expect(await method(company, targetId)).toEqual({
     materials: [{ itemId: company.partId, quantity: 2, usedAt: "Press" }],
     operations: [pressOperation(methods)]
@@ -264,7 +261,7 @@ test("an item's active method is copied onto another item's", async ({
     ...ALL_PARTS
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await method(company, methods.targetId)).toEqual({
     materials: [{ itemId: company.partId, quantity: 2, usedAt: "Press" }],
     operations: [pressOperation(methods)]
@@ -292,7 +289,7 @@ test.for([
       [part]: false
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await method(company, targetId)).operations).toEqual([
       { ...pressOperation(methods), ...without }
     ]);
@@ -312,7 +309,7 @@ test("the bill of materials alone leaves the operations, and none of them uses t
     billOfProcess: false
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await method(company, targetId)).toEqual({
     materials: [{ itemId: company.partId, quantity: 2, usedAt: null }],
     operations: targetMethod(company).operations
@@ -333,7 +330,7 @@ test("the bill of process alone leaves the lines, used by none of the new operat
     billOfMaterial: false
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await method(company, targetId)).toEqual({
     materials: [{ itemId: company.serviceId, quantity: 9, usedAt: null }],
     operations: [pressOperation(methods)]
@@ -372,7 +369,7 @@ test("a released revision keeps its method while release control is enforced", a
       targetId,
       ...ALL_PARTS
     });
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
   }
 
   expect(await method(company, methods.targetId)).toEqual(
@@ -394,7 +391,7 @@ test("a released revision takes the method with a warning while release control 
     ...ALL_PARTS
   });
 
-  expect(result.data).toEqual({ targetId, notice: expect.any(String) });
+  expect(result.unwrap()).toEqual({ targetId, notice: expect.any(String) });
   expect((await method(company, targetId)).operations).toEqual([
     pressOperation(methods)
   ]);
@@ -433,7 +430,7 @@ test("a draft keeps its method once its change notice is being implemented, what
     ...ALL_PARTS
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await method(company, targetId)).toEqual(targetMethod(company));
 });
 
@@ -452,7 +449,7 @@ test("a method is not copied from another company", async ({
   });
 
   // The source is not among this company's make methods.
-  expect(result.error).toMatchObject({
+  expect(result).toBeRefused({
     message: "Failed to copy method",
     reason: { values: { text: "Failed to get make methods" } }
   });

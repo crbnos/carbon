@@ -49,7 +49,7 @@ describe("writing a method operation's work instruction as text", () => {
       { id, text: `Mount four @[${wheel}] wheels.` }
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await instructionOf(company, id)).toEqual({
       type: "doc",
       content: [
@@ -87,8 +87,10 @@ describe("writing a method operation's work instruction as text", () => {
       { id, text: `Fit @[${foreign}] to @[${wheel}].` }
     );
 
-    expect(result.error?.category).toBe("validation");
-    expect(result.error?.message).toBe(`No part has the number ${foreign}.`);
+    expect(result).toBeRefused({ category: "validation" });
+    expect(result).toBeRefused({
+      message: `No part has the number ${foreign}.`
+    });
     expect(await instructionOf(company, id)).toEqual(before);
   });
 });

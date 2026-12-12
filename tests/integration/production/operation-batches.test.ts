@@ -110,9 +110,9 @@ test("a batch is created from operations of one batchable process, and takes mor
     locationId: company.locationId,
     jobOperationIds: [first, second]
   });
-  expect(created.error).toBeNull();
-  const batchId = created.data?.batchId;
-  expect(created.data?.readableId).toMatch(/^BAT-/);
+  expect(created).toBeOk();
+  const batchId = created.unwrap().batchId;
+  expect(created.unwrap().readableId).toMatch(/^BAT-/);
   const batch = await db
     .selectFrom("jobOperationBatch")
     .select("status")
@@ -125,7 +125,7 @@ test("a batch is created from operations of one batchable process, and takes mor
     type: "add",
     jobOperationIds: [third]
   });
-  expect(added).toEqual({ data: { batchId }, error: null });
+  expect(added).toBeOk({ batchId });
   expect(await batchOf(company, [first, second, third])).toEqual({
     [first]: batchId,
     [second]: batchId,
@@ -150,8 +150,10 @@ test("a batch refuses an operation it cannot run, and changes nothing", async ({
     locationId: company.locationId,
     jobOperationIds: [first, second]
   });
-  expect(refused.error?.category).toBe("rule");
-  expect(refused.error?.message).toMatch(/not batchable/);
+  expect(refused).toBeRefused({ category: "rule" });
+  expect(refused).toBeRefused({
+    message: expect.stringMatching(/not batchable/)
+  });
   expect(await batchOf(company, [first, second])).toEqual({
     [first]: null,
     [second]: null
@@ -174,14 +176,14 @@ test("a batch refuses an operation it cannot run, and changes nothing", async ({
     locationId: company.locationId,
     jobOperationIds: [first, second]
   });
-  const batchId = created.data?.batchId;
+  const batchId = created.unwrap().batchId;
   const add = await updateBatch(ctx, {
     batchId: batchId!,
     type: "add",
     jobOperationIds: [third]
   });
-  expect(add.error?.category).toBe("rule");
-  expect(add.error?.message).toContain(third);
+  expect(add).toBeRefused({ category: "rule" });
+  expect(add).toBeRefused({ message: expect.stringContaining(third) });
   expect((await batchOf(company, [third]))[third]).toBeNull();
 });
 
@@ -262,7 +264,7 @@ test("an operation taken out of a batch leaves the others in it, and the last on
     type: "remove",
     jobOperationIds: [first]
   });
-  expect(removed.error).toBeNull();
+  expect(removed).toBeOk();
   expect(await readBatch(company, batchId)).toEqual({
     status: "Planned",
     workCenterId: null,
@@ -274,7 +276,7 @@ test("an operation taken out of a batch leaves the others in it, and the last on
     type: "remove",
     jobOperationIds: [second]
   });
-  expect(last.error).toBeNull();
+  expect(last).toBeOk();
   expect(await readBatch(company, batchId)).toBeNull();
   expect(await batchOf(company, [first, second])).toEqual({
     [first]: null,
@@ -295,7 +297,7 @@ test("a batch's work center is its operations', and clearing it clears theirs", 
     type: "update",
     workCenterId
   });
-  expect(assigned.error).toBeNull();
+  expect(assigned).toBeOk();
   expect(await readBatch(company, batchId)).toEqual({
     status: "Planned",
     workCenterId,
@@ -303,7 +305,7 @@ test("a batch's work center is its operations', and clearing it clears theirs", 
   });
 
   const cleared = await updateBatch(ctx, { batchId, type: "update" });
-  expect(cleared.error).toBeNull();
+  expect(cleared).toBeOk();
   expect(await readBatch(company, batchId)).toEqual({
     status: "Planned",
     workCenterId: null,
@@ -319,11 +321,11 @@ test("a released batch goes back to Planned, and a Planned one has nothing to go
   const { batchId } = await batchOfOperations(company, [first], "Active");
 
   const unreleased = await unreleaseBatch(as.system(), { batchId });
-  expect(unreleased).toEqual({ data: { batchId }, error: null });
+  expect(unreleased).toBeOk({ batchId });
   expect((await readBatch(company, batchId))?.status).toBe("Planned");
 
   const again = await unreleaseBatch(as.system(), { batchId });
-  expect(again.error?.category).toBe("rule");
+  expect(again).toBeRefused({ category: "rule" });
   expect((await readBatch(company, batchId))?.status).toBe("Planned");
 });
 
@@ -349,7 +351,7 @@ test.for(["add", "remove", "update", "dissolve", "unrelease"] as const)(
             workCenterId
           });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await readBatch(company, batchId)).toEqual({
       status: "Active",
       workCenterId: null,
@@ -371,9 +373,10 @@ test("dissolving several batches names the one that has started, and skips the o
   });
   const done = await batchOfOperations(company, [third], "Completed");
 
-  const { data } = await dissolveBatches(as.system(), {
+  const settled = await dissolveBatches(as.system(), {
     batchIds: [planned.batchId, started.batchId, done.batchId]
   });
+  const data = settled.unwrap();
 
   expect(data).toEqual({
     dissolved: 1,
@@ -397,7 +400,7 @@ test("a completed batch is not dissolved", async ({ company }) => {
     type: "dissolve"
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await readBatch(company, batchId)).toEqual({
     status: "Completed",
     workCenterId: null,
@@ -416,13 +419,13 @@ test("an operation already in a batch joins no other", async ({ company }) => {
     type: "add",
     jobOperationIds: [first]
   });
-  expect(added.error?.category).toBe("rule");
+  expect(added).toBeRefused({ category: "rule" });
 
   const created = await createBatch(ctx, {
     locationId: company.locationId,
     jobOperationIds: [first]
   });
-  expect(created.error?.category).toBe("rule");
+  expect(created).toBeRefused({ category: "rule" });
   expect(await batchOf(company, [first, second])).toEqual({
     [first]: one.batchId,
     [second]: other.batchId
@@ -460,7 +463,7 @@ test("another company's batch is not taken off the floor", async ({
 
   const result = await unreleaseBatch(as.system(), { batchId });
 
-  expect(result.error).toMatchObject({
+  expect(result).toBeRefused({
     category: "rule",
     message: "Batch not found"
   });

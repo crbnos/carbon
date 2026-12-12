@@ -5,6 +5,11 @@
 import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import { postMaintenanceEventInput } from "@carbon/api/postings";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal
+} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
@@ -2929,7 +2934,8 @@ export async function saveEmployeeAbility(
     lastTrainingDate,
     expiresAt
   });
-  if (upsert.error) return ctx.error("internal", failure, upsert.error);
+  if (upsert.error)
+    return new InternalFailure({ message: failure, cause: upsert.error });
 
   await notifyScheduleInputsChanged(
     ctx.company.id,
@@ -2959,11 +2965,15 @@ export async function editableDispatch(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (dispatch.error) {
-    return ctx.error("internal", "Failed to load the dispatch", dispatch.error);
+    return new InternalFailure({
+      message: "Failed to load the dispatch",
+      cause: dispatch.error
+    });
   }
-  if (!dispatch.data) return ctx.error("notFound", "Dispatch not found");
+  if (!dispatch.data)
+    return new NotFoundRefusal({ message: "Dispatch not found" });
   if (isMaintenanceDispatchLocked(dispatch.data.status)) {
-    return ctx.error("rule", DISPATCH_LOCKED);
+    return new RuleRefusal({ message: DISPATCH_LOCKED });
   }
   return dispatch.data;
 }
@@ -3445,7 +3455,7 @@ export async function refuseForeignTimecard(
       timecard.employeeId
     ))
   ) {
-    return ctx.error("rule", "Choose an employee of this company");
+    return new RuleRefusal({ message: "Choose an employee of this company" });
   }
   return refuseUnlessOwned(ctx, "workCenter", { id: timecard.workCenterId });
 }

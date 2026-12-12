@@ -228,7 +228,7 @@ test("a Draft whose schedule changed is refused until it is recalculated", async
   await f.setOctober(70);
 
   const stale = await postRevenueRecognitionRun(f.ctx, { runId: id });
-  expect(stale.error).toMatchObject({ category: "conflict" });
+  expect(stale).toBeRefused({ category: "conflict" });
   expect(await f.books()).toEqual({});
 
   expect(
@@ -254,10 +254,10 @@ test("a run posts once, and only a posted run is reversed", async ({
   );
 
   const draft = await reverseRevenueRecognitionRun(f.ctx, { runId: id });
-  expect(draft.error).toMatchObject({ category: "rule" });
+  expect(draft).toBeRefused({ category: "rule" });
 
   unwrap(await postRevenueRecognitionRun(f.ctx, { runId: id }));
   const again = await postRevenueRecognitionRun(f.ctx, { runId: id });
-  expect(again.error).toMatchObject({ category: "conflict" });
+  expect(again).toBeRefused({ category: "conflict" });
   expect(await f.books()).toEqual(POSTED);
 });

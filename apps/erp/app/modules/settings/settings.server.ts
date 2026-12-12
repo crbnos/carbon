@@ -2,7 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  UnavailableRefusal,
+  ValidationRefusal,
+  type ServiceError
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { logOwnershipTransfer } from "@carbon/auth/auth-events.server";
@@ -10,6 +23,7 @@ import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -237,11 +251,10 @@ export const updateAccountingSettings = defineServiceFn({
         .update({ ...accounts, updatedBy: ctx.auditUserId })
         .eq("companyId", ctx.company.id);
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the deferred tax accounts",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update the deferred tax accounts",
+          cause: error
+        });
       }
     }
     return input;
@@ -371,7 +384,9 @@ export const updateInvoicingSettings = defineServiceFn({
       settings.invoiceAutomation === "Post and Send via Stripe" &&
       !(await getStripeConnectAccountId(ctx.asSystem.supabase, ctx.company.id))
     ) {
-      return ctx.error("rule", "Connect Stripe in Integrations first");
+      return new RuleRefusal({
+        message: "Connect Stripe in Integrations first"
+      });
     }
 
     const saved = await service.saveCompanySettings(
@@ -391,11 +406,10 @@ export const updateInvoicingSettings = defineServiceFn({
           updatedBy: ctx.auditUserId
         });
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the accounts receivable billing address",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update the accounts receivable billing address",
+          cause: error
+        });
       }
     }
     return input;
@@ -517,14 +531,13 @@ export const updateProductionSettings = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the staffing requirement",
-          current.error
-        );
+        return new InternalFailure({
+          message: "Failed to update the staffing requirement",
+          cause: current.error
+        });
       }
       if (current.data === null) {
-        return ctx.error("notFound", "Location not found");
+        return new NotFoundRefusal({ message: "Location not found" });
       }
       if (current.data.requiresStaffing !== requiresStaffing) {
         const { error } = await requireAffected(
@@ -536,11 +549,10 @@ export const updateProductionSettings = defineServiceFn({
             .select("id")
         );
         if (error) {
-          return ctx.error(
-            "internal",
-            "Failed to update the staffing requirement",
-            error
-          );
+          return new InternalFailure({
+            message: "Failed to update the staffing requirement",
+            cause: error
+          });
         }
         // The scheduler places work only where an operator is manned while
         // this is on, so the location's plan changes either way.
@@ -619,11 +631,10 @@ export const updatePurchasingSettings = defineServiceFn({
         })
         .eq("id", ctx.company.id);
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the accounts payable billing address",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update the accounts payable billing address",
+          cause: error
+        });
       }
     }
     return input;
@@ -672,10 +683,9 @@ export const updateQualitySettings = defineServiceFn({
       // The write below runs as the system, so it checks what the location's
       // row-level security (locations edit) would have.
       if (!ctx.can({ "resources.locations": "Edit" })) {
-        return ctx.error(
-          "forbidden",
-          "You do not have permission to change this location"
-        );
+        return new ForbiddenRefusal({
+          message: "You do not have permission to change this location"
+        });
       }
       const ids = [
         location.inspectionStorageUnitId,
@@ -688,20 +698,21 @@ export const updateQualitySettings = defineServiceFn({
           .eq("companyId", ctx.company.id)
           .in("id", ids);
         if (units.error) {
-          return ctx.error(
-            "internal",
-            "Failed to read storage units",
-            units.error
-          );
+          return new InternalFailure({
+            message: "Failed to read storage units",
+            cause: units.error
+          });
         }
         const unitById = new Map(units.data.map((unit) => [unit.id, unit]));
         if (
           ids.some((id) => unitById.get(id)?.locationId !== location.locationId)
         ) {
-          return ctx.error("rule", "Choose a storage unit at this location.");
+          return new RuleRefusal({
+            message: "Choose a storage unit at this location."
+          });
         }
         if (ids.some((id) => unitById.get(id)?.active !== true)) {
-          return ctx.error("rule", "Choose an active storage unit.");
+          return new RuleRefusal({ message: "Choose an active storage unit." });
         }
       }
     }
@@ -715,12 +726,12 @@ export const updateQualitySettings = defineServiceFn({
           rejectedStorageUnitId: location.rejectedStorageUnitId,
           userId: ctx.auditUserId
         });
-        if (!row) return tx.error("notFound", "Location not found");
+        if (!row) return new NotFoundRefusal({ message: "Location not found" });
         if (row === "sameUnit") {
-          return tx.error(
-            "rule",
-            "Use different storage units for inspection and rejected stock."
-          );
+          return new RuleRefusal({
+            message:
+              "Use different storage units for inspection and rejected stock."
+          });
         }
       }
       const written = await service.saveCompanySettingsIn(
@@ -729,11 +740,13 @@ export const updateQualitySettings = defineServiceFn({
         settings
       );
       if (!written) {
-        return tx.error("internal", "Failed to update quality settings");
+        return new InternalFailure({
+          message: "Failed to update quality settings"
+        });
       }
       return input;
     });
-    if (saved.error) return saved.error;
+    if (saved.isErr()) return saved.error;
     return input;
   }
 });
@@ -773,11 +786,10 @@ export const updateResourcesSettings = defineServiceFn({
           .select("id")
       );
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update suggestion notifications",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update suggestion notifications",
+          cause: error
+        });
       }
     }
 
@@ -887,7 +899,7 @@ export const updatePeopleSettings = defineServiceFn({
         pinUserId: service.consolePinUserId(ctx.actor)
       }
     );
-    const notSet = await grantWriteRefusal(ctx, update.error);
+    const notSet = await grantWriteRefusal(update.error);
     if (notSet) return notSet;
     return { ...input, pin: update.pin, pinError: update.pinError };
   }
@@ -1064,27 +1076,28 @@ export const updateSecuritySettings = defineServiceFn({
       .eq("id", ctx.company.id)
       .single();
 
-    let update: Awaited<ReturnType<typeof updateRequireMfaSetting>>;
-    try {
+    const updated = await Result.tryPromise({
       // Settings → Company owns companySettings; this page's permission is the gate.
-      update = await updateRequireMfaSetting(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        requireMfa
-      );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
-      return ctx.error(
-        "entitlement",
-        "Upgrade to Business to require two-factor authentication"
-      );
+      try: () =>
+        updateRequireMfaSetting(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          requireMfa
+        ),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
+      if (!(updated.error instanceof EntitlementError)) throw updated.error;
+      return new EntitlementRefusal({
+        message: "Upgrade to Business to require two-factor authentication"
+      });
     }
+    const update = updated.value;
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update two-factor requirement",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update two-factor requirement",
+        cause: update.error
+      });
     }
 
     if (
@@ -1204,7 +1217,9 @@ export const updatePlanningSettings = defineServiceFn({
           employeeId
         ))
       ) {
-        return ctx.error("rule", "Choose an employee of this company");
+        return new RuleRefusal({
+          message: "Choose an employee of this company"
+        });
       }
     }
 
@@ -1233,12 +1248,14 @@ export const updatePlanningSettings = defineServiceFn({
             fields
           ))
         ) {
-          return tx.error("internal", "Failed to update planning settings");
+          return new InternalFailure({
+            message: "Failed to update planning settings"
+          });
         }
         return changed;
       });
-      if (saved.error) return saved.error;
-      weekStartChanged = saved.data;
+      if (saved.isErr()) return saved.error;
+      weekStartChanged = saved.value;
     } else {
       const saved = await service.saveCompanySettings(
         ctx,
@@ -1248,7 +1265,7 @@ export const updatePlanningSettings = defineServiceFn({
       if (saved) return saved;
     }
 
-    const saveOwners = async (): Promise<CarbonError | null> => {
+    const saveOwners = async (): Promise<ServiceError | null> => {
       if (location) {
         // Resources → Locations owns the row: the planning owner is written as
         // the system, for this company's location only.
@@ -1262,15 +1279,14 @@ export const updatePlanningSettings = defineServiceFn({
           }
         );
         if (result.error) {
-          return ctx.error(
-            "internal",
-            "Failed to update location ownership",
-            result.error
-          );
+          return new InternalFailure({
+            message: "Failed to update location ownership",
+            cause: result.error
+          });
         }
         // No row back: the location is not this company's.
         if ((result.data?.length ?? 0) === 0) {
-          return ctx.error("notFound", "Location not found");
+          return new NotFoundRefusal({ message: "Location not found" });
         }
       }
 
@@ -1286,11 +1302,10 @@ export const updatePlanningSettings = defineServiceFn({
           }
         );
         if (result.error) {
-          return ctx.error(
-            "internal",
-            "Failed to update item group ownership",
-            result.error
-          );
+          return new InternalFailure({
+            message: "Failed to update item group ownership",
+            cause: result.error
+          });
         }
       }
       return null;
@@ -1352,7 +1367,10 @@ export const getBaseCurrencyChange = defineServiceFn({
         .eq("companyGroupId", ctx.company.groupId)
         .maybeSingle();
       if (inGroup.error || !inGroup.data) {
-        return ctx.error("notFound", "Company not found", inGroup.error);
+        return new NotFoundRefusal({
+          message: "Company not found",
+          cause: inGroup.error
+        });
       }
     }
     return service.getBaseCurrencyChangePreview(ctx.asSystem.pg, id);
@@ -1393,7 +1411,10 @@ export const updateCompanyDetails = defineServiceFn({
     // Without the current base the change could not be told apart from a
     // plain save, which would move the base without moving its records.
     if (existing.error || !existing.data) {
-      return ctx.error("internal", "Failed to update company", existing.error);
+      return new InternalFailure({
+        message: "Failed to update company",
+        cause: existing.error
+      });
     }
 
     const baseCurrencyChanged =
@@ -1406,14 +1427,20 @@ export const updateCompanyDetails = defineServiceFn({
         ctx.company.id
       );
       if (refused) return refused;
-      try {
-        await service.updateCompanyWithBaseCurrencyChange(
-          ctx.asSystem.pg,
-          ctx.company.id,
-          { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
-        );
-      } catch (err) {
-        return ctx.error("internal", "Failed to update company", err);
+      const changed = await Result.tryPromise({
+        try: () =>
+          service.updateCompanyWithBaseCurrencyChange(
+            ctx.asSystem.pg,
+            ctx.company.id,
+            { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
+          ),
+        catch: (error) => error
+      });
+      if (changed.isErr()) {
+        return new InternalFailure({
+          message: "Failed to update company",
+          cause: changed.error
+        });
       }
     } else {
       // The base stays out of a plain save: written back, it would undo a
@@ -1425,7 +1452,10 @@ export const updateCompanyDetails = defineServiceFn({
         { ...details, updatedBy: ctx.auditUserId }
       );
       if (update.error) {
-        return ctx.error("internal", "Failed to update company", update.error);
+        return new InternalFailure({
+          message: "Failed to update company",
+          cause: update.error
+        });
       }
     }
 
@@ -1450,7 +1480,10 @@ export const createCompany = defineServiceFn({
     const client = ctx.asSystem.supabase;
     const inserted = await service.insertCompany(client, company);
     if (inserted.error || !inserted.data?.id) {
-      return ctx.error("internal", "Failed to create company", inserted.error);
+      return new InternalFailure({
+        message: "Failed to create company",
+        cause: inserted.error
+      });
     }
     const companyId = inserted.data.id;
 
@@ -1461,7 +1494,10 @@ export const createCompany = defineServiceFn({
       service.seedCompany
     );
     if (seed.error) {
-      return ctx.error("internal", "Failed to seed company", seed.error);
+      return new InternalFailure({
+        message: "Failed to seed company",
+        cause: seed.error
+      });
     }
 
     const { baseCurrencyCode: _, ...location } = company;
@@ -1505,7 +1541,9 @@ export const createSubsidiary = defineServiceFn({
     // Without a parent, seeding would start a new company group: that is
     // creating a company, not a subsidiary, and has its own permissions.
     if (!parentCompanyId) {
-      return ctx.error("validation", "A subsidiary needs a parent company");
+      return new ValidationRefusal({
+        message: "A subsidiary needs a parent company"
+      });
     }
     const parent = await client
       .from("company")
@@ -1514,12 +1552,18 @@ export const createSubsidiary = defineServiceFn({
       .eq("companyGroupId", ctx.company.groupId)
       .maybeSingle();
     if (parent.error || !parent.data) {
-      return ctx.error("notFound", "Parent company not found", parent.error);
+      return new NotFoundRefusal({
+        message: "Parent company not found",
+        cause: parent.error
+      });
     }
 
     const inserted = await service.insertCompany(client, company);
     if (inserted.error || !inserted.data?.id) {
-      return ctx.error("internal", "Failed to create company", inserted.error);
+      return new InternalFailure({
+        message: "Failed to create company",
+        cause: inserted.error
+      });
     }
     const companyId = inserted.data.id;
 
@@ -1530,7 +1574,10 @@ export const createSubsidiary = defineServiceFn({
       service.seedCompany
     );
     if (seed.error) {
-      return ctx.error("internal", "Failed to seed company", seed.error);
+      return new InternalFailure({
+        message: "Failed to seed company",
+        cause: seed.error
+      });
     }
 
     const { baseCurrencyCode: __, ...location } = company;
@@ -1572,10 +1619,13 @@ export const updateSubsidiaryDetails = defineServiceFn({
       .eq("companyGroupId", ctx.company.groupId)
       .maybeSingle();
     if (current.error || !current.data) {
-      return ctx.error("notFound", "Company not found", current.error);
+      return new NotFoundRefusal({
+        message: "Company not found",
+        cause: current.error
+      });
     }
     if (subsidiary.parentCompanyId === id) {
-      return ctx.error("rule", "A company can't be its own parent");
+      return new RuleRefusal({ message: "A company can't be its own parent" });
     }
     if (subsidiary.parentCompanyId) {
       const parent = await client
@@ -1585,7 +1635,10 @@ export const updateSubsidiaryDetails = defineServiceFn({
         .eq("companyGroupId", ctx.company.groupId)
         .maybeSingle();
       if (parent.error || !parent.data) {
-        return ctx.error("notFound", "Parent company not found", parent.error);
+        return new NotFoundRefusal({
+          message: "Parent company not found",
+          cause: parent.error
+        });
       }
     }
 
@@ -1595,15 +1648,21 @@ export const updateSubsidiaryDetails = defineServiceFn({
     ) {
       const refused = await service.refuseBaseCurrencyChange(ctx, id);
       if (refused) return refused;
-      try {
-        await service.updateCompanyWithBaseCurrencyChange(
-          ctx.asSystem.pg,
-          id,
-          { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
-          Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
-        );
-      } catch (error) {
-        return ctx.error("internal", "Failed to update subsidiary", error);
+      const changed = await Result.tryPromise({
+        try: () =>
+          service.updateCompanyWithBaseCurrencyChange(
+            ctx.asSystem.pg,
+            id,
+            { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
+            Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
+          ),
+        catch: (error) => error
+      });
+      if (changed.isErr()) {
+        return new InternalFailure({
+          message: "Failed to update subsidiary",
+          cause: changed.error
+        });
       }
     } else {
       // As in `updateCompanyDetails`, the base stays out of a plain save.
@@ -1617,11 +1676,10 @@ export const updateSubsidiaryDetails = defineServiceFn({
         { ...details, updatedBy: ctx.auditUserId }
       );
       if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update subsidiary",
-          result.error
-        );
+        return new InternalFailure({
+          message: "Failed to update subsidiary",
+          cause: result.error
+        });
       }
     }
     await invalidateCompanyTimeZone(id);
@@ -1658,11 +1716,10 @@ export const savePrinterRoute = defineServiceFn({
       locationId: route.locationId || null
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save printer route",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to save printer route",
+        cause: result.error
+      });
     }
 
     // The route row is saved even if the key below fails, so drop the cache now.
@@ -1694,11 +1751,10 @@ export const savePrinterRoute = defineServiceFn({
             });
           }
         }
-        return ctx.error(
-          "internal",
-          "Failed to save the printer API key",
-          saved.error
-        );
+        return new InternalFailure({
+          message: "Failed to save the printer API key",
+          cause: saved.error
+        });
       }
     }
 
@@ -1724,7 +1780,8 @@ export const testPrinterRoute = defineServiceFn({
       .eq("id", routeId)
       .eq("companyId", ctx.company.id)
       .single();
-    if (!route) return ctx.error("notFound", "Printer route not found");
+    if (!route)
+      return new NotFoundRefusal({ message: "Printer route not found" });
 
     const timeZone = await getCompanyTimeZone(
       ctx.asCaller.supabase,
@@ -1740,10 +1797,10 @@ export const testPrinterRoute = defineServiceFn({
       })
     );
     if (!testLabel) {
-      return ctx.error(
-        "rule",
-        "Test print is only supported for ZPL label printers with a media size configured."
-      );
+      return new RuleRefusal({
+        message:
+          "Test print is only supported for ZPL label printers with a media size configured."
+      });
     }
 
     const headers: Record<string, string> = {
@@ -1756,34 +1813,35 @@ export const testPrinterRoute = defineServiceFn({
         routeId
       );
       if (apiKey.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the printer API key",
-          apiKey.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the printer API key",
+          cause: apiKey.error
+        });
       }
       if (apiKey.data) headers["X-API-Key"] = apiKey.data;
     }
 
-    try {
-      const response = await fetch(route.printerUrl, {
-        method: "POST",
-        headers,
-        body: testLabel,
-        signal: AbortSignal.timeout(10_000)
+    const printed = await Result.tryPromise({
+      try: () =>
+        fetch(route.printerUrl, {
+          method: "POST",
+          headers,
+          body: testLabel,
+          signal: AbortSignal.timeout(10_000)
+        }),
+      catch: (error) => error
+    });
+    if (printed.isErr()) {
+      return new UnavailableRefusal({
+        message: `Print failed: ${printed.error instanceof Error ? printed.error.message : "Unknown error"}`,
+        cause: printed.error
       });
-      if (!response.ok) {
-        return ctx.error(
-          "unavailable",
-          `Print failed (${response.status} ${response.statusText})`
-        );
-      }
-    } catch (err) {
-      return ctx.error(
-        "unavailable",
-        `Print failed: ${err instanceof Error ? err.message : "Unknown error"}`,
-        err
-      );
+    }
+    const response = printed.value;
+    if (!response.ok) {
+      return new UnavailableRefusal({
+        message: `Print failed (${response.status} ${response.statusText})`
+      });
     }
     return { routeId };
   }
@@ -1809,17 +1867,15 @@ export const saveLabelTemplate = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (classify(result.error)?.kind === "duplicate") {
-      return ctx.error(
-        "conflict",
-        "A template for this label type and media size already exists"
-      );
+      return new ConflictRefusal({
+        message: "A template for this label type and media size already exists"
+      });
     }
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save label template",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to save label template",
+        cause: result.error
+      });
     }
     return { created: !id };
   }
@@ -1838,11 +1894,10 @@ export const removeLabelTemplate = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete label template",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete label template",
+        cause: result.error
+      });
     }
     return { deleted: true };
   }
@@ -1866,11 +1921,10 @@ export const removePrinterRoute = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const result = await deletePrinterRoute(client, id, ctx.company.id);
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete printer route",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete printer route",
+        cause: result.error
+      });
     }
 
     // The key of a deleted route can no longer be read; this only tidies it.
@@ -1986,11 +2040,10 @@ export const assignPrinter = defineServiceFn({
       updated
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the printer assignment",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to update the printer assignment",
+        cause: result.error
+      });
     }
     await invalidatePrinterCache(ctx.company.id);
     return { locationId: assignment.locationId };
@@ -2024,14 +2077,15 @@ export const reprintPrintJob = defineServiceFn({
       originalMeta.error ||
       !originalMeta.data
     ) {
-      return ctx.error(
-        "notFound",
-        "Failed to load print job",
-        original.error ?? originalMeta.error
-      );
+      return new NotFoundRefusal({
+        message: "Failed to load print job",
+        cause: original.error ?? originalMeta.error
+      });
     }
     if (!original.data.content || !original.data.contentType) {
-      return ctx.error("rule", "Cannot reprint a job that is still generating");
+      return new RuleRefusal({
+        message: "Cannot reprint a job that is still generating"
+      });
     }
 
     // The job keeps only its finished content, not what it was drawn from, so
@@ -2055,10 +2109,9 @@ export const reprintPrintJob = defineServiceFn({
         target?.dpi
       )
     ) {
-      return ctx.error(
-        "rule",
-        `This label was printed for a ${original.data.dpi} dpi printer. Print it again from the record to send it to a ${target?.dpi} dpi printer.`
-      );
+      return new RuleRefusal({
+        message: `This label was printed for a ${original.data.dpi} dpi printer. Print it again from the record to send it to a ${target?.dpi} dpi printer.`
+      });
     }
 
     const job = await createPrintJob(client, {
@@ -2077,18 +2130,24 @@ export const reprintPrintJob = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (job.error || !job.data) {
-      return ctx.error("internal", "Failed to create reprint", job.error);
+      return new InternalFailure({
+        message: "Failed to create reprint",
+        cause: job.error
+      });
     }
 
-    try {
-      await trigger("print-job-deliver", {
-        printJobId: job.data.id,
-        companyId: ctx.company.id
-      });
-    } catch (err) {
+    const delivering = await Result.tryPromise({
+      try: () =>
+        trigger("print-job-deliver", {
+          printJobId: job.data.id,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (delivering.isErr()) {
       logger.error("Failed to trigger delivery", {
         companyId: ctx.company.id,
-        error: err
+        error: delivering.error
       });
     }
     return { printJobId: job.data.id };
@@ -2115,7 +2174,11 @@ export const deletePrintJob = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .select("id")
     );
-    if (error) return ctx.error("internal", "Failed to delete job", error);
+    if (error)
+      return new InternalFailure({
+        message: "Failed to delete job",
+        cause: error
+      });
     return { id: printJobId };
   }
 });
@@ -2131,7 +2194,10 @@ export const viewPrintJobContent = defineServiceFn({
       ctx.company.id
     );
     if (content.error || !content.data) {
-      return ctx.error("notFound", "Failed to load content", content.error);
+      return new NotFoundRefusal({
+        message: "Failed to load content",
+        cause: content.error
+      });
     }
     return {
       printJobId: content.data.id,
@@ -2162,10 +2228,15 @@ export const getDocumentEditor = defineServiceFn({
       documentId
     );
     if (record.error) {
-      return ctx.error("internal", "Failed to load the document", record.error);
+      return new InternalFailure({
+        message: "Failed to load the document",
+        cause: record.error
+      });
     }
     if (!record.data) {
-      return ctx.error("notFound", "The document could not be found");
+      return new NotFoundRefusal({
+        message: "The document could not be found"
+      });
     }
     const termsField = DOCUMENT_TERMS_FIELD[documentType];
     const [template, edit, terms, partNumberLines, customFieldSchemas] =
@@ -2190,18 +2261,16 @@ export const getDocumentEditor = defineServiceFn({
         })
       ]);
     if (customFieldSchemas.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the custom fields",
-        customFieldSchemas.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the custom fields",
+        cause: customFieldSchemas.error
+      });
     }
     if (partNumberLines.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the document's lines",
-        partNumberLines.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the document's lines",
+        cause: partNumberLines.error
+      });
     }
     const termsSeed = termsField
       ? ((terms?.data?.[termsField] as JSONContent | null) ?? null)
@@ -2251,7 +2320,9 @@ export const saveDocumentEdit = defineServiceFn({
       input.partNumberDisplay !== undefined &&
       !DOCUMENT_EDIT_RECORDS[documentType].partNumberLines
     ) {
-      return ctx.error("validation", "This document has no part number choice");
+      return new ValidationRefusal({
+        message: "This document has no part number choice"
+      });
     }
     const client = ctx.asCaller.supabase;
     const record = await service.getDocumentEditRecord(
@@ -2261,16 +2332,23 @@ export const saveDocumentEdit = defineServiceFn({
       documentId
     );
     if (record.error) {
-      return ctx.error("internal", "Failed to load the document", record.error);
+      return new InternalFailure({
+        message: "Failed to load the document",
+        cause: record.error
+      });
     }
     if (!record.data) {
-      return ctx.error("notFound", "The document could not be found");
+      return new NotFoundRefusal({
+        message: "The document could not be found"
+      });
     }
     if (
       input.partNumberDisplay !== undefined &&
       !record.data.partNumbersShown
     ) {
-      return ctx.error("validation", "This document has no part number choice");
+      return new ValidationRefusal({
+        message: "This document has no part number choice"
+      });
     }
 
     const template = await getCompanyTemplate(client, {
@@ -2283,10 +2361,9 @@ export const saveDocumentEdit = defineServiceFn({
     });
     const problems = validateDocumentEdit(documentType, template, edit);
     if (problems.length > 0) {
-      return ctx.error(
-        "validation",
-        problems.map((problem) => problem.message).join("\n")
-      );
+      return new ValidationRefusal({
+        message: problems.map((problem) => problem.message).join("\n")
+      });
     }
 
     const saved = await service.saveDocumentEditRow(ctx.asSystem.pg, {
@@ -2299,11 +2376,14 @@ export const saveDocumentEdit = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (saved === "locked") {
-      return ctx.error("rule", "This document is locked.");
+      return new RuleRefusal({ message: "This document is locked." });
     }
-    if (typeof saved === "object") return ctx.error("rule", saved.refusal);
+    if (typeof saved === "object")
+      return new RuleRefusal({ message: saved.refusal });
     if (saved === "notFound") {
-      return ctx.error("notFound", "The document could not be found");
+      return new NotFoundRefusal({
+        message: "The document could not be found"
+      });
     }
     return { documentId };
   }
@@ -2347,10 +2427,9 @@ export const saveDocumentTemplate = defineServiceFn({
       settings: template.settings as DocumentSettings
     });
     if (problems.length > 0) {
-      return ctx.error(
-        "validation",
-        problems.map((problem) => problem.message).join("\n")
-      );
+      return new ValidationRefusal({
+        message: problems.map((problem) => problem.message).join("\n")
+      });
     }
 
     let header: Parameters<typeof service.upsertDocumentTemplate>[2];
@@ -2373,23 +2452,29 @@ export const saveDocumentTemplate = defineServiceFn({
     }
 
     // The header layout and the template land together or not at all.
-    try {
-      await service.upsertDocumentTemplate(
-        ctx.asSystem.pg,
-        {
-          companyId: ctx.company.id,
-          documentType: template.documentType,
-          blocks: template.blocks as DocumentBlock[],
-          theme: template.theme as DocumentTheme,
-          settings: template.settings as DocumentSettings,
-          headerSectionId: headerSectionId || null,
-          footerSectionId: template.footerSectionId || null,
-          userId: ctx.auditUserId
-        },
-        header
-      );
-    } catch (err) {
-      return ctx.error("internal", "Failed to save document layout", err);
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.upsertDocumentTemplate(
+          ctx.asSystem.pg,
+          {
+            companyId: ctx.company.id,
+            documentType: template.documentType,
+            blocks: template.blocks as DocumentBlock[],
+            theme: template.theme as DocumentTheme,
+            settings: template.settings as DocumentSettings,
+            headerSectionId: headerSectionId || null,
+            footerSectionId: template.footerSectionId || null,
+            userId: ctx.auditUserId
+          },
+          header
+        ),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      return new InternalFailure({
+        message: "Failed to save document layout",
+        cause: saved.error
+      });
     }
     return { documentType: template.documentType };
   }
@@ -2424,10 +2509,9 @@ export const saveDocumentSection = defineServiceFn({
       COMPANY_MERGE_FIELDS.map((field) => field.token)
     );
     if (unknown.length > 0) {
-      return ctx.error(
-        "validation",
-        `Registration number: unknown variable ${unknown.map((token) => `{${token}}`).join(", ")}`
-      );
+      return new ValidationRefusal({
+        message: `Registration number: unknown variable ${unknown.map((token) => `{${token}}`).join(", ")}`
+      });
     }
     const result = await service.upsertDocumentSection(ctx.asCaller.supabase, {
       id,
@@ -2439,7 +2523,10 @@ export const saveDocumentSection = defineServiceFn({
       ...(id ? { updatedBy: ctx.auditUserId } : { createdBy: ctx.auditUserId })
     });
     if (result.error) {
-      return ctx.error("internal", "Failed to save section", result.error);
+      return new InternalFailure({
+        message: "Failed to save section",
+        cause: result.error
+      });
     }
     return { saved: true };
   }
@@ -2464,7 +2551,10 @@ export const removeDocumentSection = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return ctx.error("internal", "Failed to delete section", result.error);
+      return new InternalFailure({
+        message: "Failed to delete section",
+        cause: result.error
+      });
     }
     return { id };
   }
@@ -2493,7 +2583,6 @@ export const createApiKey = defineServiceFn({
   async run(ctx, { name, grants, expiresAt, rateLimit }) {
     const rawKey = `crbn_${nanoid()}`;
     const refused = await grantWriteRefusal(
-      ctx,
       saveApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
         companyId: ctx.company.id,
         actor: ctx.actor,
@@ -2525,7 +2614,6 @@ export const updateApiKey = defineServiceFn({
   permission: subjectGates("Edit").key,
   async run(ctx, { id, name, grants, expiresAt, rateLimit }) {
     const refused = await grantWriteRefusal(
-      ctx,
       saveApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
         companyId: ctx.company.id,
         actor: ctx.actor,
@@ -2551,7 +2639,6 @@ export const revokeApiKey = defineServiceFn({
   permission: subjectGates("Edit").key,
   async run(ctx, { id }) {
     const refused = await grantWriteRefusal(
-      ctx,
       deleteApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
         companyId: ctx.company.id,
         id
@@ -2582,11 +2669,14 @@ export const deactivateCompanyIntegration = defineServiceFn({
         feature: "INTEGRATIONS"
       }))
     ) {
-      return ctx.error("entitlement", "Integrations require an upgraded plan");
+      return new EntitlementRefusal({
+        message: "Integrations require an upgraded plan"
+      });
     }
 
     const integration = availableIntegrations.find((i) => i.id === id);
-    if (!integration) return ctx.error("notFound", "Integration not found");
+    if (!integration)
+      return new NotFoundRefusal({ message: "Integration not found" });
 
     const update = await service.deactivateIntegration(ctx.asCaller.supabase, {
       id,
@@ -2594,11 +2684,10 @@ export const deactivateCompanyIntegration = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to disconnect integration",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to disconnect integration",
+        cause: update.error
+      });
     }
 
     const hooks = getIntegrationServerHooks(id);
@@ -2627,7 +2716,7 @@ export const renameIntegrationConnection = defineServiceFn({
       id
     );
     if (connection === null) {
-      return ctx.error("notFound", "Connection not found");
+      return new NotFoundRefusal({ message: "Connection not found" });
     }
 
     const update = await renameConnection(
@@ -2639,13 +2728,15 @@ export const renameIntegrationConnection = defineServiceFn({
     );
     // Names are unique per app: the unique index refuses a taken one.
     if (classify(update.error)?.kind === "duplicate") {
-      return ctx.error(
-        "conflict",
-        "An account is already called that — pick a different name."
-      );
+      return new ConflictRefusal({
+        message: "An account is already called that — pick a different name."
+      });
     }
     if (update.error) {
-      return ctx.error("internal", "Failed to rename connection", update.error);
+      return new InternalFailure({
+        message: "Failed to rename connection",
+        cause: update.error
+      });
     }
     return { id };
   }
@@ -2669,19 +2760,25 @@ export const disconnectIntegrationConnection = defineServiceFn({
       id
     );
     if (connection === null) {
-      return ctx.error("notFound", "Connection not found");
+      return new NotFoundRefusal({ message: "Connection not found" });
     }
 
-    try {
-      await disconnectConnection(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        connection.pieceName,
-        id,
-        ctx.auditUserId
-      );
-    } catch (err) {
-      return ctx.error("internal", "Failed to disconnect", err);
+    const disconnected = await Result.tryPromise({
+      try: () =>
+        disconnectConnection(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          connection.pieceName,
+          id,
+          ctx.auditUserId
+        ),
+      catch: (error) => error
+    });
+    if (disconnected.isErr()) {
+      return new InternalFailure({
+        message: "Failed to disconnect",
+        cause: disconnected.error
+      });
     }
 
     // The card's badge is cached (five minutes while healthy) and its health is
@@ -2708,16 +2805,20 @@ export const enableCompanyAuditLog = defineServiceFn({
   input: z.object({}),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
-    try {
-      await enableAuditLog(ctx.asCaller.supabase, ctx.company.id);
-    } catch (err) {
-      if (err instanceof EntitlementError) {
-        return ctx.error(
-          "entitlement",
-          "Upgrade to Business to enable audit logging"
-        );
+    const enabled = await Result.tryPromise({
+      try: () => enableAuditLog(ctx.asCaller.supabase, ctx.company.id),
+      catch: (error) => error
+    });
+    if (enabled.isErr()) {
+      if (enabled.error instanceof EntitlementError) {
+        return new EntitlementRefusal({
+          message: "Upgrade to Business to enable audit logging"
+        });
       }
-      return ctx.error("internal", "Failed to enable audit logging", err);
+      return new InternalFailure({
+        message: "Failed to enable audit logging",
+        cause: enabled.error
+      });
     }
     return { auditLogEnabled: true };
   }
@@ -2737,15 +2838,19 @@ export const disableCompanyAuditLog = defineServiceFn({
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
     if (CONTROLLED_ENVIRONMENT) {
-      return ctx.error(
-        "rule",
-        "Audit logging cannot be disabled in a controlled environment"
-      );
+      return new RuleRefusal({
+        message: "Audit logging cannot be disabled in a controlled environment"
+      });
     }
-    try {
-      await disableAuditLog(ctx.asCaller.supabase, ctx.company.id);
-    } catch (err) {
-      return ctx.error("internal", "Failed to disable audit logging", err);
+    const disabled = await Result.tryPromise({
+      try: () => disableAuditLog(ctx.asCaller.supabase, ctx.company.id),
+      catch: (error) => error
+    });
+    if (disabled.isErr()) {
+      return new InternalFailure({
+        message: "Failed to disable audit logging",
+        cause: disabled.error
+      });
     }
     return { auditLogEnabled: false };
   }
@@ -2756,16 +2861,18 @@ export const getAuditArchiveDownloadUrl = defineServiceFn({
   input: z.object({ archiveId: z.string().min(1) }),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx, { archiveId }) {
-    try {
-      const url = await getArchiveDownloadUrl(
-        ctx.asSystem.supabase,
-        archiveId,
-        ctx.company.id
-      );
-      return { url };
-    } catch (err) {
-      return ctx.error("internal", "Failed to generate download URL", err);
+    const signed = await Result.tryPromise({
+      try: () =>
+        getArchiveDownloadUrl(ctx.asSystem.supabase, archiveId, ctx.company.id),
+      catch: (error) => error
+    });
+    if (signed.isErr()) {
+      return new InternalFailure({
+        message: "Failed to generate download URL",
+        cause: signed.error
+      });
     }
+    return { url: signed.value };
   }
 });
 
@@ -2777,25 +2884,31 @@ export const getBillingPortalUrl = defineServiceFn({
     // An API key or a job is never the owner.
     const callerId = ctx.actor.type === "user" ? ctx.actor.userId : null;
     if (!(await isCompanyOwner(ctx.company.id, callerId))) {
-      return ctx.error(
-        "forbidden",
-        "Only the company owner can manage the subscription"
-      );
-    }
-    try {
-      const plans = await ctx.asCaller.supabase
-        .from("plan")
-        .select("stripePriceId")
-        .eq("userBasedPricing", true);
-      const priceIds = plans.data?.map((plan) => plan.stripePriceId);
-      const url = await getBillingPortalRedirectUrl({
-        companyId: ctx.company.id,
-        priceIds
+      return new ForbiddenRefusal({
+        message: "Only the company owner can manage the subscription"
       });
-      return { url };
-    } catch (err) {
-      return ctx.error("internal", "Failed to access billing portal", err);
     }
+    const portal = await Result.tryPromise({
+      try: async () => {
+        const plans = await ctx.asCaller.supabase
+          .from("plan")
+          .select("stripePriceId")
+          .eq("userBasedPricing", true);
+        const priceIds = plans.data?.map((plan) => plan.stripePriceId);
+        return getBillingPortalRedirectUrl({
+          companyId: ctx.company.id,
+          priceIds
+        });
+      },
+      catch: (error) => error
+    });
+    if (portal.isErr()) {
+      return new InternalFailure({
+        message: "Failed to access billing portal",
+        cause: portal.error
+      });
+    }
+    return { url: portal.value };
   }
 });
 
@@ -2818,7 +2931,7 @@ export const transferCompanyOwnership = defineServiceFn({
       newOwnerId
     });
     if (!transfer) {
-      return ctx.error("notFound", "The company has no group");
+      return new NotFoundRefusal({ message: "The company has no group" });
     }
     const refusal = ownershipTransferRefusal({
       ownerId: transfer.ownerId,
@@ -2827,19 +2940,19 @@ export const transferCompanyOwnership = defineServiceFn({
       newOwnerIsGroupEmployee: transfer.newOwnerIsGroupEmployee
     });
     if (refusal === "notOwner" || !callerId) {
-      return ctx.error(
-        "forbidden",
-        "Only the company owner can transfer ownership"
-      );
+      return new ForbiddenRefusal({
+        message: "Only the company owner can transfer ownership"
+      });
     }
     if (refusal === "sameOwner") {
-      return ctx.error("validation", "Choose another employee as the owner");
+      return new ValidationRefusal({
+        message: "Choose another employee as the owner"
+      });
     }
     if (refusal === "notEmployee") {
-      return ctx.error(
-        "validation",
-        "The new owner must be an active employee of the company"
-      );
+      return new ValidationRefusal({
+        message: "The new owner must be an active employee of the company"
+      });
     }
 
     const transferred = await service.setCompanyGroupOwner(ctx.asSystem.pg, {
@@ -2849,7 +2962,9 @@ export const transferCompanyOwnership = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (!transferred) {
-      return ctx.error("conflict", "The company's owner changed meanwhile");
+      return new ConflictRefusal({
+        message: "The company's owner changed meanwhile"
+      });
     }
     logOwnershipTransfer({
       actor: callerId,
@@ -2887,7 +3002,11 @@ export const setRecordTags = defineServiceFn({
         })
       )
       .in(unchecked("id"), ids);
-    if (error) return ctx.error("internal", "Failed to update tags", error);
+    if (error)
+      return new InternalFailure({
+        message: "Failed to update tags",
+        cause: error
+      });
     return { ids };
   }
 });
@@ -2934,21 +3053,21 @@ export const setRecordCustomFields = defineServiceFn({
       table
     );
     if (scope.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the custom field table",
-        scope.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the custom field table",
+        cause: scope.error
+      });
     }
     if (!scope.data) {
-      return ctx.error("validation", `${table} has no custom fields`);
+      return new ValidationRefusal({
+        message: `${table} has no custom fields`
+      });
     }
     // Row-level security asks Edit on the page that owns the table.
     if (ctx.actor.type === "apiKey" && scope.data.pages.length === 0) {
-      return ctx.error(
-        "forbidden",
-        `No page owns ${table}: an API key cannot change its records`
-      );
+      return new ForbiddenRefusal({
+        message: `No page owns ${table}: an API key cannot change its records`
+      });
     }
     const keyRefused = refuseKeyWithout(ctx, {
       anyOf: anyOf(scope.data.pages, "Edit")
@@ -2965,11 +3084,10 @@ export const setRecordCustomFields = defineServiceFn({
       ctx.company.id
     );
     if (fields.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the custom fields",
-        fields.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the custom fields",
+        cause: fields.error
+      });
     }
     const stored = await service.getRecordsCustomFields(ctx.asCaller.supabase, {
       table,
@@ -2978,7 +3096,10 @@ export const setRecordCustomFields = defineServiceFn({
       scopeId
     });
     if (stored.error) {
-      return ctx.error("internal", "Failed to read the records", stored.error);
+      return new InternalFailure({
+        message: "Failed to read the records",
+        cause: stored.error
+      });
     }
     const { write, notFields, badValues } = service.classifyCustomFieldKeys(
       customFields,
@@ -2994,7 +3115,7 @@ export const setRecordCustomFields = defineServiceFn({
       refusals.push(`Not a value these fields take: ${badValues.join(", ")}`);
     }
     if (refusals.length > 0) {
-      return ctx.error("validation", refusals.join(". "));
+      return new ValidationRefusal({ message: refusals.join(". ") });
     }
 
     // A value taken only because every record already holds it is left out
@@ -3012,14 +3133,17 @@ export const setRecordCustomFields = defineServiceFn({
       }
     );
     if (error) {
-      return ctx.error("internal", "Failed to update custom fields", error);
+      return new InternalFailure({
+        message: "Failed to update custom fields",
+        cause: error
+      });
     }
     const changed = data ?? [];
     if (changed.length === 0) {
-      return ctx.error(
-        "notFound",
-        "No record was changed: none exists in this company that you can change"
-      );
+      return new NotFoundRefusal({
+        message:
+          "No record was changed: none exists in this company that you can change"
+      });
     }
     return { ids: changed.map((row) => row.id) };
   }
@@ -3050,11 +3174,10 @@ export const transitionSyncOperations = defineServiceFn({
       { ids, companyId: ctx.company.id, to, userId: ctx.auditUserId }
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update sync operations",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to update sync operations",
+        cause: result.error
+      });
     }
     if (result.failures.length > 0) {
       logger.warning("Sync operations were not transitioned", {
@@ -3062,13 +3185,13 @@ export const transitionSyncOperations = defineServiceFn({
         to,
         failures: result.failures
       });
-      return ctx.error(
-        "rule",
-        result.moved > 0
-          ? `Updated ${result.moved} of ${result.moved + result.failures.length} sync operations`
-          : "Failed to update sync operation",
-        result.failures
-      );
+      return new RuleRefusal({
+        message:
+          result.moved > 0
+            ? `Updated ${result.moved} of ${result.moved + result.failures.length} sync operations`
+            : "Failed to update sync operation",
+        cause: result.failures
+      });
     }
     return { count: result.moved, to };
   }
@@ -3099,11 +3222,10 @@ export const suggestAccountMappings = defineServiceFn({
       providerAccounts
     });
     if (result.error || !result.data) {
-      return ctx.error(
-        "internal",
-        "Failed to suggest account mappings",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to suggest account mappings",
+        cause: result.error
+      });
     }
     return { proposals: result.data };
   }
@@ -3126,11 +3248,10 @@ export const saveAccountMappings = defineServiceFn({
       mappings
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save account mappings",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to save account mappings",
+        cause: result.error
+      });
     }
     return { count: mappings.length };
   }
@@ -3160,18 +3281,16 @@ export const updateDimensionSync = defineServiceFn({
       integrationId
     );
     if (!providerTargets.supported) {
-      return ctx.error(
-        "rule",
-        "This integration does not support dimension sync"
-      );
+      return new RuleRefusal({
+        message: "This integration does not support dimension sync"
+      });
     }
     // Clearing every slot is always allowed; validating a non-empty config
     // against a failed target fetch would reject every target as unknown.
     if (slots.length > 0 && providerTargets.targetsError) {
-      return ctx.error(
-        "unavailable",
-        "Couldn't load the provider's dimension targets — try again"
-      );
+      return new UnavailableRefusal({
+        message: "Couldn't load the provider's dimension targets — try again"
+      });
     }
     const slotErrors = validateDimensionSlots({
       slots,
@@ -3179,16 +3298,17 @@ export const updateDimensionSync = defineServiceFn({
       maxSlots: providerTargets.maxSlots ?? undefined
     });
     if (slotErrors.length > 0) {
-      return ctx.error(
-        "rule",
-        "Invalid dimension slot configuration",
-        slotErrors.join(" ")
-      );
+      return new RuleRefusal({
+        message: "Invalid dimension slot configuration",
+        cause: slotErrors.join(" ")
+      });
     }
 
     const existing = await service.integrationSettings(ctx, integrationId);
     if (!existing) {
-      return ctx.error("notFound", "Failed to load integration settings");
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
     }
     const postingSync =
       (existing.settings.postingSync as Record<string, unknown> | undefined) ??
@@ -3242,15 +3362,15 @@ export const saveDimensionValueMappings = defineServiceFn({
     }
     if (failures.length > 0) {
       const succeeded = mappings.length - failures.length;
-      return ctx.error(
-        succeeded > 0 ? "rule" : "internal",
-        succeeded > 0
-          ? `Saved ${succeeded} of ${mappings.length} dimension value mappings`
-          : mappings.length === 1
-            ? "Failed to save dimension value mapping"
-            : "Failed to save dimension value mappings",
-        failures[0]
-      );
+      return refusal(succeeded > 0 ? "rule" : "internal", {
+        message:
+          succeeded > 0
+            ? `Saved ${succeeded} of ${mappings.length} dimension value mappings`
+            : mappings.length === 1
+              ? "Failed to save dimension value mapping"
+              : "Failed to save dimension value mappings",
+        cause: failures[0]
+      });
     }
     return { count: mappings.length };
   }
@@ -3277,7 +3397,9 @@ export const saveTaxCodeMappings = defineServiceFn({
   permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, mappings }) {
     if (!service.TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) {
-      return ctx.error("rule", "This integration does not map tax codes");
+      return new RuleRefusal({
+        message: "This integration does not map tax codes"
+      });
     }
     const provider = await service.getProviderTaxRateOptions(
       ctx.asSystem.supabase,
@@ -3285,7 +3407,9 @@ export const saveTaxCodeMappings = defineServiceFn({
       integrationId
     );
     if (provider.optionsError) {
-      return ctx.error("internal", "Failed to load the provider's tax rates");
+      return new InternalFailure({
+        message: "Failed to load the provider's tax rates"
+      });
     }
     const resolved = mappings.map((mapping) => ({
       mapping,
@@ -3297,10 +3421,9 @@ export const saveTaxCodeMappings = defineServiceFn({
     }));
     const unknown = resolved.find(({ option }) => !option);
     if (unknown) {
-      return ctx.error(
-        "rule",
-        `${unknown.mapping.externalId} is not an active ${unknown.mapping.direction} tax rate in the provider`
-      );
+      return new RuleRefusal({
+        message: `${unknown.mapping.externalId} is not an active ${unknown.mapping.direction} tax rate in the provider`
+      });
     }
     const reverseCharge = await loadReverseChargeCodeIds(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -3316,10 +3439,10 @@ export const saveTaxCodeMappings = defineServiceFn({
           option!.rate !== 0
       )
     ) {
-      return ctx.error(
-        "rule",
-        "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
-      );
+      return new RuleRefusal({
+        message:
+          "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
+      });
     }
     const result = await upsertTaxCodeMappings(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -3334,13 +3457,13 @@ export const saveTaxCodeMappings = defineServiceFn({
       }))
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        mappings.length === 1
-          ? "Failed to save tax code mapping"
-          : "Failed to save tax code mappings",
-        result.error
-      );
+      return new InternalFailure({
+        message:
+          mappings.length === 1
+            ? "Failed to save tax code mapping"
+            : "Failed to save tax code mappings",
+        cause: result.error
+      });
     }
     return { count: mappings.length };
   }
@@ -3366,7 +3489,9 @@ export const setIntegrationSyncEnabled = defineServiceFn({
   async run(ctx, { integrationId, syncEnabled }) {
     const existing = await service.integrationSettings(ctx, integrationId);
     if (!existing?.active) {
-      return ctx.error("notFound", "Failed to load integration settings");
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
     }
 
     if (syncEnabled) {
@@ -3375,19 +3500,17 @@ export const setIntegrationSyncEnabled = defineServiceFn({
         integration: integrationId
       });
       if (unmapped.error || !unmapped.data) {
-        return ctx.error(
-          "internal",
-          "Failed to check the account mapping",
-          unmapped.error
-        );
+        return new InternalFailure({
+          message: "Failed to check the account mapping",
+          cause: unmapped.error
+        });
       }
       if (unmapped.data.length > 0) {
-        return ctx.error(
-          "rule",
-          `Map the remaining ${unmapped.data.length} required account${
+        return new RuleRefusal({
+          message: `Map the remaining ${unmapped.data.length} required account${
             unmapped.data.length === 1 ? "" : "s"
           } before turning on sync`
-        );
+        });
       }
 
       // A document whose code has no mapping parks with UNMAPPED_TAX_CODES.
@@ -3400,11 +3523,10 @@ export const setIntegrationSyncEnabled = defineServiceFn({
           integrationId
         );
         if (directions.error || !directions.data) {
-          return ctx.error(
-            "internal",
-            "Failed to read the provider's tax settings",
-            directions.error
-          );
+          return new InternalFailure({
+            message: "Failed to read the provider's tax settings",
+            cause: directions.error
+          });
         }
         const unmappedTaxCodes = await getUnmappedTaxCodes(ctx.asSystem.pg, {
           companyId: ctx.company.id,
@@ -3412,22 +3534,20 @@ export const setIntegrationSyncEnabled = defineServiceFn({
           directions: directions.data
         });
         if (unmappedTaxCodes.error || !unmappedTaxCodes.data) {
-          return ctx.error(
-            "internal",
-            "Failed to check the tax code mapping",
-            unmappedTaxCodes.error
-          );
+          return new InternalFailure({
+            message: "Failed to check the tax code mapping",
+            cause: unmappedTaxCodes.error
+          });
         }
         const unmappedTaxCodeCount = new Set(
           unmappedTaxCodes.data.map((code) => code.taxCodeId)
         ).size;
         if (unmappedTaxCodeCount > 0) {
-          return ctx.error(
-            "rule",
-            `Map the remaining ${unmappedTaxCodeCount} tax code${
+          return new RuleRefusal({
+            message: `Map the remaining ${unmappedTaxCodeCount} tax code${
               unmappedTaxCodeCount === 1 ? "" : "s"
             } before turning on sync`
-          );
+          });
         }
       }
     }
@@ -3509,7 +3629,9 @@ export const updatePostingSync = defineServiceFn({
       input.integrationId
     );
     if (!existing) {
-      return ctx.error("notFound", "Failed to load integration settings");
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
     }
 
     // Saving writes the v3 shape: the v2 shim markers (includeManual,
@@ -3585,18 +3707,16 @@ export const saveOeeDeviceMapping = defineServiceFn({
         (candidate) => candidate.externalDeviceId === externalDeviceId
       );
       if (!device) {
-        return ctx.error(
-          "rule",
-          `Failed to save device mapping: ${
+        return new RuleRefusal({
+          message: `Failed to save device mapping: ${
             provider.error ?? `${deviceName} is not a station of this provider`
           }`
-        );
+        });
       }
     }
 
-    let result: { error: string | null };
-    try {
-      result =
+    const mapped = await Result.tryPromise({
+      try: async () =>
         workCenterId && device
           ? await upsertWorkCenterDevice(
               ctx.asCaller.supabase,
@@ -3621,19 +3741,20 @@ export const saveOeeDeviceMapping = defineServiceFn({
                 integration: integrationId,
                 externalDeviceId
               }
-            );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
-      return ctx.error(
-        "entitlement",
-        `Failed to save device mapping: ${err.message}`
-      );
+            ),
+      catch: (error) => error
+    });
+    if (mapped.isErr()) {
+      if (!(mapped.error instanceof EntitlementError)) throw mapped.error;
+      return new EntitlementRefusal({
+        message: `Failed to save device mapping: ${mapped.error.message}`
+      });
     }
+    const result: { error: string | null } = mapped.value;
     if (result.error) {
-      return ctx.error(
-        "rule",
-        `Failed to save device mapping: ${result.error}`
-      );
+      return new RuleRefusal({
+        message: `Failed to save device mapping: ${result.error}`
+      });
     }
     return { externalDeviceId, workCenterId: workCenterId ?? null };
   }
@@ -3950,14 +4071,15 @@ export const updateCustomField = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (stored.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the custom field",
-        stored.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the custom field",
+        cause: stored.error
+      });
     }
     if (!stored.data) {
-      return ctx.error("notFound", "The custom field could not be found");
+      return new NotFoundRefusal({
+        message: "The custom field could not be found"
+      });
     }
     const field = customFieldInputValidator.safeParse({
       name: changes.name ?? stored.data.name,
@@ -3968,7 +4090,7 @@ export const updateCustomField = defineServiceFn({
       required: changes.required ?? stored.data.required
     });
     if (!field.success) {
-      return ctx.error("validation", z.prettifyError(field.error));
+      return new ValidationRefusal({ message: z.prettifyError(field.error) });
     }
     // The merged definition is only validated: the write takes the fields
     // sent, so a field left out keeps what is stored when it runs, not the
@@ -3980,14 +4102,15 @@ export const updateCustomField = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error?.code === NOT_APPLIED_CODE) {
-      return ctx.error("notFound", "The custom field could not be found");
+      return new NotFoundRefusal({
+        message: "The custom field could not be found"
+      });
     }
     if (updated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update custom field",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update custom field",
+        cause: updated.error
+      });
     }
     return { id };
   }
@@ -4013,14 +4136,15 @@ export const deleteCustomField = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error?.code === NOT_APPLIED_CODE) {
-      return ctx.error("notFound", "The custom field could not be found");
+      return new NotFoundRefusal({
+        message: "The custom field could not be found"
+      });
     }
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete custom field",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete custom field",
+        cause: deleted.error
+      });
     }
     return { id };
   }
@@ -4370,13 +4494,13 @@ export const updateItemSerialSequence = defineServiceFn({
     // The update matches only the sequence's own item: the edit form shows
     // the item read-only.
     if (updated.error?.code === NOT_APPLIED_CODE) {
-      return ctx.error(
-        "notFound",
-        "No serial sequence with this id is on this item: a sequence stays on its item."
-      );
+      return new NotFoundRefusal({
+        message:
+          "No serial sequence with this id is on this item: a sequence stays on its item."
+      });
     }
     const rows = unwrap(ctx, updated);
-    if (rows instanceof CarbonError) return rows;
+    if (isServiceError(rows)) return rows;
     return { id: input.id };
   }
 });
@@ -4691,14 +4815,15 @@ export const detachOnshapeItem = defineServiceFn({
       .eq("entityId", itemId)
       .select("id");
     if (removed.error) {
-      return ctx.error(
-        "internal",
-        "Failed to detach from Onshape",
-        removed.error
-      );
+      return new InternalFailure({
+        message: "Failed to detach from Onshape",
+        cause: removed.error
+      });
     }
     if (removed.data.length === 0) {
-      return ctx.error("notFound", "This item is not linked to Onshape");
+      return new NotFoundRefusal({
+        message: "This item is not linked to Onshape"
+      });
     }
     return { itemId };
   }

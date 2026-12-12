@@ -228,7 +228,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.ungrouped
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupExists(ids.ungrouped)).toBe(true);
   });
 
@@ -237,7 +237,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.orphanGroup
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupExists(ids.orphanGroup)).toBe(true);
     expect(await groupOf("depth")).toBe(ids.orphanGroup);
   });
@@ -247,7 +247,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.otherCompanyGroup
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupExists(ids.otherCompanyGroup)).toBe(true);
   });
 
@@ -256,7 +256,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.sizeGroup
     });
 
-    expect(result).toEqual({ data: [{ id: ids.sizeGroup }], error: null });
+    expect(result).toBeOk([{ id: ids.sizeGroup }]);
     expect(await groupExists(ids.sizeGroup)).toBe(false);
     expect(await groupOf("width")).toBe(ids.ungrouped);
     expect(await groupOf("height")).toBe(ids.ungrouped);
@@ -277,21 +277,21 @@ describe("saving a configuration parameter", () => {
   test("refuses a group of another item and keeps the parameter's group", async () => {
     const result = await edit(ids.orphanGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("length")).toBe(ids.ungrouped);
   });
 
   test("refuses a group of another company and keeps the parameter's group", async () => {
     const result = await edit(ids.otherCompanyGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("length")).toBe(ids.ungrouped);
   });
 
   test("moves the parameter to another group of its item", async () => {
     const result = await edit(ids.colorGroup);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await groupOf("length")).toBe(ids.colorGroup);
   });
 });
@@ -307,28 +307,28 @@ describe("reordering a configuration parameter", () => {
   test("refuses a group of another item and keeps the parameter's group", async () => {
     const result = await move(ids.orphanGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("weight")).toBe(ids.ungrouped);
   });
 
   test("refuses a group of another company and keeps the parameter's group", async () => {
     const result = await move(ids.otherCompanyGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("weight")).toBe(ids.ungrouped);
   });
 
   test("moves the parameter to another group of its item", async () => {
     const result = await move(ids.colorGroup);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await groupOf("weight")).toBe(ids.colorGroup);
   });
 
   test("takes the parameter out of every group", async () => {
     const result = await move(null);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await groupOf("weight")).toBeNull();
   });
 
@@ -340,7 +340,9 @@ describe("reordering a configuration parameter", () => {
     });
 
     // The update matched no row of this company.
-    expect(result.error).toMatchObject({ reason: { code: "notApplied" } });
+    expect(result).toBeRefused({
+      reason: { code: "notApplied" }
+    });
     expect(
       await db
         .selectFrom("configurationParameter")
@@ -434,7 +436,7 @@ describe("creating a material", () => {
       sizes: ["A", "B"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await itemGroupsOf(readableId)).toEqual([
       ids.postingGroup,
       ids.postingGroup
@@ -450,7 +452,7 @@ describe("creating a material", () => {
       sizes: ["A", "B"]
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await revisionsOf(readableId)).toEqual([]);
     expect(await materialRowExists(readableId)).toBe(false);
   });
@@ -461,16 +463,16 @@ describe("creating a material", () => {
       ...material(readableId),
       postingGroupId: ids.postingGroup
     });
-    expect(created.error).toBeNull();
+    expect(created).toBeOk();
 
     const { id: _readableId, ...fields } = material(readableId);
     const result = await items.updateMaterial(ctx(), {
       ...fields,
-      id: created.data!.id,
+      id: created.unwrap()!.id,
       postingGroupId: ids.otherPostingGroup
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await itemGroupsOf(readableId)).toEqual([ids.postingGroup]);
   });
 
@@ -551,7 +553,7 @@ describe("creating a material", () => {
         .where("companyId", "=", ids.company)
         .execute();
       expect(revisions).toHaveLength(1);
-      expect(result).toEqual({ data: { id: revisions[0]!.id }, error: null });
+      expect(result).toBeOk({ id: revisions[0]!.id });
     } finally {
       release.resolve();
       renamed.resolve();
@@ -570,7 +572,7 @@ describe("creating a material", () => {
       sizes: ["A", "A", "B"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await revisionsOf(readableId)).toEqual([
       { revision: "A", unitCost: 12.5 },
       { revision: "B", unitCost: 12.5 }
@@ -586,7 +588,7 @@ describe("creating a material", () => {
       sizes: []
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
       "0"
     ]);
@@ -604,7 +606,7 @@ describe("creating a material", () => {
       ...material(readableId)
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
       "0"
     ]);
@@ -621,7 +623,7 @@ describe("creating a material", () => {
       sizes: ["A", "B"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const setup = await db
       .selectFrom("item")
       .leftJoin("pickMethod", "pickMethod.itemId", "item.id")
@@ -668,7 +670,7 @@ describe("creating a material", () => {
       sizes: ["A", "B", "C"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(statements).toEqual(["InsertQueryNode"]);
     const modes = await db
       .selectFrom("item")
@@ -690,8 +692,8 @@ describe("creating a material", () => {
       itemTrackingType: "Batch",
       shelfLifeMode: "Set on Receipt"
     });
-    expect(created.error).toBeNull();
-    const itemId = created.data!.id;
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
     const card = (shelfLife: {
       mode: "Fixed Duration" | "NotManaged";
       days?: number;
@@ -730,7 +732,7 @@ describe("creating a material", () => {
       shelfLifeTriggerProcessId: `${prefix}-no-such-process`
     });
 
-    expect(refused.error?.category).toBe("rule");
+    expect(refused).toBeRefused({ category: "rule" });
     expect(await revisionsOf(readableId)).toEqual([]);
     expect(await materialRowExists(readableId)).toBe(false);
 
@@ -740,7 +742,7 @@ describe("creating a material", () => {
       shelfLifeMode: "Fixed Duration",
       shelfLifeDays: 30
     });
-    expect(retried.error).toBeNull();
+    expect(retried).toBeOk();
   });
 
   test("rolls a whole update back when its shelf life is refused", async () => {
@@ -749,8 +751,8 @@ describe("creating a material", () => {
       ...material(readableId),
       unitCost: 5
     });
-    expect(created.error).toBeNull();
-    const itemId = created.data!.id;
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
 
     const { id: _readableId, ...fields } = material(readableId);
     const refused = await items.updateMaterial(ctx(), {
@@ -764,7 +766,7 @@ describe("creating a material", () => {
       shelfLifeTriggerProcessId: `${prefix}-no-such-process`
     });
 
-    expect(refused.error?.category).toBe("rule");
+    expect(refused).toBeRefused({ category: "rule" });
     expect(await revisionsOf(readableId)).toEqual([
       { revision: "0", unitCost: 5 }
     ]);
@@ -826,7 +828,7 @@ describe("creating a material", () => {
       await holding;
 
       const result = await creating;
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect(
         (await revisionsOf(readableId)).map((row) => row.revision)
       ).toEqual(["A"]);
@@ -844,7 +846,7 @@ describe("creating a material", () => {
     const source = `${prefix}-MAT-RENAME-SRC`;
     const target = `${prefix}-MAT-RENAME-NEW`;
     const created = await items.createMaterial(ctx(), material(source));
-    expect(created.error).toBeNull();
+    expect(created).toBeOk();
     const holder = await connect();
     const monitor = await connect();
     const held = signal();
@@ -877,7 +879,7 @@ describe("creating a material", () => {
       const { id: _readableId, ...fields } = material(source);
       renaming = items.updateMaterial(ctx(), {
         ...fields,
-        id: created.data!.id,
+        id: created.unwrap()!.id,
         readableId: target
       });
       await waitForBlockedConnection(monitor, await backendPid(db));
@@ -885,7 +887,7 @@ describe("creating a material", () => {
       await holding;
 
       const result = await renaming;
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect((await revisionsOf(source)).map((row) => row.revision)).toEqual([
         "0"
       ]);
@@ -906,8 +908,8 @@ describe("creating a material", () => {
     const source = `${prefix}-MAT-REVISION-SRC`;
     const target = `${prefix}-MAT-REVISION-NEW`;
     const created = await items.createMaterial(ctx(), material(source));
-    expect(created.error).toBeNull();
-    const sourceItem = await itemsService.getItem(client, created.data!.id);
+    expect(created).toBeOk();
+    const sourceItem = await itemsService.getItem(client, created.unwrap()!.id);
     expect(sourceItem.error).toBeNull();
     const holder = await connect();
     const monitor = await connect();
@@ -1014,16 +1016,16 @@ describe("creating a part, tool or consumable", () => {
         shelfLifeTriggerProcessId: `${prefix}-no-such-process`
       });
 
-      expect(refused.error?.category).toBe("rule");
+      expect(refused).toBeRefused({ category: "rule" });
       expect(await itemsNumbered(readableId)).toEqual([]);
 
       const retried = await create(readableId, {
         shelfLifeMode: "Fixed Duration",
         shelfLifeDays: 30
       });
-      expect(retried.error).toBeNull();
+      expect(retried).toBeOk();
       expect(await itemsNumbered(readableId)).toEqual([
-        { id: retried.data!.id }
+        { id: retried.unwrap()!.id }
       ]);
     }
   );
@@ -1037,7 +1039,7 @@ describe("creating a part, tool or consumable", () => {
         postingGroupId: ids.otherPostingGroup
       });
 
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect(await itemsNumbered(readableId)).toEqual([]);
     }
   );
@@ -1053,7 +1055,7 @@ describe("creating a part, tool or consumable", () => {
         defaultStorageUnitId: ids.storageUnit
       });
 
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       expect(
         await db
           .selectFrom("item")
@@ -1070,7 +1072,7 @@ describe("creating a part, tool or consumable", () => {
           .execute()
       ).toEqual([
         {
-          id: result.data!.id,
+          id: result.unwrap()!.id,
           itemPostingGroupId: ids.postingGroup,
           unitCost: 4,
           defaultStorageUnitId: ids.storageUnit

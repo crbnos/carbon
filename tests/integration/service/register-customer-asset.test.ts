@@ -48,7 +48,7 @@ test("a customer of another company cannot own a registered asset", async ({
     customerId: otherCompany.customerId
   });
 
-  expect(result.error?.category).toBe("notFound");
+  expect(result).toBeRefused({ category: "notFound" });
   const rows = await db
     .selectFrom("customerAsset")
     .select("id")

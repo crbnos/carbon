@@ -6,7 +6,10 @@
 // the published item operations write, and refuse, read back from the rows.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import type { TwoCompanies } from "@tests/helpers/callers";
+import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
+import { addPart, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 import { describe } from "vitest";
@@ -95,7 +98,7 @@ describe("setting an item's group", () => {
       itemPostingGroupId: group
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     // The part keeps its cost; the assembly's new row costs nothing.
     expect(
       (await costsOf(company)).filter((row) => row.itemId !== company.serviceId)
@@ -117,7 +120,7 @@ describe("setting an item's group", () => {
       itemPostingGroupId: await seedPostingGroup(company)
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await costsOf(otherCompany)).toEqual(before);
   });
 });
@@ -152,8 +155,8 @@ describe("activating an item", () => {
       active: true
     });
 
-    expect(result.error?.category).toBe("rule");
-    expect(result.error?.message).toContain(notice);
+    expect(result).toBeRefused({ category: "rule" });
+    expect(result).toBeRefused({ message: expect.stringContaining(notice) });
     expect((await itemOf(company, id)).active).toBe(false);
 
     // Only activating asks: an active one can be deactivated.
@@ -165,7 +168,7 @@ describe("activating an item", () => {
       ids: [active],
       active: false
     });
-    expect(deactivated.error).toBeNull();
+    expect(deactivated).toBeOk();
     expect((await itemOf(company, active)).active).toBe(false);
   });
 
@@ -219,12 +222,12 @@ describe("a part, tool or consumable", () => {
     }) => {
       const ctx = as.employee({ parts: "all" });
       const created = await create(ctx, `${type}-1`);
-      const id = created.data!.id;
+      const id = created.unwrap()!.id;
       await items.setItemActive(ctx, { ids: [id], active: false });
 
       const result = await save(ctx, id, "Gloves, large");
 
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       expect(await itemOf(company, id)).toMatchObject({
         name: "Gloves, large",
         active: false
@@ -239,8 +242,8 @@ describe("a part, tool or consumable", () => {
       const first = await create(ctx, `${type}-1`);
       const second = await create(ctx, `${type}-1`);
 
-      expect(first.error).toBeNull();
-      expect(second.error?.category).toBe("conflict");
+      expect(first).toBeOk();
+      expect(second).toBeRefused({ category: "conflict" });
       expect(
         await company.db
           .selectFrom("item")
@@ -248,7 +251,7 @@ describe("a part, tool or consumable", () => {
           .where("readableId", "=", `${type}-1`)
           .where("companyId", "=", company.companyId)
           .execute()
-      ).toEqual([{ id: first.data!.id }]);
+      ).toEqual([{ id: first.unwrap()!.id }]);
     });
   }
 });
@@ -264,7 +267,7 @@ test("a part's details save without looseKit leaves it a loose kit; setItemField
     revision: "0",
     looseKit: true
   });
-  const id = created.data!.id;
+  const { id } = unwrap(created);
   const looseKit = async () =>
     (
       await company.db
@@ -281,12 +284,12 @@ test("a part's details save without looseKit leaves it a loose kit; setItemField
     revision: "0",
     name: "Engine tote"
   });
-  expect(saved.error).toBeNull();
+  expect(saved).toBeOk();
   expect(await looseKit()).toBe(true);
 
   expect(
-    (await items.setItemFields(ctx, { ids: [id], looseKit: false })).error
-  ).toBeNull();
+    await items.setItemFields(ctx, { ids: [id], looseKit: false })
+  ).toBeOk();
   expect(await looseKit()).toBe(false);
 });
 
@@ -335,7 +338,7 @@ describe("a material whose ID is generated", () => {
       id: "AL-PL",
       name: "Aluminum Plate"
     });
-    return { id: created.data!.id, properties, sheet: id("sheet") };
+    return { id: created.unwrap()!.id, properties, sheet: id("sheet") };
   }
 
   test("takes a sent name when no property changes", async ({
@@ -351,7 +354,7 @@ describe("a material whose ID is generated", () => {
       name: "Plate offcuts"
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await itemOf(company, id)).name).toBe("Plate offcuts");
   });
 
@@ -370,7 +373,7 @@ describe("a material whose ID is generated", () => {
       name: "Plate offcuts"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await itemOf(company, id)).toEqual(stored);
   });
 });
@@ -420,7 +423,7 @@ describe("a configuration parameter", () => {
       ...parameter,
       key: "height",
       itemId: company.partId,
-      configurationParameterGroupId: group.data!.id
+      configurationParameterGroupId: group.unwrap()!.id
     });
     // The Ungrouped group made for the first takes a later one too.
     const second = await items.upsertConfigurationParameter(ctx, {
@@ -442,9 +445,9 @@ describe("a configuration parameter", () => {
     );
     expect(groupOf).toEqual(
       new Map([
-        [idOf(ungrouped.data), groups[0]!.id],
-        [idOf(grouped.data), groups[1]!.id],
-        [idOf(second.data), groups[0]!.id]
+        [idOf(ungrouped.unwrap()), groups[0]!.id],
+        [idOf(grouped.unwrap()), groups[1]!.id],
+        [idOf(second.unwrap()), groups[0]!.id]
       ])
     );
   });
@@ -460,7 +463,7 @@ describe("a configuration parameter", () => {
     // A caller's extra keys, which the input drops.
     const sent = {
       ...parameter,
-      id: idOf(created.data),
+      id: idOf(created.unwrap()),
       itemId: company.partId,
       label: "Overall width",
       createdBy: `${company.prefix}-someone-else`,
@@ -472,9 +475,9 @@ describe("a configuration parameter", () => {
       sent
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await parametersOf(company)).toMatchObject([
-      { id: idOf(created.data), label: "Overall width", createdBy: USER }
+      { id: idOf(created.unwrap()), label: "Overall width", createdBy: USER }
     ]);
   });
 
@@ -491,8 +494,8 @@ describe("a configuration parameter", () => {
       name: "Size"
     });
 
-    expect(saved.error?.category).toBe("notFound");
-    expect(group.error?.category).toBe("notFound");
+    expect(saved).toBeRefused({ category: "notFound" });
+    expect(group).toBeRefused({ category: "notFound" });
     expect(await parametersOf(otherCompany)).toEqual([]);
     // Nothing of ours points at their item either.
     expect(
@@ -513,14 +516,14 @@ describe("a configuration parameter", () => {
       itemId: company.partId,
       name: "Size"
     });
-    const id = group.data!.id;
+    const id = group.unwrap()!.id;
 
     const otherItem = await items.upsertConfigurationParameterGroup(ctx, {
       itemId: company.assemblyId,
       id,
       name: "Taken"
     });
-    expect(otherItem.error).toMatchObject({ category: "notFound" });
+    expect(otherItem).toBeRefused({ category: "notFound" });
     expect(await groupsOf(company)).toMatchObject([{ id, name: "Size" }]);
 
     const renamed = await items.upsertConfigurationParameterGroup(ctx, {
@@ -528,7 +531,7 @@ describe("a configuration parameter", () => {
       id,
       name: "Dimensions"
     });
-    expect(renamed.error).toBeNull();
+    expect(renamed).toBeOk();
     expect(await groupsOf(company)).toMatchObject([{ id, name: "Dimensions" }]);
   });
 });
@@ -557,11 +560,11 @@ describe("adding a predecessor", () => {
         itemId,
         predecessorItemId: company.partId
       });
-    expect((await add(replacement)).error).toBeNull();
+    expect(await add(replacement)).toBeOk();
 
     const result = await add(company.assemblyId);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await successorOf(company, company.partId)).toEqual([
       { successorItemId: replacement }
     ]);
@@ -578,7 +581,7 @@ describe("adding a predecessor", () => {
       predecessorItemId: otherCompany.partId
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await successorOf(company, otherCompany.partId)).toEqual([]);
   });
 });
@@ -631,7 +634,7 @@ describe("an item's planning", () => {
         ...planning,
         ...sent
       });
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       return (await planningOf(company))?.planningTimeFenceDays;
     };
 
@@ -686,7 +689,7 @@ describe("an item's planning", () => {
         responsibleEmployee: person
       });
 
-    expect((await assign()).error?.category).toBe("rule");
+    expect(await assign()).toBeRefused({ category: "rule" });
     expect((await planningOf(company))?.responsibleEmployee).toBeNull();
 
     await seed(company, (trx) =>
@@ -697,7 +700,7 @@ describe("an item's planning", () => {
         .where("companyId", "=", company.companyId)
         .execute()
     );
-    expect((await assign()).error).toBeNull();
+    expect(await assign()).toBeOk();
     expect((await planningOf(company))?.responsibleEmployee).toBe(person);
   });
 
@@ -719,7 +722,7 @@ describe("an item's planning", () => {
       locationId: company.locationId
     });
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       planningTimeFenceDays: 0,
       locationPlanningTimeFenceDays: 3
     });
@@ -745,7 +748,7 @@ describe("updating an item", () => {
         readableId,
         name: "Renamed"
       });
-      expect(refused.error?.category).toBe("rule");
+      expect(refused).toBeRefused({ category: "rule" });
     }
     const wrongType = await items.updateItem(ctx, {
       ...part,
@@ -753,7 +756,7 @@ describe("updating an item", () => {
       type: "Tool",
       name: "Renamed"
     });
-    expect(wrongType.error?.category).toBe("rule");
+    expect(wrongType).toBeRefused({ category: "rule" });
     expect(await itemOf(company, company.partId)).toEqual(stored);
 
     const saved = await items.updateItem(ctx, {
@@ -762,7 +765,7 @@ describe("updating an item", () => {
       readableId: number,
       name: "Bracket, painted"
     });
-    expect(saved.error).toBeNull();
+    expect(saved).toBeOk();
     expect(await itemOf(company, company.partId)).toEqual({
       ...stored,
       name: "Bracket, painted"
@@ -776,7 +779,7 @@ describe("updating an item", () => {
       name: "Renamed"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await itemOf(otherCompany, otherCompany.partId)).name).toBe(
       "Bracket"
     );
@@ -796,8 +799,8 @@ describe("an item's cost", () => {
     const setCost = (itemId: string) =>
       items.updateItemCost(ctx, { itemId, cost: { unitCost: 12 } });
 
-    expect((await setCost(tool)).error).toBeNull();
-    expect((await setCost(company.partId)).error).toMatchObject({
+    expect(await setCost(tool)).toBeOk();
+    expect(await setCost(company.partId)).toBeRefused({
       category: "forbidden",
       status: 403
     });
@@ -806,5 +809,124 @@ describe("an item's cost", () => {
     );
     expect(unitCosts.get(tool)).toBe(12);
     expect(unitCosts.get(company.partId)).toBe(10);
+  });
+});
+
+describe("renaming a service", () => {
+  const SERVICES = { "parts.services": "all" } as const;
+  const rename = (as: TwoCompanies["as"], itemId: string, name: string) =>
+    items.renameService(as.employee(SERVICES), { itemId, name });
+
+  test("changes its number and name, and refuses a name another service has", async ({
+    as,
+    company
+  }) => {
+    const repair = await seedItem(company, "REPAIR", {
+      type: "Service",
+      itemTrackingType: "Non-Inventory",
+      name: "Repair"
+    });
+    const renamed = `${company.prefix}-FIT`;
+
+    expect(await rename(as, company.serviceId, repair)).toBeRefused({
+      category: "rule",
+      message: `A service named "${repair}" already exists`
+    });
+    expect(await rename(as, company.serviceId, renamed)).toBeOk({
+      readableId: renamed
+    });
+    expect(await itemOf(company, company.serviceId)).toMatchObject({
+      readableId: renamed,
+      name: renamed
+    });
+  });
+
+  test("keeps its number when the rename cannot be written", async ({
+    as,
+    company
+  }) => {
+    const before = await itemOf(company, company.serviceId);
+    const renamed = `${company.prefix}-FIT`;
+
+    const result = await withRefusedWrites(
+      company.db,
+      "item",
+      sql`"readableId" = ${sql.lit(renamed)}`,
+      () => rename(as, company.serviceId, renamed)
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to update service name"
+    });
+    expect(await itemOf(company, company.serviceId)).toEqual(before);
+  });
+});
+
+/** The operation of a made part's method version, made in `status`. */
+async function methodOperationIn(
+  company: Company,
+  key: string,
+  status: "Draft" | "Active"
+) {
+  const made = await addPart(company, key, { make: true });
+  const makeMethodId = await setMethod(company, made, {
+    uses: [{ itemId: company.partId, quantity: 2 }],
+    operation: `${key}-WELD`,
+    status
+  });
+  const { id } = await company.db
+    .selectFrom("methodOperation")
+    .select("id")
+    .where("makeMethodId", "=", makeMethodId)
+    .executeTakeFirstOrThrow();
+  return { itemId: made, operationId: id };
+}
+
+describe("a method operation's steps", () => {
+  test("may change on a Draft version only", async ({ as, company }) => {
+    const check = (operationId: string) =>
+      items.assertMethodOperationIsDraft(as.employee(PARTS_EDIT), {
+        operationId
+      });
+    const draft = await methodOperationIn(company, "DRAFT", "Draft");
+    const active = await methodOperationIn(company, "ACTIVE", "Active");
+
+    expect(await check(draft.operationId)).toBeOk({
+      operationId: draft.operationId
+    });
+    expect(await check(active.operationId)).toBeRefused({
+      category: "rule",
+      message:
+        'Cannot modify steps on a method version with status "Active". Only Draft versions can be modified.'
+    });
+  });
+});
+
+describe("an item's buildable quantity", () => {
+  test("is counted at a location of the company, and not at another company's", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const { itemId } = await methodOperationIn(company, "FRAME", "Active");
+    const buildable = (locationId: string) =>
+      items.getBuildableQuantity(as.employee(PARTS_EDIT), {
+        itemId,
+        locationId
+      });
+
+    expect(await buildable(otherCompany.locationId)).toBeRefused({
+      category: "notFound",
+      message: "Location not found"
+    });
+    // No stock of the part it is made from.
+    expect(await buildable(company.locationId)).toBeOk({
+      itemId,
+      locationId: company.locationId,
+      quantityOnHand: 0,
+      quantityBuildable: 0,
+      hasMakeMethod: true
+    });
   });
 });

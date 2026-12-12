@@ -189,7 +189,7 @@ test("attaching an operation to an existing issue holds all 1,001 output serials
       lineId: job.operationId
     }
   );
-  expect(attached.error).toBeNull();
+  expect(attached).toBeOk();
   const held = await db
     .selectFrom("unitQualityHold")
     .select("trackedEntityId")
@@ -307,7 +307,7 @@ test("deleting the last holding issue releases a stocked serial accepted by an e
   const deleted = await deleteIssue(operationContext(company, client, USER), {
     nonConformanceId: holding
   });
-  expect(deleted.error).toBeNull();
+  expect(deleted).toBeOk();
   expect(await statusOf(company, unit)).toBe("Available");
 });
 

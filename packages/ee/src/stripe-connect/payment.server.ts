@@ -12,6 +12,7 @@ import {
   countedProcessorFee,
   processorFeeAccount
 } from "@carbon/database/payment-processor-fee";
+import { Result } from "@carbon/database/postgrest";
 import { getLogger } from "@carbon/logger";
 import type { ConnectInvoice } from "@carbon/stripe/connect.server";
 import {
@@ -420,27 +421,30 @@ export async function recordStripeConnectPayment({
     // is the first payment for the invoice), while the payment it created is
     // still an unsettled Draft that can be rolled back. Later top-up
     // payments deliberately allow duplicates — that's the whole point.
-    try {
-      await mappingService.link(
-        "payment",
-        paymentId,
-        INTEGRATION,
-        stripeInvoiceId,
-        {
-          metadata: mappingMetadata,
-          createdBy: SYSTEM_USER,
-          allowDuplicateExternalId: isTopUp
-        }
-      );
-    } catch (err) {
+    const linked = await Result.tryPromise({
+      try: () =>
+        mappingService.link(
+          "payment",
+          paymentId,
+          INTEGRATION,
+          stripeInvoiceId,
+          {
+            metadata: mappingMetadata,
+            createdBy: SYSTEM_USER,
+            allowDuplicateExternalId: isTopUp
+          }
+        ),
+      catch: (error) => error
+    });
+    if (linked.isErr()) {
       await serviceRole.from("payment").delete().eq("id", paymentId);
-      if (classify(err)?.kind === "duplicate") {
+      if (classify(linked.error)?.kind === "duplicate") {
         return {
           status: "skipped",
           reason: `Stripe invoice ${stripeInvoiceId} was recorded concurrently by another delivery`
         };
       }
-      throw err;
+      throw linked.error;
     }
   }
 

@@ -107,7 +107,7 @@ describe("a saved view", () => {
       type: "Private"
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const first = (await views()).find((view) => view.id === ids.first);
     expect(first).toMatchObject({ createdBy: ids.owner, updatedBy: ids.other });
   });
@@ -120,7 +120,7 @@ describe("a saved view", () => {
       ]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await views()).toEqual([
       expect.objectContaining({
         id: ids.first,
@@ -146,7 +146,7 @@ describe("a saved view", () => {
       ]
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await views()).toEqual(before);
   });
 });

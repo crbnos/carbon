@@ -8,7 +8,7 @@
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
-import type { Db } from "@tests/helpers/database";
+import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   backendPid,
@@ -23,6 +23,7 @@ import {
   deleteReceiptLine,
   postReceipt,
   setReceiptLineSerial,
+  setReceiptLineSerialProperties,
   splitReceiptLine,
   updateReceiptLines
 } from "~/modules/inventory/inventory.server";
@@ -205,11 +206,12 @@ describe("a receipt line's serial boxes", () => {
     const receipt = await draftReceipt(company);
     await fillBoxes(ctx, receipt, ["SN-1", "SN-2"]);
 
-    const { error } = await setReceiptLineSerial(ctx, {
+    const settled = await setReceiptLineSerial(ctx, {
       ...receipt,
       index: 1,
       serialNumber: "SN-1"
     });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error?.category).toBe("conflict");
     expect(await serialsOf(company, receipt)).toEqual([[0, "SN-1"]]);
@@ -227,11 +229,12 @@ describe("a receipt line's serial boxes", () => {
 
     const receipt = await draftReceipt(company);
     await fillBoxes(ctx, receipt, ["SN-2"]);
-    const { error } = await setReceiptLineSerial(ctx, {
+    const settled = await setReceiptLineSerial(ctx, {
       ...receipt,
       index: 0,
       serialNumber: "SN-1"
     });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error?.category).toBe("conflict");
     expect(await serialsOf(company, receipt)).toEqual([]);
@@ -251,7 +254,8 @@ describe("posting a receipt of serial units", () => {
     const receipt = await draftReceipt(company);
     await fillBoxes(ctx, receipt, ["SN-0", "SN-1"]);
 
-    const { error } = await postReceipt(ctx, { receiptId: receipt.receiptId });
+    const settled = await postReceipt(ctx, { receiptId: receipt.receiptId });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error?.category).toBe("rule");
     expect(await statusAndStock(company, receipt)).toEqual({
@@ -460,7 +464,7 @@ describe("posting while the draft changes", () => {
     expect(edited).toBe(true);
     const outcome = await outcomeOf(company, receipt);
 
-    if (posted.error) {
+    if (posted.isErr()) {
       // Refused: the draft keeps all six, and posting it again receives them.
       expect(outcome).toEqual({
         status: "Draft",
@@ -552,13 +556,13 @@ describe("posting while the draft changes", () => {
 
     // The receiver lowers the draft to one: there is nothing to warn of.
     await setQuantity(ctx, receipt, 1);
-    const { error } = await postReceipt(ctx, {
+    const outcome = await postReceipt(ctx, {
       receiptId: receipt.receiptId,
       acknowledged: true,
       acknowledgement
     });
 
-    expect(error?.category).toBe("conflict");
+    expect(outcome).toBeRefused({ category: "conflict" });
     expect(await quantityReceivedOf(company, receipt)).toBe(0);
     unwrap(await postReceipt(ctx, { receiptId: receipt.receiptId }));
     expect(await quantityReceivedOf(company, receipt)).toBe(1);
@@ -603,9 +607,10 @@ describe("posting while the draft changes", () => {
       );
 
       expect(reduced_).toBe(true);
-      expect(posted.error?.message).toBe(
-        "A purchase order line changed while this receipt was posting. Post the receipt again."
-      );
+      expect(posted).toBeRefused({
+        message:
+          "A purchase order line changed while this receipt was posting. Post the receipt again."
+      });
       expect(await quantityReceivedOf(company, receipt)).toBe(0);
       expect(
         await company.db
@@ -655,7 +660,7 @@ describe("posting while the draft changes", () => {
       { receiptId: receipt.receiptId }
     );
 
-    expect(posted.error?.message).toBe(ORDER_LINE_CHANGED);
+    expect(posted).toBeRefused({ message: ORDER_LINE_CHANGED });
     expect(await quantityReceivedOf(company, receipt)).toBe(0);
     expect(await outcomeOf(company, receipt)).toEqual({
       status: "Draft",
@@ -708,7 +713,7 @@ describe("posting while the draft changes", () => {
       await within(secondRead.opened, 15_000, "the second post's read");
       resumeFirst.open();
       const refused = await within(first, 15_000, "the first post");
-      expect(refused.error?.message).toBe(CLAIM_LOST);
+      expect(refused).toBeRefused({ message: CLAIM_LOST });
 
       // The first post's failure leaves the receipt with the second.
       edit = await updateReceiptLines(as.system({ pg: await connect() }), {
@@ -722,10 +727,10 @@ describe("posting while the draft changes", () => {
     }
 
     unwrap(await within(second, 15_000, "the second post"));
-    expect([edit.error?.category, edit.error?.message]).toEqual([
-      "rule",
-      "A posted receipt can no longer be changed"
-    ]);
+    expect(edit).toBeRefused({
+      category: "rule",
+      message: "A posted receipt can no longer be changed"
+    });
     const posted = await outcomeOf(company, receipt);
     expect(posted.status).toBe("Posted");
     expect(posted.receivedQuantity).toBe(2);
@@ -795,7 +800,7 @@ describe("posting while the draft changes", () => {
         15_000,
         "the second post"
       );
-      expect(failed.error?.message).toBe(ORDER_LINE_CHANGED);
+      expect(failed).toBeRefused({ message: ORDER_LINE_CHANGED });
       await setOrdered(10);
 
       // The receiver enters six serials on the reopened draft.
@@ -807,7 +812,7 @@ describe("posting while the draft changes", () => {
     }
 
     const refused = await within(stale, 15_000, "the first post");
-    expect(refused.error?.message).toBe(CLAIM_LOST);
+    expect(refused).toBeRefused({ message: CLAIM_LOST });
     expect(await outcomeOf(company, receipt)).toEqual({
       status: "Draft",
       receivedQuantity: 6,
@@ -865,9 +870,10 @@ describe("posting while the draft changes", () => {
       { receiptId: receipt.receiptId }
     );
 
-    expect(refused.error?.message).toBe(
-      "A purchase order line changed while this receipt was posting. Post the receipt again."
-    );
+    expect(refused).toBeRefused({
+      message:
+        "A purchase order line changed while this receipt was posting. Post the receipt again."
+    });
     expect((await outcomeOf(company, receipt)).status).toBe("Draft");
     expect(await serialsOf(company, receipt)).toEqual([
       [0, "SN-0"],
@@ -936,9 +942,10 @@ describe("posting while the draft changes", () => {
     );
 
     expect(filled).toBe(true);
-    expect(posted.error?.message).toBe(
-      "A purchase order line changed while this receipt was posting. Post the receipt again."
-    );
+    expect(posted).toBeRefused({
+      message:
+        "A purchase order line changed while this receipt was posting. Post the receipt again."
+    });
     expect(await quantityReceivedOf(company, receiptA)).toBe(1);
     const header = await company.db
       .selectFrom("receipt")
@@ -964,9 +971,9 @@ describe("posting while the draft changes", () => {
       );
     }
 
-    const { error } = await postReceipt(ctx, { receiptId: receipt.receiptId });
+    const outcome = await postReceipt(ctx, { receiptId: receipt.receiptId });
 
-    expect(error?.category).toBe("rule");
+    expect(outcome).toBeRefused({ category: "rule" });
     expect(await serialsOf(company, receipt)).toEqual([
       [0, "SN-0"],
       [2, "SN-2"]
@@ -1013,11 +1020,11 @@ describe("posting while the draft changes", () => {
       .where("id", "=", receipt.receiptId)
       .execute();
 
-    const { error } = await deleteReceiptLine(as.system(), {
+    const outcome = await deleteReceiptLine(as.system(), {
       receiptLineId: receipt.receiptLineId
     });
 
-    expect(error?.category).toBe("rule");
+    expect(outcome).toBeRefused({ category: "rule" });
     expect(
       await company.db
         .selectFrom("receiptLine")
@@ -1061,7 +1068,7 @@ describe("posting while the draft changes", () => {
       await waitUntilBlocked(monitor, firstPid, secondPid);
     });
 
-    expect((await deleting!).error?.category).toBe("notFound");
+    expect(await deleting!).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -1116,7 +1123,7 @@ describe("a draft write in flight", () => {
         await waitUntilBlocked(monitor, firstPid, secondPid);
         await sql`SELECT pg_advisory_unlock(${key})`.execute(barrier);
 
-        expect((await failed).error?.category).toBe("conflict");
+        expect(await failed).toBeRefused({ category: "conflict" });
         unwrap(await won);
       }
     );
@@ -1320,10 +1327,10 @@ describe("a draft write in flight", () => {
     expect(await serialsOf(company, receipt)).toEqual([[2, "SN-2"]]);
 
     // Box 0 is empty: the post refuses and keeps the staged unit.
-    const { error } = await postReceipt(as.system(), {
+    const outcome = await postReceipt(as.system(), {
       receiptId: receipt.receiptId
     });
-    expect(error?.category).toBe("rule");
+    expect(outcome).toBeRefused({ category: "rule" });
     expect(await boxesOf(company, receipt)).toEqual([unit]);
   });
 });
@@ -1413,14 +1420,14 @@ describe("a serial's own expiration date", () => {
       );
     }
 
-    const { error } = await setReceiptLineSerial(ctx, {
+    const outcome = await setReceiptLineSerial(ctx, {
       ...receipt,
       index: 1,
       serialNumber: "SN-2B",
       expiryDate: "2027-01-01"
     });
 
-    expect(error?.category).toBe("conflict");
+    expect(outcome).toBeRefused({ category: "conflict" });
     expect(await datesOf(company, receipt)).toEqual([
       [0, "SN-1", "2027-01-01"],
       [1, "SN-2", "2027-02-01"]
@@ -1466,6 +1473,91 @@ describe("a serial's own expiration date", () => {
 
     expect(await datesOf(company, receipt)).toEqual([
       [0, "SN-1B", "2030-06-30"]
+    ]);
+  });
+});
+
+describe("a receipt line's serial properties", () => {
+  /** A batch property of the serial part, and a Draft receipt of 2 whose
+   *  boxes hold SN-1 and SN-2. */
+  async function serialLine(company: Company, ctx: ServiceContext) {
+    await createSerialPart(company);
+    const { id: propertyId } = await company.db
+      .insertInto("batchProperty")
+      .values({
+        itemId: serialItemId(company),
+        label: "Color",
+        dataType: "text",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const receipt = await draftReceipt(company, 2);
+    await fillBoxes(ctx, receipt, ["SN-1", "SN-2"]);
+    return { propertyId, receipt };
+  }
+
+  /** Each serial of the line and its value of the property, by serial. */
+  const propertyOf = async (
+    company: Company,
+    { receiptLineId }: Receipt,
+    propertyId: string
+  ) =>
+    (
+      await company.db
+        .selectFrom("trackedEntity")
+        .select([
+          "readableId",
+          sql<string | null>`attributes ->> ${propertyId}`.as("value")
+        ])
+        .where("companyId", "=", company.companyId)
+        .where(sql<boolean>`attributes ->> 'Receipt Line' = ${receiptLineId}`)
+        .orderBy("readableId")
+        .execute()
+    ).map((unit) => [unit.readableId, unit.value]);
+
+  test("are saved on every serial of the line", async ({ as, company }) => {
+    const ctx = as.system();
+    const { propertyId, receipt } = await serialLine(company, ctx);
+
+    const result = await setReceiptLineSerialProperties(ctx, {
+      ...receipt,
+      properties: { [propertyId]: "Blue" }
+    });
+
+    expect(result).toBeOk({ receiptLineId: receipt.receiptLineId });
+    expect(await propertyOf(company, receipt, propertyId)).toEqual([
+      ["SN-1", "Blue"],
+      ["SN-2", "Blue"]
+    ]);
+  });
+
+  test("a save the database refuses is refused and sets none of them", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { propertyId, receipt } = await serialLine(company, ctx);
+
+    const result = await withRefusedWrites(
+      company.db,
+      "trackedEntity",
+      sql`"attributes" ->> ${sql.lit(propertyId)} IS NOT NULL`,
+      () =>
+        setReceiptLineSerialProperties(ctx, {
+          ...receipt,
+          properties: { [propertyId]: "Blue" }
+        })
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to update tracking"
+    });
+    expect(await propertyOf(company, receipt, propertyId)).toEqual([
+      ["SN-1", null],
+      ["SN-2", null]
     ]);
   });
 });

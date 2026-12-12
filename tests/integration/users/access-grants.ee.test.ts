@@ -224,7 +224,7 @@ describe("createApiKey", () => {
       name,
       grants: [{ module: "Users", page: "users.accounts", level: "Full" }]
     });
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(await keysNamed(name)).toEqual([]);
   });
 
@@ -234,7 +234,7 @@ describe("createApiKey", () => {
       name,
       grants: [{ module: "Settings", page: null, level: "Full" }]
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await keysNamed(name)).toHaveLength(1);
   });
 });

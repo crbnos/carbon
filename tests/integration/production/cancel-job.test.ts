@@ -189,10 +189,7 @@ test("a cancel sets Cancelled, returns the picked material, then closes the pick
     jobId: picked.jobId
   });
 
-  expect(result).toEqual({
-    data: { jobId: picked.jobId, warning: null },
-    error: null
-  });
+  expect(result).toBeOk({ jobId: picked.jobId, warning: null });
   expect(await job(company, picked.jobId)).toEqual({
     status: "Cancelled",
     assignee: null
@@ -220,8 +217,8 @@ test("a cancel whose material cannot be returned stays Cancelled and says so", a
     { jobId: picked.jobId }
   );
 
-  expect(result.error).toBeNull();
-  expect(result.data?.warning).toEqual(expect.any(String));
+  expect(result).toBeOk();
+  expect(result.unwrap().warning).toEqual(expect.any(String));
   expect((await job(company, picked.jobId)).status).toBe("Cancelled");
   expect(await onHand(company, picked.linesideId)).toBe(1);
   expect(await pick(company, picked)).toEqual({
@@ -238,12 +235,12 @@ test("a job that has left fromStatuses is refused, and none of its material is r
   await stockPart(company, 10);
   const picked = await pickedJob(company);
 
-  const { error } = await cancelJob(cancelContext(company), {
+  const settled = await cancelJob(cancelContext(company), {
     jobId: picked.jobId,
     fromStatuses: ["Draft", "Planned"]
   });
 
-  expect(error?.category).toBe("conflict");
+  expect(settled).toBeRefused({ category: "conflict" });
   expect((await job(company, picked.jobId)).status).toBe("Ready");
   expect(await onHand(company, picked.linesideId)).toBe(1);
   expect(await pick(company, picked)).toEqual({
@@ -268,11 +265,11 @@ test("a Completed job is not cancelled, and its picks stay where they are", asyn
       .execute()
   );
 
-  const { error } = await cancelJob(cancelContext(company), {
+  const settled = await cancelJob(cancelContext(company), {
     jobId: picked.jobId
   });
 
-  expect(error?.category).toBe("conflict");
+  expect(settled).toBeRefused({ category: "conflict" });
   expect((await job(company, picked.jobId)).status).toBe("Completed");
   expect(await onHand(company, picked.linesideId)).toBe(1);
 });
@@ -285,11 +282,11 @@ test("another company's job is not found, and nothing of it changes", async ({
   await stockPart(otherCompany, 10);
   const picked = await pickedJob(otherCompany);
 
-  const { error } = await cancelJob(cancelContext(company), {
+  const settled = await cancelJob(cancelContext(company), {
     jobId: picked.jobId
   });
 
-  expect(error?.category).toBe("notFound");
+  expect(settled).toBeRefused({ category: "notFound" });
   expect((await job(otherCompany, picked.jobId)).status).toBe("Ready");
   expect(await onHand(otherCompany, picked.linesideId)).toBe(1);
   expect(await pick(otherCompany, picked)).toEqual({
@@ -345,7 +342,7 @@ test("a cancel stops the job's running Machine timer, so its work center is free
     jobId: picked.jobId
   });
 
-  expect(result.data).toEqual({ jobId: picked.jobId, warning: null });
+  expect(result).toBeOk({ jobId: picked.jobId, warning: null });
   expect(
     await company.db
       .selectFrom("workCenterOccupancy")
@@ -377,7 +374,7 @@ test("a cancel posts the cost of the timers it stops", async ({ company }) => {
     result = await cancelJob(cancelContext(company), { jobId: picked.jobId });
   });
 
-  expect(result?.data).toEqual({ jobId: picked.jobId, warning: null });
+  expect(result).toBeOk({ jobId: picked.jobId, warning: null });
   expect(
     (await journalLinesOf(company, journals))
       .filter((line) => line.documentType === "Production Event")
@@ -415,7 +412,7 @@ test("a cancel that fails to post its timers and to return material says both", 
     { jobId: picked.jobId }
   );
 
-  expect(result.data?.warning).toBe(
+  expect(unwrap(result).warning).toBe(
     "The job is cancelled, but the cost of its stopped timers was not posted and its picked material was not returned to stock."
   );
 });

@@ -123,7 +123,7 @@ test("deleting a supplier part deletes its price breaks and no other's", async (
 
   const result = await items.deleteSupplierPart(ctx, { id: deleted });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await left()).toEqual({ supplierParts: [kept], pricesOf: [kept] });
 });
 
@@ -137,6 +137,6 @@ test("deleting a supplier deletes its supplier parts and their price breaks", as
     supplierId: suppliers[0]
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await left()).toEqual({ supplierParts: [kept], pricesOf: [kept] });
 });

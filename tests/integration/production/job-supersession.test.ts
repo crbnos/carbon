@@ -143,7 +143,8 @@ test.for(["Prefer New", "Stock Only", "Consume First"] as const)(
     await supersede(company, legId, { to: halfId, mode, factor: 2 });
     const tableId = await tableOf(company, legId);
 
-    const { data } = await createJob(as.system(), tenOf(company, tableId));
+    const settled = await createJob(as.system(), tenOf(company, tableId));
+    const data = settled.isOk() ? settled.value : null;
 
     expect(await linesOf(company, data!.jobId)).toEqual([
       halvesLine(halfId, legId)
@@ -157,7 +158,8 @@ test("a No Stock component stays on the job", async ({ as, company }) => {
   await supersede(company, legId, { to: halfId, mode: "No Stock", factor: 2 });
   const tableId = await tableOf(company, legId);
 
-  const { data } = await createJob(as.system(), tenOf(company, tableId));
+  const settled = await createJob(as.system(), tenOf(company, tableId));
+  const data = settled.isOk() ? settled.value : null;
 
   expect(await linesOf(company, data!.jobId)).toEqual([legsLine(legId)]);
 });
@@ -171,10 +173,11 @@ test("a job that starts before the successor may be used keeps the old component
   await supersede(company, legId, { to: halfId, factor: 2 });
   const tableId = await tableOf(company, legId);
 
-  const { data } = await createJob(
+  const settled = await createJob(
     as.system(),
     tenOf(company, tableId, "2027-02-28")
   );
+  const data = settled.isOk() ? settled.value : null;
 
   expect(await linesOf(company, data!.jobId)).toEqual([legsLine(legId)]);
 });
@@ -190,7 +193,8 @@ test("a chain of successors ends at the last one, with the factors multiplied", 
   await supersede(company, halfId, { to: slatId, factor: 5 });
   const tableId = await tableOf(company, legId);
 
-  const { data } = await createJob(as.system(), tenOf(company, tableId));
+  const settled = await createJob(as.system(), tenOf(company, tableId));
+  const data = settled.isOk() ? settled.value : null;
 
   expect(await linesOf(company, data!.jobId)).toEqual([
     {
@@ -221,7 +225,7 @@ test("a component to be consumed first stays while one whole assembly's worth is
 
   await stock(company, legId, 2);
   const short = await createJob(as.system(), tenOf(company, tableId));
-  expect(await linesOf(company, short.data!.jobId)).toEqual([
+  expect(await linesOf(company, short.unwrap()!.jobId)).toEqual([
     halvesLine(halfId, legId)
   ]);
 
@@ -230,7 +234,9 @@ test("a component to be consumed first stays while one whole assembly's worth is
     ...tenOf(company, tableId),
     jobId: "J-2"
   });
-  expect(await linesOf(company, enough.data!.jobId)).toEqual([legsLine(legId)]);
+  expect(await linesOf(company, enough.unwrap()!.jobId)).toEqual([
+    legsLine(legId)
+  ]);
 });
 
 test("stock at another location does not keep a component to be consumed first", async ({
@@ -247,7 +253,8 @@ test("stock at another location does not keep a component to be consumed first",
   const tableId = await tableOf(company, legId);
   await stock(company, legId, 100, company.otherLocationId);
 
-  const { data } = await createJob(as.system(), tenOf(company, tableId));
+  const settled = await createJob(as.system(), tenOf(company, tableId));
+  const data = settled.isOk() ? settled.value : null;
 
   expect(await linesOf(company, data!.jobId)).toEqual([
     halvesLine(halfId, legId)
@@ -279,7 +286,8 @@ test("a made component is replaced by its made successor, which is made by its o
   await supersede(company, oldFrameId, { to: frameId, factor: 2 });
   const tableId = await tableOf(company, oldFrameId, "Make to Order");
 
-  const { data } = await createJob(as.system(), tenOf(company, tableId));
+  const settled = await createJob(as.system(), tenOf(company, tableId));
+  const data = settled.isOk() ? settled.value : null;
 
   const [table, frame, ...others] = await jobMethodsOf(company, data!.jobId);
   expect(others).toEqual([]);
@@ -337,7 +345,8 @@ test("a made component whose successor is bought is pulled from stock, and nothi
   await supersede(company, oldFrameId, { to: boughtFrameId, factor: 2 });
   const tableId = await tableOf(company, oldFrameId, "Make to Order");
 
-  const { data } = await createJob(as.system(), tenOf(company, tableId));
+  const settled = await createJob(as.system(), tenOf(company, tableId));
+  const data = settled.isOk() ? settled.value : null;
 
   expect(await linesOf(company, data!.jobId)).toEqual([
     {
@@ -365,7 +374,8 @@ test("a made component to be consumed first is pulled while it is in stock, and 
   const tableId = await tableOf(company, oldFrameId, "Make to Order");
   await stock(company, oldFrameId, 30);
 
-  const { data } = await createJob(as.system(), tenOf(company, tableId));
+  const settled = await createJob(as.system(), tenOf(company, tableId));
+  const data = settled.isOk() ? settled.value : null;
 
   expect(await linesOf(company, data!.jobId)).toEqual([
     { ...legsLine(oldFrameId), description: "old frame" }

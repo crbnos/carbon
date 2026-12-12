@@ -8,12 +8,21 @@
 // one record's custom fields in record-custom-fields.test.ts.
 
 import {
+  BUILT_IN_SECTION_IDS,
+  DEFAULT_DOCUMENT_SETTINGS,
+  DEFAULT_THEME
+} from "@packages/documents/src/template";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
 } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { type Company, seed, TIME_ZONE, USER } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -43,7 +52,7 @@ describe("a settings page", () => {
       { kanbanOutput: "label" }
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await stored(ours)).toEqual({ ...before, kanbanOutput: "label" });
     expect(await stored(otherCompany)).toEqual(theirsBefore);
   });
@@ -85,7 +94,7 @@ describe("a settings page", () => {
       }
     );
 
-    expect(result.error?.message).toBe("Location not found");
+    expect(result).toBeRefused({ message: "Location not found" });
     expect(
       await company.db
         .selectFrom("companySettings")
@@ -107,7 +116,7 @@ describe("a settings page", () => {
       { planningWeekStartDay: "Sunday" }
     );
 
-    expect(result.data).toMatchObject({ warning: null });
+    expect(result).toBeOk(expect.objectContaining({ warning: null }));
     expect(
       (
         await company.db
@@ -135,7 +144,9 @@ describe("a settings page", () => {
       { planningWeekStartDay: "Monday" }
     );
 
-    expect(result.error?.message).toBe("Failed to update planning settings");
+    expect(result).toBeRefused({
+      message: "Failed to update planning settings"
+    });
   });
 
   test("saves the receivables billing address with its cleared fields", async ({
@@ -151,7 +162,7 @@ describe("a settings page", () => {
     await save({ name: "Acme", city: "Chicago", postalCode: "60601" });
     const result = await save({ city: null });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(
       await company.db
         .selectFrom("companyAccountsReceivableBillingAddress")
@@ -175,7 +186,7 @@ describe("a settings page", () => {
       { invoiceAutomation: "Post and Send via Stripe" }
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(
       await company.db
         .selectFrom("companySettings")
@@ -203,7 +214,7 @@ describe("a settings page", () => {
       { requirePauseReason: true }
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await requirePauseReasonStored(company)).toBe(true);
   });
 });
@@ -224,7 +235,7 @@ describe("a location's staffing requirement", () => {
           }
         }
       );
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       return receivedEvents({ companyId: company.companyId })
         .filter(({ name }) => name === "carbon/schedule.inputs.changed")
         .map(({ data }) => data.entityId);
@@ -302,7 +313,7 @@ describe("a printer route", () => {
         id,
         ...sent
       });
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       return keyOf(company, client, id);
     };
 
@@ -328,7 +339,7 @@ describe("a printer route", () => {
       ...route,
       mediaSizeId: ""
     });
-    expect(label.error).toMatchObject({
+    expect(label).toBeRefused({
       category: "validation",
       message: expect.stringContaining("Media size is required")
     });
@@ -339,7 +350,7 @@ describe("a printer route", () => {
       format: "pdf",
       mediaSizeId: ""
     });
-    expect(document.error).toBeNull();
+    expect(document).toBeOk();
     expect(await routesOf(company)).toMatchObject([
       { format: "pdf", mediaSizeId: null }
     ]);
@@ -356,7 +367,7 @@ describe("a printer route", () => {
       { ...route, apiKey: "secret" }
     );
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "internal",
       message: "Failed to save the printer API key"
     });
@@ -392,7 +403,7 @@ describe("a printer route", () => {
       id
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await routesOf(company)).toEqual([]);
     // `get_printer_api_key` finds no key without its route: read the vault.
     const { rows } = await sql`
@@ -429,6 +440,321 @@ describe("a printer route", () => {
     expect(await keyOf(otherCompany, client, foreign)).toBe("their secret");
     expect(await routesOf(otherCompany)).toMatchObject([{ id: foreign }]);
   });
+
+  test("prints a test label on a ZPL route only, and says when its printer cannot be reached", async ({
+    as,
+    company
+  }) => {
+    const testRoute = async (format: "zpl" | "pdf") => {
+      const id = `${company.prefix}-${format}`;
+      await seed(company, (trx) =>
+        trx
+          .insertInto("printerRoute")
+          .values({
+            id,
+            companyId: company.companyId,
+            name: `Test ${format}`,
+            format,
+            mediaSizeId: "label2x1",
+            // Nothing listens on port 1.
+            printerUrl: "http://127.0.0.1:1/print"
+          })
+          .execute()
+      );
+      return settings.testPrinterRoute(as.employee(PRINTING), { routeId: id });
+    };
+
+    expect(await testRoute("pdf")).toBeRefused({
+      category: "rule",
+      message:
+        "Test print is only supported for ZPL label printers with a media size configured."
+    });
+    expect(await testRoute("zpl")).toBeRefused({
+      category: "unavailable",
+      message: expect.stringContaining("Print failed:")
+    });
+  });
+});
+
+describe("a print job", () => {
+  const PRINTING = { "settings.printing": "all" } as const;
+  const job = async (company: Company, content: string | null) => {
+    const id = `${company.prefix}-job`;
+    await seed(company, (trx) =>
+      trx
+        .insertInto("printJob")
+        .values({
+          id,
+          companyId: company.companyId,
+          status: content ? "completed" : "generating",
+          contentType: content ? "zpl" : null,
+          content,
+          printerUrl: "https://pbx.example/print",
+          sourceDocument: "Receipt",
+          sourceDocumentId: `${company.prefix}-receipt`,
+          description: "Receipt labels",
+          createdBy: USER
+        })
+        .execute()
+    );
+    return id;
+  };
+  const jobsOf = (company: Company) =>
+    company.db
+      .selectFrom("printJob")
+      .select(["origin", "status", "content", "printerUrl"])
+      .where("companyId", "=", company.companyId)
+      .orderBy("createdAt")
+      .execute();
+
+  // Delivery runs in a job; a reprint that could not start it is still queued.
+  test("is queued again with its content even when its delivery cannot be started", async ({
+    as,
+    company
+  }) => {
+    const printJobId = await job(company, "^XA^FDBracket^FS^XZ");
+
+    const result = await refusingEvents({ companyId: company.companyId }, () =>
+      settings.reprintPrintJob(as.employee(PRINTING), { printJobId })
+    );
+
+    expect(result).toBeOk({ printJobId: expect.any(String) });
+    expect(await jobsOf(company)).toEqual([
+      {
+        origin: "auto",
+        status: "completed",
+        content: "^XA^FDBracket^FS^XZ",
+        printerUrl: "https://pbx.example/print"
+      },
+      {
+        origin: "reprint",
+        status: "queued",
+        content: "^XA^FDBracket^FS^XZ",
+        printerUrl: "https://pbx.example/print"
+      }
+    ]);
+  });
+
+  test("still generating is not reprinted", async ({ as, company }) => {
+    const printJobId = await job(company, null);
+
+    const result = await settings.reprintPrintJob(as.employee(PRINTING), {
+      printJobId
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: "Cannot reprint a job that is still generating"
+    });
+    expect(await jobsOf(company)).toHaveLength(1);
+  });
+});
+
+describe("the company's details", () => {
+  const COMPANY = { "settings.company": "all" } as const;
+  const address = {
+    addressLine1: "1 Main St",
+    city: "Springfield",
+    postalCode: "00000",
+    countryCode: "US",
+    timezone: TIME_ZONE
+  };
+  const stored = (company: Company) =>
+    company.db
+      .selectFrom("company")
+      .select(["name", "city", "baseCurrencyCode"])
+      .where("id", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+
+  test("save without a base currency, keeping the one the company has", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.updateCompanyDetails(as.employee(COMPANY), {
+      ...address,
+      name: "Renamed"
+    });
+
+    expect(result).toBeOk({ id: company.companyId });
+    expect(await stored(company)).toEqual({
+      name: "Renamed",
+      city: "Springfield",
+      baseCurrencyCode: "USD"
+    });
+  });
+
+  // The rows written in the old base move with it, in the same transaction.
+  test("move to a new base currency with the company's records, or not at all", async ({
+    as,
+    company
+  }) => {
+    const before = await stored(company);
+    const change = () =>
+      settings.updateCompanyDetails(as.employee(COMPANY), {
+        ...address,
+        name: "Renamed",
+        baseCurrencyCode: "CAD"
+      });
+
+    const refused = await withRefusedWrites(
+      company.db,
+      "currency",
+      sql`"code" = 'CAD'`,
+      change
+    );
+    expect(refused).toBeRefused({
+      category: "internal",
+      message: "Failed to update company"
+    });
+    expect(await stored(company)).toEqual(before);
+
+    expect(await change()).toBeOk({ id: company.companyId });
+    expect(await stored(company)).toEqual({
+      name: "Renamed",
+      city: "Springfield",
+      baseCurrencyCode: "CAD"
+    });
+  });
+});
+
+describe("a document layout", () => {
+  const TEMPLATES = { "settings.documentTemplates": "all" } as const;
+  const layout = {
+    documentType: "salesInvoice" as const,
+    blocks: [],
+    theme: { ...DEFAULT_THEME },
+    settings: { ...DEFAULT_DOCUMENT_SETTINGS },
+    headerSectionId: BUILT_IN_SECTION_IDS.header,
+    headerConfig: { showLogo: false }
+  };
+  const saved = async (company: Company) => ({
+    sections: await company.db
+      .selectFrom("documentSection")
+      .select(["id", "name", "placement", "config"])
+      .where("companyId", "=", company.companyId)
+      .execute(),
+    templates: await company.db
+      .selectFrom("documentTemplate")
+      .select(["documentType", "headerSectionId"])
+      .where("companyId", "=", company.companyId)
+      .execute()
+  });
+
+  test("forks the built-in header with its new layout, in the save of the template", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.saveDocumentTemplate(
+      as.employee(TEMPLATES),
+      layout
+    );
+
+    expect(result).toBeOk({ documentType: "salesInvoice" });
+    expect(await saved(company)).toMatchObject({
+      sections: [
+        {
+          id: BUILT_IN_SECTION_IDS.header,
+          name: "Default Header",
+          placement: "header",
+          config: { showLogo: false }
+        }
+      ],
+      templates: [
+        {
+          documentType: "salesInvoice",
+          headerSectionId: BUILT_IN_SECTION_IDS.header
+        }
+      ]
+    });
+  });
+
+  test("keeps the header's layout unsaved when the template cannot be saved", async ({
+    as,
+    company
+  }) => {
+    const result = await withRefusedWrites(
+      company.db,
+      "documentTemplate",
+      sql`true`,
+      () => settings.saveDocumentTemplate(as.employee(TEMPLATES), layout)
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to save document layout"
+    });
+    expect(await saved(company)).toEqual({ sections: [], templates: [] });
+  });
+});
+
+describe("a workflow integration's account", () => {
+  const INTEGRATIONS = { "settings.integrations": "all" } as const;
+  const account = async (company: Company) => {
+    const id = `${company.prefix}-account`;
+    await seed(company, (trx) =>
+      trx
+        .insertInto("integrationConnection")
+        .values({
+          id,
+          companyId: company.companyId,
+          pieceName: "slack",
+          name: "Acme workspace",
+          createdBy: USER
+        })
+        .execute()
+    );
+    return id;
+  };
+  const statusOf = async (company: Company, id: string) =>
+    (
+      await company.db
+        .selectFrom("integrationConnection")
+        .select("status")
+        .where("id", "=", id)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).status;
+
+  test("is revoked when disconnected; another company's is not found", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const ours = await account(company);
+    const theirs = await account(otherCompany);
+    const disconnect = (id: string) =>
+      settings.disconnectIntegrationConnection(as.employee(INTEGRATIONS), {
+        id
+      });
+
+    expect(await disconnect(ours)).toBeOk({ id: ours });
+    expect(await disconnect(theirs)).toBeRefused({
+      category: "notFound",
+      message: "Connection not found"
+    });
+    expect(await statusOf(company, ours)).toBe("Revoked");
+    expect(await statusOf(otherCompany, theirs)).toBe("Active");
+  });
+
+  test("stays connected when its token cannot be dropped", async ({
+    as,
+    company
+  }) => {
+    const id = await account(company);
+
+    const result = await settings.disconnectIntegrationConnection(
+      as.employee(INTEGRATIONS, {
+        system: clientRefusingWritesTo("rpc/revoke_connections")
+      }),
+      { id }
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to disconnect"
+    });
+    expect(await statusOf(company, id)).toBe("Active");
+  });
 });
 
 describe("managing the companies of a group", () => {
@@ -460,7 +786,7 @@ describe("managing the companies of a group", () => {
       }
     );
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(
       await company.db
         .selectFrom("company")
@@ -505,7 +831,7 @@ describe("an accounting integration", () => {
       { integrationId: "xero", syncEnabled: true }
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await metadataOf(company)).settings).toEqual({
       syncEnabled: false
     });
@@ -539,7 +865,7 @@ describe("an accounting integration", () => {
       periodLockPolicy: "park"
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const saved = await metadataOf(company);
     expect(saved.tenantId).toBe("t-1");
     expect(saved.settings.syncEnabled).toBe(true);
@@ -608,20 +934,22 @@ describe("an accounting integration", () => {
         to: "Pending"
       });
 
-    expect(await retry([failed, completed])).toEqual({
-      data: { count: 2, to: "Pending" },
-      error: null
+    expect(await retry([failed, completed])).toBeOk({
+      count: 2,
+      to: "Pending"
     });
 
     const refused = await retry([inFlight, foreign]);
-    expect(refused.error?.category).toBe("rule");
-    expect(refused.error?.cause).toEqual([
-      {
-        id: inFlight,
-        reason: `Sync operation ${inFlight} is being synced now. Wait for it to finish, then try again.`
-      },
-      { id: foreign, reason: `Sync operation ${foreign} not found` }
-    ]);
+    expect(refused).toBeRefused({ category: "rule" });
+    expect(refused).toBeRefused({
+      cause: [
+        {
+          id: inFlight,
+          reason: `Sync operation ${inFlight} is being synced now. Wait for it to finish, then try again.`
+        },
+        { id: foreign, reason: `Sync operation ${foreign} not found` }
+      ]
+    });
     expect(await statusOf(ours, failed)).toBe("Pending");
     expect(await statusOf(ours, completed)).toBe("Pending");
     expect(await statusOf(ours, inFlight)).toBe("In Flight");
@@ -689,7 +1017,7 @@ describe("a record's custom fields", () => {
       }
     );
 
-    expect(result).toEqual({ data: { ids: ["P-1"] }, error: null });
+    expect(result).toBeOk({ ids: ["P-1"] });
     expect(await partFields(company)).toEqual({ [color(company)]: "Red" });
     expect(await partFields(otherCompany)).toEqual({});
 
@@ -697,7 +1025,7 @@ describe("a record's custom fields", () => {
       as.employee({ parts: "all" }),
       { table: "part", ids: ["P-2"], customFields: { [color(company)]: "Red" } }
     );
-    expect(missing.error?.category).toBe("notFound");
+    expect(missing).toBeRefused({ category: "notFound" });
   });
 
   test("of a table the company group shares are changed in the group only", async ({
@@ -725,7 +1053,7 @@ describe("a record's custom fields", () => {
       }
     );
 
-    expect(result.data).toEqual({ ids: [ours.account("sales")] });
+    expect(result.unwrap()).toEqual({ ids: [ours.account("sales")] });
     expect(await fieldsOf(ours)).toEqual({ [color(ours)]: "Red" });
     expect(await fieldsOf(otherCompany)).toEqual(theirsBefore);
   });
@@ -755,11 +1083,11 @@ describe("a record's custom fields", () => {
       { sales: ["update"] }
     ];
     for (const held of refused) {
-      expect((await save(held, red)).error?.category).toBe("forbidden");
+      expect(await save(held, red)).toBeRefused({ category: "forbidden" });
     }
     expect(await partFields(company)).toEqual({});
 
-    expect((await save({ parts: ["update"] }, red)).error).toBeNull();
+    expect(await save({ parts: ["update"] }, red)).toBeOk();
     expect(await partFields(company)).toEqual(red);
   });
 
@@ -776,12 +1104,12 @@ describe("a record's custom fields", () => {
         customFields
       });
 
-    expect((await save("apiKey", {})).error?.category).toBe("validation");
+    expect(await save("apiKey", {})).toBeRefused({ category: "validation" });
     const unknown = await save("part", {
       [color(company)]: "Red",
       notAField: "junk"
     });
-    expect(unknown.error?.category).toBe("validation");
+    expect(unknown).toBeRefused({ category: "validation" });
     expect(await partFields(company)).toEqual({});
   });
 });
@@ -830,7 +1158,7 @@ describe("a custom field definition", () => {
         id,
         ...sent
       });
-      expect(result).toEqual({ data: { id }, error: null });
+      expect(result).toBeOk({ id });
       return stored(company);
     };
     const before = await stored(company);
@@ -864,11 +1192,11 @@ describe("a custom field definition", () => {
       id
     });
 
-    expect(updated.error).toMatchObject({
+    expect(updated).toBeRefused({
       category: "notFound",
       message: "The custom field could not be found"
     });
-    expect(deleted.error?.category).toBe("notFound");
+    expect(deleted).toBeRefused({ category: "notFound" });
     expect(await stored(otherCompany)).toEqual(before);
   });
 
@@ -879,7 +1207,7 @@ describe("a custom field definition", () => {
       id
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await stored(company)).toBeUndefined();
   });
 });
@@ -916,8 +1244,8 @@ describe("a serial sequence", () => {
       sequence(otherCompany.partId)
     );
 
-    expect(created.error).toBeNull();
-    expect(foreign.error?.category).toBe("notFound");
+    expect(created).toBeOk();
+    expect(foreign).toBeRefused({ category: "notFound" });
     expect(await sequencesOf(company)).toEqual([
       {
         id: expect.not.stringMatching("seq-chosen"),
@@ -959,14 +1287,13 @@ describe("a serial sequence", () => {
       `${otherCompany.prefix}-seq`,
       otherCompany.partId
     );
-    expect(otherItem.error?.category).toBe("notFound");
-    expect(foreign.error?.category).toBe("notFound");
+    expect(otherItem).toBeRefused({ category: "notFound" });
+    expect(foreign).toBeRefused({ category: "notFound" });
     expect(await sequencesOf(company)).toMatchObject([{ prefix: "SN" }]);
     expect(await sequencesOf(otherCompany)).toMatchObject([{ prefix: "SN" }]);
 
-    expect(await update(`${company.prefix}-seq`, company.partId)).toEqual({
-      data: { id: `${company.prefix}-seq` },
-      error: null
+    expect(await update(`${company.prefix}-seq`, company.partId)).toBeOk({
+      id: `${company.prefix}-seq`
     });
     expect(await sequencesOf(company)).toMatchObject([
       { itemId: company.partId, prefix: "NEW" }

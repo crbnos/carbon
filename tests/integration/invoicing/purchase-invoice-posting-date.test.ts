@@ -171,7 +171,7 @@ test("a future date, a date before the cutover and a caller without Edit on Jour
       invoiceId,
       postingDate
     });
-    expect(result.error?.message).toMatch(reason);
+    expect(result).toBeRefused({ message: expect.stringMatching(reason) });
     expect(await posted(company, invoiceId)).toEqual(before);
   }
 });
@@ -186,9 +186,9 @@ test("the date check and the post refuse a past date for a line that receives st
   const input = { invoiceId, postingDate: issued };
   const before = await posted(company, invoiceId);
   for (const refuse of [checkPurchaseInvoicePostingDate, postPurchaseInvoice]) {
-    expect((await refuse(caller, input)).error?.message).toMatch(
-      /receives stock posts today/
-    );
+    expect(await refuse(caller, input)).toBeRefused({
+      message: expect.stringMatching(/receives stock posts today/)
+    });
     expect(await posted(company, invoiceId)).toEqual(before);
   }
 });
@@ -211,7 +211,7 @@ test("a locked period refuses the date before claiming the draft", async ({
     invoiceId,
     postingDate: issued
   });
-  expect(result.error?.message).toMatch(/is locked/);
+  expect(result).toBeRefused({ message: expect.stringMatching(/is locked/) });
   expect(await posted(company, invoiceId)).toEqual(before);
 });
 
@@ -506,9 +506,10 @@ test("an invoice priced apart from its receipt is refused a past date, and posts
   const input = { invoiceId, postingDate: issued };
   const before = await posted(company, invoiceId);
   for (const refuse of [checkPurchaseInvoicePostingDate, postPurchaseInvoice]) {
-    expect((await refuse(caller, input)).error?.message).toBe(
-      "An invoice whose price differs from its receipt changes inventory cost, so it posts today."
-    );
+    expect(await refuse(caller, input)).toBeRefused({
+      message:
+        "An invoice whose price differs from its receipt changes inventory cost, so it posts today."
+    });
     expect(await posted(company, invoiceId)).toEqual(before);
   }
 

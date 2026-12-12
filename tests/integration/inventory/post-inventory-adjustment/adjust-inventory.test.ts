@@ -66,7 +66,7 @@ test("an increase of a batch item with only a batch number starts a lot with tha
       readableId: "B-100"
     }
   );
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
 
   const rows = await db
     .selectFrom("itemLedger as il")
@@ -118,7 +118,7 @@ test("an adjustment sets the stock of the owner it names", async ({
       projectId: project.projectId
     }
   );
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
 
   const stock = await project.db
     .selectFrom("itemStockQuantities")

@@ -251,16 +251,16 @@ test("the reverse operation needs Edit on journal entries and shows the rule's r
   const creator = await reverse({
     "accounting.journalEntries": ["view", "create"]
   });
-  expect(creator.error).toMatchObject({ category: "forbidden" });
+  expect(creator).toBeRefused({ category: "forbidden" });
 
   const tooLate = await reverse(ACCOUNTING, nextMonth(company));
-  expect(tooLate.error).toMatchObject({ category: "rule" });
+  expect(tooLate).toBeRefused({ category: "rule" });
   expect(await reversalsOf(company, journalId)).toEqual([]);
 
   const editor = await reverse({
     "accounting.journalEntries": ["view", "create", "update"]
   });
-  expect(editor.error).toBeNull();
+  expect(editor).toBeOk();
   expect(await reversalsOf(company, journalId)).toHaveLength(1);
 });
 
@@ -275,15 +275,15 @@ test("Copy Entry makes a Draft with the lines and dimensions, without document k
   const copied = await copyJournalEntry(as.employee(ACCOUNTING), {
     id: journalId
   });
-  expect(copied.error).toBeNull();
-  expect(copied.data!.copiedFrom).toBe(`${company.prefix}-JE-1`);
+  expect(copied).toBeOk();
+  expect(copied.unwrap()!.copiedFrom).toBe(`${company.prefix}-JE-1`);
 
-  expect(await journalOf(company, copied.data!.id)).toMatchObject({
+  expect(await journalOf(company, copied.unwrap()!.id)).toMatchObject({
     status: "Draft",
     description: "Monthly accrual",
     sourceType: "Manual"
   });
-  expect(await linesOf(company, copied.data!.id)).toEqual([
+  expect(await linesOf(company, copied.unwrap()!.id)).toEqual([
     {
       accountId: company.account("bank"),
       amount: 100,
@@ -309,7 +309,7 @@ test("Copy Entry refuses another company's journal and leaves no Draft", async (
   const copied = await copyJournalEntry(as.employee(ACCOUNTING), {
     id: journalId
   });
-  expect(copied.error).toMatchObject({
+  expect(copied).toBeRefused({
     category: "notFound",
     message: "Journal entry not found"
   });
@@ -339,7 +339,7 @@ test("the reverse operation shows a Closed period's refusal as a rule", async ({
     id: journalId,
     data: { postingDate: company.periodEnd }
   });
-  expect(reversed.error).toMatchObject({
+  expect(reversed).toBeRefused({
     category: "rule",
     message: "Accounting period is closed. Reopen it before posting."
   });

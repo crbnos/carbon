@@ -99,9 +99,10 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(first).toEqual({
-      data: { operationId: job.operationId, done: false, warning: null },
-      error: null
+    expect(first).toBeOk({
+      operationId: job.operationId,
+      done: false,
+      warning: null
     });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
@@ -113,8 +114,8 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(second.error).toBeNull();
-    expect(second.data?.done).toBe(true);
+    expect(second).toBeOk();
+    expect(second.unwrap().done).toBe(true);
     expect(await operation(f, job.operationId)).toEqual({
       status: "Done",
       produced: 2
@@ -140,7 +141,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0
@@ -163,7 +164,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await operation(f, job.operationId)).produced).toBe(0);
   });
 
@@ -203,7 +204,9 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.message).toMatch(/^Scan in these parts first:/);
+    expect(result).toBeRefused({
+      message: expect.stringMatching(/^Scan in these parts first:/)
+    });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0
@@ -222,7 +225,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await operation(f, job.operationId)).produced).toBe(1);
   });
 });

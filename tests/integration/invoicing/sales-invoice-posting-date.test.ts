@@ -255,7 +255,7 @@ test("a change to the payment term after preview requires confirming the new due
     ...input,
     expectedDueDate: preview.dateDue
   });
-  expect(stale.error).toMatchObject({
+  expect(stale).toBeRefused({
     category: "conflict",
     status: 409,
     message: expect.stringContaining("2026-12-30 to 2026-11-30")
@@ -375,7 +375,7 @@ test("future dates, dates before cutover, and missing Journal Entries Edit leave
     ]
   ] as const) {
     const result = await postSalesInvoice(caller, { invoiceId, postingDate });
-    expect(result.error?.message).toMatch(reason);
+    expect(result).toBeRefused({ message: expect.stringMatching(reason) });
     expect(await footprint(company, invoiceId)).toEqual(before);
   }
 });
@@ -421,12 +421,12 @@ test("the date preview and post refuse a service line with deferred revenue befo
   const caller = as.apiKey(finance);
   const input = { invoiceId, postingDate: issued };
   const before = await footprint(company, invoiceId);
-  expect(
-    (await checkSalesInvoicePostingDate(caller, input)).error?.message
-  ).toMatch(/defers revenue/i);
-  expect((await postSalesInvoice(caller, input)).error?.message).toMatch(
-    /defers revenue/i
-  );
+  expect(await checkSalesInvoicePostingDate(caller, input)).toBeRefused({
+    message: expect.stringMatching(/defers revenue/i)
+  });
+  expect(await postSalesInvoice(caller, input)).toBeRefused({
+    message: expect.stringMatching(/defers revenue/i)
+  });
   expect(await footprint(company, invoiceId)).toEqual(before);
 });
 
@@ -451,7 +451,9 @@ test.for(["Locked", "Closed"] as const)(
     const before = await footprint(company, invoiceId);
     expect(before.invoice.status).toBe("Draft");
     const result = await postSalesInvoice(caller, input);
-    expect(result.error?.message).toContain(closeStatus.toLowerCase());
+    expect(result).toBeRefused({
+      message: expect.stringContaining(closeStatus.toLowerCase())
+    });
     expect(await footprint(company, invoiceId)).toEqual(before);
   }
 );
@@ -479,12 +481,12 @@ test("a locked current period refuses an explicit today before claiming the invo
   const caller = as.apiKey({ "invoicing.salesInvoices": "all" });
   const input = { invoiceId, postingDate: company.today };
   const before = await footprint(company, invoiceId);
-  expect(
-    (await checkSalesInvoicePostingDate(caller, input)).error?.message
-  ).toMatch(/locked/i);
-  expect((await postSalesInvoice(caller, input)).error?.message).toMatch(
-    /locked/i
-  );
+  expect(await checkSalesInvoicePostingDate(caller, input)).toBeRefused({
+    message: expect.stringMatching(/locked/i)
+  });
+  expect(await postSalesInvoice(caller, input)).toBeRefused({
+    message: expect.stringMatching(/locked/i)
+  });
   expect(await footprint(company, invoiceId)).toEqual(before);
 });
 

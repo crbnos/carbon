@@ -47,15 +47,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const scan = await scanKanban(serviceContext(auth), { kanbanId: id });
   // A redirect, not data(): the root's flash middleware clears a flash set on
   // this request.
-  if (scan.data?.type === "job" && scan.data.message) {
+  if (scan.isErr()) return { data: null, error: scan.error.message };
+  if (scan.value.type === "job" && scan.value.message) {
     throw redirect(
-      path.to.job(scan.data.jobId),
-      await flash(request, error(null, scan.data.message))
+      path.to.job(scan.value.jobId),
+      await flash(request, error(null, scan.value.message))
     );
   }
-  return scan.error
-    ? { data: null, error: scan.error.message }
-    : { data: destination(id, scan.data), error: null };
+  return { data: destination(id, scan.value), error: null };
 }
 
 export default function KanbanRedirectRoute() {

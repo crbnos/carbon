@@ -6,7 +6,13 @@
 // each leaves stored. Two writers at once: the *-concurrency files.
 
 import type { callersOf } from "@tests/helpers/callers";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  unwrap
+} from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -79,8 +85,8 @@ const confirm = (
   });
 
 async function confirmed(f: Company, as: Callers, jobId: string) {
-  expect((await review(as, jobId)).error).toBeNull();
-  expect((await confirm(as, jobId, await latest(f, jobId))).error).toBeNull();
+  expect(await review(as, jobId)).toBeOk();
+  expect(await confirm(as, jobId, await latest(f, jobId))).toBeOk();
 }
 
 test("Review refuses a job that is not completed", async ({
@@ -89,9 +95,11 @@ test("Review refuses a job that is not completed", async ({
 }) => {
   const jobId = await jobIn(f, "running", "In Progress");
 
-  const { error } = await review(as, jobId);
+  const settled = await review(as, jobId);
 
-  expect(error?.message).toBe("Review opens when the Job is completed.");
+  expect(settled).toBeRefused({
+    message: "Review opens when the Job is completed."
+  });
   expect(await statuses(f, jobId)).toEqual([]);
 });
 
@@ -101,10 +109,10 @@ test("Review of a Closed job saves version 1 as Reviewed", async ({
 }) => {
   const jobId = await jobIn(f, "closed", "Closed");
 
-  const { data, error } = await review(as, jobId);
+  const settled = await review(as, jobId);
 
-  expect(error).toBeNull();
-  expect(data?.version).toBe(1);
+  expect(settled).toBeOk();
+  expect(unwrap(settled).version).toBe(1);
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);
@@ -120,8 +128,8 @@ test("a correction of a Confirmed version needs a reason", async ({
   const refused = await review(as, jobId);
   const corrected = await review(as, jobId, "Wrong lot recorded");
 
-  expect(refused.error?.message).toBe("A correction needs a reason.");
-  expect(corrected.error).toBeNull();
+  expect(refused).toBeRefused({ message: "A correction needs a reason." });
+  expect(corrected).toBeOk();
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Confirmed" },
     { version: 2, status: "Reviewed" }
@@ -136,9 +144,11 @@ test("Confirm refuses a job reopened since the review", async ({
   await review(as, jobId);
   await setJob(f, jobId, { status: "In Progress" });
 
-  const { error } = await confirm(as, jobId, await latest(f, jobId));
+  const settled = await confirm(as, jobId, await latest(f, jobId));
 
-  expect(error?.message).toBe("Confirm opens when the Job is completed.");
+  expect(settled).toBeRefused({
+    message: "Confirm opens when the Job is completed."
+  });
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);
@@ -152,11 +162,11 @@ test("Confirm refuses when the job changed since the review", async ({
   await review(as, jobId);
   await setJob(f, jobId, { quantity: 7 });
 
-  const { error } = await confirm(as, jobId, await latest(f, jobId));
+  const settled = await confirm(as, jobId, await latest(f, jobId));
 
-  expect(error?.message).toBe(
-    "The Job changed since the review. Review it again."
-  );
+  expect(settled).toBeRefused({
+    message: "The Job changed since the review. Review it again."
+  });
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);
@@ -177,9 +187,9 @@ test("Confirm accepts a version when only the item's name changed since the revi
       .execute()
   );
 
-  const { error } = await confirm(as, jobId, await latest(f, jobId));
+  const settled = await confirm(as, jobId, await latest(f, jobId));
 
-  expect(error).toBeNull();
+  expect(settled).toBeOk();
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Confirmed" }
   ]);
@@ -195,11 +205,12 @@ test("Confirm refuses a version reviewed again since the page loaded", async ({
   await setJob(f, jobId, { quantity: 7 });
   await review(as, jobId);
 
-  const { error } = await confirm(as, jobId, onScreen);
+  const settled = await confirm(as, jobId, onScreen);
 
-  expect(error?.message).toBe(
-    "The production record changed since you opened it. Reload the page."
-  );
+  expect(settled).toBeRefused({
+    message:
+      "The production record changed since you opened it. Reload the page."
+  });
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);
@@ -211,9 +222,11 @@ test("Confirm refuses a record of another job", async ({ company: f, as }) => {
   await review(as, jobId);
   await review(as, otherJobId);
 
-  const { error } = await confirm(as, jobId, await latest(f, otherJobId));
+  const settled = await confirm(as, jobId, await latest(f, otherJobId));
 
-  expect(error?.message).toBe("The production record could not be found.");
+  expect(settled).toBeRefused({
+    message: "The production record could not be found."
+  });
   expect(await statuses(f, otherJobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);
@@ -229,9 +242,9 @@ test("confirming a correction supersedes only that job's Confirmed version", asy
   await confirmed(f, as, otherJobId);
   await review(as, jobId, "Wrong lot recorded");
 
-  const { error } = await confirm(as, jobId, await latest(f, jobId));
+  const settled = await confirm(as, jobId, await latest(f, jobId));
 
-  expect(error).toBeNull();
+  expect(settled).toBeOk();
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Superseded" },
     { version: 2, status: "Confirmed" }
@@ -259,7 +272,7 @@ test("another company's job is not found by get, Review or Confirm", async ({
       now: "2026-11-02T08:00:00.000Z"
     })
   );
-  expect(reviewed.error).toBeNull();
+  expect(reviewed).toBeOk();
   const record = await latest(other, otherJobId);
 
   const got = await getProductionRecord(as.employee(VIEW), {
@@ -269,7 +282,9 @@ test("another company's job is not found by get, Review or Confirm", async ({
   const confirmedThere = await confirm(as, otherJobId, record);
 
   expect(
-    [got, reviewedAgain, confirmedThere].map((r) => r.error?.message)
+    [got, reviewedAgain, confirmedThere].map((r) =>
+      r.isErr() ? r.error.message : null
+    )
   ).toEqual([
     "The job could not be found.",
     "The job could not be found.",
@@ -285,7 +300,7 @@ test("a caller with View on Jobs cannot review, and with Edit cannot confirm", a
   const jobId = await jobIn(f, "gated");
 
   const viewer = await reviewProductionRecord(as.employee(VIEW), { jobId });
-  expect(viewer.error?.category).toBe("forbidden");
+  expect(viewer).toBeRefused({ category: "forbidden" });
   expect(await statuses(f, jobId)).toEqual([]);
 
   await review(as, jobId);
@@ -296,7 +311,7 @@ test("a caller with View on Jobs cannot review, and with Edit cannot confirm", a
     snapshotHash: record.snapshotHash
   });
 
-  expect(editor.error?.category).toBe("forbidden");
+  expect(editor).toBeRefused({ category: "forbidden" });
   expect(await statuses(f, jobId)).toEqual([
     { version: 1, status: "Reviewed" }
   ]);

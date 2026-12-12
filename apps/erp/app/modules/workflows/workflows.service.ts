@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { EntitlementRefusal } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
@@ -806,10 +807,9 @@ export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
     { feature: "WORKFLOWS" }
   );
   if (enabled) return null;
-  return ctx.error(
-    "entitlement",
-    defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
+  });
 }
 
 const optionsLogger = getLogger("erp", "workflows", "options");

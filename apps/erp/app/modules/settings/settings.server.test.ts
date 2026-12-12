@@ -20,7 +20,7 @@ describe("a settings operation", () => {
       testContext({ actor: employee({ settings: "all" }) }),
       {}
     );
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 
   it.each([
@@ -31,7 +31,7 @@ describe("a settings operation", () => {
       testContext({ actor: employee(held) }),
       { requireSupplierContactEmail: true }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   // Row-level security updates a custom field only with Edit on Custom Fields.
@@ -40,7 +40,7 @@ describe("a settings operation", () => {
       testContext({ actor: employee({ settings: ["view", "create"] }) }),
       { id: "field-1", name: "Hue" }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("refuses custom fields of more than 100 records in one call", async () => {
@@ -52,7 +52,7 @@ describe("a settings operation", () => {
         customFields: { color: "Red" }
       }
     );
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -62,7 +62,7 @@ describe("people settings", () => {
       testContext({ actor: employee({ settings: "all" }) }),
       { consoleEnabled: true }
     );
-    expect(result.error?.category).toBe("entitlement");
+    expect(result).toBeRefused({ category: "entitlement" });
   });
 
   it("generates a console PIN for a person only, never for an API key", () => {

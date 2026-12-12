@@ -125,7 +125,7 @@ test("the serial hold setting leaves an available ten-unit batch lot receivable"
   expect(lot?.tracking.trackedEntities[0]?.held).toBe(false);
   const payload = await dialogConfirmation(company, jobId);
   expect(payload).toEqual({ quantityComplete: 10 });
-  expect((await submit(company, jobId, payload)).error).toBeNull();
+  expect(await submit(company, jobId, payload)).toBeOk();
   expect(await receipts(company, jobId)).toEqual([
     { trackedEntityId: id, quantity: 10 }
   ]);
@@ -140,10 +140,10 @@ test("the dialog allows an empty selection with mixed holds and refuses it when 
   const { jobId } = await serialJob(company, 3);
   await holdUnits(company, true);
   const first = await dialogConfirmation(company, jobId);
-  expect((await submit(company, jobId, first)).error).toBeNull();
+  expect(await submit(company, jobId, first)).toBeOk();
   const reopen = () =>
     reopenJob(operationContext(company, client, USER), { jobId });
-  expect((await reopen()).error).toBeNull();
+  expect(await reopen()).toBeOk();
 
   const submitBlockedByHolds = async () => {
     const preview = await getJobReceiptPreview(db, jobId, company.companyId);
@@ -154,18 +154,18 @@ test("the dialog allows an empty selection with mixed holds and refuses it when 
   expect(await submitBlockedByHolds()).toBe(false);
   const fresh = await dialogConfirmation(company, jobId);
   expect(fresh.expectedUnitIds).toEqual([]);
-  expect((await submit(company, jobId, fresh)).error).toBeNull();
+  expect(await submit(company, jobId, fresh)).toBeOk();
   expect(await receiptStatus(company, jobId)).toEqual({
     status: "Completed",
     quantityReceivedToInventory: 1
   });
-  expect(await reopen()).toMatchObject({ error: null });
+  expect(await reopen()).toBeOk();
   await raiseIssue(company, 3);
   expect(await submitBlockedByHolds()).toBe(true);
   const held = await dialogConfirmation(company, jobId);
-  expect((await submit(company, jobId, held)).error?.message).toMatch(
-    /blocked by a quality issue/
-  );
+  expect(await submit(company, jobId, held)).toBeRefused({
+    message: expect.stringMatching(/blocked by a quality issue/)
+  });
   expect(await receiptStatus(company, jobId)).toEqual({
     status: "In Progress",
     quantityReceivedToInventory: 1
@@ -247,7 +247,9 @@ test("overlapping final MES and manual completions post the selected serial once
       );
     });
     expect((await posting)?.error).toBeNull();
-    expect((await manual)?.error?.message).toMatch(/reopen/i);
+    expect((await manual)!).toBeRefused({
+      message: expect.stringMatching(/reopen/i)
+    });
     expect(await receiptStatus(company, jobId)).toEqual({
       status: "Completed",
       quantityReceivedToInventory: 1
@@ -335,7 +337,7 @@ test("a final MES completion queued behind ERP leaves the receipt and operation 
         { timeout: 10_000 }
       );
     });
-    expect((await manual)?.error).toBeNull();
+    expect((await manual)!).toBeOk();
     expect((await posting)?.error?.message).toMatch(
       /job is already completed/i
     );
@@ -354,9 +356,8 @@ test("a final MES completion queued behind ERP leaves the receipt and operation 
       quantityReceivedToInventory: 1
     });
     expect(
-      (await reopenJob(operationContext(company, client, USER), { jobId }))
-        .error
-    ).toBeNull();
+      await reopenJob(operationContext(company, client, USER), { jobId })
+    ).toBeOk();
     expect((await completeSerial()).error?.message).toMatch(
       /already been received/i
     );
@@ -403,10 +404,10 @@ test("holds off: stale named preview cannot replace a rejected serial with its p
   });
   const stale = await submit(company, jobId, before);
   expect(await receipts(company, jobId)).toEqual([]);
-  expect(stale.error?.message).toMatch(/reopen/i);
+  expect(stale).toBeRefused({ message: expect.stringMatching(/reopen/i) });
   expect(await receiptStatus(company, jobId)).toEqual(originalJob);
   const fresh = await dialogConfirmation(company, jobId);
-  expect((await submit(company, jobId, fresh)).error).toBeNull();
+  expect(await submit(company, jobId, fresh)).toBeOk();
   expect(await receipts(company, jobId)).toEqual([
     { trackedEntityId: `${company.prefix}-unit-2`, quantity: 1 }
   ]);
@@ -460,7 +461,7 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
   });
   const stale = await submit(company, jobId, before);
   expect(await receipts(company, jobId)).toEqual([]);
-  expect(stale.error?.message).toMatch(/reopen/i);
+  expect(stale).toBeRefused({ message: expect.stringMatching(/reopen/i) });
   expect(await receiptStatus(company, jobId)).toEqual(originalJob);
 
   // Each open reads the new state. A quantity edit and exchanging the seed
@@ -473,9 +474,9 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
       .where("id", "=", seedId)
       .execute();
   });
-  expect((await submit(company, jobId, afterRelease)).error?.message).toMatch(
-    /reopen/i
-  );
+  expect(await submit(company, jobId, afterRelease)).toBeRefused({
+    message: expect.stringMatching(/reopen/i)
+  });
   const afterResize = await dialogConfirmation(company, jobId);
   await seed(company, async (trx) => {
     await trx
@@ -484,9 +485,9 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
       .where("id", "=", seedId)
       .execute();
   });
-  expect((await submit(company, jobId, afterResize)).error?.message).toMatch(
-    /reopen/i
-  );
+  expect(await submit(company, jobId, afterResize)).toBeRefused({
+    message: expect.stringMatching(/reopen/i)
+  });
   expect(await receipts(company, jobId)).toEqual([]);
   const sequence = await db
     .selectFrom("itemSerialSequence")
@@ -495,7 +496,7 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
     .executeTakeFirstOrThrow();
   expect(Number(sequence.next)).toBe(0);
   const fresh = await dialogConfirmation(company, jobId);
-  expect((await submit(company, jobId, fresh)).error).toBeNull();
+  expect(await submit(company, jobId, fresh)).toBeOk();
   expect(await receipts(company, jobId)).toEqual([
     { trackedEntityId: `${company.prefix}-unit-1`, quantity: 1 }
   ]);
@@ -550,11 +551,11 @@ for (const mode of ["consumed to project", "Non-Inventory"] as const) {
     const stale = await submit(company, jobId, before);
     expect(await receipts(company, jobId)).toEqual([]);
     expect(await receiptStatus(company, jobId)).toEqual(original);
-    expect(stale.error?.message).toMatch(/reopen/i);
+    expect(stale).toBeRefused({ message: expect.stringMatching(/reopen/i) });
     expect(before.expectedUnitIds).toBeUndefined();
     expect(before.expectedReceiptPreview).toMatch(/^[0-9a-f]{32}$/);
     const fresh = await dialogConfirmation(company, jobId);
     expect(fresh.expectedUnitIds).toEqual([`${company.prefix}-unit-1`]);
-    expect((await submit(company, jobId, fresh)).error).toBeNull();
+    expect(await submit(company, jobId, fresh)).toBeOk();
   });
 }

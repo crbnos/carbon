@@ -33,7 +33,7 @@ test("a create sent an existing record's id leaves that record alone", async ({
     { id: existing, code: "NEW", name: "New unit" }
   );
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   const units = await company.db
     .selectFrom("unitOfMeasure")
     .select(["id", "code"])

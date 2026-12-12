@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { readGate } from "@carbon/api/permissions";
-import type { CarbonError } from "@carbon/api/service-fn.server";
+import type { ServiceError } from "@carbon/api/refusal";
 import { readClaimsFresh } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import {
@@ -11,6 +11,7 @@ import {
   getUserScopedClient
 } from "@carbon/auth/client.server";
 import type { Gate } from "@carbon/database/access";
+import type { Result } from "@carbon/database/postgrest";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
@@ -265,11 +266,11 @@ function problemLines(
  *  than a failure skips the chunk. */
 function deleteCounts<T>(
   ids: string[],
-  result: { data: T | null; error: CarbonError | null },
+  result: Result<T, ServiceError>,
   deleted: (data: T) => number
 ): TableBulkActionResult {
-  if (result.error || !result.data) {
-    return result.error?.category === "internal"
+  if (result.isErr()) {
+    return result.error.category === "internal"
       ? {
           done: 0,
           skipped: 0,
@@ -279,7 +280,7 @@ function deleteCounts<T>(
         }
       : { done: 0, skipped: ids.length, failed: 0 };
   }
-  const done = deleted(result.data);
+  const done = deleted(result.value);
   return { done, skipped: ids.length - done, failed: 0 };
 }
 
@@ -349,10 +350,10 @@ const BULK_ACTIONS = {
         ids: ofType,
         change
       });
-      if (result.error) throw new Error(result.error.message);
+      if (result.isErr()) throw new Error(result.error.message);
       return {
-        done: result.data.done,
-        skipped: result.data.skipped + (ids.length - ofType.length),
+        done: result.value.done,
+        skipped: result.value.skipped + (ids.length - ofType.length),
         failed: 0
       };
     }
@@ -372,8 +373,8 @@ const BULK_ACTIONS = {
         // choose from: the jobs after it go on the same PO.
         carriedPurchaseOrders: carriedPurchaseOrders(carry)
       });
-      if (result.error) throw new Error(result.error.message);
-      const { released, warnings, failed, skipped } = result.data;
+      if (result.isErr()) throw new Error(result.error.message);
+      const { released, warnings, failed, skipped } = result.value;
       return {
         done: released.length,
         skipped: skipped.length,
@@ -383,7 +384,7 @@ const BULK_ACTIONS = {
         // notification.
         ...problemLines(failed, warnings),
         carry: {
-          purchaseOrdersBySupplierId: result.data.purchaseOrdersBySupplierId
+          purchaseOrdersBySupplierId: result.value.purchaseOrdersBySupplierId
         }
       };
     }
@@ -427,15 +428,15 @@ const BULK_ACTIONS = {
         batchIds: ids,
         carriedPurchaseOrders: carriedPurchaseOrders(carry)
       });
-      if (result.error) throw new Error(result.error.message);
-      const { released, failed, skipped } = result.data;
+      if (result.isErr()) throw new Error(result.error.message);
+      const { released, failed, skipped } = result.value;
       return {
         done: released.length,
         skipped: skipped.length,
         failed: failed.length,
         ...problemLines(failed),
         carry: {
-          purchaseOrdersBySupplierId: result.data.purchaseOrdersBySupplierId
+          purchaseOrdersBySupplierId: result.value.purchaseOrdersBySupplierId
         }
       };
     }
@@ -450,8 +451,8 @@ const BULK_ACTIONS = {
       const result = await dissolveBatches(await jobServiceContext(context), {
         batchIds: ids
       });
-      if (result.error) throw new Error(result.error.message);
-      const { dissolved, failed, skipped } = result.data;
+      if (result.isErr()) throw new Error(result.error.message);
+      const { dissolved, failed, skipped } = result.value;
       return {
         done: dissolved,
         skipped,

@@ -69,11 +69,11 @@ describe("updating a shift", () => {
     const ctx = as.employee(PEOPLE);
 
     const saved = await updateShift(ctx, day(id, company.locationId));
-    expect(saved).toEqual({ data: { id }, error: null });
+    expect(saved).toBeOk({ id });
     expect(await notices(company)).toEqual([["shift", id]]);
 
     const moved = await updateShift(ctx, day(id, company.otherLocationId));
-    expect(moved.error).toBeNull();
+    expect(moved).toBeOk();
     expect(await shiftOf(company, id)).toEqual({
       name: "Day",
       locationId: company.otherLocationId
@@ -96,7 +96,7 @@ describe("updating a shift", () => {
       day(id, company.locationId)
     );
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await shiftOf(otherCompany, id)).toEqual({
       name: "Night",
       locationId: otherCompany.locationId

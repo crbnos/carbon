@@ -4503,7 +4503,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Yıllık. Şirketin marjinal borçlanma oranından başlar"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Aynı anda başka bir değişiklik kaydedildi. Tekrar deneyin."
 
 msgid "Another company in the group has transactions"
 msgstr "Gruptaki başka bir şirketin işlemleri var"
@@ -17109,7 +17109,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Yine de bir «{table}» kaydı tarafından kullanılıyor; önce bunu kaldırın."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Hâlâ başka bir kayıt tarafından kullanılıyor; önce onu kaldırın."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Tedarikçiye ait muhasebe tarafına hiçbir zaman dokunmaz. Önce siparişin sevkiyatlarını ve avanslarını hükümsüz kılın ve satırlarını alış faturalarından kaldırın. Bunu yapana kadar reddedilir."
@@ -32561,7 +32561,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Envanteri aşağısına düşmesini istemediğiniz kesikli eşik."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "Veritabanı şu anda kullanılabilir değil. Birazdan tekrar deneyin."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "İş emri'nin miktar'ının ne zaman gerekli olduğu — gecikmenin ölçüldüğü ölçü, ve (Son tarih Türü ile) iş emirleri'nin kapasite talep ettiği sıra. Yerleştirilme ankörü değildir; son tarih'i olmayan bir iş emri yine de zamanlandırılır."
@@ -37801,7 +37801,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Gerekçeniz ve kararınız denetim günlüğünde saklanır."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Oturumunuz sona erdi. Yeniden oturum açın."
 
 msgid "Your session was locked after inactivity."
 msgstr "Oturumunuz hareketsizlikten sonra kilitlendi."

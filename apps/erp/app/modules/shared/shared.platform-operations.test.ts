@@ -27,7 +27,7 @@ describe("uploading a model", () => {
       ...upload,
       path: "company-2/models/model-1.step"
     });
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "validation",
       message: "Invalid model path"
     });
@@ -38,7 +38,7 @@ describe("uploading a model", () => {
       ...upload,
       path: "company-1/../company-2/models/model-1.step"
     });
-    expect(result.error).toMatchObject({ category: "validation" });
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -55,7 +55,7 @@ describe("importing a CSV file", () => {
       as({ inventory: ["view", "create"] }),
       stockImport
     );
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("needs the table's own module", async () => {
@@ -63,7 +63,7 @@ describe("importing a CSV file", () => {
       ...stockImport,
       table: "part"
     });
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("refuses a file whose required fields are not mapped", async () => {
@@ -73,8 +73,10 @@ describe("importing a CSV file", () => {
       table: "part",
       columnMappings: { id: "", readableId: "Part Number", name: "Name" }
     });
-    expect(result.error?.category).toBe("validation");
-    expect(result.error?.message).toContain("ID is required");
+    expect(result).toBeRefused({ category: "validation" });
+    expect(result).toBeRefused({
+      message: expect.stringContaining("ID is required")
+    });
   });
 
   // A moved table still imports for the page that keeps writing it; reaching
@@ -89,7 +91,7 @@ describe("importing a CSV file", () => {
         ...stockImport,
         table
       });
-      expect(result.error?.category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
     }
   );
 
@@ -100,7 +102,7 @@ describe("importing a CSV file", () => {
         ...stockImport,
         table
       });
-      expect(result.error).toMatchObject({ category: "forbidden" });
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 });
@@ -118,7 +120,7 @@ describe("creating a Jira issue for an action task", () => {
       ...task,
       entityType: "changeOrderActionTask"
     });
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("needs quality, not parts, for an issue's task", async () => {
@@ -126,7 +128,7 @@ describe("creating a Jira issue for an action task", () => {
       ...task,
       entityType: "nonConformanceActionTask"
     });
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -134,6 +136,6 @@ describe("creating a workflow", () => {
   it("is refused when the company's plan has no workflows", async () => {
     const ctx = as({ workflows: ["create"] });
     const result = await createWorkflow(ctx, { name: "Notify on release" });
-    expect(result.error).toMatchObject({ category: "entitlement" });
+    expect(result).toBeRefused({ category: "entitlement" });
   });
 });

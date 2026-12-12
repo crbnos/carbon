@@ -186,7 +186,7 @@ test("a generated batch follows its line's received quantity while the receipt i
     field: "receivedQuantity",
     value: "3"
   });
-  expect(updated.error).toBeFalsy();
+  expect(updated).toBeOk();
 
   const [received] = await batchesOf(company, receiptId);
   expect(received).toMatchObject({ status: "On Hold" });

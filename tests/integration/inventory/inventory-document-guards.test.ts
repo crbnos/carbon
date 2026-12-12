@@ -273,7 +273,7 @@ describe("a posted receipt or shipment is a record", () => {
       locationId: f.otherLocationId
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await receiptLineIds(postedReceipt.id)).toEqual(before);
   });
 
@@ -288,7 +288,7 @@ describe("a posted receipt or shipment is a record", () => {
       locationId: f.otherLocationId
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await shipmentLineIds(postedShipment.id)).toEqual(before);
   });
 
@@ -312,7 +312,7 @@ describe("a posted receipt or shipment is a record", () => {
     });
 
     for (const result of [updated, split, deleted]) {
-      expect(result.error).toMatchObject({
+      expect(result).toBeRefused({
         category: "rule",
         message: "A posted receipt can no longer be changed"
       });
@@ -340,7 +340,7 @@ describe("a posted receipt or shipment is a record", () => {
     });
 
     for (const result of [updated, split, deleted]) {
-      expect(result.error).toMatchObject({
+      expect(result).toBeRefused({
         category: "rule",
         message: "A posted shipment can no longer be changed"
       });
@@ -353,7 +353,7 @@ describe("a posted receipt or shipment is a record", () => {
       receiptId: postedReceipt.id
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "conflict",
       message: "This receipt has already been posted"
     });
@@ -373,7 +373,7 @@ describe("a posted receipt or shipment is a record", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
   });
 });
 
@@ -396,7 +396,7 @@ describe("a receipt line's batch", () => {
       trackedEntityId: ids.otherLot
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await lot()).toEqual(before);
   });
 
@@ -407,7 +407,7 @@ describe("a receipt line's batch", () => {
       batchNumber: "B-1",
       quantity: 5
     });
-    expect(created.error).toBeNull();
+    expect(created).toBeOk();
     const batch = await f.db
       .selectFrom("trackedEntity")
       .select("id")
@@ -423,7 +423,7 @@ describe("a receipt line's batch", () => {
       trackedEntityId: batch.id
     });
 
-    expect(renamed.error).toBeNull();
+    expect(renamed).toBeOk();
     const after = await f.db
       .selectFrom("trackedEntity")
       .select("readableId")
@@ -439,7 +439,7 @@ describe("inventory counts", () => {
       id: ids.postedCount
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     const count = await f.db
       .selectFrom("inventoryCount")
       .select("id")
@@ -454,7 +454,7 @@ describe("inventory counts", () => {
       countedQuantity: 3
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(result).toBeRefused({ category: "conflict" });
   });
 
   test("records the caller as the counter, whatever the input names", async () => {
@@ -464,7 +464,7 @@ describe("inventory counts", () => {
       countedBy: `${f.prefix}-someone-else`
     } as never);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const line = await f.db
       .selectFrom("inventoryCountLine")
       .select(["countedQuantity", "countedBy", "updatedBy"])
@@ -493,7 +493,7 @@ describe("a stock correction", () => {
       correctedQuantity: 9
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const correction = await f.db
       .selectFrom("itemLedger")
       .select("createdBy")
@@ -512,8 +512,8 @@ describe("another company's records", () => {
       trackedEntityIds: [ids.otherLotOfOtherCompany]
     });
 
-    expect(receipt.error?.category).toBe("notFound");
-    expect(expirations.data).toEqual({});
+    expect(receipt).toBeRefused({ category: "notFound" });
+    expect(expirations.unwrap()).toEqual({});
   });
 
   test("are never updated into the active company", async () => {
@@ -523,7 +523,7 @@ describe("another company's records", () => {
       locationId: f.locationId
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     const unit = await f.db
       .selectFrom("storageUnit")
       .select(["name", "companyId"])
@@ -584,7 +584,7 @@ describe("completing a stock transfer", () => {
       status: "Completed"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await statusOf(id)).toBe("Released");
   });
 
@@ -596,7 +596,7 @@ describe("completing a stock transfer", () => {
       status: "Completed"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await statusOf(id)).toBe("Draft");
   });
 
@@ -608,10 +608,7 @@ describe("completing a stock transfer", () => {
       status: "Completed"
     });
 
-    expect(result).toEqual({
-      data: { id, status: "Completed" },
-      error: null
-    });
+    expect(result).toBeOk({ id, status: "Completed" });
     expect(await statusOf(id)).toBe("Completed");
   });
 });
@@ -669,7 +666,7 @@ describe("picking and editing a stock transfer", () => {
       locationId: f.locationId
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await movementsOf(id)).toEqual([]);
   });
 
@@ -680,7 +677,7 @@ describe("picking and editing a stock transfer", () => {
       quantity: 5,
       locationId: f.locationId
     });
-    expect(picked.error).toBeNull();
+    expect(picked).toBeOk();
     // The last pick completes a transfer by itself.
     await f.db
       .updateTable("stockTransfer")
@@ -694,7 +691,7 @@ describe("picking and editing a stock transfer", () => {
       locationId: f.locationId
     });
 
-    expect(unpicked.error).toBeNull();
+    expect(unpicked).toBeOk();
     const transfer = await f.db
       .selectFrom("stockTransfer")
       .select(["status", "completedAt"])
@@ -727,7 +724,7 @@ describe("picking and editing a stock transfer", () => {
       locationId: elsewhere
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await movementsOf(id)).toEqual([]);
   });
 
@@ -759,7 +756,7 @@ describe("picking and editing a stock transfer", () => {
       locationId: f.locationId
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await movementsOf(id)).toEqual([]);
   });
 
@@ -775,7 +772,7 @@ describe("picking and editing a stock transfer", () => {
       lines: [{ itemId: f.partId, toStorageUnitId: ids.otherUnit, quantity: 1 }]
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     const after = await f.db
       .selectFrom("stockTransfer")
       .select("id")
@@ -794,7 +791,7 @@ describe("picking and editing a stock transfer", () => {
       value: null
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 
   test("refuses a line's storage unit at another location", async () => {
@@ -806,7 +803,7 @@ describe("picking and editing a stock transfer", () => {
       value: ids.otherUnit
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     const line = await f.db
       .selectFrom("stockTransferLine")
       .select("fromStorageUnitId")

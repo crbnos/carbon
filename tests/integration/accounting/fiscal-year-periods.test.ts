@@ -100,8 +100,8 @@ test("a fiscal year starts in the settings' month for a key on Accounting Period
   const created = await createFiscalYearPeriods(contextOf(f, client), {
     fiscalYear: 2027
   });
-  expect(created.error).toBeNull();
-  expect(created.data!.ids).toHaveLength(12);
+  expect(created).toBeOk();
+  expect(created.unwrap()!.ids).toHaveLength(12);
   const periods = await f.periods();
   expect([periods[0], periods.at(-1)]).toEqual([
     { startDate: "2026-07-01", endDate: "2026-07-31" },
@@ -117,7 +117,7 @@ test("a fiscal year starts in January for a company with no fiscal year settings
   const created = await createFiscalYearPeriods(contextOf(f, client), {
     fiscalYear: 2027
   });
-  expect(created.error).toBeNull();
+  expect(created).toBeOk();
   const periods = await f.periods();
   expect([periods[0], periods.at(-1)]).toEqual([
     { startDate: "2027-01-01", endDate: "2027-01-31" },
@@ -136,13 +136,13 @@ test("refuses a fiscal year shown from another start month, and creates no perio
     fiscalYear: 2027,
     startMonth: 4
   });
-  expect(refused.error?.category).toBe("rule");
+  expect(refused).toBeRefused({ category: "rule" });
   expect(await f.periods()).toEqual([]);
 
   const created = await createFiscalYearPeriods(contextOf(f, client), {
     fiscalYear: 2027,
     startMonth: 7
   });
-  expect(created.error).toBeNull();
-  expect(created.data!.ids).toHaveLength(12);
+  expect(created).toBeOk();
+  expect(created.unwrap()!.ids).toHaveLength(12);
 });

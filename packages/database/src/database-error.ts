@@ -661,14 +661,6 @@ export function toDatabaseError(
   return new DatabaseError({ kind, reason: why, code, cause });
 }
 
-/** The text of a RAISE in our SQL, else null. */
-export function raisedText(error: unknown): string | null {
-  const failure = classify(error);
-  return failure?.kind === "raised"
-    ? (failure.reason?.values.text ?? null)
-    : null;
-}
-
 /**
  * Whether a failure means nothing was written, so the same write can run
  * again: a rolled-back transaction, or a request that never reached the

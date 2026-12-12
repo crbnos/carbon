@@ -52,12 +52,8 @@ test("a job takes the item's active method, and each made part's under it, sized
     uses: [{ itemId: company.partId, quantity: 9 }]
   });
 
-  const { data, error } = await createJob(
-    as.system(),
-    jobFor(company, tableId)
-  );
-
-  expect(error).toBeNull();
+  const settled = await createJob(as.system(), jobFor(company, tableId));
+  const data = settled.unwrap();
   expect(await jobMethodsOf(company, data!.jobId)).toEqual([
     {
       itemId: tableId,
@@ -134,12 +130,8 @@ test("a job starts its item's lead time before it is due, with the scrap its ite
       .execute()
   );
 
-  const { data, error } = await createJob(
-    as.system(),
-    jobFor(company, tableId)
-  );
-
-  expect(error).toBeNull();
+  const settled = await createJob(as.system(), jobFor(company, tableId));
+  const data = settled.unwrap();
   expect(
     await db
       .selectFrom("job")
@@ -206,12 +198,8 @@ test("a job takes the steps, parameters and tools of the operations it copies", 
       .execute();
   });
 
-  const { data, error } = await createJob(
-    as.system(),
-    jobFor(company, tableId)
-  );
-
-  expect(error).toBeNull();
+  const settled = await createJob(as.system(), jobFor(company, tableId));
+  const data = settled.unwrap();
   const assemble = await db
     .selectFrom("jobOperation")
     .select("id")
@@ -260,7 +248,7 @@ test("a job is not created for another company's item", async ({
     jobFor(company, otherCompany.assemblyId)
   );
 
-  expect(result.error).toMatchObject({
+  expect(result).toBeRefused({
     category: "notFound",
     message:
       "The item could not be found. It may have been deleted, or it belongs to another company."

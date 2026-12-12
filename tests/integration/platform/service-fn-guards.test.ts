@@ -257,7 +257,7 @@ describe("published operations hold their routes' checks", () => {
       unitOfMeasureCode: "EA"
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "rule",
       message: LOCKED_REVISION_MESSAGE
     });
@@ -273,7 +273,7 @@ describe("published operations hold their routes' checks", () => {
       changeType: "Version"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(
       await count("changeOrderAffectedItem", "changeOrderId", ids.doneNotice)
     ).toBe(0);
@@ -287,7 +287,7 @@ describe("published operations hold their routes' checks", () => {
       status: "Completed"
     } as never);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const created = await db
       .selectFrom("warehouseTransfer")
       .select("status")
@@ -303,7 +303,7 @@ describe("published operations hold their routes' checks", () => {
       notes: "changed"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
   });
 
   test("never moves a Draft warehouse transfer's status through an edit", async () => {
@@ -313,7 +313,7 @@ describe("published operations hold their routes' checks", () => {
       status: "Completed"
     } as never);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const transfer = await db
       .selectFrom("warehouseTransfer")
       .select(["status", "reference"])
@@ -332,8 +332,8 @@ describe("published operations hold their routes' checks", () => {
       status: "Draft"
     });
 
-    expect(posted.error?.category).toBe("validation");
-    expect(reopened.error).toMatchObject({
+    expect(posted).toBeRefused({ category: "validation" });
+    expect(reopened).toBeRefused({
       category: "rule",
       message: "Only a pending count can be reopened"
     });
@@ -356,7 +356,7 @@ describe("published operations hold their routes' checks", () => {
       requiresSerialTracking: true
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(
       await count(
         "stockTransferLine",
@@ -379,7 +379,7 @@ describe("published operations hold their routes' checks", () => {
       requiresSerialTracking: true
     } as never);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const line = await db
       .selectFrom("stockTransferLine")
       .select("pickedQuantity")
@@ -396,11 +396,11 @@ describe("published operations hold their routes' checks", () => {
       shipmentId: ids.postedShipment
     });
 
-    expect(receipt.error).toMatchObject({
+    expect(receipt).toBeRefused({
       category: "rule",
       message: "Cannot delete a posted receipt"
     });
-    expect(shipment.error).toMatchObject({
+    expect(shipment).toBeRefused({
       category: "rule",
       message: "Cannot delete a posted shipment"
     });
@@ -420,7 +420,7 @@ describe("published operations hold their routes' checks", () => {
       locationId: ids.plant
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "validation",
       message: "Serial items can only have a quantity of 1"
     });

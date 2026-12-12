@@ -186,7 +186,7 @@ describe("an MRP run racing a person", () => {
           id,
           locationId: f.locationId
         });
-        expect(firmed.error).toBeNull();
+        expect(firmed).toBeOk();
         // planned from the first read: the order is still the run's
         return runWrite(f, {
           generated: [replanned(f)],
@@ -290,7 +290,7 @@ describe("an MRP run racing a person", () => {
       ),
       { id, locationId: f.locationId }
     );
-    expect(firmed.error).toBeNull();
+    expect(firmed).toBeOk();
 
     await expect(
       writePlanningActions(f.db, {

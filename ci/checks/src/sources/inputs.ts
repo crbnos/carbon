@@ -60,3 +60,9 @@ export const routeTypescript = (root: string) =>
     "apps/academy/app/routes",
     "apps/starter/app/routes"
   ]);
+
+/** The ERP's operations: one `{module}.server.ts` per module, `defineServiceFn` bodies only. */
+export const operationTypescript = (root: string) =>
+  loadTypescriptFiles(root, ["apps/erp/app/modules"]).filter(({ file }) =>
+    /^apps\/erp\/app\/modules\/[^/]+\/[^/]+\.server\.ts$/.test(file)
+  );

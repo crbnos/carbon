@@ -148,10 +148,7 @@ describe("overrideExchangeRate", () => {
       { currencyCode: "EUR", rate: 0.75 }
     );
 
-    expect(result).toEqual({
-      data: { currencyCode: "EUR", rate: 0.75 },
-      error: null
-    });
+    expect(result).toBeOk({ currencyCode: "EUR", rate: 0.75 });
     expect(await overridesOf(company)).toEqual([
       {
         currencyCode: "EUR",
@@ -185,7 +182,7 @@ describe("overrideExchangeRate", () => {
       rate: 2
     });
 
-    expect(result.error).toMatchObject({ category: "rule" });
+    expect(result).toBeRefused({ category: "rule" });
     expect(await overridesOf(company)).toEqual([]);
   });
 });
@@ -203,7 +200,7 @@ test("a reset removes this company's pin of that currency only", async ({
     currencyCode: "EUR"
   });
 
-  expect(result).toEqual({ data: { currencyCode: "EUR" }, error: null });
+  expect(result).toBeOk({ currencyCode: "EUR" });
   expect(
     (await overridesOf(company)).map((row) => [row.currencyCode, row.rate])
   ).toEqual([["GBP", 0.7]]);
@@ -253,10 +250,7 @@ describe("updateCurrency", () => {
       displayedRate
     });
 
-    expect(result).toEqual({
-      data: { currencyId: currency.currencyId },
-      error: null
-    });
+    expect(result).toBeOk({ currencyId: currency.currencyId });
     expect((await overridesOf(company)).map((row) => row.rate)).toEqual([
       pinned
     ]);
@@ -313,7 +307,7 @@ describe("updateCurrency", () => {
       displayedRate: 0.8
     });
 
-    expect(result.error).toMatchObject({ category: "notFound" });
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await overridesOf(company)).toEqual([]);
     expect((await overridesOf(otherCompany)).map((row) => row.rate)).toEqual([
       0.8

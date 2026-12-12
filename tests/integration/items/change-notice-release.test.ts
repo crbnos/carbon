@@ -193,7 +193,7 @@ test("a released Version becomes the item's method, and the one before it is arc
 
   const released = await release(as.system(), id);
 
-  expect(released.error).toBeNull();
+  expect(released).toBeOk();
   expect(await statusOf(company, id)).toBe("Done");
   expect(await methodsOf(company, frameId)).toEqual([
     { version: 1, status: "Archived", held: false, uses: twoParts(company) },
@@ -231,7 +231,7 @@ test("a New Part is put into use with the method that takes it, and supersedes n
 
   const released = await release(as.system(), id);
 
-  expect(released.error).toBeNull();
+  expect(released).toBeOk();
   expect(await isActive(company, pinId)).toBe(true);
   expect(await methodsOf(company, pinId)).toEqual([
     { version: 1, status: "Active", held: false, uses: [] }
@@ -259,7 +259,7 @@ test.for(["Revision", "Replacement Part"] as const)(
 
     const released = await release(as.system(), id);
 
-    expect(released.error).toBeNull();
+    expect(released).toBeOk();
     expect(await isActive(company, newId)).toBe(true);
     expect(await methodsOf(company, newId)).toEqual([
       { version: 1, status: "Active", held: false, uses: twoParts(company) }
@@ -280,7 +280,7 @@ test("a bought part's Revision is released too", async ({ as, company }) => {
 
   const released = await release(as.system(), id);
 
-  expect(released.error).toBeNull();
+  expect(released).toBeOk();
   expect(await isActive(company, newId)).toBe(true);
   expect(await supersessions(company)).toEqual([atOnce(company.partId, newId)]);
 });
@@ -330,7 +330,7 @@ test("a released notice is not released again", async ({ as, company }) => {
 
   const again = await release(as.system(), id);
 
-  expect(again.error?.category).toBe("conflict");
+  expect(again).toBeRefused({ category: "conflict" });
   expect({
     old: await methodsOf(company, frameId),
     revision: await methodsOf(company, newId),
@@ -356,7 +356,7 @@ test("a release that fails part-way leaves the notice open, and releasing it aga
     id
   );
 
-  expect(failed.error).toMatchObject({
+  expect(failed).toBeRefused({
     category: "internal",
     message: "Failed to apply change notice"
   });
@@ -368,7 +368,7 @@ test("a release that fails part-way leaves the notice open, and releasing it aga
 
   const retried = await release(as.system(), id);
 
-  expect(retried.error).toBeNull();
+  expect(retried).toBeOk();
   expect(await statusOf(company, id)).toBe("Done");
   expect(await methodsOf(company, revisionId)).toEqual([
     { version: 1, status: "Active", held: false, uses: twoParts(company) }
@@ -395,7 +395,7 @@ test("a notice that is not yet being implemented is not released", async ({
     status: "Done"
   });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(result).toBeRefused({ category: "conflict" });
   expect(await statusOf(company, id)).toBe("Draft");
   expect(await methodsOf(company, frameId)).toEqual(before);
 });
@@ -421,7 +421,7 @@ test("another company's notice is not released", async ({
 
   const result = await release(as.system(), id);
 
-  expect(result.error).toMatchObject({
+  expect(result).toBeRefused({
     category: "rule",
     message: "Change notice not found"
   });

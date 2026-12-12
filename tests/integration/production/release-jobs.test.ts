@@ -125,7 +125,7 @@ describe("releaseCheckedJobs", () => {
 
     const result = await release(as.employee(JOBS), [jobId]);
 
-    expect(result.data).toEqual({
+    expect(result.unwrap()).toEqual({
       failure: null,
       purchaseOrdersBySupplierId: {},
       releasedJobIds: [jobId],
@@ -146,7 +146,7 @@ describe("releaseCheckedJobs", () => {
       jobId
     ]);
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       failure: null,
       releasedJobIds: [jobId]
     });
@@ -162,7 +162,7 @@ describe("releaseCheckedJobs", () => {
       planned.jobId
     ]);
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       failure: { category: "conflict" },
       releasedJobIds: []
     });
@@ -177,7 +177,7 @@ describe("releaseCheckedJobs", () => {
 
     const result = await release(as.employee(JOBS), [jobId]);
 
-    expect(result.data?.releasedJobIds ?? []).toEqual([]);
+    expect(result.unwrap().releasedJobIds ?? []).toEqual([]);
     expect(await statusesOf(otherCompany)).toEqual({ [jobId]: "Planned" });
   });
 
@@ -196,7 +196,7 @@ describe("releaseCheckedJobs", () => {
       [jobId]
     );
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       failure: { category: "internal" },
       releasedJobIds: [jobId]
     });
@@ -217,7 +217,7 @@ describe("planDraftJob", () => {
 
     const result = await production.planDraftJob(as.employee(JOBS), { jobId });
 
-    expect(result).toEqual({ data: { warning: null }, error: null });
+    expect(result).toBeOk({ warning: null });
     expect(await statusesOf(company)).toEqual({ [jobId]: "Planned" });
     expect(await requirementOf(company, materialId)).toBe(8);
     // A Draft job is no supply: MRP ran after the job was Planned.
@@ -234,8 +234,8 @@ describe("planDraftJob", () => {
     const plan = (jobId: string) =>
       production.planDraftJob(as.employee(JOBS), { jobId });
 
-    expect((await plan(planned.jobId)).error?.category).toBe("conflict");
-    expect((await plan(foreign.jobId)).error?.category).toBe("notFound");
+    expect(await plan(planned.jobId)).toBeRefused({ category: "conflict" });
+    expect(await plan(foreign.jobId)).toBeRefused({ category: "notFound" });
     expect(await requirementOf(company, planned.materialId)).toBe(2);
     expect(await requirementOf(otherCompany, foreign.materialId)).toBe(2);
     expect(await statusesOf(otherCompany)).toEqual({
@@ -256,7 +256,7 @@ describe("planDraftJob", () => {
       () => production.planDraftJob(as.employee(JOBS), { jobId })
     );
 
-    expect(result.error?.category).toBe("internal");
+    expect(result).toBeRefused({ category: "internal" });
     expect(await statusesOf(company)).toEqual({ [jobId]: "Draft" });
     expect(await requirementOf(company, materialId)).toBe(2);
     expect(await mrpOf(company)).toEqual({ demand: [], supply: [] });
@@ -283,7 +283,7 @@ describe("planDraftJob", () => {
 
     const result = await production.planDraftJob(ctx, { jobId });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(result).toBeRefused({ category: "conflict" });
     expect(await statusesOf(company)).toEqual({ [jobId]: "Ready" });
     expect(await mrpOf(company)).toEqual({ demand: [], supply: [] });
   });
@@ -299,7 +299,7 @@ describe("planDraftJob", () => {
       { jobId }
     );
 
-    expect(result.data?.warning).toEqual(expect.any(String));
+    expect(result.unwrap().warning).toEqual(expect.any(String));
     expect(await statusesOf(company)).toEqual({ [jobId]: "Planned" });
   });
 });
@@ -369,9 +369,10 @@ describe("releaseJobs", () => {
     const started = await job(company, "4", { status: "In Progress" });
     const foreign = await job(otherCompany, "1");
 
-    const { data } = await production.releaseJobs(as.employee(JOBS), {
+    const settled = await production.releaseJobs(as.employee(JOBS), {
       jobIds: [second, first, elsewhere, started, foreign].map((j) => j.jobId)
     });
+    const data = settled.unwrap();
 
     expect(data).toEqual({
       released: [
@@ -420,9 +421,10 @@ describe("releaseJobs", () => {
         .execute()
     );
 
-    const { data } = await production.releaseJobs(as.employee(JOBS), {
+    const settled = await production.releaseJobs(as.employee(JOBS), {
       jobIds: [unready.jobId, ready.jobId]
     });
+    const data = settled.unwrap();
 
     expect(data?.released).toEqual([{ jobId: ready.jobId, readableId: "J-2" }]);
     expect(data?.failed).toEqual([
@@ -439,12 +441,13 @@ describe("releaseJobs", () => {
   }) => {
     const { jobId } = await job(company, "1");
 
-    const { data } = await withRefusedWrites(
+    const settled = await withRefusedWrites(
       company.db,
       "locationScheduleRun",
       sql`true`,
       () => production.releaseJobs(as.employee(JOBS), { jobIds: [jobId] })
     );
+    const data = settled.unwrap();
 
     expect(data).toMatchObject({ released: [{ jobId }], scheduled: false });
     expect(await statusesOf(company)).toEqual({ [jobId]: "Ready" });
@@ -476,16 +479,16 @@ describe("releaseJobs", () => {
     ) => production.releaseJobs(as.employee(JOBS), { jobIds, ...choice });
 
     const started = await release([first.jobId, second.jobId], {});
-    expect(started.data?.released).toHaveLength(2);
+    expect(started.unwrap().released).toHaveLength(2);
     const [order] = await purchaseOrdersOf(company);
     const orderId = order!.id;
-    expect(started.data?.purchaseOrdersBySupplierId).toEqual({
+    expect(started.unwrap().purchaseOrdersBySupplierId).toEqual({
       [company.supplierId]: orderId
     });
 
     // The order is now a Draft of the supplier: nobody chose for this call.
     const unchosen = await release([third.jobId], {});
-    expect(unchosen.data?.failed.map((ref) => ref.jobId)).toEqual([
+    expect(unchosen.unwrap().failed.map((ref) => ref.jobId)).toEqual([
       third.jobId
     ]);
 
@@ -493,8 +496,8 @@ describe("releaseJobs", () => {
     const carried = await release([third.jobId], {
       carriedPurchaseOrders: { [company.supplierId]: orderId, other: "po-2" }
     });
-    expect(carried.data?.released).toHaveLength(1);
-    expect(carried.data?.purchaseOrdersBySupplierId).toEqual({
+    expect(carried.unwrap().released).toHaveLength(1);
+    expect(carried.unwrap().purchaseOrdersBySupplierId).toEqual({
       [company.supplierId]: orderId,
       other: "po-2"
     });
@@ -502,7 +505,7 @@ describe("releaseJobs", () => {
     const chosen = await release([fourth.jobId], {
       purchaseOrdersBySupplierId: { [company.supplierId]: orderId }
     });
-    expect(chosen.data?.released).toHaveLength(1);
+    expect(chosen.unwrap().released).toHaveLength(1);
 
     const lines = await purchaseOrdersOf(company);
     expect(new Set(lines.map((line) => line.id))).toEqual(new Set([orderId]));
@@ -518,12 +521,13 @@ describe("releaseJobs", () => {
     const { jobId, operationId } = await job(company, "1");
     await outsource(company, operationId);
 
-    const { data } = await withRefusedWrites(
+    const settled = await withRefusedWrites(
       company.db,
       "purchaseOrder",
       sql`true`,
       () => production.releaseJobs(as.employee(JOBS), { jobIds: [jobId] })
     );
+    const data = settled.unwrap();
 
     expect(data?.released.map((ref) => ref.jobId)).toEqual([jobId]);
     expect(data?.warnings.map((ref) => ref.jobId)).toEqual([jobId]);
@@ -538,12 +542,12 @@ describe("releaseJobs", () => {
     const { jobId } = await job(company, "1");
     const other = await job(company, "2");
 
-    const { error } = await production.releaseJobs(as.employee(JOBS), {
+    const settled = await production.releaseJobs(as.employee(JOBS), {
       jobIds: [jobId],
       supplierProcessByOperationId: { [other.operationId]: "sp-1" }
     });
 
-    expect(error?.category).toBe("validation");
+    expect(settled).toBeRefused({ category: "validation" });
     expect(await statusesOf(company)).toEqual({
       [jobId]: "Planned",
       [other.jobId]: "Planned"
@@ -629,9 +633,10 @@ describe("releaseBatches", () => {
         .execute()
     );
 
-    const { data } = await production.releaseBatches(as.employee(BATCHES), {
+    const settled = await production.releaseBatches(as.employee(BATCHES), {
       batchIds: [ready, done, unready, foreign].map((b) => b.batchId)
     });
+    const data = settled.unwrap();
 
     expect(data?.released).toEqual([
       { batchId: ready.batchId, readableId: "BAT-1" }
@@ -693,19 +698,21 @@ describe("releaseBatches", () => {
       });
 
     const started = await release([first!, second!]);
-    expect(started.data?.released).toHaveLength(2);
+    expect(started.unwrap().released).toHaveLength(2);
     const [order] = await purchaseOrdersOf(company);
-    expect(started.data?.purchaseOrdersBySupplierId).toEqual({
+    expect(started.unwrap().purchaseOrdersBySupplierId).toEqual({
       [company.supplierId]: order!.id
     });
 
     const unchosen = await release([third!]);
-    expect(unchosen.data?.failed.map((ref) => ref.batchId)).toEqual([third]);
+    expect(unchosen.unwrap().failed.map((ref) => ref.batchId)).toEqual([third]);
 
     const carried = await release([third!], {
       [company.supplierId]: order!.id
     });
-    expect(carried.data?.released.map((ref) => ref.batchId)).toEqual([third]);
+    expect(carried.unwrap().released.map((ref) => ref.batchId)).toEqual([
+      third
+    ]);
     expect(
       new Set((await purchaseOrdersOf(company)).map((line) => line.id))
     ).toEqual(new Set([order!.id]));

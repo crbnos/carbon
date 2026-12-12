@@ -7,7 +7,7 @@
 // and the warranty filter leave them out.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { USER } from "@tests/helpers/company";
+import { unwrap, USER } from "@tests/helpers/company";
 import { createRental, type Rental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -83,8 +83,8 @@ test("a unit on rent lists as a Rental of the agreement's customer, a returned o
     customerId: f.customerId
   });
 
-  expect(result.error).toBeNull();
-  const rows = (result.data?.rows ?? []).toSorted((a, b) =>
+  expect(result).toBeOk();
+  const rows = unwrap(result).rows.toSorted((a, b) =>
     (a.serialNumber ?? "").localeCompare(b.serialNumber ?? "")
   );
   expect(rows).toMatchObject([
@@ -122,10 +122,10 @@ test("the Sale filter and a warranty filter leave rented units out", async ({
     warrantyStatus: "Expired"
   });
 
-  expect(all.data?.rows).toHaveLength(2);
+  expect(unwrap(all).rows).toHaveLength(2);
   for (const result of [sales, expired]) {
-    expect(result.error).toBeNull();
-    expect(result.data?.rows).toMatchObject([
+    expect(result).toBeOk();
+    expect(unwrap(result).rows).toMatchObject([
       { assetType: "Sale", serialNumber: "SN-3", status: "In Service" }
     ]);
   }
@@ -166,8 +166,8 @@ test("a sold unit counts only its open service jobs", async ({ db }) => {
     assetType: "Sale"
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(
-    result.data?.rows.map((row) => [row.serialNumber, row.openServiceJobs])
+    unwrap(result).rows.map((row) => [row.serialNumber, row.openServiceJobs])
   ).toEqual([["SN-3", 4]]);
 });

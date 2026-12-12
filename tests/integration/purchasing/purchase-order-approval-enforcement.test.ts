@@ -221,7 +221,7 @@ test.for(["Draft", "Needs Approval", "Rejected", "Closed"] as const)(
         sourceDocument: "Purchase Order",
         sourceDocumentId: f.ids.order
       });
-      expect(result.error).toMatchObject({ category: "rule" });
+      expect(result).toBeRefused({ category: "rule" });
       const receipts = await f.db
         .selectFrom("receipt")
         .select("id")
@@ -245,7 +245,7 @@ test("a receipt is refused against a released order above its approved amount", 
     sourceDocument: "Purchase Order",
     sourceDocumentId: f.ids.order
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
 });
 
 test("invoicing an unapproved order is refused", async ({
@@ -258,7 +258,7 @@ test("invoicing an unapproved order is refused", async ({
   const result = await invoicing.createPurchaseInvoiceFromPurchaseOrder(f.ctx, {
     purchaseOrderId: f.ids.order
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   const invoices = await f.db
     .selectFrom("purchaseInvoice")
     .select("id")
@@ -285,7 +285,7 @@ test("a closed order's line can still be invoiced", async ({
     supplierUnitPrice: 8,
     purchaseOrderLineId: f.ids.line
   } as never);
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await f.order()).status).toBe("Closed");
 });
 
@@ -305,7 +305,7 @@ test("an invoice line against an unapproved order's line is refused", async ({
     supplierUnitPrice: 8,
     purchaseOrderLineId: f.ids.line
   } as never);
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
 });
 
 test("posting an invoice against an unapproved order neither posts nor releases it", async ({
@@ -319,7 +319,7 @@ test("posting an invoice against an unapproved order neither posts nor releases 
   const result = await invoicing.postPurchaseInvoice(f.ctx, {
     invoiceId: f.ids.invoice
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   const invoice = await f.db
     .selectFrom("purchaseInvoice")
     .select("status")
@@ -341,7 +341,7 @@ test("an edit within the approved amount keeps the order released", async ({
   });
   // 5 × 7 = 35 ≤ 40.
   const result = await editLine(f, { supplierUnitPrice: 7 });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(Number((await f.line())?.supplierUnitPrice)).toBe(7);
   expect((await f.order()).status).toBe("To Receive and Invoice");
   expect(await f.requests()).toEqual([
@@ -359,7 +359,7 @@ test("an edit above the approved amount saves and sends the order back to approv
   });
   // 5 × 10 = 50 > 40.
   const result = await editLine(f, { supplierUnitPrice: 10 });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(Number((await f.line())?.supplierUnitPrice)).toBe(10);
   expect((await f.order()).status).toBe("Needs Approval");
   expect(await f.requests()).toEqual([
@@ -372,7 +372,7 @@ test("an edit above the approved amount saves and sends the order back to approv
     sourceDocument: "Purchase Order",
     sourceDocumentId: f.ids.order
   });
-  expect(receipt.error).toMatchObject({ category: "rule" });
+  expect(receipt).toBeRefused({ category: "rule" });
 
   // Approving the new request releases the order again.
   const pending = (await f.requests())[1]!;
@@ -381,7 +381,7 @@ test("an edit above the approved amount saves and sends the order back to approv
     approvalRequestId: pending.id,
     decision: "Approved"
   });
-  expect(decided.error).toBeNull();
+  expect(decided).toBeOk();
   expect((await f.order()).status).toBe("To Receive and Invoice");
 });
 
@@ -395,7 +395,7 @@ test("rejecting an edit puts back the approved version and keeps the order live"
   });
   // 5 × 10 = 50 > 40: back to approval.
   const edited = await editLine(f, { supplierUnitPrice: 10 });
-  expect(edited.error).toBeNull();
+  expect(edited).toBeOk();
   expect((await f.order()).status).toBe("Needs Approval");
 
   const pending = (await f.requests())[1]!;
@@ -404,7 +404,7 @@ test("rejecting an edit puts back the approved version and keeps the order live"
     approvalRequestId: pending.id,
     decision: "Rejected"
   });
-  expect(decided.error).toBeNull();
+  expect(decided).toBeOk();
 
   expect(Number((await f.line())?.supplierUnitPrice)).toBe(8);
   expect((await f.order()).status).toBe("To Receive and Invoice");
@@ -437,7 +437,7 @@ test("rejecting an added line removes it", async ({ client, connect }) => {
     exchangeRate: 1,
     conversionFactor: 1
   } as never);
-  expect(added.error).toBeNull();
+  expect(added).toBeOk();
 
   const pending = (await f.requests()).at(-1)!;
   await purchasing.decidePurchaseOrderApproval(f.ctx, {
@@ -466,7 +466,7 @@ test("an increase stays released, and receivable, when no rule covers the new to
     ruleFrom: 1000
   });
   const result = await editLine(f, { supplierUnitPrice: 10 });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await f.order()).status).toBe("To Receive and Invoice");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Approved"]);
   const funds = await purchasingService.getPurchaseOrderFundsRefusal(
@@ -488,7 +488,7 @@ test("a received line keeps its type", async ({ client, connect }) => {
     purchaseOrderLineType: "G/L Account",
     accountId: "1000"
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   const line = await f.db
     .selectFrom("purchaseOrderLine")
     .select(["purchaseOrderLineType", "itemId"])
@@ -512,7 +512,7 @@ test("an edit that leaves the dates out is not a date change", async ({
     .where("id", "=", f.ids.line)
     .execute();
   const result = await editLine(f, { supplierUnitPrice: 7 });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   const line = await f.db
     .selectFrom("purchaseOrderLine")
     .select(["supplierUnitPrice", "promisedDate"])
@@ -532,7 +532,7 @@ test("a closed order with nothing received cannot be invoiced", async ({
   const result = await invoicing.createPurchaseInvoiceFromPurchaseOrder(f.ctx, {
     purchaseOrderId: f.ids.order
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
 });
 
 test("a received line keeps its item, unit and conversion factor", async ({
@@ -549,7 +549,7 @@ test("a received line keeps its item, unit and conversion factor", async ({
     itemId: f.ids.item,
     conversionFactor: 10
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(Number((await f.line())?.conversionFactor ?? 1)).toBe(1);
 });
 
@@ -585,7 +585,7 @@ test("a line added with an id never moves a line from another order", async ({
     purchaseQuantity: 1,
     supplierUnitPrice: 1
   } as never);
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   const line = await f.db
     .selectFrom("purchaseOrderLine")
     .select("purchaseOrderId")
@@ -603,13 +603,13 @@ test("an order released with no request needs approval only for an increase", as
     ruleFrom: 0
   });
   const lowered = await editLine(f, { supplierUnitPrice: 6 });
-  expect(lowered.error).toBeNull();
+  expect(lowered).toBeOk();
   expect((await f.order()).status).toBe("To Receive and Invoice");
   expect(await f.requests()).toEqual([]);
 
   // 30 → 45: above the total before the edit.
   const raised = await editLine(f, { supplierUnitPrice: 9 });
-  expect(raised.error).toBeNull();
+  expect(raised).toBeOk();
   expect((await f.order()).status).toBe("Needs Approval");
   expect(await f.requests()).toEqual([
     expect.objectContaining({ status: "Pending", amount: 45 })
@@ -633,7 +633,7 @@ test("a new line above the approved amount sends the order back to approval", as
     exchangeRate: 1,
     conversionFactor: 1
   } as never);
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await f.order()).status).toBe("Needs Approval");
   expect((await f.requests()).at(-1)).toMatchObject({
     status: "Pending",
@@ -649,7 +649,7 @@ test("a line edit on a locked order is refused and changes nothing", async ({
     status: "Needs Approval"
   });
   const result = await editLine(f, { supplierUnitPrice: 1 });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(Number((await f.line())?.supplierUnitPrice)).toBe(8);
 });
 
@@ -661,11 +661,11 @@ test("a released line cannot go below what was received", async ({
     quantityReceived: 3
   });
   const lowered = await editLine(f, { purchaseQuantity: 2 });
-  expect(lowered.error).toMatchObject({ category: "rule" });
+  expect(lowered).toBeRefused({ category: "rule" });
   expect(Number((await f.line())?.purchaseQuantity)).toBe(5);
 
   const atFloor = await editLine(f, { purchaseQuantity: 3 });
-  expect(atFloor.error).toBeNull();
+  expect(atFloor).toBeOk();
   expect(Number((await f.line())?.purchaseQuantity)).toBe(3);
 });
 
@@ -680,13 +680,13 @@ test("a released order's header is editable but its supplier is not", async ({
     id: f.ids.order,
     supplierReference: "REF-1"
   });
-  expect(header.error).toBeNull();
+  expect(header).toBeOk();
 
   const supplier = await purchasing.updatePurchaseOrder(f.ctx, {
     id: f.ids.order,
     supplierId: f.ids.otherSupplier
   });
-  expect(supplier.error).toMatchObject({ category: "rule" });
+  expect(supplier).toBeRefused({ category: "rule" });
 
   expect(await f.order()).toEqual({
     status: "To Receive and Invoice",
@@ -705,7 +705,7 @@ test("a bulk supplier change is refused on a released order", async ({
     field: "supplierId",
     value: order.ids.otherSupplier
   } as never);
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect((await order.order()).supplierId).toBe(order.ids.supplier);
 });
 
@@ -724,7 +724,7 @@ test("a hand edit of a planning order released through the bypass needs approval
     trackingNumber: "",
     notes: ""
   } as never);
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   // 40 of lines + 100 of shipping.
   expect((await f.order()).status).toBe("Needs Approval");
   expect(await f.requests()).toEqual([
@@ -741,7 +741,7 @@ test("a new purchase order cannot start as released", async ({
     supplierId: order.ids.supplier,
     status: "To Receive"
   } as never);
-  expect(result.error).toMatchObject({ category: "validation" });
+  expect(result).toBeRefused({ category: "validation" });
   const orders = await order.db
     .selectFrom("purchaseOrder")
     .select("id")
@@ -760,7 +760,7 @@ test("a rejected order's line cannot go below what was received", async ({
     quantityReceived: 3
   });
   const result = await editLine(f, { purchaseQuantity: 2 });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(Number((await f.line())?.purchaseQuantity)).toBe(5);
 });
 
@@ -773,7 +773,7 @@ test("a line cut to what was received moves the order to To Invoice", async ({
     quantityReceived: 3
   });
   const result = await editLine(f, { purchaseQuantity: 3 });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await f.order()).status).toBe("To Invoice");
 });
 
@@ -787,7 +787,7 @@ test("a released order keeps a line with nothing received", async ({
   const result = await purchasing.deletePurchaseOrderLine(f.ctx, {
     purchaseOrderLineId: f.ids.line
   });
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(await f.line()).toEqual({
     purchaseQuantity: 5,
     supplierUnitPrice: 8,
@@ -806,6 +806,6 @@ test("a Draft order loses a line with nothing received", async ({
   const result = await purchasing.deletePurchaseOrderLine(f.ctx, {
     purchaseOrderLineId: f.ids.line
   });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await f.line()).toBeUndefined();
 });

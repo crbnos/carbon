@@ -5,7 +5,7 @@
 // A row rule's permission is the page of the row's type, so the gate reads the
 // row first, as the system. It may read only the caller's company's rows.
 import { rowRule } from "@carbon/api/permissions";
-import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
@@ -90,17 +90,16 @@ test("a row is checked against the page of its type", async ({
   company
 }) => {
   const ctx = toolEditor(companies);
-  expect(await setCost(ctx, { itemId: await item(company, "Tool") })).toEqual({
-    data: "ran",
-    error: null
-  });
+  expect(await setCost(ctx, { itemId: await item(company, "Tool") })).toBeOk(
+    "ran"
+  );
   expect(
-    (await setCost(ctx, { itemId: await item(company, "Part") })).error
-  ).toMatchObject(FORBIDDEN);
+    await setCost(ctx, { itemId: await item(company, "Part") })
+  ).toBeRefused(FORBIDDEN);
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(
-    (await setCost(ctx, { itemId: await item(company, "Fixture") })).error
-  ).toMatchObject(FORBIDDEN);
+    await setCost(ctx, { itemId: await item(company, "Fixture") })
+  ).toBeRefused(FORBIDDEN);
 });
 
 test("another company's row and a row that does not exist are both not found", async ({
@@ -109,9 +108,8 @@ test("another company's row and a row that does not exist are both not found", a
 }) => {
   const theirs = await item(otherCompany, "Tool");
   for (const itemId of [theirs, "missing"]) {
-    const { data, error } = await setCost(toolEditor(companies), { itemId });
-    expect(data).toBeNull();
-    expect(error).toMatchObject({
+    const settled = await setCost(toolEditor(companies), { itemId });
+    expect(settled).toBeRefused({
       category: "notFound",
       status: 404,
       message: `item ${itemId} was not found`
@@ -132,10 +130,9 @@ test("a list is refused whole when one row is another company's", async ({
   const call = (ids: string[]) =>
     deleteSupplierParts(toolEditor(companies), { ids });
 
-  expect((await call([ours])).data).toBe("ran");
-  const { data, error } = await call([ours, theirs]);
-  expect(data).toBeNull();
-  expect(error?.category).toBe("notFound");
+  expect((await call([ours])).unwrap()).toBe("ran");
+  const settled = await call([ours, theirs]);
+  expect(settled).toBeRefused({ category: "notFound" });
 });
 
 test("a list needs the page of every row's type", async ({
@@ -148,8 +145,8 @@ test("a list needs the page of every row's type", async ({
   const call = (ids: string[]) =>
     deleteSupplierParts(toolEditor(companies), { ids });
 
-  expect((await call([tool, part])).data).toBe("ran");
-  expect((await call([tool, material])).error).toMatchObject(FORBIDDEN);
+  expect((await call([tool, part])).unwrap()).toBe("ran");
+  expect(await call([tool, material])).toBeRefused(FORBIDDEN);
 });
 
 test("a row of ours that names another company's item is not found", async ({
@@ -158,11 +155,10 @@ test("a row of ours that names another company's item is not found", async ({
   otherCompany
 }) => {
   const crossed = await supplierPart(company, await item(otherCompany, "Tool"));
-  const { data, error } = await deleteSupplierParts(toolEditor(companies), {
+  const settled = await deleteSupplierParts(toolEditor(companies), {
     ids: [crossed]
   });
-  expect(data).toBeNull();
-  expect(error?.category).toBe("notFound");
+  expect(settled).toBeRefused({ category: "notFound" });
 });
 
 test("a body checks a rule only it can name", async ({
@@ -171,7 +167,7 @@ test("a body checks a rule only it can name", async ({
 }) => {
   const itemId = await item(company, "Part");
   const check = (level: "View" | "Edit") =>
-    refusalOf(toolEditor(companies), rowRule("item", level, { id: "itemId" }), {
+    toolEditor(companies).check(rowRule("item", level, { id: "itemId" }), {
       itemId
     });
   expect(await check("View")).toBeNull();

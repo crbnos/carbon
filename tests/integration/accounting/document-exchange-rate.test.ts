@@ -259,7 +259,7 @@ describe.for(DOCUMENTS)(
         `${company.prefix}-${table}`
       ]);
 
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       expect(await currencyOf(company, table)).toEqual([["EUR", 0.8]]);
     });
 
@@ -277,7 +277,7 @@ describe.for(DOCUMENTS)(
         parties
       );
 
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       expect(await currencyOf(company, table)).toEqual([["EUR", 0.8]]);
     });
   }

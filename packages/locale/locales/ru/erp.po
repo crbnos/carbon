@@ -4503,7 +4503,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Ежегодно. Начинается с дополнительной ставки заимствования организации"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Одновременно было сохранено другое изменение. Попробуйте ещё раз."
 
 msgid "Another company in the group has transactions"
 msgstr "У другой организации группы есть операции"
@@ -17109,7 +17109,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Оно все еще используется записью «{table}»; сначала уберите эту запись."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Оно всё ещё используется другой записью; сначала уберите эту запись."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Оно никогда не затрагивает учёт поставщика. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из полученных счетов-фактур. Пока вы этого не сделаете, операция отклоняется."
@@ -32561,7 +32561,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Пунктирный порог, ниже которого вы не хотите, чтобы опускался инвентарь."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "База данных сейчас недоступна. Попробуйте ещё раз через минуту."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "Дата, к которой требуется количество производственного заказа — мерило, против которого измеряется опоздание, и (с типом сроков выполнения) порядок, в котором производственные заказы запрашивают мощность. Не якорь размещения; производственный заказ без срока выполнения по-прежнему планируется."
@@ -37800,7 +37800,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Ваша причина и решение сохраняются в журнале аудита."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Ваш сеанс завершён. Войдите снова."
 
 msgid "Your session was locked after inactivity."
 msgstr "Ваш сеанс был заблокирован из-за неактивности."

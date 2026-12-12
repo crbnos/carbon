@@ -272,7 +272,7 @@ describe("goods-in inspection hold worst cases", () => {
         .execute()
     );
     try {
-      expect((await reject()).error).not.toBeNull();
+      expect(await reject()).toBeRefused({ category: "validation" });
       expect(await statusOf(lotId)).toBe("Pending");
       expect(await stripesAt(unitOf("j"))).toEqual({ "": 10 });
     } finally {
@@ -284,7 +284,7 @@ describe("goods-in inspection hold worst cases", () => {
       /held for inspection/
     );
 
-    expect((await reject()).error).toBeNull();
+    expect(await reject()).toBeOk();
     expect(await statusOf(lotId)).toBe("Failed");
     expect(await stripesAt(unitOf("j"))).toEqual({ "": 0 });
   });
@@ -428,7 +428,7 @@ describe("goods-in inspection hold worst cases", () => {
       createNcr: false,
       reason: "Suspected counterfeit"
     });
-    expect(rejected.error).toBeNull();
+    expect(rejected).toBeOk();
     expect(await stripesAt(unitOf("e2"))).toEqual({ [projectId]: 0 });
   });
 
@@ -808,11 +808,11 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(opened.error).toBeNull();
+    expect(opened).toBeOk();
     const links = await f.db
       .selectFrom("nonConformanceItemTrackedEntity")
       .select("trackedEntityId")
-      .where("nonConformanceId", "=", opened.data!.issueId!)
+      .where("nonConformanceId", "=", opened.unwrap()!.issueId!)
       .execute();
     expect(links).toEqual([{ trackedEntityId: failedUnit }]);
     expect(await statusOf(lot)).toBe("Partial");
@@ -821,7 +821,7 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(again.error).toMatchObject({
+    expect(again).toBeRefused({
       category: "rule",
       message: "This lot is already partly accepted. Its NCR decides the rest."
     });

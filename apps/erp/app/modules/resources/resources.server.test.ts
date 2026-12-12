@@ -25,7 +25,7 @@ describe("issuing a spare part to a dispatch", () => {
         ...sent
       });
 
-      expect(result.error?.category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
     }
   );
 });
@@ -42,6 +42,6 @@ describe("a training's guide or video", () => {
       value
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 });

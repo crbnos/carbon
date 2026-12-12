@@ -143,11 +143,11 @@ test("the queue and ordering are for buyers only", async ({ as, company }) => {
   );
 
   const queue = await getPurchaseRequisitions(as.employee(SUPERVISOR), {});
-  expect(queue.error?.category).toBe("forbidden");
+  expect(queue).toBeRefused({ category: "forbidden" });
   const order = await orderPurchaseRequisitions(as.employee(VIEWER), {
     ids: [id]
   });
-  expect(order.error?.category).toBe("forbidden");
+  expect(order).toBeRefused({ category: "forbidden" });
 });
 
 test("a resubmitted requisition returns the first one instead of adding another", async ({
@@ -180,7 +180,7 @@ test("a requisition for another company's part is refused", async ({
     ...ask(company, 1),
     itemId: otherCompany.partId
   });
-  expect(refused.error?.category).toBe("notFound");
+  expect(refused).toBeRefused({ category: "notFound" });
 });
 
 test("ordering puts the requisition on a Draft PO line in the supplier's unit, at its price break", async ({
@@ -373,7 +373,7 @@ test("a dismissed requisition shows its reason, and only the requester cancels",
     as.employee(SUPERVISOR, { userId: `${company.prefix}-someone-else` }),
     { id: cancelled.id }
   );
-  expect(notMine.error?.category).toBe("conflict");
+  expect(notMine).toBeRefused({ category: "conflict" });
   unwrap(
     await cancelPurchaseRequisition(as.employee(SUPERVISOR), {
       id: cancelled.id
@@ -423,7 +423,7 @@ test("a requester reads their own requisition, purchasing reads any, and no one 
     as.employee(SUPERVISOR, someoneElse),
     { id }
   );
-  expect(refused.error?.category).toBe("notFound");
+  expect(refused).toBeRefused({ category: "notFound" });
 });
 
 test("a requester changes their open requisition until it is ordered", async ({
@@ -455,14 +455,14 @@ test("a requester changes their open requisition until it is ordered", async ({
     as.employee(SUPERVISOR, { userId: `${company.prefix}-someone-else` }),
     { id, quantity: 1 }
   );
-  expect(notMine.error?.category).toBe("conflict");
+  expect(notMine).toBeRefused({ category: "conflict" });
 
   unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
   const ordered = await updatePurchaseRequisition(as.employee(SUPERVISOR), {
     id,
     quantity: 40
   });
-  expect(ordered.error?.category).toBe("conflict");
+  expect(ordered).toBeRefused({ category: "conflict" });
   const [line] = await purchaseOrderLines(company);
   // 30 each is 3 boxes: the order took the changed quantity
   expect(line).toMatchObject({ purchaseQuantity: 3 });

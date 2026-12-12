@@ -295,7 +295,7 @@ const planFromStock = async (
   const result = await updatePlanningSettings(ctx, {
     planReorderPointItemsFromStock: enabled
   });
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   return receivedEvents({ companyId: company.companyId }).filter(
     ({ name }) => name === "carbon/mrp.requested"
   ).length;

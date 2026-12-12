@@ -498,7 +498,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Aynı anda başka bir değişiklik kaydedildi. Tekrar deneyin."
 
 msgid "another job"
 msgstr "başka bir iş emri"
@@ -1723,7 +1723,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Hala bir \"{table}\" kaydı tarafından kullanılıyor; önce bunu kaldırın."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Hâlâ başka bir kayıt tarafından kullanılıyor; önce onu kaldırın."
 
 msgid "Italic"
 msgstr "İtalik"
@@ -3876,7 +3876,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "Bu işlem için tamamlanan miktar, gerekli miktar olan {targetQuantity}'dan azdır."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "Veritabanı şu anda kullanılabilir değil. Birazdan tekrar deneyin."
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Tarih giriş penceresinden önce. Neden giriş ile tutulur."
@@ -4462,7 +4462,7 @@ msgid "Your profile could not be loaded."
 msgstr "Profiliniz yüklenemedi."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Oturumunuz sona erdi. Yeniden oturum açın."
 
 msgid "Your session was locked after inactivity."
 msgstr "Oturumunuz hareketsizlik nedeniyle kilitlendi."

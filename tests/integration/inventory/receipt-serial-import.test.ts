@@ -504,17 +504,14 @@ describe("what a confirmation applies", () => {
     const [body, mac] = review.confirmation.split(".");
     const forged = `${body}.${mac!.slice(0, -2)}${mac!.endsWith("AA") ? "BB" : "AA"}`;
     expect(
-      (await applyReceiptSerialImport(ctx, { ...review, confirmation: forged }))
-        .error?.category
-    ).toBe("validation");
+      await applyReceiptSerialImport(ctx, { ...review, confirmation: forged })
+    ).toBeRefused({ category: "validation" });
     expect(
-      (
-        await applyReceiptSerialImport(ctx, {
-          ...review,
-          receiptId: other.receiptId
-        })
-      ).error?.category
-    ).toBe("validation");
+      await applyReceiptSerialImport(ctx, {
+        ...review,
+        receiptId: other.receiptId
+      })
+    ).toBeRefused({ category: "validation" });
 
     // The same bytes uploaded again are another file.
     const copy = upload(company, fileOf(company, serialsFrom(company, 1, 2)));
@@ -653,13 +650,13 @@ describe("what a confirmation applies", () => {
     const before = await stateOf(company, receipt);
 
     // The units insert, then the quantity update is refused.
-    const { error } = await withRefusedWrites(
+    const outcome = await withRefusedWrites(
       company.db,
       "receiptLine",
       sql`"receivedQuantity" = 7`,
       () => applyReceiptSerialImport(ctx, review)
     );
-    expect(error?.category).toBe("internal");
+    expect(outcome).toBeRefused({ category: "internal" });
     expect(await stateOf(company, receipt)).toEqual(before);
   });
 
@@ -678,14 +675,16 @@ describe("what a confirmation applies", () => {
     );
     recordLogs();
     // The refused row, serial included, is in Postgres's error detail.
-    const { error } = await withRefusedWrites(
+    const outcome = await withRefusedWrites(
       company.db,
       "trackedEntity",
       sql`"readableId" = ${sql.lit(serial)}`,
       () => applyReceiptSerialImport(ctx, review)
     );
-    expect(error?.category).toBe("internal");
-    expect(JSON.stringify(error)).not.toContain(serial);
+    expect(outcome).toBeRefused({ category: "internal" });
+    expect(
+      JSON.stringify(outcome.isErr() ? outcome.error : null)
+    ).not.toContain(serial);
     const failures = recordedLogs().filter(
       (record) =>
         record.rawMessage === "Service function failed: {message}: {error}"
@@ -995,23 +994,23 @@ describe("who and what may import", () => {
     const before = await stateOf(otherCompany, theirs);
 
     expect(
-      (
-        await preview(
-          ctx,
-          theirs,
-          upload(company, fileOf(otherCompany, ["SN-T"]))
-        )
-      ).error?.category
-    ).toBe("notFound");
+      await preview(
+        ctx,
+        theirs,
+        upload(company, fileOf(otherCompany, ["SN-T"]))
+      )
+    ).toBeRefused({ category: "notFound" });
     await createSerialPart(company);
     const mine = await draftReceipt(company, "mine");
     // Their path is outside our import folder; a copy of it under our
     // company's name is not in our bucket.
-    expect((await preview(ctx, mine, theirFile)).error?.category).toBe(
-      "validation"
-    );
+    expect(await preview(ctx, mine, theirFile)).toBeRefused({
+      category: "validation"
+    });
     const ours = theirFile.replace(otherCompany.companyId, company.companyId);
-    expect((await preview(ctx, mine, ours)).error?.category).toBe("notFound");
+    expect(await preview(ctx, mine, ours)).toBeRefused({
+      category: "notFound"
+    });
     expect(await stateOf(otherCompany, theirs)).toEqual(before);
   });
 
@@ -1031,9 +1030,9 @@ describe("who and what may import", () => {
     });
 
     const fill = upload(company, fileOf(company, serialsFrom(company, 1, 2)));
-    expect((await preview(viewer, receipt, fill)).error?.category).toBe(
-      "forbidden"
-    );
+    expect(await preview(viewer, receipt, fill)).toBeRefused({
+      category: "forbidden"
+    });
 
     // Two serials fill the two boxes the receiver already has.
     const review = await reviewed(creator, receipt, fill);
@@ -1051,9 +1050,9 @@ describe("who and what may import", () => {
       upload(company, fileOf(company, serialsFrom(company, 1, 3)))
     );
     expect(more.preview.changesQuantity).toBe(true);
-    expect(
-      (await applyReceiptSerialImport(creator, more)).error?.category
-    ).toBe("forbidden");
+    expect(await applyReceiptSerialImport(creator, more)).toBeRefused({
+      category: "forbidden"
+    });
     expect(await stateOf(company, receipt)).toEqual(filled);
 
     // Once applied with Edit, replaying it writes nothing but still needs Edit.
@@ -1064,9 +1063,9 @@ describe("who and what may import", () => {
     expect(changed.lines.map((line) => Number(line.receivedQuantity))).toEqual([
       3
     ]);
-    expect(
-      (await applyReceiptSerialImport(creator, more)).error?.category
-    ).toBe("forbidden");
+    expect(await applyReceiptSerialImport(creator, more)).toBeRefused({
+      category: "forbidden"
+    });
     expect(unwrap(await applyReceiptSerialImport(editor, more)).status).toBe(
       "unchanged"
     );
@@ -1089,12 +1088,12 @@ describe("who and what may import", () => {
           .execute()
       );
       const before = await stateOf(company, receipt);
-      expect((await preview(ctx, receipt, filePath)).error?.category).toBe(
-        "rule"
-      );
-      expect(
-        (await applyReceiptSerialImport(ctx, review)).error?.category
-      ).toBe("rule");
+      expect(await preview(ctx, receipt, filePath)).toBeRefused({
+        category: "rule"
+      });
+      expect(await applyReceiptSerialImport(ctx, review)).toBeRefused({
+        category: "rule"
+      });
       expect(await stateOf(company, receipt)).toEqual(before);
     }
   );
@@ -1113,12 +1112,12 @@ describe("who and what may import", () => {
         .where("id", "=", receipt.receiptId)
         .execute()
     );
-    const { error } = await preview(
+    const outcome = await preview(
       ctx,
       receipt,
       upload(company, fileOf(company, ["SN-1"]))
     );
-    expect(error?.category).toBe("rule");
+    expect(outcome).toBeRefused({ category: "rule" });
   });
 });
 
@@ -1189,7 +1188,7 @@ describe("competing writers", () => {
         expect(unwrap(importResult)).toMatchObject({
           status: "applied"
         });
-        expect(manualResult.error?.category).toBe("conflict");
+        expect(manualResult).toBeRefused({ category: "conflict" });
         expect(holders).toEqual([{ receiptId: imported.receiptId }]);
       } else {
         unwrap(manualResult);
@@ -1329,7 +1328,7 @@ describe("competing writers", () => {
         barrier
       );
       expect(unwrap(await applying).status).toBe("applied");
-      expect((await writing).error ?? null).toBeNull();
+      expect(await writing).toBeOk();
 
       const after = await stateOf(company, receipt);
       const quantities = after.lines.map((line) =>
@@ -1508,7 +1507,7 @@ describe("competing writers", () => {
 
     const posted = await postReceipt(poster, { receiptId: receipt.receiptId });
     expect(applied).toBe(true);
-    if (posted.error) {
+    if (posted.isErr()) {
       const kept = await stateOf(company, receipt);
       expect(kept.status).toBe("Draft");
       expect(kept.units.map((unit) => unit.readableId)).toEqual(serials);

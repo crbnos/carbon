@@ -133,7 +133,7 @@ test("deleting a serial unit's good quantity reopens the operation, re-waits the
     productionQuantityId: job.productionQuantityId
   });
 
-  expect(deleted.error).toBeNull();
+  expect(deleted).toBeOk();
   expect(await operations(company, [job.operationId, job.next])).toEqual(
     expect.arrayContaining([
       {
@@ -166,7 +166,9 @@ test("a locked job refuses the delete and keeps the quantity and the unit's comp
     productionQuantityId: job.productionQuantityId
   });
 
-  expect(deleted.error?.message).toMatch(/locked job/i);
+  expect(deleted).toBeRefused({
+    message: expect.stringMatching(/locked job/i)
+  });
   const kept = await company.db
     .selectFrom("productionQuantity")
     .select("id")
@@ -208,7 +210,9 @@ test("a unit already received to inventory refuses the delete", async ({
     productionQuantityId: job.productionQuantityId
   });
 
-  expect(deleted.error?.message).toMatch(/already received/i);
+  expect(deleted).toBeRefused({
+    message: expect.stringMatching(/already received/i)
+  });
   expect(await completionsOf(company, job.unit, job.operationId)).toHaveLength(
     1
   );
@@ -219,5 +223,7 @@ test("an unknown production quantity is not found", async ({ company }) => {
     productionQuantityId: "no-such-quantity"
   });
 
-  expect(deleted.error?.message).toMatch(/could not be found/i);
+  expect(deleted).toBeRefused({
+    message: expect.stringMatching(/could not be found/i)
+  });
 });

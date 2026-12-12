@@ -23,7 +23,7 @@ describe("setItemSourcing", () => {
     "refuses a call that sets none, or more than one, of the three fields",
     async (input) => {
       const result = await setItemSourcing(ctx(), input);
-      expect(result.error).toMatchObject({ category: "validation" });
+      expect(result).toBeRefused({ category: "validation" });
     }
   );
 });
@@ -39,7 +39,7 @@ describe("updateMaterial", () => {
       unitOfMeasureCode: "EA"
     });
 
-    expect(result.error).toMatchObject({ category: "validation" });
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -52,6 +52,6 @@ describe("addItemPredecessor", () => {
       conversionFactor: 1
     });
 
-    expect(result.error).toMatchObject({ category: "rule" });
+    expect(result).toBeRefused({ category: "rule" });
   });
 });

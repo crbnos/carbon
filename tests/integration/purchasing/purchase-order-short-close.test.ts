@@ -109,8 +109,7 @@ for (const { status, intent, receivedComplete } of refusals) {
       { lineId, purchaseOrderId, intent }
     );
 
-    expect(result.data).toBeNull();
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "rule",
       message:
         "Receiving can only be closed or reopened on a released purchase order"

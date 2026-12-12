@@ -142,10 +142,7 @@ const rows = {
 type Call = (
   ctx: unknown,
   input: unknown
-) => Promise<{
-  data: unknown;
-  error: { category: string } | null;
-}>;
+) => Promise<{ isOk(): boolean; error: { category: string } }>;
 
 describe("a caller without access is refused", () => {
   it.each([
@@ -175,31 +172,28 @@ describe("a caller without access is refused", () => {
     "refuses a key without the %s view scope",
     async (module, op, input) => {
       const others = MODULES.filter((m) => m !== module);
-      const { data, error } = await (op as never as Call)(
+      const result = await (op as never as Call)(
         contextOf(key(others), { rows }),
         input
       );
-      expect(data).toBeNull();
-      expect(error?.category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 
   it("refuses a document the caller's row-level security hides", async () => {
-    const { data, error } = await getDocumentDownloadUrl(
+    const result = await getDocumentDownloadUrl(
       contextOf(key(["documents"]), { rows: { document: [] } }),
       { documentId: "doc-1" }
     );
-    expect(data).toBeNull();
-    expect(error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 
   it("refuses another company's document although the caller's client returns it", async () => {
-    const { data, error } = await getDocumentDownloadUrl(
+    const result = await getDocumentDownloadUrl(
       contextOf(key(["documents"]), { rows }),
       { documentId: "doc-2" }
     );
-    expect(data).toBeNull();
-    expect(error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -207,11 +201,11 @@ describe("the document link", () => {
   afterEach(() => vi.useRealTimers());
 
   it("names the caller's company, the document and the user the call is recorded under", async () => {
-    const { data, error } = await getDocumentDownloadUrl(
-      contextOf(key(["documents"]), { rows }),
-      { documentId: "doc-1" }
-    );
-    expect(error).toBeNull();
+    const data = (
+      await getDocumentDownloadUrl(contextOf(key(["documents"]), { rows }), {
+        documentId: "doc-1"
+      })
+    ).unwrap();
     const prefix = `${ERP_URL}/download/`;
     expect(data?.url.startsWith(prefix)).toBe(true);
     expect(data).toEqual({
@@ -229,10 +223,11 @@ describe("the document link", () => {
 
   it("stops working an hour after it is made", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-11-18T09:00:00Z") });
-    const { data } = await getDocumentDownloadUrl(
-      contextOf(key(["documents"]), { rows }),
-      { documentId: "doc-1" }
-    );
+    const data = (
+      await getDocumentDownloadUrl(contextOf(key(["documents"]), { rows }), {
+        documentId: "doc-1"
+      })
+    ).unwrap();
     const token = data!.url.slice(`${ERP_URL}/download/`.length);
 
     vi.setSystemTime(Date.parse("2026-11-18T10:01:00Z"));
@@ -242,12 +237,11 @@ describe("the document link", () => {
   });
 
   it("is not made for a document with no file", async () => {
-    const { data, error } = await getDocumentDownloadUrl(
+    const result = await getDocumentDownloadUrl(
       contextOf(key(["documents"]), { rows }),
       { documentId: "doc-3" }
     );
-    expect(data).toBeNull();
-    expect(error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -260,11 +254,10 @@ describe("record file links", () => {
     const input = { itemId: "item-1", name: "Bracket rev B.pdf" };
 
     const upload = await createItemDocumentUploadUrl(ctx, input);
-    const uploaded = (upload.data as { path: string }).path;
+    const uploaded = (upload.unwrap() as { path: string }).path;
     objects.get(bucket)!.add(uploaded);
 
-    const { data, error } = await getItemDocumentDownloadUrl(ctx, input);
-    expect(error).toBeNull();
+    const data = (await getItemDocumentDownloadUrl(ctx, input)).unwrap();
     expect(data).toEqual({
       path: uploaded,
       signedUrl:
@@ -321,33 +314,30 @@ describe("record file links", () => {
       const input = { ...record, name: "Spec sheet.pdf" };
 
       const uploaded = (
-        (await (upload as any)(ctx, input)).data as { path: string }
+        (await (upload as any)(ctx, input)).unwrap() as { path: string }
       ).path;
       objects.get(bucket)!.add(uploaded);
 
-      const { data, error } = await (download as any)(ctx, input);
-      expect(error).toBeNull();
+      const data = (await (download as any)(ctx, input)).unwrap();
       expect(data?.path).toBe(uploaded);
     }
   );
 
   it("refuses a name that climbs out of the record's folder", async () => {
-    const { data, error } = await getItemDocumentDownloadUrl(
-      contextOf(SYSTEM),
-      { itemId: "item-1", name: "../../item-2/secret.pdf" }
-    );
-    expect(data).toBeNull();
-    expect(error?.category).toBe("validation");
+    const result = await getItemDocumentDownloadUrl(contextOf(SYSTEM), {
+      itemId: "item-1",
+      name: "../../item-2/secret.pdf"
+    });
+    expect(result).toBeRefused({ category: "validation" });
   });
 
   it("refuses a file that is not there", async () => {
-    const { data, error } = await getJobDocumentDownloadUrl(
+    const result = await getJobDocumentDownloadUrl(
       contextOf(key(["production"]), {
         objects: new Map([[bucket, new Set()]])
       }),
       { jobId: "job-1", name: "missing.pdf" }
     );
-    expect(data).toBeNull();
-    expect(error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });

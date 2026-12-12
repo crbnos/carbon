@@ -200,8 +200,8 @@ describe("published production operations hold their routes' checks", () => {
       mrp
     );
 
-    expect(inventory.error?.category).toBe("forbidden");
-    expect(planner.error).toBeNull();
+    expect(inventory).toBeRefused({ category: "forbidden" });
+    expect(planner).toBeOk();
   });
 
   test("reorders a method's steps only with Edit on the item's page, on a Draft method", async () => {
@@ -220,8 +220,8 @@ describe("published production operations hold their routes' checks", () => {
       { operationId, updates }
     );
 
-    expect(productionOnly.error?.category).toBe("forbidden");
-    expect(partsEditor.error?.category).toBe("rule");
+    expect(productionOnly).toBeRefused({ category: "forbidden" });
+    expect(partsEditor).toBeRefused({ category: "rule" });
     expect(await stepOrders()).toEqual([1, 2]);
   });
 
@@ -243,10 +243,10 @@ describe("published production operations hold their routes' checks", () => {
       input
     );
 
-    expect(productionOnly.error?.category).toBe("forbidden");
-    expect(quotesOnly.error?.category).toBe("forbidden");
+    expect(productionOnly).toBeRefused({ category: "forbidden" });
+    expect(quotesOnly).toBeRefused({ category: "forbidden" });
     // Past the gate, the reorder refuses a step that is on no quote operation.
-    expect(both.error?.category).toBe("internal");
+    expect(both).toBeRefused({ category: "internal" });
   });
 
   test("saves a job's method onto an item only with Edit on the item's page and Jobs, outside the revision lock", async () => {
@@ -268,10 +268,10 @@ describe("published production operations hold their routes' checks", () => {
       input
     );
 
-    expect(productionOnly.error?.category).toBe("forbidden");
-    expect(partsOnly.error?.category).toBe("forbidden");
-    expect(released.error?.category).toBe("rule");
-    expect(subAssembly.error?.category).toBe("rule");
+    expect(productionOnly).toBeRefused({ category: "forbidden" });
+    expect(partsOnly).toBeRefused({ category: "forbidden" });
+    expect(released).toBeRefused({ category: "rule" });
+    expect(subAssembly).toBeRefused({ category: "rule" });
   });
 
   test("creates a job only as Draft or Planned", async () => {
@@ -281,7 +281,7 @@ describe("published production operations hold their routes' checks", () => {
       locationId: f.locationId,
       status: "Completed"
     } as never);
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await jobsOfItem(f.assemblyId)).toBe(1);
   });
 
@@ -318,9 +318,11 @@ describe("published production operations hold their routes' checks", () => {
       ]
     });
 
-    expect(single.error?.category).toBe("rule");
-    expect(bulk.error?.category).toBe("rule");
-    expect(planned.error?.message).toContain(`${f.prefix}-CO`);
+    expect(single).toBeRefused({ category: "rule" });
+    expect(bulk).toBeRefused({ category: "rule" });
+    expect(planned).toBeRefused({
+      message: expect.stringContaining(`${f.prefix}-CO`)
+    });
     expect(await jobsOfItem(heldItemId)).toBe(0);
   });
 
@@ -361,8 +363,10 @@ describe("published production operations hold their routes' checks", () => {
       orderId: salesOrderId
     });
 
-    expect(result.error?.category).toBe("rule");
-    expect(result.error?.message).toContain(`${f.prefix}-CO`);
+    expect(result).toBeRefused({ category: "rule" });
+    expect(result).toBeRefused({
+      message: expect.stringContaining(`${f.prefix}-CO`)
+    });
     expect(await jobsOfItem(heldItemId)).toBe(0);
   });
 
@@ -430,7 +434,7 @@ describe("published production operations hold their routes' checks", () => {
     ]);
 
     for (const result of results) {
-      expect(result.error).toMatchObject({
+      expect(result).toBeRefused({
         category: "rule",
         message: JOB_LOCKED_MESSAGE
       });

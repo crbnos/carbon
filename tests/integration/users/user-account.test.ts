@@ -99,7 +99,7 @@ describe("changing one's own avatar", () => {
         }
       );
 
-      expect(result.error === null).toBe(removed !== null);
+      expect(result.isOk()).toBe(removed !== null);
       expect(deleted).toEqual((removed ?? []).map(own));
       expect(await avatar()).toEqual({
         avatarUrl: own(removed === null ? previous : next)
@@ -168,7 +168,7 @@ describe("an attribute's value", () => {
         as.employee(held, { userId }),
         value(id, other)
       );
-      expect(refused.error?.category).toBe("forbidden");
+      expect(refused).toBeRefused({ category: "forbidden" });
     }
     expect(await valuesOf(company, id)).toEqual([]);
 
@@ -176,7 +176,7 @@ describe("an attribute's value", () => {
       as.employee({ "people.attributes": ["update"] }, { userId }),
       value(id, other)
     );
-    expect(changed.error).toBeNull();
+    expect(changed).toBeOk();
     expect(await valuesOf(company, id)).toEqual([
       { userId: other, valueText: "Blue" }
     ]);
@@ -193,7 +193,7 @@ describe("an attribute's value", () => {
     const managed = await attribute(otherCompany, false);
 
     const own = await upsertAttributeValue(ctx, value(selfManaged, userId));
-    expect(own.error).toBeNull();
+    expect(own).toBeOk();
     expect(await valuesOf(company, selfManaged)).toEqual([
       { userId, valueText: "Blue" }
     ]);
@@ -220,7 +220,7 @@ describe("an attribute's value", () => {
       })
     ];
     for (const result of results) {
-      expect(result.error?.category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
     expect(await valuesOf(company, managed)).toEqual([
       { userId, valueText: "Kept" }

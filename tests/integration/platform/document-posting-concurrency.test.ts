@@ -672,7 +672,7 @@ test("a post of a purchase invoice another post has claimed is refused and leave
   });
 
   expect({
-    refused: result.error?.category,
+    refused: result.isErr() ? result.error.category : undefined,
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     refused: "conflict",
@@ -694,7 +694,7 @@ test("a purchase invoice whose operation fails after the post has committed stay
   );
 
   expect({
-    failed: Boolean(result.error),
+    failed: result.isErr(),
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     failed: true,

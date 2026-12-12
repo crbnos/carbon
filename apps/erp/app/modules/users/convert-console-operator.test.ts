@@ -54,13 +54,13 @@ describe("convertConsoleOperator", () => {
     const pages = Object.keys(convertConsoleOperatorPermission);
     expect(pages.length).toBeGreaterThan(1);
     const all = await convertConsoleOperator(contextHolding(pages), input);
-    expect(all.error?.category).not.toBe("forbidden");
+    expect(all.isErr() && all.error.category).not.toBe("forbidden");
     for (const missing of pages) {
       const result = await convertConsoleOperator(
         contextHolding(pages.filter((page) => page !== missing)),
         input
       );
-      expect(result.error?.category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   });
 });

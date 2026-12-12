@@ -4,7 +4,8 @@
 
 import { toDatabaseError } from "@carbon/database/database-error";
 import { describe, expect, it } from "vitest";
-import { CarbonError, createServiceContext } from "./service-fn.server";
+import { isServiceError } from "./refusal";
+import { createServiceContext } from "./service-fn.server";
 import { paged, payload, run, unwrap } from "./service-tools.server";
 
 const ctx = createServiceContext({
@@ -73,7 +74,7 @@ describe("payload", () => {
 
 describe("unwrap and paged", () => {
   const category = (value: unknown) =>
-    value instanceof CarbonError ? value.category : "value";
+    isServiceError(value) ? value.category : "value";
 
   it("returns the data, and a paged list with its count", () => {
     expect(unwrap(ctx, { data: [1], error: null })).toEqual([1]);
@@ -100,7 +101,7 @@ describe("run", () => {
     const out = await run(ctx, "post-thing", async () => {
       throw thrown;
     });
-    if (!(out instanceof CarbonError)) throw new Error("expected a refusal");
+    if (!isServiceError(out)) throw new Error("expected a refusal");
     return { category: out.category, message: out.message };
   };
 

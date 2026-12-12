@@ -587,20 +587,20 @@ test("an early invoice with an early-return credit due needs permission to creat
     await userContext(rental, invoicing),
     input
   );
-  expect(refused.error?.category).toBe("forbidden");
+  expect(refused).toBeRefused({ category: "forbidden" });
   expect(await writtenRows(rental)).toEqual(before);
 
   const drafted = await sales.invoiceRentalAgreementPeriods(
     await userContext(rental, [...invoicing, "invoicing.creditMemos"]),
     input
   );
-  expect(drafted.error).toBeNull();
+  expect(drafted).toBeOk();
   expect(
     await rental.db
       .selectFrom("salesInvoiceLine")
       .select("rentalAgreementId")
       .distinct()
-      .where("invoiceId", "=", drafted.data?.invoiceId ?? "")
+      .where("invoiceId", "=", drafted.unwrap().invoiceId ?? "")
       .where("companyId", "=", rental.companyId)
       .execute()
   ).toEqual([{ rentalAgreementId: rental.agreementId }]);
@@ -608,9 +608,9 @@ test("an early invoice with an early-return credit due needs permission to creat
     await rental.db
       .selectFrom("memo")
       .select(["direction", "status"])
-      .where("id", "=", drafted.data?.creditMemoId ?? "")
+      .where("id", "=", drafted.unwrap().creditMemoId ?? "")
       .where("companyId", "=", rental.companyId)
       .executeTakeFirst()
   ).toEqual({ direction: "Credit", status: "Draft" });
-  expect(drafted.data?.earlyReturnCredit).toBe(100);
+  expect(drafted.unwrap().earlyReturnCredit).toBe(100);
 });

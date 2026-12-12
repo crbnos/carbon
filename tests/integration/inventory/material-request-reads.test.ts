@@ -7,7 +7,13 @@
 // The fixture company's time zone is New York (UTC-5 in January), so a day's
 // first instant is 05:00 UTC.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import {
@@ -144,8 +150,8 @@ async function raiseRequests(f: Company) {
 /** The summary's counts, with each instant as epoch milliseconds: PostgREST
  *  writes a timestamp in its own offset form. */
 function rowsOf(result: Awaited<ReturnType<typeof getMaterialRequestSummary>>) {
-  expect(result.error).toBeNull();
-  return (result.data?.rows ?? []).map((row) => ({
+  expect(result).toBeOk();
+  return unwrap(result).rows.map((row) => ({
     jobItemId: row.jobItemId,
     itemId: row.itemId,
     requestCount: row.requestCount,
@@ -250,7 +256,7 @@ describe("the material request summary", () => {
       to: "2026-01-05"
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -266,9 +272,9 @@ describe("the material request list", () => {
       offset: 0,
       search: null
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const byKey = Object.fromEntries(
-      (result.data?.rows ?? []).map((row) => [
+      unwrap(result).rows.map((row) => [
         row.id.slice(`${company.prefix}-mr-`.length),
         { onBom: row.onBom, minutesToResolve: row.minutesToResolve }
       ])

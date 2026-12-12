@@ -24,8 +24,17 @@ import {
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  type ServiceError,
+  isServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import {
   type Actor,
-  CarbonError,
   createServiceContext,
   NO_ORIGIN,
   readRowRequirement,
@@ -1103,7 +1112,7 @@ export function fillOperationStandards<T extends OperationStandards>(
 export async function withOperationStandards<T extends OperationStandards>(
   ctx: ServiceContext,
   operation: T
-): Promise<(T & FilledStandards) | CarbonError> {
+): Promise<(T & FilledStandards) | ServiceError> {
   const db = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const [process, workCenters, supplierProcess] = await Promise.all([
@@ -1138,9 +1147,13 @@ export async function withOperationStandards<T extends OperationStandards>(
   ]);
   const failed = process.error ?? workCenters.error ?? supplierProcess?.error;
   if (failed) {
-    return ctx.error("internal", "Failed to read the process defaults", failed);
+    return new InternalFailure({
+      message: "Failed to read the process defaults",
+      cause: failed
+    });
   }
-  if (!process.data) return ctx.error("notFound", "Process not found");
+  if (!process.data)
+    return new NotFoundRefusal({ message: "Process not found" });
 
   const centers = (workCenters.data ?? []).map((row) =>
     "workCenter" in row
@@ -1148,7 +1161,7 @@ export async function withOperationStandards<T extends OperationStandards>(
       : (row as WorkCenterStandards)
   );
   if (operation.workCenterId && centers.length === 0) {
-    return ctx.error("notFound", "Work center not found");
+    return new NotFoundRefusal({ message: "Work center not found" });
   }
   return fillOperationStandards(operation, {
     processStandardFactor: process.data.defaultStandardFactor,
@@ -1177,10 +1190,9 @@ async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
   const refs = partMentionRefs(doc);
   if (refs.length === 0) return doc;
   if (refs.length > MAX_PART_LINKS) {
-    return ctx.error(
-      "validation",
-      `A work instruction links at most ${MAX_PART_LINKS} parts`
-    );
+    return new ValidationRefusal({
+      message: `A work instruction links at most ${MAX_PART_LINKS} parts`
+    });
   }
   const columns = "id, name, readableId, readableIdWithRevision";
   const [byRevision, byNumber] = await Promise.all([
@@ -1197,7 +1209,10 @@ async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
   ]);
   const failed = byRevision.error ?? byNumber.error;
   if (failed) {
-    return ctx.error("internal", "Failed to look up the linked parts", failed);
+    return new InternalFailure({
+      message: "Failed to look up the linked parts",
+      cause: failed
+    });
   }
   const items = new Map(
     [...(byRevision.data ?? []), ...(byNumber.data ?? [])].map((item) => [
@@ -1209,9 +1224,8 @@ async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
     ...items.values()
   ]);
   if (unknown.length > 0 || ambiguous.length > 0) {
-    return ctx.error(
-      "validation",
-      [
+    return new ValidationRefusal({
+      message: [
         ...unknown.map((ref) => `No part has the number ${ref}.`),
         ...ambiguous.map(({ ref, options }) =>
           options.length > 1
@@ -1219,7 +1233,7 @@ async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
             : `More than one part has the number ${ref}.`
         )
       ].join(" ")
-    );
+    });
   }
   return linkPartMentions(doc, found);
 }
@@ -1240,7 +1254,7 @@ export async function setOperationWorkInstruction(
     ctx,
     workInstructionFromText(text)
   );
-  if (workInstruction instanceof CarbonError) return workInstruction;
+  if (isServiceError(workInstruction)) return workInstruction;
   const updated = await ctx.asCaller.supabase
     .from(table as "jobOperation")
     .update({
@@ -1253,13 +1267,13 @@ export async function setOperationWorkInstruction(
     .select("id")
     .maybeSingle();
   if (updated.error) {
-    return ctx.error(
-      "internal",
-      "Failed to save the work instruction",
-      updated.error
-    );
+    return new InternalFailure({
+      message: "Failed to save the work instruction",
+      cause: updated.error
+    });
   }
-  if (!updated.data) return ctx.error("notFound", "Operation not found");
+  if (!updated.data)
+    return new NotFoundRefusal({ message: "Operation not found" });
   return { id: updated.data.id };
 }
 
@@ -1734,7 +1748,7 @@ export async function refuseUnlessOwned(
   ctx: ServiceContext,
   table: CompanyScopedTable,
   match: { id: string } & Record<string, string>
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   try {
     await requireCompanyRecord(
       ctx.asSystem.supabase,
@@ -1745,10 +1759,9 @@ export async function refuseUnlessOwned(
     return null;
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;
-    return ctx.error(
-      thrown.status === 404 ? "notFound" : "internal",
-      await thrown.text()
-    );
+    return refusal(thrown.status === 404 ? "notFound" : "internal", {
+      message: await thrown.text()
+    });
   }
 }
 
@@ -1763,21 +1776,20 @@ export async function refuseUnlessOwned(
 export function refuseKeyWithout(
   ctx: ServiceContext,
   required: PageGate | AnyOfGate
-): CarbonError | null {
+): ServiceError | null {
   if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
   const named = (gate: PageGate) =>
     Object.entries(gate)
       .map(([page, level]) => `${page}: ${level}`)
       .join(", ");
   const gates = "anyOf" in required ? required.anyOf : [required];
-  return ctx.error(
-    "forbidden",
-    `This API key needs ${
+  return new ForbiddenRefusal({
+    message: `This API key needs ${
       gates.length === 1
         ? named(gates[0]!)
         : `one of ${gates.map(named).join("; ")}`
     } to do this`
-  );
+  });
 }
 
 /**
@@ -2247,7 +2259,7 @@ export async function editableActionTask(
   ctx: ServiceContext,
   entityType: SyncedEntityType,
   actionId: string
-): Promise<ActionTaskWithParent | CarbonError> {
+): Promise<ActionTaskWithParent | ServiceError> {
   const client = ctx.asCaller.supabase;
   const task = await getActionTaskWithParent(
     client,
@@ -2262,11 +2274,13 @@ export async function editableActionTask(
       actionId,
       ctx.company.id
     );
-    return refusal ? ctx.error("rule", refusal) : task;
+    return refusal ? new RuleRefusal({ message: refusal }) : task;
   }
   if (entityType !== "changeOrderActionTask") return task;
 
-  const notFound = ctx.error("notFound", "Could not find change notice");
+  const notFound = new NotFoundRefusal({
+    message: "Could not find change notice"
+  });
   if (!task.parentId) return notFound;
   const notice = await client
     .from("changeOrder")
@@ -2276,7 +2290,9 @@ export async function editableActionTask(
     .maybeSingle();
   if (notice.error || !notice.data) return notFound;
   if (!canEditChangeNoticeWorkflow(notice.data.status)) {
-    return ctx.error("rule", changeNoticeLockedMessage(notice.data.status));
+    return new RuleRefusal({
+      message: changeNoticeLockedMessage(notice.data.status)
+    });
   }
   return task;
 }
@@ -12038,8 +12054,8 @@ export function fromServerFn(
   ctx: ServiceContext,
   error: { status: number; message: string },
   fallback: string
-): CarbonError {
-  return serverFnRefusal(ctx, error, fallback);
+): ServiceError {
+  return serverFnRefusal(error, fallback);
 }
 const createDocumentLogger = getLogger("erp", "shared", "create");
 

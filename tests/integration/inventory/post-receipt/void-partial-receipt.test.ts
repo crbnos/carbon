@@ -165,7 +165,7 @@ test("a voided receipt is not voided again", async ({ as, company }) => {
 
   const again = await voidReceipt(ctx, { receiptId });
 
-  expect(again.error?.category).toBe("rule");
+  expect(again).toBeRefused({ category: "rule" });
   expect(await received(company, orderId)).toMatchObject({
     received: 0,
     onHand: 0

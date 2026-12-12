@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { ConflictRefusal } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -13,7 +14,7 @@ const cancel = defineServiceFn({
   permission: { "production.jobs": "Edit" },
   async run(ctx, { jobId }) {
     if (jobId === "moved") {
-      return ctx.error("conflict", "The job's status changed");
+      return new ConflictRefusal({ message: "The job's status changed" });
     }
     return { jobId, actor: ctx.actor.type, by: ctx.auditUserId };
   }
