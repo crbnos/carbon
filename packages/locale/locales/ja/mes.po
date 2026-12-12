@@ -849,8 +849,11 @@ msgstr "既定ステーションをクリア"
 msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
 
-msgid "Click to issue or scrap"
-msgstr "クリックして出庫またはスクラップ"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -3097,6 +3100,9 @@ msgstr "修理可能"
 
 msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "依頼がキャンセルされました"

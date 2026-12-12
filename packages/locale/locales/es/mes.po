@@ -849,8 +849,11 @@ msgstr "Borrar estación predeterminada"
 msgid "Click or drop to replace"
 msgstr "Haga clic o suelte para reemplazar"
 
-msgid "Click to issue or scrap"
-msgstr "Haga clic para registrar una salida de material o un desperdicio"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "Fichar entrada"
@@ -3097,6 +3100,9 @@ msgstr "Reparable"
 
 msgid "Replacement requested: {requested}"
 msgstr "Reposición solicitada: {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "Solicitud cancelada"

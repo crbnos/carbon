@@ -849,8 +849,11 @@ msgstr "स्टेशन डिफ़ॉल्ट को साफ़ कर�
 msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
 
-msgid "Click to issue or scrap"
-msgstr "निर्गम या स्क्रैप के लिए क्लिक करें"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
@@ -3097,6 +3100,9 @@ msgstr "मरम्मत योग्य"
 
 msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "अनुरोध रद्द किया गया"

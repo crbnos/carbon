@@ -849,8 +849,11 @@ msgstr "Wyczyść domyślną stację"
 msgid "Click or drop to replace"
 msgstr "Kliknij lub upuść, aby zastąpić"
 
-msgid "Click to issue or scrap"
-msgstr "Kliknij, aby wydać lub zgłosić braki"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "Rozpoczęcie pracy"
@@ -3097,6 +3100,9 @@ msgstr "Do naprawy"
 
 msgid "Replacement requested: {requested}"
 msgstr "Zażądano uzupełnienia: {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "Żądanie anulowano"

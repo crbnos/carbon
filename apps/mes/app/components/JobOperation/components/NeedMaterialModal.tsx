@@ -53,10 +53,13 @@ import { path } from "#/utils/path";
 export function NeedMaterialModal({
   operationId,
   unitId,
+  item,
   isOpen,
   onClose
 }: {
   operationId: string;
+  /** The part to ask for, chosen up front (a work instruction's mention). */
+  item?: PresetItem;
   /**
    * The unit on the operator's screen: a serial or batch part asked for goes
    * into it when delivered. The server checks it (`material-request.new`).
@@ -76,6 +79,7 @@ export function NeedMaterialModal({
         <NeedMaterialBody
           operationId={operationId}
           unitId={unitId}
+          item={item}
           onClose={onClose}
         />
       </ModalContent>
@@ -83,13 +87,17 @@ export function NeedMaterialModal({
   );
 }
 
+export type PresetItem = { id: string; name: string };
+
 function NeedMaterialBody({
   operationId,
   unitId,
+  item,
   onClose
 }: {
   operationId: string;
   unitId: string | undefined;
+  item: PresetItem | undefined;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -124,7 +132,7 @@ function NeedMaterialBody({
       </ModalHeader>
       <ModalBody>
         <MyOpenRequests operationId={operationId} />
-        <RequestFields operationId={operationId} />
+        <RequestFields operationId={operationId} preset={item} />
       </ModalBody>
       <ModalFooter>
         <HStack>
@@ -220,10 +228,18 @@ function MyOpenRequests({ operationId }: { operationId: string }) {
 }
 
 /** Inside the form: what is asked for, and the note that goes with it. */
-function RequestFields({ operationId }: { operationId: string }) {
+function RequestFields({
+  operationId,
+  preset
+}: {
+  operationId: string;
+  preset: PresetItem | undefined;
+}) {
   const { t } = useLingui();
   const { clearError } = useField("note");
-  const [search, setSearch] = useState("");
+  // A preset part is searched for, so it is found in the catalog too when
+  // the job does not list it.
+  const [search, setSearch] = useState(preset?.name ?? "");
   const onSearch = useDebounce(setSearch, 300);
   // The job's own items load once; only the catalog follows the search.
   const jobQuery = useLoaderQuery<typeof jobItemsLoader>(
@@ -234,7 +250,8 @@ function RequestFields({ operationId }: { operationId: string }) {
     { keepPreviousData: true }
   );
   // No item is a request for something off the list, told in the note.
-  const [selected, setSelected] = useState<RequestableItem | null>(null);
+  // Undefined until the operator chooses: the preset, once it loads.
+  const [chosen, setSelected] = useState<RequestableItem | null>();
 
   const jobItems = jobQuery.data?.items ?? [];
   const jobItemIds = new Set(jobItems.map((item) => item.id));
@@ -249,6 +266,10 @@ function RequestFields({ operationId }: { operationId: string }) {
       (item) => !jobItemIds.has(item.id)
     )
   ];
+  const selected =
+    chosen !== undefined
+      ? chosen
+      : ((preset && found.find((option) => option.id === preset.id)) ?? null);
   // The choice stays in sight when the search moves on from it.
   const options =
     selected && !found.some((option) => option.id === selected.id)
@@ -271,6 +292,7 @@ function RequestFields({ operationId }: { operationId: string }) {
           </InputLeftElement>
           <Input
             type="search"
+            defaultValue={preset?.name}
             placeholder={t`Search parts, consumables and tools`}
             aria-label={t`Search parts, consumables and tools`}
             onChange={(event) => onSearch(event.target.value)}
