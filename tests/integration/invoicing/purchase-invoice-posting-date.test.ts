@@ -644,6 +644,16 @@ test("a posted invoice moves to the day the supplier issued it: the day it leave
     postingDate: issued,
     dateIssued: issued
   });
+  // A payment reads what the invoice's payable carries from these lines: the
+  // 60 it posted, once.
+  const payable = await company.db
+    .selectFrom("journalLine")
+    .select((eb) => eb.fn.sum<string>("amount").as("amount"))
+    .where("companyId", "=", company.companyId)
+    .where("documentId", "=", invoiceId)
+    .where("description", "=", "Accounts Payable")
+    .executeTakeFirstOrThrow();
+  expect(Math.abs(Number(payable.amount))).toBe(60);
 });
 
 test("a moved invoice moves again from the day it is on, and a void then leaves nothing on any day", async ({

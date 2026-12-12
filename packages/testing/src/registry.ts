@@ -48,6 +48,7 @@ export const TestRegistry = {
     "job.cancel",
     "job.release",
     "purchaseInvoice.post",
+    "purchaseInvoice.postingDate",
     "purchaseOrder.finalize",
     "receipt.post",
     "salesInvoice.post",

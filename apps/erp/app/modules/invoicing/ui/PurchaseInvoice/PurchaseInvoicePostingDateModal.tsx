@@ -16,6 +16,7 @@ import {
   ModalTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DatePicker, Submit } from "~/components/Form";
 import { purchaseInvoicePostingDateValidator } from "~/modules/invoicing/invoicing.models";
@@ -54,7 +55,9 @@ export default function PurchaseInvoicePostingDateModal({
         if (!isOpen) onClose();
       }}
     >
-      <ModalContent>
+      <ModalContent
+        data-testid={getTestId("dialog", "purchaseInvoice.postingDate")}
+      >
         <ValidatedForm
           method="post"
           action={path.to.purchaseInvoicePostingDate(invoiceId)}

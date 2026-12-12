@@ -25489,9 +25489,10 @@ type PostedJournalLine = Selectable<KyselyDatabase["journalLine"]>;
 /**
  * The two line sets that move a posting to another day: `leaving` negates
  * each line on the day the invoice is on, `arriving` books each line again as
- * it was. The arriving lines keep their descriptions and document keys, so
- * the readers of a posted invoice (roles, the line account change, the void)
- * find them as they found the originals.
+ * it was. Both keep the line's description and document keys: a reader that
+ * sums the invoice's lines by description (a payment reads what its payable
+ * carries from the "Accounts Payable" lines) then nets the day it left to
+ * zero and finds the amount once, on the new day.
  */
 export function buildPostingDateChangeLines(lines: PostedJournalLine[]) {
   const copy = (line: PostedJournalLine) => ({
@@ -25508,7 +25509,7 @@ export function buildPostingDateChangeLines(lines: PostedJournalLine[]) {
   return {
     leaving: lines.map((line) => ({
       ...copy(line),
-      description: `Posting date change: ${line.description}`,
+      description: line.description,
       amount: -line.amount,
       quantity: -line.quantity
     })),
