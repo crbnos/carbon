@@ -51,7 +51,7 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
-import { classify, raisedText } from "@carbon/database/database-error";
+import { classify, DatabaseError } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
@@ -7382,8 +7382,10 @@ export async function linkInspectionToIssue(
       }
     });
   } catch (err) {
-    const refusal = raisedText(err);
-    if (refusal) return { ok: false, refusal };
+    // A RAISE in our SQL: its message is the trigger's own words.
+    if (DatabaseError.is(err) && err.kind === "raised") {
+      return { ok: false, refusal: err.message };
+    }
     logger.error("Failed to create association", { error: err });
     return { ok: false };
   }

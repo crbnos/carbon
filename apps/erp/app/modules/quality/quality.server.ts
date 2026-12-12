@@ -14,7 +14,6 @@ import {
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
-import { raisedText } from "@carbon/database/database-error";
 import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
@@ -456,9 +455,6 @@ export const setIssueStatus = defineServiceFn({
       updatedBy: userId
     });
     if (update.error) {
-      const refusal = raisedText(update.error);
-      if (refusal)
-        return new RuleRefusal({ message: refusal, cause: update.error });
       return new InternalFailure({
         message: "Failed to update issue status",
         cause: update.error

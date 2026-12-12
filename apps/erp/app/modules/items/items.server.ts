@@ -15,7 +15,7 @@ import {
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import { classify, raisedText } from "@carbon/database/database-error";
+import { classify } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
 import {
   activationRefusalMessage,
@@ -134,9 +134,6 @@ export const setItemTrackingType = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      const refusal = raisedText(update.error);
-      if (refusal)
-        return new RuleRefusal({ message: refusal, cause: update.error });
       return new InternalFailure({
         message: "Failed to change the tracking type",
         cause: update.error

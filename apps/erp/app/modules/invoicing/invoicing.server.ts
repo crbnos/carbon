@@ -18,7 +18,7 @@ import {
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
-import { classify, raisedText } from "@carbon/database/database-error";
+import { classify } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus
@@ -4688,13 +4688,13 @@ export const decideDocumentForceDelete = defineServiceFn({
         }
       } catch (error) {
         await release();
-        const raised = raisedText(error);
-        if (raised)
-          return new RuleRefusal({ message: `Cannot force delete: ${raised}` });
         if (error instanceof InvalidInputError) {
           return new RuleRefusal({ message: error.message });
         }
-        throw error;
+        return new InternalFailure({
+          message: "Cannot force delete",
+          cause: error
+        });
       }
     }
 
@@ -4786,16 +4786,13 @@ export const decideDocumentForceDelete = defineServiceFn({
         } catch (error) {
           // A rule raised by the database (held stock, a picked Put Away):
           // a refusal in words for the person.
-          const raised = raisedText(error);
-          if (raised) {
-            return new RuleRefusal({
-              message: `Cannot force delete: ${raised}`
-            });
-          }
           if (error instanceof InvalidInputError) {
             return new RuleRefusal({ message: error.message });
           }
-          throw error;
+          return new InternalFailure({
+            message: "Cannot force delete",
+            cause: error
+          });
         }
       }
 

@@ -59,8 +59,8 @@ import type {
 import { withTransaction } from "@carbon/database/client";
 import {
   classify,
-  rawDatabaseError,
-  raisedText
+  DatabaseError,
+  rawDatabaseError
 } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
@@ -16563,8 +16563,10 @@ async function refusingHeldStock<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    const raised = raisedText(error);
-    if (raised) throw new InvalidInputError(`Cannot void: ${raised}`);
+    // A RAISE in our SQL: its message is the trigger's own words.
+    if (DatabaseError.is(error) && error.kind === "raised") {
+      throw new InvalidInputError(`Cannot void: ${error.message}`);
+    }
     throw error;
   }
 }

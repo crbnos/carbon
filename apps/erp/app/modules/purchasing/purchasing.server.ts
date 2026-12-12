@@ -23,7 +23,7 @@ import {
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { classify, raisedText } from "@carbon/database/database-error";
+import { classify } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
@@ -3013,16 +3013,13 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         } catch (error) {
           // A stock rule raised by the database (held stock, a picked Put
           // Away): a refusal in words for the person, as the void gives it.
-          const raised = raisedText(error);
-          if (raised) {
-            return new RuleRefusal({
-              message: `Cannot force delete: ${raised}`
-            });
-          }
           if (error instanceof InvalidInputError) {
             return new RuleRefusal({ message: error.message });
           }
-          throw error;
+          return new InternalFailure({
+            message: "Cannot force delete",
+            cause: error
+          });
         }
         const drafts = receipts.filter((receipt) => receipt.status === "Draft");
         if (drafts.length > 0) {
