@@ -87,6 +87,7 @@ describe("adding a console operator", () => {
 
     expect(result).toBeOk({
       userId: expect.any(String),
+      name: "Otto Operator",
       pin: expect.stringMatching(/^\d{4}$/)
     });
     const { userId, pin } = result.unwrap()!;

@@ -44,7 +44,13 @@ test("saves a new question and returns the thread ending with it", async ({
   const result = await startAgentTurn(ctx, { threadId, text: QUESTION });
 
   expect(result).toBeOk({
-    history: [{ role: "user", parts: [{ type: "text", text: QUESTION }] }],
+    history: [
+      {
+        id: expect.any(String),
+        role: "user",
+        parts: [{ type: "text", text: QUESTION }]
+      }
+    ],
     isNewQuestion: true
   });
   expect(await questionsOf(company, threadId)).toEqual([

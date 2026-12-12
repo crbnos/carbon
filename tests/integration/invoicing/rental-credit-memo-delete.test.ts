@@ -36,12 +36,22 @@ async function creditedRental(db: Db) {
         createdBy: USER
       })
       .execute();
+    // The early-return adjustment the memo bills.
     await trx
-      .updateTable("rentalBillingPeriod")
-      .set({ memoId })
-      .where("rentalAgreementLineId", "=", rental.lineIds[0]!)
-      .where("periodStart", "=", "2026-09-01")
-      .where("companyId", "=", rental.companyId)
+      .insertInto("rentalBillingPeriod")
+      .values({
+        rentalAgreementLineId: rental.lineIds[0]!,
+        periodStart: "2026-09-01",
+        periodEnd: "2026-09-30",
+        days: 30,
+        amount: -300,
+        isAdjustment: true,
+        dueOn: "2026-09-01",
+        status: "Invoiced",
+        memoId,
+        companyId: rental.companyId,
+        createdBy: USER
+      })
       .execute();
   });
   const { companyGroupId } = await db
@@ -65,16 +75,16 @@ const memosOf = (f: CreditedRental) =>
     .where("companyId", "=", f.companyId)
     .execute();
 
-const septemberOf = (f: CreditedRental) =>
+const adjustmentOf = (f: CreditedRental) =>
   f.db
     .selectFrom("rentalBillingPeriod")
     .select(["status", "memoId"])
     .where("rentalAgreementLineId", "=", f.lineIds[0]!)
-    .where("periodStart", "=", "2026-09-01")
+    .where("isAdjustment", "=", true)
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
 
-test("deleting a Draft rental credit memo returns its period to Pending", async ({
+test("deleting a Draft rental credit memo returns its adjustment to Pending", async ({
   db
 }) => {
   const f = await creditedRental(db);
@@ -83,7 +93,7 @@ test("deleting a Draft rental credit memo returns its period to Pending", async 
 
   expect(result).toBeOk({ memoId: f.memoId, party: "customer" });
   expect(await memosOf(f)).toEqual([]);
-  expect(await septemberOf(f)).toEqual({ status: "Pending", memoId: null });
+  expect(await adjustmentOf(f)).toEqual({ status: "Pending", memoId: null });
 });
 
 test("a rental credit memo whose period cannot be released is not deleted", async ({
@@ -104,7 +114,7 @@ test("a rental credit memo whose period cannot be released is not deleted", asyn
     message: "Something went wrong"
   });
   expect(await memosOf(f)).toEqual([{ id: f.memoId }]);
-  expect(await septemberOf(f)).toEqual({
+  expect(await adjustmentOf(f)).toEqual({
     status: "Invoiced",
     memoId: f.memoId
   });

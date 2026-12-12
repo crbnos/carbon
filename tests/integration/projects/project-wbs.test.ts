@@ -95,7 +95,30 @@ describe("importing a WBS file", () => {
       apply: true
     });
 
-    expect(result).toBeOk({ applied: true, created: 1, updated: 0 });
+    expect(result).toBeOk({
+      applied: true,
+      created: 1,
+      updated: 0,
+      linked: 0,
+      result: {
+        creates: [
+          {
+            key: "new:2",
+            row: 2,
+            parentKey: f.elementId,
+            name: "Build",
+            type: "Task",
+            wbsCode: "1.1",
+            budget: null,
+            startDate: null,
+            targetDate: null
+          }
+        ],
+        updates: [],
+        links: [],
+        errors: []
+      }
+    });
     expect(await elementsOf(f)).toEqual([
       {
         id: f.elementId,
@@ -136,7 +159,14 @@ describe("importing a WBS file", () => {
 
     expect(result).toBeRefused({
       category: "internal",
-      message: "The company has no Unstarted state (Settings → Projects)"
+      // The message only repeats its cause, so the caller sees the generic
+      // one; the cause's text stays in the reason, for the log.
+      message: "Something went wrong",
+      reason: {
+        values: {
+          text: "The company has no Unstarted state (Settings → Projects)"
+        }
+      }
     });
     expect((await elementsOf(f)).map((e) => e.readableId)).toEqual(["TP-1"]);
   });
@@ -240,7 +270,10 @@ describe("building elements from a template", () => {
 
     expect(result).toBeRefused({
       category: "internal",
-      message: "The template was not found"
+      // The message only repeats its cause, so the caller sees the generic
+      // one; the cause's text stays in the reason, for the log.
+      message: "Something went wrong",
+      reason: { values: { text: "The template was not found" } }
     });
     expect((await elementsOf(f)).map((e) => e.readableId)).toEqual(["TP-1"]);
   });

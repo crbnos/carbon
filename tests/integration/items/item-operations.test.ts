@@ -910,6 +910,15 @@ describe("an item's buildable quantity", () => {
     otherCompany
   }) => {
     const { itemId } = await methodOperationIn(company, "FRAME", "Active");
+    // The part is stocked in the unit the method uses, so it can be counted.
+    await seed(company, (trx) =>
+      trx
+        .updateTable("item")
+        .set({ unitOfMeasureCode: "EA" })
+        .where("id", "=", company.partId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    );
     const buildable = (locationId: string) =>
       items.getBuildableQuantity(as.employee(PARTS_EDIT), {
         itemId,
@@ -921,12 +930,15 @@ describe("an item's buildable quantity", () => {
       message: "Location not found"
     });
     // No stock of the part it is made from.
-    expect(await buildable(company.locationId)).toBeOk({
-      itemId,
-      locationId: company.locationId,
-      quantityOnHand: 0,
-      quantityBuildable: 0,
-      hasMakeMethod: true
-    });
+    expect(await buildable(company.locationId)).toBeOk(
+      expect.objectContaining({
+        itemId,
+        locationId: company.locationId,
+        quantityOnHand: 0,
+        quantityBuildable: 0,
+        hasMakeMethod: true,
+        unitMismatches: []
+      })
+    );
   });
 });

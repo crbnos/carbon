@@ -122,6 +122,7 @@ test("completing a milestone writes a baseline named for it", async ({
 
   expect(result).toBeOk({
     id: milestone.id,
+    name: "Design review",
     projectId: f.projectId,
     baselineFailed: false
   });
@@ -154,7 +155,12 @@ test("a milestone stays completed when its baseline cannot be written", async ({
       })
   );
 
-  expect(result).toBeOk({ id: milestone.id, baselineFailed: true });
+  expect(result).toBeOk({
+    id: milestone.id,
+    name: "Design review",
+    projectId: f.projectId,
+    baselineFailed: true
+  });
   expect(await completedJustNow(f, milestone.id)).toBe(true);
   expect(await baselinesOf(f)).toEqual([]);
 });

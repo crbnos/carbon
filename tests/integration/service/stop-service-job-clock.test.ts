@@ -49,7 +49,7 @@ test("ends a running clock with the hours since it started, on the day it starte
     serviceJobId: job.id
   });
 
-  expect(result).toBeOk({ ids: [clock.id] });
+  expect(result).toBeOk({ ids: [clock.id], warning: null });
   const stopped = await clockOf(f, clock.id);
   expect(stopped.entryDate).toBe("2026-10-01");
   expect(Number(stopped.hours)).toBeCloseTo(Number(stopped.elapsedHours), 4);
