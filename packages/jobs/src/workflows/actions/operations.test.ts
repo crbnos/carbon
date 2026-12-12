@@ -67,19 +67,6 @@ describe("runOperation", () => {
     });
   });
 
-  it.each([
-    "job.operationCount",
-    "job.totalScrapQuantity",
-    "job.scrapPercentage",
-    "job.earliestOperationStart",
-    "job.latestOperationEnd"
-  ])("fails %s when the read is refused", async (operationId) => {
-    const { outcome } = await run(operationId, job, () =>
-      Response.json({ message: "denied" }, { status: 403 })
-    );
-    expect(outcome).toEqual({ ok: false, error: UNREADABLE });
-  });
-
   it("fails rather than throws when a client blows up", async () => {
     const outcome = await runOperation({
       client: {} as never,

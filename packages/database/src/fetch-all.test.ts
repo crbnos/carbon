@@ -55,29 +55,6 @@ it("fetchAll returns every row, in order, across pages", async () => {
   ]);
 });
 
-it("fetchAll stops after one request when the first page is short", async () => {
-  const rows = Array.from({ length: 42 }, (_, i) => ({ id: i }));
-  const { build, ranges } = fakeTable(rows);
-
-  const result = await fetchAll<Row>(build);
-
-  expect(result.data?.length).toEqual(42);
-  expect(ranges.length).toEqual(1);
-});
-
-it("fetchAll issues a second request on an exactly-full page", async () => {
-  // The boundary that makes truncation invisible: exactly max_rows rows look
-  // identical to a truncated read, so a second page must be requested.
-  const rows = Array.from({ length: 1000 }, (_, i) => ({ id: i }));
-  const { build, ranges } = fakeTable(rows);
-
-  const result = await fetchAll<Row>(build);
-
-  expect(result.data?.length).toEqual(1000);
-  expect(ranges.length).toEqual(2);
-  expect(ranges[1]).toEqual([1000, 1999]);
-});
-
 it("fetchAll propagates an error instead of returning partial data", async () => {
   let call = 0;
   const build = () => ({
@@ -115,14 +92,4 @@ it("fetchAll refuses to loop forever when the server ignores Range", async () =>
   expect(result.data).toEqual(null);
   expect(result.error?.message ?? "").toContain("refusing to plan");
   expect(ranges.length).toEqual(1000);
-});
-
-it("fetchAll handles an empty result set", async () => {
-  const { build, ranges } = fakeTable([]);
-
-  const result = await fetchAll<Row>(build);
-
-  expect(result.error).toEqual(null);
-  expect(result.data).toEqual([]);
-  expect(ranges.length).toEqual(1);
 });

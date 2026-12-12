@@ -1,9 +1,8 @@
 # Spend management: push-only mode, provider roles, and delegated payables
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Brad Barbin
 > Date: 2026-09-23
-> Research: `.ai/research/spend-management-one-way-push.md`
 
 ## TLDR
 
@@ -1100,8 +1099,7 @@ vendor half or the payables-suppression half, which can proceed regardless.
 
 ## Changelog
 
-- 2026-09-23: Created. Research in `.ai/research/spend-management-one-way-push.md`;
-  all open questions resolved with the user before writing.
+- 2026-09-23: Created. All open questions resolved with the user before writing.
 - 2026-09-23: Abstraction pass. Collapsed the separate `SpendCapabilities` shape into one
   `SyncProviderCapabilities` discriminated on `role`; removed the `inbound`/`outbound`
   capability maps as duplicates of `GlobalSyncConfig`; introduced `IntegrationTopology` in
@@ -1112,8 +1110,7 @@ vendor half or the payables-suppression half, which can proceed regardless.
   `no-integration-id-branching` conformance rule and abstraction-level acceptance criteria;
   recorded the `accounting/core` naming debt as a stated follow-up.
 - 2026-09-24: Reconciled with the two-way sync work that landed on the branch (credit
-  memos, vendor credits, reimbursements-as-documents) — see
-  `.ai/runs/2026-09-24-two-way-sync-branch-state.md`. Re-keyed `ledgerOwnership` off
+  memos, vendor credits, reimbursements-as-documents). Re-keyed `ledgerOwnership` off
   `PostingSourceFamily` onto the `postingSync.families` keys (now four); added the
   `per-party` sentinel to the skip rule beside `per-line`; added step 3 clearing the
   matching `PostingSyncDocumentSyncFlags` entry; and recorded that `Reimbursement`

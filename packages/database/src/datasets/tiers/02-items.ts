@@ -6,7 +6,14 @@ import { resolveDate, resolveTimestamp } from "../dates.ts";
 import { inspectionPlan } from "../helpers/inspection.ts";
 import { addBomLine, addBopOperation, createItem } from "../helpers/items.ts";
 import { allItemSpecs } from "../item-tables.ts";
-import { insertId, insertRow, need, one, rows } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  need,
+  one,
+  richWithMentions,
+  rows
+} from "../sql.ts";
 import type {
   AssemblySpec,
   AssemblyStepSpec,
@@ -284,6 +291,9 @@ export async function runTier2(ctx: Ctx): Promise<void> {
             : undefined,
           inspectionDocumentId: op.inspectionPlan
             ? need(inspectionPlanIds, op.inspectionPlan, "inspection plan")
+            : undefined,
+          workInstruction: op.workInstruction
+            ? richWithMentions(op.workInstruction, needItem)
             : undefined
         }
       );

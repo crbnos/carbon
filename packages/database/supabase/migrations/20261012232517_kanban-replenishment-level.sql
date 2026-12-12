@@ -1,6 +1,6 @@
 -- Kanban replenishment level: a Transfer kanban fires when the projected
 -- quantity at its To storage unit is below this level.
--- Spec: .ai/specs/2026-10-06-kanban-internal-replenishment-level.md
+-- Spec: .ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md
 
 -- 1. The level on the kanban
 ALTER TABLE "kanban" ADD COLUMN IF NOT EXISTS "replenishmentLevel" NUMERIC;

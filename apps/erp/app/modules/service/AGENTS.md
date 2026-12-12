@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/service
 cd apps/erp && pnpm exec vitest list app/modules/service
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/service/`; what a test can make and do: `tests/e2e/records/service/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Parts are tested with inventory: `tests/integration/inventory/issue/service-job.test.ts`, `tests/integration/inventory/issue/service-job-draw.test.ts`.
 - The RMA flow, in and out: `tests/integration/inventory/post-receipt/service-return.test.ts`, `tests/integration/inventory/post-shipment/service-return.test.ts`.
 - The job's invoice and its revenue: `tests/integration/invoicing/create-service-invoice.test.ts`, `tests/integration/invoicing/post-sales-invoice/service-job-posting.test.ts`, `tests/integration/accounting/propose-revenue-recognition-run-service-job-revenue.test.ts`.
@@ -46,6 +46,7 @@ cd apps/erp && pnpm exec vitest list app/modules/service
 - Charge — a Service item at a price on the job, optionally linked to the reimbursement or supplier invoice line that paid its cost.
 - Part — an item issued to the job from stock.
 - Customer asset — one shipped serial at a customer. A shipment creates it, or `registerCustomerAsset` does.
+- Customer assets list — the `customerAssets` view: every customer asset (`assetType` Sale) plus each rental unit On Rent (Rental). A rented unit stays a company fixed asset; its row opens the rental agreement and takes no service job.
 - Service time — never enters timesheet submit, approval or DCAA.
 
 ## Never
@@ -74,8 +75,8 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Statuses, postings, RMA flow, MES, the grid: `apps/erp/app/modules/service/docs/service-jobs.md`
-- `.ai/specs/2026-10-22-service-jobs-and-returns.md`
-- `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md`
+- `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md`
+- `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md`
 
 ## Feature guides
 

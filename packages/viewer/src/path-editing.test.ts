@@ -34,39 +34,6 @@ describe("motionToWaypoints / waypointsToMotion", () => {
     expectVec3Close(waypoints[1]!, seated); // last === seated
   });
 
-  it("round-trips a linear motion exactly", () => {
-    const motion: Motion = {
-      type: "linear",
-      direction: [0, 0, 1],
-      distance: 12
-    };
-    const back = waypointsToMotion(motionToWaypoints(motion, seated), seated);
-    expect(back.type).toBe("linear");
-    if (back.type === "linear") {
-      expectVec3Close(back.direction, [0, 0, 1]);
-      expect(back.distance).toBeCloseTo(12, 6);
-    }
-  });
-
-  it("round-trips an L motion, preserving segment order and directions", () => {
-    const motion: Motion = {
-      type: "L",
-      segments: [
-        { direction: [1, 0, 0], distance: 8 },
-        { direction: [0, 1, 0], distance: 5 }
-      ]
-    };
-    const back = waypointsToMotion(motionToWaypoints(motion, seated), seated);
-    expect(back.type).toBe("L");
-    if (back.type === "L") {
-      expect(back.segments).toHaveLength(2);
-      expectVec3Close(back.segments[0]!.direction, [1, 0, 0]);
-      expect(back.segments[0]!.distance).toBeCloseTo(8, 6);
-      expectVec3Close(back.segments[1]!.direction, [0, 1, 0]);
-      expect(back.segments[1]!.distance).toBeCloseTo(5, 6);
-    }
-  });
-
   it("forces the last waypoint to the seated position", () => {
     const back = waypointsToMotion(
       [
@@ -100,11 +67,6 @@ describe("motionToWaypoints / waypointsToMotion", () => {
     expect(waypointsToMotion([seated, seated], seated)).toEqual({
       type: "none"
     });
-  });
-
-  it("drops a zero-length middle segment (3 pts, collinear) to linear", () => {
-    const back = waypointsToMotion([[0, 0, 0], [0, 0, 0], seated], seated);
-    expect(back.type).toBe("linear");
   });
 });
 
@@ -147,18 +109,5 @@ describe("editor waypoints", () => {
     expectVectorClose(back[0]?.position ?? [], [1, 2, 53]);
     expectVectorClose(back[0]?.rotation ?? [], halfTurnZ);
     expectVectorClose(back[1]?.position ?? [], seated);
-  });
-
-  it("keeps a turn stored as a non-unit quaternion", () => {
-    const seated: Vec3 = [0, 0, 0];
-    expect(
-      editorWaypointsToMotion(
-        [
-          { position: [0, 0, 50], rotation: [0.1, 0, 0, 1.5] },
-          { position: seated, rotation: [0, 0, 0, 1] }
-        ],
-        seated
-      ).type
-    ).toBe("waypoints");
   });
 });

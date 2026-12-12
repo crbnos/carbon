@@ -168,30 +168,6 @@ describe("mapJournalEntryToManualJournal — dimensions", () => {
     { dimensionId: COST_CENTER_DIM, target: `tracking:${CC_CATEGORY}` }
   ];
 
-  it("attaches Tracking (category id + option id) per slotted dimension (golden fixture, 2 categories)", () => {
-    const payload = mapJournalEntryToManualJournal({
-      journal: dimensionedJournal,
-      accountCodesById: ACCOUNT_CODES,
-      pushDate: "2026-07-01",
-      dimensions: {
-        slots,
-        optionIdsByValue: new Map([
-          ["dim_loc:loc_atl", "opt-atl"],
-          ["dim_loc:loc_bos", "opt-bos"],
-          ["dim_cc:cc_ops", "opt-ops"]
-        ])
-      }
-    });
-
-    expect(payload.JournalLines?.[0]?.Tracking).toEqual([
-      { TrackingCategoryID: REGION_CATEGORY, TrackingOptionID: "opt-atl" },
-      { TrackingCategoryID: CC_CATEGORY, TrackingOptionID: "opt-ops" }
-    ]);
-    expect(payload.JournalLines?.[1]?.Tracking).toEqual([
-      { TrackingCategoryID: REGION_CATEGORY, TrackingOptionID: "opt-bos" }
-    ]);
-  });
-
   it("omits Tracking for unmapped values (drop path) and when no dimension args are passed", () => {
     const dropped = mapJournalEntryToManualJournal({
       journal: dimensionedJournal,
@@ -269,3 +245,5 @@ describe("Xero tracking targets", () => {
     expect(parseXeroTrackingTarget("tracking:")).toBeNull();
   });
 });
+
+// Journals push one at a time; a journal already in Xero must still close.

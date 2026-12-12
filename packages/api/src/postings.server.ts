@@ -119,8 +119,23 @@ export type KanbanReplenishOutcome =
 
 /** Each posting's input, and the result its callers read. */
 export type PostingContract = {
-  "post-sales-invoice": { input: { invoiceId: string }; output: unknown };
-  "post-purchase-invoice": { input: { invoiceId: string }; output: unknown };
+  "post-sales-invoice": {
+    input: {
+      invoiceId: string;
+      postingDate?: string;
+      expectedDueDate?: string;
+    };
+    output: unknown;
+  };
+  "post-purchase-invoice": {
+    input: {
+      invoiceId: string;
+      postingDate?: string;
+      /** today: when the requested date cannot be used, post today instead of refusing. */
+      ifDateRefused?: "today";
+    };
+    output: unknown;
+  };
   "post-receipt": { input: { receiptId: string }; output: unknown };
   "post-shipment": {
     input: { type: "post" | "void"; shipmentId: string; postingDate?: string };

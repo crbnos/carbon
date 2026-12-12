@@ -2,17 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
 import { fetchAll } from "@carbon/database/fetch-all";
-import { parseDate, startOfWeek } from "@internationalized/date";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
+import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "../mrp/supply-date.ts";
-
-/** Same fallback MRP uses when an item has no itemReplenishment.leadTime. */
-const DEFAULT_LEAD_TIME_DAYS = 7;
 
 export type DatedQuantity = { date: string; quantity: number };
 
@@ -23,14 +22,18 @@ export type SupplyAndDemand = {
 };
 
 /**
- * The start (Sunday, as MRP's weekly periods) of every week from the week of
- * `todayIso` to the week of `lastIso`, inclusive.
+ * The start of every planning week, as MRP's weekly periods start, from the
+ * week of `todayIso` to the week of `lastIso`, inclusive.
  */
-export function weekStarts(todayIso: string, lastIso: string): string[] {
-  const first = startOfWeek(parseDate(todayIso), "en-US");
-  const last = startOfWeek(
+export function weekStarts(
+  todayIso: string,
+  lastIso: string,
+  weekStartDay: WeekStartDay
+): string[] {
+  const first = startOfPlanningWeek(parseDate(todayIso), weekStartDay);
+  const last = startOfPlanningWeek(
     parseDate(lastIso < todayIso ? todayIso : lastIso),
-    "en-US"
+    weekStartDay
   );
   const weeks: string[] = [];
   for (
@@ -44,8 +47,9 @@ export function weekStarts(todayIso: string, lastIso: string): string[] {
 }
 
 /**
- * The index of the week a date falls in. A date before today counts in week 0,
- * as MRP buckets past-due rows; a date after the last week returns null.
+ * The index of the week of `weeks` (from `weekStarts`) a date falls in. A date
+ * before today counts in week 0, as MRP buckets past-due rows; a date after
+ * the last week returns null.
  */
 export function weekIndexOf(
   weeks: string[],
@@ -53,9 +57,12 @@ export function weekIndexOf(
   todayIso: string
 ): number | null {
   if (dateIso <= todayIso) return 0;
-  const start = startOfWeek(parseDate(dateIso), "en-US").toString();
-  const index = weeks.indexOf(start);
-  return index === -1 ? null : index;
+  for (let index = weeks.length - 1; index >= 0; index--) {
+    if (weeks[index]! > dateIso) continue;
+    const nextWeek = parseDate(weeks[index]!).add({ weeks: 1 }).toString();
+    return dateIso < nextWeek ? index : null;
+  }
+  return null;
 }
 
 type WeeklyFlows = {

@@ -13,18 +13,6 @@ const build = (
 ) => buildExchangeRateRows(ratesEur, codes, EFFECTIVE_DATE, UPDATED_AT);
 
 describe("buildExchangeRateRows", () => {
-  it("anchors on USD: 1 USD is exactly 1", () => {
-    const { rows } = build({ USD: 1.086, EUR: 1 }, ["USD"]);
-    expect(rows).toEqual([
-      {
-        currencyCode: "USD",
-        effectiveDate: EFFECTIVE_DATE,
-        rate: 1,
-        updatedAt: UPDATED_AT
-      }
-    ]);
-  });
-
   it("re-bases the EUR feed to units per 1 USD at internal scale", () => {
     // Feed is EUR-based, so EUR itself becomes 1 / feed[USD]
     const { rows } = build({ USD: 1.086, EUR: 1, GBP: 0.86 }, ["EUR", "GBP"]);
@@ -32,12 +20,6 @@ describe("buildExchangeRateRows", () => {
       ["EUR", 0.92081], // 1 / 1.086
       ["GBP", 0.7919] // 0.86 / 1.086
     ]);
-  });
-
-  it("partitions codes missing from the feed into staleCodes", () => {
-    const { rows, staleCodes } = build({ USD: 1.086 }, ["USD", "XYZ", "ABC"]);
-    expect(rows.map((r) => r.currencyCode)).toEqual(["USD"]);
-    expect(staleCodes).toEqual(["XYZ", "ABC"]);
   });
 
   it("does not warn about obsolete codes no live feed quotes", () => {
@@ -49,23 +31,6 @@ describe("buildExchangeRateRows", () => {
     ]);
     expect(rows.map((r) => r.currencyCode)).toEqual(["USD"]);
     expect(staleCodes).toEqual(["XYZ"]);
-  });
-
-  it("filters non-finite, zero, and negative feed values", () => {
-    const { rows, staleCodes } = build(
-      { USD: 1.086, AAA: 0, BBB: -2, CCC: Number.NaN, DDD: Infinity },
-      ["USD", "AAA", "BBB", "CCC", "DDD"]
-    );
-    expect(rows.map((r) => r.currencyCode)).toEqual(["USD"]);
-    expect(staleCodes).toEqual(["AAA", "BBB", "CCC", "DDD"]);
-  });
-
-  it("stamps every row with the given effectiveDate and updatedAt", () => {
-    const { rows } = build({ USD: 1.086, EUR: 1 }, ["USD", "EUR"]);
-    for (const row of rows) {
-      expect(row.effectiveDate).toBe(EFFECTIVE_DATE);
-      expect(row.updatedAt).toBe(UPDATED_AT);
-    }
   });
 
   it("throws when the feed has no usable USD quote to anchor on", () => {

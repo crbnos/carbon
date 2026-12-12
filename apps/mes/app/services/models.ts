@@ -242,8 +242,21 @@ export const productionEventValidator = z.object({
   // Assembly clocking is single-phase: when set, starting this work type ends
   // any other open work type for the operator on this operation (so Setup and
   // Labor can never run at once). Omitted by the operation view.
-  exclusive: zfd.text(z.string().optional())
+  exclusive: zfd.text(z.string().optional()),
+  // Set after the operator confirms a Start before earlier steps finished (step order Warn).
+  allowOutOfOrder: zfd.text(z.string().optional()),
+  // A Pause: why, from the company's pause reasons, and an optional note.
+  pauseReasonId: zfd.text(z.string().optional()),
+  notes: zfd.text(z.string().optional())
 });
+
+/** The Pause dialog's form: a reason is required there. */
+export const pauseValidator = productionEventValidator.extend({
+  pauseReasonId: z.string().min(1, { message: "Choose a pause reason" })
+});
+
+/** A Start refused under step order Warn: the dialog lists the steps and resubmits. */
+export type OutOfOrderRefusal = { outOfOrder: string[]; message: string };
 
 export const finishValidator = z.object({
   jobOperationId: z.string(),
@@ -318,7 +331,7 @@ export const scrapTrackedEntityValidator = z.object({
  * the operation quantity) + optional per-member scrap. Quantities are decimal —
  * productionQuantity.quantity is NUMERIC (widened for weight/length UoMs) — and
  * are rounded to internal precision at parse. See
- * .ai/specs/2026-08-21-job-operation-batching.md.
+ * .ai/specs/implemented/2026-08-21-job-operation-batching.md.
  */
 export const completeJobOperationBatchValidator = z.object({
   batchId: z.string().min(1, { message: "Batch is required" }),
@@ -488,7 +501,9 @@ export const scrapPartsValidator = z.object({
       .min(1, { message: "Pick a part" })
   ),
   scrapReasonId: z.string().min(1, { message: "Pick a reason" }),
-  replacement: z.enum(["Shelf", "Water Spider"]),
+  // The posting also takes "Shelf", but an operator stays at the station: the
+  // water spider brings every replacement.
+  replacement: z.literal("Water Spider"),
   notes: zfd.text(z.string().optional()),
   idempotencyKey: z.string().min(1)
 });
@@ -497,12 +512,56 @@ export const materialRequestValidator = z
   .object({
     jobOperationId: z.string().min(1),
     itemId: zfd.text(z.string().optional()),
-    note: zfd.text(z.string().trim().optional())
+    jobMaterialId: zfd.text(z.string().optional()),
+    quantity: zfd.numeric(
+      z.number().positive({ message: "Ask for more than zero" }).optional()
+    ),
+    note: zfd.text(z.string().trim().optional()),
+    /** The unit on the operator's screen: a serial or batch part goes into it. */
+    parentTrackedEntityId: zfd.text(z.string().optional())
   })
   // A UI hint: createMaterialRequest enforces it.
   .refine((request) => request.itemId || request.note, {
     path: ["note"],
     message: "Describe what you need"
+  });
+
+export const materialRequestDismissValidator = z.object({
+  reason: zfd.text(
+    z.string().trim().min(1, { message: "A reason is required" }).max(500)
+  )
+});
+
+export const materialRequestDeliveryValidator = z
+  .object({
+    storageUnitId: zfd.text(z.string().optional()),
+    quantity: zfd.numeric(
+      z.number().positive({ message: "Deliver more than zero" }).optional()
+    ),
+    /** The serials or batches scanned for a tracked part, each `id:quantity`. */
+    lots: zfd.repeatableOfType(
+      zfd.text(
+        z
+          .string()
+          .regex(/^[^:]+:\d+(\.\d+)?$/)
+          .transform((lot) => {
+            const at = lot.lastIndexOf(":");
+            return {
+              trackedEntityId: lot.slice(0, at),
+              quantity: Number(lot.slice(at + 1))
+            };
+          })
+      )
+    )
+  })
+  // A bin and a quantity deliver together; neither only closes the request.
+  .refine((delivery) => !delivery.storageUnitId === !delivery.quantity, {
+    path: ["quantity"],
+    message: "Choose a bin and a quantity"
+  })
+  .refine((delivery) => delivery.lots.length === 0 || !delivery.storageUnitId, {
+    path: ["lots"],
+    message: "Deliver from a bin or from lots, not both"
   });
 
 export const maintenanceDispatchIssueValidator = z.object({

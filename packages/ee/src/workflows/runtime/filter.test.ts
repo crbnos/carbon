@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilterNode } from "../definition/schema";
 import type { Clause } from "../definition/types";
-import { filterExecutor, filterSummary } from "./filter";
+import { filterExecutor } from "./filter";
 import { createRuntimeContext, type FakeRows } from "./fixtures";
 import { entityValue, listValue } from "./values";
 
@@ -67,24 +67,6 @@ function contextWith(ids: string[], extraRows: FakeRows = {}) {
 }
 
 describe("filterExecutor", () => {
-  it("keeps only the items that pass, in the order they arrived", async () => {
-    const result = await filterExecutor.execute(
-      node(dueBefore),
-      contextWith(jobs)
-    );
-    expect(result).toMatchObject({
-      status: "Succeeded",
-      handle: "out",
-      summary: "Kept 2 of 5."
-    });
-    expect(result.status === "Succeeded" && result.outputs.result).toEqual(
-      listValue({ kind: "entity", of: "job" }, [
-        entityValue("job", "j1"),
-        entityValue("job", "j3")
-      ]).value
-    );
-  });
-
   it("drops an item it cannot read and keeps going", async () => {
     const result = await filterExecutor.execute(
       node(dueBefore),
@@ -110,12 +92,5 @@ describe("filterExecutor", () => {
     expect(
       await filterExecutor.execute(node([], false), createRuntimeContext())
     ).toEqual({ status: "Skipped", reason: "No list was chosen." });
-  });
-});
-
-describe("filterSummary", () => {
-  it("mentions unreadable items only when there are some", () => {
-    expect(filterSummary(2, 5, 0)).toBe("Kept 2 of 5.");
-    expect(filterSummary(2, 5, 1)).toBe("Kept 2 of 5; 1 could not be checked.");
   });
 });

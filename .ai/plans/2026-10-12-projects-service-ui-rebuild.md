@@ -2,8 +2,6 @@
 
 **Spec:** none. Brad set the scope on 2026-10-12 (see *Information architecture* and *Decisions*).
 **Research:**
-- `.ai/scratch/ui-audit/README.md`: the audit of 64 screens.
-- `.ai/scratch/ui-patterns-reference.md`: how Carbon screens are built.
 - `.ai/scratch/ui-reference/flow-*.jpg`: what good looks like.
 - `.ai/scratch/ui-reference/bad-*.jpg`: what to remove.
 **Branch:** projects-wbs-research-spec
@@ -113,17 +111,8 @@ The glossary (`docs/content/src/glossary/terms.ts`) is the source of truth. Task
 
 - Read these before Task 1:
   1. `.claude/skills/carbon-design/SKILL.md` and `references/tables-and-lists.md`, `references/actions-and-overlays.md`, `references/status-and-feedback.md`.
-  2. `.ai/scratch/ui-patterns-reference.md`.
-  3. `.ai/scratch/ui-audit/README.md`.
-  4. `apps/erp/app/modules/projects/docs/projects-system.md`, `field-service.md`, `project-billing.md`, `government-contracting.md`, `indirect-rates.md`, `project-control.md`, `commercial-licensing.md`, `date-handling.md`, `numeric-precision.md`.
-  5. `apps/erp/app/modules/projects/AGENTS.md` and `apps/erp/app/modules/service/AGENTS.md`.
-- Read these 6 lessons in `.ai/lessons.md`:
-  1. *Full-screen height calcs must subtract the app-shell inset*
-  2. *A shared executor acquires callers nobody planned for*
-  3. *Lingui: a ternary inside t\`\` bakes the English words*
-  4. *Lingui: `plural()` inside a `memo(…)` component calls the global i18n*
-  5. *The pre-commit Lingui extract reads the working tree, not the commit*
-  6. *Never hand-measure React Flow handle positions*
+  2. `apps/erp/app/modules/projects/docs/projects-system.md`, `field-service.md`, `project-billing.md`, `government-contracting.md`, `indirect-rates.md`, `project-control.md`, `commercial-licensing.md`, `date-handling.md`, `numeric-precision.md`.
+  3. `apps/erp/app/modules/projects/AGENTS.md` and `apps/erp/app/modules/service/AGENTS.md`.
 - 🛑 Never switch branches. Never stash. Never rebuild the database. Commit only the files of the current task.
 - 🛑 Before each commit, run `git status --short`. If it shows `.ts` or `.tsx` edits outside the task, STOP: the Lingui hook would extract a wrong catalog.
 - Never use JavaScript `Date` to parse, format or do arithmetic. Use `@internationalized/date` and `@carbon/utils`.
@@ -139,7 +128,6 @@ The glossary (`docs/content/src/glossary/terms.ts`) is the source of truth. Task
 - When you delete a file, grep the whole repo for each export name first. Every hit is a caller to fix.
 - If a task adds, removes or changes a service function, run `pnpm run generate:mcp`. Commit its output in the same task.
 - If a quoted line or path does not match the file, search for it. If you cannot find it, STOP and report.
-- Write a check result for every task in the run log `.ai/runs/2026-10-12-projects-service-ui-rebuild.md` (Task 1 creates it).
 
 ### The screenshot check (every UI task)
 
@@ -261,7 +249,6 @@ If an id returns 404, find the new one with `.ai/scratch/ui-audit/q.sh "<SQL>"` 
 **Depends on:** none
 **Files:**
 - Check (they exist, scratch is git-ignored): `.ai/scratch/ui-rebuild/login.sh`, `.ai/scratch/ui-rebuild/shot.sh`
-- Create: `.ai/runs/2026-10-12-projects-service-ui-rebuild.md`
 - Copy from (precedent): `.ai/scratch/ui-audit/shot.sh`, `.claude/skills/auth/SKILL.md`
 
 **Steps:**
@@ -303,7 +290,7 @@ If an id returns 404, find the new one with `.ai/scratch/ui-audit/q.sh "<SQL>"` 
 # in as the satellite demo user through the magic link that Inbucket catches.
 set -uo pipefail
 export AGENT_BROWSER_SESSION=ui-rebuild
-ROOT=/Users/barbinbrad/conductor/workspaces/carbon/kelowna
+ROOT=<repo>
 ERP=$(grep '^ERP_URL=' "$ROOT/.env.local" | cut -d= -f2)
 PORT=$(grep '^PORT_INBUCKET=' "$ROOT/.env.local" | cut -d= -f2)
 EMAIL=satellite-demo@carbonos.dev
@@ -335,7 +322,7 @@ agent-browser get url
 #!/bin/bash
 # .ai/scratch/ui-rebuild/shot.sh <erp|mes> <path> <name> [wait-seconds]
 export AGENT_BROWSER_SESSION=ui-rebuild
-ROOT=/Users/barbinbrad/conductor/workspaces/carbon/kelowna
+ROOT=<repo>
 KEY=$(echo "$1" | tr '[:lower:]' '[:upper:]')_URL
 BASE=$(grep "^$KEY=" "$ROOT/.env.local" | cut -d= -f2)
 agent-browser set viewport 1440 900 >/dev/null
@@ -1474,8 +1461,6 @@ Then the code gate. Then the screenshot check on `/x/project/prj_PkThuk8ai72VzkQ
 - Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — "common stock" becomes "unassigned stock" in prose
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` (lines 124, 168), `apps/erp/app/modules/service/AGENTS.md`
 - Modify: `.claude/skills/carbon-design/references/status-and-feedback.md:142-147` — describe the real `Empty` (illustration, title, description)
-- Modify: `.ai/lessons.md` — one lesson per new pitfall found during the run
-- Modify: `.ai/scratch/ui-patterns-reference.md` is scratch; do not edit it
 
 **Steps:**
 1. Describe committed code only. Mark anything you cannot verify `<!-- UNVERIFIED: ... -->`.
@@ -1543,9 +1528,6 @@ git diff --stat -- packages/locale/locales | tail -1
 ## Task 44: Run the final screenshot pass
 
 **Depends on:** Tasks 1–43
-**Files:**
-- Modify: `.ai/runs/2026-10-12-projects-service-ui-rebuild.md` — the final table
-
 **Steps:**
 1. Run `.ai/scratch/ui-rebuild/login.sh`.
 2. Shoot every screen of Task 1's baseline table again with the name `99-<slug>`. Add `99-project-overview`, `99-plan-tree`, `99-element-panel`, `99-approvals-billing` and `99-new-service-order`.
@@ -1658,7 +1640,7 @@ Menu scrollbar check of 2026-10-12 (Brad: "this menu has scrollbars that shouldn
 - No code changed. If Brad's menu still shows scrollbars, the executor needs his screenshot or the page it was on.
 
 
-Brad's decisions of 2026-10-12, the Linear list and the element page (`.ai/scratch/ui-reference/linear-list-brief.md`, `element-page-brief.md`; they override Tasks 20, 23 and 24 where they conflict):
+Brad's decisions of 2026-10-12, the Linear list and the element page (they override Tasks 20, 23 and 24 where they conflict):
 
 - List: the Plan page's Table is now a grouped List (`ElementList.tsx`; `ElementTable.tsx` is deleted). The switch reads List / Tree / Reader; `projectLayouts` is `["list", "tree", "reader"]` and `canonicalElementsParams` sends a missing layout and the retired `table`, `board` and `timeline` to `list`. `list` was already a `projectLayout` enum value, so no migration.
 - List: one group per STATE (not per state group), in `sortStates` order, so "In Progress" and "In Review" are two groups although both are Started. The brief's header shows the state's own icon and name, which only a per-state group can do.

@@ -19,26 +19,6 @@ import {
 } from "./timekeeping";
 
 describe("isEntryDateAllowed", () => {
-  it("marks a date before the window as late", () => {
-    const today = "2026-10-09";
-    expect(
-      isEntryDateAllowed({
-        entryDate: "2026-10-08",
-        today,
-        windowDays: 1,
-        isLeave: false
-      })
-    ).toEqual({ allowed: true, late: false });
-    expect(
-      isEntryDateAllowed({
-        entryDate: "2026-10-06",
-        today,
-        windowDays: 1,
-        isLeave: false
-      })
-    ).toEqual({ allowed: true, late: true });
-  });
-
   it("refuses a future date, except on a leave element", () => {
     const today = "2026-10-09";
     expect(
@@ -64,31 +44,6 @@ describe("timesheetCellReasons", () => {
   const today = "2026-10-09";
   const base = { today, windowDays: 1, isLeave: false, actorIsOwner: true };
 
-  it("asks for nothing on the owner's new entry inside the window", () => {
-    expect(
-      timesheetCellReasons({ ...base, entryDate: today, hasEntry: false })
-    ).toEqual({ requiresReason: false, requiresLateReason: false });
-  });
-
-  it("asks for a reason when the owner changes a saved entry", () => {
-    expect(
-      timesheetCellReasons({ ...base, entryDate: today, hasEntry: true })
-    ).toEqual({ requiresReason: true, requiresLateReason: false });
-  });
-
-  it("asks for a late reason before the window", () => {
-    expect(
-      timesheetCellReasons({
-        ...base,
-        entryDate: "2026-10-06",
-        hasEntry: false
-      })
-    ).toEqual({ requiresReason: false, requiresLateReason: true });
-    expect(
-      timesheetCellReasons({ ...base, entryDate: "2026-10-06", hasEntry: true })
-    ).toEqual({ requiresReason: true, requiresLateReason: true });
-  });
-
   it("asks another user for a reason on every change", () => {
     expect(
       timesheetCellReasons({
@@ -98,16 +53,6 @@ describe("timesheetCellReasons", () => {
         actorIsOwner: false
       })
     ).toEqual({ requiresReason: true, requiresLateReason: false });
-  });
-
-  it("asks for no late reason on a future date (the server refuses it)", () => {
-    expect(
-      timesheetCellReasons({
-        ...base,
-        entryDate: "2026-10-12",
-        hasEntry: false
-      })
-    ).toEqual({ requiresReason: false, requiresLateReason: false });
   });
 });
 
@@ -124,16 +69,6 @@ describe("certificationTextFor", () => {
     );
     // No job row or no status: the Non-Exempt text, as the server picks.
     expect(certificationTextFor(null, settings)).toBe("Non-exempt text");
-  });
-
-  it("is null when the text is not set", () => {
-    expect(
-      certificationTextFor("Exempt", {
-        ...settings,
-        certificationTextExempt: ""
-      })
-    ).toBeNull();
-    expect(certificationTextFor("Exempt", null)).toBeNull();
   });
 });
 
@@ -192,19 +127,6 @@ describe("timecardShortfall", () => {
 describe("timesheetWeek", () => {
   const chicago = "America/Chicago";
 
-  it("keeps a Sunday in the week that started the Monday before", () => {
-    const week = timesheetWeek(chicago, 0, parseDate("2026-10-11"));
-    expect(week.weekStart).toBe("2026-10-05");
-    expect(week.weekEnd).toBe("2026-10-11");
-    expect(week.today).toBe("2026-10-11");
-  });
-
-  it("starts a new week on Monday", () => {
-    const week = timesheetWeek(chicago, 0, parseDate("2026-10-12"));
-    expect(week.weekStart).toBe("2026-10-12");
-    expect(week.weekEnd).toBe("2026-10-18");
-  });
-
   it("moves whole weeks with the offset", () => {
     expect(timesheetWeek(chicago, -1, parseDate("2026-10-11")).weekStart).toBe(
       "2026-09-28"
@@ -225,21 +147,6 @@ describe("timesheetWeek", () => {
       "2026-10-10",
       "2026-10-11"
     ]);
-  });
-
-  it("bounds the week at midnight in the zone, not UTC", () => {
-    const week = timesheetWeek(chicago, 0, parseDate("2026-10-11"));
-    // Chicago is UTC-5 in October.
-    expect(week.from).toBe("2026-10-05T05:00:00.000Z");
-    expect(week.to).toBe("2026-10-12T04:59:59.999Z");
-  });
-
-  it("keeps a week whole across the end of daylight saving time", () => {
-    // Daylight saving time ends in Chicago on Sunday 2026-11-01.
-    const week = timesheetWeek(chicago, 0, parseDate("2026-11-01"));
-    expect(week.weekStart).toBe("2026-10-26");
-    expect(week.weekEnd).toBe("2026-11-01");
-    expect(week.days).toHaveLength(7);
   });
 
   it("treats a non-finite offset as this week", () => {

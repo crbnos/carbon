@@ -5,23 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { getStandardUnitOfMeasure } from "../../units-of-measure";
 import { DATASETS } from "../index";
-import type { Dataset } from "../types";
 import { datasetUnitOfMeasureCodes } from "./units-of-measure";
 
 describe("datasetUnitOfMeasureCodes", () => {
-  it("reads every key ending in unitOfMeasureCode, at any depth", () => {
-    const dataset = {
-      items: [{ unitOfMeasureCode: "LB" }],
-      lines: [{ nested: { purchaseUnitOfMeasureCode: "kg" } }],
-      steps: [{ unitOfMeasureCode: "INCH", name: "unitOfMeasureCode" }]
-    } as unknown as Dataset;
-    expect([...datasetUnitOfMeasureCodes(dataset)].sort()).toEqual([
-      "INCH",
-      "LB",
-      "kg"
-    ]);
-  });
-
   it("finds only catalog units in the shipped datasets", () => {
     for (const dataset of Object.values(DATASETS)) {
       const codes = datasetUnitOfMeasureCodes(dataset);

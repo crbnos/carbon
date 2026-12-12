@@ -239,15 +239,94 @@ export default $config({
       },
     });
 
+    // Sign-in attempts get their own, much lower per-IP budget, so the general
+    // limit below can be high enough for a whole office behind one IP without
+    // loosening brute-force protection. Counted: the POSTs that submit an
+    // email, an email code, an MFA code or a passkey (login, sign-in MFA,
+    // unlock), with or without a trailing slash and in React Router's `.data`
+    // form. Page loads, passkey options (fetched on every login page load),
+    // /callback (session completion after a verified code), MFA enrollment
+    // and OAuth /token stay under the general limit only. The apps also
+    // limit sign-in attempts per IP themselves ("Rate limit exceeded",
+    // RATE_LIMIT); this rule is the backstop for floods.
+    const signInPaths = [
+      "/login",
+      "/mfa",
+      "/unlock",
+      "/api/login/verify-code",
+      "/api/passkey/authenticate/verify",
+    ];
+    const loginRateLimitRule = {
+      name: "LoginRateLimit",
+      statement: {
+        rateBasedStatement: {
+          limit: 100,
+          aggregateKeyType: "IP",
+          scopeDownStatement: {
+            andStatement: {
+              statements: [
+                {
+                  byteMatchStatement: {
+                    searchString: "POST",
+                    fieldToMatch: { method: {} },
+                    positionalConstraint: "EXACTLY",
+                    textTransformations: [{ priority: 0, type: "NONE" }],
+                  },
+                },
+                {
+                  orStatement: {
+                    // `/..data` too: the router strips `.data` from it and
+                    // serves what is left (`/login/.`) as the route.
+                    statements: signInPaths
+                      .flatMap((p) => [
+                        p,
+                        `${p}/`,
+                        `${p}.data`,
+                        `${p}/.data`,
+                        `${p}/..data`,
+                      ])
+                      .map((searchString) => ({
+                        byteMatchStatement: {
+                          searchString,
+                          fieldToMatch: { uriPath: {} },
+                          positionalConstraint: "EXACTLY",
+                          // The router also serves percent-encoded, doubled-
+                          // slash and dot-segment spellings, in any case.
+                          textTransformations: [
+                            { priority: 0, type: "URL_DECODE" },
+                            { priority: 1, type: "NORMALIZE_PATH" },
+                            { priority: 2, type: "LOWERCASE" },
+                          ],
+                        },
+                      })),
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+      priority: 1,
+      action: { block: {} },
+      visibilityConfig: {
+        cloudwatchMetricsEnabled: true,
+        sampledRequestsEnabled: true,
+        metricName: "CarbonLoginRateLimit",
+      },
+    };
+
+    // 5000 per IP per 5 min: at 1000 a customer office sharing one IP was
+    // locked out by this rule during ordinary use. Sign-in attempts have their
+    // own lower limit above.
     const rateLimitRule = {
       name: "RateLimitRule",
       statement: {
         rateBasedStatement: {
-          limit: 1000,
+          limit: 5000,
           aggregateKeyType: "IP",
         },
       },
-      priority: 1,
+      priority: 2,
       action: { block: {} },
       visibilityConfig: {
         cloudwatchMetricsEnabled: true,
@@ -275,10 +354,39 @@ export default $config({
                 count: {},
               },
             },
+            // Counted here and blocked by QueryStringSizeExceptManifest below,
+            // everywhere except React Router's route manifest lookup.
+            {
+              name: "SizeRestrictions_QUERYSTRING",
+              actionToUse: {
+                count: {},
+              },
+            },
           ],
+          // The Inngest callback (/api/inngest) carries the rendered HTML of
+          // every transactional email in its POST body. That trips
+          // CrossSiteScripting_BODY and is 403'd at the WAF before reaching the
+          // app, so the send-email function never runs and no mail goes out
+          // (invites included) with nothing in the app logs. Skip the managed
+          // group for this path only — it is authenticated by the Inngest
+          // signing key (unsigned calls get a 401 from the app), and the
+          // rate-limit rule above still applies.
+          scopeDownStatement: {
+            notStatement: {
+              statements: [
+                {
+                  regexMatchStatement: {
+                    regexString: "^/api/inngest",
+                    fieldToMatch: { uriPath: {} },
+                    textTransformations: [{ priority: 0, type: "NONE" }],
+                  },
+                },
+              ],
+            },
+          },
         },
       },
-      priority: 2,
+      priority: 3,
       overrideAction: {
         none: {},
       },
@@ -289,7 +397,72 @@ export default $config({
       },
     };
 
-    // WAF web ACL: rate-limit (1000 req/IP/5min) + AWS managed common rule set.
+    // The managed SizeRestrictions_QUERYSTRING rule (counted above) blocks any
+    // query string over 2 KB. React Router's lazy route discovery puts every
+    // link on a page into one GET /__manifest?paths=… request, which goes over
+    // 2 KB on link-heavy pages; blocked, the lookup fails and the client sends
+    // it again as the page changes. Block the label everywhere except that
+    // exact request, so every other path keeps the managed rule's coverage.
+    // Requests the /api/inngest scope-down skips never get the label, as
+    // before.
+    const queryStringSizeExceptManifestRule = {
+      name: "QueryStringSizeExceptManifest",
+      statement: {
+        andStatement: {
+          statements: [
+            {
+              labelMatchStatement: {
+                scope: "LABEL",
+                key: "awswaf:managed:aws:core-rule-set:SizeRestrictions_QueryString",
+              },
+            },
+            {
+              notStatement: {
+                statements: [
+                  {
+                    andStatement: {
+                      statements: [
+                        {
+                          byteMatchStatement: {
+                            searchString: "/__manifest",
+                            fieldToMatch: { uriPath: {} },
+                            positionalConstraint: "EXACTLY",
+                            textTransformations: [
+                              { priority: 0, type: "NONE" },
+                            ],
+                          },
+                        },
+                        {
+                          byteMatchStatement: {
+                            searchString: "GET",
+                            fieldToMatch: { method: {} },
+                            positionalConstraint: "EXACTLY",
+                            textTransformations: [
+                              { priority: 0, type: "NONE" },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      priority: 4,
+      action: { block: {} },
+      visibilityConfig: {
+        cloudwatchMetricsEnabled: true,
+        sampledRequestsEnabled: true,
+        metricName: "CarbonQueryStringSizeExceptManifest",
+      },
+    };
+
+    // WAF web ACL: sign-in rate limit (100 POSTs/IP/5min), general rate limit
+    // (5000 req/IP/5min), AWS managed common rule set, and the managed 2 KB
+    // query-string block except for GET /__manifest.
     const webAcl = new aws.wafv2.WebAcl("AppAlbWebAcl", {
       defaultAction: { allow: {} },
       scope: "REGIONAL",
@@ -298,7 +471,12 @@ export default $config({
         sampledRequestsEnabled: true,
         metricName: "AppAlbWebAcl",
       },
-      rules: [rateLimitRule, awsManagedRules],
+      rules: [
+        loginRateLimitRule,
+        rateLimitRule,
+        awsManagedRules,
+        queryStringSizeExceptManifestRule,
+      ],
     });
 
     // Associate the web ACL with each service's ALB so the rules actually run.

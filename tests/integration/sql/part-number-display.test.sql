@@ -1,4 +1,4 @@
--- Which part numbers a document line prints (.ai/specs/2026-11-19-part-number-display.md):
+-- Which part numbers a document line prints (.ai/specs/implemented/2026-11-19-part-number-display.md):
 -- the stamp on a new line, the copy of the other party's number, the restamp on a
 -- party change, and the skip for a backup load.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.

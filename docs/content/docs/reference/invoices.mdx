@@ -63,6 +63,12 @@ On a unit treated as a sale, rent and the purchase option credit net investment 
 
 <Term id="posting">Posting</Term> creates general-ledger entries: receivables against sales for a sales invoice, or payables against inventory or WIP for a purchase invoice. Before the company has [set up accounting](/docs/reference/accounting#setting-up-accounting), those entries are Provisional and count in no balance. Posting also updates invoiced quantities on order lines and records the posting date.
 
+After accounting setup, open **Post Invoice** to confirm the **Invoice Date** and **Due Date**. The invoice date starts at the draft’s **Date Issued**, or today if the draft date is in the future. Changing the invoice date recalculates the due date from the payment term. If a payment term changes the due date after you preview it, the invoice stays in Draft. Review the updated due date and select **Post Invoice** again to confirm it.
+
+To post on a past date, you need Edit on **Journal Entries**. The date must fall on or after the cutover in an open period. The invoice must bill a sales order and qualify for revenue posting on that date. The dialog shows the reason if the date is unavailable. The posted invoice and its journal use the date you confirm.
+
+A purchase invoice has a **Posting Date** in the same dialog. It starts at the invoice's **Date Issued**, so the expense lands in the period the supplier billed it. The invoice keeps its **Date Issued** and due date. An invoice for goods on a purchase order can also post on that date when the goods are not yet received, or were received at the invoice's price on or before that date. An invoice posts today when a line with no purchase order receives stock, when its price differs from the receipt, or when it buys a fixed asset, pays a lease or charges a project: those records hold their own dates. When the date issued cannot be used, the dialog posts today and shows the reason.
+
 ### Tax
 
 Each line carries a **"Tax Code"** and a **"Tax Percent"**. A new line takes them from the customer or supplier ([which code a line takes](/docs/reference/accounting#which-code-a-line-takes)), and an invoice made from an order copies the order line's code at its rate on the invoice date.

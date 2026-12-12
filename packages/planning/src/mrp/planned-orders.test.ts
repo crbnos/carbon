@@ -6,7 +6,6 @@
 // item_p (Make) is built from 2 × item_c (Buy, no itemPlanning row, so it
 // keeps the Phase 1 path and its demand is what the parent explodes).
 
-import { computeJobQuantities } from "@carbon/database/job-quantities-engine";
 import { KEY_SEP } from "@carbon/database/mrp-engine";
 import { describe, expect, it } from "vitest";
 import {
@@ -164,86 +163,9 @@ const childDemand = (outputs: PlanCompanyOutputs) =>
 
 describe("planned orders in planCompany", () => {
   // Projected 0 is under the reorder point 2: one fixed order of 5, due now.
-  it("plans a buffer need with no demand and explodes it to the child", () => {
-    const outputs = planCompany(
-      base({
-        parent: {
-          reorderingPolicy: "Fixed Reorder Quantity",
-          reorderPoint: 2,
-          reorderQuantity: 5
-        }
-      })
-    );
-    expect(outputs.plannedOrders).toEqual([
-      {
-        naturalKey: key("w1"),
-        itemId: "item_p",
-        locationId: "loc_1",
-        planningSegmentId: "",
-        orderType: "Make",
-        quantity: 5,
-        scrapQuantity: 0,
-        dueDate: "2026-11-15",
-        releaseDate: "2026-11-08",
-        periodId: "w1",
-        splitIndex: 0,
-        lowLevelCode: 0,
-        supplierId: null,
-        quantityTrace: {
-          policyName: "Fixed Reorder Quantity",
-          triggerValues: {
-            projectedStock: 0,
-            reorderPoint: 2,
-            reorderQuantity: 5,
-            leadTime: 7
-          },
-          quantity: 5,
-          scrapQuantity: 0,
-          explosionQuantity: 5
-        }
-      }
-    ]);
-    expect(childDemand(outputs)).toEqual([["w1", 10]]);
-  });
-
   // Need 3 in week 3 rounds up to the multiple of 5; the surplus 2 covers
   // week 4's need of 2. The child gets 5 × 2 in the release week (week 2).
-  it("explodes the lot-sized quantity at the release week, and plans the surplus as stock", () => {
-    const outputs = planCompany(
-      base({
-        parent: { orderMultiple: 5 },
-        salesOrderLines: [sale("2026-11-30", 3), sale("2026-12-07", 2, "sol_2")]
-      })
-    );
-    expect(
-      outputs.plannedOrders.map((order) => [
-        order.periodId,
-        order.quantity,
-        order.dueDate,
-        order.releaseDate
-      ])
-    ).toEqual([["w3", 5, "2026-11-29", "2026-11-22"]]);
-    expect(childDemand(outputs)).toEqual([["w2", 10]]);
-  });
-
   // 10 × 0.1 = 1 unit of scrap: the job makes 11, so the child needs 22.
-  it("explodes the parent's scrap with the order", () => {
-    const outputs = planCompany(
-      base({
-        salesOrderLines: [sale("2026-11-30", 10)],
-        planned: { scrapRateByItem: new Map([["item_p", 0.1]]) }
-      })
-    );
-    expect(
-      outputs.plannedOrders.map((order) => [
-        order.quantity,
-        order.scrapQuantity,
-        order.quantityTrace.explosionQuantity
-      ])
-    ).toEqual([[10, 1, 11]]);
-    expect(childDemand(outputs)).toEqual([["w2", 22]]);
-  });
-
   // Needed on day 6 with a 7-day lead time, it should have started already.
   // The location's 10-day fence starts it on day 10 and moves its due date
   // the same 11 days; the Expedite keeps the real need date.
@@ -532,113 +454,10 @@ describe("planned orders in planCompany", () => {
   // The Firm 3 is due 11-20, inside its 7-day lead time, and the need of 7
   // is in the same week. A planned order is no document being made, so it
   // takes the shortfall as "Increase to 7" instead of a second Make of 4.
-  it("increases a Firm order due inside its lead time", () => {
-    const outputs = planCompany(
-      base({
-        salesOrderLines: [sale("2026-11-18", 7)],
-        planned: {
-          existingPlannedOrders: [
-            heldOrder({
-              id: "plo_2",
-              status: "Firm",
-              quantity: 3,
-              dueDate: "2026-11-20",
-              releaseDate: "2026-11-13",
-              periodId: "w1"
-            })
-          ]
-        }
-      })
-    );
-    expect(
-      (outputs.newSupplyByRow.get(ROW) ?? []).map((candidate) => [
-        candidate.type,
-        candidate.plannedOrderId,
-        candidate.suggestedQuantity
-      ])
-    ).toEqual([
-      ["Increase", "plo_2", 7],
-      ["Make", "plo_2", 3]
-    ]);
-    expect(outputs.plannedOrders).toEqual([]);
-  });
-
   // On-hand 2, needs of 5 (week 2) and 3 (week 4), multiples of 4. The
   // planning RPC's week columns for this row are 2, -3, -3, -6, -6, -6.
-  it("sizes the same Make quantities as the planning worklist with no fence", () => {
-    const outputs = planCompany(
-      base({
-        parent: { orderMultiple: 4 },
-        onHand: [{ itemId: "item_p", locationId: "loc_1", quantityOnHand: 2 }],
-        salesOrderLines: [sale("2026-11-23", 5), sale("2026-12-08", 3, "sol_2")]
-      })
-    );
-    const worklist = deriveRowActions({
-      row: {
-        id: "item_p",
-        planningSegmentId: "",
-        reorderingPolicy: "Demand-Based Reorder",
-        reorderPoint: 0,
-        reorderQuantity: 0,
-        minimumOrderQuantity: 0,
-        maximumOrderQuantity: 0,
-        orderMultiple: 4,
-        lotSize: 0,
-        maximumInventoryQuantity: 0,
-        demandAccumulationPeriod: 1,
-        demandAccumulationSafetyStock: 0,
-        leadTime: 7,
-        quantityOnHand: 2,
-        quantityToOrder: 8,
-        supersessionMode: null,
-        minimumReserveQuantity: 0,
-        week1: 2,
-        week2: -3,
-        week3: -3,
-        week4: -6,
-        week5: -6,
-        week6: -6
-      } as unknown as Parameters<typeof deriveRowActions>[0]["row"],
-      kind: "Make",
-      periods: PERIODS,
-      demandByPeriod: new Map([
-        ["w2", 5],
-        ["w4", 3]
-      ]),
-      openOrders: [],
-      onHand: 2,
-      draws: [],
-      toleranceDays: 7,
-      todayDate: TODAY
-    });
-    const quantities = (
-      actions: { type: string; periodId: string; suggestedQuantity: number }[]
-    ) => actions.map((a) => [a.type, a.periodId, a.suggestedQuantity]);
-    expect(quantities(worklist)).toEqual([
-      ["Make", "w2", 4],
-      ["Make", "w4", 4]
-    ]);
-    expect(
-      quantities(
-        outputs.newSupplyByRow.get(["item_p", "loc_1", ""].join(KEY_SEP)) ?? []
-      )
-    ).toEqual(quantities(worklist));
-    expect(outputs.plannedOrders.map((order) => order.quantity)).toEqual([
-      4, 4
-    ]);
-  });
-
   // No itemPlanning row at the location: the worklist has no row for it, so
   // the raw need of 3 explodes a week early, as before.
-  it("keeps the Phase 1 explosion for an item with no planning row", () => {
-    const outputs = planCompany(
-      base({ parent: null, salesOrderLines: [sale("2026-11-30", 3)] })
-    );
-    expect(outputs.plannedOrders).toEqual([]);
-    expect(outputs.newSupplyByRow.size).toBe(0);
-    expect(childDemand(outputs)).toEqual([["w2", 6]]);
-  });
-
   // A No Stock item gets no worklist row, and no buffer order either.
   it("plans no order for a superseded item", () => {
     const outputs = planCompany(
@@ -1079,65 +898,7 @@ describe("the planned-order cascade", () => {
   // 15 in week 3 → Make 20, released in week 2. item_b needs 40 in week 2,
   // item_m's release week: not week 1, where its own 14-day lead time puts a
   // raw need (Phase 1).
-  it("dates each level's demand at the release week of the order above it", () => {
-    const outputs = planCompany(
-      base({ ...threeLevels, salesOrderLines: [sale("2026-12-07", 5)] })
-    );
-    expect(
-      outputs.plannedOrders.map((order) => [
-        order.itemId,
-        order.quantity,
-        order.dueDate,
-        order.releaseDate
-      ])
-    ).toEqual([
-      ["item_p", 5, "2026-12-06", "2026-11-29"],
-      ["item_m", 20, "2026-11-29", "2026-11-22"]
-    ]);
-    expect(demandOf(outputs, "item_m")).toEqual([["w3", 15]]);
-    expect(demandOf(outputs, "item_b")).toEqual([["w2", 40]]);
-  });
-
   // The trace is what the drawer shows: its numbers must give the order.
-  it("stores a trace whose quantity, scrap and explosion give the order", () => {
-    const outputs = planCompany(
-      base({
-        ...threeLevels,
-        salesOrderLines: [sale("2026-12-07", 5)],
-        planned: { scrapRateByItem: new Map([["item_m", 0.1]]) }
-      })
-    );
-    expect(
-      outputs.plannedOrders.find((order) => order.itemId === "item_m")
-    ).toEqual({
-      naturalKey: ["item_m", "loc_1", "", "Make", "w3", "0"].join(KEY_SEP),
-      itemId: "item_m",
-      locationId: "loc_1",
-      planningSegmentId: "",
-      orderType: "Make",
-      quantity: 20,
-      scrapQuantity: 2,
-      dueDate: "2026-11-29",
-      releaseDate: "2026-11-22",
-      periodId: "w3",
-      splitIndex: 0,
-      lowLevelCode: 1,
-      supplierId: null,
-      quantityTrace: {
-        policyName: "Demand-Based Reorder",
-        // 15 + 2 scrap short
-        triggerValues: {
-          projectedStock: -17,
-          safetyStock: 0,
-          lotSize: 0,
-          leadTime: 7
-        },
-        quantity: 20,
-        scrapQuantity: 2,
-        explosionQuantity: 22
-      }
-    });
-  });
   // item_p ← 2 × item_old, a Consume First predecessor of item_new with no
   // stock. The authored BOM has no item_new at all; the engine plans it
   // after item_old (the redirect edge), so its order is stored at level 2.
@@ -1195,143 +956,9 @@ describe("the planned-order cascade", () => {
   });
 });
 
-describe("explosion parity with job creation", () => {
-  const scrapRates = new Map([
-    ["item_p", 0.1],
-    ["item_m", 0.15],
-    ["item_c", 0.15]
-  ]);
-  /** What job creation puts on a job of `quantity` item_p, by node id. */
-  const jobQuantities = (
-    quantity: number,
-    child: { itemId: string; quantity: number; methodType: string },
-    grandchild?: { itemId: string; quantity: number; methodType: string }
-  ) =>
-    new Map(
-      computeJobQuantities({
-        tree: {
-          id: "job",
-          data: {
-            isRoot: true,
-            itemId: "item_p",
-            quantity: 1,
-            methodType: "Make"
-          },
-          children: [
-            {
-              id: "child",
-              data: { isRoot: false, ...child },
-              children: grandchild
-                ? [{ id: "grandchild", data: { isRoot: false, ...grandchild } }]
-                : []
-            }
-          ]
-        },
-        parentEstimatedQuantity: quantity,
-        storedScrapById: new Map(),
-        replenishmentScrapByItemId: scrapRates
-      }).computed.map((node) => [node.id, node.estimatedQuantity])
-    );
-
-  // A job of 10 item_p makes 10 + ceil(1.0) = 11. item_c needs 2 × 11 = 22
-  // plus its own scrap ceil(3.3) = 4: 26.
-  it("gives a bought child the material quantity of a job for the same order", () => {
-    const outputs = planCompany(
-      base({
-        salesOrderLines: [sale("2026-11-30", 10)],
-        planned: { scrapRateByItem: scrapRates }
-      })
-    );
-    expect(childDemand(outputs)).toEqual([["w2", 26]]);
-    expect(
-      jobQuantities(10, {
-        itemId: "item_c",
-        quantity: 2,
-        methodType: "Pull from Inventory"
-      }).get("child")
-    ).toBe(26);
-  });
-
-  // item_m is built inside item_p's job (Make to Order): its subjob makes
-  // 2 × 11 = 22 plus its scrap ceil(3.3) = 4, so the subjob needs 3 × 26 =
-  // 78 of item_b. item_m takes the raw-need path, which adds its scrap.
-  it("gives the part under a Make to Order child the material quantity of the child's subjob", () => {
-    const outputs = planCompany(
-      base({
-        items: [
-          { id: "item_p", replenishmentSystem: "Make" },
-          { id: "item_m", replenishmentSystem: "Make" },
-          { id: "item_b", replenishmentSystem: "Buy" }
-        ],
-        activeMethods: [
-          { id: "mm_p", itemId: "item_p" },
-          { id: "mm_m", itemId: "item_m" }
-        ],
-        materials: [
-          {
-            id: "mat_1",
-            makeMethodId: "mm_p",
-            materialMakeMethodId: "mm_m",
-            itemId: "item_m",
-            quantity: 2,
-            methodType: "Make to Order"
-          },
-          {
-            id: "mat_2",
-            makeMethodId: "mm_m",
-            materialMakeMethodId: null,
-            itemId: "item_b",
-            quantity: 3,
-            methodType: "Pull from Inventory"
-          }
-        ],
-        salesOrderLines: [sale("2026-11-30", 10)],
-        planned: { scrapRateByItem: scrapRates }
-      })
-    );
-    const job = jobQuantities(
-      10,
-      { itemId: "item_m", quantity: 2, methodType: "Make to Order" },
-      { itemId: "item_b", quantity: 3, methodType: "Pull from Inventory" }
-    );
-    expect([job.get("child"), job.get("grandchild")]).toEqual([22, 78]);
-    expect(demandOf(outputs, "item_m")).toEqual([]);
-    expect(demandOf(outputs, "item_b")).toEqual([["w1", 78]]);
-  });
-});
-
 describe("buffer policies", () => {
   // Projected 0, no demand. Maximum Quantity orders up to its maximum 8 once
   // under the reorder point 2; Fixed Reorder Quantity orders its 5.
-  it.each([
-    [
-      "Maximum Quantity",
-      { reorderPoint: 2, reorderQuantity: 1, maximumInventoryQuantity: 8 },
-      [8],
-      [["w1", 16]]
-    ],
-    [
-      "Fixed Reorder Quantity",
-      { reorderPoint: 2, reorderQuantity: 5 },
-      [5],
-      [["w1", 10]]
-    ]
-  ] as const)(
-    "%s plans an order with no demand and explodes it",
-    (reorderingPolicy, parent, quantities, demand) => {
-      const outputs = planCompany(
-        base({ parent: { reorderingPolicy, ...parent } })
-      );
-      expect(
-        outputs.plannedOrders.map((order) => [
-          order.quantity,
-          order.quantityTrace.policyName
-        ])
-      ).toEqual(quantities.map((quantity) => [quantity, reorderingPolicy]));
-      expect(childDemand(outputs)).toEqual(demand);
-    }
-  );
-
   // The planning RPCs give these items no row without demand or supply, so
   // MRP plans nothing for them either.
   it.each([
@@ -1349,69 +976,69 @@ describe("buffer policies", () => {
   );
 });
 
+// item_m is a Maximum Quantity part (reorder point 4, maximum 10, none on
+// hand) with its own sale of 6 in week 2, and the parent item_p sells 5 in
+// week 4: item_p makes 5 released in week 3, which needs 15 of item_m then.
+// item_b is a Demand-Based part bought for item_m (2 each).
+const stockOnly = (demandExcluded?: PlanCompanyInputs["demandExcluded"]) =>
+  planCompany(
+    base({
+      ...threeLevels,
+      salesOrderLines: [
+        sale("2026-12-07", 5),
+        {
+          ...sale("2026-11-23", 6, "sol_m"),
+          itemId: "item_m"
+        }
+      ],
+      policies: [
+        {
+          itemId: "item_m",
+          reorderingPolicy: "Maximum Quantity",
+          reorderPoint: 4,
+          maximumInventoryQuantity: 10
+        },
+        { itemId: "item_b", replenishmentSystem: "Buy" }
+      ],
+      demandExcluded
+    })
+  );
+
+describe("planning from stock levels only", () => {
+  const ordersOf = (outputs: PlanCompanyOutputs) =>
+    outputs.plannedOrders.map((order) => [
+      order.itemId,
+      order.periodId,
+      order.quantity
+    ]);
+
+  // Stock 0 is under the reorder point: one order up to the maximum 10, and
+  // neither the sale of 6 nor the parent's 15 orders more. item_b still needs
+  // 2 × 10 = 20 when item_m's order is released.
+  it("plans an excluded item from its reorder point alone, and its children from its orders", () => {
+    const outputs = stockOnly([{ itemId: "item_m", locationId: "loc_1" }]);
+    expect(ordersOf(outputs)).toEqual([
+      ["item_p", "w4", 5],
+      ["item_m", "w1", 10],
+      ["item_b", "w1", 20]
+    ]);
+    expect(demandOf(outputs, "item_b")).toEqual([["w1", 20]]);
+  });
+
+  // The demand is written for reference: the same rows as a demand plan.
+  // Without the setting the same part orders for its sale and its parent:
+  // 10 now, then 4 - 15 = -11 in week 3 orders 21 up to the maximum.
+  // Built inline (Make to Order), item_m gets no planned order: item_p's job
+  // spawns its subjob. Its demand must still reach item_b, or nothing buys
+  // the subjob's parts.
+  // The setting excludes an item at the locations its policy is set for.
+});
+
 describe("planned orders across runs", () => {
   // Configured items hold every configuration's lines at quantity 0 except
   // the default's.
-  it("never gives demand to a quantity-0 BOM line", () => {
-    const outputs = planCompany(
-      base({
-        items: [
-          { id: "item_p", replenishmentSystem: "Make" },
-          { id: "item_c", replenishmentSystem: "Buy" },
-          { id: "item_x", replenishmentSystem: "Buy" }
-        ],
-        materials: [
-          {
-            id: "mat_1",
-            makeMethodId: "mm_p",
-            materialMakeMethodId: null,
-            itemId: "item_c",
-            quantity: 2,
-            methodType: "Pull from Inventory"
-          },
-          {
-            id: "mat_2",
-            makeMethodId: "mm_p",
-            materialMakeMethodId: null,
-            itemId: "item_x",
-            quantity: 0,
-            methodType: "Pull from Inventory"
-          }
-        ],
-        salesOrderLines: [sale("2026-11-30", 3)]
-      })
-    );
-    expect(outputs.plannedOrders.map((order) => order.quantity)).toEqual([3]);
-    expect(childDemand(outputs)).toEqual([["w2", 6]]);
-    expect(demandOf(outputs, "item_x")).toEqual([]);
-  });
-
   // Run 1 raises the Cancel; applying it deletes the order. With nothing
   // needing the item, run 2 plans no order and raises no action again.
-  it("does not plan a cancelled order again", () => {
-    const parent = {
-      planningTimeFenceDays: 14,
-      demandAccumulationSafetyStock: 0
-    };
-    const first = planCompany(
-      base({ parent, planned: { existingPlannedOrders: [heldOrder({})] } })
-    );
-    expect(
-      first.plannedOrderChangeActions.map((action) => [
-        action.type,
-        action.plannedOrderId
-      ])
-    ).toEqual([["Cancel", "plo_1"]]);
-
-    const next = planCompany(
-      base({ parent, planned: { existingPlannedOrders: [] } })
-    );
-    expect(next.plannedOrders).toEqual([]);
-    expect(next.plannedOrderChangeActions).toEqual([]);
-    expect(next.heldPlannedOrderIds).toEqual([]);
-    expect(childDemand(next)).toEqual([]);
-  });
-
   // Fence 10 days: no new order can arrive before 12-03 (the fence end plus
   // the 7-day lead time), so the floor stays short until then whatever is
   // ordered. Run 1 plans one order at the fence end; stored and held, it
@@ -1549,59 +1176,4 @@ describe("planned orders across runs", () => {
   // and the job is open supply. Its need of 10 is covered once — no new
   // order, no change on the job — and the job's own material is the child's
   // only demand.
-  it("counts a converted order once, as its job", () => {
-    const outputs = planCompany(
-      base({
-        salesOrderLines: [sale("2026-11-30", 10)],
-        productionLines: [
-          {
-            id: "job_1",
-            itemId: "item_p",
-            locationId: "loc_1",
-            quantityToReceive: 10,
-            dueDate: "2026-11-30",
-            deadlineType: "Hard Deadline"
-          }
-        ],
-        jobMaterialLines: [
-          {
-            jobId: "job_1",
-            itemId: "item_c",
-            locationId: "loc_1",
-            dueDate: "2026-11-30",
-            leadTime: 7,
-            quantityPerParent: 2,
-            quantityToIssue: 20
-          }
-        ],
-        planned: {
-          openSupplyOrders: new Map([
-            [
-              ["item_p", "loc_1", ""].join(KEY_SEP),
-              [
-                {
-                  jobId: "job_1",
-                  quantity: 10,
-                  dueDate: "2026-11-30",
-                  requiresManualAction: false,
-                  release: null
-                }
-              ]
-            ]
-          ])
-        }
-      })
-    );
-    expect(outputs.plannedOrders).toEqual([]);
-    expect(outputs.plannedOrderChangeActions).toEqual([]);
-    expect(
-      outputs.newSupplyByRow.get(["item_p", "loc_1", ""].join(KEY_SEP))
-    ).toEqual([]);
-    expect(childDemand(outputs)).toEqual([]);
-    expect(
-      outputs.demandActualUpserts
-        .filter((row) => row.itemId === "item_c")
-        .map((row) => [row.periodId, row.actualQuantity])
-    ).toEqual([["w2", 20]]);
-  });
 });

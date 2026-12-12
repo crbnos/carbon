@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
@@ -16,6 +16,12 @@ import {
   RoundingMode,
   round
 } from "@carbon/database/precision";
+import {
+  convertUnitPrice,
+  supplierPartCurrency,
+  type SupplierPriceBreak,
+  supplierPriceForQuantity
+} from "@carbon/database/supplier-part-price";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import {
@@ -24,6 +30,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { addMonths } from "@carbon/utils/lease-math";
 import { groupBy } from "@carbon/utils/object";
 import { addDays } from "@carbon/utils/revenue-schedule";
@@ -41,7 +48,6 @@ import {
   type CalendarDate,
   getLocalTimeZone,
   parseDate,
-  startOfWeek,
   today
 } from "@internationalized/date";
 import { z } from "zod";
@@ -1648,16 +1654,21 @@ export function planningQuantityChange(
  * The week a planned PO line is ordered in, as the date that week starts.
  * Planning raises one PO per supplier per week, so each PO can be finalized
  * and sent alone while the later weeks stay Planned and MRP can still change
- * them. Weeks start on Sunday, as the planning grid's periods do
- * (`getOrCreatePeriods`). A line due before `asOf` (the location's today), or
- * with no due date, is in the current week: it is late, so it goes on the next PO sent.
+ * them. Weeks start on the company's planning week start day, as the planning
+ * grid's periods do (`getOrCreatePeriods`). A line due before `asOf` (the
+ * location's today), or with no due date, is in the current week: it is late,
+ * so it goes on the next PO sent.
  */
 export function planningPurchaseOrderWeek(
   requiredDate: string | null | undefined,
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): string {
   const due = requiredDate ? parseDate(requiredDate) : asOf;
-  return startOfWeek(due.compare(asOf) < 0 ? asOf : due, "en-US").toString();
+  return startOfPlanningWeek(
+    due.compare(asOf) < 0 ? asOf : due,
+    weekStartDay
+  ).toString();
 }
 
 export type PurchaseOrderSupplierParty = {
@@ -1843,7 +1854,8 @@ export function findPlanningPurchaseOrder<
 >(
   candidates: P[],
   target: { supplierId: string; currencyCode: string; week: string },
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): P | undefined {
   return candidates.find(
     (po) =>
@@ -1852,7 +1864,8 @@ export function findPlanningPurchaseOrder<
       po.purchaseOrderLine.length > 0 &&
       po.purchaseOrderLine.every(
         (line) =>
-          planningPurchaseOrderWeek(line.requiredDate, asOf) === target.week
+          planningPurchaseOrderWeek(line.requiredDate, asOf, weekStartDay) ===
+          target.week
       )
   );
 }
@@ -2309,7 +2322,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/2026-10-11-lessee-leases.md`. Every enum value comes from
+// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
 // these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [
@@ -2897,3 +2910,188 @@ export const finalizePurchasingRfqAndNotifyPermission = {
   "purchasing.rfqs": "Edit",
   "purchasing.supplierQuotes": "Create"
 } satisfies PageGate;
+
+/** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */
+export const purchaseRequisitionValidator = z.object({
+  /** Made by the caller, so a resubmit finds the first requisition instead of adding a second. */
+  id: zfd.text(
+    z
+      .string()
+      .startsWith("preq_", "A requisition id starts with preq_")
+      .max(64)
+      .optional()
+  ),
+  itemId: z.string().min(1, { message: "Part is required" }),
+  locationId: z.string().min(1, { message: "Location is required" }),
+  quantity: zfd.numeric(z.number().positive("Quantity must be more than 0")),
+  neededBy: z.iso.date("Needed by is required"),
+  jobId: zfd.text(z.string().optional()),
+  note: zfd.text(z.string().max(1000).optional())
+});
+
+export const purchaseRequisitionIdsValidator = z
+  .array(z.string().min(1))
+  .min(1, "Select at least one requisition")
+  .max(200, "Select at most 200 requisitions");
+
+/** Editing a requisition: what is omitted is kept, and a null note clears it. */
+export const purchaseRequisitionUpdateValidator = z.object({
+  id: z.string().min(1),
+  quantity: z.number().positive("Quantity must be more than 0").optional(),
+  neededBy: z.iso.date().optional(),
+  note: z.string().max(1000).nullish()
+});
+
+/**
+ * The PO line quantity, in the supplier's unit, for a requisition made in the
+ * item's inventory unit: converted by the supplier part's factor (inventory
+ * units per purchase unit), then raised to its minimum order quantity and
+ * rounded up to its order multiple.
+ */
+export function purchaseQuantityForRequisition(
+  quantity: number,
+  supplierPart: {
+    conversionFactor: number | null;
+    minimumOrderQuantity: number | null;
+    orderMultiple: number | null;
+  } | null
+): number {
+  const factor = Number(supplierPart?.conversionFactor) || 1;
+  let purchaseQuantity = quantity / factor;
+  const minimum = Number(supplierPart?.minimumOrderQuantity ?? 0);
+  if (minimum > purchaseQuantity) purchaseQuantity = minimum;
+  const multiple = Number(supplierPart?.orderMultiple ?? 0);
+  if (multiple > 0) {
+    // rounded to SCALE first, so 3 / 0.1 = 30.000000000000004 stays 30
+    purchaseQuantity =
+      round(round(purchaseQuantity / multiple), 0, RoundingMode.Up) * multiple;
+  }
+  return round(purchaseQuantity);
+}
+
+/** Why a requisition cannot be ordered yet, or null when it can. */
+export function purchaseRequisitionOrderRefusal(requisition: {
+  itemReadableId: string;
+  supplierId: string | null;
+  purchasingBlocked: boolean;
+}): string | null {
+  if (!requisition.supplierId) {
+    return `Choose a supplier for ${requisition.itemReadableId}`;
+  }
+  if (requisition.purchasingBlocked) {
+    return `Purchasing is blocked for ${requisition.itemReadableId}`;
+  }
+  return null;
+}
+
+/** The supplier part a requisition is priced from. */
+export type RequisitionSupplierPart = {
+  supplierUnitPrice: number | null;
+  currencyCode: string | null;
+  conversionFactor: number | null;
+  minimumOrderQuantity: number | null;
+  orderMultiple: number | null;
+  priceBreaks: SupplierPriceBreak[];
+};
+
+/**
+ * A requisition's PO line: its quantity in the supplier's unit, and its unit
+ * price in the order's currency. The price is the supplier part's break for
+ * that quantity; with no price there (or no rate for its currency), the
+ * item's cost per inventory unit, in the base currency, times the factor.
+ */
+export function priceRequisitionLine(
+  requisition: {
+    quantity: number;
+    itemUnitCost: number | null;
+    supplierPart: RequisitionSupplierPart | null;
+  },
+  currencies: {
+    baseCurrencyCode: string;
+    exchangeRateByCurrency: ReadonlyMap<string, number>;
+    order: { currencyCode: string; exchangeRate: number };
+  }
+): {
+  purchaseQuantity: number;
+  conversionFactor: number;
+  supplierUnitPrice: number;
+} {
+  const part = requisition.supplierPart;
+  const conversionFactor = Number(part?.conversionFactor) || 1;
+  const purchaseQuantity = purchaseQuantityForRequisition(
+    requisition.quantity,
+    part
+  );
+  const partPrice = supplierPartPriceInOrder(
+    part && {
+      currencyCode: part.currencyCode,
+      supplierUnitPrice: supplierPriceForQuantity(
+        part.priceBreaks,
+        purchaseQuantity,
+        part.supplierUnitPrice
+      )
+    },
+    currencies
+  );
+  const supplierUnitPrice =
+    partPrice ??
+    convertUnitPrice(
+      Number(requisition.itemUnitCost ?? 0) * conversionFactor,
+      { currencyCode: currencies.baseCurrencyCode, exchangeRate: 1 },
+      currencies.order
+    );
+  return { purchaseQuantity, conversionFactor, supplierUnitPrice };
+}
+
+/** The PO line type for an item: its own type when a line can carry it, else Part. */
+export function purchaseOrderLineTypeForItem(
+  itemType: string | null | undefined
+): Database["public"]["Enums"]["purchaseOrderLineType"] {
+  switch (itemType) {
+    case "Part":
+    case "Material":
+    case "Tool":
+    case "Consumable":
+    case "Service":
+      return itemType;
+    default:
+      return "Part";
+  }
+}
+
+/**
+ * A supplier part's unit price in an order's currency. The part is priced in
+ * its own currency (the base when it names none) and converts at today's
+ * rate; base is always 1, whether or not the group lists it. Null when the
+ * part has no price, or its currency has no rate: left to the caller's
+ * fallback rather than priced at par.
+ */
+export function supplierPartPriceInOrder(
+  supplierPart:
+    | { currencyCode: string | null; supplierUnitPrice: number | null }
+    | null
+    | undefined,
+  args: {
+    baseCurrencyCode: string;
+    exchangeRateByCurrency: ReadonlyMap<string, number>;
+    order: { currencyCode: string; exchangeRate: number };
+  }
+): number | null {
+  if (supplierPart?.supplierUnitPrice == null) return null;
+  const currencyCode = supplierPartCurrency(
+    supplierPart.currencyCode,
+    args.baseCurrencyCode
+  );
+  const exchangeRate =
+    currencyCode === args.order.currencyCode
+      ? args.order.exchangeRate
+      : currencyCode === args.baseCurrencyCode
+        ? 1
+        : args.exchangeRateByCurrency.get(currencyCode);
+  if (!exchangeRate) return null;
+  return convertUnitPrice(
+    supplierPart.supplierUnitPrice,
+    { currencyCode, exchangeRate },
+    args.order
+  );
+}

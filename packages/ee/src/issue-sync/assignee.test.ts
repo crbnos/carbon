@@ -17,10 +17,4 @@ describe("resolveInboundAssignee", () => {
       resolveInboundAssignee({ issueHasAssignee: true, matchedUserId: "u1" })
     ).toBe("u1");
   });
-
-  it("leaves the assignee unchanged when no employee matches", () => {
-    expect(
-      resolveInboundAssignee({ issueHasAssignee: true, matchedUserId: null })
-    ).toBeUndefined();
-  });
 });

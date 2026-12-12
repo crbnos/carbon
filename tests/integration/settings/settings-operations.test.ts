@@ -68,6 +68,76 @@ describe("a settings page", () => {
     expect(await stored()).toBeNull();
   });
 
+  // The week start change commits before the owners are written: its rows are
+  // moved and MRP's actuals deleted, so MRP must run on every way out.
+  test("runs MRP after a planning week start change whose owner it refuses", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.updatePlanningSettings(
+      as.employee({ "settings.planning": "all" }),
+      {
+        planningWeekStartDay: "Monday",
+        locationResponsibleEmployee: {
+          locationId: "not-a-location",
+          responsibleEmployee: null
+        }
+      }
+    );
+
+    expect(result.error?.message).toBe("Location not found");
+    expect(
+      await company.db
+        .selectFrom("companySettings")
+        .select([
+          "planningWeekStartDay",
+          sql<boolean>`"lastMrpRunStartedAt" IS NOT NULL`.as("mrpRan")
+        ])
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ planningWeekStartDay: "Monday", mrpRan: true });
+  });
+
+  test("runs no MRP when the planning week start is the day it was", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.updatePlanningSettings(
+      as.employee({ "settings.planning": "all" }),
+      { planningWeekStartDay: "Sunday" }
+    );
+
+    expect(result.data).toMatchObject({ warning: null });
+    expect(
+      (
+        await company.db
+          .selectFrom("companySettings")
+          .select("lastMrpRunStartedAt")
+          .where("id", "=", company.companyId)
+          .executeTakeFirstOrThrow()
+      ).lastMrpRunStartedAt
+    ).toBeNull();
+  });
+
+  test("refuses a planning week start for a company with no settings row", async ({
+    as,
+    company
+  }) => {
+    await seed(company, (trx) =>
+      trx
+        .deleteFrom("companySettings")
+        .where("id", "=", company.companyId)
+        .execute()
+    );
+
+    const result = await settings.updatePlanningSettings(
+      as.employee({ "settings.planning": "all" }),
+      { planningWeekStartDay: "Monday" }
+    );
+
+    expect(result.error?.message).toBe("Failed to update planning settings");
+  });
+
   test("saves the receivables billing address with its cleared fields", async ({
     as,
     company
@@ -113,6 +183,28 @@ describe("a settings page", () => {
         .where("id", "=", company.companyId)
         .executeTakeFirstOrThrow()
     ).not.toEqual({ invoiceAutomation: "Post and Send via Stripe" });
+  });
+
+  const requirePauseReasonStored = async (company: Company) =>
+    (
+      await company.db
+        .selectFrom("companySettings")
+        .select("requirePauseReason")
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).requirePauseReason;
+
+  test("saves Require a pause reason even before the company has any", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.updateProductionSettings(
+      as.employee({ "settings.production": "all" }),
+      { requirePauseReason: true }
+    );
+
+    expect(result.error).toBeNull();
+    expect(await requirePauseReasonStored(company)).toBe(true);
   });
 });
 
@@ -526,8 +618,7 @@ describe("an accounting integration", () => {
     expect(refused.error?.cause).toEqual([
       {
         id: inFlight,
-        reason:
-          "An In Flight sync operation cannot move to Pending. It can move to Completed, Failed, Warning or Skipped."
+        reason: `Sync operation ${inFlight} is being synced now. Wait for it to finish, then try again.`
       },
       { id: foreign, reason: `Sync operation ${foreign} not found` }
     ]);

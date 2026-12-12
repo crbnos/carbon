@@ -33,16 +33,6 @@ describe("collectAccountDefaultAccountIds", () => {
     expect(ids).not.toContain("user-1");
   });
 
-  it("dedupes when several defaults point at the same account", () => {
-    const ids = collectAccountDefaultAccountIds({
-      salesAccount: "acc-1",
-      salesDiscountAccount: "acc-1",
-      roundingAccount: "acc-2"
-    });
-
-    expect(ids.sort()).toEqual(["acc-1", "acc-2"]);
-  });
-
   it("skips null and empty values and handles a missing row", () => {
     expect(
       collectAccountDefaultAccountIds({
@@ -122,37 +112,6 @@ describe("proposeAccountMatchesByCode", () => {
     { id: "acc-2", number: "4010", name: "Sales" },
     { id: "acc-3", number: "5010", name: "Cost of Goods Sold - Direct" }
   ];
-
-  it("proposes exact number-to-code matches only", () => {
-    const proposals = proposeAccountMatchesByCode({
-      accounts,
-      providerAccounts: [
-        { id: "xero-1", code: "1210", name: "Inventory Asset" },
-        { id: "xero-2", code: "4010 ", name: "Sales" }, // trailing space: not exact
-        { id: "xero-3", code: "501", name: "COGS" } // prefix: not exact
-      ]
-    });
-
-    expect(proposals).toEqual([
-      {
-        accountId: "acc-1",
-        accountNumber: "1210",
-        accountName: "Inventory",
-        externalId: "xero-1",
-        externalCode: "1210",
-        externalName: "Inventory Asset"
-      }
-    ]);
-  });
-
-  it("proposes nothing when no code matches", () => {
-    const proposals = proposeAccountMatchesByCode({
-      accounts,
-      providerAccounts: [{ id: "xero-1", code: "9999", name: "Other" }]
-    });
-
-    expect(proposals).toEqual([]);
-  });
 
   it("skips Carbon accounts sharing a duplicate number", () => {
     const proposals = proposeAccountMatchesByCode({

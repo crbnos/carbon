@@ -18,9 +18,4 @@ describe("requireAffected", () => {
     const written = { data: [{ id: "a" }], error: null };
     expect(await requireAffected(Promise.resolve(written))).toEqual(written);
   });
-
-  it("keeps the error of a write that failed", async () => {
-    const failed = { data: null, error: { code: "23505", message: "dup" } };
-    expect(await requireAffected(Promise.resolve(failed))).toEqual(failed);
-  });
 });

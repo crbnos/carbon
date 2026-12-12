@@ -18,7 +18,7 @@ export function splitOperationName(label: string): {
  * Every surface that shows an operation already states its module — the sidebar
  * groups by it, the detail page breadcrumbs it — so the prefix is redundant noise on
  * an already-long identifier. The FULL name stays wherever it is callable (the
- * `call_tool` snippet, the page title) since that is the string you actually send.
+ * MCP call tool snippet, the page title) since that is the string you actually send.
  */
 export function operationLabel(name: string, moduleSlug: string): string {
   return name.startsWith(`${moduleSlug}_`)

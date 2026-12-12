@@ -1,4 +1,4 @@
--- Part II of .ai/specs/2026-11-19-part-number-display.md: which part numbers a
+-- Part II of .ai/specs/implemented/2026-11-19-part-number-display.md: which part numbers a
 -- purchase order line prints. Each line stores its choice. A null choice is a
 -- legacy line: it prints as purchase orders printed before PR #2290.
 

@@ -229,7 +229,9 @@ function finish(event: KeyboardEvent | null) {
   if (pending) return;
   const [input] = candidates;
   if (input) {
-    track(eligible.find((h) => h.onUnrecognized)?.onUnrecognized?.(input));
+    // The wedge mounted last is the screen in front (a dialog over the
+    // layout's page-wide fallback); it knows what this scan should have been.
+    track(eligible.findLast((h) => h.onUnrecognized)?.onUnrecognized?.(input));
   }
 }
 

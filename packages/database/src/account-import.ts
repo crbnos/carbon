@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The chart of accounts import (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+// The chart of accounts import (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 // Two files: the customer's chart of accounts (what exists) and the default
 // accounts (which customer account each default role and fixed asset class
 // account uses). The Carbon account behind a default becomes the customer

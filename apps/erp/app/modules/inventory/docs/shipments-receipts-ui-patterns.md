@@ -12,15 +12,31 @@ cd tests && pnpm exec vitest list integration/inventory/post-shipment integratio
 # Journal builders, serial boxes, shippable statuses
 cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-posting-lines \
   app/modules/inventory/inventory.shipment-posting-lines app/modules/inventory/inventory.utils \
-  app/modules/inventory/inventory.models
+  app/modules/inventory/inventory.models app/modules/inventory/inventory.receipt-serial-editor
 ```
 
-- What a browser test can do with a receipt: `tests/e2e/records/inventory/receipt.ts`. Browser tests are run by hand, not in CI.
+- What a browser test can do with a receipt: `tests/e2e/records/inventory/receipt.ts`. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request.
 - Rentals: `tests/integration/sales/create-rental-agreement.test.ts`. Inspection on receipt: `tests/integration/quality/inspection-hold-edges.test.ts`.
+- A post against draft edits in flight, a failed serial save's cleanup and a split against an edit: `tests/integration/inventory/receipt-serial-entry.test.ts`.
+
+## Draft writes and the post
+
+- These draft writes take the receipt `FOR SHARE`, then the line `FOR UPDATE`, and check under that lock that the receipt is still Draft: a received quantity edit (`updateReceiptLines`), a serial save (`saveReceiptSerialBox`, `saveReceiptSerialProperties`, both through `holdReceiptLine`), a split and a line delete (`deleteDraftReceiptLine`). A line that a write waited for and that is gone reads as not found.
+- Batch saves (`setReceiptLineBatch`), return-unit assignment (`assignReceiptReturnEntity`, `removeReceiptReturnEntity`) and fixed-asset line edits (`updateReceiptFixedAssetLine`) check the status without that lock. A post can claim the receipt between their check and their write.
+- A post checks the draft without a lock, then claims it (`claimReceiptForPosting`). Under the receipt's `FOR UPDATE` it reads the receipt, all its lines, its fixed asset lines and their order lines again (`readReceiptPostingState`, the same read the checks used), and refuses, writing nothing, when any of them changed. A line missing a serial refuses and keeps every serial on the draft.
+- Each claim marks the receipt with a new `updatedAt` and returns it (`claim`). The posting refuses, under the receipt's lock, unless the receipt is still Pending under that mark (`refuseLostReceiptClaim`). A second post of the receipt takes it over, so the first refuses. A failed post returns the receipt to Draft only while its own mark is still the receipt's (`releaseReceiptClaim`), so it never reopens a receipt another post holds. A receipt a stopped post left Pending is taken over by the next post.
+- Serial units past a line's quantity stay on the draft until the post commits. The claim names them (`surplusIds`); the posting moves none of them and releases them in its own transaction (`surplusSerialIds`), so a post refused after the claim keeps them.
+- A purchase order receipt posts only while its order lines are as both the over-receipt check (`checkedPurchaseOrderLines`) and the posting read them. Under the order lines' lock (`refuseUncheckedPurchaseOrderLines`), each line the receipt receives must still hold the fields the posting built its writes from and the quantities the check saw, including a line the posting's read left out of its writes. Another receipt, or an order edit after the check (even one changed back), refuses this one.
+- A warning is accepted only with the `acknowledgement` the post returned with it; the post modal sends it back with `acknowledged`. `acknowledged` alone, or a value for a different draft or different warnings, gets the current warnings again. A value sent when the draft no longer raises a warning is refused as a changed draft.
+- A serial save that fails (a duplicate saved by another line meanwhile) rolls back to a savepoint and empties the box in the same transaction (`failed`). A later save to that box waits for it and is not undone.
+- Each serial keeps its own expiration date. The serial editor sends a date only as that unit's own (`expiryDateScope: "unit"`); a save without a date keeps the saved one. A date sent without the scope came from a page that showed one date for the line, and is refused for a unit whose own date differs while the line's units carry different dates (`planSerialExpiryWrite`).
+- The receipt's tracking is read whole, in id order past the API's row cap (`getReceiptTracking`). A failed read stops the page and the post dialog; it is never shown as a receipt without units.
+- The lines' editor shows the server's units with the person's unconfirmed edits on top (`serialBoxesOf`), and counts its saves in flight and their failures (`createReceiptSaveTracker`, `useReceiptSaves`), so a whole-draft action waits for them.
+- A Draft purchase order receipt imports supplier serials from a CSV (`ReceiptSerialImportModal`, behind the `receipt-serial-import` flag, which its route `$receiptId.import-serials.tsx` checks before either intent). Columns are matched in the browser (`matchReceiptSerialImportHeaders`); the header-mapping AI is never called. Preview first waits for the editor's saves and stops on any failure; Apply reports success only once the receipt's own data shows the written quantities, serials and dates, and the wizard cannot be closed before that.
 
 ## Rules no test proves yet
 
-- Two saves of one receipt line's serial boxes run one after the other; a failed write empties the box (`saveReceiptSerialBox`, `clearReceiptSerialBox`).
+- Two saves of one receipt line's serial boxes run one after the other (`saveReceiptSerialBox`).
 - Two voids of one receipt at once reverse it once (`lockPostedReceipt`).
 - A shipment post warns for each untracked line whose bin holds less than it ships, naming the bins that hold the item (`shipmentStockWarnings`).
 - A void copies the posting's journal line dimensions onto the reversing lines, by position.
@@ -75,7 +91,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Rentals and contracts: `apps/erp/app/modules/sales/AGENTS.md`
-- Contract deliveries: `.ai/specs/2026-10-21-project-contracts.md`
+- Contract deliveries: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Tracked units: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 
 ## Code outside this folder

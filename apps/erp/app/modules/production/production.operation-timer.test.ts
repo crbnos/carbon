@@ -49,6 +49,11 @@ function rowsClient(tables: Record<string, Row[]>) {
         rows = rows.filter((row) => row[column] !== value);
         return query;
       };
+      // Paged reads (`fetchAllByIds`) ask for one page at a time.
+      query.range = (from: number, to: number) => {
+        rows = rows.slice(from, to + 1);
+        return query;
+      };
       for (const op of ["insert", "update"]) {
         query[op] = (values: Row) => {
           writes.push({ table, op, values });
@@ -192,6 +197,30 @@ describe("the API's shop-floor timer", () => {
       (w) => w.table === "productionEvent" && w.op === "insert"
     );
     expect((insert?.values as Row).jobOperationBatchId).toBe(tag);
+  });
+
+  it("starts an out-of-order operation under Warn and returns the warning", async () => {
+    const tables = released();
+    tables.jobOperation.push({
+      id: "op0",
+      companyId: "c1",
+      description: "Deburr",
+      order: 1,
+      status: "Ready"
+    } as never);
+    const { client } = rowsClient({
+      ...tables,
+      companySettings: [{ id: "c1", stepOrderPolicy: "Warn" }],
+      jobOperationDependency: [
+        { operationId: "op1", dependsOnId: "op0", companyId: "c1" }
+      ]
+    });
+    const result = await startOperationTimer(contextAs(user, client), {
+      jobOperationId: "op1",
+      type: "Labor"
+    });
+    expect(result.error).toBeNull();
+    expect(result.data?.warning).toBe('Started before "Deburr" was finished');
   });
 
   it("leaves a Start on an unbatched operation untagged", async () => {

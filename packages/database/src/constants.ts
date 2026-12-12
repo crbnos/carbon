@@ -654,7 +654,7 @@ export const Constants = {
       ],
       maintenanceSource: ["Scheduled", "Reactive", "Non-Conformance"],
       makeMethodStatus: ["Draft", "Active", "Archived"],
-      materialRequestStatus: ["Open", "Resolved"],
+      materialRequestStatus: ["Open", "Resolved", "Dismissed", "Cancelled"],
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
       methodOperationOrder: ["After Previous", "With Previous"],
@@ -932,6 +932,7 @@ export const Constants = {
         "Purchase Invoice Post",
         "Purchase Order Finalize"
       ],
+      purchaseRequisitionStatus: ["Open", "Dismissed", "Cancelled"],
       purchaseReturnOrderStatus: ["Draft", "To Ship", "Completed", "Cancelled"],
       purchasingRfqStatus: ["Draft", "Requested", "Closed"],
       qualityDocumentStatus: ["Draft", "Active", "Archived"],
@@ -1222,7 +1223,8 @@ export const Constants = {
         "To Receive",
         "Completed",
         "Cancelled"
-      ]
+      ],
+      weekStartDay: ["Sunday", "Monday"]
     }
   },
   storage: {

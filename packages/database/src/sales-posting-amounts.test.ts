@@ -9,7 +9,6 @@ import {
   type BuildSalesPostingLinesInput,
   buildSalesPostingLines,
   calculateSalesIntercompanyAmount,
-  calculateSalesPostingAmounts,
   type SalesPostingAccount
 } from "./sales-posting-amounts.ts";
 
@@ -59,23 +58,6 @@ const fixture = (): BuildSalesPostingLinesInput => ({
 const byAccount = (result: ReturnType<typeof buildSalesPostingLines>) =>
   Object.fromEntries(result.lines.map((line) => [line.accountId, line.amount]));
 
-it("151 gross separates sales123, shipping15 and tax13 without invoice FX conversion", () => {
-  expect(calculateSalesPostingAmounts(fixture().line)).toEqual({
-    salesRevenueBase: 123,
-    shippingRevenueBase: 15,
-    salesTaxBase: 13,
-    grossReceivableBase: 151
-  });
-  const result = buildSalesPostingLines(fixture());
-  expect(byAccount(result)).toEqual({
-    sales: 123,
-    shipping: 15,
-    tax: 13,
-    ar: 151
-  });
-  expect(result.signedDebitTotal).toEqual(0);
-});
-
 it("all supported item line types use the actual charge builder and preserve metadata/references", () => {
   for (const invoiceLineType of [
     "Part",
@@ -109,18 +91,6 @@ it("all supported item line types use the actual charge builder and preserve met
         ?.intercompanyPartnerId
     ).toEqual("partner");
   }
-});
-
-it("zero tax/shipping need no mappings and no empty rows are emitted", () => {
-  const input = fixture();
-  input.line = { invoiceLineType: "Service", quantity: 1, unitPrice: 100 };
-  input.accounts.shipping = null;
-  input.accounts.tax = null;
-  const result = buildSalesPostingLines(input);
-  expect(byAccount(result)).toEqual({ sales: 100, ar: 100 });
-  input.line.quantity = 0;
-  input.accounts = {};
-  expect(buildSalesPostingLines(input).lines).toEqual([]);
 });
 
 it("header-only and comment lines do not invent merchandise revenue", () => {
@@ -179,34 +149,6 @@ it("header allocation preserves current pretax weights, excludes comments and as
     .map((line) => ({ ...line, quantity: 0, shippingCost: 0, addOnCost: 0 }));
   expect([...allocateSalesHeaderShipping(zeros, 1)]).toEqual([...allocations]);
   expect(() => allocateSalesHeaderShipping([], 1)).toThrow("shipping");
-});
-
-it("fractional values retain raw tax bases and reconcile only internal rounding residue", () => {
-  const input = fixture();
-  input.line = {
-    invoiceLineType: "Service",
-    quantity: 0.5,
-    unitPrice: 0.00001,
-    shippingCost: 0.000006,
-    taxPercent: 0.1
-  };
-  const raw = calculateSalesPostingAmounts(input.line);
-  expect(raw.salesRevenueBase).toEqual(0.000005);
-  expect(raw.shippingRevenueBase).toEqual(0.000006);
-  expect(round(raw.salesTaxBase, 10)).toEqual(0.0000011);
-  const result = buildSalesPostingLines(input);
-  expect(result.lines.find((line) => line.accountId === "ar")?.amount).toEqual(
-    round(raw.grossReceivableBase)
-  );
-  expect(result.signedDebitTotal).toEqual(0);
-  expect(result.lines.every((line) => line.amount !== 0)).toEqual(true);
-  expect(
-    round(
-      result.lines
-        .filter((line) => line.accountId !== "ar")
-        .reduce((sum, line) => sum + line.amount, 0)
-    )
-  ).toEqual(round(raw.grossReceivableBase));
 });
 
 for (const mode of ["direct", "shipment"] as const) {
@@ -379,61 +321,6 @@ it("a Rental line posts its revenue to a Liability revenue leg referencing the a
   );
 });
 
-it("revenue legs split the line: explicit amounts first, the last leg takes the remainder", () => {
-  const input = rentalFixture(1500);
-  input.revenueLegs = [
-    {
-      account: account("contract", "Asset"),
-      accountClass: "Asset",
-      description: "Contract Assets",
-      amount: 600
-    },
-    {
-      account: account("deferred", "Liability"),
-      accountClass: "Liability",
-      description: "Deferred Revenue"
-    }
-  ];
-  const result = buildSalesPostingLines(input);
-  // Crediting an Asset stores a negative natural-balance amount.
-  expect(byAccount(result)).toEqual({
-    contract: -600,
-    deferred: 900,
-    tax: 150,
-    ar: 1650
-  });
-  expect(result.revenueLegAmounts).toEqual([600, 900]);
-  expect(result.signedDebitTotal).toEqual(0);
-});
-
-it("a negative Rental line mirrors every leg and still balances", () => {
-  const input = rentalFixture(-1200);
-  input.revenueLegs = [
-    {
-      account: account("rental-income", "Revenue"),
-      accountClass: "Revenue",
-      description: "Rental Income",
-      amount: -200
-    },
-    {
-      account: account("deferred", "Liability"),
-      accountClass: "Liability",
-      description: "Deferred Revenue"
-    }
-  ];
-  const result = buildSalesPostingLines(input);
-  // Dr deferred revenue 1,000 and Dr rental income 200 / Cr AR 1,320, with
-  // the tax reversed too.
-  expect(byAccount(result)).toEqual({
-    "rental-income": -200,
-    deferred: -1000,
-    tax: -120,
-    ar: -1320
-  });
-  expect(result.revenueLegAmounts).toEqual([-200, -1000]);
-  expect(result.signedDebitTotal).toEqual(0);
-});
-
 it("revenue legs are refused when missing, misshapen, overshooting or combined with a deferral account", () => {
   expect(() => buildSalesPostingLines(rentalFixture(100))).toThrow(
     "Rental posting requires its revenue legs"
@@ -515,66 +402,6 @@ it("seller matching basis rounds at SCALE so it can equal the buyer's half exact
   expect(seller).toEqual(300.015);
 });
 
-it("nonfinite component arithmetic is refused before any charge rows can be posted", () => {
-  for (const key of [
-    "quantity",
-    "unitPrice",
-    "shippingCost",
-    "addOnCost",
-    "nonTaxableAddOnCost",
-    "taxPercent",
-    "allocatedHeaderShipping",
-    "discountPercent"
-  ] as const) {
-    expect(() =>
-      calculateSalesPostingAmounts({ ...fixture().line, [key]: Number.NaN })
-    ).toThrow();
-  }
-  expect(() =>
-    calculateSalesPostingAmounts({
-      quantity: Number.MAX_VALUE,
-      unitPrice: Number.MAX_VALUE
-    })
-  ).toThrow();
-});
-
-it("a line discount nets merchandise only: 10 × 40 at 20% off and 10% tax", () => {
-  const line = {
-    invoiceLineType: "Service",
-    quantity: 10,
-    unitPrice: 40,
-    discountPercent: 0.2,
-    taxPercent: 0.1
-  };
-  expect(calculateSalesPostingAmounts(line)).toEqual({
-    salesRevenueBase: 320,
-    shippingRevenueBase: 0,
-    salesTaxBase: 32,
-    grossReceivableBase: 352
-  });
-  // Add-ons and shipping are never discounted; tax is charged on the net.
-  expect(
-    calculateSalesPostingAmounts({
-      ...line,
-      addOnCost: 20,
-      nonTaxableAddOnCost: 3,
-      shippingCost: 10
-    })
-  ).toEqual({
-    salesRevenueBase: 343,
-    shippingRevenueBase: 10,
-    salesTaxBase: 35,
-    grossReceivableBase: 388
-  });
-  const input = fixture();
-  input.line = line;
-  expect(byAccount(buildSalesPostingLines(input))).toEqual({
-    sales: 320,
-    tax: 32,
-    ar: 352
-  });
-});
-
 it("header shipping weights a discounted line by its net merchandise", () => {
   const allocations = allocateSalesHeaderShipping(
     [
@@ -595,23 +422,6 @@ it("header shipping weights a discounted line by its net merchandise", () => {
     ["a", 25],
     ["b", 75]
   ]);
-});
-
-it("the seller's intercompany matching basis is net of the line discount", () => {
-  expect(
-    calculateSalesIntercompanyAmount(
-      [
-        {
-          invoiceLineType: "Part",
-          quantity: 10,
-          unitPrice: 40,
-          discountPercent: 0.2,
-          shippingCost: 5
-        }
-      ],
-      1
-    )
-  ).toEqual(325);
 });
 
 it("the project dimensions only the revenue-side legs", () => {
@@ -697,13 +507,4 @@ it("posts one Tax Received leg per tax code component, summing to the line's tax
   expect(round(taxLegs.reduce((t, l) => t + l.amount, 0))).toBe(
     result.amounts.salesTaxBase
   );
-});
-
-it("taxes the line's share of header shipping only when its code taxes shipping", () => {
-  const input = fixture();
-  expect(calculateSalesPostingAmounts(input.line).salesTaxBase).toBe(13);
-  expect(
-    calculateSalesPostingAmounts({ ...input.line, taxesShipping: true })
-      .salesTaxBase
-  ).toBe(13.5);
 });

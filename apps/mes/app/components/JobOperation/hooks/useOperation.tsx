@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { machineTimeStoppedBy } from "@carbon/lib/production/occupancy";
 import { useChangedRows } from "@carbon/query";
 import { toast, useDisclosure, useInterval, useViewport } from "@carbon/react";
 import {
@@ -20,6 +21,7 @@ import type {
   OperationWithDetails,
   ProductionEvent
 } from "#/services/types";
+import { usePeople } from "#/stores";
 import { getEventTotals } from "#/utils/eventTime";
 import { path } from "#/utils/path";
 
@@ -45,6 +47,7 @@ export function useOperation({
   // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
   const { carbon, accessToken } = useCarbon();
   const user = useUser();
+  const [people] = usePeople();
 
   const actionsSheet = useDisclosure();
   const scrapModal = useDisclosure();
@@ -126,6 +129,13 @@ export function useOperation({
           ? row.jobOperationBatchId === batchId
           : row.jobOperationId === operation.id
       );
+      // Outside the updater: StrictMode runs an updater twice.
+      const stoppedBy = machineTimeStoppedBy(eventState, mine, user.id);
+      if (stoppedBy) {
+        toast.info(
+          `Machine time stopped by ${people.find((p) => p.id === stoppedBy)?.name ?? "another operator"}`
+        );
+      }
       setEventState((prevEvents) => {
         let next = prevEvents;
         for (const row of mine) {

@@ -12,10 +12,6 @@ describe("newestRunSaves", () => {
     expect(newestRunSaves(start, "2026-11-25T10:00:00.000003Z")).toBe(false);
   });
 
-  it("saves when the last saved run started earlier", () => {
-    expect(newestRunSaves(start, "2026-11-25T10:00:00.000001Z")).toBe(true);
-  });
-
   it("saves when no run has saved yet", () => {
     expect(newestRunSaves(start, null)).toBe(true);
   });

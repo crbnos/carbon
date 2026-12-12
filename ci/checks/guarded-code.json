@@ -214,6 +214,11 @@
         "tests/integration/production/production-record-confirm-concurrency.test.ts",
         "tests/integration/production/production-record-lock.test.ts"
       ]
+    },
+    {
+      "file": "packages/lib/src/production/event-writes.ts",
+      "functions": ["startMachineProductionEvent", "readMachineOccupancy"],
+      "tests": ["tests/integration/production/machine-occupancy.test.ts"]
     }
   ]
 }

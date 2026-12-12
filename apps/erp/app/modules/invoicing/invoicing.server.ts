@@ -9,7 +9,10 @@ import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { classify, raisedText } from "@carbon/database/database-error";
-import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  assertPostingStatusUnchanged,
+  journalPostingStatus
+} from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
   forceDeleteRequestStatus,
@@ -24,6 +27,11 @@ import {
   markFinancingRequestsPaid,
   reopenFinancingRequests
 } from "@carbon/ee/contract-financing.server";
+import {
+  getRampBillLinkOptions,
+  linkRampBillToInvoice,
+  unlinkRampBillFromInvoice
+} from "@carbon/ee/ramp.server";
 import {
   dedupeViolations,
   evaluateSalesRulesForSalesDocument,
@@ -106,7 +114,7 @@ import {
   reimbursementPaymentValidator,
   reimbursementUpdateValidator,
   salesInvoiceLineValidator,
-  salesInvoicePostValidator
+  salesInvoicePostOptionsValidator
 } from "./invoicing.models";
 import type { SalesRuleCheck, StripeSendContext } from "./invoicing.service";
 import * as service from "./invoicing.service";
@@ -644,6 +652,42 @@ export const sendSalesInvoice = defineServiceFn({
   }
 });
 /**
+ * Check whether a sales invoice can post on a date, without posting.
+ *
+ * @remarks
+ * Whether the sales invoice can post on `postingDate`, without posting.
+ * With accounting enabled, the date must be in an open period. A past
+ * date also needs accounting enabled, Edit on Journal
+ * Entries, a date on or after the accounting cutover in an open period, and
+ * an invoice that bills sales order lines and nothing that keeps today's
+ * date (stock it ships, a fixed asset, a rental, a service job, a project or
+ * a customer contract), and its lines rated on that day's tax components. A
+ * refusal is returned as an error with its reason. On success, returns the
+ * posting date and due date using the invoice's current payment term. The
+ * post makes every check again.
+ *
+ * @param invoiceId - The sales invoice id.
+ * @param postingDate - The date to check, YYYY-MM-DD.
+ *
+ * @mcp read
+ */
+export const checkSalesInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string(),
+    postingDate: z.iso.date()
+  }),
+  permission: { "invoicing.salesInvoices": "View" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "salesInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "check-sales-invoice-posting-date", () =>
+      service.previewSalesInvoicePostingDate(ctx, input)
+    );
+  }
+});
+/**
  * Post a Draft sales invoice, then send it.
  *
  * @remarks
@@ -660,16 +704,18 @@ export const sendSalesInvoice = defineServiceFn({
  * invoice posted, stamps the send error on it and returns `warning`.
  * `locale` formats the PDF.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day an invoice of sales order lines was issued: on or after the accounting cutover, in an open period, it books the revenue journal on that day and sets the date issued to it, with the due date from the payment term and the tax components in force on that day (a line rated on another day is refused). That invoice may not ship stock, sell a fixed asset, or bill a rental, a service job, a project or a customer contract, or defer revenue. `invoicing_checkSalesInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue, and the invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param expectedDueDate - The due date confirmed in the preview. If the current payment term gives a different due date at posting, the invoice stays a draft and the refusal names the new date.
  *
  * @mcp
  */
 export const postSalesInvoice = defineServiceFn({
-  input: salesInvoicePostValidator.safeExtend({
+  input: salesInvoicePostOptionsValidator.safeExtend({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
     locale: z.string().default("en-US"),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput,
+    expectedDueDate: z.iso.date().optional()
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -686,6 +732,25 @@ export const postSalesInvoice = defineServiceFn({
       id: invoiceId
     });
     if (refused) return refused;
+
+    // A date the post would refuse is refused before anything is written:
+    // the Stripe link, the claim. The post checks it again.
+    // Before accounting is enabled the opening-invoice rules of the post
+    // decide a past date; the preview covers the order invoice after it.
+    if (
+      input.postingDate &&
+      (await journalPostingStatus(ctx.asSystem.pg, companyId)) === "Posted"
+    ) {
+      const { postingDate } = input;
+      const dateCheck = await run(ctx, "check-sales-invoice-posting-date", () =>
+        service.previewSalesInvoicePostingDate(ctx, {
+          invoiceId,
+          postingDate,
+          expectedDueDate: input.expectedDueDate
+        })
+      );
+      if (dateCheck instanceof CarbonError) return dateCheck;
+    }
 
     // Off by default: only for a company that asked for the policy. The read
     // fails CLOSED: a party with no id is not checked at all.
@@ -819,7 +884,8 @@ export const postSalesInvoice = defineServiceFn({
       "post-sales-invoice",
       {
         invoiceId,
-        postingDate: input.postingDate
+        postingDate: input.postingDate,
+        expectedDueDate: input.expectedDueDate
       },
       service.postSalesInvoice
     );
@@ -1065,6 +1131,45 @@ export const updatePurchaseInvoiceField = defineServiceFn({
 });
 
 /**
+ * Check a posting date for a purchase invoice, without posting.
+ *
+ * @remarks
+ * Today is accepted when its accounting period is open. A past date also
+ * needs accounting enabled, Edit on Journal Entries, a date on or after the
+ * accounting cutover in an open period, and an invoice with nothing that
+ * keeps today's date (a line with no purchase order line that receives
+ * stock, a price that differs from the receipt, a receipt posted after the
+ * date, a fixed asset, a lease or a project). Goods on a purchase order line,
+ * received at the invoice's price or not yet received, may take the date. A
+ * refusal is returned as an error with its reason. On
+ * success, returns `postingDate`, the day the post would take. The post makes
+ * every check again.
+ *
+ * @param invoiceId - The purchase invoice id.
+ * @param postingDate - The date to check, YYYY-MM-DD.
+ * @param ifDateRefused - `today`: a refused past date is not an error. The answer is today's date with `refusedDate`: its `reason` and its `rule` (`date`, `line`, `permission` or `disabled`).
+ *
+ * @mcp read
+ */
+export const checkPurchaseInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string(),
+    postingDate: z.iso.date(),
+    ifDateRefused: z.enum(["today"]).optional()
+  }),
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "check-purchase-invoice-posting-date", () =>
+      service.previewPurchaseInvoicePostingDate(ctx, input)
+    );
+  }
+});
+
+/**
  * Post a Draft purchase invoice.
  *
  * @remarks
@@ -1075,9 +1180,13 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  * created but not posted, for tracked items, and its id is returned as
  * `receiptId`. When the company updates purchase prices on invoice post, they
  * are updated next. A failed post returns the invoice to Draft; a failed
- * price update is logged and leaves the posted invoice Open.
+ * price update is logged and leaves the posted invoice Open. After the post it
+ * may queue a Ramp payment-request push (when the post made a Ready request)
+ * and fires the purchase-invoice-posted workflow. Returns `postingDate`, the
+ * day it posted on.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. Goods on a purchase order line may take that date when they are not yet received, or were received at the invoice's price on or before it. That invoice may not receive stock on a line with no purchase order line, differ in price from its receipt, buy a fixed asset, pay a lease or charge a project; those post today. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset. Either way the invoice keeps its due date and its date issued (this date when it has none; before accounting is enabled, also when this date is later).
+ * @param ifDateRefused - `today`: when `postingDate` cannot be used, post today instead of refusing. The result's `refusedDate` gives the `reason` and the `rule` (`date`, `line`, `permission` or `disabled`). Before accounting is enabled a past date then posts today and loads no open invoice.
  *
  * @mcp
  */
@@ -1085,11 +1194,12 @@ export const postPurchaseInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
     skipReceiptPost: z.boolean().default(false),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput,
+    ifDateRefused: z.enum(["today"]).optional()
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, skipReceiptPost, postingDate }) {
+  async run(ctx, { invoiceId, skipReceiptPost, postingDate, ifDateRefused }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1169,6 +1279,8 @@ export const postPurchaseInvoice = defineServiceFn({
     };
 
     let receiptIds: string[] | undefined;
+    let postedOn: string | undefined;
+    let refusedDate: service.RefusedPurchasePostingDate | undefined;
     try {
       const posted = await invokePosting(
         ctx,
@@ -1176,7 +1288,8 @@ export const postPurchaseInvoice = defineServiceFn({
         {
           invoiceId,
           skipReceiptPost,
-          postingDate
+          postingDate,
+          ifDateRefused
         },
         service.postPurchaseInvoice
       );
@@ -1197,6 +1310,8 @@ export const postPurchaseInvoice = defineServiceFn({
         );
       }
       receiptIds = posted.data?.receiptIds;
+      postedOn = posted.data?.postingDate;
+      refusedDate = posted.data?.refusedDate;
 
       const settings = await getCompanySettings(
         ctx.asSystem.supabase,
@@ -1248,7 +1363,9 @@ export const postPurchaseInvoice = defineServiceFn({
 
     return {
       invoiceId,
-      receiptId: (skipReceiptPost && receiptIds?.[0]) || null
+      receiptId: (skipReceiptPost && receiptIds?.[0]) || null,
+      postingDate: postedOn,
+      ...(refusedDate ? { refusedDate } : {})
     };
   }
 });
@@ -1396,7 +1513,8 @@ export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
  * Map a purchase invoice's extracted Comment lines to items.
  *
  * @remarks
- * Every line must be on the invoice and every named item the company's.
+ * Refused once the invoice is posted. Every line must be on the invoice and
+ * every named item the company's.
  * `map` sets the line's item; `create` first reuses the item whose part
  * number is `createName` (or the description), or creates it as a bought
  * part; `ignore` skips the line. A mapped line becomes a Part line.
@@ -2317,7 +2435,12 @@ export const payReimbursement = defineServiceFn({
   }
 });
 /**
- * Create purchase invoice from purchase order
+ * Create a purchase invoice from a purchase order.
+ *
+ * @remarks
+ * Copies the order's lines, payment terms and delivery terms onto the new
+ * invoice and returns its `id`. Refused unless the purchase order is
+ * approved and released (or since closed) and within its approved amount.
  *
  * @mcp
  */
@@ -2346,7 +2469,11 @@ export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
 });
 
 /**
- * Create sales invoice from sales order
+ * Create a sales invoice from a sales order.
+ *
+ * @remarks
+ * Copies the order's lines, payment terms and shipment terms onto the new
+ * invoice and returns its `id`.
  *
  * @mcp
  */
@@ -2368,7 +2495,11 @@ export const createSalesInvoiceFromSalesOrder = defineServiceFn({
 });
 
 /**
- * Create sales invoice from shipment
+ * Create a sales invoice for the shipped lines of a shipment.
+ *
+ * @remarks
+ * Bills the quantities shipped on the shipment, summed by sales order line,
+ * and any fixed assets it shipped.
  *
  * @mcp
  */
@@ -2390,7 +2521,7 @@ export const createSalesInvoiceFromShipment = defineServiceFn({
 });
 
 /**
- * Get purchase invoice
+ * Return a purchase invoice header, without its lines or delivery.
  *
  * @mcp read
  */
@@ -2409,7 +2540,7 @@ export const getPurchaseInvoice = defineServiceFn({
 });
 
 /**
- * Get purchase invoices
+ * List purchase invoices; filter by supplier or search text.
  *
  * @mcp read
  */
@@ -2438,7 +2569,7 @@ export const getPurchaseInvoices = defineServiceFn({
 });
 
 /**
- * Get purchase invoice delivery
+ * Return a purchase invoice's delivery: location, shipping method and term, shipping cost and incoterm.
  *
  * @mcp read
  */
@@ -2457,7 +2588,7 @@ export const getPurchaseInvoiceDelivery = defineServiceFn({
 });
 
 /**
- * Get purchase invoice lines
+ * List the lines of one purchase invoice.
  *
  * @mcp read
  */
@@ -2476,7 +2607,7 @@ export const getPurchaseInvoiceLines = defineServiceFn({
 });
 
 /**
- * Get purchase invoice line
+ * Return one purchase invoice line with its item, quantity, price and tax.
  *
  * @mcp read
  */
@@ -2495,7 +2626,7 @@ export const getPurchaseInvoiceLine = defineServiceFn({
 });
 
 /**
- * Get sales invoice
+ * Return a sales invoice header, without its lines or shipment.
  *
  * @mcp read
  */
@@ -2514,7 +2645,7 @@ export const getSalesInvoice = defineServiceFn({
 });
 
 /**
- * Get sales invoices
+ * List sales invoices; filter by customer or search text.
  *
  * @mcp read
  */
@@ -2543,7 +2674,7 @@ export const getSalesInvoices = defineServiceFn({
 });
 
 /**
- * Get sales invoice shipment
+ * Return a sales invoice's shipment: location, shipping method and term, shipping cost and incoterm.
  *
  * @mcp read
  */
@@ -2562,7 +2693,7 @@ export const getSalesInvoiceShipment = defineServiceFn({
 });
 
 /**
- * Get sales invoice lines
+ * List the lines of one sales invoice.
  *
  * @mcp read
  */
@@ -2581,7 +2712,7 @@ export const getSalesInvoiceLines = defineServiceFn({
 });
 
 /**
- * Get sales invoice line
+ * Return one sales invoice line with its item, quantity, price and tax.
  *
  * @mcp read
  */
@@ -2600,7 +2731,11 @@ export const getSalesInvoiceLine = defineServiceFn({
 });
 
 /**
- * Update purchase invoice exchange rate
+ * Set the exchange rate of a Draft purchase invoice.
+ *
+ * @remarks
+ * Changes `exchangeRate` of the purchase invoice `id` and stamps when it was
+ * set. Refused once the invoice is posted.
  *
  * @mcp
  */
@@ -2619,7 +2754,11 @@ export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
 });
 
 /**
- * Update sales invoice exchange rate
+ * Set the exchange rate of a sales invoice.
+ *
+ * @remarks
+ * Changes `exchangeRate` of the sales invoice `id` and stamps when it was
+ * set. Fails when no invoice has that id.
  *
  * @mcp
  */
@@ -2638,7 +2777,13 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
 });
 
 /**
- * Update purchase invoice
+ * Change the header of a purchase invoice.
+ *
+ * @remarks
+ * Changes the purchase invoice `id`. Once the invoice is posted, a different
+ * supplier, currency or exchange rate is refused. A header change that sends
+ * one of those on a Draft is written only while the invoice is still a
+ * Draft.
  *
  * @mcp
  */
@@ -2717,7 +2862,13 @@ export const updatePurchaseInvoice = defineServiceFn({
 });
 
 /**
- * Updates an invoice's delivery
+ * Change the delivery of a Draft purchase invoice.
+ *
+ * @remarks
+ * Changes the delivery of the purchase invoice `id`: location, shipping
+ * method and term, shipping cost and incoterm. The delivery is created with
+ * the invoice, so this never creates one. Refused once the invoice is not a
+ * Draft: the shipping cost is part of the invoice's amount.
  *
  * @mcp
  */
@@ -2763,14 +2914,17 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
 });
 
 /**
- * Create a purchase invoice line
+ * Add a line to a Draft purchase invoice, or change one when `id` is sent.
  *
  * @remarks
- * Upsert purchase invoice line. A line sent with no `taxCodeId` takes the
- * supplier's tax code at the invoice date; an empty `taxCodeId` keeps the
- * sent percent with no code. A sent code sets the rate (its rate on the
- * invoice date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
+ * Adds the line after the invoice's last line. With `id`, changes that line
+ * instead; it must be on `invoiceId`. Refused once the invoice is not a
+ * Draft, and when the purchase order the line bills is not approved and
+ * released or the line would exceed its approved amount. A line sent with no
+ * `taxCodeId` takes the supplier's tax code at the invoice date; an empty
+ * `taxCodeId` keeps the sent percent with no code. A sent code sets the rate
+ * (its rate on the invoice date), and a Reverse Charge code refuses a
+ * supplier tax amount. A non-taxable item carries no tax, whatever was sent.
  *
  * @mcp
  */
@@ -2838,7 +2992,9 @@ export const createPurchaseInvoiceLine = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Send the id of an existing line on `invoiceId` to change it instead; omit to add a new line."
+      )
       .optional()
   }),
   permission: { "invoicing.purchaseInvoices": "Create" },
@@ -2900,15 +3056,17 @@ export const createPurchaseInvoiceLine = defineServiceFn({
 });
 
 /**
- * Update a purchase invoice line
+ * Change a line of a Draft purchase invoice.
  *
  * @remarks
- * Upsert purchase invoice line. A charge number (`projectId`,
- * `projectElementId`) must name this company's project and an element of it.
- * A non-taxable item carries no tax, whatever was sent. A sent code (or the
- * stored one, when only a percent is sent) sets the rate; an empty
- * `taxCodeId` clears the code. A Reverse Charge code refuses a supplier tax
- * amount.
+ * Changes the line `id`, which must be on `invoiceId`. Refused once the
+ * invoice is not a Draft, and when the purchase order the line bills (sent,
+ * or the stored one) is not approved and released or the line would exceed
+ * its approved amount. A charge number (`projectId`, `projectElementId`)
+ * must name this company's project and an element of it. A non-taxable item
+ * carries no tax, whatever was sent. A sent code (or the stored one, when
+ * only a percent is sent) sets the rate; an empty `taxCodeId` clears the
+ * code. A Reverse Charge code refuses a supplier tax amount.
  *
  * @mcp
  */
@@ -2946,23 +3104,17 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       supplierUnitPrice: z.number().optional(),
       supplierShippingCost: z
         .number()
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("A field left out keeps its stored value.")
         .optional(),
       supplierTaxAmount: z
         .number()
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("A field left out keeps its stored value.")
         .optional(),
       taxPercent: z
         .number()
         .min(0)
         .max(1)
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("A field left out keeps its stored value.")
         .optional(),
       taxCodeId: z.string().optional(),
       requiredDate: z.string().optional(),
@@ -2972,7 +3124,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       customFields: z.unknown().optional(),
       id: z
         .string()
-        .describe("Send to update that record; omit to create a new one.")
+        .describe("The line to change. It must be on `invoiceId`.")
         .optional()
     })
     .required({ id: true }),
@@ -3051,7 +3203,11 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
 });
 
 /**
- * Update purchase invoice line order
+ * Reorder the lines of a purchase invoice.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates`, matched on `invoiceId`, in
+ * one statement.
  *
  * @mcp
  */
@@ -3073,7 +3229,16 @@ export const updatePurchaseInvoiceLineOrder = defineServiceFn({
 });
 
 /**
- * Insert sales invoice
+ * Create a Draft sales invoice for a customer.
+ *
+ * @remarks
+ * Takes the next invoice number unless `invoiceId` is sent, and creates the
+ * invoice's opportunity and shipment rows. Payment term, shipping method and
+ * term, incoterm and invoice customer come from the customer unless sent.
+ * The currency is USD unless `currencyCode` is sent; a sent `currencyCode`
+ * brings today's exchange rate. `dateIssued` defaults to today in the
+ * company's time zone and `locationId` to the creator's location. Returns
+ * `id` and `invoiceId`.
  *
  * @mcp destructive
  */
@@ -3110,7 +3275,12 @@ export const insertSalesInvoice = defineServiceFn({
 });
 
 /**
- * Updates an invoice's shipment
+ * Change the shipment of a sales invoice.
+ *
+ * @remarks
+ * Changes the shipment of the sales invoice `id`: location, customer
+ * location, shipping method and term, shipping cost and incoterm. The
+ * shipment is created with the invoice, so this never creates one.
  *
  * @mcp
  */
@@ -3153,7 +3323,11 @@ export const upsertSalesInvoiceShipment = defineServiceFn({
 });
 
 /**
- * Update sales invoice line order
+ * Reorder the lines of a sales invoice.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates`, matched on `invoiceId`, in
+ * one statement.
  *
  * @mcp
  */
@@ -3175,7 +3349,7 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
 });
 
 /**
- * Get payment
+ * Return one payment with its party, date, currency, amount, bank account and status.
  *
  * @mcp read
  */
@@ -3195,7 +3369,7 @@ export const getPayment = defineServiceFn({
 });
 
 /**
- * Get payments
+ * List payments; filter by type, status, customer, supplier or search text.
  *
  * @mcp read
  */
@@ -3228,7 +3402,7 @@ export const getPayments = defineServiceFn({
 });
 
 /**
- * Get charge
+ * Return one card charge with its coding lines.
  *
  * @mcp read
  */
@@ -3248,7 +3422,7 @@ export const getCharge = defineServiceFn({
 });
 
 /**
- * Get charges
+ * List card charges; filter by type, status or search text.
  *
  * @mcp read
  */
@@ -3281,7 +3455,7 @@ export const getCharges = defineServiceFn({
 });
 
 /**
- * Get reimbursement
+ * Return one reimbursement with its coding lines and their dimensions.
  *
  * @mcp read
  */
@@ -3301,7 +3475,7 @@ export const getReimbursement = defineServiceFn({
 });
 
 /**
- * Get reimbursements
+ * List reimbursements; filter by status, employee or search text.
  *
  * @mcp read
  */
@@ -3331,7 +3505,10 @@ export const getReimbursements = defineServiceFn({
 });
 
 /**
- * The payments that settle a reimbursement, for its Documents panel
+ * List the payments that settle a reimbursement.
+ *
+ * @remarks
+ * Each payment is listed once, even when it carries several settlement rows.
  *
  * @mcp read
  */
@@ -3348,7 +3525,9 @@ export const getReimbursementRelatedItems = defineServiceFn({
 });
 
 /**
- * Get invoice settlements
+ * List what a payment is applied to: invoices, memos and reimbursements.
+ *
+ * @param paymentId - The payment whose settlements to list.
  *
  * @mcp read
  */
@@ -3368,7 +3547,7 @@ export const getInvoiceSettlements = defineServiceFn({
 });
 
 /**
- * Get invoice settlements for invoice
+ * List the payments and memos applied to one invoice.
  *
  * @remarks
  * Lists posted payments and memos applied to the invoice, and the
@@ -3397,7 +3576,7 @@ export const getInvoiceSettlementsForInvoice = defineServiceFn({
 });
 
 /**
- * Get memo applications
+ * List what a memo has been applied to: invoices, memos and reimbursements.
  *
  * @mcp read
  */
@@ -3417,7 +3596,10 @@ export const getMemoApplications = defineServiceFn({
 });
 
 /**
- * Get open sales invoices for customer
+ * List a customer's open sales invoices that still have a balance.
+ *
+ * @remarks
+ * Narrowed to one currency when `currencyCode` is sent.
  *
  * @mcp read
  */
@@ -3441,7 +3623,10 @@ export const getOpenSalesInvoicesForCustomer = defineServiceFn({
 });
 
 /**
- * Get open purchase invoices for supplier
+ * List a supplier's open purchase invoices that still have a balance.
+ *
+ * @remarks
+ * Narrowed to one currency when `currencyCode` is sent.
  *
  * @mcp read
  */
@@ -3468,8 +3653,7 @@ export const getOpenPurchaseInvoicesForSupplier = defineServiceFn({
  * Posted reimbursements an employee is still owed money on.
  *
  * @remarks
- * The apply table's target list when a payment's payee is an employee, and the
- * balance the Pay expense modal defaults to. A read only: posting a payment
+ * Each row carries its remaining balance. A read only: posting a payment
  * locks and checks the reimbursements again.
  *
  * @mcp read
@@ -3494,7 +3678,11 @@ export const getOpenReimbursementsForEmployee = defineServiceFn({
 });
 
 /**
- * Get payment currency configuration
+ * Return the company's base currency and the decimal places of a currency.
+ *
+ * @remarks
+ * Fails when the company's currency setup is missing or the currency is not
+ * configured for the company group.
  *
  * @mcp read
  */
@@ -3511,7 +3699,14 @@ export const getPaymentCurrencyConfiguration = defineServiceFn({
 });
 
 /**
- * Get available on account credit sources
+ * List the payments a party can draw on, and the on-account credit available in a currency.
+ *
+ * @remarks
+ * `sources` keeps deposits, each with its `scope`. `availableDocumentAmount`
+ * and `availableBaseAmount` total the on-account credit only, which any
+ * invoice can draw on.
+ *
+ * @param party - The payee: `paymentType` Receipt with `customerId`, or Disbursement with `supplierId`.
  *
  * @mcp read
  */
@@ -3546,10 +3741,12 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
 });
 
 /**
- * Update a payment
+ * Change a payment's party, date, currency, amount and bank account.
  *
  * @remarks
- * Upsert payment
+ * Changes the payment `id` and clears its last post error. A party or
+ * deposit document (sales order, rental agreement, customer contract,
+ * purchase order) that is not sent is cleared. Does not post the payment.
  *
  * @mcp
  */
@@ -3565,9 +3762,7 @@ export const updatePayment = defineServiceFn({
       exchangeRate: z
         .number()
         .gt(0)
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("The exchange rate of the payment currency.")
         .optional(),
       totalAmount: z.number().min(0),
       bankAccount: z.string().min(1),
@@ -3577,10 +3772,7 @@ export const updatePayment = defineServiceFn({
       rentalAgreementId: z.string().optional(),
       paymentId: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The payment to change.").optional()
     })
     .required({ id: true }),
   permission: { "invoicing.payments": "Edit" },
@@ -3596,7 +3788,12 @@ export const updatePayment = defineServiceFn({
 });
 
 /**
- * Delete payment
+ * Delete a Draft payment.
+ *
+ * @remarks
+ * Nothing is deleted unless the payment is a Draft. Its settlements go with
+ * it, and the integration mappings that name it (its provider payment and
+ * the Ramp card transactions it claimed) are removed.
  *
  * @mcp destructive
  */
@@ -3616,7 +3813,16 @@ export const deletePayment = defineServiceFn({
 });
 
 /**
- * Replace invoice settlements
+ * Replace the applications staged on a Draft payment.
+ *
+ * @remarks
+ * Deletes the payment's settlements and writes `applications` in their
+ * place; an empty list removes them all. Refused unless the payment is a
+ * Draft. A payment targets invoices on its own side, a refund targets
+ * reducing memos, and an employee payment targets reimbursements only, with
+ * no discount or write-off. The funding source and any exchange gain or loss
+ * are set by the server, so a `memoId` is refused, and `sourceExchangeRate`
+ * must equal the payment's rate.
  *
  * @mcp destructive
  */
@@ -3650,7 +3856,7 @@ export const replaceInvoiceSettlements = defineServiceFn({
 });
 
 /**
- * Get memo
+ * Return one credit or debit memo with its party, date, currency, amount and status.
  *
  * @mcp read
  */
@@ -3670,7 +3876,7 @@ export const getMemo = defineServiceFn({
 });
 
 /**
- * Get memos
+ * List credit and debit memos; filter by direction, status, party or search text.
  *
  * @mcp read
  */
@@ -3702,10 +3908,12 @@ export const getMemos = defineServiceFn({
 });
 
 /**
- * Create a memo
+ * Create a credit or debit memo.
  *
  * @remarks
- * Upsert memo
+ * Creates the memo for the customer or supplier named. Its amount is
+ * `netAmount` plus the tax from `taxCodeId` on the memo date, or `amount`
+ * for a memo with no tax. Returns the memo's `id` and `memoId`.
  *
  * @mcp
  */
@@ -3720,9 +3928,7 @@ export const createMemo = defineServiceFn({
       .number()
       .gt(0)
       .default(1)
-      .describe(
-        "Applied when creating; on update a field left out keeps its value."
-      ),
+      .describe("The exchange rate of the memo currency. Defaults to 1."),
     netAmount: z
       .number()
       .gt(0)
@@ -3744,7 +3950,9 @@ export const createMemo = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the memo with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
   permission: anyOfRule("memo", "Create"),
@@ -3760,10 +3968,11 @@ export const createMemo = defineServiceFn({
 });
 
 /**
- * Update a memo
+ * Change a credit or debit memo.
  *
  * @remarks
- * Upsert memo
+ * Changes the memo `id`. Takes the same fields as `createMemo`. The memo
+ * keeps the tax it already stores unless its tax code changes.
  *
  * @mcp
  */
@@ -3778,9 +3987,7 @@ export const updateMemo = defineServiceFn({
       exchangeRate: z
         .number()
         .gt(0)
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("The exchange rate of the memo currency.")
         .optional(),
       netAmount: z
         .number()
@@ -3801,10 +4008,7 @@ export const updateMemo = defineServiceFn({
       notes: z.string().optional(),
       memoId: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The memo to change.").optional()
     })
     .required({ id: true }),
   permission: rowRule("memo", "Edit", { id: "id" }),
@@ -3820,7 +4024,13 @@ export const updateMemo = defineServiceFn({
 });
 
 /**
- * Get available credits for party
+ * List a customer's or supplier's memo credits that still have an unapplied balance.
+ *
+ * @remarks
+ * `excludePaymentId` ignores the credits that payment has staged, so they
+ * count as available.
+ *
+ * @param party - The party: `side` sales with `customerId`, or `side` purchase with `supplierId`.
  *
  * @mcp read
  */
@@ -3849,7 +4059,10 @@ export const getAvailableCreditsForParty = defineServiceFn({
 });
 
 /**
- * Get company has open credits
+ * Whether any memo credit has an unapplied balance on the sales or purchase side.
+ *
+ * @remarks
+ * Returns false when the credits cannot be read.
  *
  * @mcp read
  */
@@ -3866,7 +4079,7 @@ export const getCompanyHasOpenCredits = defineServiceFn({
 });
 
 /**
- * Get staged credits for payment
+ * List the memo credits staged on a payment, each with its memo, invoice and amount.
  *
  * @mcp read
  */
@@ -3890,7 +4103,15 @@ export const getStagedCreditsForPayment = defineServiceFn({
 });
 
 /**
- * Apply credits to invoices
+ * Replace the memo credits staged on a Draft payment.
+ *
+ * @remarks
+ * Deletes the credits staged through the payment and writes `applications`
+ * in their place, each applying the posted memo `memoId` to `invoiceId`; an
+ * empty list removes them all. Refused unless the payment is a Draft, the
+ * memo is posted and reduces this side's invoices, and the memo and payment
+ * share a party and currency. The memo and the invoice must have the same
+ * exchange rate. Books no journal: the memos posted their own.
  *
  * @mcp destructive
  */
@@ -3918,7 +4139,7 @@ export const applyCreditsToInvoices = defineServiceFn({
 });
 
 /**
- * Get ar tie out
+ * Compare the receivables subledger with the general ledger as of a date.
  *
  * @mcp read
  */
@@ -3938,7 +4159,7 @@ export const getArTieOut = defineServiceFn({
 });
 
 /**
- * Get ap tie out
+ * Compare the payables subledger with the general ledger as of a date.
  *
  * @mcp read
  */
@@ -3958,7 +4179,7 @@ export const getApTieOut = defineServiceFn({
 });
 
 /**
- * Get ar open by customer
+ * List open receivables by customer as of a date.
  *
  * @mcp read
  */
@@ -3978,7 +4199,7 @@ export const getArOpenByCustomer = defineServiceFn({
 });
 
 /**
- * Get ap open by supplier
+ * List open payables by supplier as of a date.
  *
  * @mcp read
  */
@@ -3998,7 +4219,9 @@ export const getApOpenBySupplier = defineServiceFn({
 });
 
 /**
- * Get ar aging
+ * Return receivables aging as of a date, in buckets.
+ *
+ * @param options - `agingMethod` is `dueDate` (default) or `documentDate`. `bucketDays` is three bucket boundaries in days; the default is 30, 60, 90.
  *
  * @mcp read
  */
@@ -4027,7 +4250,9 @@ export const getArAging = defineServiceFn({
 });
 
 /**
- * Get ap aging
+ * Return payables aging as of a date, in buckets.
+ *
+ * @param options - `agingMethod` is `dueDate` (default) or `documentDate`. `bucketDays` is three bucket boundaries in days; the default is 30, 60, 90.
  *
  * @mcp read
  */
@@ -4801,6 +5026,112 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
 });
 
 /**
+ * Read what can be done about a purchase invoice's Ramp bill link.
+ *
+ * @remarks
+ * `canLink`: Ramp sends its bills to Carbon, the invoice is posted and it has
+ * no Ramp bill, so `linkPurchaseInvoiceToRampBill` applies. `canUnlink`: its
+ * link was made by hand and the Ramp sync has not accepted it yet, so
+ * `unlinkPurchaseInvoiceFromRampBill` applies. Both false for an invoice of
+ * another company.
+ *
+ * @mcp
+ */
+export const getPurchaseInvoiceRampBillLinkOptions = defineServiceFn({
+  input: z.object({ invoiceId: z.string().min(1) }),
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, { invoiceId }) {
+    return getRampBillLinkOptions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      invoiceId
+    });
+  }
+});
+
+/**
+ * Link a posted purchase invoice to its Ramp bill.
+ *
+ * @remarks
+ * For an invoice entered in Carbon whose bill is also in Ramp: Carbon never
+ * pairs the two by supplier and reference alone. After the link, the next
+ * Ramp sync checks the bill's supplier, currency, invoice number and total
+ * against the invoice, confirms the bill to Ramp without posting anything,
+ * and Ramp's payment then pays the invoice; a difference is reported in Sync
+ * Activity and nothing is confirmed. Starts a Ramp sync. Refused unless Ramp
+ * is installed and sends its bills to Carbon, for an invoice that is not
+ * posted, for an invoice that already has a Ramp bill, and for a bill already
+ * linked to another invoice. Linking the same pair again changes nothing.
+ * Returns the Ramp bill id as `billId`, and `linked`: whether this call made
+ * the link.
+ *
+ * @param rampBill - The Ramp bill's id, or its URL in Ramp (`https://app.ramp.com/bill-pay/bills/<id>`).
+ *
+ * @mcp
+ */
+export const linkPurchaseInvoiceToRampBill = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string().min(1),
+    rampBill: z.string().min(1)
+  }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, { invoiceId, rampBill }) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: invoiceId
+    });
+    if (refused) return refused;
+    const linked = await run(
+      ctx,
+      "link-ramp-bill-to-invoice",
+      () =>
+        linkRampBillToInvoice(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          invoiceId,
+          rampBill
+        }),
+      422
+    );
+    if (linked instanceof CarbonError) return linked;
+    // The link has committed. A repeat queues again: the first may be lost.
+    await service.queueRampPaymentRequestPush(ctx);
+    return linked;
+  }
+});
+
+/**
+ * Remove a purchase invoice's link to a Ramp bill made by hand.
+ *
+ * @remarks
+ * Undoes a wrong `linkPurchaseInvoiceToRampBill`. Allowed only until the Ramp
+ * sync accepts the pair: after that Ramp holds the bill as synced to this
+ * invoice. Refused for a bill Carbon sent to Ramp and for a bill the sync
+ * brought in. An invoice with no Ramp bill changes nothing. Returns
+ * `unlinked`: whether this call removed a link.
+ *
+ * @mcp destructive
+ */
+export const unlinkPurchaseInvoiceFromRampBill = defineServiceFn({
+  input: z.object({ invoiceId: z.string().min(1) }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, { invoiceId }) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: invoiceId
+    });
+    if (refused) return refused;
+    return run(
+      ctx,
+      "unlink-ramp-bill-from-invoice",
+      () =>
+        unlinkRampBillFromInvoice(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          invoiceId
+        }),
+      422
+    );
+  }
+});
+
+/**
  * Preview posting a pre-cutover purchase invoice to the GL.
  *
  * @remarks
@@ -4900,7 +5231,7 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
 });
 
 // --- Payment requests -----------------------------------------------------------
-// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md. The rules live in
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md. The rules live in
 // @carbon/database/payment-requests (building blocks); these operations set the transaction
 // boundary and turn a refusal into a `rule` error.
 
@@ -4914,7 +5245,7 @@ const paymentRequestTarget = z
   });
 
 /**
- * Get payment requests
+ * List payment requests, by default the Planned and Ready ones still to pay.
  *
  * @remarks
  * Lists the company's payment requests with their document and supplier.

@@ -4,12 +4,13 @@
 
 // Payment requests through Ramp: the push of Ready requests, the bill Ramp
 // sends back, and its payment. Ramp's API is the one fake; the post is the
-// app's own. Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// app's own. Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 import type { Database } from "@carbon/database";
 import {
   createPaymentRequest,
   type PaymentRequestTarget,
+  settlePaymentRequest,
   transitionPaymentRequest,
   updatePaymentRequest
 } from "@carbon/database/payment-requests";
@@ -21,6 +22,7 @@ import {
   syncRampBillPayments,
   syncRampBills
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
+import { pushRampPaymentRequests } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment-request";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { seed, USER } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
@@ -175,6 +177,61 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
         .where("companyId", "=", companyId)
         .where("id", "=", id)
         .executeTakeFirstOrThrow(),
+    /** A payment a person entered against the invoice, posted. Returns its id. */
+    async pay(amount: number) {
+      const paymentId = await seed(f, async (trx) => {
+        const payment = await trx
+          .insertInto("payment")
+          .values({
+            paymentId: `PAY-${f.prefix}-hand`,
+            paymentType: "Disbursement",
+            status: "Draft",
+            supplierId,
+            paymentDate: f.today,
+            postingDate: f.today,
+            currencyCode: "USD",
+            exchangeRate: 1,
+            totalAmount: amount,
+            bankAccount: f.account("bank"),
+            companyId,
+            createdBy: USER
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("invoiceSettlement")
+          .values({
+            paymentId: payment.id,
+            targetPurchaseInvoiceId: ids.invoiceId,
+            sourceAmount: amount,
+            appliedAmount: amount,
+            sourceExchangeRate: 1,
+            targetExchangeRate: 1,
+            appliedDate: f.today,
+            companyId,
+            createdBy: USER
+          })
+          .execute();
+        return payment.id;
+      });
+      await postPaymentTransaction(f.db, {
+        type: "post",
+        paymentId,
+        companyId,
+        userId: USER,
+        today: f.today
+      });
+      return paymentId;
+    },
+    /** The Sync Activity rows of the company's payment requests. */
+    requestWarnings: () =>
+      f.db
+        .selectFrom("accountingSyncOperation")
+        .select(["entityId", "status", "errorMessage"])
+        .where("companyId", "=", companyId)
+        .where("integration", "=", "ramp")
+        .where("entityType", "=", "paymentRequest")
+        .execute(),
     /** The bill Ramp holds for a request, paid by ACH. */
     paidBill(requestId: string, minorAmount: number): RampBill {
       return {
@@ -195,6 +252,18 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
     }
   };
 }
+
+type Payable = Awaited<ReturnType<typeof createPayable>>;
+
+/** The Sync Activity rows for a company's Ramp confirms, by sync type. */
+const confirmWarnings = (db: Db, companyId: string) =>
+  db
+    .selectFrom("accountingSyncOperation")
+    .select(["entityId", "status", "errorCode"])
+    .where("companyId", "=", companyId)
+    .where("integration", "=", "ramp")
+    .where("entityType", "=", "syncConfirm")
+    .execute();
 
 const draftsCreated = () =>
   api.requests.filter(
@@ -351,6 +420,124 @@ describe("pushing Ready requests", () => {
   });
 });
 
+describe("an invoice paid another way", () => {
+  test("a payment entered by hand cancels the Ready request before it reaches Ramp", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 1000);
+
+    await f.pay(1000);
+    await f.push();
+
+    expect((await f.status(request.id)).status).toBe("Cancelled");
+    expect(draftsCreated()).toEqual([]);
+  });
+
+  test("does not send a request for more than the invoice still owes", async ({
+    db,
+    client
+  }) => {
+    // The request outlived the payment: its amount was raised after the post.
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 400);
+    await f.pay(700);
+    await seed(f, (trx) =>
+      trx
+        .updateTable("paymentRequest")
+        .set({ amount: 400 })
+        .where("id", "=", request.id)
+        .execute()
+    );
+
+    const result = await f.push();
+
+    expect(result.sent).toEqual([]);
+    expect(result.failed).toEqual([
+      {
+        id: request.id,
+        message:
+          "The invoice no longer owes this request's amount. Cancel the request or lower its amount."
+      }
+    ]);
+    expect(draftsCreated()).toEqual([]);
+    expect((await f.status(request.id)).status).toBe("Ready");
+  });
+
+  for (const [outcome, resolve] of [
+    [
+      "paid",
+      (f: Payable, requestId: string, paymentId: string) =>
+        f.db.transaction().execute((tx) =>
+          settlePaymentRequest(tx, {
+            companyId: f.companyId,
+            userId: USER,
+            requestId,
+            paymentId
+          })
+        )
+    ],
+    [
+      "cancelled",
+      (f: Payable, requestId: string, _paymentId: string) =>
+        transitionPaymentRequest(f.db, {
+          companyId: f.companyId,
+          userId: USER,
+          requestId,
+          from: ["Sent"],
+          to: "Cancelled"
+        })
+    ]
+  ] as const) {
+    test(`warns about a sent request whose invoice was paid another way, until it is ${outcome}`, async ({
+      db,
+      client
+    }) => {
+      const f = await createPayable(db, client);
+      const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 1000);
+      await pushRampPaymentRequests(f.ctx, f.ramp);
+      expect(await f.requestWarnings()).toEqual([]);
+
+      // Ramp holds the draft, so the payment leaves the request Sent.
+      const paymentId = await f.pay(1000);
+      await pushRampPaymentRequests(f.ctx, f.ramp);
+      await pushRampPaymentRequests(f.ctx, f.ramp);
+
+      expect((await f.status(request.id)).status).toBe("Sent");
+      expect(await f.requestWarnings()).toEqual([
+        {
+          entityId: request.id,
+          status: "Warning",
+          errorMessage:
+            "Ramp holds a draft bill for an invoice that is already paid. Discard it in Ramp."
+        }
+      ]);
+
+      await resolve(f, request.id, paymentId);
+      await pushRampPaymentRequests(f.ctx, f.ramp);
+
+      expect(await f.requestWarnings()).toEqual([]);
+    });
+  }
+
+  test("a payment Ramp made for one request leaves the invoice's other requests", async ({
+    db,
+    client
+  }) => {
+    // The paid request is still open while its payment posts.
+    const f = await createPayable(db, client);
+    const paid = await f.request({ purchaseInvoiceId: f.invoiceId }, 400);
+    const other = await f.request({ purchaseInvoiceId: f.invoiceId }, 600);
+    api.bills = [f.paidBill(paid.id, 40000)];
+
+    await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect((await f.status(paid.id)).status).toBe("Paid");
+    expect((await f.status(other.id)).status).toBe("Ready");
+  });
+});
+
 describe("what Ramp sends back", () => {
   test("confirms a request's bill without creating an invoice", async ({
     db,
@@ -407,6 +594,174 @@ describe("what Ramp sends back", () => {
       .where("id", "=", f.invoiceId)
       .executeTakeFirstOrThrow();
     expect(Number(invoice.balance)).toBe(750);
+  });
+
+  test("confirms a payment to Ramp by its bill, and confirms the rest when Ramp cannot find one", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const first = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    const second = await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+    api.bills = [f.paidBill(first.id, 10000), f.paidBill(second.id, 20000)];
+    const stale = `bill-${first.id}`;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const body = url.endsWith("/developer/v1/accounting/syncs")
+        ? (JSON.parse(String(init?.body)) as {
+            successful_syncs?: { id: string }[];
+          })
+        : undefined;
+      if (body?.successful_syncs?.some((item) => item.id === stale)) {
+        await api.fetch(input, init);
+        return Response.json(
+          {
+            error_v2: {
+              error_code: "DEVELOPER_7002",
+              message: `Cannot find the following sync objects: ['${stale}']`
+            }
+          },
+          { status: 404 }
+        );
+      }
+      return api.fetch(input, init);
+    });
+
+    const result = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(result.confirmError).toBeUndefined();
+    const { paymentId } = await f.status(second.id);
+    const payments = api
+      .confirmations()
+      .filter((body) => body.sync_type === "BILL_PAYMENT_SYNC");
+    expect(payments.map((body) => body.successful_syncs)).toEqual([
+      expect.arrayContaining([
+        expect.objectContaining({ id: stale }),
+        expect.objectContaining({ id: `bill-${second.id}` })
+      ]),
+      [
+        expect.objectContaining({
+          id: `bill-${second.id}`,
+          reference_id: paymentId
+        })
+      ]
+    ]);
+    expect(await confirmWarnings(f.db, f.companyId)).toEqual([
+      {
+        entityId: "BILL_PAYMENT_SYNC",
+        status: "Warning",
+        errorCode: "RAMP_CONFIRM_PARTIAL"
+      }
+    ]);
+  });
+
+  test("shows a rejected confirm in Sync Activity until a confirm succeeds", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    api.bills = [f.paidBill(request.id, 10000)];
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith("/developer/v1/accounting/syncs")) {
+        return Response.json(
+          {
+            error_v2: { error_code: "DEVELOPER_7000", message: "Bad request" }
+          },
+          { status: 400 }
+        );
+      }
+      return api.fetch(input, init);
+    });
+
+    const rejected = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(rejected.confirmError).toMatch(/Bad request/);
+    expect(await confirmWarnings(f.db, f.companyId)).toEqual([
+      {
+        entityId: "BILL_PAYMENT_SYNC",
+        status: "Warning",
+        errorCode: "RAMP_CONFIRM_FAILED"
+      }
+    ]);
+
+    vi.mocked(globalThis.fetch).mockImplementation(api.fetch);
+    const confirmed = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(confirmed.confirmError).toBeUndefined();
+    expect(await confirmWarnings(f.db, f.companyId)).toEqual([]);
+  });
+
+  test("shows a paid bill it cannot book in Sync Activity until its payment syncs", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    const bill = f.paidBill(request.id, 10000);
+    const warnings = async () =>
+      (
+        await f.db
+          .selectFrom("accountingSyncOperation")
+          .select(["entityId", "status"])
+          .where("companyId", "=", f.companyId)
+          .where("integration", "=", "ramp")
+          .where("entityType", "=", "billPayment")
+          .execute()
+      ).map((row) => [row.entityId, row.status]);
+
+    // Ramp says paid and sends no payment.
+    api.bills = [{ ...bill, payment: undefined }];
+    await syncRampBillPayments(f.ctx, f.ramp, undefined);
+    expect(await warnings()).toEqual([[bill.id, "Warning"]]);
+
+    // Paid from a bank account, with no statement bank account set.
+    api.bills = [bill];
+    const unbooked = await syncRampBillPayments(
+      f.contextOn(f.db),
+      f.ramp,
+      undefined
+    );
+    expect(unbooked).toMatchObject({ created: 0, failed: 0 });
+    expect(await warnings()).toEqual([[bill.id, "Warning"]]);
+    expect((await f.status(request.id)).status).not.toBe("Paid");
+
+    await syncRampBillPayments(f.ctx, f.ramp, undefined);
+    expect((await f.status(request.id)).status).toBe("Paid");
+    expect(await warnings()).toEqual([]);
+  });
+
+  test("reports a batch payment it cannot record against every bill it paid", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    // Both requests pay one invoice, which a batch refuses.
+    const first = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    const second = await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+    const batch = (bill: RampBill): RampBill => ({
+      ...bill,
+      payment: {
+        ...bill.payment!,
+        id: "payment-batch",
+        amount: { amount: 30000, currency_code: "USD" }
+      }
+    });
+    api.bills = [
+      batch(f.paidBill(first.id, 10000)),
+      batch(f.paidBill(second.id, 20000))
+    ];
+
+    const result = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(result).toMatchObject({ created: 0, failed: 1 });
+    const [confirm] = api
+      .confirmations()
+      .filter((body) => body.sync_type === "BILL_PAYMENT_SYNC");
+    expect(confirm?.failed_syncs?.map((item) => item.id).sort()).toEqual(
+      [`bill-${first.id}`, `bill-${second.id}`].sort()
+    );
   });
 
   test("returns the request to Planned when its payment is voided", async ({

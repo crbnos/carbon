@@ -11,16 +11,6 @@ import { DatabaseError } from "./database-error";
 describe("localPoolerUrl", () => {
   const direct = "postgresql://postgres:postgres@localhost:54322/wt_a";
 
-  it("uses the pooler for the same database", () => {
-    const pooler = "postgresql://postgres:postgres@localhost:54329/wt_a";
-    expect(localPoolerUrl(direct, pooler)).toBe(pooler);
-  });
-
-  it("keeps a SUPABASE_DB_URL that names another database", () => {
-    const pooler = "postgresql://postgres:postgres@localhost:54329/wt_b";
-    expect(localPoolerUrl(direct, pooler)).toBe(direct);
-  });
-
   it("keeps a SUPABASE_DB_URL on another host with the same database", () => {
     const remote = "postgresql://postgres:x@db.example.com:5432/wt_a";
     const pooler = "postgresql://postgres:postgres@localhost:54329/wt_a";

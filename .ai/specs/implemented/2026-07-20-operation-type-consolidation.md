@@ -1,9 +1,8 @@
 # Operation Type Consolidation — one enum for operations and processes
 
-> Status: implemented (branch feat/mes-assembly, migration 20260721004140)
+> Status: implemented (on main, migration 20260721004140)
 > Author: Brad Barbin (design) + Claude (spec)
 > Date: 2026-07-20
-> Research: [.ai/research/operation-type-consolidation.md](../research/operation-type-consolidation.md)
 > Supersedes: the "Operation Type + Kind merge" section and ADR §5.1 keying of [2026-07-14-mes-execution-views.md](2026-07-14-mes-execution-views.md)
 
 ## TLDR

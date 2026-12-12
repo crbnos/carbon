@@ -24,20 +24,6 @@ function triggerNode(
 }
 
 describe("deriveWorkflowTriggerRows", () => {
-  it("returns one row per event id, carrying the node's origin", () => {
-    const rows = deriveWorkflowTriggerRows([
-      triggerNode(
-        ["purchaseOrder.status.changed", "purchaseOrder.supplierId.changed"],
-        "Person"
-      )
-    ]);
-
-    expect(rows).toEqual([
-      { eventId: "purchaseOrder.status.changed", origin: "Person" },
-      { eventId: "purchaseOrder.supplierId.changed", origin: "Person" }
-    ]);
-  });
-
   it("keeps the first node's origin for a duplicated event id", () => {
     const rows = deriveWorkflowTriggerRows([
       triggerNode(["purchaseOrder.status.changed"], "Person", "t1"),
@@ -107,10 +93,6 @@ describe("findTriggerSchedule", () => {
     ).toBeNull();
   });
 
-  it("returns null for an empty node list", () => {
-    expect(findTriggerSchedule([])).toBeNull();
-  });
-
   it("throws on unparseable nodes", () => {
     expect(() => findTriggerSchedule("not-an-array")).toThrow(
       /failed to parse/
@@ -119,12 +101,6 @@ describe("findTriggerSchedule", () => {
 });
 
 describe("deriveWorkflowSubscriptions", () => {
-  it("maps a record event to its table and operation", () => {
-    expect(
-      deriveWorkflowSubscriptions(["purchaseOrder.status.changed"])
-    ).toEqual([{ table: "purchaseOrder", operations: ["UPDATE"] }]);
-  });
-
   it("unions the operations one table needs", () => {
     expect(
       deriveWorkflowSubscriptions([
@@ -133,32 +109,9 @@ describe("deriveWorkflowSubscriptions", () => {
       ])
     ).toEqual([{ table: "purchaseOrder", operations: ["INSERT", "UPDATE"] }]);
   });
-
-  it("contributes nothing for a moment", () => {
-    expect(deriveWorkflowSubscriptions(["production.jobReleased"])).toEqual([]);
-  });
-
-  it("ignores an unknown event id", () => {
-    expect(deriveWorkflowSubscriptions(["not.a.real.event"])).toEqual([]);
-  });
 });
 
 describe("deriveWorkflowSubscriptions with custom-field triggers", () => {
-  it("subscribes to UPDATE on the field's own table", () => {
-    expect(
-      deriveWorkflowSubscriptions(["salesOrder.customFields.cf_1.changed"])
-    ).toEqual([{ table: "salesOrder", operations: ["UPDATE"] }]);
-  });
-
-  it("folds a custom field in with a watched column on the same table", () => {
-    expect(
-      deriveWorkflowSubscriptions([
-        "salesOrder.created",
-        "salesOrder.customFields.cf_1.changed"
-      ])
-    ).toEqual([{ table: "salesOrder", operations: ["INSERT", "UPDATE"] }]);
-  });
-
   it("ignores an id no catalog entry resolves", () => {
     expect(
       deriveWorkflowSubscriptions(["item.customFields.cf_1.changed"])

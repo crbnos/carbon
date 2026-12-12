@@ -9,16 +9,16 @@ Customary progress payments (FAR 32.5, SF 1443) and performance-based payments (
 cd packages/ee && pnpm exec vitest list src/contract-financing
 # Which invoices a contract deposit may pay
 cd packages/utils && pnpm exec vitest list src/payment-funding.test.ts
+# The request lifecycle, the payment link and liquidation, on a database
+cd tests && pnpm exec vitest list integration/sales/contract-financing
 ```
 
-- No database test covers the request lifecycle, the payment link or the contract deposit scope. `tests/integration/invoicing/post-payment/post-payment-deposit-scope.test.ts` proves the rental agreement scope only.
+- No database test covers the contract deposit scope. `tests/integration/invoicing/post-payment/post-payment-deposit-scope.test.ts` proves the rental agreement scope only.
 
 ## Rules no test proves yet
 
-- A contract has at most one Draft request (`createFinancingRequest`).
-- Submit takes the contract's next number; a Withdrawn request keeps its number; withdrawing a Draft deletes it (`submitFinancingRequest`, `withdrawFinancingRequest`).
+- Withdrawing a Draft deletes it (`withdrawFinancingRequest`).
 - An override is allowed on a Draft only, on the lines in `SF1443_OVERRIDABLE_LINES` (`overrideRequestLine`).
-- Posting a payment marks the Approved requests it receives as Paid (`markFinancingRequestsPaid`).
 - A delivery invoice of the contract's own sales order bills the contract (`loadSalesInvoiceDocumentIds`).
 - A new contract deposit needs a Draft or Active contract of the payment's customer (`checkDepositDocument`).
 

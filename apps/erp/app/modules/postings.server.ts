@@ -89,7 +89,9 @@ export const postings: Postings = {
       invoicing.postSalesInvoice,
       {
         as: postingPermissions["post-sales-invoice"],
-        schema: invoicing.postSalesInvoiceInput
+        schema: invoicing.postSalesInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-purchase-invoice": (handles, input) =>
@@ -100,7 +102,9 @@ export const postings: Postings = {
       invoicing.postPurchaseInvoice,
       {
         as: postingPermissions["post-purchase-invoice"],
-        schema: invoicing.postPurchaseInvoiceInput
+        schema: invoicing.postPurchaseInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-receipt": (handles, input) =>

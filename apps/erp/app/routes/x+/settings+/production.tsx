@@ -40,13 +40,16 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import {
+  asStepOrderPolicy,
   jobCompletedValidator,
   type SerialNumberTiming,
   serialNumberTimingValidator,
-  settingsToggle
+  settingsToggle,
+  stepOrderPolicyValidator
 } from "~/modules/settings/settings.models";
 import type { updateProductionSettings } from "~/modules/settings/settings.server";
 import { useSerialNumberTimingLabels } from "~/modules/settings/ui/SerialNumbers/useSerialNumberTimingLabels";
+import { ShopFloorSettings } from "~/modules/settings/ui/ShopFloor/ShopFloorSettings";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -60,13 +63,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "settings.production": "View"
   });
 
-  const [companySettings, locations] = await Promise.all([
+  const [companySettings, locations, pauseReasons] = await Promise.all([
     api.settings.getCompanySettings({}),
     client
       .from("location")
       .select("id, name, requiresStaffing")
       .eq("companyId", companyId)
-      .order("name")
+      .order("name"),
+    client.from("pauseReason").select("id").eq("companyId", companyId).limit(1)
   ]);
 
   if (!companySettings.data)
@@ -79,9 +83,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   return {
     companySettings: companySettings.data,
-    locations: locations.data ?? []
+    locations: locations.data ?? [],
+    hasPauseReasons: (pauseReasons.data?.length ?? 0) > 0
   };
 }
+
+const idleTimeoutChoices = ["off", "5", "10", "15", "30", "60"] as const;
+type IdleTimeoutChoice = (typeof idleTimeoutChoices)[number];
 
 // One form per card, told apart by its intent: each becomes the fields of
 // `settings.production.update` it saves.
@@ -95,6 +103,14 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
         form.salesJobCompletedNotificationGroup ?? []
     })),
   settingsToggle("operationTimer", "autoStartOperationTimer"),
+  z
+    .object({
+      intent: z.literal("operationIdleTimeout"),
+      minutes: z.enum(idleTimeoutChoices)
+    })
+    .transform(({ minutes }) => ({
+      operationIdleTimeoutMinutes: minutes === "off" ? null : Number(minutes)
+    })),
   settingsToggle("jobTravelerMaterials", "includeMaterialsOnTraveler"),
   settingsToggle("jobTravelerOperations", "includeOperationsOnTraveler"),
   settingsToggle(
@@ -106,6 +122,9 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
     "requireTrackedMaterialsIssuedToggle",
     "requireTrackedMaterialsIssued"
   ),
+  settingsToggle("requireNextJobToggle", "requireNextJob"),
+  stepOrderPolicyValidator.extend({ intent: z.literal("stepOrderPolicy") }),
+  settingsToggle("requirePauseReasonToggle", "requirePauseReason"),
   settingsToggle("autoPickingListOnReleaseToggle", "autoPickingListOnRelease"),
   settingsToggle("pickMadePartsOnReleaseToggle", "pickMadePartsOnRelease"),
   serialNumberTimingValidator.extend({
@@ -133,7 +152,8 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function ProductionSettingsRoute() {
   const { t } = useLingui();
-  const { companySettings, locations } = useLoaderData<typeof loader>();
+  const { companySettings, locations, hasPauseReasons } =
+    useLoaderData<typeof loader>();
   const fetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (data) toast.success(productionSettingsMessage(data));
@@ -153,6 +173,11 @@ export default function ProductionSettingsRoute() {
       return data.autoStartOperationTimer
         ? t`Operation timer auto-start enabled`
         : t`Operation timer auto-start disabled`;
+    }
+    if (data.operationIdleTimeoutMinutes !== undefined) {
+      return data.operationIdleTimeoutMinutes
+        ? t`Idle check enabled`
+        : t`Idle check disabled`;
     }
     if (data.includeMaterialsOnTraveler !== undefined) {
       return data.includeMaterialsOnTraveler
@@ -202,6 +227,22 @@ export default function ProductionSettingsRoute() {
         ? t`Staffing requirement enabled`
         : t`Staffing requirement disabled`;
     }
+    if (data.requireNextJob !== undefined) {
+      return data.requireNextJob
+        ? t`Workers must take the next job`
+        : t`Workers may pick any job`;
+    }
+    if (data.stepOrderPolicy !== undefined) {
+      if (data.stepOrderPolicy === "Block") return t`Steps must start in order`;
+      return data.stepOrderPolicy === "Warn"
+        ? t`Starting out of order asks for a confirmation`
+        : t`Steps can start in any order`;
+    }
+    if (data.requirePauseReason !== undefined) {
+      return data.requirePauseReason
+        ? t`Pausing asks for a reason`
+        : t`Pausing needs no reason`;
+    }
     return t`Production settings updated`;
   }
 
@@ -215,6 +256,10 @@ export default function ProductionSettingsRoute() {
       .includeOperationsOnTraveler ?? true;
   const autoStartOperationTimer =
     companySettings.autoStartOperationTimer ?? false;
+  const idleTimeout: IdleTimeoutChoice =
+    idleTimeoutChoices.find(
+      (c) => c === String(companySettings.operationIdleTimeoutMinutes)
+    ) ?? "off";
   const autoSelectMaterialWithoutPickingList =
     companySettings.autoSelectMaterialWithoutPickingList ?? false;
   const travelerLabels = companySettings.travelerLabels ?? false;
@@ -224,6 +269,9 @@ export default function ProductionSettingsRoute() {
     companySettings.autoPickingListOnRelease ?? false;
   const pickMadePartsOnRelease =
     companySettings.pickMadePartsOnRelease ?? false;
+  const requireNextJob = companySettings.requireNextJob ?? false;
+  const stepOrderPolicy = asStepOrderPolicy(companySettings.stepOrderPolicy);
+  const requirePauseReason = companySettings.requirePauseReason ?? false;
 
   const handleTravelerMaterialsToggle = useCallback(
     (checked: boolean) => {
@@ -249,6 +297,16 @@ export default function ProductionSettingsRoute() {
     (checked: boolean) => {
       fetcher.submit(
         { intent: "operationTimer", enabled: String(checked) },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handleIdleTimeoutChange = useCallback(
+    (minutes: IdleTimeoutChoice) => {
+      fetcher.submit(
+        { intent: "operationIdleTimeout", minutes },
         { method: "POST" }
       );
     },
@@ -460,6 +518,40 @@ export default function ProductionSettingsRoute() {
               <HStack className="justify-between items-center w-full">
                 <VStack className="items-start" spacing={1}>
                   <span className="font-medium">
+                    {idleTimeout === "off" ? (
+                      <Trans>Idle timers keep running</Trans>
+                    ) : (
+                      <Trans>Idle timers are stopped</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {idleTimeout === "off" ? (
+                      <Trans>
+                        A running timer runs until the operator stops it.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        When the shop floor app goes unused while the operator's
+                        timer runs, it asks whether they are still working. With
+                        no answer in a minute, their setup and labor time stop
+                        at their last input. If the app was closed, the time
+                        stops a few minutes later.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <IdleTimeoutSelect
+                  value={idleTimeout}
+                  onChange={handleIdleTimeoutChange}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
                     {autoSelectMaterialWithoutPickingList ? (
                       <Trans>Material is pre-selected</Trans>
                     ) : (
@@ -487,6 +579,15 @@ export default function ProductionSettingsRoute() {
                   disabled={isToggling}
                 />
               </HStack>
+
+              <ShopFloorSettings
+                requireNextJob={requireNextJob}
+                stepOrderPolicy={stepOrderPolicy}
+                requirePauseReason={requirePauseReason}
+                hasPauseReasons={hasPauseReasons}
+                disabled={isToggling}
+                submit={fetcher.submit}
+              />
             </VStack>
           </CardContent>
         </Card>
@@ -798,6 +899,34 @@ export default function ProductionSettingsRoute() {
         </Card>
       </SettingsPage>
     </ScrollArea>
+  );
+}
+
+function IdleTimeoutSelect({
+  value,
+  onChange,
+  disabled
+}: {
+  value: IdleTimeoutChoice;
+  onChange: (value: IdleTimeoutChoice) => void;
+  disabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <ChoiceSelect<IdleTimeoutChoice>
+      aria-label={t`Ask whether the operator is still working after`}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      options={[
+        { value: "off", title: t`Off` },
+        { value: "5", title: t`After 5 minutes` },
+        { value: "10", title: t`After 10 minutes` },
+        { value: "15", title: t`After 15 minutes` },
+        { value: "30", title: t`After 30 minutes` },
+        { value: "60", title: t`After 1 hour` }
+      ]}
+    />
   );
 }
 

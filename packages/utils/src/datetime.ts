@@ -25,6 +25,9 @@ function weekNumber(date: CalendarDate): number {
   );
 }
 
+// Lives in @carbon/database so the demo dataset's weeks share it.
+export { startOfPlanningWeek } from "@carbon/database/period";
+
 /**
  * The one sanctioned way to derive dates and times in server code.
  *

@@ -1,5 +1,7 @@
 # Workflows — Phase 7: the builder canvas
 
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
+
 ## TLDR
 
 - The first front-end phase. Adds the `Workflows` module to the ERP app: a list page, a full-screen
@@ -55,7 +57,7 @@ already show Workflows — it is driven by the `modules` database view. Everythi
 
 ### A. Where it lives — module, routes, navigation
 
-Follows the house rule from `.ai/lessons.md`: module folder = permission module = nav module. Two
+Follows the house rule: module folder = permission module = nav module. Two
 route trees, matching the `x+/quality+/issue-workflows.tsx` (list) + `x+/issue-workflow+/$id.tsx`
 (detail) split, and the full-screen precedent of `x+/templates+/` and `x+/traceability+/graph.tsx`.
 
@@ -191,7 +193,7 @@ route-level `links()` CSS import style from `x+/traceability+/graph.tsx`.
 concession that makes always-open nodes viable: a condition with three paths and three clauses each
 is roughly 700px tall, and six of those do not fit on a screen at any usable zoom.
 
-**Keyboard.** React Flow owns Delete/Backspace and the arrow keys. Per `.ai/lessons.md:371`, the node
+**Keyboard.** React Flow owns Delete/Backspace and the arrow keys. The node
 body must stop key events from reaching the canvas while a field has focus, and must skip events
 targeting portaled overlays (`[data-radix-popper-content-wrapper]`, `[role=menu|listbox|dialog]`).
 Field pop-ups (the property picker) portal to `document.body` rather than rendering inside the node,
@@ -229,8 +231,7 @@ One shared `NodeCard` component supplies the chrome; the six node components fil
   control is only meaningful once phase 8 has built the controls.
 
 Node kinds map to types by a `Record<WorkflowNodeType, ComponentType>` with no `default:` arm
-anywhere in the file, so adding a seventh kind fails the build rather than shipping invisibly
-(`.ai/lessons.md:605`).
+anywhere in the file, so adding a seventh kind fails the build rather than shipping invisibly.
 
 ### F. The palette
 
@@ -274,7 +275,7 @@ shows `Saving…` then `Saved`. Two details that matter:
 
 - The save route returns `data({ ok: true })` and the builder route sets `shouldRevalidate: () => false`
   for it. Without that, every autosave revalidates the loader and re-seeds the canvas from server
-  state mid-edit — the stale-prop-seeding trap in `.ai/lessons.md:381`.
+  state mid-edit — the stale-prop-seeding trap.
 - Save is skipped entirely when `isReadOnly`.
 
 ### H. Versions
@@ -565,14 +566,14 @@ The whole phase is UI; §§B–L above are the specification. Summarised:
 |---|---|---|
 | **No undo, with autosave on.** Deleting a node is persisted a second later and cannot be recovered except by duplicating an older version. This overrides the phase brief, which lists undo as a deliverable | High | Explicit user decision, recorded here. The trigger node cannot be deleted; versions are the recovery path. Revisit if it bites in practice |
 | **A pre-existing engine bug this phase makes reachable.** In a lopsided diamond (`t→A, t→B, A→C, B→D, D→C`) the breadth-first walk can execute C before D, so a reference from C to D resolves to "the step that produces this value did not run", C is marked `Skipped`, its whole downstream is dropped, and the run still reports `Succeeded`. The validator permits the reference because D genuinely is an ancestor | High | Out of scope here — it is an engine defect, not a canvas one. Raise as a separate ticket against `packages/jobs/src/workflows/engine/walk.ts`; the honest fix is a topological walk or in-degree counting. Until then, converging graphs of unequal depth can fail quietly |
-| **`apps/erp` is near TypeScript's instantiation budget.** Joined selects across `workflow` + `workflowVersion` + `user` are exactly the shape that trips `TS2589` in unrelated files | Medium | Prefer flat selects and separate queries over nested embeds. Verify with `tsgo` directly, not the turbo cache. If it surfaces, use `@ts-ignore`, not `@ts-expect-error` (`.ai/lessons.md:302`) |
-| **`@xyflow/react` bundles zustand**, and the builder adds its own zustand store. A dual-major resolution crashes the SSR bundle with a green build | Medium | Reuse the zustand already resolved for the app; add no new graph or layout dependency. If one becomes necessary, check `ssr.noExternal` in `apps/erp/vite.config.ts` (`.ai/lessons.md:292`) |
+| **`apps/erp` is near TypeScript's instantiation budget.** Joined selects across `workflow` + `workflowVersion` + `user` are exactly the shape that trips `TS2589` in unrelated files | Medium | Prefer flat selects and separate queries over nested embeds. Verify with `tsgo` directly, not the turbo cache. If it surfaces, use `@ts-ignore`, not `@ts-expect-error` |
+| **`@xyflow/react` bundles zustand**, and the builder adds its own zustand store. A dual-major resolution crashes the SSR bundle with a green build | Medium | Reuse the zustand already resolved for the app; add no new graph or layout dependency. If one becomes necessary, check `ssr.noExternal` in `apps/erp/vite.config.ts` |
 | **Silent last-write-wins.** Two people editing one version means one loses their work with no signal | Medium | Accepted by the user. Cheap to upgrade later to an `updatedAt` precondition on the save route |
 | **Tall always-open nodes hurt canvas performance.** Six 700px nodes with live form controls is a lot of DOM | Medium | `onlyRenderVisibleElements`, the zoom-based level of detail, and `memo` on every node component. Measure before optimising further |
-| **Pop-up pickers inside a transformed canvas** get clipped or mis-scaled | Medium | Portal to `document.body`; the node's key handler must skip events targeting portaled overlays (`.ai/lessons.md:371`) |
-| **Twin `ValidatedForm`s at one JSX slot share an RVF store**, so a create/rename modal that swaps branches renders blank fields | Low | Give each branch a distinct stable `key` (`.ai/lessons.md:461`) |
+| **Pop-up pickers inside a transformed canvas** get clipped or mis-scaled | Medium | Portal to `document.body`; the node's key handler must skip events targeting portaled overlays |
+| **Twin `ValidatedForm`s at one JSX slot share an RVF store**, so a create/rename modal that swaps branches renders blank fields | Low | Give each branch a distinct stable `key` |
 | **A partial insert nulls a column past its default.** PostgREST writes `NULL` for a present-but-`undefined` key, which would null `nodes`/`edges` | Low | Build the version insert object explicitly; never spread a partial |
-| **Permission scope strings are invisible to the typechecker** | Low | Grep for `"workflows"` after any rename; do not trust `tsc` (`.ai/lessons.md:19`) |
+| **Permission scope strings are invisible to the typechecker** | Low | Grep for `"workflows"` after any rename; do not trust `tsc` |
 
 ## Open Questions
 

@@ -27,7 +27,9 @@ import {
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   journalReference,
+  otherPlanningWeekIsoDay,
   type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
@@ -66,6 +68,7 @@ import {
   timesheetEntryStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import { lockMachinePress } from "@carbon/database/machine-time";
 import {
   calculateQuoteLinePrices,
   getJobMethodTree,
@@ -141,6 +144,11 @@ import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { inngest } from "@carbon/lib/inngest";
+import { readMachineOccupancy } from "@carbon/lib/production/event-writes";
+import {
+  blockingOccupant,
+  machineBusyMessage
+} from "@carbon/lib/production/occupancy";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -151,6 +159,7 @@ import {
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   type CalendarWindow,
   closeHolidays,
   downtimeOutages,
@@ -205,9 +214,9 @@ import {
   validateSubAssemblies
 } from "@carbon/viewer/assembly";
 import {
+  getDayOfWeek,
   parseDate,
   parseDateTime,
-  startOfWeek,
   toCalendarDateTime
 } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -283,6 +292,7 @@ import {
   type cameraSchema,
   type deadlineTypes,
   type DemandProjectionRow,
+  demandProjectionFormSpan,
   demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
@@ -303,6 +313,7 @@ import {
   PLANNED_ORDER_EDITABLE_STATUSES,
   PLANNING_EDITABLE_JOB_STATUSES,
   PO_STATUS_PRIORITY,
+  type pauseReasonValidator,
   type procedureParameterValidator,
   type procedureStepValidator,
   type procedureValidator,
@@ -534,7 +545,9 @@ export async function convertSalesOrderLinesToJobs(
           dueDate,
           startDate: dueDate
             ? parseDate(dueDate)
-                .subtract({ days: manufacturing.data?.leadTime ?? 7 })
+                .subtract({
+                  days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS
+                })
                 .toString()
             : undefined,
           itemId: line.itemId,
@@ -986,17 +999,189 @@ export async function deleteProductionEvent(
   );
 }
 
+/**
+ * Undoes a recorded quantity. Runs inside the caller's transaction; the job
+ * row lock comes first, as in the serial completion posting.
+ *
+ * The quantity-sync interceptor only lowers the counts, so this also reopens
+ * an operation that drops below its target, puts back to Waiting the
+ * operations its Done had released, and clears a serial unit's completion at
+ * the operation: MES reads "done here" from the unit, not the counts.
+ */
 export async function deleteProductionQuantity(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   productionQuantityId: string
-) {
-  return requireAffected(
-    client
-      .from("productionQuantity")
-      .delete()
-      .eq("id", productionQuantityId)
-      .select("id")
-  );
+): Promise<{ id: string }[] | CarbonError> {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const quantity = await db
+    .selectFrom("productionQuantity as pq")
+    .innerJoin("jobOperation as op", "op.id", "pq.jobOperationId")
+    .innerJoin("jobMakeMethod as method", "method.id", "op.jobMakeMethodId")
+    .select([
+      "pq.type",
+      "op.id as jobOperationId",
+      "op.jobId",
+      "method.requiresSerialTracking"
+    ])
+    .where("pq.id", "=", productionQuantityId)
+    .where("pq.companyId", "=", companyId)
+    .where("op.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!quantity) {
+    return ctx.error("notFound", "The production quantity could not be found.");
+  }
+
+  const job = await db
+    .selectFrom("job")
+    .select("status")
+    .where("id", "=", quantity.jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job) return ctx.error("notFound", "The job could not be found.");
+  if (isJobLocked(job.status)) return ctx.error("rule", JOB_LOCKED_MESSAGE);
+
+  // The serial completion posting writes the quantity and the unit's
+  // "Complete" activity in one transaction, so both rows carry the same
+  // NOW(): that, the operation and the author name the unit it completed.
+  // The timestamps are compared in SQL: read into JS they lose their
+  // microseconds and no longer match.
+  const completions =
+    quantity.type === "Production" && quantity.requiresSerialTracking
+      ? await db
+          .selectFrom("trackedActivity as activity")
+          .innerJoin(
+            "trackedActivityOutput as output",
+            "output.trackedActivityId",
+            "activity.id"
+          )
+          .innerJoin("productionQuantity as pq", (join) =>
+            join
+              .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
+              .onRef("pq.createdBy", "=", "activity.createdBy")
+              .onRef("pq.createdAt", "=", "activity.createdAt")
+          )
+          .select(["activity.id", "output.trackedEntityId"])
+          .where("pq.id", "=", productionQuantityId)
+          .where("pq.companyId", "=", companyId)
+          .where("activity.companyId", "=", companyId)
+          .where("output.companyId", "=", companyId)
+          .where("activity.type", "=", "Complete")
+          .where("activity.sourceDocument", "=", "Job Operation")
+          .execute()
+      : [];
+  if (completions.length > 1) {
+    return ctx.error(
+      "rule",
+      "This quantity matches more than one unit's completion. Correct it at the unit."
+    );
+  }
+  const completion = completions[0];
+
+  if (completion) {
+    const received = await db
+      .selectFrom("jobReceivedSerial")
+      .select("trackedEntityId")
+      .where("jobId", "=", quantity.jobId)
+      .where("companyId", "=", companyId)
+      .where("trackedEntityId", "=", completion.trackedEntityId)
+      .executeTakeFirst();
+    if (received) {
+      return ctx.error(
+        "rule",
+        "The unit this quantity completed is already received to inventory."
+      );
+    }
+  }
+
+  const deleted = await db
+    .deleteFrom("productionQuantity")
+    .where("id", "=", productionQuantityId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .execute();
+  if (deleted.length === 0) {
+    return ctx.error(
+      "conflict",
+      "The production quantity changed. Reload the page."
+    );
+  }
+
+  if (completion) {
+    const unit = await db
+      .selectFrom("trackedEntity")
+      .select("attributes")
+      .where("id", "=", completion.trackedEntityId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (unit) {
+      const {
+        [`Operation ${quantity.jobOperationId}`]: _completed,
+        ...attributes
+      } = (unit.attributes ?? {}) as Record<string, Json>;
+      await db
+        .updateTable("trackedEntity")
+        .set({ attributes, updatedBy: userId })
+        .where("id", "=", completion.trackedEntityId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+    // The activity's output row goes with it (ON DELETE CASCADE).
+    await db
+      .deleteFrom("trackedActivity")
+      .where("id", "=", completion.id)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  const reopened = await db
+    .updateTable("jobOperation")
+    .set({
+      status: "In Progress",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", quantity.jobOperationId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", jobOperationStatus.from("In Progress", ["Done"]))
+    .where("targetQuantity", ">", 0)
+    .where((eb) =>
+      eb(
+        eb("quantityComplete", "+", eb.ref("quantityReworked")),
+        "<",
+        eb.ref("targetQuantity")
+      )
+    )
+    .returning("id")
+    .execute();
+
+  if (reopened.length > 0) {
+    // Inverse of sync_finish_job_operation's unlock: an operation its Done
+    // made Ready, and that has not started, waits for it again.
+    await db
+      .updateTable("jobOperation")
+      .set({
+        status: "Waiting",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("companyId", "=", companyId)
+      .where("status", "in", jobOperationStatus.from("Waiting", ["Ready"]))
+      .where("id", "in", (eb) =>
+        eb
+          .selectFrom("jobOperationDependency")
+          .select("operationId")
+          .where("dependsOnId", "=", quantity.jobOperationId)
+          .where("companyId", "=", companyId)
+      )
+      .execute();
+  }
+
+  return deleted;
 }
 
 export async function getActiveJobOperationByJobId(
@@ -1138,6 +1323,21 @@ export async function getActiveProductionEvents(
     )
     .eq("companyId", companyId)
     .is("endTime", null);
+}
+
+export async function deletePauseReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  pauseReasonId: string
+) {
+  return requireAffected(
+    client
+      .from("pauseReason")
+      .delete()
+      .eq("id", pauseReasonId)
+      .eq("companyId", companyId)
+      .select("id")
+  );
 }
 
 export async function deleteScrapReason(
@@ -1847,7 +2047,9 @@ export async function getJobMakeMethodById(
 ) {
   return client
     .from("jobMakeMethod")
-    .select("*, ...item(itemType:type, methodRevision:revision)")
+    .select(
+      "*, ...item(itemType:type, methodRevision:revision, thumbnailPath, modelUpload(id, thumbnailPath))"
+    )
     .eq("id", jobMakeMethodId)
     .eq("companyId", companyId)
     .single();
@@ -2951,7 +3153,7 @@ export async function getProductionEvents(
   let query = client
     .from("productionEvent")
     .select(
-      "*, jobOperation(description, jobMakeMethod(parentMaterialId, item(readableIdWithRevision)))",
+      "*, pauseReason(name), jobOperation(description, jobMakeMethod(parentMaterialId, item(readableIdWithRevision)))",
       {
         // Later pages (`cursor`) skip the count: the first page already has it.
         count: listCount(args)
@@ -3160,6 +3362,58 @@ export async function getProductionDataByOperations(
     events: events.data ?? [],
     notes: notes.data ?? []
   };
+}
+
+export async function getPauseReasonsList(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
+}
+
+export async function getPauseReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  pauseReasonId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("*")
+    .eq("id", pauseReasonId)
+    .eq("companyId", companyId)
+    .single();
+}
+
+export const PAUSE_REASONS_PAGING: Paging = {
+  defaultSorts: [{ column: "name", ascending: true }]
+};
+
+export async function getPauseReasons(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search: string | null }
+) {
+  let query = client
+    .from("pauseReason")
+    // Later pages (`cursor`) skip the count: the first page already has it.
+    .select("id, name, customFields", {
+      count: listCount(args)
+    })
+    .eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.ilike("name", `%${args.search}%`);
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(query, args, PAUSE_REASONS_PAGING);
+  }
+
+  return query;
 }
 
 export async function getScrapReasonsList(
@@ -3865,14 +4119,39 @@ export async function runMRP(
 }
 
 /**
+ * Queue a company MRP run (`mrpRequestedFunction`) instead of running it in
+ * the request. For a change whose re-plan the caller need not wait for.
+ * Sent after the change commits, so a failed send is logged, never thrown:
+ * the next scheduled run still plans it.
+ */
+export async function requestMrpRun(ctx: ServiceContext, reason: string) {
+  try {
+    const { trigger } = await import("@carbon/jobs");
+    await trigger("mrp-requested", {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+  } catch (error) {
+    logger.error("Failed to queue an MRP run", {
+      companyId: ctx.company.id,
+      reason,
+      error
+    });
+  }
+}
+
+/**
  * Re-plan after a person changes what MRP plans from: an item's planning
  * settings, or a planned order (firm, unfirm, edit, an applied action). The
  * planning pages list MRP's stored suggestions, so without a run they kept
  * the old ones until the next scheduled run. Every run is company-wide.
  * `reason` (what changed) is only logged. A failed run is logged and never
- * fails the change.
+ * fails the change; false tells the caller it did not run.
  */
-export async function replanAfterChange(ctx: ServiceContext, reason?: string) {
+export async function replanAfterChange(
+  ctx: ServiceContext,
+  reason?: string
+): Promise<boolean> {
   const mrp = await runMRP(ctx.asSystem.supabase, ctx.asSystem.pg, {
     type: "company",
     id: ctx.company.id,
@@ -3885,7 +4164,9 @@ export async function replanAfterChange(ctx: ServiceContext, reason?: string) {
       reason,
       error: mrp.error
     });
+    return false;
   }
+  return true;
 }
 
 /**
@@ -4527,6 +4808,33 @@ export async function returnPickedRemaindersForOperation(
 }
 
 /**
+ * Ends a cancelled job's running timers, as End shift ends an operator's: a
+ * cancelled job must not keep a machine busy. A batch timer is left running:
+ * it is shared with the batch's other jobs. Returns the ended ids.
+ */
+export async function endOpenProductionEventsForJob(
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; userId: string }
+) {
+  const endTime = datetime.timestamp();
+  return db
+    .updateTable("productionEvent")
+    .set({ endTime, updatedBy: args.userId, updatedAt: endTime })
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("jobOperationId", "in", (eb) =>
+      eb
+        .selectFrom("jobOperation")
+        .select("id")
+        .where("jobId", "=", args.jobId)
+        .where("companyId", "=", args.companyId)
+    )
+    .returning("id")
+    .execute();
+}
+
+/**
  * Job-scope sweep after a job is completed or cancelled. post-picking sweeps
  * only a Completed or Cancelled job, and is idempotent.
  */
@@ -4571,6 +4879,106 @@ export function isSecondOpenTimer(error: { code?: string; message?: string }) {
     failure?.kind === "duplicate" &&
     failure.constraint === "productionEvent_one_open_per_operator_idx"
   );
+}
+
+/**
+ * A manual event that leaves Machine time open on a work center, written
+ * under the press lock: a work center set to one job at a time refuses it
+ * while another occupant's machine time runs there. Closed entries never
+ * come here (history is always allowed). Skips RLS: the operation's
+ * permission is the gate, and every id is checked against the company.
+ */
+export async function writeOpenMachineEvent(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    /** Set for an update. */
+    id?: string;
+    event: {
+      jobOperationId: string;
+      employeeId?: string;
+      workCenterId: string;
+      startTime: string;
+      notes?: string;
+      pauseReasonId?: string;
+    };
+  }
+): Promise<{ id: string } | { busy: string } | { notFound: string }> {
+  const { companyId, event } = args;
+  return db.transaction().execute(async (trx) => {
+    await lockMachinePress(trx, {
+      workCenterId: event.workCenterId,
+      companyId
+    });
+    const occupancy = await readMachineOccupancy(trx, {
+      workCenterId: event.workCenterId,
+      companyId
+    });
+    if (!occupancy) return { notFound: "Work center not found" };
+
+    const operation = await trx
+      .selectFrom("jobOperation")
+      .select("id")
+      .where("id", "=", event.jobOperationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!operation) return { notFound: "Operation not found" };
+
+    if (args.id) {
+      const existing = await trx
+        .selectFrom("productionEvent")
+        .select("id")
+        .where("id", "=", args.id)
+        .where("companyId", "=", companyId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!existing) return { notFound: "Production event not found" };
+    }
+
+    // No batch: a batch's run already records its members' machine time, so
+    // an office entry beside it would be costed twice. It is its own occupant.
+    const blocker = blockingOccupant(occupancy, {
+      jobOperationId: event.jobOperationId,
+      productionEventId: args.id
+    });
+    if (blocker) return { busy: machineBusyMessage(blocker) };
+
+    // As `sanitize` does for the client write: a field sent empty is cleared,
+    // a field left out keeps its value.
+    const row = {
+      jobOperationId: event.jobOperationId,
+      type: "Machine" as const,
+      workCenterId: event.workCenterId,
+      startTime: event.startTime,
+      endTime: null,
+      ...("employeeId" in event
+        ? { employeeId: event.employeeId ?? null }
+        : {}),
+      ...("notes" in event ? { notes: event.notes ?? null } : {}),
+      ...("pauseReasonId" in event
+        ? { pauseReasonId: event.pauseReasonId ?? null }
+        : {})
+    };
+    const written = args.id
+      ? await trx
+          .updateTable("productionEvent")
+          .set({
+            ...row,
+            updatedBy: args.userId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", args.id)
+          .where("companyId", "=", companyId)
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      : await trx
+          .insertInto("productionEvent")
+          .values({ ...row, companyId, createdBy: args.userId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+    return { id: written.id };
+  });
 }
 
 /** The row write only; `createProductionEvent` / `updateProductionEvent` also post the time to the GL. */
@@ -4766,7 +5174,7 @@ export async function insertJob(
     .eq("companyId", input.companyId)
     .maybeSingle();
 
-  const leadTime = replenishment.data?.leadTime ?? 7;
+  const leadTime = replenishment.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS;
   const scrapPercentage = replenishment.data?.scrapPercentage ?? 0;
 
   const dueDate = input.dueDate ?? null;
@@ -4928,8 +5336,9 @@ export async function insertJob(
 /**
  * Assign configured serial numbers to a job's tracked entities, when the job is
  * created (`at: "jobCreation"`, the default) or released (`at: "jobRelease"`).
- * Best-effort and cheap: it skips the operation entirely unless the item has an
- * `itemSerialSequence` configured. Shared by every job-creation path
+ * Best-effort and cheap: it runs the posting only when the item has an
+ * `itemSerialSequence`, or is Batch-tracked (the company Batch Number
+ * sequence, at creation only). Shared by every job-creation path
  * (insertJob, sales-order conversion, ...) and by `releaseCheckedJobs`, so
  * serial numbering is applied consistently. The `assign-serial-numbers`
  * posting decides whether the item's serial number timing names this moment.
@@ -4947,12 +5356,20 @@ export async function assignJobSerialNumbers(
     at?: "jobCreation" | "jobRelease";
   }
 ): Promise<boolean> {
-  const serialSequence = await client
-    .from("itemSerialSequence")
-    .select("id")
-    .eq("itemId", args.itemId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
+  const [serialSequence, item] = await Promise.all([
+    client
+      .from("itemSerialSequence")
+      .select("id")
+      .eq("itemId", args.itemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle(),
+    client
+      .from("item")
+      .select("itemTrackingType")
+      .eq("id", args.itemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle()
+  ]);
   // A query error (DB/RLS) also returns null data — distinguish it from "no
   // sequence configured" so a failure can't silently create an unnumbered job.
   if (serialSequence.error) {
@@ -4963,7 +5380,21 @@ export async function assignJobSerialNumbers(
     });
     return false;
   }
-  if (!serialSequence.data) return true;
+  if (item.error) {
+    logger.error("Failed to check item tracking type", {
+      error: item.error,
+      itemId: args.itemId,
+      companyId: args.companyId
+    });
+    return false;
+  }
+  // A Batch item with no sequence of its own takes the company's Batch Number
+  // sequence, at job creation only, as an item-sequenced Batch lot does.
+  const companyBatchNumber =
+    !serialSequence.data &&
+    item.data?.itemTrackingType === "Batch" &&
+    (args.at ?? "jobCreation") === "jobCreation";
+  if (!serialSequence.data && !companyBatchNumber) return true;
   const { error } = await invokePosting(
     { client, db, companyId: args.companyId, userId: args.userId },
     "assign-serial-numbers",
@@ -6446,6 +6877,35 @@ export async function upsertProcedureParameter(
     .single();
 }
 
+export async function upsertPauseReason(
+  client: SupabaseClient<Database>,
+  pauseReason:
+    | (Omit<z.infer<typeof pauseReasonValidator>, "id"> & {
+        companyId: string;
+        createdBy: string;
+        customFields?: NonNullable<Json>;
+      })
+    | (Omit<z.infer<typeof pauseReasonValidator>, "id"> & {
+        id: string;
+        companyId: string;
+        updatedBy: string;
+        customFields?: NonNullable<Json>;
+      })
+) {
+  if ("createdBy" in pauseReason) {
+    return client.from("pauseReason").insert([pauseReason]).select("id");
+  } else {
+    return requireAffected(
+      client
+        .from("pauseReason")
+        .update(sanitize(pauseReason))
+        .eq("id", pauseReason.id)
+        .eq("companyId", pauseReason.companyId)
+        .select("id")
+    );
+  }
+}
+
 export async function upsertScrapReason(
   client: SupabaseClient<Database>,
   scrapReason:
@@ -7023,6 +7483,141 @@ async function requirePeopleBoardRefs(
   }
 }
 
+/** What an unassign answers with, so the same rows can be restored. */
+export const PEOPLE_ASSIGNMENT_SNAPSHOT = [
+  "id",
+  "workCenterId",
+  "employeeId",
+  "locationId",
+  "date",
+  "shiftId",
+  "hours",
+  "note",
+  "overtimeHours"
+] as const;
+
+/**
+ * Serialize writers of one person's day. A day's rules (a whole-shift row
+ * stands alone; part rows share the shift) are read-then-written, which two
+ * concurrent writers could both pass; the lock is transaction-scoped.
+ */
+async function lockPersonDay(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeId: string,
+  date: string
+) {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`peopleDay:${companyId}:${employeeId}:${date}`}, 0))`.execute(
+    trx
+  );
+}
+
+/**
+ * Put back rows an unassign removed, all or nothing. A row whose day has
+ * since been filled (a whole shift booked, or any booking when the row was a
+ * whole shift) is refused rather than double-booking the person; a row whose
+ * id is already back counts as restored, so the undo is safe to retry.
+ */
+export async function restorePeopleAssignments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  createdBy: string,
+  rows: {
+    id: string;
+    workCenterId: string;
+    employeeId: string;
+    locationId: string;
+    date: string;
+    shiftId: string | null;
+    hours: number | null;
+    note: string | null;
+    overtimeHours: number;
+  }[]
+): Promise<{ restored: number } | { conflict: string }> {
+  return db
+    .transaction()
+    .execute(async (trx) => {
+      // lock in a stable order so two restores can't deadlock
+      const days = [
+        ...new Set(rows.map((row) => `${row.employeeId}\u0000${row.date}`))
+      ].sort();
+      for (const day of days) {
+        const [employeeId, date] = day.split("\u0000");
+        await lockPersonDay(trx, companyId, employeeId, date);
+      }
+
+      // a shift-less row counts as the person's own shift, as the week
+      // assign and the boards read it
+      const ownShift = new Map(
+        (
+          await trx
+            .selectFrom("employeeShift")
+            .select(["employeeId", "shiftId"])
+            .where("companyId", "=", companyId)
+            .where("employeeId", "in", [
+              ...new Set(rows.map((row) => row.employeeId))
+            ])
+            .execute()
+        ).map((own) => [own.employeeId, own.shiftId])
+      );
+
+      let restored = 0;
+      for (const row of rows) {
+        const effectiveShiftId =
+          row.shiftId ?? ownShift.get(row.employeeId) ?? null;
+        let sameShift = trx
+          .selectFrom("peopleAssignment")
+          .select(["id", "hours"])
+          .where("companyId", "=", companyId)
+          .where("locationId", "=", row.locationId)
+          .where("employeeId", "=", row.employeeId)
+          .where("date", "=", row.date)
+          .where("id", "!=", row.id);
+        sameShift = effectiveShiftId
+          ? sameShift.where(whereEffectiveShift(effectiveShiftId, companyId))
+          : sameShift.where("shiftId", "is", null);
+        const taken = await sameShift.execute();
+        if (
+          taken.some((other) => other.hours === null) ||
+          (row.hours === null && taken.length > 0)
+        ) {
+          throw new RestoreConflict(row.date);
+        }
+
+        const inserted = await trx
+          .insertInto("peopleAssignment")
+          .values({ ...row, companyId, createdBy })
+          .onConflict((oc) => oc.doNothing())
+          .returning("id")
+          .executeTakeFirst();
+        if (inserted) {
+          restored += 1;
+          continue;
+        }
+        // nothing written: either this undo already ran, or the station is
+        // booked for that day by a newer row
+        const already = await trx
+          .selectFrom("peopleAssignment")
+          .select("id")
+          .where("id", "=", row.id)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+        if (!already) throw new RestoreConflict(row.date);
+      }
+      return { restored };
+    })
+    .catch((err: unknown) => {
+      if (err instanceof RestoreConflict) return { conflict: err.date };
+      throw err;
+    });
+}
+
+class RestoreConflict extends Error {
+  constructor(readonly date: string) {
+    super(`People assignment day changed: ${date}`);
+  }
+}
+
 /**
  * Move-semantics upsert: one magnet per person per date/shift — any existing
  * assignment for the person on that date/shift is replaced.
@@ -7053,6 +7648,12 @@ export async function upsertPeopleAssignment(
     // remainder assignment: ADD hours at this station without touching the
     // person's other stations; same-station rows merge their hours
     return db.transaction().execute(async (trx) => {
+      await lockPersonDay(
+        trx,
+        assignment.companyId,
+        assignment.employeeId,
+        assignment.date
+      );
       let existing = trx
         .selectFrom("peopleAssignment")
         .select(["id", "hours"])
@@ -7098,6 +7699,12 @@ export async function upsertPeopleAssignment(
     });
   }
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(
+      trx,
+      assignment.companyId,
+      assignment.employeeId,
+      assignment.date
+    );
     // Every read AND write here is location-scoped: the board is per-location,
     // so a person assigned at another site must never be read from or deleted by
     // an action taken on this one.
@@ -7150,13 +7757,18 @@ export async function deletePeopleAssignment(
   id: string,
   companyId: string
 ) {
-  return client
-    .from("peopleAssignment")
-    .delete()
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id, workCenterId, employeeId")
-    .single();
+  return (
+    client
+      .from("peopleAssignment")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      // the same columns as PEOPLE_ASSIGNMENT_SNAPSHOT, literal for the types
+      .select(
+        "id, workCenterId, employeeId, locationId, date, shiftId, hours, note, overtimeHours"
+      )
+      .single()
+  );
 }
 
 /** The write only; `production.people.*` also checks the board's ids and reschedules. */
@@ -7427,6 +8039,7 @@ export async function setPeopleDay(
     workCenterIds: args.rows.map((row) => row.workCenterId)
   });
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(trx, args.companyId, args.employeeId, args.date);
     // location-scoped: the rows this reconciliation may DELETE must be limited
     // to the board the edit was made on
     let existingQuery = trx
@@ -7703,6 +8316,15 @@ export async function assignPeopleWeek(
     workCenterIds: [args.workCenterId]
   });
   return db.transaction().execute(async (trx) => {
+    // the week's person-days, in date order (the order restore locks them)
+    for (let offset = 0; offset < 7; offset++) {
+      await lockPersonDay(
+        trx,
+        args.companyId,
+        args.employeeId,
+        addIsoDays(args.weekStart, offset)
+      );
+    }
     // working days: the chosen shift's weekdays → the person's own shift's
     // weekdays → Mon–Fri
     let activeWeekdays: readonly string[] = WEEKDAYS_MONDAY_FIRST.slice(0, 5);
@@ -7847,7 +8469,7 @@ export async function unassignPeopleWeek(
   if (args.shiftId) {
     query = query.where(whereEffectiveShift(args.shiftId, args.companyId));
   }
-  return query.execute();
+  return query.returning(PEOPLE_ASSIGNMENT_SNAPSHOT).execute();
 }
 
 /**
@@ -8083,7 +8705,7 @@ export async function notifyScheduleInputsChanged(
   }
 }
 
-// --- Job operation batching (spec: .ai/specs/2026-08-21-job-operation-batching.md) ---
+// --- Job operation batching (spec: .ai/specs/implemented/2026-08-21-job-operation-batching.md) ---
 // Execution lives in MES (the operation view's batch mode); ERP composes
 // batches on the schedule board, mutates them via the batch-operations server fn,
 // and lists past/active batches at /x/production/batches.
@@ -13258,6 +13880,7 @@ export async function convertPlannedOrdersForActions(
 
   return withTransaction(db, async (trx) => {
     const calendar = await readConversionCalendar(trx, {
+      companyId: args.companyId,
       periodIds: [...new Set(keys.map((key) => key.periodId))],
       asOf: args.asOf
     });
@@ -13457,12 +14080,15 @@ export async function convertPlannedOrdersForActions(
  */
 async function readConversionCalendar(
   db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
-  args: { periodIds: string[]; asOf?: string }
+  args: { companyId: string; periodIds: string[]; asOf?: string }
 ): Promise<ConversionCalendar> {
   if (args.periodIds.length === 0) {
     return { weeks: [], today: null, earlierWeekIds: [] };
   }
   const asOf = args.asOf;
+  const otherDay = otherPlanningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
   const rows = await db
     .selectFrom("period")
     .select(["id", "startDate", "endDate"])
@@ -13470,8 +14096,19 @@ async function readConversionCalendar(
     .where((eb) =>
       eb.or([
         eb("id", "in", args.periodIds),
+        // the company's week holding today, not the other grid's
         ...(asOf
-          ? [eb.and([eb("startDate", "<=", asOf), eb("endDate", ">=", asOf)])]
+          ? [
+              eb.and([
+                eb("startDate", "<=", asOf),
+                eb("endDate", ">=", asOf),
+                eb(
+                  sql<number>`EXTRACT(ISODOW FROM "startDate")`,
+                  "<>",
+                  otherDay
+                )
+              ])
+            ]
           : [])
       ])
     )
@@ -13485,7 +14122,8 @@ async function readConversionCalendar(
   }));
   const holdsToday = (week: ConversionWeek) =>
     !!asOf && week.startDate <= asOf && week.endDate >= asOf;
-  // one current week: a settled action's own if it holds today
+  // one current week: a settled action's own if it holds today, else the
+  // company's own week
   const current =
     all.find((week) => holdsToday(week) && args.periodIds.includes(week.id)) ??
     all.find(holdsToday);
@@ -13674,11 +14312,14 @@ export class PlannedOrderOutsideHorizonError extends Error {
 }
 
 /**
- * The due dates no weekly `period` holds. A planned order belongs to the week
- * of its due date, so it cannot move to one of these.
+ * The due dates none of the company's weekly periods holds. A planned order
+ * belongs to the week of its due date, so it cannot move to one of these.
+ * Weeks starting on `otherDay` are the other start day's grid
+ * (`otherPlanningWeekIsoDay`) and do not count.
  */
 async function plannedOrderDueDatesWithoutWeek(
   db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  otherDay: 1 | 7,
   dueDates: string[]
 ): Promise<string[]> {
   const dates = [...new Set(dueDates)];
@@ -13689,6 +14330,7 @@ async function plannedOrderDueDatesWithoutWeek(
     WHERE NOT EXISTS (
       SELECT 1 FROM "period" p
       WHERE p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
         AND p."startDate" <= d
         AND p."endDate" >= d
     )
@@ -13720,6 +14362,9 @@ export async function updatePlannedOrders(
         sql`(${edit.id}::text, ${edit.quantity ?? null}::numeric, ${edit.dueDate ?? null}::date)`
     )
   );
+  const otherDay = otherPlanningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
   const query = sql<{ id: string }>`
     UPDATE "plannedOrder" po
     SET "quantity" = COALESCE(v."quantity", po."quantity"),
@@ -13734,6 +14379,7 @@ export async function updatePlannedOrders(
           ELSE (
             SELECT p."id" FROM "period" p
             WHERE p."periodType" = 'Week'
+              AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
               AND p."startDate" <= v."dueDate"
               AND p."endDate" >= v."dueDate"
             ORDER BY p."startDate" DESC, p."id"
@@ -13758,6 +14404,7 @@ export async function updatePlannedOrders(
     await lockCompanyPlanning(trx, args.companyId);
     const outside = await plannedOrderDueDatesWithoutWeek(
       trx,
+      otherDay,
       args.edits.flatMap((edit) => (edit.dueDate ? [edit.dueDate] : []))
     );
     if (outside.length > 0) throw new PlannedOrderOutsideHorizonError(outside);
@@ -14039,6 +14686,7 @@ async function applyPlannedOrderPlanningActions(
     const outside = new Set(
       await plannedOrderDueDatesWithoutWeek(
         trx,
+        otherPlanningWeekIsoDay(await getPlanningWeekStartDay(trx, companyId)),
         [...edits.values()].flatMap((edit) =>
           edit.dueDate ? [edit.dueDate] : []
         )
@@ -16382,6 +17030,24 @@ export async function closeJob(
 
   return { success: true };
 }
+/**
+ * One number from the company's Batch Number sequence, or none when the
+ * company has no such row (an old backup restored): the lot stays unnumbered.
+ */
+async function nextCompanyBatchNumber(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string
+): Promise<string[]> {
+  const row = await trx
+    .selectFrom("sequence")
+    .select("id")
+    .where("table", "=", "batchNumber")
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!row) return [];
+  return [await getNextSequence(trx, "batchNumber", companyId)];
+}
+
 export const assignSerialNumbersInput = z.object({
   jobId: z.string(),
   // The moment calling: it numbers only when the item's timing names it.
@@ -16392,8 +17058,9 @@ export const assignSerialNumbersInput = z.object({
  * Assigns configured serial numbers to a job's tracked entities, at creation or
  * release.
  *
- * Run (best-effort) by `assignJobSerialNumbers` only when the job's item has an
- * `itemSerialSequence`. It numbers only when the item's serial number timing
+ * Run (best-effort) by `assignJobSerialNumbers` when the job's item has an
+ * `itemSerialSequence`, or is Batch-tracked: a Batch item with no sequence
+ * takes the company's `batchNumber` sequence. It numbers only when the item's serial number timing
  * (its own, else the company's) is `at`; a Batch lot is always numbered at
  * creation, since the timing is for serial units. For a Batch item it stamps one number on the single
  * whole-quantity seed entity; for a Serial item it splits the seed into N
@@ -16443,7 +17110,7 @@ export async function assignSerialNumbers(
       .where("itemId", "=", job.itemId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!sequence) return { assigned: 0 };
+    if (!sequence && trackingType !== "Batch") return { assigned: 0 };
 
     // 3b. Only at the moment the item's timing names. A Batch lot is numbered
     //     at creation: the completion numbers serial units only.
@@ -16453,7 +17120,7 @@ export async function assignSerialNumbers(
         : await resolveSerialNumberTiming(
             trx,
             companyId,
-            sequence.serialNumberTiming
+            sequence?.serialNumberTiming ?? null
           );
     if (timing !== at) return { assigned: 0 };
 
@@ -16521,13 +17188,15 @@ export async function assignSerialNumbers(
     }
 
     // 7. Atomically reserve + format the next `count` serial numbers.
-    const serials = await getNextSerialNumbers(trx, {
-      itemId: job.itemId,
-      companyId,
-      count,
-      locationCode,
-      locationName
-    });
+    const serials = sequence
+      ? await getNextSerialNumbers(trx, {
+          itemId: job.itemId,
+          companyId,
+          count,
+          locationCode,
+          locationName
+        })
+      : await nextCompanyBatchNumber(trx, companyId);
     if (serials.length === 0) return { assigned: 0 };
 
     // 8. Assign. Batch keeps the single whole-quantity seed; Serial splits it
@@ -28821,7 +29490,7 @@ export async function triggerRework(
   // `jobId` and `companyId` both arrive in the payload, and nothing proved
   // they belong together. Without this, a request pairing one company's id
   // with another company's job writes rows attributed to the wrong tenant.
-  // See .ai/specs/2026-08-25-backup-durability.md Part 3.
+  // See .ai/specs/implemented/2026-08-25-backup-durability.md Part 3.
   const job = await db
     .selectFrom("job")
     .select(["id", "companyId"])
@@ -31717,35 +32386,35 @@ export async function getJobCorrections(
 
 // --- Demand projections -------------------------------------------------------
 
-/** The weeks a demand forecast form shows, from this week on. */
-const DEMAND_PROJECTION_WEEKS = 52;
-
 /**
- * The weeks the demand forecast forms show, in date order: the new form
- * counts its weeks from the company's today, the edit form from the
- * location's, so both forms' weeks are here (one more when those weeks
- * differ). A week a write takes is one of these, and a delete clears them.
+ * The weeks the demand forecast forms show, in date order: the weeks of both
+ * forms (`demandProjectionFormSpan`). A week a write takes is one of these,
+ * and a delete clears them.
  */
 export async function demandProjectionFormWeeks(
   ctx: ServiceContext,
   locationId: string
 ) {
-  const [companyToday, locationToday] = await Promise.all([
+  const [companyToday, locationToday, weekStartDay] = await Promise.all([
     getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id).then((tz) =>
       datetime.today(tz)
     ),
     getLocationTimeZone(ctx.asCaller.supabase, locationId, ctx.company.id).then(
       (tz) => datetime.today(tz)
-    )
+    ),
+    getPlanningWeekStartDay(ctx.asSystem.pg, ctx.company.id)
   ]);
-  const sameWeek =
-    startOfWeek(companyToday, "en-US").compare(
-      startOfWeek(locationToday, "en-US")
-    ) === 0;
+  const span = demandProjectionFormSpan(
+    companyToday,
+    locationToday,
+    weekStartDay
+  );
   return getOrCreatePeriods(
     ctx.asSystem.pg,
-    companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
-    DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
+    ctx.company.id,
+    span.from,
+    span.weeks,
+    weekStartDay
   );
 }
 
@@ -31837,6 +32506,56 @@ export async function planDemandProjections(
 }
 
 /**
+ * The refusal of a demand projection write whose weeks are no longer the
+ * company's, else null: the planning week start day changed between the read
+ * of the form weeks and the write. Call it after the write. The read waits
+ * for a change in flight (`setPlanningWeekStartDay` holds the settings row),
+ * so a change either committed before it, and the weeks are the old day's, or
+ * starts after it, and moves the rows written. A row the write left on an
+ * old-day week is deleted: no screen and no MRP run reads it.
+ */
+export async function refuseDemandProjectionsOnOldWeeks(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string },
+  weeks: { periodId: string; weekStart: string }[]
+): Promise<CarbonError | null> {
+  const db = ctx.asSystem.pg;
+  // A key share waits for the change's row lock, not for MRP's write of the
+  // row's other columns.
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", ctx.company.id)
+    .forKeyShare()
+    .executeTakeFirst();
+  // A week of the other start day's grid, as every read of weeks by date
+  // leaves it out (`otherPlanningWeekIsoDay`).
+  const otherDay = otherPlanningWeekIsoDay(
+    settings?.planningWeekStartDay ?? "Sunday"
+  );
+  const stale = weeks.filter(
+    (week) =>
+      (getDayOfWeek(parseDate(week.weekStart), "en-US") || 7) === otherDay
+  );
+  if (stale.length === 0) return null;
+  await db
+    .deleteFrom("demandProjection")
+    .where("companyId", "=", ctx.company.id)
+    .where("itemId", "=", input.itemId)
+    .where("locationId", "=", input.locationId)
+    .where(
+      "periodId",
+      "in",
+      stale.map((week) => week.periodId)
+    )
+    .execute();
+  return ctx.error(
+    "conflict",
+    "The planning week start day changed during the save. Reload the forecast and check its weeks."
+  );
+}
+
+/**
  * Delete an item's demand projections at a location in `formWeeks`, in one
  * DELETE; returns those weeks, each with a quantity of 0. The caller has
  * checked that the item and the location are the company's.
@@ -31860,15 +32579,18 @@ export async function clearDemandProjections(
         deleted.error
       );
     }
-    return {
-      itemId: input.itemId,
-      locationId: input.locationId,
-      weeks: formWeeks.map((week) => ({
-        weekStart: week.startDate,
-        periodId: week.id,
-        quantity: 0
-      }))
-    };
+    const weeks = formWeeks.map((week) => ({
+      weekStart: week.startDate,
+      periodId: week.id,
+      quantity: 0
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }
@@ -31892,15 +32614,18 @@ export async function writeDemandProjections(
         written.error
       );
     }
-    return {
-      itemId: input.itemId,
-      locationId: input.locationId,
-      weeks: rows.map((row) => ({
-        weekStart: row.weekStart,
-        periodId: row.periodId,
-        quantity: row.forecastQuantity
-      }))
-    };
+    const weeks = rows.map((row) => ({
+      weekStart: row.weekStart,
+      periodId: row.periodId,
+      quantity: row.forecastQuantity
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }
@@ -33260,6 +33985,7 @@ export async function createAutoJobs(
   const today = datetime.today(timeZone);
   const weeks = await getOrCreatePeriods(
     ctx.asSystem.pg,
+    companyId,
     today,
     PLANNING_WEEKS
   );

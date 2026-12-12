@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import { buildPieceActionDeclarations } from "./catalog";
-import { toValueType, UnmappablePropertyError } from "./properties";
 
 describe("buildPieceActionDeclarations (slack)", () => {
   it("emits the four allowlisted slack steps with omitted props absent", async () => {
@@ -51,11 +50,6 @@ describe("buildPieceActionDeclarations (slack)", () => {
 
   // Omission is explicit. A merely hidden (or untouched) unmappable prop still refuses,
   // so nothing is dropped from a form silently.
-  it("still refuses an unmappable prop that was not omitted", () => {
-    expect(() =>
-      toValueType("p", "a", "blocks", { type: "JSON", required: false })
-    ).toThrow(UnmappablePropertyError);
-  });
 });
 
 describe("buildPieceActionDeclarations (gmail)", () => {

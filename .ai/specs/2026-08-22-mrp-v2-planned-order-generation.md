@@ -19,10 +19,9 @@
 
 # §P1 — Phase 1: Planning Action Messages & Buyer/Planner Assignment (shipped)
 
-> **This is Phase 1 — shipped in PR #1601.** Resolved with Brad on 2026-09-08 (run
-> record: `.ai/runs/2026-09-08-mrp-planning-actions.md`; research:
-> `.ai/research/mrp-planning-actions.md` — SAP, Dynamics 365 SCM + Business Central,
-> NetSuite, Epicor, Infor SyteLine/LN). Phase 2 follows §P1, from
+> **This is Phase 1 — shipped in PR #1601.** Resolved with Brad on 2026-09-08 (after
+> research into SAP, Dynamics 365 SCM + Business Central, NetSuite, Epicor, Infor
+> SyteLine/LN). Phase 2 follows §P1, from
 > "# Phase 2 — Planned-order MRP".
 
 ## P1.0 TLDR
@@ -418,8 +417,7 @@ Phase 1 is forward-compatible with the `plannedOrder` design below:
 
 ## P1.11 Phase 1 Open Questions
 
-> All resolved with Brad 2026-09-08 (run record:
-> `.ai/runs/2026-09-08-mrp-planning-actions.md`). Kept as the decision record.
+> All resolved with Brad 2026-09-08. Kept as the decision record.
 
 - [x] **Scope vs the full MRP-v2 build?** — **Phased.** Ship action messages +
       assignment first (Phase 1); defer the planned-order cascade/lifecycle/capacity/
@@ -455,10 +453,6 @@ Phase 1 is forward-compatible with the `plannedOrder` design below:
 > | **2a** | `plannedOrder` in the common segment, buffer-policy cascade, lot-sized explosion with scrap, Firm, time fence, Convert, one Order / Make number on the worklist and the drawer | Built. 4 parts moved to 2b. |
 > | **2b** | The 4 parts moved from 2a (pegging, the `supplyForecast` replacement, planned orders in the grid SQL, working-day dates), live replanning, open jobs dated at the scheduler's projected finish, rough-cut capacity, capable-to-promise, the cascade tree and time-phased matrix, the calm worklist | Designed. Starts after 2a. |
 > | **2c** | Programmable conversion through workflows, automation rails, planning notifications, agent data tools, suggested demand projections, Period of Supply lot-sizing | Designed. Starts after 2b. |
->
-> Research: `.ai/research/mrp-v2-phase-2-planned-orders.md` (SAP, Dynamics 365,
-> Oracle, NetSuite, Epicor) and `.ai/research/mrp-v2-planner-ui.md`. Engine numbers:
-> `.ai/research/2026-08-12-mrp-findings.md`.
 
 ## Terms
 
@@ -571,8 +565,8 @@ one language and one package (`@carbon/planning`). Phase 2b uses that.
 
 ## Proposed Solution — Phase 2a
 
-> **Status: implemented** on the MRP v2 Phase 2a PR (plan
-> `.ai/plans/2026-11-14-mrp-v2-phase-2a.md`). This part describes the code as built.
+> **Status: implemented** on the MRP v2 Phase 2a PR. This part describes the code
+> as built.
 >
 > 4 parts of the first 2a design moved to 2b (agreed 2026-11-14). §2b.7 holds them:
 >
@@ -1797,10 +1791,10 @@ Each item below is out of Phase 2. Pick one up as its own spec or as a later pha
 |---|------|--------------|------------|------------|
 | D1 | **Scenario planning.** Saved, named scenarios that change the inputs (demand +20%, quotes as won, a supplier 2 weeks late, an added shift, a new lead time). Each scenario runs MRP and rough-cut capacity on its own copy. The UI compares it with the live plan (extra orders, cost, overloaded weeks, late sales orders). An optional step applies the scenario to the live plan. | Phase 2b's one-line what-if covers the urgent question. Saved scenarios need their own data model and research. | 2b (what-if and rough-cut capacity) | Research SAP pMRP simulation, Dynamics 365 multiple master plans and Oracle plan copies. Reuse `planCompany` (pure) with changed inputs. Follow the scenario rules in `.ai/specs/implemented/2026-08-12-forecast-first-finite-scheduling.md` §7. |
 | D2 | **Scenario finite scheduling.** Run the planned orders through the full finite scheduler, stored under `capacityReservation.scenarioId`. | Rough-cut capacity is the Phase 2 answer. | 2b, and D1 for the scenario model | `capacityReservation.scenarioId` (reserved, unused). The bracket scenarios in the finite-scheduling spec §7. |
-| D3 | **Partial conversion** of a planned order. | Editing the quantity before Convert covers it. | 2a | SAP partial conversion: the remainder stays Firm with its dependent demand (`.ai/research/mrp-v2-phase-2-planned-orders.md`). |
-| D4 | **A per-component "plan in common" switch** under a project parent. | `allowCommonSupplyForProjects` covers drawing common surplus. Planning a component in the common segment is a new rule. | 2a | SAP collective requirements on the BOM item; Oracle "Allow Use of Common Supplies"; Dynamics 365 BOM line types (research file, pattern 8). |
+| D3 | **Partial conversion** of a planned order. | Editing the quantity before Convert covers it. | 2a | SAP partial conversion: the remainder stays Firm with its dependent demand. |
+| D4 | **A per-component "plan in common" switch** under a project parent. | `allowCommonSupplyForProjects` covers drawing common surplus. Planning a component in the common segment is a new rule. | 2a | SAP collective requirements on the BOM item; Oracle "Allow Use of Common Supplies"; Dynamics 365 BOM line types. |
 | D5 | **Planned transfers** between locations. | Multi-location netting is its own design. | 2a | `'Transfer'` is reserved in `plannedOrderType`. `warehouseTransfer` is the conversion target. |
-| D6 | **A demand time fence.** Inside it, MRP ignores forecast and counts only real orders. | Forecast consumption covers most of the need. | 2a | Oracle and NetSuite demand fences (research file, question 3). |
+| D6 | **A demand time fence.** Inside it, MRP ignores forecast and counts only real orders. | Forecast consumption covers most of the need. | 2a | Oracle and NetSuite demand fences. |
 | D7 | **Statistical forecasting** beyond the trailing average (seasonality, Croston for irregular demand). | The 2c average and its refusal come first. | 2c | `getSuggestedDemandProjection` and its CV refusal. |
 | D8 | **A unified make and buy plan page.** | Two cross-linked pages work for Phase 2. | 2b (cascade tree) | The two planning routes and the cascade tree. |
 | D9 | **Retiring the SQL grid** (`calculate_quantity_to_order` and the week-column RPCs). | §2b.7 limits it to items with no planned order. | 2b, in use for a while | §2b.7. Remove the SQL twin and its parity test together. |
@@ -1872,8 +1866,8 @@ Each item below is out of Phase 2. Pick one up as its own spec or as a later pha
 
 - 2026-08-22: Created; all open questions resolved with Brad (recommendations
   accepted).
-- 2026-08-22: Reconsidered against research (`.ai/research/mrp-v2-planner-ui.md`, 8
-  systems + APICS). Adopted standard terminology; expanded the action-message model;
+- 2026-08-22: Reconsidered against research (8 systems + APICS). Adopted standard
+  terminology; expanded the action-message model;
   added planning-time-fence/auto-firm and `suggestedDate`/`reviewedAt`; reframed the
   UI to the SMB dated-decision worklist with the six-row matrix as drill-down;
   documented soft-vs-hard pegging and "quantity without source".
@@ -1920,9 +1914,7 @@ Each item below is out of Phase 2. Pick one up as its own spec or as a later pha
   Phase-1 open questions resolved with Brad (§P1.11). The prior "game-changer v1"
   (planned-order cascade + Planned→Firm→Released lifecycle, pegging, continuous regen,
   rough-cut capacity, what-if/CTP, self-explaining plan, programmable release, §9
-  calm-by-default) is retained below as **Phases 2+**, deferred. Research:
-  `.ai/research/mrp-planning-actions.md`; run record:
-  `.ai/runs/2026-09-08-mrp-planning-actions.md`.
+  calm-by-default) is retained below as **Phases 2+**, deferred.
 - 2026-09-09: **Ladder refinement** (Brad): the item-group tier is now
   **location-specific** — the tree is **all → location → item group** (per-item leaf +
   per-message assignee still on top). Item-group ownership moves off a column on
@@ -1951,10 +1943,10 @@ Each item below is out of Phase 2. Pick one up as its own spec or as a later pha
 - **2026-10-04**: Phase 1 (§P1, planning action messages + responsible-employee
   assignment) implemented on `mrp-action-suggestions` (PR #1601; plan
   `.ai/plans/2026-09-08-mrp-planning-actions.md` 12/12). The same branch also ships the
-  planning horizon / time fence (`.ai/plans/2026-10-01-planning-horizon.md`) and a
+  planning horizon / time fence and a
   company-chosen daily MRP run time. Phases 2+ are unchanged and not started, so this
   spec stays out of `implemented/`.
-- **2026-11-14**: Phase 2 rewritten from `.ai/research/mrp-v2-phase-2-planned-orders.md`
+- **2026-11-14**: Phase 2 rewritten from planned-order research
   and the code on `main`. Split into 2a/2b/2c. Decisions: reuse `computePlanningOrders`,
   `deriveChangeActions`, `planningAction`, `projectPeg` and `runQuoteLeadTimeWhatIf`;
   fence firming computed per run (no `firmedBy='system'`, no orphan sweep); new need
@@ -1962,8 +1954,8 @@ Each item below is out of Phase 2. Pick one up as its own spec or as a later pha
   for planned order → document; conversion reads the make method again; scrap with the
   `computeJobQuantities` rule; netting segments, Consume First, configured BOMs and
   Phase 1 sizing rules respected; no demand time fence.
-- **2026-11-14**: Phase 2a implemented on the MRP v2 Phase 2a PR (plan
-  `.ai/plans/2026-11-14-mrp-v2-phase-2a.md`). The spec now describes the code. 4 parts
+- **2026-11-14**: Phase 2a implemented on the MRP v2 Phase 2a PR.
+  The spec now describes the code. 4 parts
   moved to 2b (§2b.7): pegging, the `supplyForecast` replacement, the grid SQL
   quantities and working-day dates. Changes from the first 2a design:
   1. Planned orders exist only in the common segment, for the rows of the planning

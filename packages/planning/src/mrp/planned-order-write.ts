@@ -7,6 +7,7 @@
 // stays, and is written only when a value changed. Firm and Converted rows
 // are a person's or a document's, and are never touched.
 
+import type { WeekStartDay } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { equals } from "@carbon/database/precision";
@@ -64,6 +65,44 @@ export class PlannedOrdersChangedError extends Error {
   constructor() {
     super("The planned orders changed while MRP was planning");
     this.name = "PlannedOrdersChangedError";
+  }
+}
+
+/**
+ * The company's planning week start day changed after the run read it. The
+ * plan is keyed to the old day's weeks, and the change moved or deleted what
+ * was on them, so the run writes nothing and plans again in the new weeks, as
+ * it does when the planned orders changed.
+ */
+export class PlanningWeekChangedError extends PlannedOrdersChangedError {
+  constructor() {
+    super();
+    this.message = "The planning week start day changed while MRP was planning";
+    this.name = "PlanningWeekChangedError";
+  }
+}
+
+/**
+ * Throws `PlanningWeekChangedError` unless the company still plans in weeks
+ * starting on `weekStartDay`. The read locks the settings row to the end of
+ * the transaction, and `setPlanningWeekStartDay` locks it first, so a change
+ * waits for this write and then moves what it wrote. Call it before any row
+ * the change moves is read or written. A company with no settings row plans
+ * in Sunday weeks, and no change of it exists.
+ */
+export async function assertPlanningWeekUnchanged(
+  trx: Kysely<DB>,
+  companyId: string,
+  weekStartDay: WeekStartDay
+): Promise<void> {
+  const settings = await trx
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", companyId)
+    .forShare()
+    .executeTakeFirst();
+  if (settings && settings.planningWeekStartDay !== weekStartDay) {
+    throw new PlanningWeekChangedError();
   }
 }
 

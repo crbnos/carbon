@@ -31,7 +31,8 @@ const ctx = {
 async function connect(
   entry: Record<string, unknown> = {
     name: "sales_getCustomer",
-    module: "sales"
+    module: "sales",
+    classification: "READ"
   },
   isList = false,
   era: "legacy" | "modern" = "legacy"
@@ -62,157 +63,6 @@ async function connect(
   return client;
 }
 
-describe("call_tool keeps list output small", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("clamps a paged read's limit, projects fields and names the next page", async () => {
-    callOperation.mockResolvedValueOnce({
-      success: true,
-      data: [{ id: "cust_1", name: "Acme", fax: "x", notes: "long" }],
-      count: 300
-    });
-    const client = await connect(
-      { name: "sales_getCustomers", module: "sales", paginates: true },
-      true
-    );
-
-    const result = await client.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "sales_getCustomers",
-        arguments: { limit: 1000, offset: 40 },
-        fields: ["id", "name"]
-      }
-    });
-
-    expect(callOperation).toHaveBeenCalledWith(
-      "sales_getCustomers",
-      expect.anything(),
-      { limit: 100, offset: 40 }
-    );
-    expect(result.content).toEqual([
-      {
-        type: "text",
-        text: "# sales_getCustomers.csv\r\nid,name\r\ncust_1,Acme\n(rows 41-41 of 300; next page: offset 41)"
-      }
-    ]);
-  });
-
-  it("passes the caller's limit through with truncate false", async () => {
-    callOperation.mockResolvedValueOnce({
-      success: true,
-      data: [{ id: "cust_1" }],
-      count: 300
-    });
-    const client = await connect(
-      { name: "sales_getCustomers", module: "sales", paginates: true },
-      true
-    );
-
-    await client.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "sales_getCustomers",
-        arguments: { limit: 500 },
-        truncate: false
-      }
-    });
-
-    expect(callOperation).toHaveBeenCalledWith(
-      "sales_getCustomers",
-      expect.anything(),
-      { limit: 500, offset: 0 }
-    );
-  });
-
-  it("pages a full-set read at the boundary with the clamped limit", async () => {
-    callOperation.mockResolvedValueOnce({
-      success: true,
-      data: Array.from({ length: 250 }, (_, i) => ({ id: i }))
-    });
-    const client = await connect(
-      { name: "sales_getCustomersList", module: "sales", paginates: false },
-      true
-    );
-
-    const result = await client.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "sales_getCustomersList",
-        arguments: { limit: 500, offset: 200 }
-      }
-    });
-
-    expect(callOperation).toHaveBeenCalledWith(
-      "sales_getCustomersList",
-      expect.anything(),
-      {}
-    );
-    const text = (result.content as { text: string }[])[0]!.text;
-    const lines = text.split(/\r?\n/);
-    expect(lines.slice(0, 3)).toEqual([
-      "# sales_getCustomersList.csv",
-      "id",
-      "200"
-    ]);
-    expect(lines).not.toContain("199");
-    expect(text).not.toContain("next page");
-  });
-});
-
-describe("call_tool pages a full-set read with a strict input", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("takes limit and offset, and still refuses any other unknown argument", async () => {
-    callOperation.mockResolvedValueOnce({
-      success: true,
-      data: [{ id: "m1" }, { id: "m2" }, { id: "m3" }]
-    });
-    const client = await connect(
-      {
-        name: "projects_getProjectMembers",
-        module: "projects",
-        paginates: false,
-        schema: {
-          type: "object",
-          properties: { projectId: { type: "string" } }
-        }
-      },
-      true
-    );
-
-    const paged = await client.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "projects_getProjectMembers",
-        arguments: { projectId: "p1", limit: 1, offset: 1 }
-      }
-    });
-    expect(paged.isError).toBeFalsy();
-    expect(callOperation).toHaveBeenCalledWith(
-      "projects_getProjectMembers",
-      expect.anything(),
-      { projectId: "p1" }
-    );
-    const lines = (paged.content as { text: string }[])[0]!.text.split(/\r?\n/);
-    expect(lines.slice(0, 3)).toEqual([
-      "# projects_getProjectMembers.csv",
-      "id",
-      "m2"
-    ]);
-
-    const refused = await client.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "projects_getProjectMembers",
-        arguments: { projectId: "p1", role: "Lead" }
-      }
-    });
-    expect(refused.isError).toBe(true);
-    expect(JSON.stringify(refused.content)).toContain("does not take role");
-  });
-});
-
 describe("serveMcpRequest", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -222,7 +72,7 @@ describe("serveMcpRequest", () => {
     expect(client.getInstructions()).toContain("search_tools");
 
     const result = await client.callTool({
-      name: "call_tool",
+      name: "call_read_tool",
       arguments: { name: "sales_getCustomer", arguments: { customerId: "c" } }
     });
     expect(result.content).toEqual([
@@ -231,7 +81,8 @@ describe("serveMcpRequest", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "call_destructive_tool",
-      "call_tool",
+      "call_read_tool",
+      "call_write_tool",
       "describe_tool",
       "search_tools"
     ]);
@@ -264,7 +115,176 @@ describe("serveMcpRequest", () => {
     );
     expect(response.headers.get("content-type")).toContain("application/json");
     const body = await response.json();
-    expect(body.result.tools).toHaveLength(4);
+    expect(body.result.tools).toHaveLength(5);
+  });
+
+  // A 2025-03-26 client may batch messages; its call_tool must still run.
+  it("runs the unlisted call_tool inside a batch", async () => {
+    const response = await serveMcpRequest(
+      new Request("https://carbon.test/api/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream"
+        },
+        body: JSON.stringify([
+          { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: {
+              name: "call_tool",
+              arguments: { name: "sales_getCustomer", arguments: {} }
+            }
+          }
+        ])
+      }),
+      ctx,
+      "2026-10-01",
+      {
+        callOperation,
+        operationsByName: new Map([
+          [
+            "sales_getCustomer",
+            {
+              name: "sales_getCustomer",
+              module: "sales",
+              classification: "READ"
+            }
+          ]
+        ]),
+        isListOperation: () => false,
+        catalogSearch: { search: async () => ({ matches: [], total: 0 }) },
+        toolMetadata: { tools: [], totalTools: 0, modules: 0 }
+      } as never
+    );
+    const [, call] = await response.json();
+    expect(call.result.isError).toBeFalsy();
+    expect(callOperation).toHaveBeenCalledTimes(1);
+  });
+
+  // A client sets approval per tool: reads run unasked only if no write can
+  // reach the read-only tool.
+  it("marks only the reads and the lookups read-only, and only deletes destructive", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const hints = Object.fromEntries(
+      tools.map((tool) => [
+        tool.name,
+        [tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint]
+      ])
+    );
+    expect(hints).toEqual({
+      call_read_tool: [true, false],
+      call_write_tool: [false, false],
+      call_destructive_tool: [false, true],
+      describe_tool: [true, false],
+      search_tools: [true, false]
+    });
+  });
+
+  it.each([
+    { label: "READ", classification: "READ", runs: "call_read_tool" },
+    { label: "WRITE", classification: "WRITE", runs: "call_write_tool" },
+    {
+      label: "DESTRUCTIVE",
+      classification: "DESTRUCTIVE",
+      runs: "call_destructive_tool"
+    },
+    {
+      label: "unclassified",
+      classification: undefined,
+      runs: "call_write_tool"
+    }
+  ])(
+    "runs $label operations only through $runs",
+    async ({ classification, runs }) => {
+      const client = await connect({
+        name: "sales_postThing",
+        module: "sales",
+        classification
+      });
+      for (const tool of [
+        "call_read_tool",
+        "call_write_tool",
+        "call_destructive_tool"
+      ]) {
+        callOperation.mockClear();
+        const result = await client.callTool({
+          name: tool,
+          arguments: { name: "sales_postThing", arguments: {} }
+        });
+        if (tool === runs) {
+          expect(result.isError).toBeFalsy();
+          expect(callOperation).toHaveBeenCalledTimes(1);
+        } else {
+          expect(result).toMatchObject({
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: `Error: sales_postThing is ${classification ?? "unclassified"}: call it with ${runs}. Nothing was called.`
+              }
+            ]
+          });
+          expect(callOperation).not.toHaveBeenCalled();
+        }
+      }
+    }
+  );
+
+  // A session that listed its tools before call_write_tool existed still
+  // calls call_tool; a new session never sees it.
+  it("keeps the unlisted call_tool running reads and writes, with a deprecation notice", async () => {
+    for (const [classification, era] of [
+      ["READ", "legacy"],
+      ["WRITE", "modern"]
+    ] as const) {
+      const client = await connect(
+        { name: "sales_postThing", module: "sales", classification },
+        false,
+        era
+      );
+      const { tools } = await client.listTools();
+      expect(tools.map((tool) => tool.name)).not.toContain("call_tool");
+
+      callOperation.mockClear();
+      const result = await client.callTool({
+        name: "call_tool",
+        arguments: { name: "sales_postThing", arguments: {} }
+      });
+      expect(result.isError).toBeFalsy();
+      expect(callOperation).toHaveBeenCalledTimes(1);
+      expect(result.content).toEqual([
+        { type: "text", text: "# sales_postThing.csv\r\nid\r\ncust_1" },
+        {
+          type: "text",
+          text: expect.stringContaining("call_tool is deprecated")
+        }
+      ]);
+    }
+  });
+
+  it("refuses a DESTRUCTIVE operation through the unlisted call_tool", async () => {
+    const client = await connect({
+      name: "sales_deleteThing",
+      module: "sales",
+      classification: "DESTRUCTIVE"
+    });
+    const result = await client.callTool({
+      name: "call_tool",
+      arguments: { name: "sales_deleteThing", arguments: {} }
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: "text",
+        text: "Error: sales_deleteThing is DESTRUCTIVE: call it with call_destructive_tool. Nothing was called."
+      },
+      { type: "text", text: expect.stringContaining("call_tool is deprecated") }
+    ]);
+    expect(callOperation).not.toHaveBeenCalled();
   });
 
   it("refuses a subscription instead of holding the request open", async () => {
@@ -272,104 +292,5 @@ describe("serveMcpRequest", () => {
     await expect(client.listen({ toolsListChanged: true })).rejects.toThrow(
       "Subscription limit reached"
     );
-  });
-
-  it("refuses an argument a strict input would drop, and passes a loose input's", async () => {
-    const strict = await connect({
-      name: "production_setJobOperationWorkInstruction",
-      module: "production",
-      schema: {
-        type: "object",
-        properties: { id: { type: "string" }, text: { type: "string" } }
-      }
-    });
-    const refused = await strict.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "production_setJobOperationWorkInstruction",
-        arguments: { id: "op_1", text: "Tap", assignee: "u2" }
-      }
-    });
-    expect(refused.isError).toBe(true);
-    expect(JSON.stringify(refused.content)).toContain(
-      "does not take assignee, so nothing was called. Its arguments: id, text."
-    );
-    expect(callOperation).not.toHaveBeenCalled();
-
-    const loose = await connect({
-      name: "purchasing_getPurchaseOrders",
-      module: "purchasing",
-      schema: {
-        type: "object",
-        properties: { search: { type: "string" } },
-        additionalProperties: {}
-      }
-    });
-    await loose.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "purchasing_getPurchaseOrders",
-        arguments: { filters: [] }
-      }
-    });
-    expect(callOperation).toHaveBeenCalledWith(
-      "purchasing_getPurchaseOrders",
-      expect.anything(),
-      expect.objectContaining({ filters: [] })
-    );
-  });
-
-  it("runs a DESTRUCTIVE tool only through call_destructive_tool", async () => {
-    const client = await connect({
-      name: "inventory_deleteReceipt",
-      module: "inventory",
-      classification: "DESTRUCTIVE"
-    });
-    const viaCallTool = await client.callTool({
-      name: "call_tool",
-      arguments: {
-        name: "inventory_deleteReceipt",
-        arguments: { receiptId: "r" }
-      }
-    });
-    expect(viaCallTool.isError).toBe(true);
-    expect(JSON.stringify(viaCallTool.content)).toContain(
-      "call it with call_destructive_tool"
-    );
-    expect(callOperation).not.toHaveBeenCalled();
-
-    const { tools } = await client.listTools();
-    expect(
-      tools.find((tool) => tool.name === "call_destructive_tool")?.annotations
-        ?.destructiveHint
-    ).toBe(true);
-    await client.callTool({
-      name: "call_destructive_tool",
-      arguments: {
-        name: "inventory_deleteReceipt",
-        arguments: { receiptId: "r" }
-      }
-    });
-    expect(callOperation).toHaveBeenCalledWith(
-      "inventory_deleteReceipt",
-      expect.anything(),
-      { receiptId: "r" }
-    );
-  });
-
-  it("names the closest tools for an unknown one instead of calling it", async () => {
-    const client = await connect();
-    const result = await client.callTool({
-      name: "call_tool",
-      arguments: { name: "sales_getCustomr", arguments: {} }
-    });
-    expect(result.isError).toBe(true);
-    expect(result.content).toEqual([
-      {
-        type: "text",
-        text: "Tool 'sales_getCustomr' not found. Did you mean: sales_getCustomer?"
-      }
-    ]);
-    expect(callOperation).not.toHaveBeenCalled();
   });
 });

@@ -39,6 +39,7 @@ import {
 } from "../config/env";
 import { getCarbon, getCarbonAPIKeyClient } from "../lib/supabase/client";
 import {
+  getCarbonAsUserForRequest,
   getCarbonForRequest,
   getCarbonServiceRole,
   requestFetch
@@ -424,10 +425,14 @@ async function requirePermissions(
   }
 
   return {
+    // The acting user's client: on a console the session token is the
+    // terminal's, so RLS would judge the terminal, not the pinned operator.
     client:
       options.bypassRls && myClaims.role === "employee"
         ? serviceRoleForRequest()
-        : getCarbonForRequest(accessToken, request),
+        : effectiveUserId === userId
+          ? getCarbonForRequest(accessToken, request)
+          : await getCarbonAsUserForRequest(effectiveUserId, request),
     companyId,
     companyGroupId,
     email,

@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/invoicing
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```
 
-- Browser flows: none yet. `tests/e2e/` has no invoicing folder and no invoicing records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/invoicing/`; what a test can make and do: `tests/e2e/records/invoicing/`. CI runs them only on demand (a `/e2e` comment), so a rule proven only there can break unseen.
 - Invoice posting, the cutover and the tax ledger are tested with accounting: `tests/integration/accounting/always-post-invoice.test.ts`, `tests/integration/accounting/tax-ledger.test.ts`, `tests/integration/accounting/activate-accounting/`.
 - Charges and reimbursements post from accounting: `tests/integration/accounting/post-charge/`, `tests/integration/accounting/post-reimbursement-transaction.test.ts`.
 - Rounding adjustment: `tests/integration/purchasing/purchase-invoice-rounding.test.ts`.
@@ -34,18 +34,18 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Posting and its claim: `postSalesInvoice`, `postPurchaseInvoice` in `invoicing.server.ts`.
 - What a payment may apply to, per payee: `replaceInvoiceSettlements` (`invoicing.server.ts`).
 - The payment journal and its locks: `postPaymentTransaction` (`invoicing.service.ts`).
-- A backdated post's tax point and what its lines may not do: `backdatedIssueDate` (`invoicing.service.ts`).
+- Invoice dates: `backdatedIssueDate` (opening AR), `previewSalesInvoicePostingDate`, `resolvePurchasePostingDate`.
 - Memo tax legs: `planMemoTax` (`invoicing.service.ts`).
 - A posted line's account: `changeInvoiceLineAccount` (`invoicing.service.ts`).
 - The emergency delete: `decideDocumentForceDelete` (`invoicing.server.ts`).
-- Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/2026-11-23-supplier-payment-requests.md`.
+- Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/implemented/2026-11-23-supplier-payment-requests.md`.
 
 ## Domain terms
 
 - Partially Paid, Overdue — never stored by Carbon. The `salesInvoices` and `purchaseInvoices` views derive them from `invoiceSettlement`. A payment is the only way an invoice becomes paid here. An accounting provider pull may store Paid; the views then show Paid with a zero balance.
 - Memo direction — Credit or Debit, chosen apart from the party. A customer memo can be a Debit and a supplier memo a Credit. The readable id comes from the `creditMemo` or `debitMemo` sequence, by direction.
 - Memo amount — `memo.amount` is the gross, the amount that moves AR or AP. `memo.taxAmount` is the tax inside it. The server works tax out from the net and the code's rate; it never takes tax from a client or from a gross.
-- Settlement currencies — on `invoiceSettlement`, `appliedAmount`, `discountAmount` and `writeOffAmount` are company base currency. `sourceAmount` is the funding document's own currency. `fxGainLossAmount` is a generated column.
+- Settlement currencies — on `invoiceSettlement`, `appliedAmount`, `discountAmount` and `writeOffAmount` are company base currency. `sourceAmount` is the funding document's own currency. `fxGainLossAmount` is stored, not generated: the base carrying value the funding source releases less `appliedAmount` when cash comes in, the reverse when it goes out, positive a gain (`calculateSettlementFx`, called with `isAR: cashIn`).
 - Payee — a payment has exactly one of `customerId`, `supplierId` or `employeeId`. An employee payment is a reimbursement payout: cash out only, reimbursement targets only, no discount and no write-off.
 - Charge — a card transaction fed by Ramp. The ERP lists and voids it; it has no create or edit path.
 - Reimbursement — an employee expense imported from a spend tool, Draft → Posted → Voided. It has no create path, and its currency and rate are the source transaction's.
@@ -81,7 +81,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Posted line account change: `.ai/specs/2026-11-14-invoice-line-gl-reclass.md`
+- Posted line account change: `.ai/specs/implemented/2026-11-14-invoice-line-gl-reclass.md`
 - Amounts and currencies: `.claude/rules/numeric-precision.md`
 - Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Charges and reimbursements: `packages/ee/src/ramp/AGENTS.md`

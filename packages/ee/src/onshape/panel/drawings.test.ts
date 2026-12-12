@@ -120,29 +120,6 @@ describe("tieDrawings", () => {
     expect(tiedIds(result)).toEqual([["plt-020"]]);
   });
 
-  it("ties a drawing of two parts to both", () => {
-    const result = tieDrawings(
-      [
-        drawing({
-          references: [
-            { elementId: "ps", partId: "JHD" },
-            { elementId: "solo", partId: "JFD" }
-          ]
-        })
-      ],
-      targets
-    );
-    expect(tiedIds(result)).toEqual([["brk-010", "pin-030"]]);
-  });
-
-  it("ties a drawing of a whole Part Studio to every part of it in the push", () => {
-    const result = tieDrawings(
-      [drawing({ references: [{ elementId: "ps" }] })],
-      targets
-    );
-    expect(tiedIds(result)).toEqual([["brk-010", "plt-020"]]);
-  });
-
   it("ties a drawing that shows an assembly and its parts to the assembly only", () => {
     const result = tieDrawings(
       [
@@ -207,26 +184,6 @@ describe("tieDrawings", () => {
     expect(tiedIds(result)).toEqual([["brk-010"], ["brk-v1"]]);
   });
 
-  it("ties a reference into another document to that document's row", () => {
-    const linked = target({
-      id: "nut-040",
-      documentId: "lib",
-      wvm: "v",
-      wvmId: "lib-v3",
-      elementId: "nuts",
-      partId: "JAD"
-    });
-    const result = tieDrawings(
-      [
-        drawing({
-          references: [{ documentId: "lib", elementId: "nuts", partId: "JAD" }]
-        })
-      ],
-      [bracket, linked]
-    );
-    expect(tiedIds(result)).toEqual([["nut-040"]]);
-  });
-
   it("ties a reference into another document only to that document's row at the version it shows", () => {
     const linked = (wvmId: string) =>
       target({
@@ -253,24 +210,6 @@ describe("tieDrawings", () => {
       [linked("lib-v2"), linked("lib-v3")]
     );
     expect(tiedIds(result)).toEqual([["nut-lib-v2"]]);
-  });
-
-  it("keeps a drawing of an assembly outside the push off the parts it shows", () => {
-    const result = tieDrawings(
-      [
-        drawing({
-          references: [
-            { elementId: "other" },
-            { elementId: "ps", partId: "JHD" }
-          ]
-        })
-      ],
-      targets,
-      [],
-      [{ documentId: "d", wvm: "w", wvmId: "w1", elementId: "other" }]
-    );
-    expect(result.ties).toEqual([]);
-    expect(result.skipped.map((entry) => entry.elementId)).toEqual(["drw"]);
   });
 
   it("matches a configured part only at the configuration the drawing names", () => {

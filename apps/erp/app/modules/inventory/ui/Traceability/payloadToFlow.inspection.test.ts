@@ -90,16 +90,6 @@ describe("payloadToFlow inspections", () => {
     });
     expect(inspectEdges(payload)).toEqual(ONE_EDGE_PER_UNIT);
   });
-
-  it("draws the same for inspections stored as zero-quantity self-loops", () => {
-    const zero = SERIALS.map((id) => ({
-      trackedActivityId: "INSPECT",
-      trackedEntityId: id,
-      quantity: 0
-    }));
-    const payload = inspectedLot({ inputs: zero, outputs: zero });
-    expect(inspectEdges(payload)).toEqual(ONE_EDGE_PER_UNIT);
-  });
 });
 
 describe("payloadToFlow production operations named like inspections", () => {

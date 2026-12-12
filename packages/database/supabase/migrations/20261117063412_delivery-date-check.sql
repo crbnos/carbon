@@ -1,4 +1,4 @@
--- Sales order delivery date check (spec .ai/specs/2026-11-10-sales-order-delivery-date-check.md).
+-- Sales order delivery date check (spec .ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md).
 
 DO $$ BEGIN
   CREATE TYPE "deliveryDateControl" AS ENUM ('None', 'Lead Time', 'Stock', 'Capacity');

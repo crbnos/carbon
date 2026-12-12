@@ -5,7 +5,7 @@ description: 'Use to "conduct" or "loop on" one small bug, tweak or feature with
 
 # conductor — autonomous doer→gate→judge loop
 
-Iterate on one work item until its acceptance criteria are met and provable, **without human input mid-loop** — this skill runs unattended (the outer loop dispatches it headless via cron; see `.ai/docs/outer-loop.md`). Human review happens exactly once, at the end: ship a **gated PR** — never merge. Architecture context: `.ai/docs/loop-system.md`; the deterministic helpers live in `packages/harness` (see its `AGENTS.md`).
+Iterate on one work item until its acceptance criteria are met and provable, **without human input mid-loop** — this skill is the supervised copy of the loop: a human can watch it. Headless runs do not load it: the outer loop (`.ai/docs/outer-loop.md`) runs the harness `loop`, which sends its own copy of this protocol from `packages/harness/src/runner/prompts.ts`. Human review happens exactly once, at the end: ship a **gated PR** — never merge. Architecture context: `.ai/docs/loop-system.md`; the deterministic helpers live in `packages/harness` (see its `AGENTS.md`).
 
 **Announce at start:** "Using the conductor skill — autonomous loop on {work item}."
 
@@ -30,7 +30,7 @@ Do all loop work in that worktree, on branch `loop/<id>`. **Never run on `main`,
 
 ## Step 1: Bind the work item
 
-The binding is a `.loop.md` file with frontmatter `id`, `kind` (`bug|feature|usability|copy`), `title`, `risk`, optional `issue`, and an `acceptance` list (field reference: `packages/harness/AGENTS.md`). If given a binding path, read it; otherwise write one from the request to `.ai/runs/<id>/binding.loop.md` (gitignored runtime). Validate the shape:
+The binding is a `.loop.md` file with frontmatter `id`, `kind` (`bug|feature|usability|copy`), `title`, `risk`, optional `issue`, and an `acceptance` list (field reference: `packages/harness/AGENTS.md`). If given a binding path, read it; otherwise write one from the request to `.ai/runs/<id>/binding.loop.md` (a durable run record; see Step 4, item 4). Validate the shape:
 
 ```bash
 pnpm --filter @carbon/harness exec oxnode -e "import {parseBinding} from '@carbon/harness'; import {readFileSync} from 'node:fs'; console.log(JSON.stringify(parseBinding(readFileSync('<path>','utf8'))))"
@@ -129,7 +129,7 @@ Before opening the PR:
 3. **Ready-vs-draft is decided by the exit state** — create the PR as a draft only for unverified or partial runs, then promote shipped PRs to ready for review:
    - **All criteria proved, verification gate green (`state=shipped`):** mark the PR _ready for review_ (`gh pr ready <url>`) and request a review from Brad Barbin (`gh pr edit <url> --add-reviewer bradbarbin`).
    - **Any proof unverifiable, or the loop ended partial/blocked:** leave it a **draft** with the `agent:needs-verification` label and a warning section stating exactly what a human must verify (and how) before merge. Do **not** mark it ready; do **not** request a review. Flagged, never silently dropped, never presented as fully proven.
-4. Loop artifacts (`.ai/runs/<id>/` — binding, ledger, screenshots) are gitignored runtime and never committed to the product tree; the harness's `openPr` hosts screenshots for embedding.
+4. Loop artifacts (`.ai/runs/<id>/`): screenshots, the raw event log (`run.log.jsonl`) and `.tmp/` are gitignored. The binding, ledger and outcome are durable run records that `.gitignore` says are committed back to main after each build. The harness's `openPr` hosts screenshots for embedding.
 5. Surface every design decision for the human to approve or improve — design is never shipped silently.
 
 ## Guardrails — non-negotiable

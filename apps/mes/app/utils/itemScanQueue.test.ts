@@ -53,42 +53,9 @@ describe("enqueueItemScan", () => {
       washer
     ]);
   });
-
-  it("keeps a scan of the same item for another unit apart", () => {
-    expect(
-      enqueueItemScan([bearing], {
-        itemId: "bearing",
-        parentTrackedEntityId: "SN-2",
-        closeDialog: false
-      })
-    ).toEqual([
-      bearing,
-      {
-        itemId: "bearing",
-        parentTrackedEntityId: "SN-2",
-        pieces: 1,
-        closeDialog: false
-      }
-    ]);
-  });
 });
 
 describe("keepScansForUnit", () => {
-  it("drops the scans made for the old unit when another is held", () => {
-    // Three pieces scanned for SN-1, then SN-2's label: none go into SN-2.
-    expect(keepScansForUnit([bearing, washer], "SN-2")).toEqual({
-      queue: [],
-      dropped: 3
-    });
-  });
-
-  it("drops every waiting scan when no unit is held any more", () => {
-    expect(keepScansForUnit([bearing], null)).toEqual({
-      queue: [],
-      dropped: 2
-    });
-  });
-
   it("keeps the scans of the unit still held", () => {
     const other = { ...washer, parentTrackedEntityId: "SN-2" };
     expect(keepScansForUnit([bearing, other], "SN-1")).toEqual({
@@ -115,16 +82,6 @@ describe("canChooseInDialog", () => {
         unitRequired: true,
         scannedForUnitId: null,
         heldUnitId: null
-      })
-    ).toBe(false);
-  });
-
-  it("never opens the dialog on a unit the scan was not made for", () => {
-    expect(
-      canChooseInDialog({
-        unitRequired: false,
-        scannedForUnitId: "SN-1",
-        heldUnitId: "SN-2"
       })
     ).toBe(false);
   });

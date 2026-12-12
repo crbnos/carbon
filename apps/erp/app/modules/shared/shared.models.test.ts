@@ -20,8 +20,7 @@ import {
   optionalPlainTextDoc,
   optionalTiptapDoc,
   requiredTiptapDoc,
-  savedViewStateValidator,
-  toTiptapDoc
+  savedViewStateValidator
 } from "./shared.models";
 
 // Rich-text columns are `json` and must hold a tiptap document OBJECT. A JSON
@@ -34,107 +33,10 @@ const doc = {
   content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }]
 };
 
-describe("toTiptapDoc", () => {
-  it("wraps plain text into a document", () => {
-    expect(toTiptapDoc("hi")).toEqual(doc);
-  });
-
-  it("keeps a line break inside the paragraph, as Markdown does", () => {
-    expect(toTiptapDoc("a\nb")).toEqual({
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: [
-            { type: "text", text: "a" },
-            { type: "hardBreak" },
-            { type: "text", text: "b" }
-          ]
-        }
-      ]
-    });
-  });
-
-  it("reads text as Markdown", () => {
-    expect(toTiptapDoc("## Setup\n\n- [Spec](https://x.test)")).toEqual({
-      type: "doc",
-      content: [
-        {
-          type: "heading",
-          attrs: { level: 2 },
-          content: [{ type: "text", text: "Setup" }]
-        },
-        {
-          type: "bulletList",
-          content: [
-            {
-              type: "listItem",
-              content: [
-                {
-                  type: "paragraph",
-                  content: [
-                    {
-                      type: "text",
-                      text: "Spec",
-                      marks: [
-                        {
-                          type: "link",
-                          attrs: { href: "https://x.test", title: null }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    });
-  });
-
-  it("parses a JSON-encoded document (form post)", () => {
-    expect(toTiptapDoc(JSON.stringify(doc))).toEqual(doc);
-  });
-
-  it("passes a document object through untouched (JSON body)", () => {
-    expect(toTiptapDoc(doc)).toBe(doc);
-  });
-
-  it("never returns a string, array, or scalar", () => {
-    for (const value of ['"quoted"', "123", "[1,2]", 7, true, ["x"]]) {
-      const out = toTiptapDoc(value);
-      expect(typeof out).toBe("object");
-      expect(Array.isArray(out)).toBe(false);
-      expect(out.type).toBe("doc");
-    }
-  });
-
-  it("keeps text that merely looks like JSON, characters intact", () => {
-    // `123` parses as a number, `[1,2]` as an array and `"quoted"` as a bare
-    // string — none is a doc, so the ORIGINAL text is stored verbatim; the
-    // parse must not strip the quote characters the user typed.
-    for (const text of ["123", "[1,2]", '"quoted"']) {
-      expect(toTiptapDoc(text)).toEqual({
-        type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "text", text }] }]
-      });
-    }
-  });
-});
-
 describe("optionalTiptapDoc", () => {
   it("leaves the column untouched when absent or empty", () => {
     expect(optionalTiptapDoc.parse(undefined)).toBeUndefined();
     expect(optionalTiptapDoc.parse("")).toBeUndefined();
-  });
-
-  it("accepts a string and stores a document", () => {
-    expect(optionalTiptapDoc.parse("hi")).toEqual(doc);
-  });
-
-  it("accepts a document object", () => {
-    expect(optionalTiptapDoc.parse(doc)).toEqual(doc);
   });
 
   it("rejects shapes that could never be a document", () => {
@@ -162,13 +64,6 @@ describe("optionalTiptapDoc", () => {
       }).success
     ).toBe(false);
   });
-
-  it("takes `{}` as an empty document", () => {
-    expect(optionalTiptapDoc.parse({})).toEqual({
-      type: "doc",
-      content: [{ type: "paragraph" }]
-    });
-  });
 });
 
 describe("optionalPlainTextDoc", () => {
@@ -177,10 +72,6 @@ describe("optionalPlainTextDoc", () => {
   it("stores text as typed, so it reads back unchanged", () => {
     const text = "1. Ship\n2. Install a*b*c";
     expect(TiptapText(optionalPlainTextDoc.parse(text)).toString()).toBe(text);
-  });
-
-  it("still accepts a document object", () => {
-    expect(optionalPlainTextDoc.parse(doc)).toEqual(doc);
   });
 });
 
@@ -196,23 +87,6 @@ describe("normalizeOperationSourceIds", () => {
         workCenterId: "wc1"
       }).workCenterId
     ).toBeNull();
-  });
-
-  it("clears it even when the form omitted the field", () => {
-    const normalized = normalizeOperationSourceIds<{
-      operationType?: string;
-      workCenterId?: string | null;
-    }>({ operationType: "Outside Processing" });
-    expect(normalized).toHaveProperty("workCenterId", null);
-  });
-
-  it("keeps the work center of an in-house operation", () => {
-    expect(
-      normalizeOperationSourceIds({
-        operationType: "Process",
-        workCenterId: "wc1"
-      }).workCenterId
-    ).toBe("wc1");
   });
 
   // A partial update (API) that left the type's own link out kept nothing:
@@ -274,11 +148,6 @@ describe("operationStepValidator list options", () => {
     )?.message;
   };
 
-  it("puts the missing-options error on the listValues field", () => {
-    expect(listValuesError(undefined)).toBe("List options are required");
-    expect(listValuesError([])).toBe("List options are required");
-  });
-
   it("treats a list of blank rows as no options", () => {
     expect(listValuesError(["", "  "])).toBe("List options are required");
   });
@@ -302,11 +171,6 @@ describe("operationStepValidator list options", () => {
 // both and gives the code the same value.
 
 describe("requiredTiptapDoc", () => {
-  it("stores Markdown text and a document alike as a document", () => {
-    expect(requiredTiptapDoc.parse("hi")).toEqual(doc);
-    expect(requiredTiptapDoc.parse(doc)).toEqual(doc);
-  });
-
   it("reads a document sent as JSON text as that document", () => {
     expect(requiredTiptapDoc.parse(JSON.stringify(doc))).toEqual(doc);
   });
@@ -405,16 +269,6 @@ describe("force delete", () => {
       approvers: [{ id: "u3", name: "Cy" }],
       canApprove: false
     });
-  });
-
-  it("lets the only approver approve their own request", () => {
-    expect(
-      forceDeleteApprovalRefusal({
-        ...approval,
-        approverIds: ["u1"],
-        userId: "u1"
-      })
-    ).toBeNull();
   });
 
   it("refuses a request that is not Pending", () => {

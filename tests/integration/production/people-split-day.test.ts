@@ -18,6 +18,7 @@ import { sql } from "kysely";
 import {
   movePeopleAssignmentCell,
   movePeopleWeek,
+  restorePeopleAssignments,
   setPeopleDay,
   upsertPeopleAssignment
 } from "~/modules/production/production.service";
@@ -256,4 +257,129 @@ test("a person still holds one row per station, day and shift", async ({
   await expect(
     f.db.insertInto("peopleAssignment").values(row).execute()
   ).rejects.toMatchObject({ code: "23505" });
+});
+
+// Undo of an unassign: the removed rows go back with their own ids.
+function removedRow(
+  f: Company,
+  workCenterId: string,
+  date: string,
+  hours: number | null
+) {
+  return {
+    id: `${f.prefix}-${workCenterId}-${date}`,
+    workCenterId,
+    employeeId: USER,
+    locationId: f.locationId,
+    date,
+    shiftId: null,
+    hours,
+    note: "kept by undo",
+    overtimeHours: 1.5
+  };
+}
+
+test("undo puts a removed row back as it was, and a repeat is a no-op", async ({
+  db
+}) => {
+  const { f, lathe } = await peopleFixture(db);
+  const row = removedRow(f, lathe, DAY, 4);
+
+  expect(
+    await restorePeopleAssignments(f.db, f.companyId, USER, [row])
+  ).toEqual({ restored: 1 });
+  // a retried undo (double click, network retry) changes nothing
+  expect(
+    await restorePeopleAssignments(f.db, f.companyId, USER, [row])
+  ).toEqual({ restored: 0 });
+
+  const rows = await f.db
+    .selectFrom("peopleAssignment")
+    .select(["id", "hours", "note", "overtimeHours"])
+    .where("companyId", "=", f.companyId)
+    .execute();
+  expect(rows.map((r) => ({ ...r, hours: Number(r.hours) }))).toEqual([
+    {
+      id: row.id,
+      hours: 4,
+      note: "kept by undo",
+      overtimeHours: expect.anything()
+    }
+  ]);
+  expect(Number(rows[0].overtimeHours)).toBe(1.5);
+});
+
+test("undo is refused, and writes nothing, once a day is booked since", async ({
+  db
+}) => {
+  const { f, lathe, mill } = await peopleFixture(db);
+  // after the unassign, the person was given NEXT_DAY's whole shift elsewhere
+  await upsertPeopleAssignment(f.db, {
+    companyId: f.companyId,
+    locationId: f.locationId,
+    workCenterId: mill,
+    employeeId: USER,
+    date: NEXT_DAY,
+    shiftId: null,
+    createdBy: USER
+  });
+
+  const result = await restorePeopleAssignments(f.db, f.companyId, USER, [
+    removedRow(f, lathe, DAY, null),
+    removedRow(f, lathe, NEXT_DAY, null)
+  ]);
+
+  expect(result).toEqual({ conflict: NEXT_DAY });
+  // all or nothing: DAY was free, but is not restored on its own
+  expect(await dayRows(f, DAY)).toEqual([]);
+  expect(await dayRows(f, NEXT_DAY)).toEqual([
+    { workCenterId: mill, hours: null }
+  ]);
+});
+
+test("a whole-shift row is not restored beside part-day bookings", async ({
+  db
+}) => {
+  const { f, lathe, mill } = await peopleFixture(db);
+  await upsertPeopleAssignment(f.db, {
+    companyId: f.companyId,
+    locationId: f.locationId,
+    workCenterId: mill,
+    employeeId: USER,
+    date: DAY,
+    shiftId: null,
+    hours: 2,
+    createdBy: USER
+  });
+
+  expect(
+    await restorePeopleAssignments(f.db, f.companyId, USER, [
+      removedRow(f, lathe, DAY, null)
+    ])
+  ).toEqual({ conflict: DAY });
+  expect(await dayRows(f, DAY)).toEqual([{ workCenterId: mill, hours: 2 }]);
+});
+
+test("undo is refused when a newer row holds the same station and day", async ({
+  db
+}) => {
+  const { f, lathe } = await peopleFixture(db);
+  // after the unassign, the person was put back at the same station for 2h
+  await upsertPeopleAssignment(f.db, {
+    companyId: f.companyId,
+    locationId: f.locationId,
+    workCenterId: lathe,
+    employeeId: USER,
+    date: DAY,
+    shiftId: null,
+    hours: 2,
+    createdBy: USER
+  });
+
+  expect(
+    await restorePeopleAssignments(f.db, f.companyId, USER, [
+      removedRow(f, lathe, DAY, 4)
+    ])
+  ).toEqual({ conflict: DAY });
+  expect(await dayRows(f, DAY)).toEqual([{ workCenterId: lathe, hours: 2 }]);
 });

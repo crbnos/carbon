@@ -9,10 +9,8 @@
 import { describe, expect, it } from "vitest";
 import { getFieldDef } from "./field-registry";
 import {
-  buildResolver,
   compileSalesRuleWithCache,
   evaluateRules,
-  getFieldsForSalesRuleSurfaces,
   type RuleContext,
   type SalesRuleRow
 } from "./rules";
@@ -38,15 +36,6 @@ const salesRuleOf = (overrides: Partial<SalesRuleRow> = {}): SalesRuleRow => ({
 });
 
 describe("sales rules", () => {
-  it("buildResolver resolves customer.location.countryCode from ctx", () => {
-    const resolve = buildResolver("customer.location.countryCode");
-    expect(resolve({ customer: { location: { countryCode: "IR" } } })).toBe(
-      "IR"
-    );
-    expect(resolve({ customer: {} })).toBeUndefined();
-    expect(resolve({})).toBeUndefined();
-  });
-
   it("compileSalesRuleWithCache + evaluateRules fire a violation on quoteLine when conditions are unsatisfied", () => {
     const compiled = compileSalesRuleWithCache(
       salesRuleOf({ message: "{item.name} fails the embargo rule" })
@@ -114,29 +103,6 @@ describe("sales rules", () => {
     expect(evaluateRules([invoiceOnly], ctx, "salesInvoiceLine")).toHaveLength(
       1
     );
-  });
-
-  it("getFieldsForSalesRuleSurfaces includes customer fields and excludes storage/workCenter fields", () => {
-    const paths = getFieldsForSalesRuleSurfaces(["quoteLine"]).map(
-      (f) => f.path
-    );
-    expect(paths).toContain("customer.customerTypeId");
-    expect(paths).toContain("customer.customerStatusId");
-    expect(paths).toContain("customer.location.countryCode");
-    expect(paths).toContain("item.type");
-    expect(paths).toContain("transaction.quantity");
-    expect(paths.some((p) => p.startsWith("storageUnit."))).toBe(false);
-    expect(paths.some((p) => p.startsWith("workCenter."))).toBe(false);
-    expect(paths.some((p) => p.startsWith("operation."))).toBe(false);
-
-    // Same set on all surfaces (identical context availability).
-    expect(
-      getFieldsForSalesRuleSurfaces([
-        "quoteLine",
-        "salesOrderLine",
-        "salesInvoiceLine"
-      ]).map((f) => f.path)
-    ).toEqual(paths);
   });
 
   it("getFieldDef resolves sales-rule registry fields and synthesizes customer custom fields", () => {

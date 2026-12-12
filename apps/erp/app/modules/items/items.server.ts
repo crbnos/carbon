@@ -640,7 +640,7 @@ const partInput = applyStorageAndShelfLifeRefines(
 );
 
 /**
- * Create a part.
+ * Create a part, with its cost, batch size, storage unit and shelf life.
  *
  * @remarks
  * Writes the item and its part row, its item group and unit cost, batch size,
@@ -1890,7 +1890,18 @@ export const decideChangeNoticeApproval = defineServiceFn({
   }
 });
 /**
- * Activate method version
+ * Make a make method version the item's Active version.
+ *
+ * @remarks
+ * Sets the version with `id` to Active and archives the item's other Active
+ * versions. Bill of materials lines that pull another Active or Draft
+ * version of the same item as a sub-assembly are pointed at this version.
+ * Refused when the version's status cannot become Active, when the revision
+ * is locked (with release control on warn, the call goes ahead and `notice`
+ * says why), or, with strict backflush on, when a pulled line has no Pull
+ * From storage unit.
+ *
+ * @param id - The make method version to activate (`make_…`).
  *
  * @mcp
  */
@@ -1923,7 +1934,20 @@ export const activateMethodVersion = defineServiceFn({
 });
 
 /**
- * Create revision
+ * Create a new revision of an item, copied from a source item.
+ *
+ * @remarks
+ * Inserts an item with the source's readable id and the new revision label,
+ * copying its name, type, tracking, unit of measure, planning and purchasing
+ * settings. It is active unless `active` is false. When the item is not Buy-
+ * only, the source's make method is copied onto the revision; a failed copy
+ * is logged and the revision stands. Needs Create on the page of the item's
+ * type. Answers the new item's `id`.
+ *
+ * @param item - The source item's row: `id`, `readableId`, `type` and the
+ *   fields the revision copies.
+ * @param revision - The new revision label.
+ * @param active - False creates the revision inactive. Default true.
  *
  * @mcp
  */
@@ -1984,7 +2008,11 @@ export const createRevision = defineServiceFn({
 });
 
 /**
- * Delete configuration parameter
+ * Delete a configuration parameter from an item.
+ *
+ * @remarks
+ * Removes the parameter with `id`. Fails when no such parameter can be
+ * deleted by the caller.
  *
  * @mcp destructive
  */
@@ -2007,7 +2035,12 @@ export const deleteConfigurationParameter = defineServiceFn({
 });
 
 /**
- * Delete configuration rule
+ * Delete the configuration rule for a field of an item.
+ *
+ * @remarks
+ * Removes the rule of `field` on the item.
+ *
+ * @param field - The field the rule sets.
  *
  * @mcp destructive
  */
@@ -2027,7 +2060,11 @@ export const deleteConfigurationRule = defineServiceFn({
 });
 
 /**
- * Delete item customer part
+ * Delete a customer's part number mapping for an item.
+ *
+ * @remarks
+ * Removes the mapping with `id`. Fails when no such mapping can be deleted
+ * by the caller.
  *
  * @mcp destructive
  */
@@ -2051,7 +2088,11 @@ export const deleteItemCustomerPart = defineServiceFn({
 });
 
 /**
- * Delete supplier part
+ * Delete a supplier part of an item.
+ *
+ * @remarks
+ * Removes the supplier part with `id`. Fails when no such supplier part can
+ * be deleted by the caller.
  *
  * @mcp destructive
  */
@@ -2075,7 +2116,7 @@ export const deleteSupplierPart = defineServiceFn({
 });
 
 /**
- * Delete configuration parameter group
+ * Delete a configuration parameter group, keeping its parameters.
  *
  * @remarks
  * As the group's Delete menu item does: the group's parameters move to the
@@ -2104,7 +2145,12 @@ export const deleteConfigurationParameterGroup = defineServiceFn({
 });
 
 /**
- * Delete item
+ * Delete an item.
+ *
+ * @remarks
+ * Removes the item with `id`, and any unused inspection plans made from its
+ * model, in one transaction. Needs Delete on the page of the item's type.
+ * Refused when the item has inventory history or tracked entities.
  *
  * @mcp destructive
  */
@@ -2125,7 +2171,11 @@ export const deleteItem = defineServiceFn({
 });
 
 /**
- * Delete item posting group
+ * Delete an item posting group.
+ *
+ * @remarks
+ * Removes the group with `id`. Fails when no such group can be deleted by
+ * the caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -2144,7 +2194,11 @@ export const deleteItemPostingGroup = defineServiceFn({
 });
 
 /**
- * Delete material dimension
+ * Delete a material dimension.
+ *
+ * @remarks
+ * Removes the dimension with `id`. Fails when no such dimension can be
+ * deleted by the caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -2163,7 +2217,11 @@ export const deleteMaterialDimension = defineServiceFn({
 });
 
 /**
- * Delete material finish
+ * Delete a material finish.
+ *
+ * @remarks
+ * Removes the finish with `id`. Fails when no such finish can be deleted by
+ * the caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -2182,7 +2240,11 @@ export const deleteMaterialFinish = defineServiceFn({
 });
 
 /**
- * Delete material form
+ * Delete a material form (shape).
+ *
+ * @remarks
+ * Removes the form with `id`. Fails when no such form can be deleted by the
+ * caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -2198,7 +2260,11 @@ export const deleteMaterialForm = defineServiceFn({
 });
 
 /**
- * Delete material grade
+ * Delete a material grade.
+ *
+ * @remarks
+ * Removes the grade with `id`. Fails when no such grade can be deleted by
+ * the caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -2217,7 +2283,11 @@ export const deleteMaterialGrade = defineServiceFn({
 });
 
 /**
- * Delete material substance
+ * Delete a material substance.
+ *
+ * @remarks
+ * Removes the substance with `id`. Fails when no such substance can be
+ * deleted by the caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -2236,7 +2306,12 @@ export const deleteMaterialSubstance = defineServiceFn({
 });
 
 /**
- * Delete method material
+ * Delete a material from a make method's bill of materials.
+ *
+ * @remarks
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held.
  *
  * @mcp destructive
  */
@@ -2322,7 +2397,12 @@ export const deleteMethodMaterials = defineServiceFn({
 });
 
 /**
- * Assert method operation is draft
+ * Check that a method operation belongs to a Draft make method version.
+ *
+ * @remarks
+ * Answers an error when the version is Active or Archived. Changes nothing.
+ *
+ * @param operationId - The method operation to check.
  *
  * @mcp
  */
@@ -2349,7 +2429,13 @@ export const assertMethodOperationIsDraft = defineServiceFn({
 });
 
 /**
- * Delete method operation step
+ * Delete a step from a method operation.
+ *
+ * @remarks
+ * Only a Draft method version can change. Refused when the method's revision
+ * is released and release control enforces it, or a change notice holds it;
+ * with release control on warn the call goes ahead and `notice` says why it
+ * would have been held.
  *
  * @mcp destructive
  */
@@ -2383,7 +2469,10 @@ export const deleteMethodOperationStep = defineServiceFn({
 });
 
 /**
- * Delete method operation step slide
+ * Delete a slide from a method operation step.
+ *
+ * @remarks
+ * Only a Draft method version can change.
  *
  * @mcp destructive
  */
@@ -2411,7 +2500,12 @@ export const deleteMethodOperationStepSlide = defineServiceFn({
 });
 
 /**
- * Delete method operation parameter
+ * Delete a parameter from a method operation.
+ *
+ * @remarks
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held.
  *
  * @mcp destructive
  */
@@ -2442,7 +2536,12 @@ export const deleteMethodOperationParameter = defineServiceFn({
 });
 
 /**
- * Delete method operation tool
+ * Delete a tool from a method operation.
+ *
+ * @remarks
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held.
  *
  * @mcp destructive
  */
@@ -2473,7 +2572,12 @@ export const deleteMethodOperationTool = defineServiceFn({
 });
 
 /**
- * Delete unit of measure
+ * Delete a unit of measure.
+ *
+ * @remarks
+ * Removes the unit with `id`. Fails when no such unit can be deleted by the
+ * caller, or the database refuses it. Use getUnitOfMeasureUsage first to see
+ * what still uses it.
  *
  * @mcp destructive
  */
@@ -2488,7 +2592,10 @@ export const deleteUnitOfMeasure = defineServiceFn({
 });
 
 /**
- * Get configuration parameters
+ * List an item's configuration parameters and their groups.
+ *
+ * @remarks
+ * Answers `groups` and `parameters`.
  *
  * @mcp read
  */
@@ -2505,7 +2612,7 @@ export const getConfigurationParameters = defineServiceFn({
 });
 
 /**
- * Get configuration rules
+ * List an item's configuration rules.
  *
  * @mcp read
  */
@@ -2522,7 +2629,7 @@ export const getConfigurationRules = defineServiceFn({
 });
 
 /**
- * Get consumable
+ * Get a consumable's details by item id.
  *
  * @mcp read
  */
@@ -2542,7 +2649,12 @@ export const getConsumable = defineServiceFn({
 });
 
 /**
- * Get consumables
+ * List the company's consumables.
+ *
+ * @remarks
+ * `search` matches the readable id, name, description, supplier ids and
+ * manufacturer part number. `supplierId` keeps consumables with that
+ * supplier.
  *
  * @mcp read
  */
@@ -2571,7 +2683,7 @@ export const getConsumables = defineServiceFn({
 });
 
 /**
- * Get item
+ * Get an item's own row by id.
  *
  * @mcp read
  */
@@ -2587,7 +2699,7 @@ export const getItem = defineServiceFn({
 });
 
 /**
- * Get item cost
+ * Get an item's cost row, with its readable id.
  *
  * @mcp read
  */
@@ -2607,7 +2719,10 @@ export const getItemCost = defineServiceFn({
 });
 
 /**
- * Get item cost history
+ * List an item's cost ledger entries from the last year, newest first.
+ *
+ * @remarks
+ * At most 500 entries.
  *
  * @mcp read
  */
@@ -2627,7 +2742,7 @@ export const getItemCostHistory = defineServiceFn({
 });
 
 /**
- * Get item customer part
+ * Get a customer part mapping by id, with the customer's id and name.
  *
  * @mcp read
  */
@@ -2651,7 +2766,7 @@ export const getItemCustomerPart = defineServiceFn({
 });
 
 /**
- * Get item customer parts
+ * List the customer part mappings of an item, each with the customer's id and name.
  *
  * @mcp read
  */
@@ -2671,7 +2786,11 @@ export const getItemCustomerParts = defineServiceFn({
 });
 
 /**
- * Get item demand
+ * List an item's weekly demand at a location for the given periods.
+ *
+ * @remarks
+ * Answers the item's actual demand, forecasts, projections and planning for
+ * the periods.
  *
  * @param periods - The weekly period ids, earliest first, from
  *   `shared_getPlanningPeriods` for the same location.
@@ -2697,7 +2816,7 @@ export const getItemDemand = defineServiceFn({
 });
 
 /**
- * Get demand forecast sources
+ * List what feeds an item's demand forecast at a location for the given periods.
  *
  * @param periods - The weekly period ids, earliest first, from
  *   `shared_getPlanningPeriods` for the same location.
@@ -2723,7 +2842,7 @@ export const getDemandForecastSources = defineServiceFn({
 });
 
 /**
- * Get item files
+ * List the files on an item's Files tab.
  *
  * @mcp read
  */
@@ -2740,7 +2859,7 @@ export const getItemFiles = defineServiceFn({
 });
 
 /**
- * Get item posting group
+ * Get an item posting group by id.
  *
  * @mcp read
  */
@@ -2759,7 +2878,10 @@ export const getItemPostingGroup = defineServiceFn({
 });
 
 /**
- * Get item posting groups
+ * List the company's item posting groups.
+ *
+ * @remarks
+ * `search` matches the name.
  *
  * @mcp read
  */
@@ -2787,7 +2909,7 @@ export const getItemPostingGroups = defineServiceFn({
 });
 
 /**
- * Get item posting groups list
+ * List every item posting group's id and name, sorted by name.
  *
  * @mcp read
  */
@@ -2806,7 +2928,12 @@ export const getItemPostingGroupsList = defineServiceFn({
 });
 
 /**
- * Get item manufacturing
+ * Get an item's manufacturing settings: batch size, scrap percentage, lead time.
+ *
+ * @remarks
+ * Reads the item's replenishment row.
+ *
+ * @param id - The item's id.
  *
  * @mcp read
  */
@@ -2826,7 +2953,7 @@ export const getItemManufacturing = defineServiceFn({
 });
 
 /**
- * Get item planning
+ * Get an item's planning settings at a location.
  *
  * @remarks
  * The item's planning row at the location, with
@@ -2870,7 +2997,7 @@ export const getItemPlanning = defineServiceFn({
 });
 
 /**
- * Get item quantities
+ * Get an item's stock quantities at a location.
  *
  * @mcp read
  */
@@ -2891,7 +3018,11 @@ export const getItemQuantities = defineServiceFn({
 });
 
 /**
- * On-hand quantity per item for the Item picker's badge, as a plain map
+ * Get the on-hand quantity of every item at a location, as a map of item id to quantity.
+ *
+ * @remarks
+ * Items with nothing on hand are left out. Pass `all` as `locationId` to
+ * total every location.
  *
  * @mcp read
  */
@@ -2911,7 +3042,7 @@ export const getItemStockQuantitiesByLocation = defineServiceFn({
 });
 
 /**
- * Get item replenishment
+ * Get an item's replenishment settings, including the preferred supplier.
  *
  * @mcp read
  */
@@ -2931,7 +3062,10 @@ export const getItemReplenishment = defineServiceFn({
 });
 
 /**
- * Get item supersession
+ * Get the supersession set on an item, with its successor's id, number and name.
+ *
+ * @remarks
+ * Null when the item has none.
  *
  * @mcp read
  */
@@ -2951,7 +3085,11 @@ export const getItemSupersession = defineServiceFn({
 });
 
 /**
- * Get item supersessions for items
+ * List the supersession of each of the given items.
+ *
+ * @remarks
+ * Each row has the mode, successor, effectivity date and conversion factor.
+ * Items with no supersession are left out.
  *
  * @mcp read
  */
@@ -2971,7 +3109,10 @@ export const getItemSupersessionsForItems = defineServiceFn({
 });
 
 /**
- * Get supersession chain
+ * Follow an item's successors, one after another, up to five links.
+ *
+ * @remarks
+ * Stops at an item with no successor, or when a loop is found.
  *
  * @mcp read
  */
@@ -2988,7 +3129,7 @@ export const getSupersessionChain = defineServiceFn({
 });
 
 /**
- * Get item storage unit quantities
+ * List an item's quantities at a location, by tracking id.
  *
  * @mcp read
  */
@@ -3009,7 +3150,9 @@ export const getItemStorageUnitQuantities = defineServiceFn({
 });
 
 /**
- * Get item unit sale price
+ * Get an item's sales settings: unit sale price and warranty months.
+ *
+ * @param id - The item's id.
  *
  * @mcp read
  */
@@ -3029,7 +3172,12 @@ export const getItemUnitSalePrice = defineServiceFn({
 });
 
 /**
- * Where a material or consumable is used
+ * List the records that use a material or consumable.
+ *
+ * @remarks
+ * Answers the issues, job materials, bill of materials lines, purchase order
+ * lines, receipts, quotes, sales order lines, shipments, supplier quotes,
+ * inspections and job material usage that name it.
  *
  * @mcp read
  */
@@ -3046,7 +3194,7 @@ export const getMaterialUsedIn = defineServiceFn({
 });
 
 /**
- * Get make methods
+ * List every make method version of an item.
  *
  * @mcp read
  */
@@ -3066,7 +3214,7 @@ export const getMakeMethods = defineServiceFn({
 });
 
 /**
- * Get make method by id
+ * Get a make method version by id.
  *
  * @mcp read
  */
@@ -3090,7 +3238,7 @@ export const getMakeMethodById = defineServiceFn({
 });
 
 /**
- * Get material
+ * Get a material's details by item id.
  *
  * @mcp read
  */
@@ -3110,7 +3258,11 @@ export const getMaterial = defineServiceFn({
 });
 
 /**
- * Get materials
+ * List the company's materials.
+ *
+ * @remarks
+ * `search` matches the readable id, name, description, supplier ids and
+ * manufacturer part number. `supplierId` keeps materials with that supplier.
  *
  * @mcp read
  */
@@ -3139,7 +3291,7 @@ export const getMaterials = defineServiceFn({
 });
 
 /**
- * Get material dimension
+ * Get a material dimension by id.
  *
  * @mcp read
  */
@@ -3158,7 +3310,13 @@ export const getMaterialDimension = defineServiceFn({
 });
 
 /**
- * Get material dimensions
+ * List material dimensions, metric or imperial.
+ *
+ * @remarks
+ * Includes the built-in dimensions. `search` matches the name, form name and
+ * id.
+ *
+ * @param isMetric - True for metric dimensions, false for imperial.
  *
  * @mcp read
  */
@@ -3187,7 +3345,12 @@ export const getMaterialDimensions = defineServiceFn({
 });
 
 /**
- * Get material dimension list
+ * List the dimensions of a material form, metric or imperial.
+ *
+ * @remarks
+ * Includes the built-in dimensions.
+ *
+ * @param isMetric - True for metric dimensions, false for imperial.
  *
  * @mcp read
  */
@@ -3208,7 +3371,7 @@ export const getMaterialDimensionList = defineServiceFn({
 });
 
 /**
- * Get material finish
+ * Get a material finish by id.
  *
  * @mcp read
  */
@@ -3224,7 +3387,11 @@ export const getMaterialFinish = defineServiceFn({
 });
 
 /**
- * Get material finishes
+ * List material finishes, each with its substance name.
+ *
+ * @remarks
+ * Includes the built-in finishes. `search` matches the name, substance name
+ * and id.
  *
  * @mcp read
  */
@@ -3252,7 +3419,10 @@ export const getMaterialFinishes = defineServiceFn({
 });
 
 /**
- * Get material finish list
+ * List the finishes of a material substance.
+ *
+ * @remarks
+ * Includes the built-in finishes.
  *
  * @mcp read
  */
@@ -3272,7 +3442,7 @@ export const getMaterialFinishList = defineServiceFn({
 });
 
 /**
- * Get material form
+ * Get a material form (shape) by id.
  *
  * @mcp read
  */
@@ -3288,7 +3458,10 @@ export const getMaterialForm = defineServiceFn({
 });
 
 /**
- * Get material forms
+ * List material forms (shapes).
+ *
+ * @remarks
+ * Includes the built-in forms. `search` matches the name.
  *
  * @mcp read
  */
@@ -3316,7 +3489,10 @@ export const getMaterialForms = defineServiceFn({
 });
 
 /**
- * Get material forms list
+ * List every material form's id, name and code, sorted by name.
+ *
+ * @remarks
+ * Includes the built-in forms.
  *
  * @mcp read
  */
@@ -3332,7 +3508,11 @@ export const getMaterialFormsList = defineServiceFn({
 });
 
 /**
- * Get material grades
+ * List material grades, each with its substance name.
+ *
+ * @remarks
+ * Includes the built-in grades. `search` matches the name, substance name
+ * and id.
  *
  * @mcp read
  */
@@ -3360,7 +3540,7 @@ export const getMaterialGrades = defineServiceFn({
 });
 
 /**
- * Get material grade
+ * Get a material grade by id.
  *
  * @mcp read
  */
@@ -3376,7 +3556,10 @@ export const getMaterialGrade = defineServiceFn({
 });
 
 /**
- * Get material grade list
+ * List the grades of a material substance.
+ *
+ * @remarks
+ * Includes the built-in grades.
  *
  * @mcp read
  */
@@ -3396,7 +3579,7 @@ export const getMaterialGradeList = defineServiceFn({
 });
 
 /**
- * Get material substance
+ * Get a material substance by id.
  *
  * @mcp read
  */
@@ -3415,7 +3598,10 @@ export const getMaterialSubstance = defineServiceFn({
 });
 
 /**
- * Get material substances
+ * List material substances.
+ *
+ * @remarks
+ * Includes the built-in substances. `search` matches the name.
  *
  * @mcp read
  */
@@ -3443,7 +3629,10 @@ export const getMaterialSubstances = defineServiceFn({
 });
 
 /**
- * Get material substances list
+ * List every material substance's id, name and code, sorted by name.
+ *
+ * @remarks
+ * Includes the built-in substances.
  *
  * @mcp read
  */
@@ -3462,7 +3651,11 @@ export const getMaterialSubstancesList = defineServiceFn({
 });
 
 /**
- * Get method materials
+ * List bill of materials lines across the company's make methods.
+ *
+ * @remarks
+ * Each line carries its item and the item its make method belongs to.
+ * Correction materials are left out.
  *
  * @mcp read
  */
@@ -3490,7 +3683,11 @@ export const getMethodMaterials = defineServiceFn({
 });
 
 /**
- * Get method materials by make method
+ * List the bill of materials lines of one make method, in order.
+ *
+ * @remarks
+ * Each line carries its item's tracking and sourcing and the steps it is
+ * linked to. Correction materials are left out.
  *
  * @mcp read
  */
@@ -3512,7 +3709,11 @@ export const getMethodMaterialsByMakeMethod = defineServiceFn({
 });
 
 /**
- * Get method operations
+ * List bill of process operations across the company's make methods.
+ *
+ * @remarks
+ * Each operation carries the item its make method belongs to. Correction
+ * operations are left out.
  *
  * @mcp read
  */
@@ -3540,7 +3741,10 @@ export const getMethodOperations = defineServiceFn({
 });
 
 /**
- * Get method operations by make method id
+ * List a make method's operations in order, with tools, parameters, steps and slides.
+ *
+ * @remarks
+ * Correction operations are left out.
  *
  * @mcp read
  */
@@ -3562,7 +3766,10 @@ export const getMethodOperationsByMakeMethodId = defineServiceFn({
 });
 
 /**
- * Get method tree
+ * Get a make method's bill of materials as a tree.
+ *
+ * @remarks
+ * Sub-assemblies appear as children.
  *
  * @mcp read
  */
@@ -3584,7 +3791,11 @@ export const getMethodTree = defineServiceFn({
 });
 
 /**
- * Get bom item attributes
+ * Get the attributes costing needs for each of the given items.
+ *
+ * @remarks
+ * Per item: the readable id, revision, tracking type, replenishment system,
+ * item posting group name, lot size and lead time.
  *
  * @mcp read
  */
@@ -3604,7 +3815,10 @@ export const getBomItemAttributes = defineServiceFn({
 });
 
 /**
- * Get open job materials
+ * List the open job materials still to be issued for an item at a location.
+ *
+ * @remarks
+ * Each line has the quantity to issue, the job, and its due date.
  *
  * @mcp read
  */
@@ -3623,7 +3837,10 @@ export const getOpenJobMaterials = defineServiceFn({
 });
 
 /**
- * Get open production orders
+ * List the open production orders for an item at a location.
+ *
+ * @remarks
+ * Each has the quantity, the due date and the document it comes from.
  *
  * @mcp read
  */
@@ -3642,7 +3859,11 @@ export const getOpenProductionOrders = defineServiceFn({
 });
 
 /**
- * Get open purchase order lines
+ * List the open purchase order lines for an item at a location.
+ *
+ * @remarks
+ * Each has the quantity, the promised, due and order dates, and the lead
+ * time.
  *
  * @mcp read
  */
@@ -3661,7 +3882,10 @@ export const getOpenPurchaseOrderLines = defineServiceFn({
 });
 
 /**
- * Get open sales order lines
+ * List the open sales order lines for an item at a location.
+ *
+ * @remarks
+ * Each has the quantity still to send and the promised date.
  *
  * @mcp read
  */
@@ -3680,7 +3904,7 @@ export const getOpenSalesOrderLines = defineServiceFn({
 });
 
 /**
- * Get part
+ * Get a part's details by item id.
  *
  * @mcp read
  */
@@ -3700,7 +3924,11 @@ export const getPart = defineServiceFn({
 });
 
 /**
- * Get parts
+ * List the company's parts.
+ *
+ * @remarks
+ * `search` matches the readable id, name, description, supplier ids and
+ * manufacturer part number. `supplierId` keeps parts with that supplier.
  *
  * @mcp read
  */
@@ -3729,7 +3957,7 @@ export const getParts = defineServiceFn({
 });
 
 /**
- * Get item mpns list
+ * List every distinct manufacturer part number in use, sorted.
  *
  * @mcp read
  */
@@ -3745,7 +3973,7 @@ export const getItemMpnsList = defineServiceFn({
 });
 
 /**
- * Get parts list
+ * List every active part's id, name and readable id with revision, sorted by name.
  *
  * @mcp read
  */
@@ -3761,7 +3989,11 @@ export const getPartsList = defineServiceFn({
 });
 
 /**
- * Where a part, tool or service is used
+ * List the records that use a part, tool or service.
+ *
+ * @remarks
+ * Answers the records that name it, such as issues, job materials, bill of
+ * materials lines, order lines, receipts and shipments.
  *
  * @mcp read
  */
@@ -3778,7 +4010,10 @@ export const getPartUsedIn = defineServiceFn({
 });
 
 /**
- * Get pick method
+ * Get an item's pick method at a location.
+ *
+ * @remarks
+ * Null when there is none.
  *
  * @mcp read
  */
@@ -3799,7 +4034,7 @@ export const getPickMethod = defineServiceFn({
 });
 
 /**
- * Get pick methods
+ * List an item's pick methods, one per location.
  *
  * @mcp read
  */
@@ -3819,7 +4054,11 @@ export const getPickMethods = defineServiceFn({
 });
 
 /**
- * Get services
+ * List the company's services.
+ *
+ * @remarks
+ * `search` matches the readable id, name, description and supplier ids.
+ * `group` and `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -3849,7 +4088,7 @@ export const getServices = defineServiceFn({
 });
 
 /**
- * Get service
+ * Get a service's details by item id.
  *
  * @mcp read
  */
@@ -3869,7 +4108,7 @@ export const getService = defineServiceFn({
 });
 
 /**
- * Get services list
+ * List every active service's id, name and readable id with revision, sorted by name.
  *
  * @mcp read
  */
@@ -3885,7 +4124,9 @@ export const getServicesList = defineServiceFn({
 });
 
 /**
- * Get supplier parts
+ * List an item's active supplier parts.
+ *
+ * @param id - The item's id.
  *
  * @mcp read
  */
@@ -3905,7 +4146,7 @@ export const getSupplierParts = defineServiceFn({
 });
 
 /**
- * Get supplier parts by supplier
+ * List a supplier's active supplier parts, each with its item.
  *
  * @mcp read
  */
@@ -3925,7 +4166,7 @@ export const getSupplierPartsBySupplier = defineServiceFn({
 });
 
 /**
- * Get tool
+ * Get a tool's details by item id.
  *
  * @mcp read
  */
@@ -3945,7 +4186,11 @@ export const getTool = defineServiceFn({
 });
 
 /**
- * Get tools
+ * List the company's tools.
+ *
+ * @remarks
+ * `search` matches the readable id, name, description, supplier ids and
+ * manufacturer part number. `supplierId` keeps tools with that supplier.
  *
  * @mcp read
  */
@@ -3974,7 +4219,7 @@ export const getTools = defineServiceFn({
 });
 
 /**
- * Get unit of measure
+ * Get a unit of measure by id.
  *
  * @mcp read
  */
@@ -3987,7 +4232,11 @@ export const getUnitOfMeasure = defineServiceFn({
 });
 
 /**
- * Which tables still reference a unit of measure, and how many rows each; empty means safe to delete (or id not visible to the caller)
+ * List the tables that still use a unit of measure, with a row count for each.
+ *
+ * @remarks
+ * An empty answer means the unit is safe to delete, or the id is not visible
+ * to the caller.
  *
  * @mcp read
  */
@@ -4000,7 +4249,10 @@ export const getUnitOfMeasureUsage = defineServiceFn({
 });
 
 /**
- * Get unit of measures
+ * List the company's units of measure.
+ *
+ * @remarks
+ * `search` matches the name and code.
  *
  * @mcp read
  */
@@ -4025,7 +4277,7 @@ export const getUnitOfMeasures = defineServiceFn({
 });
 
 /**
- * Get unit of measures list
+ * List every unit of measure's name, code and active flag, sorted by name.
  *
  * @mcp read
  */
@@ -4038,7 +4290,13 @@ export const getUnitOfMeasuresList = defineServiceFn({
 });
 
 /**
- * Update configuration parameter group order
+ * Set the sort order of a configuration parameter group.
+ *
+ * @remarks
+ * Fails when no such group can be changed by the caller.
+ *
+ * @param id - The group to move.
+ * @param sortOrder - The new position.
  *
  * @mcp
  */
@@ -4061,7 +4319,13 @@ export const updateConfigurationParameterGroupOrder = defineServiceFn({
 });
 
 /**
- * Update default revision
+ * Make an item revision the default one used by bill of materials lines.
+ *
+ * @remarks
+ * Points every bill of materials line that uses any revision of this
+ * readable id at the item with `id`, and at its Active make method.
+ *
+ * @param id - The revision to make the default.
  *
  * @mcp
  */
@@ -4080,11 +4344,13 @@ export const updateDefaultRevision = defineServiceFn({
 });
 
 /**
- * Update configuration parameter order
+ * Set a configuration parameter's sort order or group.
  *
  * @remarks
  * A `configurationParameterGroupId` must be one of the parameter's item's
  * groups.
+ *
+ * @param id - The parameter to move.
  *
  * @mcp
  */
@@ -4111,7 +4377,14 @@ export const updateConfigurationParameterOrder = defineServiceFn({
 });
 
 /**
- * Update item cost
+ * Set an item's unit cost by hand.
+ *
+ * @remarks
+ * Writes `cost.unitCost` on the item's cost row and marks the cost as
+ * adjusted. It does not change the costing method. To roll the cost up from
+ * the make method, use recalculateItemCost.
+ *
+ * @param cost - The new cost, as `{ unitCost }`.
  *
  * @mcp
  */
@@ -4134,7 +4407,15 @@ export const updateItemCost = defineServiceFn({
 });
 
 /**
- * Update material order
+ * Set the order of bill of materials lines in one make method.
+ *
+ * @remarks
+ * Every line must belong to the same make method. Refused when the method's
+ * revision is released and release control enforces it, or a change notice
+ * holds it; with release control on warn the call goes ahead and `notice`
+ * says why it would have been held.
+ *
+ * @param updates - One entry per line: its `id` and the new `order`.
  *
  * @mcp
  */
@@ -4165,7 +4446,15 @@ export const updateMaterialOrder = defineServiceFn({
 });
 
 /**
- * Update operation order
+ * Set the order of operations in one make method.
+ *
+ * @remarks
+ * Every operation must belong to the same make method. Refused when the
+ * method's revision is released and release control enforces it, or a change
+ * notice holds it; with release control on warn the call goes ahead and
+ * `notice` says why it would have been held.
+ *
+ * @param updates - One entry per operation: its `id` and the new `order`.
  *
  * @mcp
  */
@@ -4196,7 +4485,13 @@ export const updateOperationOrder = defineServiceFn({
 });
 
 /**
- * Update revision
+ * Rename an item's revision label.
+ *
+ * @remarks
+ * Fails when no such item can be changed by the caller.
+ *
+ * @param id - The item (revision) to relabel.
+ * @param revision - The new revision label.
  *
  * @mcp
  */
@@ -4215,7 +4510,7 @@ export const updateRevision = defineServiceFn({
 });
 
 /**
- * Upsert configuration parameter
+ * Add a configuration parameter to an item, or change one.
  *
  * @remarks
  * As the configuration card's Add Parameter and parameter edit forms do:
@@ -4249,7 +4544,7 @@ export const upsertConfigurationParameter = defineServiceFn({
 });
 
 /**
- * Add or rename a configuration parameter group
+ * Add a configuration parameter group to an item, or rename one.
  *
  * @remarks
  * As the Add Group and Edit Group dialogs of a configurable item do: without
@@ -4285,7 +4580,14 @@ export const upsertConfigurationParameterGroup = defineServiceFn({
 });
 
 /**
- * Upsert configuration rule
+ * Set the configuration rule for a field of an item.
+ *
+ * @remarks
+ * Saves one rule per item and field: an existing rule for `field` is
+ * replaced.
+ *
+ * @param field - The field the rule sets.
+ * @param code - The rule's code.
  *
  * @mcp
  */
@@ -4308,7 +4610,10 @@ export const upsertConfigurationRule = defineServiceFn({
 });
 
 /**
- * Return the distinct processIds referenced by methodOperation rows on the item's active makeMethod
+ * List the distinct process ids used by the operations of an item's Active make method.
+ *
+ * @remarks
+ * Empty when the item has no Active make method.
  *
  * @mcp read
  */
@@ -4327,7 +4632,10 @@ export const getRecipeProcessIdsForItem = defineServiceFn({
 });
 
 /**
- * Fetch the shelf-life policy for an item
+ * Get an item's shelf-life policy.
+ *
+ * @remarks
+ * Null when the item has none.
  *
  * @mcp read
  */
@@ -4346,7 +4654,11 @@ export const getItemShelfLife = defineServiceFn({
 });
 
 /**
- * Returns true when the item's active make-method has at least one BOM input with a managed shelf-life policy
+ * Check whether any input of an item's bill of materials has a managed shelf life.
+ *
+ * @remarks
+ * Looks at the Active make method, or the first one when none is Active.
+ * Answers true or false.
  *
  * @mcp read
  */
@@ -4363,7 +4675,16 @@ export const getBomHasShelfLifeManagedInput = defineServiceFn({
 });
 
 /**
- * Atomic counterpart to {@link upsertPickMethod} + {@link upsertItemShelfLife}
+ * Save an item's pick method and shelf-life settings at a location, together.
+ *
+ * @remarks
+ * Updates the existing pick method of the item at the location and the
+ * item's shelf life in one transaction. The default storage unit and custom
+ * fields left out are cleared; `sortMethod` left out keeps its stored value.
+ * Fails when the item is not the company's.
+ *
+ * @param shelfLife - The shelf-life policy: mode, days, trigger process and
+ *   timing, and whether to calculate from the bill of materials.
  *
  * @mcp destructive
  */
@@ -4394,7 +4715,7 @@ export const upsertPickMethodWithShelfLife = defineServiceFn({
 });
 
 /**
- * Create a consumable
+ * Create a consumable, with its cost, storage unit and shelf life.
  *
  * @remarks
  * Writes the item and its consumable row, its item group and unit cost,
@@ -4450,12 +4771,13 @@ export const createConsumable = defineServiceFn({
 });
 
 /**
- * Update a consumable
+ * Change a consumable's details.
  *
  * @remarks
- * Creates a consumable (item row and consumable row) or updates one; on update `id` is the item id (uuid) or the consumable's readable id and the write is a full replace, so omitted optional fields are cleared.
- * An update never changes whether the consumable is active: `setItemActive`
- * does.
+ * Changes the consumable with `id`: the item row and the consumable row. A
+ * full replace: an optional field left out is cleared. It never creates a
+ * consumable: use createConsumable. It never changes whether the consumable
+ * is active: `setItemActive` does.
  *
  * @mcp
  */
@@ -4466,9 +4788,7 @@ export const updateConsumable = defineServiceFn({
         .string()
         .min(1)
         .max(255)
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        ),
+        .describe("The consumable to change: its item id or readable id."),
       readableId: z.string().optional(),
       name: z.string().min(1).max(255).describe(itemNameNote),
       description: z.string().optional().describe(itemDescriptionNote),
@@ -4509,9 +4829,17 @@ export const updateConsumable = defineServiceFn({
 });
 
 /**
- * Resolve extracted document line text to an item id: first through the
- * party's part mapping (customer part or supplier part), then by an exact
- * match on the item's readable id or name. Null when nothing matches.
+ * Match document line text to an item id.
+ *
+ * @remarks
+ * For each candidate text, tries the customer or supplier part mapping of
+ * `party` first, then an exact match on an item's readable id or name.
+ * Answers the item id, or null when nothing matches.
+ *
+ * @param party - `{ type: "customer" | "supplier", id }`: whose part numbers
+ *   to try first.
+ * @param candidates - The texts to match, such as a line's part number and
+ *   description.
  *
  * @mcp
  */
@@ -4541,7 +4869,7 @@ export const resolveItemIdFromExtractedText = defineServiceFn({
 });
 
 /**
- * Update item
+ * Change an item's name, description, tracking, replenishment and unit of measure.
  *
  * @remarks
  * Writes the item's own fields. Refused when the item is not of `type`, or
@@ -4597,7 +4925,10 @@ export const updateItem = defineServiceFn({
 });
 
 /**
- * Upsert item cost
+ * Change an item's cost settings: costing method, unit cost and item posting group.
+ *
+ * @remarks
+ * Writes the item's existing cost row. It never adds one.
  *
  * @mcp
  */
@@ -4622,27 +4953,21 @@ export const upsertItemCost = defineServiceFn({
 });
 
 /**
- * Create a pick method
+ * Save an item's pick method at a location.
  *
  * @remarks
- * Upsert pick method
+ * Sets the default storage unit and sort method of the item at the location.
+ * A pick method already there is replaced.
  *
  * @mcp
  */
 export const createPickMethod = defineServiceFn({
   input: z.looseObject({
-    itemId: z
-      .string()
-      .min(1)
-      .describe(
-        "Updates the existing record with this key; creates one when there is none."
-      ),
+    itemId: z.string().min(1).describe("The item to set the pick method for."),
     locationId: z
       .string()
       .min(1)
-      .describe(
-        "Updates the existing record with this key; creates one when there is none."
-      ),
+      .describe("The location the pick method applies to."),
     defaultStorageUnitId: z.string().optional(),
     sortMethod: z.enum(["Default", "FEFO", "FIFO", "LIFO"]).optional(),
     customFields: z.unknown().optional()
@@ -4660,10 +4985,12 @@ export const createPickMethod = defineServiceFn({
 });
 
 /**
- * Update a pick method
+ * Change an item's pick method at a location.
  *
  * @remarks
- * Upsert pick method
+ * Changes the default storage unit, sort method and custom fields of the
+ * pick method of the item at the location. Changes nothing when the item has
+ * no pick method there.
  *
  * @mcp
  */
@@ -4673,15 +5000,11 @@ export const updatePickMethod = defineServiceFn({
       itemId: z
         .string()
         .min(1)
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        ),
+        .describe("The item whose pick method to change."),
       locationId: z
         .string()
         .min(1)
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        ),
+        .describe("The location of the pick method to change."),
       defaultStorageUnitId: z.string().optional(),
       sortMethod: z.enum(["Default", "FEFO", "FIFO", "LIFO"]).optional(),
       customFields: z.unknown().optional()
@@ -4700,7 +5023,13 @@ export const updatePickMethod = defineServiceFn({
 });
 
 /**
- * Upsert item purchasing
+ * Set an item's purchasing settings: preferred supplier, lead time and purchasing unit.
+ *
+ * @remarks
+ * Writes the item's replenishment row. With a preferred supplier, the
+ * purchasing unit and conversion factor come from that supplier's part for
+ * the item, whatever is sent; without one the conversion factor is 1. Fails
+ * when the preferred supplier has no supplier part for the item.
  *
  * @mcp
  */
@@ -4725,10 +5054,10 @@ export const upsertItemPurchasing = defineServiceFn({
 });
 
 /**
- * Create a item posting group
+ * Create an item posting group.
  *
  * @remarks
- * Upsert item posting group
+ * Answers the new group.
  *
  * @mcp
  */
@@ -4739,7 +5068,7 @@ export const createItemPostingGroup = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new group gets its own id.")
       .optional()
   }),
   permission: { "parts.itemGroups": "Create" },
@@ -4755,10 +5084,10 @@ export const createItemPostingGroup = defineServiceFn({
 });
 
 /**
- * Update a item posting group
+ * Change an item posting group's name or description.
  *
  * @remarks
- * Upsert item posting group
+ * Changes the group with `id`.
  *
  * @mcp
  */
@@ -4768,10 +5097,7 @@ export const updateItemPostingGroup = defineServiceFn({
       name: z.string().min(1).max(255),
       description: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The item posting group to change.").optional()
     })
     .required({ id: true }),
   permission: { "parts.itemGroups": "Edit" },
@@ -4787,7 +5113,14 @@ export const updateItemPostingGroup = defineServiceFn({
 });
 
 /**
- * Upsert item customer part
+ * Add a customer's part number for an item, or change one.
+ *
+ * @remarks
+ * With `id`, changes that mapping. Without it, adds one.
+ *
+ * @param id - The mapping to change. Leave out to add one.
+ * @param customerPartId - The customer's own part number.
+ * @param customerPartRevision - The customer's revision of the part.
  *
  * @mcp
  */
@@ -4844,10 +5177,14 @@ export const upsertItemUnitSalePrice = defineServiceFn({
 });
 
 /**
- * Create a method material
+ * Add a material to a make method's bill of materials.
  *
  * @remarks
- * Upsert method material
+ * With `itemId`, the method type and sourcing type are copied from the item,
+ * whatever is sent. Refused when the method's revision is released and
+ * release control enforces it, or a change notice holds it; with release
+ * control on warn the call goes ahead and `notice` says why it would have
+ * been held.
  *
  * @mcp
  */
@@ -4900,21 +5237,20 @@ export const createMethodMaterial = defineServiceFn({
 });
 
 /**
- * Update a method material
+ * Change a bill of materials line of a make method.
  *
  * @remarks
- * Upsert method material
+ * Changes the line with `id`. Refused when the method's revision is released
+ * and release control enforces it, or a change notice holds it; with release
+ * control on warn the call goes ahead and `notice` says why it would have
+ * been held.
  *
  * @mcp
  */
 export const updateMethodMaterial = defineServiceFn({
   input: z
     .looseObject({
-      id: z
-        .string()
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        ),
+      id: z.string().describe("The bill of materials line to change."),
       makeMethodId: z.string().min(1),
       order: z.number().min(0),
       itemType: z.enum(["Part", "Material", "Consumable"]),
@@ -4959,10 +5295,13 @@ export const updateMethodMaterial = defineServiceFn({
 });
 
 /**
- * Create a method operation
+ * Add an operation to a make method's bill of process.
  *
  * @remarks
- * Upsert method operation
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held. Answers the
+ * new operation's `id`.
  *
  * @mcp
  */
@@ -5038,9 +5377,7 @@ export const createMethodOperation = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe(
-        "Updates the existing record with this key; creates one when there is none."
-      )
+      .describe("Leave out. The new operation gets its own id.")
       .optional()
   }),
   permission: service.itemRule("Create", {
@@ -5068,10 +5405,14 @@ export const createMethodOperation = defineServiceFn({
 });
 
 /**
- * Update a method operation
+ * Change an operation of a make method's bill of process.
  *
  * @remarks
- * Upsert method operation
+ * Changes the operation with `id`. It never moves the operation into or out
+ * of a correction. Refused when the method's revision is released and
+ * release control enforces it, or a change notice holds it; with release
+ * control on warn the call goes ahead and `notice` says why it would have
+ * been held.
  *
  * @mcp
  */
@@ -5146,12 +5487,7 @@ export const updateMethodOperation = defineServiceFn({
       operationUnitCost: z.number().min(0).optional(),
       operationLeadTime: z.number().min(0).optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        )
-        .optional()
+      id: z.string().describe("The method operation to change.").optional()
     })
     .required({ id: true }),
   // The route gated on create; the write runs under the update policy.
@@ -5189,7 +5525,10 @@ export const updateMethodOperation = defineServiceFn({
  *
  * @param id - The method operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
+ *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
+ *   revision. An unknown number, or a bare number with several revisions, is
+ *   refused. Empty text clears it.
  *
  * @mcp
  */
@@ -5218,10 +5557,13 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
 });
 
 /**
- * Create a method operation step
+ * Add a step to a method operation.
  *
  * @remarks
- * Upsert method operation step
+ * Only a Draft method version can change. Refused when the method's revision
+ * is released and release control enforces it, or a change notice holds it;
+ * with release control on warn the call goes ahead and `notice` says why it
+ * would have been held. Answers the new step's `id`.
  *
  * @mcp
  */
@@ -5248,7 +5590,7 @@ export const createMethodOperationStep = defineServiceFn({
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new step gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -5283,10 +5625,13 @@ export const createMethodOperationStep = defineServiceFn({
 });
 
 /**
- * Update a method operation step
+ * Change a step of a method operation.
  *
  * @remarks
- * Upsert method operation step
+ * Changes the step with `id`. Only a Draft method version can change.
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held.
  *
  * @mcp
  */
@@ -5312,10 +5657,7 @@ export const updateMethodOperationStep = defineServiceFn({
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
       sortOrder: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The step to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -5358,7 +5700,13 @@ export const updateMethodOperationStep = defineServiceFn({
 });
 
 /**
- * Duplicate method operation step
+ * Copy a method operation step.
+ *
+ * @remarks
+ * Only a Draft method version can change. Needs Create on the page of the
+ * item's type.
+ *
+ * @param id - The step to copy.
  *
  * @mcp
  */
@@ -5386,10 +5734,10 @@ export const duplicateMethodOperationStep = defineServiceFn({
 });
 
 /**
- * Create a method operation step slide
+ * Add a slide to a method operation step.
  *
  * @remarks
- * Upsert method operation step slide
+ * Only a Draft method version can change. Answers the new slide's `id`.
  *
  * @mcp
  */
@@ -5416,7 +5764,7 @@ export const createMethodOperationStepSlide = defineServiceFn({
       .optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new slide gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -5442,10 +5790,10 @@ export const createMethodOperationStepSlide = defineServiceFn({
 });
 
 /**
- * Update a method operation step slide
+ * Change a slide of a method operation step.
  *
  * @remarks
- * Upsert method operation step slide
+ * Changes the slide with `id`. Only a Draft method version can change.
  *
  * @mcp
  */
@@ -5471,10 +5819,7 @@ export const updateMethodOperationStepSlide = defineServiceFn({
         )
         .nullable()
         .optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The slide to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -5502,10 +5847,13 @@ export const updateMethodOperationStepSlide = defineServiceFn({
 });
 
 /**
- * Create a method operation parameter
+ * Add a parameter to a method operation.
  *
  * @remarks
- * Upsert method operation parameter
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held. Answers the
+ * new parameter's `id`.
  *
  * @mcp
  */
@@ -5516,7 +5864,7 @@ export const createMethodOperationParameter = defineServiceFn({
     value: z.string().min(1),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new parameter gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -5545,10 +5893,13 @@ export const createMethodOperationParameter = defineServiceFn({
 });
 
 /**
- * Update a method operation parameter
+ * Change a parameter of a method operation.
  *
  * @remarks
- * Upsert method operation parameter
+ * Changes the parameter with `id`. Refused when the method's revision is
+ * released and release control enforces it, or a change notice holds it;
+ * with release control on warn the call goes ahead and `notice` says why it
+ * would have been held.
  *
  * @mcp
  */
@@ -5558,10 +5909,7 @@ export const updateMethodOperationParameter = defineServiceFn({
       operationId: z.string().min(1),
       key: z.string().min(1),
       value: z.string().min(1),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The parameter to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -5593,10 +5941,13 @@ export const updateMethodOperationParameter = defineServiceFn({
 });
 
 /**
- * Create a method operation tool
+ * Add a tool to a method operation.
  *
  * @remarks
- * Upsert method operation tool
+ * Refused when the method's revision is released and release control
+ * enforces it, or a change notice holds it; with release control on warn the
+ * call goes ahead and `notice` says why it would have been held. Answers the
+ * new tool line's `id`.
  *
  * @mcp
  */
@@ -5607,7 +5958,7 @@ export const createMethodOperationTool = defineServiceFn({
     quantity: z.number().min(0.000001),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new tool line gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -5636,10 +5987,13 @@ export const createMethodOperationTool = defineServiceFn({
 });
 
 /**
- * Update a method operation tool
+ * Change a tool of a method operation.
  *
  * @remarks
- * Upsert method operation tool
+ * Changes the tool line with `id`. Refused when the method's revision is
+ * released and release control enforces it, or a change notice holds it;
+ * with release control on warn the call goes ahead and `notice` says why it
+ * would have been held.
  *
  * @mcp
  */
@@ -5649,10 +6003,7 @@ export const updateMethodOperationTool = defineServiceFn({
       operationId: z.string().min(1),
       toolId: z.string().min(1),
       quantity: z.number().min(0.000001),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The tool line to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -5684,7 +6035,18 @@ export const updateMethodOperationTool = defineServiceFn({
 });
 
 /**
- * Set method material step link
+ * Link a bill of materials line to a method operation step, or unlink it.
+ *
+ * @remarks
+ * With `linked` true, links the line to the step, with the optional
+ * `quantity` the step uses; linking again updates the quantity when one is
+ * sent. With false, removes the link. A `quantity` must be above zero and
+ * not above the line's quantity. Only a Draft method version can change.
+ *
+ * @param methodMaterialId - The bill of materials line.
+ * @param methodOperationStepId - The step.
+ * @param linked - True to link, false to unlink.
+ * @param quantity - How much of the line the step uses.
  *
  * @mcp destructive
  */
@@ -5752,7 +6114,18 @@ export const setMethodMaterialStepLink = defineServiceFn({
 });
 
 /**
- * Set method operation tool step link
+ * Link a tool of a method operation to one of its steps, or unlink it.
+ *
+ * @remarks
+ * With `linked` true, links the tool to the step; when the operation does
+ * not list the tool yet, it is added with quantity 1. With false, removes
+ * the link. The step must belong to the operation. Only a Draft method
+ * version can change.
+ *
+ * @param operationId - The method operation.
+ * @param toolId - The tool item.
+ * @param methodOperationStepId - The step.
+ * @param linked - True to link, false to unlink.
  *
  * @mcp destructive
  */
@@ -5801,7 +6174,7 @@ export const setMethodOperationToolStepLink = defineServiceFn({
 });
 
 /**
- * Create a material
+ * Create a material, with one revision per size.
  *
  * @remarks
  * Creates a material as the New Material form does, with one revision per
@@ -5887,7 +6260,7 @@ export const createMaterial = defineServiceFn({
 });
 
 /**
- * Update a material
+ * Change a material's details, by item id or readable id.
  *
  * @remarks
  * Updates a material by item id or readable id; an update keeps any optional field it leaves out, and `sizes` adds a revision per new size.
@@ -6016,10 +6389,10 @@ export const upsertMaterialFinish = defineServiceFn({
 });
 
 /**
- * Create a material form
+ * Create a material form (shape).
  *
  * @remarks
- * Upsert material form
+ * Answers the new form.
  *
  * @mcp
  */
@@ -6030,7 +6403,7 @@ export const createMaterialForm = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new form gets its own id.")
       .optional()
   }),
   permission: { "parts.shapes": "Create" },
@@ -6046,10 +6419,10 @@ export const createMaterialForm = defineServiceFn({
 });
 
 /**
- * Update a material form
+ * Change a material form's name or code.
  *
  * @remarks
- * Upsert material form
+ * Changes the form with `id`.
  *
  * @mcp
  */
@@ -6059,10 +6432,7 @@ export const updateMaterialForm = defineServiceFn({
       name: z.string().min(1).max(255),
       code: z.string().min(1).max(10),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The material form to change.").optional()
     })
     .required({ id: true }),
   permission: { "parts.shapes": "Edit" },
@@ -6104,7 +6474,11 @@ export const upsertMaterialGrade = defineServiceFn({
 });
 
 /**
- * Delete material type
+ * Delete a material type.
+ *
+ * @remarks
+ * Removes the type with `id`. Fails when no such type can be deleted by the
+ * caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -6120,7 +6494,10 @@ export const deleteMaterialType = defineServiceFn({
 });
 
 /**
- * Get material types
+ * List material types, each with its substance and form names.
+ *
+ * @remarks
+ * Includes the built-in types.
  *
  * @mcp read
  */
@@ -6148,7 +6525,7 @@ export const getMaterialTypes = defineServiceFn({
 });
 
 /**
- * Get material type
+ * Get a material type by id.
  *
  * @mcp read
  */
@@ -6164,7 +6541,10 @@ export const getMaterialType = defineServiceFn({
 });
 
 /**
- * Get material type list
+ * List the material types of a substance and form pair.
+ *
+ * @remarks
+ * Includes the built-in types.
  *
  * @mcp read
  */
@@ -6222,10 +6602,10 @@ export const upsertMaterialType = defineServiceFn({
 });
 
 /**
- * Create a material substance
+ * Create a material substance.
  *
  * @remarks
- * Upsert material substance
+ * Answers the new substance.
  *
  * @mcp
  */
@@ -6236,7 +6616,7 @@ export const createMaterialSubstance = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new substance gets its own id.")
       .optional()
   }),
   permission: { "parts.substances": "Create" },
@@ -6252,10 +6632,10 @@ export const createMaterialSubstance = defineServiceFn({
 });
 
 /**
- * Update a material substance
+ * Change a material substance's name or code.
  *
  * @remarks
- * Upsert material substance
+ * Changes the substance with `id`.
  *
  * @mcp
  */
@@ -6265,10 +6645,7 @@ export const updateMaterialSubstance = defineServiceFn({
       name: z.string().min(1).max(255),
       code: z.string().min(1).max(10),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The material substance to change.").optional()
     })
     .required({ id: true }),
   permission: { "parts.substances": "Edit" },
@@ -6284,10 +6661,14 @@ export const updateMaterialSubstance = defineServiceFn({
 });
 
 /**
- * Create a service
+ * Create a service.
  *
  * @remarks
- * Creates a service (item row and service row) or updates one
+ * Inserts the service's item, always counted in Each, and its service row,
+ * with the item posting group and unit cost. The service's readable id is
+ * its `name`: refused when a service with that name already exists.
+ * `unitOfMeasureCode` is ignored. Answers the new service. Use updateService
+ * to change one.
  *
  * @mcp
  */
@@ -6296,9 +6677,7 @@ export const createService = defineServiceFn({
     id: z
       .string()
       .max(255)
-      .describe(
-        "Updates the existing record with this key; creates one when there is none."
-      )
+      .describe("Leave out. A service's id is its name.")
       .optional(),
     readableId: z.string().optional(),
     name: z.string().min(1).max(100).describe(itemNameNote),
@@ -6339,11 +6718,14 @@ export const createService = defineServiceFn({
 });
 
 /**
- * Update a service
+ * Change a service's description, replenishment settings or name.
  *
  * @remarks
- * Creates a service (item row and service row) or updates one. An update never
- * changes whether the service is active: `setItemActive` does.
+ * Changes the service with `id`. Saves only the description, replenishment
+ * system, default method type, custom fields and `name`: the name is also
+ * the readable id, so every revision's readable id follows it.
+ * `unitOfMeasureCode` is ignored: a service is always counted in Each. It
+ * never changes whether the service is active: `setItemActive` does.
  *
  * @mcp
  */
@@ -6354,7 +6736,7 @@ export const updateService = defineServiceFn({
         .string()
         .max(255)
         .describe(
-          "Updates the existing record with this key; creates one when there is none."
+          "The service to change: its item id or its readable id (its name)."
         )
         .optional(),
       readableId: z.string().optional(),
@@ -6397,10 +6779,10 @@ export const updateService = defineServiceFn({
 });
 
 /**
- * Create a unit of measure
+ * Create a unit of measure.
  *
  * @remarks
- * Upsert unit of measure
+ * Answers the new unit's `id`.
  *
  * @mcp
  */
@@ -6414,17 +6796,16 @@ export const createUnitOfMeasure = defineServiceFn({
         "Inactive units stay out of the unit pickers. Defaults to true."
       )
       .optional(),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: z.unknown().optional()
   }),
   permission: { "parts.units": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return service.upsertUnitOfMeasure(
       ctx.db,
-      payload(ctx, input).forCreate() as never
+      payload(ctx, fields).forCreate() as never
     );
   }
 });
@@ -6472,10 +6853,10 @@ export const updateUnitsOfMeasureActive = defineServiceFn({
 });
 
 /**
- * Update a unit of measure
+ * Change a unit of measure's code, name or active flag.
  *
  * @remarks
- * Upsert unit of measure
+ * Changes the unit with `id`.
  *
  * @mcp
  */
@@ -6489,10 +6870,7 @@ export const updateUnitOfMeasure = defineServiceFn({
         .describe("Inactive units stay out of the unit pickers.")
         .optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The unit of measure to change.").optional()
     })
     .required({ id: true }),
   permission: { "parts.units": "Edit" },
@@ -6505,7 +6883,7 @@ export const updateUnitOfMeasure = defineServiceFn({
 });
 
 /**
- * Create a tool
+ * Create a tool, with its cost, storage unit and shelf life.
  *
  * @remarks
  * Writes the item and its tool row, its item group and unit cost, default
@@ -6564,7 +6942,14 @@ export const createTool = defineServiceFn({
 });
 
 /**
- * Batch pre-fetch supplier pricing for multiple items, for costing
+ * Get supplier price breaks for several items, in the base currency per inventory unit.
+ *
+ * @remarks
+ * Pools the price breaks of every supplier of each item, converted at
+ * today's exchange rates, keyed by item id. Used to cost a bill of
+ * materials.
+ *
+ * @param itemIds - The items to price.
  *
  * @mcp read
  */
@@ -6580,7 +6965,7 @@ export const getSupplierPriceBreaksForItems = defineServiceFn({
 });
 
 /**
- * Get change notice
+ * Get a change notice by id.
  *
  * @mcp read
  */
@@ -6600,7 +6985,10 @@ export const getChangeNotice = defineServiceFn({
 });
 
 /**
- * Get change notices
+ * List the company's change notices.
+ *
+ * @remarks
+ * `search` matches the number and name.
  *
  * @mcp read
  */
@@ -6628,7 +7016,12 @@ export const getChangeNotices = defineServiceFn({
 });
 
 /**
- * Update change notice
+ * Change a change notice's fields.
+ *
+ * @remarks
+ * Changes the notice with `id`. Refused (`rule`) when the notice cannot be
+ * edited at its stage. The reason for change and description are engineering
+ * fields; the rest are workflow fields.
  *
  * @mcp
  */
@@ -6673,7 +7066,16 @@ export const updateChangeNotice = defineServiceFn({
 });
 
 /**
- * Delete change notice
+ * Delete a change notice and discard the drafts it made.
+ *
+ * @remarks
+ * Discards each affected item's draft make method, or the inactive item a
+ * Revision or New Part drafted, then removes the notice and its affected
+ * items. A draft that cannot be discarded keeps the notice. Cancels the
+ * notice's pending approval requests.
+ *
+ * @param changeNoticeId - The change notice's id (`co_…`), not its readable
+ *   number.
  *
  * @mcp destructive
  */
@@ -6712,7 +7114,10 @@ export const deleteChangeNotice = defineServiceFn({
 });
 
 /**
- * Get change notice types
+ * List the company's change notice types.
+ *
+ * @remarks
+ * `search` matches the name.
  *
  * @mcp read
  */
@@ -6740,7 +7145,7 @@ export const getChangeNoticeTypes = defineServiceFn({
 });
 
 /**
- * Get change notice types list
+ * List every change notice type, for a picker.
  *
  * @mcp read
  */
@@ -6759,7 +7164,7 @@ export const getChangeNoticeTypesList = defineServiceFn({
 });
 
 /**
- * Get change notice type
+ * Get a change notice type by id.
  *
  * @mcp read
  */
@@ -6779,10 +7184,10 @@ export const getChangeNoticeType = defineServiceFn({
 });
 
 /**
- * Create a change notice type
+ * Create a change notice type.
  *
  * @remarks
- * Upsert change notice type
+ * Answers the new type's `id`.
  *
  * @mcp
  */
@@ -6804,10 +7209,10 @@ export const createChangeNoticeType = defineServiceFn({
 });
 
 /**
- * Update a change notice type
+ * Change a change notice type's name.
  *
  * @remarks
- * Upsert change notice type
+ * Changes the type with `id`.
  *
  * @mcp
  */
@@ -6830,7 +7235,11 @@ export const updateChangeNoticeType = defineServiceFn({
 });
 
 /**
- * Delete change notice type
+ * Delete a change notice type.
+ *
+ * @remarks
+ * Removes the type with `id`. Fails when no such type can be deleted by the
+ * caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -6850,7 +7259,21 @@ export const deleteChangeNoticeType = defineServiceFn({
 });
 
 /**
- * Add change notice affected item
+ * Add an item to a change notice, and draft its change.
+ *
+ * @remarks
+ * Adds the item as an affected item, last in the notice's order, with the
+ * change type, then creates the draft the type needs: a Draft make method
+ * for a Version, or a new inactive item for a Revision, Replacement Part or
+ * New Part. For a bought item, a Version change is made a Revision. With
+ * `newPart`, mints a new inactive Part or Tool as a New Part. When the draft
+ * cannot be made, the affected item is removed again. Needs the notice's
+ * engineering scope to be editable.
+ *
+ * @param changeNoticeId - The change notice's id (`co_…`).
+ * @param itemId - The item that changes. Leave out for a New Part.
+ * @param revision - The label of the new revision, for a Revision.
+ * @param newPart - A new Part or Tool to mint, for a New Part.
  *
  * @mcp destructive
  */
@@ -6895,7 +7318,15 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
 });
 
 /**
- * Update change notice affected item change type
+ * Change an affected item's change type, and rebuild its draft.
+ *
+ * @remarks
+ * Discards the current draft and drafts again for the new type, so edits
+ * made to the draft are lost. A New Part cannot be switched, and no item can
+ * be switched to New Part. Refused when the notice was updated by someone
+ * else.
+ *
+ * @param id - The affected item's id.
  *
  * @mcp
  */
@@ -6929,7 +7360,14 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
 });
 
 /**
- * Update change notice affected item cutover
+ * Set how an affected item is phased out and replaced.
+ *
+ * @remarks
+ * Writes the supersession mode and the discontinuation and successor
+ * effectivity dates of the affected item with `id`. Needs the notice's
+ * engineering scope to be editable.
+ *
+ * @param id - The affected item's id.
  *
  * @mcp
  */
@@ -6968,7 +7406,7 @@ export const updateChangeNoticeAffectedItemCutover = defineServiceFn({
 });
 
 /**
- * Get change notice affected items
+ * List the items a change notice changes, with each change type, draft and cutover.
  *
  * @remarks
  * Every affected item of the change notice, in the notice's order, as its
@@ -6995,7 +7433,14 @@ export const getChangeNoticeAffectedItems = defineServiceFn({
 });
 
 /**
- * Remove change notice affected item
+ * Remove an affected item from a change notice, and discard its draft.
+ *
+ * @remarks
+ * Discards the draft make method, or the inactive item a Revision or New
+ * Part made, then removes the affected item. A draft that cannot be
+ * discarded keeps it. Needs the notice's engineering scope to be editable.
+ *
+ * @param id - The affected item's id.
  *
  * @mcp destructive
  */
@@ -7026,7 +7471,7 @@ export const removeChangeNoticeAffectedItem = defineServiceFn({
 });
 
 /**
- * Get change notices for non conformance
+ * List the change notices raised from a non-conformance.
  *
  * @mcp read
  */
@@ -7046,7 +7491,10 @@ export const getChangeNoticesForNonConformance = defineServiceFn({
 });
 
 /**
- * Get change notice actions
+ * List a change notice's action tasks in order.
+ *
+ * @remarks
+ * Each task carries its linked Linear and Jira issues.
  *
  * @mcp read
  */
@@ -7066,7 +7514,13 @@ export const getChangeNoticeActions = defineServiceFn({
 });
 
 /**
- * Update change notice action status
+ * Set the status of a change notice action task.
+ *
+ * @remarks
+ * Completed stamps the completion date in the company's timezone. Only the
+ * transitions the task's status allows are taken.
+ *
+ * @param id - The action task's id.
  *
  * @mcp
  */
@@ -7098,7 +7552,13 @@ export const updateChangeNoticeActionStatus = defineServiceFn({
 });
 
 /**
- * Delete change notice action
+ * Delete a change notice action task.
+ *
+ * @remarks
+ * Removes the task with `id`. Needs the notice's workflow scope to be
+ * editable.
+ *
+ * @param id - The action task's id.
  *
  * @mcp destructive
  */
@@ -7127,7 +7587,12 @@ export const deleteChangeNoticeAction = defineServiceFn({
 });
 
 /**
- * Update change notice action order
+ * Set the order of a change notice's action tasks.
+ *
+ * @remarks
+ * Needs the notice's workflow scope to be editable.
+ *
+ * @param updates - One entry per task: its `id` and the new `sortOrder`.
  *
  * @mcp
  */
@@ -7158,7 +7623,7 @@ export const updateChangeNoticeActionOrder = defineServiceFn({
 });
 
 /**
- * Get change notice required actions
+ * List the required actions a change notice can ask for.
  *
  * @mcp read
  */
@@ -7186,7 +7651,7 @@ export const getChangeNoticeRequiredActions = defineServiceFn({
 });
 
 /**
- * Get change notice required actions list
+ * List every required action, for a picker.
  *
  * @mcp read
  */
@@ -7205,7 +7670,7 @@ export const getChangeNoticeRequiredActionsList = defineServiceFn({
 });
 
 /**
- * Get change notice required action
+ * Get a required action by id.
  *
  * @mcp read
  */
@@ -7225,7 +7690,13 @@ export const getChangeNoticeRequiredAction = defineServiceFn({
 });
 
 /**
- * Upsert change notice required action
+ * Add a required action for change notices, or change one.
+ *
+ * @remarks
+ * With `id`, changes that action's name and active flag. Without it, adds
+ * one.
+ *
+ * @param id - The action to change. Leave out to add one.
  *
  * @mcp
  */
@@ -7248,7 +7719,11 @@ export const upsertChangeNoticeRequiredAction = defineServiceFn({
 });
 
 /**
- * Delete change notice required action
+ * Delete a required action.
+ *
+ * @remarks
+ * Removes the action with `id`. Fails when no such action can be deleted by
+ * the caller, or the database refuses it.
  *
  * @mcp destructive
  */
@@ -7268,7 +7743,15 @@ export const deleteChangeNoticeRequiredAction = defineServiceFn({
 });
 
 /**
- * Set change notice action tasks
+ * Replace a change notice's action tasks with the given required actions.
+ *
+ * @remarks
+ * Adds a task for each required action the notice does not have yet, and
+ * removes the tasks whose required action is no longer listed. Needs the
+ * notice's workflow scope to be editable.
+ *
+ * @param changeNoticeId - The change notice's id (`co_…`).
+ * @param requiredActionIds - The required actions the notice should have.
  *
  * @mcp destructive
  */
@@ -7299,7 +7782,7 @@ export const setChangeNoticeActionTasks = defineServiceFn({
 });
 
 /**
- * Get change notice diff
+ * Get what a change notice changes: for each affected item, its method, attributes and supplier parts before and after.
  *
  * @mcp read
  */
@@ -7394,18 +7877,25 @@ export const createModelUploadUrl = defineServiceFn({
 });
 
 /**
- * Record an uploaded CAD model and attach it
+ * Record an uploaded CAD model and attach it to records.
  *
  * @remarks
- * Second step of the model upload, and what the browser's model dropzone calls.
- * Records the model staged at `path` (from `createModelUploadUrl`) and makes it
- * the model of each record named: an item, a job, a sales RFQ line, a quote line
- * and a sales order line. Every record is checked first, so a wrong id leaves no
- * model behind. With none, the model is only recorded; pass its id as
- * `modelUploadId` to a part or a job later. Starts the optimisation, which also
- * renders the thumbnail. Set `convert` for a STEP file whose assembly structure
- * is needed (assembly instructions, step slides); it runs only while the
- * assembler is up.
+ * Second step of the model upload, and what the browser's model dropzone
+ * calls. Records the model staged at `path` and makes it the model of each
+ * record named: an item, a job, a sales RFQ line, a quote line and a sales
+ * order line. Every record is checked first, so a wrong id leaves no model
+ * behind. With none named, the model is only recorded: its id is `modelId`,
+ * which you can pass as `modelUploadId` to a part or a job later. Starts the
+ * optimisation, which also renders the thumbnail. Set `convert` for a STEP
+ * file whose assembly structure is needed (assembly instructions, step
+ * slides); it runs only while the assembler is up.
+ *
+ * @param modelId - The model's id, as `createModelUploadUrl` returned it.
+ * @param path - The staged file's path, as `createModelUploadUrl` returned
+ *   it.
+ * @param name - Required. The file name, shown in the viewer.
+ * @param size - Required. The file's size in bytes.
+ * @param itemId - An item to attach the model to. Needs Edit on that item.
  *
  * @mcp
  */

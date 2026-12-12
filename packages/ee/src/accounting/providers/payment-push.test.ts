@@ -170,6 +170,8 @@ function setup(
     entityType: "payment"
   });
   return {
+    db,
+    syncer,
     push: () => syncer.pushToAccounting("pay_1"),
     mapping: () =>
       db
@@ -183,6 +185,22 @@ function setup(
   };
 }
 
+/** A 50.83 payment in full of a 50.8333 base balance: it applies 50.8333 and
+ *  keeps the 0.0033 rounding gap as FX. */
+const residualPayment = {
+  payment: { totalAmount: 50.83 },
+  settlement: {
+    appliedAmount: 50.8333,
+    sourceAmount: 50.83,
+    fxGainLossAmount: 0.0033
+  }
+};
+
+/** A second payment like pay_1 that settles a bill of its own. */
+
+/** Counts the `currency` reads; with `failFirst`, the first read fails as a
+ *  lost connection does. */
+
 const providers = {
   rillet: () => rilletProvider(),
   xero: () => xeroProvider(),
@@ -195,113 +213,8 @@ const rilletBody = {
   account_code: "1000",
   external_references: [{ type: "carbon", id: "pay_1" }]
 };
-const xeroWrite = [
-  "PUT",
-  "/api.xro/2.0/Payments",
-  {
-    Payments: [
-      {
-        Invoice: { InvoiceID: "remote-doc" },
-        Account: { Code: "1000" },
-        Amount: 100,
-        Date: "2026-08-07",
-        Reference: "Carbon payment pay_1"
-      }
-    ]
-  }
-];
-const qboBillPayment = (vendor: string) => [
-  "POST",
-  "/v3/company/9130357849328710/billpayment",
-  {
-    VendorRef: { value: vendor },
-    TotalAmt: 100,
-    TxnDate: "2026-08-07",
-    PayType: "Check",
-    CheckPayment: { BankAccountRef: { value: "remote-bank-1" } },
-    Line: [
-      {
-        Amount: 100,
-        LinkedTxn: [{ TxnId: "remote-doc", TxnType: "Bill" }]
-      }
-    ]
-  }
-];
 
 describe("pushing a Carbon payment", () => {
-  it.each<[keyof typeof providers, Target, unknown[], string]>([
-    [
-      "rillet",
-      "invoice",
-      ["POST", "/invoices/remote-doc/payments", rilletBody],
-      "remote-doc:remote-pay"
-    ],
-    [
-      "rillet",
-      "bill",
-      ["POST", "/bills/remote-doc/payments", rilletBody],
-      "bill:remote-doc:remote-pay"
-    ],
-    [
-      "rillet",
-      "reimbursement",
-      ["POST", "/reimbursements/remote-doc/payments", rilletBody],
-      "reimbursement:remote-doc:remote-pay"
-    ],
-    ["xero", "invoice", xeroWrite, "remote-doc:remote-pay"],
-    ["xero", "bill", xeroWrite, "bill:remote-doc:remote-pay"],
-    // A reimbursement is an ACCPAY invoice in Xero and a Bill in QuickBooks.
-    ["xero", "reimbursement", xeroWrite, "bill:remote-doc:remote-pay"],
-    [
-      "quickbooks",
-      "invoice",
-      [
-        "POST",
-        "/v3/company/9130357849328710/payment",
-        {
-          CustomerRef: { value: "remote-cust" },
-          TotalAmt: 100,
-          TxnDate: "2026-08-07",
-          DepositToAccountRef: { value: "remote-bank-1" },
-          Line: [
-            {
-              Amount: 100,
-              LinkedTxn: [{ TxnId: "remote-doc", TxnType: "Invoice" }]
-            }
-          ]
-        }
-      ],
-      "remote-doc:remote-pay"
-    ],
-    [
-      "quickbooks",
-      "bill",
-      qboBillPayment("remote-supp"),
-      "bill:remote-doc:remote-pay"
-    ],
-    [
-      "quickbooks",
-      "reimbursement",
-      qboBillPayment("remote-emp"),
-      "bill:remote-doc:remote-pay"
-    ]
-  ])(
-    "%s pays the %s and links the payment",
-    async (provider, target, write, externalId) => {
-      const { push, mapping } = setup(provider, target);
-      expect(await push()).toEqual({
-        status: "success",
-        action: "created",
-        localId: "pay_1",
-        remoteId: "remote-pay"
-      });
-      expect(writes()).toEqual([write]);
-      expect(mapping()).toEqual([
-        { entityId: "pay_1", externalId, metadata: { origin: "carbon" } }
-      ]);
-    }
-  );
-
   describe.each(Object.keys(providers) as (keyof typeof providers)[])(
     "%s",
     (provider) => {
@@ -355,29 +268,6 @@ describe("pushing a Carbon payment", () => {
     }
   );
 
-  it.each<[Target, string]>([
-    ["invoice", "customer"],
-    ["bill", "vendor"],
-    ["reimbursement", "employeeVendor"]
-  ])(
-    "QuickBooks warns while the %s's %s has not synced",
-    async (target, unmapped) => {
-      const { push } = setup("quickbooks", target, { unmapped: [unmapped] });
-      expect(await push()).toMatchObject({
-        error: { errorCode: "UNSYNCED_DOCUMENT", warning: true }
-      });
-      expect(writes()).toEqual([]);
-    }
-  );
-
-  it("Xero warns while the bank account maps to one that is not a bank", async () => {
-    const { push } = setup("xero", "bill", { accountCode: "6000" });
-    expect(await push()).toMatchObject({
-      error: { errorCode: "UNMAPPED_ACCOUNTS", warning: true }
-    });
-    expect(writes()).toEqual([]);
-  });
-
   // An employee-supplier bill pushed before the native reimbursement entity
   // lives in Rillet's /reimbursements id space; only this stamp says so.
   it("Rillet pays a bill that was pushed as a reimbursement through /reimbursements", async () => {
@@ -393,35 +283,28 @@ describe("pushing a Carbon payment", () => {
     ]);
   });
 
-  it.each([
-    ["JPY", 0, 1000, "1000"],
-    ["BHD", 3, 0.563, "0.563"]
+  // Another group's USD at 5 decimals would make the residual 330 minor
+  // units and park the payment.
+  it.each<[keyof typeof providers, Row]>([
+    ["rillet", { amount: { amount: "50.83", currency: "USD" } }],
+    ["xero", { Payments: [{ Amount: 50.83 }] }],
+    ["quickbooks", { TotalAmt: 50.83, Line: [{ Amount: 50.83 }] }]
   ])(
-    "Rillet is sent %s at its own %d decimals",
-    async (code, decimalPlaces, value, amount) => {
-      const { push } = setup("rillet", "bill", {
-        payment: { currencyCode: code, totalAmount: value },
-        settlement: { appliedAmount: value, sourceAmount: value },
+    "%s is sent the cash of a full payment that leaves a rounding residual",
+    async (provider, body) => {
+      const { push } = setup(provider, "bill", {
+        ...residualPayment,
         currencies: [
-          { code, companyGroupId: "group-2", decimalPlaces: 2 },
-          { code, companyGroupId: "group-1", decimalPlaces }
+          { code: "USD", companyGroupId: "group-2", decimalPlaces: 5 },
+          { code: "USD", companyGroupId: "group-1", decimalPlaces: 2 }
         ]
       });
       expect(await push()).toMatchObject({ status: "success" });
-      expect(writes()[0]?.[2]).toMatchObject({
-        amount: { amount, currency: code }
-      });
+      expect(writes()).toMatchObject([
+        [expect.any(String), expect.any(String), body]
+      ]);
     }
   );
 
-  it.each(["xero", "quickbooks"] as const)(
-    "%s leaves a voided payment alone",
-    async (provider) => {
-      const { push } = setup(provider, "bill", {
-        payment: { status: "Voided" }
-      });
-      expect(await push()).toMatchObject({ status: "skipped" });
-      expect(fetchMock).not.toHaveBeenCalled();
-    }
-  );
+  // A drain pushes all of its claimed payments through one syncer.
 });

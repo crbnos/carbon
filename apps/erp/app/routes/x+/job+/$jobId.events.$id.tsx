@@ -84,7 +84,8 @@ export default function EditProductionEventRoute() {
     employeeId: productionEvent?.employeeId ?? "",
     workCenterId: productionEvent?.workCenterId ?? "",
     endTime: productionEvent?.endTime ?? "",
-    notes: productionEvent?.notes ?? ""
+    notes: productionEvent?.notes ?? "",
+    pauseReasonId: productionEvent?.pauseReasonId ?? undefined
   };
 
   return (

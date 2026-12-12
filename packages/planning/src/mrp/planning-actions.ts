@@ -33,8 +33,8 @@
 // compare each row's `horizonDate` with today + horizon days — so a planner can
 // widen the fence on screen without a run. Nothing here reads the horizon.
 
-import type { Database } from "@carbon/database";
-import { getCompanyTimeZone } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
+import { getCompanyTimeZone, otherPlanningWeekIsoDay } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
@@ -46,10 +46,14 @@ import type {
   PegPriorityRule
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils/datetime";
-import { parseDate, startOfWeek } from "@internationalized/date";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
+import {
+  FORECAST_IGNORING_POLICIES,
+  planDemandForecast
+} from "@carbon/utils/planning-sizing";
+import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { toIsoDate } from "../scheduling/date-utils.ts";
 import {
   buildOpenSupplyOrders,
@@ -393,6 +397,13 @@ export async function generatePlanningActions(
      */
     runStartedAt?: string;
     /**
+     * The planning week start day the run planned in. The worklist's weeks
+     * are the run's weeks, so it never plans in a day read again. When the
+     * company's day changed since, the write throws
+     * `PlanningWeekChangedError` and the run plans again.
+     */
+    weekStartDay: WeekStartDay;
+    /**
      * What each project segment takes from common stock (`planCompany`'s
      * `commonSurplusDraws`). Each draw becomes a Transfer action.
      */
@@ -412,16 +423,19 @@ export async function generatePlanningActions(
     plannedOrders?: PlannedOrderWorklistInputs;
   }
 ): Promise<{ inserted: number; updated: number; deleted: number }> {
-  const { companyId, userId } = args;
+  const { companyId, userId, weekStartDay } = args;
 
   const timeZone = await getCompanyTimeZone(db, companyId);
   const todayDate = datetime.today(timeZone).toString();
-  const weekStart = startOfWeek(datetime.today(timeZone), "en-US").toString();
+  const weekStart = startOfPlanningWeek(
+    datetime.today(timeZone),
+    weekStartDay
+  ).toString();
 
   const [settings, locations, periodRows] = await Promise.all([
     db
       .selectFrom("companySettings")
-      .select(["rescheduleToleranceDays"])
+      .select(["rescheduleToleranceDays", "planReorderPointItemsFromStock"])
       .where("id", "=", companyId)
       .executeTakeFirst(),
     db
@@ -434,6 +448,12 @@ export async function generatePlanningActions(
       .select(["id", "startDate"])
       .where("periodType", "=", "Week")
       .where("startDate", ">=", weekStart)
+      // not the other start day's grid
+      .where(
+        sql<number>`EXTRACT(ISODOW FROM "startDate")`,
+        "<>",
+        otherPlanningWeekIsoDay(weekStartDay)
+      )
       .orderBy("startDate", "asc")
       .limit(WEEKS_TO_PLAN)
       .execute()
@@ -516,16 +536,31 @@ export async function generatePlanningActions(
       ])
       .where("companyId", "=", companyId)
       .execute(),
+    // An item whose reordering policy ignores forecasts has no forecast
+    // demand (`planDemandForecast`), as in the run and the planning RPCs.
     db
-      .selectFrom("demandProjection")
+      .selectFrom("demandProjection as dp")
       .select([
-        "itemId",
-        "locationId",
-        "periodId",
-        "forecastQuantity",
-        "consumedQuantity"
+        "dp.itemId",
+        "dp.locationId",
+        "dp.periodId",
+        "dp.forecastQuantity",
+        "dp.consumedQuantity"
       ])
-      .where("companyId", "=", companyId)
+      .where("dp.companyId", "=", companyId)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("itemPlanning as ip")
+              .select(sql.lit(1).as("one"))
+              .whereRef("ip.itemId", "=", "dp.itemId")
+              .whereRef("ip.locationId", "=", "dp.locationId")
+              .where("ip.reorderingPolicy", "in", [
+                ...FORECAST_IGNORING_POLICIES
+              ])
+          )
+        )
+      )
       .execute(),
     loadSegmentOnHand(db, companyId, groupByProjectOf(args.planningGroups)),
     loadOpenSupplyDetails(db, companyId)
@@ -656,12 +691,19 @@ export async function generatePlanningActions(
         location.id,
         row.planningSegmentId || COMMON_SEGMENT
       );
+      // A reorder-point item planned from stock alone has no demand in the
+      // common segment, as in the run (`demandExcluded`) and the RPC row.
+      const stockOnly =
+        !!settings?.planReorderPointItemsFromStock &&
+        !row.planningSegmentId &&
+        !planDemandForecast(row.reorderingPolicy);
       const actions = deriveRowActions({
         row,
         kind,
         periods,
-        demandByPeriod:
-          demandByItemLocation.get(key) ?? new Map<string, number>(),
+        demandByPeriod: stockOnly
+          ? new Map<string, number>()
+          : (demandByItemLocation.get(key) ?? new Map<string, number>()),
         openOrders: openOrdersByItemLocation.get(key) ?? [],
         onHand: onHandByItemLocation.get(key) ?? 0,
         draws: drawsByItemLocation.get(key) ?? [],
@@ -751,7 +793,8 @@ export async function generatePlanningActions(
     toleranceDays,
     pegging,
     plannedOrderSnapshot: plannedOrders?.snapshot,
-    runStartedAt: args.runStartedAt
+    runStartedAt: args.runStartedAt,
+    weekStartDay
   });
   if (!diff) return { inserted: 0, updated: 0, deleted: 0 };
 

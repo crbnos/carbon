@@ -20,6 +20,7 @@ import { convertDateStringToIsoString } from "@carbon/utils/date";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
+import { memo } from "react";
 import {
   LuCalendarDays,
   LuCircleCheck,
@@ -48,16 +49,14 @@ import { getPrivateUrl, path } from "#/utils/path";
 import { DUE_URGENCY_BORDER, getDueUrgency } from "../dueUrgency";
 import type { DisplaySettings, Item } from "../types";
 
-interface Progress {
-  totalDuration: number;
-  progress: number;
-  active: boolean;
-  employees?: Set<string>;
-}
-
 type ItemCardProps = {
   item: Item;
-  progressByItemId?: Record<string, Progress>;
+  /** Time worked so far, from the live production events. */
+  progress?: number;
+  /** Someone is working the operation now. */
+  active?: boolean;
+  /** How many people are working it now. */
+  activeCount?: number;
 } & DisplaySettings;
 
 const cardVariants = cva(
@@ -82,11 +81,16 @@ const cardVariants = cva(
 
 /**
  * A schedule card for one operation, or for a whole batch when the batch's
- * operations are collapsed into one card.
+ * operations are collapsed into one card. Its props are primitives, so the
+ * progress tick renders again only the cards whose progress changed.
  */
-export function ItemCard({
+export const ItemCard = memo(ItemCardContent);
+
+function ItemCardContent({
   item,
-  progressByItemId,
+  progress: liveProgress,
+  active,
+  activeCount,
   showCustomer,
   showDescription,
   showDueDate,
@@ -118,13 +122,8 @@ export function ItemCard({
     !!item.dueDate &&
     item.dueDate < scheduleToday;
 
-  const progress = progressByItemId?.[item.id]?.progress ?? item.progress ?? 0;
-  const status = progressByItemId?.[item.id]?.active
-    ? "In Progress"
-    : item.status;
-  const employeeIds = progressByItemId?.[item.id]?.employees
-    ? Array.from(progressByItemId[item.id].employees!)
-    : undefined;
+  const progress = liveProgress ?? item.progress ?? 0;
+  const status = active ? "In Progress" : item.status;
 
   const location = useLocation();
   const isBatch = (item.batchSize ?? 0) > 1 && !!item.batchId;
@@ -143,9 +142,15 @@ export function ItemCard({
           cardVariants({
             status: status
           }),
+          item.locked && "opacity-50",
           urgency && DUE_URGENCY_BORDER[urgency]
         )}
       >
+        {item.locked && (
+          <span className="sr-only">
+            <Trans>Not the next job. Start is blocked.</Trans>
+          </span>
+        )}
         <CardHeader className="flex flex-col justify-between relative gap-2 max-md:pb-1">
           <div className="flex w-full max-w-full justify-between items-start gap-2">
             {showThumbnail && item.thumbnailPath && (
@@ -181,6 +186,11 @@ export function ItemCard({
                     {item.conflictReason ?? t`Scheduling conflict`}
                   </TooltipContent>
                 </Tooltip>
+              )}
+              {item.isNextUp && (
+                <Badge variant="green">
+                  <Trans>Next up</Trans>
+                </Badge>
               )}
               <QuantityStat className="text-foreground">
                 {isBatch
@@ -373,14 +383,14 @@ export function ItemCard({
             </HStack>
           )}
 
-          {Array.isArray(employeeIds) && employeeIds.length > 0 && (
+          {activeCount !== undefined && activeCount > 0 && (
             <HStack className="justify-start space-x-2 max-md:order-1">
               {/* Decorative: the count beside it says who is active. */}
               <span className="inline-flex" aria-hidden="true">
                 <Avatar size="xs" name="Active Employee" />
               </span>
               <span className="text-sm">
-                <Trans>{employeeIds.length} Active</Trans>
+                <Trans>{activeCount} Active</Trans>
               </span>
             </HStack>
           )}

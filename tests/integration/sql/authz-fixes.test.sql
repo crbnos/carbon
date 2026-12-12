@@ -573,7 +573,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS only an Admin makes or removes an Admin, by any row, type, group or membership write';
 
-  -- ── materialRequest: any employee raises one and resolves their own; a line feeder resolves any ──
+  -- ── materialRequest: any employee raises an open one; only the server closes it ──
   -- w is a plain employee with no Inventory page; hr has Users only.
   INSERT INTO location (name, "addressLine1", city, "postalCode", "companyId", "createdBy", timezone)
     VALUES ('Authz plant', '1 Main', 'Town', '00000', company_a, 'system', 'UTC') RETURNING id INTO loc_a;
@@ -587,20 +587,26 @@ BEGIN
     RAISE EXCEPTION 'an employee raised a request in another user''s name';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  RESET ROLE;
-  PERFORM pg_temp.act_as(x);
-  SET LOCAL ROLE authenticated;
-  UPDATE "materialRequest" SET status = 'Resolved', "resolvedAt" = now() WHERE id = request_id AND "companyId" = company_a;
+  BEGIN
+    INSERT INTO "materialRequest" ("companyId", "locationId", "createdBy", status, "resolvedAt", "deliveredQuantity")
+      VALUES (company_a, loc_a, hr, 'Resolved', now(), 5);
+    RAISE EXCEPTION 'an employee raised a request already resolved with a delivery';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- Its author included: a delivery is recorded only by the posting that moves the stock.
+  UPDATE "materialRequest" SET status = 'Resolved', "resolvedAt" = now(), "deliveredQuantity" = 5
+    WHERE id = request_id AND "companyId" = company_a;
   GET DIAGNOSTICS n = ROW_COUNT;
-  ASSERT n = 0, 'another employee resolved a request they did not raise';
+  ASSERT n = 0, 'the author resolved their own request through the API';
   RESET ROLE;
-  PERFORM pg_temp.act_as(hr);
+  PERFORM pg_temp.act_as(adm);
   SET LOCAL ROLE authenticated;
-  UPDATE "materialRequest" SET status = 'Resolved', "resolvedAt" = now() WHERE id = request_id AND "companyId" = company_a;
+  UPDATE "materialRequest" SET status = 'Dismissed', "dismissedReason" = 'x'
+    WHERE id = request_id AND "companyId" = company_a;
   GET DIAGNOSTICS n = ROW_COUNT;
-  ASSERT n = 1, 'the author resolves their own request';
+  ASSERT n = 0, 'an admin dismissed a request through the API';
   RESET ROLE;
-  RAISE NOTICE 'PASS any employee raises a material request and resolves their own';
+  RAISE NOTICE 'PASS any employee raises an open material request; only the server closes it';
 
   -- ── workflow.nextRunAt: it fires the published version as the owner, so only the owner or the server moves it ──
   -- workflow_id is g's and published; own_workflow is x's.

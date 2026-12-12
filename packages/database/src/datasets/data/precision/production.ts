@@ -515,13 +515,15 @@ export const PICKING_LISTS: PickingListSpec[] = [
 
 /**
  * Calls from the floor on the in-progress job: one still waiting at the
- * running operation, one answered yesterday.
+ * running operation, one answered yesterday, a duplicate of it dismissed, and
+ * one its operator cancelled.
  */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",
     operationOrder: 2,
     item: "BSH-BRZ-2012",
+    quantity: 2,
     note: "Kit 2 is short BSH-BRZ-2012 — need 2 bronze bushings at the press before the pivot arms are fitted.",
     status: "Open"
   },
@@ -529,8 +531,27 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 1,
     item: "SEAL-ORING-224",
+    quantity: 2,
     note: "Rolled an O-ring on install — need 2 more -224 seals at the bench.",
     status: "Resolved"
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "SEAL-ORING-224",
+    quantity: 2,
+    note: "Need -224 O-rings at the bench.",
+    status: "Dismissed",
+    dismissedReason:
+      "Duplicate of the earlier request; those seals were delivered."
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "SEAL-ORING-224",
+    quantity: 1,
+    note: "Asked for the wrong size; the operator cancelled it.",
+    status: "Cancelled"
   }
 ];
 

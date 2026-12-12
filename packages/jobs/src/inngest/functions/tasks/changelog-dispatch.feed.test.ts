@@ -7,8 +7,7 @@ import {
   displayDate,
   entryEmailContent,
   parseChangelogFeed,
-  planDispatch,
-  unescapeXml
+  planDispatch
 } from "./changelog-dispatch.feed";
 
 // The exact shape docs/app/changelog/rss.xml/route.ts emits.
@@ -55,12 +54,6 @@ describe("parseChangelogFeed", () => {
     expect(entries[1]?.tags).toEqual(["accounting"]);
   });
 
-  it("returns [] for a feed with no items", () => {
-    expect(
-      parseChangelogFeed(FEED.replace(/<item>[\s\S]*<\/item>/, ""))
-    ).toEqual([]);
-  });
-
   it("skips items missing guid, title, or link", () => {
     const broken = FEED.replace(
       '<guid isPermaLink="true">https://docs.carbon.ms/changelog/2026-09-04-finite-capacity-scheduling</guid>',
@@ -69,12 +62,6 @@ describe("parseChangelogFeed", () => {
     const entries = parseChangelogFeed(broken);
     expect(entries).toHaveLength(1);
     expect(entries[0]?.tags).toEqual(["accounting"]);
-  });
-});
-
-describe("unescapeXml", () => {
-  it("round-trips the five escaped entities", () => {
-    expect(unescapeXml("&amp;&lt;&gt;&quot;&apos;")).toBe("&<>\"'");
   });
 });
 

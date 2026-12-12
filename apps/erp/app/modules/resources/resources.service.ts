@@ -994,7 +994,10 @@ export async function getMaintenanceDispatchItemTrackedEntities(
 export async function getMaintenanceDispatches(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; status?: string }
+  args?: GenericQueryFilters & {
+    search: string | null;
+    status?: (typeof maintenanceDispatchStatuses)[number];
+  }
 ) {
   let query = client
     .from("maintenanceDispatch")
@@ -1003,6 +1006,10 @@ export async function getMaintenanceDispatches(
 
   if (args?.search) {
     query = query.ilike("maintenanceDispatchId", `%${args.search}%`);
+  }
+
+  if (args?.status) {
+    query = query.eq("status", args.status);
   }
 
   if (args) {
@@ -1020,7 +1027,10 @@ export async function getMaintenanceDispatchesByLocation(
   client: SupabaseClient<Database>,
   companyId: string,
   locationId: string,
-  args?: GenericQueryFilters & { search: string | null; status?: string }
+  args?: GenericQueryFilters & {
+    search: string | null;
+    status?: (typeof maintenanceDispatchStatuses)[number];
+  }
 ) {
   let query = client.rpc(
     "get_maintenance_dispatches_by_location",
@@ -1033,6 +1043,10 @@ export async function getMaintenanceDispatchesByLocation(
 
   if (args?.search) {
     query = query.ilike("maintenanceDispatchId", `%${args.search}%`);
+  }
+
+  if (args?.status) {
+    query = query.eq("status", args.status);
   }
 
   if (args) {
@@ -1579,11 +1593,14 @@ export async function getWorkCenter(
     return workCenter;
   }
 
-  // The "workCenters" view now exposes "alwaysOn" (recreated in the
-  // capacity-planning migration), but read it explicitly here alongside the
-  // "workCenterShift" operating-shift assignments the view does not carry.
+  // Read "alwaysOn" and "oneJobAtATime" from the table, alongside the
+  // "workCenterShift" assignments: the "workCenters" view lacks "oneJobAtATime".
   const [alwaysOn, shifts] = await Promise.all([
-    client.from("workCenter").select("alwaysOn").eq("id", id).single(),
+    client
+      .from("workCenter")
+      .select("alwaysOn, oneJobAtATime")
+      .eq("id", id)
+      .single(),
     client.from("workCenterShift").select("shiftId").eq("workCenterId", id)
   ]);
 
@@ -1592,6 +1609,7 @@ export async function getWorkCenter(
     data: {
       ...workCenter.data,
       alwaysOn: alwaysOn.data?.alwaysOn ?? false,
+      oneJobAtATime: alwaysOn.data?.oneJobAtATime ?? false,
       shifts: shifts.data?.map((shift) => shift.shiftId) ?? []
     }
   };
@@ -1622,6 +1640,22 @@ export async function getWorkCenters(
   }
 
   return query;
+}
+
+/** The open Machine time on these work centers (`workCenterOccupancy`). */
+export async function getWorkCenterOccupancy(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  workCenterIds: string[]
+) {
+  return client
+    .from("workCenterOccupancy")
+    .select(
+      "workCenterId, productionEventId, jobOperationId, jobOperationBatchId, jobReadableId, operationDescription, employeeName, isSensor"
+    )
+    .eq("companyId", companyId)
+    .in("workCenterId", workCenterIds)
+    .order("startTime");
 }
 
 export async function getWorkCentersByLocation(

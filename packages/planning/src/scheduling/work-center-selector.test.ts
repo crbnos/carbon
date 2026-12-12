@@ -459,6 +459,63 @@ it("requiresStaffing ON: a gated op is NOT scheduled on an unmanned floater", ()
 });
 
 it.each([
+  ["a process that needs a qualified person", "gated"],
+  ["any other process", "proc-1"]
+])(
+  "requiresStaffing ON: an op with nothing left to run is done where it stands, on %s",
+  (_name, processId) => {
+    const selection = place(
+      [makeOp({ id: "op-1", processId, workCenterId: "wc1", laborTime: 0 })],
+      makeContext({
+        requiresStaffing: true,
+        requirementByProcess: new Map([
+          ["gated", { abilityId: "weld", abilityName: "Welding" }]
+        ])
+      }),
+      { [processId]: ["wc1"] }
+    ).selections.get("op-1");
+    expect(selection).toMatchObject({
+      workCenterId: "wc1",
+      placedStart: new Date(NOW).toISOString(),
+      placedEnd: new Date(NOW).toISOString(),
+      conflict: null
+    });
+  }
+);
+
+it("an op with nothing left to run holds no moment on its machine", () => {
+  // op-a is done but waits for op-x (wc2, 00:00–04:00), so it lands on wc1 at
+  // 04:00 with no length. op-b's 6h on wc1 spans 04:00 and must still start at
+  // 00:00: a finished op occupies nothing.
+  const { selections } = place(
+    [
+      makeOp({ id: "op-x", workCenterId: "wc2" }),
+      makeOp({ id: "op-a", workCenterId: "wc1", laborTime: 0, order: 1 }),
+      makeOp({
+        id: "op-b",
+        jobId: "job-2",
+        workCenterId: "wc1",
+        laborTime: 6,
+        order: 2
+      })
+    ],
+    makeContext({
+      capacityByWorkCenter: openCenters("wc1", "wc2"),
+      dependencies: chain("op-x", "op-a")
+    })
+  );
+  expect(
+    ["op-a", "op-b"].map((id) => [
+      selections.get(id)?.placedStart,
+      selections.get(id)?.placedEnd
+    ])
+  ).toEqual([
+    ["2026-01-05T04:00:00.000Z", "2026-01-05T04:00:00.000Z"],
+    ["2026-01-05T00:00:00.000Z", "2026-01-05T06:00:00.000Z"]
+  ]);
+});
+
+it.each([
   ["an UNSTAFFED, non-lights-out station schedules nothing", false],
   ["a lights-out (alwaysOn) station still runs unattended", true]
 ])("requiresStaffing ON, an ungated op: %s", (_name, alwaysOn) => {

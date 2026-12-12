@@ -2636,7 +2636,10 @@ export const updateScarTaskNotes = defineServiceFn({
   }
 });
 /**
- * Activate gauge
+ * Set a gauge's status to Active.
+ *
+ * @remarks
+ * Fails when no gauge has `gaugeId`.
  *
  * @mcp
  */
@@ -2653,7 +2656,10 @@ export const activateGauge = defineServiceFn({
 });
 
 /**
- * Deactivate gauge
+ * Set a gauge's status to Inactive.
+ *
+ * @remarks
+ * Fails when no gauge has `gaugeId`.
  *
  * @mcp
  */
@@ -2673,7 +2679,10 @@ export const deactivateGauge = defineServiceFn({
 });
 
 /**
- * Delete gauge
+ * Delete a gauge.
+ *
+ * @remarks
+ * Fails when no gauge has `gaugeId`.
  *
  * @mcp destructive
  */
@@ -2689,7 +2698,10 @@ export const deleteGauge = defineServiceFn({
 });
 
 /**
- * Delete gauge calibration record
+ * Delete one calibration record of a gauge.
+ *
+ * @remarks
+ * Fails when no record has that id.
  *
  * @mcp destructive
  */
@@ -2708,7 +2720,10 @@ export const deleteGaugeCalibrationRecord = defineServiceFn({
 });
 
 /**
- * Delete gauge type
+ * Delete a gauge type.
+ *
+ * @remarks
+ * Fails when no gauge type has that id.
  *
  * @mcp destructive
  */
@@ -2727,7 +2742,12 @@ export const deleteGaugeType = defineServiceFn({
 });
 
 /**
- * Delete issue
+ * Delete an issue that is not closed.
+ *
+ * @remarks
+ * Refused for a Closed issue. The issue's links to tracked units are removed
+ * with it. Serial units that an earlier close accepted but left on hold are
+ * set Available again when no other issue or open inspection lot holds them.
  *
  * @mcp destructive
  */
@@ -2740,7 +2760,16 @@ export const deleteIssue = defineServiceFn({
 });
 
 /**
- * Delete issue association
+ * Remove one link between an issue and another record.
+ *
+ * @remarks
+ * `type` is the kind of link (item, customer, supplier, job operation,
+ * order, shipment, receipt or return line, tracked entity or inspection) and
+ * `associationId` is the link's id. Refused for a Closed issue, and for a
+ * supplier-return link whose quantity has already shipped: void the return
+ * shipment first. Removing an item or tracked-entity link also releases
+ * units that an earlier close accepted but left on hold, when nothing else
+ * holds them.
  *
  * @mcp destructive
  */
@@ -2762,7 +2791,10 @@ export const deleteIssueAssociation = defineServiceFn({
 });
 
 /**
- * Delete issue type
+ * Delete an issue type.
+ *
+ * @remarks
+ * Fails when no issue type has that id.
  *
  * @mcp destructive
  */
@@ -2781,7 +2813,11 @@ export const deleteIssueType = defineServiceFn({
 });
 
 /**
- * Delete issue workflow
+ * Deactivate an issue workflow.
+ *
+ * @remarks
+ * Sets the workflow's `active` flag to false. The workflow is kept, but it
+ * no longer appears in the issue workflow lists.
  *
  * @mcp destructive
  */
@@ -2800,7 +2836,10 @@ export const deleteIssueWorkflow = defineServiceFn({
 });
 
 /**
- * Delete required action
+ * Delete a required action.
+ *
+ * @remarks
+ * Fails when no required action has that id.
  *
  * @mcp destructive
  */
@@ -2819,7 +2858,10 @@ export const deleteRequiredAction = defineServiceFn({
 });
 
 /**
- * Delete quality document
+ * Delete a quality document.
+ *
+ * @remarks
+ * Fails when no document has that id.
  *
  * @mcp destructive
  */
@@ -2838,7 +2880,10 @@ export const deleteQualityDocument = defineServiceFn({
 });
 
 /**
- * Delete risk
+ * Delete a risk or opportunity from the risk register.
+ *
+ * @remarks
+ * Fails when no risk has that id.
  *
  * @mcp destructive
  */
@@ -2854,7 +2899,9 @@ export const deleteRisk = defineServiceFn({
 });
 
 /**
- * Get issue from external link
+ * Return the supplier link with this external link id, with its issue.
+ *
+ * @param id - The external link id.
  *
  * @mcp read
  */
@@ -2873,7 +2920,7 @@ export const getIssueFromExternalLink = defineServiceFn({
 });
 
 /**
- * Get gauge
+ * Return one gauge with its status and calibration dates.
  *
  * @mcp read
  */
@@ -2889,7 +2936,7 @@ export const getGauge = defineServiceFn({
 });
 
 /**
- * Get gauges
+ * List gauges; search by gauge id or description.
  *
  * @mcp read
  */
@@ -2917,7 +2964,7 @@ export const getGauges = defineServiceFn({
 });
 
 /**
- * Get gauges list
+ * List every gauge as its id, gauge id (as `name`) and description, unpaged.
  *
  * @mcp read
  */
@@ -2933,7 +2980,7 @@ export const getGaugesList = defineServiceFn({
 });
 
 /**
- * Get gauge calibration record
+ * Return one calibration record of a gauge.
  *
  * @mcp read
  */
@@ -2952,7 +2999,7 @@ export const getGaugeCalibrationRecord = defineServiceFn({
 });
 
 /**
- * Get gauge calibration records
+ * List the calibration records of all gauges; search by gauge id or description.
  *
  * @mcp read
  */
@@ -2980,7 +3027,7 @@ export const getGaugeCalibrationRecords = defineServiceFn({
 });
 
 /**
- * Get gauge calibration records by gauge id
+ * List one gauge's calibration records, newest first.
  *
  * @mcp read
  */
@@ -2999,7 +3046,7 @@ export const getGaugeCalibrationRecordsByGaugeId = defineServiceFn({
 });
 
 /**
- * Get gauge types list
+ * List every gauge type as its id and name, sorted by name.
  *
  * @mcp read
  */
@@ -3015,7 +3062,7 @@ export const getGaugeTypesList = defineServiceFn({
 });
 
 /**
- * Get gauge type
+ * Return one gauge type.
  *
  * @mcp read
  */
@@ -3034,7 +3081,7 @@ export const getGaugeType = defineServiceFn({
 });
 
 /**
- * Get gauge types
+ * List gauge types; search by name.
  *
  * @mcp read
  */
@@ -3062,7 +3109,7 @@ export const getGaugeTypes = defineServiceFn({
 });
 
 /**
- * Get issue
+ * Return an issue's header, without its tasks or links.
  *
  * @mcp read
  */
@@ -3081,7 +3128,7 @@ export const getIssue = defineServiceFn({
 });
 
 /**
- * Get issues
+ * List issues; search by issue number or name.
  *
  * @mcp read
  */
@@ -3109,7 +3156,7 @@ export const getIssues = defineServiceFn({
 });
 
 /**
- * Get issue workflow
+ * Return one issue workflow with its template, priority, source, required actions and approvals.
  *
  * @mcp read
  */
@@ -3128,7 +3175,12 @@ export const getIssueWorkflow = defineServiceFn({
 });
 
 /**
- * Get issue action tasks
+ * List an issue's action tasks with their required action, processes, supplier and Linear and Jira links.
+ *
+ * @remarks
+ * Narrowed to one supplier's tasks when `supplierId` is sent.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
@@ -3149,7 +3201,9 @@ export const getIssueActionTasks = defineServiceFn({
 });
 
 /**
- * Get issue approval tasks
+ * List an issue's approval tasks, ordered by approval type.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
@@ -3169,7 +3223,9 @@ export const getIssueApprovalTasks = defineServiceFn({
 });
 
 /**
- * Get issue items
+ * List the items on an issue, oldest first.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
@@ -3189,7 +3245,7 @@ export const getIssueItems = defineServiceFn({
 });
 
 /**
- * Get issue associations
+ * Return everything linked to an issue: items with their tracked units, job operations, order, shipment, receipt and return lines, tracked entities, customers, suppliers and inspections.
  *
  * @mcp read
  */
@@ -3206,7 +3262,9 @@ export const getIssueAssociations = defineServiceFn({
 });
 
 /**
- * Get issue reviewers
+ * List the reviewers of an issue.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
@@ -3226,7 +3284,9 @@ export const getIssueReviewers = defineServiceFn({
 });
 
 /**
- * Get issue suppliers
+ * List the suppliers on an issue, each with its external link id.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
@@ -3246,7 +3306,7 @@ export const getIssueSuppliers = defineServiceFn({
 });
 
 /**
- * Get issue type
+ * Return one issue type.
  *
  * @mcp read
  */
@@ -3265,7 +3325,11 @@ export const getIssueType = defineServiceFn({
 });
 
 /**
- * Get issue type by name
+ * Find an issue type by name, ignoring case.
+ *
+ * @remarks
+ * Returns nothing when no type matches. `excludeId` leaves one type out of
+ * the match, for a rename check.
  *
  * @mcp read
  */
@@ -3286,7 +3350,7 @@ export const getIssueTypeByName = defineServiceFn({
 });
 
 /**
- * Get issue types
+ * List issue types; search by name.
  *
  * @mcp read
  */
@@ -3314,7 +3378,7 @@ export const getIssueTypes = defineServiceFn({
 });
 
 /**
- * Get issue workflows
+ * List the active issue workflows; search by name.
  *
  * @mcp read
  */
@@ -3342,7 +3406,7 @@ export const getIssueWorkflows = defineServiceFn({
 });
 
 /**
- * Get issue workflows list
+ * List every active issue workflow, sorted by name.
  *
  * @mcp read
  */
@@ -3358,7 +3422,7 @@ export const getIssueWorkflowsList = defineServiceFn({
 });
 
 /**
- * Get issue types list
+ * List every issue type as its id and name, sorted by name.
  *
  * @mcp read
  */
@@ -3374,7 +3438,7 @@ export const getIssueTypesList = defineServiceFn({
 });
 
 /**
- * Get quality actions
+ * List the actions of all issues; search by issue number or issue name.
  *
  * @mcp read
  */
@@ -3402,7 +3466,7 @@ export const getQualityActions = defineServiceFn({
 });
 
 /**
- * Get quality document
+ * Return one quality document with its steps.
  *
  * @mcp read
  */
@@ -3418,7 +3482,10 @@ export const getQualityDocument = defineServiceFn({
 });
 
 /**
- * Get quality document versions
+ * List the other versions of a quality document, newest first.
+ *
+ * @remarks
+ * Every document with the same `name` except the one at `version`.
  *
  * @mcp read
  */
@@ -3438,7 +3505,7 @@ export const getQualityDocumentVersions = defineServiceFn({
 });
 
 /**
- * Get quality documents
+ * List quality documents; search by name.
  *
  * @mcp read
  */
@@ -3466,7 +3533,9 @@ export const getQualityDocuments = defineServiceFn({
 });
 
 /**
- * Get quality files
+ * List the files stored for a quality record.
+ *
+ * @param id - The record whose files to list: the storage folder `quality/<id>` of the company.
  *
  * @mcp read
  */
@@ -3483,7 +3552,7 @@ export const getQualityFiles = defineServiceFn({
 });
 
 /**
- * Get required actions list
+ * List the active required actions as id and name, sorted by name.
  *
  * @mcp read
  */
@@ -3502,7 +3571,7 @@ export const getRequiredActionsList = defineServiceFn({
 });
 
 /**
- * Get required actions
+ * List required actions, active or not; search by name.
  *
  * @mcp read
  */
@@ -3530,7 +3599,7 @@ export const getRequiredActions = defineServiceFn({
 });
 
 /**
- * Get required action
+ * Return one required action.
  *
  * @mcp read
  */
@@ -3549,7 +3618,7 @@ export const getRequiredAction = defineServiceFn({
 });
 
 /**
- * Get risk
+ * Return one risk or opportunity from the risk register.
  *
  * @mcp read
  */
@@ -3565,7 +3634,7 @@ export const getRisk = defineServiceFn({
 });
 
 /**
- * Get risks
+ * List risks and opportunities; search by title or description.
  *
  * @mcp read
  */
@@ -3612,7 +3681,10 @@ export const getRisks = defineServiceFn({
 });
 
 /**
- * Insert issue reviewer
+ * Add a reviewer to an issue.
+ *
+ * @remarks
+ * Adds a reviewer with `title` to the issue `nonConformanceId`.
  *
  * @mcp
  */
@@ -3634,7 +3706,11 @@ export const insertIssueReviewer = defineServiceFn({
 });
 
 /**
- * Update issue action processes
+ * Replace the processes linked to an issue's action task.
+ *
+ * @remarks
+ * Removes every process linked to the action task `actionTaskId` and links
+ * `processIds` in their place. An empty list removes them all.
  *
  * @mcp destructive
  */
@@ -3656,7 +3732,7 @@ export const updateIssueActionProcesses = defineServiceFn({
 });
 
 /**
- * Insert gauge
+ * Create a gauge.
  *
  * @remarks
  * Creates a gauge as the gauge form does. Its calibration status comes from
@@ -3704,7 +3780,7 @@ export const insertGauge = defineServiceFn({
 });
 
 /**
- * Update gauge
+ * Change a gauge.
  *
  * @remarks
  * Saves the fields sent; a field left out keeps its value. A call that sends
@@ -3870,10 +3946,10 @@ export const updateGaugeCalibrationRecord = defineServiceFn({
 });
 
 /**
- * Create a gauge type
+ * Create a gauge type.
  *
  * @remarks
- * Upsert gauge type
+ * Creates a gauge type with `name`. Returns the new id.
  *
  * @mcp
  */
@@ -3883,7 +3959,9 @@ export const createGaugeType = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the record with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
   permission: { "quality.gaugeTypes": "Create" },
@@ -3899,10 +3977,10 @@ export const createGaugeType = defineServiceFn({
 });
 
 /**
- * Update a gauge type
+ * Change a gauge type.
  *
  * @remarks
- * Upsert gauge type
+ * Changes the gauge type `id`. Fails when no gauge type has that id.
  *
  * @mcp
  */
@@ -3911,10 +3989,7 @@ export const updateGaugeType = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The gauge type to change.").optional()
     })
     .required({ id: true }),
   permission: { "quality.gaugeTypes": "Edit" },
@@ -3930,7 +4005,14 @@ export const updateGaugeType = defineServiceFn({
 });
 
 /**
- * Insert issue
+ * Create an issue (non-conformance) without tasks or notifications.
+ *
+ * @remarks
+ * Takes the next issue number unless `nonConformanceId` is sent. Links the
+ * items, job operation, customer, supplier, sales order line and
+ * outside-processing supplier named. Unlike `createIssue`, it creates no
+ * action or approval tasks and sends no notifications. Returns `id` and
+ * `nonConformanceId`.
  *
  * @mcp
  */
@@ -3970,7 +4052,10 @@ export const insertIssue = defineServiceFn({
 });
 
 /**
- * Update issue
+ * Change an issue's header fields.
+ *
+ * @remarks
+ * Changes the issue `id`. Refused when the issue is Closed: reopen it first.
  *
  * @mcp
  */
@@ -4102,10 +4187,10 @@ export const updateIssueWorkflow = defineServiceFn({
 });
 
 /**
- * Create a issue type
+ * Create an issue type.
  *
  * @remarks
- * Upsert issue type
+ * Creates an issue type with `name`. Returns the new id.
  *
  * @mcp
  */
@@ -4115,7 +4200,9 @@ export const createIssueType = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the record with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
   permission: { "quality.issueTypes": "Create" },
@@ -4131,10 +4218,10 @@ export const createIssueType = defineServiceFn({
 });
 
 /**
- * Update a issue type
+ * Change an issue type.
  *
  * @remarks
- * Upsert issue type
+ * Changes the issue type `id`. Fails when no issue type has that id.
  *
  * @mcp
  */
@@ -4143,10 +4230,7 @@ export const updateIssueType = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The issue type to change.").optional()
     })
     .required({ id: true }),
   permission: { "quality.issueTypes": "Edit" },
@@ -4162,10 +4246,11 @@ export const updateIssueType = defineServiceFn({
 });
 
 /**
- * Create a required action
+ * Create a required action.
  *
  * @remarks
- * Upsert required action
+ * Creates a required action with `name`; `active` says whether it is
+ * offered. Returns the new id.
  *
  * @mcp
  */
@@ -4175,7 +4260,9 @@ export const createRequiredAction = defineServiceFn({
     active: z.boolean().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the record with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
   permission: { "quality.actionTypes": "Create" },
@@ -4191,10 +4278,11 @@ export const createRequiredAction = defineServiceFn({
 });
 
 /**
- * Update a required action
+ * Change a required action.
  *
  * @remarks
- * Upsert required action
+ * Changes the name and active flag of the required action `id`. Fails when
+ * none has that id.
  *
  * @mcp
  */
@@ -4203,10 +4291,7 @@ export const updateRequiredAction = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       active: z.boolean().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The required action to change.").optional()
     })
     .required({ id: true }),
   permission: { "quality.actionTypes": "Edit" },
@@ -4222,10 +4307,13 @@ export const updateRequiredAction = defineServiceFn({
 });
 
 /**
- * Create a quality document
+ * Create a quality document.
  *
  * @remarks
- * Upsert quality document
+ * Creates the document `name` at `version` with `content`. With
+ * `copyFromId`, it also takes the content, tags and steps of that document.
+ * An `id` sent is ignored: a new id is always generated. A document's status
+ * moves through approvals, not here.
  *
  * @mcp
  */
@@ -4235,10 +4323,7 @@ export const createQualityDocument = defineServiceFn({
     version: z.number().min(0),
     content: optionalTiptapDoc,
     copyFromId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    id: z.string().describe("Ignored: a new id is always generated.").optional()
   }),
   permission: { "quality.qualityDocuments": "Create" },
   // Only these fields: a document's status moves through approvals
@@ -4260,10 +4345,11 @@ export const createQualityDocument = defineServiceFn({
 });
 
 /**
- * Update a quality document
+ * Change a quality document.
  *
  * @remarks
- * Upsert quality document
+ * Changes the name, version and content of the document `id`. `copyFromId`
+ * is ignored. A document's status moves through approvals, not here.
  *
  * @mcp
  */
@@ -4273,11 +4359,8 @@ export const updateQualityDocument = defineServiceFn({
       name: z.string().min(1),
       version: z.number().min(0),
       content: optionalTiptapDoc,
-      copyFromId: z.string().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      copyFromId: z.string().describe("Ignored on update.").optional(),
+      id: z.string().describe("The quality document to change.").optional()
     })
     .required({ id: true }),
   permission: { "quality.qualityDocuments": "Edit" },
@@ -4297,7 +4380,7 @@ export const updateQualityDocument = defineServiceFn({
 });
 
 /**
- * Get inspections
+ * List inspection lots; filter by status or source document, or search by item and source document.
  *
  * @mcp read
  */
@@ -4327,7 +4410,7 @@ export const getInspections = defineServiceFn({
 });
 
 /**
- * Get inspection
+ * Return one inspection lot with its item, supplier, samples and tracked entities.
  *
  * @mcp read
  */
@@ -4383,7 +4466,7 @@ export const prepareInspection = defineServiceFn({
 });
 
 /**
- * Get receipt inspections
+ * List the inspection lots made for a receipt, oldest first.
  *
  * @mcp read
  */
@@ -4403,7 +4486,7 @@ export const getReceiptInspections = defineServiceFn({
 });
 
 /**
- * Get inspection tracked entities
+ * List the tracked entities received on a receipt line.
  *
  * @mcp read
  */
@@ -4423,7 +4506,7 @@ export const getInspectionTrackedEntities = defineServiceFn({
 });
 
 /**
- * Get inspection sampling plans
+ * List an inspection lot's sampling plan rows, each with its characteristic.
  *
  * @mcp read
  */
@@ -4443,7 +4526,7 @@ export const getInspectionSamplingPlans = defineServiceFn({
 });
 
 /**
- * Get inspection gauges
+ * List the gauges a lot can record against: the active gauges, plus any already recorded on it.
  *
  * @mcp read
  */
@@ -4463,7 +4546,7 @@ export const getInspectionGauges = defineServiceFn({
 });
 
 /**
- * Get inspection measurements
+ * List the measurements recorded on an inspection lot.
  *
  * @mcp read
  */
@@ -4483,7 +4566,7 @@ export const getInspectionMeasurements = defineServiceFn({
 });
 
 /**
- * Get item inspection document assignments
+ * List the inspection plans assigned to an item, by usage.
  *
  * @mcp read
  */
@@ -4503,7 +4586,12 @@ export const getItemInspectionDocumentAssignments = defineServiceFn({
 });
 
 /**
- * Upsert item inspection document assignment
+ * Assign an inspection plan to an item for receipt, or remove the assignment.
+ *
+ * @remarks
+ * Replaces the plan the item is inspected against on receipt (`usage`), or
+ * adds one when it has none. Without `inspectionDocumentId` the item's
+ * assignment is deleted.
  *
  * @mcp destructive
  */
@@ -4526,7 +4614,7 @@ export const upsertItemInspectionDocumentAssignment = defineServiceFn({
 });
 
 /**
- * Get inspection documents
+ * List inspection plans; search by name, file name or part number.
  *
  * @mcp read
  */
@@ -4554,7 +4642,7 @@ export const getInspectionDocuments = defineServiceFn({
 });
 
 /**
- * Get inspection documents for item
+ * List an item's inspection plan versions with their name, version and status.
  *
  * @mcp read
  */
@@ -4574,7 +4662,7 @@ export const getInspectionDocumentsForItem = defineServiceFn({
 });
 
 /**
- * Get inspection document
+ * Return one inspection plan version with its model.
  *
  * @mcp read
  */
@@ -4594,7 +4682,12 @@ export const getInspectionDocument = defineServiceFn({
 });
 
 /**
- * Upsert inspection document
+ * Create an inspection plan, or change a Draft version when `id` is sent.
+ *
+ * @remarks
+ * Without `id`, creates version 0 of a plan for `partId`. With `id`, changes
+ * that version; only a Draft version is changed, and a locked one is
+ * refused.
  *
  * @mcp
  */
@@ -4777,7 +4870,7 @@ export const activateInspectionDocumentVersion = defineServiceFn({
 });
 
 /**
- * Get inspection features
+ * List an inspection plan version's characteristics, each with its balloon id.
  *
  * @mcp read
  */
@@ -4796,7 +4889,7 @@ export const getInspectionFeatures = defineServiceFn({
 });
 
 /**
- * Get balloons
+ * List the balloons placed on an inspection plan version's drawing, oldest first.
  *
  * @mcp read
  */
@@ -4815,7 +4908,7 @@ export const getBalloons = defineServiceFn({
 });
 
 /**
- * Get inspection plan
+ * Return an inspection plan version's characteristics with their tolerance, unit and balloon position.
  *
  * @mcp read
  */
@@ -4834,11 +4927,10 @@ export const getInspectionPlan = defineServiceFn({
 });
 
 /**
- * Update inspection document sampling
+ * Set the default sampling rule of a Draft inspection plan.
  *
  * @remarks
- * Sets a Draft plan's default sampling rule, as the editor's Default Sampling
- * form saves it: only the values the plan type uses are kept, the others are
+ * Only the values the plan type uses are kept, the others are
  * cleared. A null plan type clears the rule (every characteristic without its
  * own rule is inspected in full).
  *
@@ -4873,7 +4965,13 @@ export const updateInspectionDocumentSampling = defineServiceFn({
 });
 
 /**
- * Save inspection document atomic
+ * Save an inspection plan version's characteristics and balloons as create, update and delete sets.
+ *
+ * @remarks
+ * `features` and `balloons` each carry `create`, `update` and `delete`
+ * lists, applied together in one save. Refused unless the version is a
+ * Draft: an Active or Archived version needs a new version first. A
+ * characteristic's gauge type must be the company's.
  *
  * @mcp
  */

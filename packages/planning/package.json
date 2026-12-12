@@ -24,6 +24,7 @@
   "devDependencies": {
     "@carbon/config": "workspace:*",
     "@supabase/supabase-js": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

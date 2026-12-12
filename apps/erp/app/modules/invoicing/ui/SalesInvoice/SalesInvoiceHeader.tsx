@@ -21,6 +21,7 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
+import type { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
 import { formatDate } from "@carbon/utils/date";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -134,6 +135,7 @@ const SalesInvoiceHeader = () => {
   const routeData = useRouteData<
     {
       salesInvoice: SalesInvoice;
+      paymentTerm: typeof DEFAULT_PAYMENT_TERM | null;
       salesInvoiceLines: SalesInvoiceLine[];
       defaultCc: string[];
       orgHasCredits: boolean;
@@ -581,7 +583,8 @@ const SalesInvoiceHeader = () => {
         invoiceId={invoiceId}
         customerId={salesInvoice.invoiceCustomerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
-        dateDue={salesInvoice.dateDue}
+        dateIssued={salesInvoice.dateIssued}
+        paymentTerm={routeData.paymentTerm}
         isOpen={postingModal.isOpen}
         onClose={postingModal.onClose}
         linesToShip={linesNotAssociatedWithSO}

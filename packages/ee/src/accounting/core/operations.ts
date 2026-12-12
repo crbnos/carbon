@@ -3,9 +3,12 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { type Database, fetchAllRecords } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { classify } from "@carbon/database/database-error";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
 import { SYNC_OPERATION_ALLOWED_TRANSITIONS } from "./models";
 import type {
   SyncOperation,
@@ -751,13 +754,82 @@ export async function getAccountsBlockingSync(
   const remaining = [...accountIds].filter((id) => !mappedSet.has(id));
   if (remaining.length === 0) return { data: [], error: null };
 
+  // Only this company's chart: a parked operation can name an account the
+  // company cannot map (one copied from another company), and the caller may
+  // see other groups' accounts. Listing it offered a mapping the save refuses.
+  const company = await client
+    .from("company")
+    .select("companyGroupId")
+    .eq("id", args.companyId)
+    .single();
+  if (company.error) return { data: null, error: company.error.message };
+  if (!company.data.companyGroupId) return { data: [], error: null };
+
   const accounts = await client
     .from("account")
     .select("id, number, name")
+    .eq("companyGroupId", company.data.companyGroupId)
     .in("id", remaining)
     .order("number", { ascending: true });
   if (accounts.error) return { data: null, error: accounts.error.message };
   return { data: accounts.data ?? [], error: null };
+}
+
+/**
+ * Hand claimed operations back as Pending when a rate limit or dead grant
+ * stopped the drain, in one update, so its retry claims them at once instead
+ * of after `SYNC_OPERATION_STALE_IN_FLIGHT_MS`. `attemptCount` stays: the
+ * attempt may have created the remote document, and `getAttemptedEntityIds`
+ * reads it. A rate-limited claim is counted in `metadata.rateLimitedClaims`
+ * instead, which `countedAttempts` takes off before the attempt cap: a limit
+ * that lasts is not the operation's failure. Only a row still In Flight at the
+ * attempt the drain claimed is released, never one it already closed.
+ */
+export async function releaseOperations(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    operations: Array<Pick<SyncOperation, "id" | "attemptCount">>;
+    rateLimited: boolean;
+  }
+): Promise<number> {
+  if (args.operations.length === 0) return 0;
+  const released = await db
+    .updateTable("accountingSyncOperation")
+    .set({
+      status: "Pending",
+      updatedAt: new Date().toISOString(),
+      ...(args.rateLimited
+        ? {
+            metadata: sql`coalesce("metadata", '{}'::jsonb) || jsonb_build_object('rateLimitedClaims', coalesce(("metadata"->>'rateLimitedClaims')::int, 0) + 1)`
+          }
+        : {})
+    })
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", accountingSyncOperationStatus.from("Pending"))
+    .where("status", "=", "In Flight")
+    .where((eb) =>
+      eb.or(
+        args.operations.map((operation) =>
+          eb.and([
+            eb("id", "=", operation.id),
+            eb("attemptCount", "=", operation.attemptCount)
+          ])
+        )
+      )
+    )
+    .executeTakeFirst();
+  return Number(released.numUpdatedRows);
+}
+
+/** Claims that count toward the attempt cap: the rate-limited ones do not. */
+export function countedAttempts(
+  operation: Pick<SyncOperation, "attemptCount" | "metadata">
+): number {
+  const rateLimited = operation.metadata?.rateLimitedClaims;
+  return (
+    operation.attemptCount - (typeof rateLimited === "number" ? rateLimited : 0)
+  );
 }
 
 /**
@@ -785,6 +857,54 @@ export async function skipOperation(
     completedAt: now,
     updatedAt: now
   });
+}
+
+/** The record an operation syncs: at most one live (Pending or In Flight) row each. */
+type SyncRecordKey = {
+  integration: string;
+  entityType: string;
+  entityId: string;
+  direction: string;
+};
+
+const syncRecordKey = (operation: SyncRecordKey) =>
+  [
+    operation.integration,
+    operation.entityType,
+    operation.entityId,
+    operation.direction
+  ].join("|");
+
+/**
+ * Which selected operations a retry moves back to Pending. A record has at
+ * most one live row (`accountingSyncOperation_live_uq`), so one already
+ * queued is not queued again, and of several selected rows for one record
+ * only the newest is. The rest are `alreadyQueued`: the record syncs anyway.
+ * A selected row that is itself live is in neither list: the status update
+ * refuses it with its own reason.
+ */
+export function planSyncOperationRetry(args: {
+  selected: Array<SyncRecordKey & { id: string; createdAt: string }>;
+  live: Array<SyncRecordKey & { id: string }>;
+}): { retry: string[]; alreadyQueued: string[] } {
+  const queued = new Set(args.live.map(syncRecordKey));
+  const liveIds = new Set(args.live.map((operation) => operation.id));
+  const newestFirst = [...args.selected].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  const retry: string[] = [];
+  const alreadyQueued: string[] = [];
+  for (const operation of newestFirst) {
+    if (liveIds.has(operation.id)) continue;
+    const key = syncRecordKey(operation);
+    if (queued.has(key)) {
+      alreadyQueued.push(operation.id);
+      continue;
+    }
+    queued.add(key);
+    retry.push(operation.id);
+  }
+  return { retry, alreadyQueued };
 }
 
 /**

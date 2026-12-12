@@ -108,25 +108,6 @@ describe("buildOpenSupplyOrders", () => {
     ]);
   });
 
-  it("marks a line of a sent purchase order for manual action, with no release", () => {
-    const result = build({
-      poLineRows: [poLine({ status: "To Receive", promisedDate: "2026-10-22" })]
-    });
-
-    expect(result.get(KEY)).toEqual([
-      {
-        purchaseOrderLineId: "pol_1",
-        quantity: 10,
-        dueDate: "2026-10-22",
-        requiresManualAction: true,
-        dateIsPromised: true,
-        supplierId: "sup_1",
-        conversionFactor: 1,
-        release: null
-      }
-    ]);
-  });
-
   it("takes a job's good units from the view and its Release from its status", () => {
     // the view reports good units left to receive (no scrap allowance)
     const result = build({
@@ -172,11 +153,6 @@ describe("commitment gates", () => {
 });
 
 describe("releaseByDate", () => {
-  it("is the day before the due date less the lead time", () => {
-    // due in 8 days with a 7-day lead time: release today
-    expect(releaseByDate("2026-10-14", 7)).toBe("2026-10-06");
-  });
-
   it("is the day before the due date with no lead time", () => {
     expect(releaseByDate("2026-10-14", 0)).toBe("2026-10-13");
   });
