@@ -108,10 +108,10 @@ test("a rental credit memo whose period cannot be released is not deleted", asyn
     () => deleteDraftMemo(f.ctx, { memoId: f.memoId })
   );
 
-  // The cause's own text is for the log: the caller is told nothing more.
+  // The caller is told the delete failed; the cause's text is for the log.
   expect(result).toBeRefused({
     category: "internal",
-    message: "Something went wrong"
+    message: "Failed to delete memo"
   });
   expect(await memosOf(f)).toEqual([{ id: f.memoId }]);
   expect(await adjustmentOf(f)).toEqual({
