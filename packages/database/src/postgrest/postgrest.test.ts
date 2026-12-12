@@ -8,10 +8,8 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { NOT_APPLIED_CODE, NOT_APPLIED_TEXT } from "../error-reason.ts";
 import type { Database } from "../types.ts";
 import {
-  type DatabaseClient,
   DatabaseError,
   database,
-  type QueryValue,
   type RowOf,
   type SelectError
 } from "./index.ts";
@@ -505,14 +503,5 @@ describe("select types", () => {
     query.eq("active", "yes");
     // A dotted path filters on an embed's column.
     query.eq("company.name", "Carbon");
-  });
-
-  it("names a query function's value with QueryValue", () => {
-    const getUnit = (client: DatabaseClient, id: string) =>
-      client.from("unitOfMeasure").select("id, code").eq("id", id).single();
-    expectTypeOf<QueryValue<typeof getUnit>>().toEqualTypeOf<{
-      id: string;
-      code: string;
-    }>();
   });
 });

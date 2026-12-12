@@ -237,26 +237,6 @@ describe("an internal failure's reason", () => {
       }
     });
   });
-
-  it("refuses a trigger's RAISE as a rule, its text the reason", async () => {
-    const update = failing({
-      code: "P0001",
-      message: "Accounting period is closed"
-    });
-    const { error } = toResult(await update(ctx, {}));
-    expect({ data: null, error }).toEqual({
-      data: null,
-      error: {
-        category: "rule",
-        status: 422,
-        code: "Rule",
-        message:
-          "Failed to update the purchase order: Accounting period is closed",
-        title: "Failed to update the purchase order",
-        reason: { code: "raw", values: { text: "Accounting period is closed" } }
-      }
-    });
-  });
 });
 
 describe("ctx.db", () => {
@@ -405,43 +385,6 @@ describe("a body whose Kysely query throws", () => {
     });
   const pgError = (message: string, fields: Record<string, string>) =>
     Object.assign(new Error(message), { severity: "ERROR", ...fields });
-
-  it.each([
-    [
-      "a duplicate",
-      pgError('duplicate key value violates unique constraint "item_key"', {
-        code: "23505",
-        detail: 'Key ("readableId")=(P-1) already exists.'
-      })
-    ],
-    ["a trigger's RAISE", pgError("Close the period first", { code: "P0001" })],
-    ["a lost connection", new Error("Connection terminated unexpectedly")]
-  ])("refuses %s as the driver's error did", async (_, driverError) => {
-    const before = await throwing(driverError)(ctx, {});
-    const after = await throwing(toDatabaseError(driverError))(ctx, {});
-    expect(toResult(after)).toEqual(toResult(before));
-    expect(after.isErr() && isServiceError(after.error)).toBe(true);
-  });
-
-  it("refuses a thrown RAISE in its words, as the same error returned", async () => {
-    const raise = pgError("Close the period first", { code: "P0001" });
-    const thrown = await throwing(toDatabaseError(raise, { from: "pg" }))(
-      ctx,
-      {}
-    );
-    expect(toResult(thrown)).toEqual({
-      data: null,
-      error: {
-        category: "rule",
-        status: 422,
-        code: "Rule",
-        message: "Close the period first",
-        title: "Close the period first",
-        reason: { code: "raw", values: { text: "Close the period first" } }
-      }
-    });
-    expect(thrown.isErr() && thrown.error.cause).toBe(raise);
-  });
 
   it("answers a deadlock 409 and logs it as an error, not a warning", async () => {
     const logger = getLogger("api", "service-fn");

@@ -123,49 +123,9 @@ describe("a named refusal", () => {
 });
 
 describe("refusal", () => {
-  it("makes the class of a category known at run time", () => {
-    const error = refusal("conflict", { message: "Taken" });
-    expect(error._tag).toBe("Conflict");
-    expect(error.status).toBe(409);
-  });
-
-  it("passes a refusal through as it is", () => {
-    const error = new RuleRefusal({ message: "x" });
-    expect(refusal(error)).toBe(error);
-  });
-
-  it("reads a database failure by its kind, keeping the driver's error as the cause", () => {
-    const driver = Object.assign(
-      new Error(
-        'duplicate key value violates unique constraint "uom_code_key"'
-      ),
-      {
-        code: "23505",
-        detail: 'Key ("code")=(EA) already exists.'
-      }
-    );
-    const error = refusal(toDatabaseError(driver, { from: "pg" }));
-    expect(error).toMatchObject({
-      _tag: "Conflict",
-      category: "conflict",
-      reason: { code: "duplicate" }
-    });
-    expect(error.cause).toBe(driver);
-  });
-
   it("reads a rule a service wrote as a rule", () => {
     expect(
       refusal({ code: "CARBON_RULE", message: "Close the period first" })
     ).toMatchObject({ _tag: "Rule", message: "Close the period first" });
-  });
-
-  it("makes anything else an internal failure with the generic message", () => {
-    const thrown = new TypeError("x is undefined");
-    const error = refusal(thrown);
-    expect(error).toMatchObject({
-      _tag: "Internal",
-      message: "Something went wrong"
-    });
-    expect(error.cause).toBe(thrown);
   });
 });

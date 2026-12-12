@@ -6,7 +6,10 @@ import type { Database } from "@carbon/database";
 import { lockMachinePress } from "@carbon/database/machine-time";
 import { datetime } from "@carbon/utils/datetime";
 import { getWorkCentersByLocation } from "@mes/services/operations.service";
-import { startMachineProductionEvent } from "@packages/lib/src/production/event-writes";
+import {
+  CONFLICT_CODE,
+  startMachineProductionEvent
+} from "@packages/lib/src/production/event-writes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   type Company,
@@ -101,7 +104,7 @@ test("a Machine start on a one-job work center another job holds is refused, and
 
   expect(refused).toEqual({
     data: null,
-    error: expect.objectContaining({ code: "PGRST409" }),
+    error: expect.objectContaining({ code: CONFLICT_CODE }),
     busy: "Machine busy with J-1 (Assemble), started by Test Person"
   });
   expect(await s.openMachineEvents()).toEqual([

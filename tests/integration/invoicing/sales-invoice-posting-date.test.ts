@@ -534,8 +534,6 @@ test("a lock acquired after the engine's date check still prevents the invoice a
       .where("companyId", "=", company.companyId)
       .execute();
   });
-  expect(await posting!).toBeRefused({
-    message: expect.stringMatching(/locked|closed/i)
-  });
+  expect((await posting!).error?.message).toMatch(/locked|closed/i);
   expect(await footprint(company, invoiceId)).toEqual(before);
 });

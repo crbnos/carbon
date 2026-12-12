@@ -111,7 +111,7 @@ test("a supplier location's name and address are saved without custom fields", a
     address: { city: "York" }
   });
 
-  expect(result).toEqual({ data: { id: addressId }, error: null });
+  expect(result).toBeOk({ id: addressId });
   expect(await locationName(company, "supplierLocation", id)).toEqual({
     name: "New name"
   });
@@ -130,7 +130,7 @@ test("a customer location's name and address are saved without custom fields", a
     address: { city: "York" }
   });
 
-  expect(result).toEqual({ data: { id: addressId }, error: null });
+  expect(result).toBeOk({ id: addressId });
   expect(await locationName(company, "customerLocation", id)).toEqual({
     name: "New name"
   });
@@ -176,7 +176,7 @@ test.for(["supplier", "customer"] as const)(
             customerLocationId: locationId
           });
 
-    expect(result).toEqual({ data: { id: contactId }, error: null });
+    expect(result).toBeOk({ id: contactId });
     const link =
       party === "supplier"
         ? await company.db
