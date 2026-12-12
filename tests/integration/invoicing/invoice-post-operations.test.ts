@@ -586,12 +586,8 @@ test("a send with no contact after a person's failed Stripe send retries through
   ]);
 });
 
-// A named contact is emailed even when the invoice last went via Stripe: a
-// Stripe send that keeps failing can fall back to email.
-test("a send to a named contact of an invoice sent via Stripe emails that contact", async ({
-  client,
-  company
-}) => {
+/** A posted invoice whose own Stripe send failed: Send goes via Stripe. */
+async function failedStripeInvoice(company: Company) {
   const invoiceId = await salesInvoice(company, "1");
   const posted = await postSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
@@ -606,27 +602,113 @@ test("a send to a named contact of an invoice sent via Stripe emails that contac
       .where("companyId", "=", company.companyId)
       .execute()
   );
+  return invoiceId;
+}
+
+const automateEvents = (company: Company, invoiceId: string) =>
+  receivedEvents({ invoiceId, companyId: company.companyId }).filter(
+    (event) => event.name === "carbon/invoice.automate"
+  );
+
+// A contact would quietly switch a customer who pays through Stripe to an
+// emailed PDF with no payment link: only an explicit "Email" does that.
+test("a contact for an invoice sent via Stripe is refused, and nothing is sent", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await failedStripeInvoice(company);
   const customerContact = await emailableContact(company);
 
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
+    customerContact
+  });
+
+  expect(sent.error?.category).toBe("rule");
+  expect(sent.error?.message).toContain('via "Email"');
+  expect(receivedEvents({ invoiceId, companyId: company.companyId })).toEqual(
+    []
+  );
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    sendVia: "Stripe",
+    sendError: "No Stripe customer is linked",
+    sendQueuedAt: null
+  });
+});
+
+// A Stripe send that keeps failing can fall back to email.
+test("a send via Email of an invoice sent via Stripe emails the contact", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await failedStripeInvoice(company);
+  const customerContact = await emailableContact(company);
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    via: "Email",
     customerContact,
     cc: ["cc@buyer.com"]
   });
 
   expect(sent.error).toBeNull();
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
-    expect.objectContaining({ customerContactId: customerContact })
+    expect.objectContaining({
+      customerContactId: customerContact,
+      cc: ["cc@buyer.com"]
+    })
   ]);
-  expect(
-    receivedEvents({ invoiceId, companyId: company.companyId }).filter(
-      (event) => event.name === "carbon/invoice.automate"
-    )
-  ).toEqual([]);
+  expect(automateEvents(company, invoiceId)).toEqual([]);
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     sendVia: "Email",
     sendError: null
   });
+});
+
+test("a send via Stripe takes no contact or CC", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    via: "Stripe",
+    cc: ["cc@buyer.com"]
+  });
+
+  expect(sent.error?.category).toBe("validation");
+  expect(receivedEvents({ invoiceId, companyId: company.companyId })).toEqual(
+    []
+  );
+});
+
+test("a send via Stripe of an emailed invoice goes through Stripe", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    via: "Stripe"
+  });
+
+  expect(sent.error).toBeNull();
+  expect(emailEvents(company, invoiceId)).toEqual([]);
+  expect(automateEvents(company, invoiceId).map(({ data }) => data)).toEqual([
+    expect.objectContaining({ mode: "Post and Send via Stripe" })
+  ]);
 });
 
 /** A contact of a customer other than the invoice's, with an email. */

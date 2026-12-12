@@ -608,14 +608,15 @@ export const voidSalesInvoice = defineServiceFn({
  *
  * @remarks
  * Refused for an invoice that is not posted, is voided, or was already sent.
- * The invoice reads "Sending…" until the send ends. With `customerContact`,
- * the invoice is emailed to that contact. Without one, an invoice whose own
- * post was sent via Stripe, or whose contract or rental agreement sends via
- * Stripe, goes through Stripe again; any other is emailed to the invoice's
- * contact.
+ * The invoice reads "Sending…" until the send ends. Without `via`, it goes the
+ * way the invoice is sent: through Stripe when its own post was sent via
+ * Stripe or its contract or rental agreement sends via Stripe, else by email.
+ * A contact or CC for an invoice sent via Stripe is refused unless `via` is
+ * "Email", so a send never switches a Stripe customer to email by accident.
  *
- * @param customerContact - The customer contact to email. It must have an email address. Absent: Stripe as above, else the invoice's contact.
- * @param cc - Who else gets a copy, instead of the default CC. Absent: the default CC and the receivables mailbox.
+ * @param via - "Email" or "Stripe" to choose the channel; absent: the invoice's own.
+ * @param customerContact - The customer contact to email, else the invoice's contact. It must have an email address. Not for a send via Stripe.
+ * @param cc - Who else gets a copy, instead of the default CC. Absent: the default CC and the receivables mailbox. Not for a send via Stripe.
  * @param locale - Formats the emailed PDF and email, as Post's does.
  *
  * @mcp
@@ -623,13 +624,14 @@ export const voidSalesInvoice = defineServiceFn({
 export const sendSalesInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
+    via: z.enum(["Email", "Stripe"]).optional(),
     customerContact: z.string().optional(),
     cc: z.array(z.string()).optional(),
     locale: z.string().default("en-US")
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, customerContact, cc, locale }) {
+  async run(ctx, { invoiceId, via, customerContact, cc, locale }) {
     const companyId = ctx.company.id;
     const invoice = await ctx.asCaller.supabase
       .from("salesInvoice")
@@ -656,19 +658,34 @@ export const sendSalesInvoice = defineServiceFn({
       return ctx.error("rule", "This invoice has already been sent");
     }
 
-    // A named contact is always emailed: a failing Stripe send can fall back.
-    const viaStripe = customerContact
-      ? false
-      : await salesInvoiceSendsViaStripe(
-          ctx.asSystem.supabase,
-          companyId,
-          invoice.data
-        ).catch((cause: unknown) => ({ cause }));
+    const choosesRecipients = customerContact !== undefined || cc !== undefined;
+    if (via === "Stripe" && choosesRecipients) {
+      return ctx.error(
+        "validation",
+        "A send via Stripe goes to the Stripe customer: it takes no contact or CC"
+      );
+    }
+    const viaStripe =
+      via !== undefined
+        ? via === "Stripe"
+        : await salesInvoiceSendsViaStripe(
+            ctx.asSystem.supabase,
+            companyId,
+            invoice.data
+          ).catch((cause: unknown) => ({ cause }));
     if (typeof viaStripe === "object") {
       return ctx.error(
         "internal",
         "Failed to read how the invoice is sent",
         viaStripe.cause
+      );
+    }
+    // Its contact would switch a customer who pays through Stripe to email:
+    // only an explicit "Email" does that.
+    if (viaStripe && choosesRecipients) {
+      return ctx.error(
+        "rule",
+        'This invoice is sent via Stripe. To email it to a contact instead, send it with via "Email"'
       );
     }
 

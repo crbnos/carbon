@@ -9,9 +9,9 @@ import type { ActionFunctionArgs } from "react-router";
 import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 
 /**
- * Sends a posted invoice to the contact and CC chosen in the Send dialog.
- * With no contact it retries the way the invoice's recurring source sends
- * (Stripe's Send, which opens no dialog).
+ * Sends a posted invoice to the contact and CC chosen in the Send dialog, by
+ * email. With no contact it goes the way the invoice is sent (Stripe's Send,
+ * which opens no dialog).
  */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(
@@ -21,9 +21,15 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   return api.invoicing.sendSalesInvoice({
     invoiceId: input.params.invoiceId,
-    customerContact: input.data.customerContact,
-    // The dialog always shows CC: none submitted is a list the person cleared.
-    cc: input.data.cc ?? [],
+    ...(input.data.customerContact
+      ? {
+          // The Send dialog is the email channel, whatever the invoice's own.
+          via: "Email" as const,
+          customerContact: input.data.customerContact,
+          // The dialog always shows CC: none submitted is a list the person cleared.
+          cc: input.data.cc ?? []
+        }
+      : {}),
     locale: getPreferenceHeaders(args.request).locale
   });
 }
