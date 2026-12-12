@@ -30,8 +30,9 @@ Ramp. An hourly Inngest sweep is the correctness floor; the webhook is a latency
   payments. **Repayments** become Repayment card transactions.
 - **Outbound**, Carbon pushes released **POs** and coded **draft bills** ("provisional bills")
   to Ramp; it never submits a draft.
-- New connections use Carbon's production **OAuth Connect** flow; stored legacy
-  `client_credentials` records remain readable but the UI cannot create them.
+- New connections use the **OAuth Connect** flow, to Ramp production or the Ramp sandbox,
+  through the deployment's Ramp app or the company's own. Stored legacy `client_credentials`
+  records remain readable, but the UI cannot create them.
 - A Posted `Charge`/`Credit` with a supplier is additionally represented to the downstream
   accounting provider (Rillet/QBO/Xero) as that provider's **native card-charge object**.
 
@@ -83,27 +84,51 @@ coding, money, and signature helpers live in their named files.
 (`client_credentials` | `oauth2`) and retains both arms for stored-data compatibility, but the
 settings UI exposes only OAuth Connect.
 
-- **OAuth Connect (production, the only new-install UI).** `config.tsx` declares an `oauth`
-  block, active only when public `RAMP_CLIENT_ID` is set. `IntegrationCard` renders a one-click
-  Connect that redirects to `https://app.ramp.com/v1/authorize` (integration scopes plus
-  `offline_access`). The settings loader first calls
-  `issueOAuthState({ integrationId: "ramp", userId, companyId })`
-  (`@carbon/auth/oauth-state.server`): a random nonce and those binding fields live in the
-  signed, HttpOnly, ten-minute `carbon-oauth-state` cookie (signed by `SESSION_SECRET`; there
-  is no Ramp-specific state secret or unsigned company id in the callback contract). The
-  callback consumes and destroys that cookie **before** interpreting Ramp's response, rejecting
-  expiry, replay, or integration/user/company mismatch with the stable `invalid-state` error.
-  It then exchanges the code (`exchangeRampOAuthCode`), applies `patchRampOAuthCredentials`, and
-  runs `rampOnInstall`. Callback redirects use stable reasons: `invalid-state`, `denied`,
-  `invalid-response`, `token-exchange`, `save-failed`, `install-failed`.
-- **Hosts.** Production authorize `app.ramp.com`; token exchange and API `api.ramp.com`; sandbox
-  `demo-api.ramp.com` (only reachable through a stored legacy `client_credentials` record). The
-  production UI offers no environment selector.
+- **OAuth Connect (the only new-install UI).** `config.tsx` declares an `oauth` block and a
+  `connectStep`, so the card is active without `RAMP_CLIENT_ID`. Install asks for the mode, then
+  the environment and the app (`InstallModeDialog`). The dialog posts them to the connect route
+  (`api+/integrations.$id.connect.ts`, `action`). The route builds the authorize URL of the
+  chosen environment with the chosen app's client id, plus the mode's scopes.
+- **Signed state.** The connect route calls `issueOAuthState`
+  (`@carbon/auth/oauth-state.server`). A random nonce, the binding fields, the mode, the
+  environment and the own app's client id live in the signed, HttpOnly `carbon-oauth-state`
+  cookie. `SESSION_SECRET` signs it. The client secret never enters the cookie or a URL.
+- **Pending app.** For an own app, the connect route stages the client id and the secret as
+  `pendingApp` on the `companyIntegration` row. The secret goes to the vault. The row's `active`
+  does not change. The state carries the pending app's random id.
+- **Callback.** The callback consumes the cookie **before** it interprets Ramp's response. It
+  rejects expiry, replay, or an integration/user/company mismatch with `invalid-state`.
+  `planRampCallbackApp` then takes the environment and app from the state. It refuses an own app
+  whose pending entry is missing or does not match (`app-missing`). `exchangeRampOAuthCode`
+  exchanges the code at that environment with that app. `saveRampOAuthConnection` stores the
+  tokens, `credentials.environment` and the own app, and removes `pendingApp`. Then
+  `rampOnInstall` runs. Nothing about the live connection changes before the exchange succeeds.
+  A callback that fails after the state check removes the pending app it staged.
+  Callback redirects use stable reasons: `invalid-state`, `denied`, `invalid-response`,
+  `invalid-environment`, `app-missing`, `app-unreadable`, `token-exchange`,
+  `environment-locked`, `role-conflict`, `save-failed`, `seat-conflict`, `install-failed`.
+- **Hosts.** Production authorize `app.ramp.com`, token exchange and API `api.ramp.com`.
+  Sandbox authorize `demo.ramp.com`, token exchange and API `demo-api.ramp.com`. `rampHosts`
+  picks them from the stored `credentials.environment`. A record without one reads as production.
+- **Environment switch.** Ids from one environment do not exist in the other. An active
+  install stays in its environment. The connect route and the callback refuse a connect in the
+  other one with `environment-locked`. Only an uninstall removes Carbon's accounting connection
+  and webhook at Ramp. After an uninstall, a callback in the other environment removes
+  `RAMP_ENVIRONMENT_STATE` in one transaction with the save:
+  1. The connection, webhook, entity, cursor, `accountingConnectionProvider` and `grantedScopes`
+     keys.
+  2. The outbound and master-data mappings.
+  3. Every inbound Sync Activity row, whatever its status.
+
+  The transaction takes the integration-state patch lock before it reads the stored environment.
+  A second connect waits, then reads the first one's environment. The mappings of imported
+  documents stay, so a switch back does not import them twice.
 - **Token refresh.** `RampClient.getAccessToken` runs the `refresh_token` grant inside a
   sixty-second margin. Ramp does **not** rotate refresh tokens, so `onTokensRefreshed`
-  (`patchRampRefreshedTokens`) persists only the new access token + expiry. OAuth app id/secret
-  are env (`RAMP_CLIENT_ID` browser-visible, `RAMP_CLIENT_SECRET` server-only), read lazily from
-  `process.env` in `connection.ts`.
+  (`patchRampRefreshedTokens`) persists only the new access token + expiry.
+  `resolveRampOAuthApp` picks the app. An own app (`credentials.clientId`, secret vaulted) wins.
+  Otherwise the deployment's app (`RAMP_CLIENT_ID`, `RAMP_CLIENT_SECRET`, read lazily from
+  `process.env` in `connection.ts`) serves production only.
 - **Legacy client credentials.** `RampClient` can still read existing `client_credentials`
   metadata (Basic-auth `client_credentials` grant, cached bearer re-minted under 60s), but
   `RampSettingsSchema` has no id/secret fields and the UI cannot create one.

@@ -48,6 +48,8 @@ cd tests && pnpm exec vitest list integration/integrations
 - Root barrel — `@carbon/ee` reaches `@carbon/auth`, which reads the whole server environment on import. A test, a job or browser code that needs sync rules imports `@carbon/ee/sync`, which takes the registry as an argument.
 - Client-safe pair — `@carbon/ee/<feature>` is safe in the browser; `@carbon/ee/<feature>.server` is not. A type the client half exports must not come from the server half.
 - Integration connection — a named account for a workflow piece (`integrationConnection`). It is not `companyIntegration`, which holds one row per integration per company.
+- Pending app — a company's own OAuth app from a connect step (`connectStep`), staged by `stagePendingOAuthApp` until the callback reads it (`readPendingOAuthApp`) or a failed connect discards it. Only its secret is in the vault.
+- Locked patch — `patchIntegrationStateIn` (`integrations/state-transaction.ts`) applies the integration-state patch inside a Kysely transaction, under the lock `lockIntegrationState` takes, so other rows commit with it.
 
 ## Never
 

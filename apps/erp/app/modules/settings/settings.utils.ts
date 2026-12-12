@@ -9,7 +9,7 @@ import type {
 } from "@carbon/documents/template";
 import type { PartNumberParty } from "@carbon/documents/utils";
 import { isJobLocked } from "@carbon/utils/job-status";
-import { type MessageDescriptor } from "@lingui/core";
+import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { isStockTransferLocked } from "~/modules/inventory/inventory.models";
 import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
@@ -517,6 +517,43 @@ const onshapeErrors = {
   }
 } satisfies Record<string, IntegrationErrorMessage>;
 
+/** Names of the provider environments Carbon knows, for translation. */
+const CONNECT_ENVIRONMENT_NAMES: Record<string, MessageDescriptor> = {
+  // A context of their own: "Production" elsewhere is manufacturing.
+  production: msg({ message: "Production", context: "provider environment" }),
+  sandbox: msg({ message: "Sandbox", context: "provider environment" })
+};
+
+/** A connect step environment's name: translated when Carbon knows its id. */
+export function connectEnvironmentLabel(
+  i18n: I18n,
+  environment: { id: string; label: string }
+) {
+  const name = CONNECT_ENVIRONMENT_NAMES[environment.id];
+  return name ? i18n._(name) : environment.label;
+}
+
+/**
+ * The environment an install's badge names. The first is the default, which
+ * every connection made before the choice is in, so it gets none.
+ */
+export function connectEnvironmentBadge<
+  E extends { id: string; label: string }
+>(
+  step: { environments: readonly E[] } | undefined,
+  environmentId: string | undefined
+): E | undefined {
+  if (!step || !environmentId) return undefined;
+  const index = step.environments.findIndex((e) => e.id === environmentId);
+  return index > 0 ? step.environments[index] : undefined;
+}
+
+/**
+ * Longest client id or secret of a company's own OAuth app. The client id
+ * rides the signed state cookie, which a browser drops past 4 KB.
+ */
+export const OWN_APP_FIELD_MAX_LENGTH = 256;
+
 export const integrationErrors = {
   ramp: {
     denied: {
@@ -553,6 +590,37 @@ export const integrationErrors = {
     "seat-conflict": {
       title: msg`Another system is connected to Ramp as its accounting system`,
       description: msg`Ramp allows only one. Disconnect the other system in Ramp, or connect Carbon again choosing "Another system posts my ledger".`
+    },
+    // The connect step, refused before consent.
+    "invalid-environment": {
+      title: msg`No Ramp environment chosen`,
+      description: msg`Choose Production or Sandbox, then connect again.`
+    },
+    "environment-locked": {
+      title: msg`Ramp is connected to another environment`,
+      description: msg`Uninstall Ramp, then connect it in the environment you want.`
+    },
+    "invalid-app": {
+      title: msg`Carbon's Ramp app isn't available here`,
+      description: msg`It connects to Ramp production only. Use your own Ramp app.`
+    },
+    "app-required": {
+      title: msg`Your Ramp app is missing`,
+      description: msg`Enter its client ID and client secret as Ramp shows them, then connect again.`
+    },
+    "connect-failed": {
+      title: msg`Couldn't start the Ramp connection`,
+      description: msg`Try connecting again.`
+    },
+    // The callback found no pending app for its state: a later connect
+    // replaced it, or it was never saved.
+    "app-missing": {
+      title: msg`The Ramp connection expired`,
+      description: msg`Its Ramp app was replaced or not saved. Connect Ramp again.`
+    },
+    "app-unreadable": {
+      title: msg`Couldn't read your Ramp app`,
+      description: msg`Carbon couldn't read the client secret it stored. Connect Ramp again.`
     }
   },
   onshape: onshapeErrors,
@@ -727,6 +795,17 @@ const sharedErrors = {
   "plan-required": {
     title: msg`Integrations aren't included in your plan`,
     description: msg`Upgrade your plan to connect this integration.`
+  },
+  // The connect route was asked for a start this integration does not have.
+  "not-oauth": {
+    title: msg`This integration can't be connected this way`,
+    description: msg`Press Install on its card to connect it.`
+  },
+  // Its settings form was saved before its consent: it would show as
+  // installed with no connection.
+  "connect-required": {
+    title: msg`Connect this integration first`,
+    description: msg`Press Install on its card to connect it.`
   }
 } satisfies Record<string, IntegrationErrorMessage>;
 

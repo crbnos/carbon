@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { OAuthConnectStep } from "@carbon/ee";
 import { isIntegrationComingSoon } from "@carbon/ee/plan";
 import { useEdition, useRouteData } from "@carbon/react";
 import { useUser } from "~/hooks/useUser";
@@ -16,7 +17,8 @@ type GatedIntegration = {
   internalOnly?: boolean;
   providerRole?: string;
   modes?: InstallMode[];
-  oauth?: unknown;
+  connectStep?: OAuthConnectStep;
+  oauth?: { clientId: string; redirectUri: string };
 };
 
 /**
@@ -27,7 +29,10 @@ type GatedIntegration = {
  * - `comingSoon`: the install is withheld (a company that installed it keeps it).
  * - `conflictsWith`: another integration holds the provider role, and a database
  *   trigger allows one active per role, so the install would fail after consent.
- * - `needsModeChoice`: an OAuth install whose mode decides the scopes it asks for.
+ * - `needsInstallDialog`: an OAuth install whose mode decides the scopes it
+ *   asks for, or whose environment and app are chosen before consent
+ *   (`connectStep`).
+ * - `connectStep`: that second choice, with what the dialog needs to offer it.
  */
 export function useInstallGate(
   integration: GatedIntegration | undefined,
@@ -45,7 +50,8 @@ export function useInstallGate(
       comingSoon: false,
       conflictsWith: null,
       modes: [] as InstallMode[],
-      needsModeChoice: false
+      needsInstallDialog: false,
+      connectStep: undefined
     };
   }
 
@@ -68,7 +74,16 @@ export function useInstallGate(
     roleIncumbent && roleIncumbent !== integration.id ? roleIncumbent : null;
 
   const modes = integration.modes ?? [];
-  const needsModeChoice = !!integration.oauth && modes.length > 0;
+  const connectStep =
+    integration.oauth && integration.connectStep
+      ? {
+          step: integration.connectStep,
+          hasCarbonApp: !!integration.oauth.clientId,
+          redirectUri: integration.oauth.redirectUri
+        }
+      : undefined;
+  const needsInstallDialog =
+    !!integration.oauth && (modes.length > 0 || !!connectStep);
 
-  return { comingSoon, conflictsWith, modes, needsModeChoice };
+  return { comingSoon, conflictsWith, modes, needsInstallDialog, connectStep };
 }

@@ -4,6 +4,7 @@
 
 import { round } from "@carbon/database/precision";
 import { z } from "zod";
+import { RAMP_ENVIRONMENTS } from "../hosts";
 
 /**
  * Zod schemas for the Ramp Developer API v1 objects Carbon consumes.
@@ -393,12 +394,20 @@ export type RampSyncResult = z.infer<typeof RampSyncResultSchema>;
 // *                    Credentials                         *
 // \********************************************************/
 
+/**
+ * Which Ramp environment issued the tokens. Absent on a connection stored
+ * before the choice existed, which reads as production (`rampEnvironmentOf`).
+ */
+const RampEnvironmentSchema = z.enum(RAMP_ENVIRONMENTS).optional();
+
 export const RampCredentialsSchema = z.discriminatedUnion("type", [
+  // Legacy: read so an old install still parses. Nothing writes this arm.
   z
     .object({
       type: z.literal("client_credentials"),
       clientId: z.string(),
-      clientSecret: z.string()
+      clientSecret: z.string(),
+      environment: RampEnvironmentSchema
     })
     .passthrough(),
   z
@@ -406,7 +415,15 @@ export const RampCredentialsSchema = z.discriminatedUnion("type", [
       type: z.literal("oauth2"),
       accessToken: z.string(),
       refreshToken: z.string().optional(),
-      expiresAt: z.string().optional()
+      expiresAt: z.string().optional(),
+      environment: RampEnvironmentSchema,
+      /**
+       * The company's own Ramp app, when the connection was made with one;
+       * absent means the deployment's app (`RAMP_CLIENT_ID`). The secret is
+       * vaulted.
+       */
+      clientId: z.string().optional(),
+      clientSecret: z.string().optional()
     })
     .passthrough()
 ]);

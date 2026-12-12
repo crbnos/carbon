@@ -3486,6 +3486,9 @@ msgstr "헤더 추가"
 msgid "Add Invoice"
 msgstr "송장 추가"
 
+msgid "Add it to your app's redirect URLs."
+msgstr "앱의 리디렉션 URL에 추가하세요."
+
 msgid "Add Item"
 msgstr "품목 추가"
 
@@ -7043,6 +7046,9 @@ msgstr "Carbon 클라이언트를 찾을 수 없음"
 msgid "Carbon column"
 msgstr "Carbon 열"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon이 저장된 클라이언트 시크릿을 읽을 수 없습니다. Ramp를 다시 연결하세요."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon은 회사가 운영하는 방식으로 구성되고, 데이터가 로드되며, 팀이 확신을 가지고 사용할 때입니다. 그럴 때 실제 운영을 시작할 준비가 완료됩니다."
 
@@ -7101,6 +7107,9 @@ msgstr "Carbon 전용 · 이 고객을 위한 실제 목표를 입력하십시�
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon 전용 · 고객은 이 텍스트를 볼 수 있습니다(잠김)."
 
+msgid "Carbon's {integrationName} app"
+msgstr "Carbon의 {integrationName} 앱"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbon의 기본 암호 없는 로그인: 열 때 로그인하는 이메일 일회용 링크로, 기억하거나 유출할 암호가 없습니다."
 
@@ -7112,6 +7121,9 @@ msgstr "Carbon의 계획 실행은 공급과 소요량을 상쇄하고 방법을
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Carbon의 생산 주문 — 하나의 작업 지시는 자신의 복사된 방법과 라우팅으로부터 하나의 품목의 수량을 구축합니다."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "여기에서는 Carbon의 Ramp 앱을 사용할 수 없습니다"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbon의 현장 앱으로 작업자가 공정을 실행하고, 수량을 보고하고, 자재를 불출하며, 릴리스된 작업 지시에 대해 실시간으로 시간을 기록합니다."
@@ -7606,6 +7618,9 @@ msgstr "이 반품에 라인을 추가하는 방법을 선택하세요."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "다른 곳으로 보낼 재고는 이동을, 재고가 필요한 보관 단위는 채우기를 선택하세요."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "운영 또는 샌드박스를 선택한 후 다시 연결하세요."
+
 msgid "Choose Return To for {unitName}"
 msgstr "{unitName}을(를) 반환할 위치 선택"
 
@@ -7674,6 +7689,9 @@ msgstr "선택됨"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "연결할 때 선택되었으며 이 설치에 대해 고정되어 있습니다. 변경하려면 제거한 후 다른 모드로 다시 연결하세요."
+
+msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
+msgstr "연결할 때 선택했으며 이 설치에 고정됩니다. 변경하려면 제거한 후 다시 연결하세요."
 
 msgid "Chosen while the project is Draft"
 msgstr "프로젝트가 초안일 때 선택됨"
@@ -7773,6 +7791,12 @@ msgstr "클릭하거나 드래그하여 교체"
 
 msgid "Click to rename"
 msgstr "클릭하여 이름 바꾸기"
+
+msgid "Client ID"
+msgstr "클라이언트 ID"
+
+msgid "Client secret"
+msgstr "클라이언트 시크릿"
 
 msgid "CLIN"
 msgstr "CLIN"
@@ -8463,6 +8487,9 @@ msgstr "연결"
 msgid "Connect {appName}"
 msgstr "{appName} 연결"
 
+msgid "Connect {integrationName}"
+msgstr "{integrationName} 연결"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Carbon을 회계, 프로젝트 관리, CAD 도구 등과 연동하세요."
 
@@ -8486,6 +8513,9 @@ msgstr "조건이 일치하지 않을 때 실행할 노드에 Otherwise 핸들�
 
 msgid "Connect the outside tools your company already runs on"
 msgstr "회사에서 이미 사용 중인 외부 도구 연결"
+
+msgid "Connect this integration first"
+msgstr "먼저 이 연동을 연결하세요"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "메타데이터 URL 또는 원본 메타데이터 XML 중 정확히 하나를 붙여넣어 자격 증명 공급자를 연결합니다."
@@ -8998,6 +9028,9 @@ msgstr "견적 번호 복사"
 msgid "Copy quote unique identifier"
 msgstr "견적서 고유 식별자 복사"
 
+msgid "Copy redirect URL"
+msgstr "리디렉션 URL 복사"
+
 msgid "Copy return number"
 msgstr "반품 번호 복사"
 
@@ -9362,6 +9395,9 @@ msgstr "제공자의 차원 대상을 로드할 수 없습니다 — 연결을 �
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "제공자의 세금 요율을 로드할 수 없습니다. 연결을 확인하고 다시 로드하세요."
 
+msgid "Couldn't read your Ramp app"
+msgstr "Ramp 앱을 읽을 수 없습니다"
+
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "작업 일정을 변경할 수 없습니다. 다시 시도하세요."
 
@@ -9385,6 +9421,9 @@ msgstr "{name} 연결을 시작할 수 없습니다"
 
 msgid "Couldn't start the authorization."
 msgstr "인증을 시작할 수 없습니다."
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Ramp 연결을 시작할 수 없습니다"
 
 msgid "Count"
 msgstr "실사"
@@ -13170,6 +13209,9 @@ msgstr "차변을 양수로, 대변을 음수로 입력하세요. CSV는 account
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "{lotSize}개 로트 중 통과한 수량을 입력하세요. 수락 수량은 적치할 수 있습니다. 나머지는 NCR이 종료될 때까지 보류됩니다."
 
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Ramp에 표시된 그대로 클라이언트 ID와 클라이언트 시크릿을 입력한 후 다시 연결하세요."
+
 msgid "Enter number…"
 msgstr "숫자 입력…"
 
@@ -13269,6 +13311,9 @@ msgstr "항목이 업데이트되었습니다"
 
 msgid "Entry window (days)"
 msgstr "입력 창(일)"
+
+msgid "Environment"
+msgstr "환경"
 
 msgid "Environmental"
 msgstr "항목 업데이트"
@@ -14659,6 +14704,9 @@ msgstr "고정자산이 있음"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "배치 크기가 표준과 다를 때 고정 원가 상각 차이"
+
+msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
+msgstr "이 설치에 고정되어 있습니다. 환경 또는 앱을 변경하려면 제거한 후 다시 연결하세요."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "회계 기간이 게시되거나 종료되면 고정됩니다. 변경하려면 모든 공개 기간을 삭제하십시오."
@@ -17084,6 +17132,9 @@ msgstr "이슈: 유닛 보류"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "또한 입고 {receipts}도 역분개합니다. 해당 입고로 들어온 재고는 제거되고 그 전기는 역분개됩니다. 이후 그 재고가 사용되었다면 거부됩니다."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "Ramp 운영 환경에만 연결됩니다. 자체 Ramp 앱을 사용하세요."
+
 msgid "It could not start. Try again."
 msgstr "시작할 수 없습니다. 다시 시도하세요."
 
@@ -17248,6 +17299,9 @@ msgstr "그 금액들은 각 라인이 송장으로 발행할 남은 금액으�
 
 msgid "Its design may change before the change notice is released."
 msgstr "변경 통지가 발행되기 전에 설계가 변경될 수 있습니다."
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "Ramp 앱이 교체되었거나 저장되지 않았습니다. Ramp를 다시 연결하세요."
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "그 매출은 각 라인이 인식해야 할 남은 부분으로 돌아갑니다."
@@ -21416,6 +21470,9 @@ msgstr "견적 거절 사유"
 msgid "No Quote Reasons"
 msgstr "견적 거절 사유"
 
+msgid "No Ramp environment chosen"
+msgstr "선택된 Ramp 환경이 없습니다"
+
 msgid "No rate"
 msgstr "환율 없음"
 
@@ -24533,6 +24590,9 @@ msgstr "'/'를 눌러 명령어 표시"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "명령은 '/', 부품 언급은 {mentionChar}를 누르세요"
 
+msgid "Press Install on its card to connect it."
+msgstr "연결하려면 해당 카드에서 설치를 누르세요."
+
 msgid "Prev"
 msgstr "이전"
 
@@ -24822,6 +24882,10 @@ msgstr "제품 지원"
 
 msgid "Production"
 msgstr "생산"
+
+msgctxt "provider environment"
+msgid "Production"
+msgstr "운영"
 
 msgid "Production Dashboard"
 msgstr "생산 대시보드"
@@ -25736,6 +25800,9 @@ msgstr "Ramp에서 연결을 거부했습니다"
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp에서 인증 코드를 반환하지 않았습니다"
 
+msgid "Ramp is connected to another environment"
+msgstr "Ramp가 다른 환경에 연결되어 있습니다"
+
 msgid "Ramp rejected the authorization"
 msgstr "Ramp에서 인증을 거부했습니다"
 
@@ -26271,6 +26338,9 @@ msgstr "빨간색"
 
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "빨간색은 인력 부족, 녹색은 충분한 인원, 황색은 필요한 작업보다 더 많은 인원입니다."
+
+msgid "Redirect URL"
+msgstr "리디렉션 URL"
 
 msgid "Redirecting to verification page..."
 msgstr "인증 페이지로 이동 중..."
@@ -28284,6 +28354,10 @@ msgstr "샘플링 표준"
 
 msgid "Sampling standard updated"
 msgstr "샘플링 보통 검사가 업데이트되었습니다"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "샌드박스"
 
 msgid "Satisfied by"
 msgstr "충족 대상"
@@ -30981,6 +31055,9 @@ msgstr "이 품목에 고정 일수를 저장합니다. 유통기한 시작일�
 
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "이 품목에 고정 일수를 저장합니다. 유통기한 시작일은 각 배치 또는 시리얼이 수령될 때 설정됩니다."
+
+msgid "Stored encrypted."
+msgstr "암호화되어 저장됩니다."
 
 msgid "Straight line"
 msgstr "정액법"
@@ -34042,6 +34119,9 @@ msgstr "이 검사 계획에는 작업 표준서가 없습니다."
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "이 Carbon 인스턴스에서는 이 연동을 연결할 수 없습니다."
 
+msgid "This integration can't be connected this way"
+msgstr "이 연동은 이 방법으로 연결할 수 없습니다"
+
 msgid "This integration isn't available yet"
 msgstr "이 연동은 아직 사용할 수 없습니다"
 
@@ -35130,6 +35210,9 @@ msgstr "다른 이름을 시도하세요."
 msgid "Try again"
 msgstr "다시 시도"
 
+msgid "Try connecting again."
+msgstr "다시 연결해 보세요."
+
 msgid "Try this first"
 msgstr "먼저 이것을 시도하세요"
 
@@ -35380,6 +35463,9 @@ msgstr "먼저 {0}을(를) 제거하세요"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "먼저 {conflictsWith}를 제거하세요"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Ramp를 제거한 후 원하는 환경에서 연결하세요."
 
 msgid "Uninvoiced Shipments"
 msgstr "미청구 출하"
@@ -37763,6 +37849,12 @@ msgstr "이름"
 msgid "Your organization requires an authenticator app."
 msgstr "조직에서 인증자 앱을 요구합니다."
 
+msgid "Your own {integrationName} app"
+msgstr "자체 {integrationName} 앱"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "자체 {integrationName} 앱({ownClientId})"
+
 msgid "Your own answer"
 msgstr "직접 입력한 답변"
 
@@ -37780,6 +37872,9 @@ msgstr "프로젝트 전체: 계획, 단계별 게이트, 도입"
 
 msgid "Your Project Team"
 msgstr "프로젝트 팀"
+
+msgid "Your Ramp app is missing"
+msgstr "Ramp 앱이 없습니다"
 
 msgid "Your rate"
 msgstr "사용자 환율"

@@ -372,6 +372,7 @@ import type {
 import {
   integrationErrorSearch,
   OAUTH_POPUP_MESSAGE,
+  OWN_APP_FIELD_MAX_LENGTH,
   DOCUMENT_EDIT_RECORDS,
   partNumberLinesRefusal
 } from "./settings.utils";
@@ -11366,6 +11367,106 @@ export function planIntegrationConnect(args: {
   const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
   if (!chosen) return { error: "invalid-mode" };
   return { mode: chosen.id, scopes: chosen.scopes };
+}
+
+/**
+ * An OAuth integration whose connect asks for a mode or an environment is
+ * installed only by its consent (`api+/integrations.$id.connect`): saving its
+ * settings first would show it installed with no connection.
+ */
+export function installsOnlyThroughConsent(
+  integration: object,
+  active: boolean
+): boolean {
+  if (active || !("oauth" in integration) || !integration.oauth) return false;
+  const { modes, connectStep } = integration as {
+    modes?: readonly unknown[];
+    connectStep?: unknown;
+  };
+  return (modes?.length ?? 0) > 0 || !!connectStep;
+}
+
+/** The connect step's choices as the connect form posts them. */
+export type IntegrationConnectAppRequest = {
+  environment?: string;
+  /** `carbon` for the deployment's app, `own` for the company's. */
+  app?: string;
+  clientId?: string;
+  clientSecret?: string;
+};
+
+/**
+ * The environment and OAuth app of a connect, or why it is refused before
+ * consent. `authorize` is all the consent URL needs; the own app's secret is
+ * kept apart from it so it can only be staged in the vault.
+ */
+export function planIntegrationConnectApp(
+  args: {
+    step: {
+      environments: readonly { id: string; authUrl: string }[];
+      carbonAppEnvironment: string;
+    };
+    /** The deployment's app, empty when it has none. */
+    carbonClientId: string;
+    installed?: { active: boolean; environment: string };
+  } & IntegrationConnectAppRequest
+):
+  | {
+      error:
+        | "invalid-environment"
+        | "environment-locked"
+        | "invalid-app"
+        | "app-required";
+    }
+  | {
+      environment: string;
+      authorize: { authUrl: string; clientId: string };
+      ownApp?: { clientId: string; clientSecret: string };
+    } {
+  const environment = args.step.environments.find(
+    (e) => e.id === args.environment
+  );
+  if (!environment) return { error: "invalid-environment" };
+  // A live install moves to another environment only through an uninstall,
+  // which takes its connection down at the provider first.
+  if (args.installed?.active && args.installed.environment !== environment.id) {
+    return { error: "environment-locked" };
+  }
+
+  if (args.app === "carbon") {
+    // The deployment's app is registered in one environment; its client id is
+    // refused everywhere else, after the customer has already been sent there.
+    if (
+      environment.id !== args.step.carbonAppEnvironment ||
+      !args.carbonClientId
+    ) {
+      return { error: "invalid-app" };
+    }
+    return {
+      environment: environment.id,
+      authorize: {
+        authUrl: environment.authUrl,
+        clientId: args.carbonClientId
+      }
+    };
+  }
+
+  if (args.app !== "own") return { error: "invalid-app" };
+  const clientId = args.clientId?.trim() ?? "";
+  const clientSecret = args.clientSecret?.trim() ?? "";
+  if (
+    !clientId ||
+    !clientSecret ||
+    clientId.length > OWN_APP_FIELD_MAX_LENGTH ||
+    clientSecret.length > OWN_APP_FIELD_MAX_LENGTH
+  ) {
+    return { error: "app-required" };
+  }
+  return {
+    environment: environment.id,
+    authorize: { authUrl: environment.authUrl, clientId },
+    ownApp: { clientId, clientSecret }
+  };
 }
 
 export type XeroConnection = {

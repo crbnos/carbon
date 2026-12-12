@@ -7,7 +7,13 @@ import { isBrowser } from "@carbon/utils/ssr";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
+import { getPath } from "../integrations/secrets";
 import { WebhookUrl } from "../integrations/webhook-url";
+import {
+  RAMP_CARBON_APP_ENVIRONMENT,
+  rampHosts,
+  storedRampEnvironment
+} from "./hosts";
 // Client-bundle safe: `modes` value-imports only the pure `spend/types` leaf;
 // everything else it touches is type-only and erased.
 import {
@@ -18,18 +24,24 @@ import {
 import { RAMP_OAUTH_SCOPES, RAMP_PUSH_ONLY_OAUTH_SCOPES } from "./scopes";
 
 /**
- * OAuth "Connect to Ramp" authorization-code flow (production) — the ONLY way to
- * connect Ramp. Declared inline (not imported from `./lib/client`, which pulls
- * `node:crypto` into the client bundle). `offline_access` requests a refresh
- * token; the app must have the Refresh Token grant enabled. IntegrationCard
- * builds the authorize redirect from this block.
+ * OAuth "Connect to Ramp" authorization-code flow — the ONLY way to connect
+ * Ramp. `offline_access` requests a refresh token; the app must have the Refresh
+ * Token grant enabled. The connect step picks the environment and the app, and
+ * the connect route builds the authorize URL from them server-side. Hosts come
+ * from `./hosts`, not `./lib/client`, which pulls `node:crypto` into the client
+ * bundle.
  */
-// The user-consent authorize endpoint lives on the APP host (app.ramp.com), NOT
-// the API host — hitting api.ramp.com/v1/authorize returns "Not Authorized" from
-// the API gateway before any consent screen. The token exchange DOES stay on the
-// API host (api.ramp.com/developer/v1/token).
-const RAMP_AUTHORIZE_URL = "https://app.ramp.com/v1/authorize";
-const RAMP_TOKEN_URL = "https://api.ramp.com/developer/v1/token";
+const PRODUCTION = rampHosts("production");
+const SANDBOX = rampHosts("sandbox");
+
+/** The stored environment and own app of an install, for display. */
+function resolveRampConnectTarget(metadata: unknown) {
+  const clientId = getPath(metadata, "credentials.clientId");
+  return {
+    environment: storedRampEnvironment(metadata),
+    clientId: typeof clientId === "string" && clientId ? clientId : undefined
+  };
+}
 
 /**
  * Ramp settings form schema. Connection is exclusively via the "Connect to Ramp"
@@ -67,10 +79,6 @@ const RampSettingsSchema = z.object({
 export const Ramp = defineIntegration({
   name: "Ramp",
   id: "ramp",
-  // Gate on the OAuth app client id (mirrors jira/onshape). Without a configured
-  // RAMP_CLIENT_ID the "Connect to Ramp" authorize URL would be built with an
-  // empty client_id, so the card reads "Coming soon" until the app is set up.
-  active: !!RAMP_CLIENT_ID,
   category: "Spend Management",
   providerRole: "spend" as const,
   logo: Logo,
@@ -88,18 +96,33 @@ export const Ramp = defineIntegration({
   shortDescription:
     "Keep purchase orders, bills, and card spend in sync with Ramp.",
   images: [],
-  // One-click "Connect to Ramp" (production OAuth). When present, Install opens
-  // this authorize URL; the callback (`/api/integrations/ramp/oauth`) exchanges
-  // the code, and account mapping happens afterwards in the Details drawer.
+  // "Connect to Ramp". Install asks for the mode, the environment and the app;
+  // the callback (`/api/integrations/ramp/oauth`) exchanges the code, and
+  // account mapping happens afterwards in the Details drawer. `clientId` is the
+  // deployment's app, empty when it has none.
   oauth: {
-    authUrl: RAMP_AUTHORIZE_URL,
+    authUrl: PRODUCTION.authorizeUrl,
     clientId: RAMP_CLIENT_ID ?? "",
     redirectUri: "/api/integrations/ramp/oauth",
     // The default set, used only when no mode is chosen. The connect route
     // builds the real authorize URL from the selected mode's scopes below.
     scopes: [...RAMP_OAUTH_SCOPES],
-    tokenUrl: RAMP_TOKEN_URL
+    tokenUrl: `${PRODUCTION.apiHost}/developer/v1/token`
   },
+  // Sandbox and production need separate Ramp apps, and the deployment's app is
+  // registered in production. Fixed for the install, like the mode.
+  connectStep: {
+    environments: [
+      {
+        id: "production",
+        label: "Production",
+        authUrl: PRODUCTION.authorizeUrl
+      },
+      { id: "sandbox", label: "Sandbox", authUrl: SANDBOX.authorizeUrl }
+    ],
+    carbonAppEnvironment: RAMP_CARBON_APP_ENVIRONMENT
+  },
+  resolveConnectTarget: resolveRampConnectTarget,
   /**
    * Chosen BEFORE consent and fixed for the life of the install — Ramp permits
    * exactly one connected accounting provider, so this decides whether Carbon
@@ -341,8 +364,9 @@ function SetupInstructions({
       <ol className="list-decimal space-y-3 pl-4">
         <li>
           <span className="font-medium text-foreground">Connect to Ramp.</span>{" "}
-          Click <span className="font-medium">Connect to Ramp</span> and approve
-          access in the Ramp window. You must sign in to Ramp as an{" "}
+          Click <span className="font-medium">Install</span>, choose the mode,
+          the Ramp environment and the Ramp app, and approve access in the Ramp
+          window. You must sign in to Ramp as an{" "}
           <span className="font-medium">Admin</span> or{" "}
           <span className="font-medium">Business Owner</span> to authorize the
           connection.

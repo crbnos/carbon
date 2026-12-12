@@ -24,7 +24,8 @@ export {
   clearRampConnectionMetadata,
   ensureRampConnection,
   exchangeRampOAuthCode,
-  getRampIntegration
+  getRampIntegration,
+  planRampCallbackApp
 } from "./connection";
 export type {
   RampCostCenterMapping,

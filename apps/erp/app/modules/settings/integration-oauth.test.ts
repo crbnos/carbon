@@ -5,8 +5,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildIntegrationOAuthUrl,
+  installsOnlyThroughConsent,
   pickXeroConnection,
   planIntegrationConnect,
+  planIntegrationConnectApp,
   takesRoleSlot,
   xeroAuthEventId
 } from "./settings.service";
@@ -97,6 +99,129 @@ describe("planIntegrationConnect", () => {
     expect(
       (["accounting", "spend", "oee", undefined] as const).map(takesRoleSlot)
     ).toEqual([true, true, false, false]);
+  });
+});
+
+describe("planIntegrationConnectApp", () => {
+  const step = {
+    environments: [
+      { id: "production", authUrl: "https://app.provider.example/authorize" },
+      { id: "sandbox", authUrl: "https://demo.provider.example/authorize" }
+    ],
+    carbonAppEnvironment: "production"
+  };
+  const plan = (
+    overrides: Partial<Parameters<typeof planIntegrationConnectApp>[0]> = {}
+  ) =>
+    planIntegrationConnectApp({
+      step,
+      carbonClientId: "carbon-app",
+      environment: "sandbox",
+      app: "own",
+      clientId: " own-app ",
+      clientSecret: "own-secret",
+      ...overrides
+    });
+
+  it("sends the company's own app to the chosen environment's consent", () => {
+    expect(plan()).toEqual({
+      environment: "sandbox",
+      authorize: {
+        authUrl: "https://demo.provider.example/authorize",
+        clientId: "own-app"
+      },
+      ownApp: { clientId: "own-app", clientSecret: "own-secret" }
+    });
+  });
+
+  it("uses the deployment's app in the environment it is registered in", () => {
+    expect(plan({ environment: "production", app: "carbon" })).toEqual({
+      environment: "production",
+      authorize: {
+        authUrl: "https://app.provider.example/authorize",
+        clientId: "carbon-app"
+      }
+    });
+  });
+
+  it.each(["staging", "", undefined])(
+    "refuses the environment %j",
+    (environment) => {
+      expect(plan({ environment })).toEqual({ error: "invalid-environment" });
+    }
+  );
+
+  // The deployment's app is refused in any other environment, and only after
+  // the customer has been sent there.
+  it.each([
+    ["in the sandbox", { app: "carbon" }],
+    [
+      "on a deployment without one",
+      { environment: "production", app: "carbon", carbonClientId: "" }
+    ],
+    ["named by an unknown choice", { app: "theirs" }]
+  ])("refuses the deployment's app %s", (_label, overrides) => {
+    expect(plan(overrides)).toEqual({ error: "invalid-app" });
+  });
+
+  it.each([
+    ["without its client id", { clientId: "  " }],
+    ["without its client secret", { clientSecret: undefined }],
+    // The client id rides the state cookie, which a browser drops past 4 KB.
+    ["with a client id past 256 characters", { clientId: "a".repeat(257) }],
+    [
+      "with a client secret past 256 characters",
+      { clientSecret: "s".repeat(257) }
+    ]
+  ])("refuses an own app %s", (_label, overrides) => {
+    expect(plan(overrides)).toEqual({ error: "app-required" });
+  });
+
+  it("takes a client id of 256 characters", () => {
+    expect(plan({ clientId: "a".repeat(256) })).toMatchObject({
+      ownApp: { clientId: "a".repeat(256) }
+    });
+  });
+
+  // Moving a live install would forget its connection and webhook at the
+  // provider instead of removing them; only an uninstall does that.
+  it("refuses to move a live install to another environment", () => {
+    expect(
+      plan({ installed: { active: true, environment: "production" } })
+    ).toEqual({ error: "environment-locked" });
+  });
+
+  it.each([
+    ["an uninstalled one", { active: false, environment: "production" }],
+    ["a live install there", { active: true, environment: "sandbox" }],
+    ["no install", undefined]
+  ])("connects in the sandbox with %s", (_label, installed) => {
+    expect(plan({ installed })).toMatchObject({ environment: "sandbox" });
+  });
+});
+
+describe("installsOnlyThroughConsent", () => {
+  const oauth = { clientId: "", redirectUri: "/callback" };
+
+  it.each([
+    ["an OAuth install with modes", { oauth, modes: [{}] }, false, true],
+    [
+      "an OAuth install with a connect step",
+      { oauth, connectStep: {} },
+      false,
+      true
+    ],
+    [
+      "an installed one, saving its settings",
+      { oauth, connectStep: {} },
+      true,
+      false
+    ],
+    ["a plain OAuth install", { oauth }, false, false],
+    ["an OAuth install with no modes", { oauth, modes: [] }, false, false],
+    ["an install without OAuth", { connectStep: {} }, false, false]
+  ])("%s: %s", (_label, integration, active, expected) => {
+    expect(installsOnlyThroughConsent(integration, active)).toBe(expected);
   });
 });
 

@@ -43,11 +43,19 @@ export type OAuthStatePayload = {
  *
  * `name` and `connectionId` are the same kind of field for a workflow piece: the
  * account the consent is saved under, and the one row a Reconnect revives.
+ *
+ * `environment`, `clientId` and `pendingAppId` are the connect step's choice:
+ * the provider environment the consent was given in, the company's own app
+ * (absent for the deployment's), and the connect that staged that app's
+ * secret. The secret itself never rides the cookie; it waits in the vault.
  */
 export type OAuthStateExtras = {
   mode?: string;
   name?: string;
   connectionId?: string;
+  environment?: string;
+  clientId?: string;
+  pendingAppId?: string;
 };
 
 type StoredOAuthState = OAuthStatePayload &
@@ -58,19 +66,26 @@ type StoredOAuthState = OAuthStatePayload &
 
 type StoredOAuthStates = Record<string, StoredOAuthState>;
 
+// A Record, so an extra added to the type and not here fails to compile:
+// it would be dropped from the stored state and from `sameExtras`.
+const EXTRA_KEYS = Object.keys({
+  mode: true,
+  name: true,
+  connectionId: true,
+  environment: true,
+  clientId: true,
+  pendingAppId: true
+} satisfies Record<keyof OAuthStateExtras, true>) as (keyof OAuthStateExtras)[];
+
 function extrasOf(stored: StoredOAuthState): OAuthStateExtras {
-  return {
-    mode: stored.mode,
-    name: stored.name,
-    connectionId: stored.connectionId
-  };
+  const extras: OAuthStateExtras = {};
+  for (const key of EXTRA_KEYS) extras[key] = stored[key];
+  return extras;
 }
 
 /** A state issued for other extras is never handed to a connect for these. */
 function sameExtras(a: OAuthStateExtras, b: OAuthStateExtras) {
-  return (
-    a.mode === b.mode && a.name === b.name && a.connectionId === b.connectionId
-  );
+  return EXTRA_KEYS.every((key) => a[key] === b[key]);
 }
 
 const isTestEdition = CarbonEdition === Edition.Test;
