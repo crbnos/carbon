@@ -269,6 +269,10 @@ msgstr "{0, plural, one {# व्यावसायिक घटक का स�
 msgid "{0, plural, one {All matching rows selected (about #)} other {All matching rows selected (about #)}}"
 msgstr "मिलती हुई सभी पंक्तियाँ चुनी गईं (लगभग #)"
 
+#. placeholder {0}: approved.length
+msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
+msgstr ""
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
 msgstr "{0, plural, one {# जॉब को पूर्ण करें या रद्द करें जिस पर Carbon के लागत दर्ज करने से पहले लागत लगी थी।} other {# जॉबें को पूर्ण करें या रद्द करें जिन पर Carbon के लागत दर्ज करने से पहले लागत लगी थी।}}"
@@ -276,6 +280,10 @@ msgstr "{0, plural, one {# जॉब को पूर्ण करें या 
 #. placeholder {0}: counts.copied ?? 0
 msgid "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 msgstr "{0, plural, one {# असाइनमेंट कॉपी किया गया} other {# असाइनमेंट कॉपी किए गए}}"
+
+#. placeholder {0}: failed.length
+msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -308,6 +316,10 @@ msgstr "{0, plural, one {# वर्क सेंटर पर दरें} oth
 #. placeholder {0}: removal.count
 msgid "{0, plural, one {Removing this path will also disconnect # connection.} other {Removing this path will also disconnect # connections.}}"
 msgstr "{0, plural, one {इस पथ को हटाने से # कनेक्शन भी डिस्कनेक्ट हो जाएगा।} other {इस पथ को हटाने से # कनेक्शन भी डिस्कनेक्ट हो जाएंगे।}}"
+
+#. placeholder {0}: skipped.length
+msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
+msgstr ""
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -992,6 +1004,9 @@ msgstr "{count, plural, one {लगभग # पंक्ति} other {लगभ
 
 msgid "{count, plural, one {All # matching row selected} other {All # matching rows selected}}"
 msgstr "{count, plural, one {मिलती हुई # पंक्ति चुनी गई} other {मिलती हुई सभी # पंक्तियाँ चुनी गईं}}"
+
+msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
+msgstr ""
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {# बैच विघटित करें} other {# बैच विघटित करें}}"
@@ -4769,11 +4784,20 @@ msgstr "अनुमोदित करें {displayName}"
 msgid "Approve all"
 msgstr "सभी को अनुमोदित करें"
 
+msgid "Approve all ({count})"
+msgstr ""
+
 msgid "Approve and delete"
 msgstr "अनुमोदित करें और हटाएँ"
 
 msgid "Approve and Delete"
 msgstr "अनुमोदित करें और हटाएँ"
+
+msgid "Approve every matching purchase order"
+msgstr ""
+
+msgid "Approve Purchase Orders"
+msgstr ""
 
 msgid "Approve Request"
 msgstr "अनुरोध अनुमोदित करें"
@@ -12218,6 +12242,9 @@ msgstr "प्रत्येक मासिक पट्टे रन प्�
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "प्रत्येक ऑपरेशन की अप्रयुक्त सामग्री जैसे ही ऑपरेशन हो जाता है तुरंत वापस आती है।"
+
+msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
+msgstr ""
 
 msgid "Each payment is due on the first day of its period."
 msgstr "प्रत्येक भुगतान अपनी अवधि के पहले दिन देय है।"
@@ -21406,6 +21433,9 @@ msgstr "अभी तक कोई प्रोजेक्ट स्टॉक �
 
 msgid "No projects yet"
 msgstr "अभी कोई प्रोजेक्ट नहीं"
+
+msgid "No purchase orders were approved: none of them are waiting for your approval."
+msgstr ""
 
 msgid "No purchases in this period"
 msgstr "इस अवधि में कोई खरीद नहीं"

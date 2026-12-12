@@ -269,6 +269,10 @@ msgstr "{0, plural, one {# ビジネスコンポーネントの集計} other {# 
 msgid "{0, plural, one {All matching rows selected (about #)} other {All matching rows selected (about #)}}"
 msgstr "{0, plural, one {一致する行を約#件選択しました} other {一致する行を約#件選択しました}}"
 
+#. placeholder {0}: approved.length
+msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
+msgstr ""
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
 msgstr "{0, plural, one {Carbon が原価を記録する前に原価が発生した # 製造指図を完了またはキャンセルしてください。} other {Carbon が原価を記録する前に原価が発生した # 製造指図を完了またはキャンセルしてください。}}"
@@ -276,6 +280,10 @@ msgstr "{0, plural, one {Carbon が原価を記録する前に原価が発生し
 #. placeholder {0}: counts.copied ?? 0
 msgid "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 msgstr "{0, plural, one {# 件の割当を複製しました} other {# 件の割当を複製しました}}"
+
+#. placeholder {0}: failed.length
+msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -308,6 +316,10 @@ msgstr "{0, plural, one {作業区 # 件のレート} other {作業区 # 件の�
 #. placeholder {0}: removal.count
 msgid "{0, plural, one {Removing this path will also disconnect # connection.} other {Removing this path will also disconnect # connections.}}"
 msgstr "{0, plural, one {このパスを削除すると、#件の接続も切断されます。} other {このパスを削除すると、#件の接続も切断されます。}}"
+
+#. placeholder {0}: skipped.length
+msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
+msgstr ""
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -992,6 +1004,9 @@ msgstr "{count, plural, one {約# 行} other {約# 行}}"
 
 msgid "{count, plural, one {All # matching row selected} other {All # matching rows selected}}"
 msgstr "{count, plural, one {一致する#行をすべて選択しました} other {一致する#行をすべて選択しました}}"
+
+msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
+msgstr ""
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {# バッチを解散} other {# バッチを解散}}"
@@ -4769,11 +4784,20 @@ msgstr "{displayName}を承認"
 msgid "Approve all"
 msgstr "すべて承認"
 
+msgid "Approve all ({count})"
+msgstr ""
+
 msgid "Approve and delete"
 msgstr "承認して削除"
 
 msgid "Approve and Delete"
 msgstr "承認して削除"
+
+msgid "Approve every matching purchase order"
+msgstr ""
+
+msgid "Approve Purchase Orders"
+msgstr ""
 
 msgid "Approve Request"
 msgstr "リクエスト承認"
@@ -12218,6 +12242,9 @@ msgstr "毎月、リース実行は各資産の利息と使用権償却を転記
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "各操作の未使用材料は操作が完了するとすぐに戻されます。"
+
+msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
+msgstr ""
 
 msgid "Each payment is due on the first day of its period."
 msgstr "各支払は期間の初日に支払期日になります。"
@@ -21406,6 +21433,9 @@ msgstr "プロジェクト在庫転送がまだありません"
 
 msgid "No projects yet"
 msgstr "プロジェクトがまだありません"
+
+msgid "No purchase orders were approved: none of them are waiting for your approval."
+msgstr ""
 
 msgid "No purchases in this period"
 msgstr "この期間に購入がありません"

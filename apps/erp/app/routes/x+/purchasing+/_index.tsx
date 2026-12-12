@@ -86,7 +86,10 @@ import type { PurchaseInvoice } from "~/modules/invoicing/types";
 import { PurchaseInvoicingStatus } from "~/modules/invoicing/ui";
 import { KPIs } from "~/modules/purchasing/purchasing.models";
 import type { PurchaseOrder, SupplierQuote } from "~/modules/purchasing/types";
-import { PurchasingStatus } from "~/modules/purchasing/ui/PurchaseOrder";
+import {
+  ApprovePurchaseOrdersButton,
+  PurchasingStatus
+} from "~/modules/purchasing/ui/PurchaseOrder";
 import { SupplierStatusIndicator } from "~/modules/purchasing/ui/Supplier/SupplierStatusIndicator";
 import { SupplierQuoteStatus } from "~/modules/purchasing/ui/SupplierQuote";
 import type { loader as kpiLoader } from "~/routes/api+/purchasing.kpi.$key";
@@ -174,15 +177,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companyId
   );
 
-  // Extract purchase order IDs that need approval and user can approve
-  const approvalPoIds =
-    pendingApprovals.data
-      ?.filter(
-        (approval: ApprovalRequest) =>
-          approval.documentType === "purchaseOrder" && approval.documentId
-      )
-      .map((approval: ApprovalRequest) => approval.documentId!)
-      .filter((id): id is string => !!id) ?? [];
+  // The pending request of each purchase order the user can approve: the
+  // latest one, as the requests come newest first.
+  const approvalRequestIdByPoId = new Map<string, string>();
+  for (const approval of pendingApprovals.data ?? []) {
+    if (
+      approval.documentType === "purchaseOrder" &&
+      approval.documentId &&
+      !approvalRequestIdByPoId.has(approval.documentId)
+    ) {
+      approvalRequestIdByPoId.set(approval.documentId, approval.id);
+    }
+  }
+  const approvalPoIds = [...approvalRequestIdByPoId.keys()];
 
   // Extract supplier IDs that need approval and user can approve
   const approvalSupplierIds =
@@ -325,7 +332,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
     openPurchaseOrders: openPurchaseOrders,
     openSupplierQuotes: openSupplierQuotes,
     openPurchaseInvoices: openPurchaseInvoices,
-    purchaseOrdersNeedingApproval: purchaseOrdersNeedingApproval,
+    purchaseOrdersNeedingApproval: {
+      ...purchaseOrdersNeedingApproval,
+      // The request the user sees, so a bulk approval skips an order that
+      // was resubmitted since.
+      data: (purchaseOrdersNeedingApproval.data ?? []).flatMap((po) => {
+        const approvalRequestId = approvalRequestIdByPoId.get(po.id);
+        return approvalRequestId ? [{ ...po, approvalRequestId }] : [];
+      })
+    },
     suppliersNeedingApproval: suppliersNeedingApproval,
     forceDeletesNeedingApproval: forceDeletesNeedingApproval,
     documentForceDeletesNeedingApproval: {
@@ -822,6 +837,11 @@ export default function PurchaseDashboard() {
             <CardTitle>
               <Trans>Assigned to Me</Trans>
             </CardTitle>
+            <CardAction>
+              <ApprovePurchaseOrdersButton
+                purchaseOrders={purchaseOrdersNeedingApproval.data ?? []}
+              />
+            </CardAction>
           </CardHeader>
           <CardContent className="min-h-[200px]">
             <Suspense fallback={<Loading isLoading />}>

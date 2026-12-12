@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import ApprovePurchaseOrdersButton from "./ApprovePurchaseOrdersButton";
 import PurchaseOrderDeliveryForm from "./PurchaseOrderDeliveryForm";
 import PurchaseOrderExplorer from "./PurchaseOrderExplorer";
 import {
@@ -20,6 +21,7 @@ import { usePurchaseOrder } from "./usePurchaseOrder";
 import { usePurchaseOrderTotals } from "./usePurchaseOrderTotals";
 
 export {
+  ApprovePurchaseOrdersButton,
   PurchaseOrderDeliveryForm,
   PurchaseOrderExplorer,
   PurchaseOrderForceDeleteBanner,

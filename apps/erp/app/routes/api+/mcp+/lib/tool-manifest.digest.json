@@ -1,5 +1,5 @@
 {
-  "totalTools": 1918,
+  "totalTools": 1919,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -1070,6 +1070,7 @@
     {"name":"purchasing_activateLease","classification":"WRITE","schema":"cd11834f95fd","response":"9fb51372ff53","permission":"purchasing.leases:create+update+view","paginates":false},
     {"name":"purchasing_addReturnOrderLine","classification":"WRITE","schema":"c9d762147d78","response":"3797626bd17e","permission":"purchasing.returns:create+view","paginates":false},
     {"name":"purchasing_applyPlanningActions","classification":"WRITE","schema":"97c5a5a85a8d","response":"26a3ef3656e9","permission":"purchasing:create+update+view one of purchasing.purchaseOrders|purchasing.materialPlanning","paginates":false},
+    {"name":"purchasing_approvePurchaseOrders","classification":"WRITE","schema":"6d8232700dfc","response":"edf78ec066ec","permission":"purchasing.purchaseOrders:create+update+view","paginates":false},
     {"name":"purchasing_assignPurchasingPlanningActions","classification":"WRITE","schema":"a18b4088f112","response":"fb4223d67640","permission":"purchasing.materialPlanning:create+update+view","paginates":false},
     {"name":"purchasing_assignSupplierTaxCode","classification":"WRITE","schema":"7a280fa9bb79","response":"0eb0c2be01ed","permission":"purchasing.suppliers:create+update+view","paginates":false},
     {"name":"purchasing_cancelLease","classification":"DESTRUCTIVE","schema":"cd11834f95fd","response":"9fb51372ff53","permission":"purchasing.leases:create+update+view","paginates":false},

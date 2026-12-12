@@ -269,6 +269,10 @@ msgstr "{0, plural, one {Agregado de # componente de negocio} other {Agregado de
 msgid "{0, plural, one {All matching rows selected (about #)} other {All matching rows selected (about #)}}"
 msgstr "{0, plural, one {Todas las filas coincidentes seleccionadas (aprox. #)} other {Todas las filas coincidentes seleccionadas (aprox. #)}}"
 
+#. placeholder {0}: approved.length
+msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
+msgstr ""
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
 msgstr "{0, plural, one {Completar o cancelar la # Orden de trabajo que tuvo costos antes de que Carbon los registrara.} other {Completar o cancelar las # Órdenes de trabajo que tuvieron costos antes de que Carbon los registrara.}}"
@@ -276,6 +280,10 @@ msgstr "{0, plural, one {Completar o cancelar la # Orden de trabajo que tuvo cos
 #. placeholder {0}: counts.copied ?? 0
 msgid "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 msgstr "{0, plural, one {Se copió # asignación} other {Se copiaron # asignaciones}}"
+
+#. placeholder {0}: failed.length
+msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -308,6 +316,10 @@ msgstr "{0, plural, one {Tarifas en # centro de trabajo} other {Tarifas en # cen
 #. placeholder {0}: removal.count
 msgid "{0, plural, one {Removing this path will also disconnect # connection.} other {Removing this path will also disconnect # connections.}}"
 msgstr "{0, plural, one {Eliminar esta ruta también desconectará # conexión.} other {Eliminar esta ruta también desconectará # conexiones.}}"
+
+#. placeholder {0}: skipped.length
+msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
+msgstr ""
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -992,6 +1004,9 @@ msgstr "{count, plural, one {aprox. # fila} other {aprox. # filas}}"
 
 msgid "{count, plural, one {All # matching row selected} other {All # matching rows selected}}"
 msgstr "{count, plural, one {# fila coincidente seleccionada} other {Las # filas coincidentes seleccionadas}}"
+
+msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
+msgstr ""
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {Disolver # lote de producción} other {Disolver # lotes de producción}}"
@@ -4769,11 +4784,20 @@ msgstr "Aprobar {displayName}"
 msgid "Approve all"
 msgstr "Aprobar todo"
 
+msgid "Approve all ({count})"
+msgstr ""
+
 msgid "Approve and delete"
 msgstr "Aprobar y eliminar"
 
 msgid "Approve and Delete"
 msgstr "Aprobar y eliminar"
+
+msgid "Approve every matching purchase order"
+msgstr ""
+
+msgid "Approve Purchase Orders"
+msgstr ""
 
 msgid "Approve Request"
 msgstr "Aprobar Solicitud"
@@ -12218,6 +12242,9 @@ msgstr "Cada mes, la ejecución del arrendamiento contabiliza el interés y la a
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "El material no utilizado de cada operación se devuelve tan pronto como la operación está lista."
+
+msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
+msgstr ""
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Cada pago vence el primer día de su período."
@@ -21406,6 +21433,9 @@ msgstr "Sin transferencias de existencias de proyecto aún"
 
 msgid "No projects yet"
 msgstr "Sin proyectos aún"
+
+msgid "No purchase orders were approved: none of them are waiting for your approval."
+msgstr ""
 
 msgid "No purchases in this period"
 msgstr "Sin compras en este período"

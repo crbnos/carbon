@@ -34,13 +34,11 @@ import {
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
-  approveRequest,
   canApproveRequest,
   getAdminApprovers,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getLatestApprovalRequestForDocument,
-  getLowerTierApproverUserIds,
   isApprovalRequired,
   isCompanyAdmin
 } from "@carbon/ee/approvals.server";
@@ -3781,156 +3779,134 @@ export const decidePurchaseOrderApproval = defineServiceFn({
   permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, input) {
-    const { purchaseOrderId, approvalRequestId, decision } = input;
-    const system = ctx.asSystem.supabase;
-    const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
-
     const request = await getLatestApprovalRequestForDocument(
-      system,
+      ctx.asSystem.supabase,
       "purchaseOrder",
-      purchaseOrderId
+      input.purchaseOrderId
     );
     // The request must be this order's pending one AND this company's.
     if (
       !request.data ||
-      request.data.id !== approvalRequestId ||
-      request.data.companyId !== companyId
+      request.data.id !== input.approvalRequestId ||
+      request.data.companyId !== ctx.company.id
     ) {
       return ctx.error("notFound", "Approval request not found");
     }
-    const canApprove = await canApproveRequest(
-      system,
-      {
-        amount: request.data.amount,
-        documentType: request.data.documentType,
-        companyId
-      },
-      userId
-    );
-    if (!canApprove) {
-      return ctx.error(
-        "forbidden",
-        "You do not have permission to approve this request"
-      );
-    }
-
-    // The date can be cleared while the order waits for approval.
-    if (decision === "Approved") {
-      const promisedDateRule = await service.requiredPromisedDateRefusal(
-        ctx,
-        purchaseOrderId
-      );
-      if (promisedDateRule) return ctx.error("rule", promisedDateRule);
-    }
-
-    if (
-      decision === "Approved" &&
-      input.notification === "Email" &&
-      !input.supplierContact
-    ) {
-      return ctx.error("validation", "Supplier contact is required for email");
-    }
-
-    if (
-      decision === "Approved" &&
-      input.notification === "Email" &&
-      input.supplierContact &&
-      !(await service.supplierContactHasEmail(
-        system,
-        input.supplierContact,
-        companyId
-      ))
-    ) {
-      return ctx.error(
-        "validation",
-        "The supplier contact has no email address. Pick another contact, or send without email."
-      );
-    }
-
-    // An edit's rejection puts back the version that was approved.
-    const rejected =
-      decision === "Rejected"
-        ? await service.rejectPurchaseOrderApproval(ctx.asSystem.pg, {
-            approvalRequestId,
-            purchaseOrderId,
-            companyId,
-            userId
-          })
-        : null;
-    const decided =
-      rejected ??
-      (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));
-    if (decided.error && "code" in decided.error) {
-      return ctx.error("validation", decided.error.message);
-    }
-    if (decided.error) {
-      return ctx.error(
-        "internal",
-        decided.error.message ?? "Failed to process approval decision",
-        decided.error
-      );
-    }
-
-    const event =
-      decision === "Approved"
-        ? NotificationEvent.ApprovalApproved
-        : NotificationEvent.ApprovalRejected;
-    const requestedBy = request.data.requestedBy;
-    if (requestedBy && requestedBy !== userId) {
-      await trigger("notify", {
-        event,
-        companyId,
-        documentId: purchaseOrderId,
-        documentType: "purchaseOrder",
-        recipient: { type: "user", userId: requestedBy },
-        from: userId
-      }).catch((e) =>
-        logger.error("Failed to trigger approval decision notification", {
-          error: e
-        })
-      );
-    }
-    // The approvers of every lower tier see spend that bypassed their tier.
-    try {
-      const lowerTier = await getLowerTierApproverUserIds(
-        system,
-        "purchaseOrder",
-        companyId,
-        request.data.amount ?? undefined
-      );
-      const recipients = lowerTier.filter(
-        (id) => id !== requestedBy && id !== userId
-      );
-      if (recipients.length > 0) {
-        await trigger("notify", {
-          event,
-          companyId,
-          documentId: purchaseOrderId,
-          documentType: "purchaseOrder",
-          recipient: { type: "users", userIds: recipients },
-          from: userId
-        });
-      }
-    } catch (e) {
-      logger.error(
-        "Failed to trigger lower-tier spend notification for purchase order",
-        { error: e }
-      );
-    }
-
-    if (decision === "Approved") {
-      await service.releaseApprovedPurchaseOrder(ctx, input);
-    }
-    // The rejection stands; the order is Rejected with the edit's values, and
-    // someone has to correct the lines or reopen it.
-    const warning =
-      rejected?.data?.versionKept && !rejected.data.restored
-        ? "Rejected, but the approved version could not be put back, so the order is Rejected with the edited values. Correct the lines, or reopen it."
-        : null;
-    return { purchaseOrderId, decision, warning };
+    return service.decidePendingPurchaseOrderRequest(ctx, request.data, input);
   }
 });
+
+/**
+ * Approve the pending approval requests of several purchase orders.
+ *
+ * @remarks
+ * Each order is decided on its own as `decidePurchaseOrderApproval` decides
+ * it, without emailing the supplier. An order with no pending request, one
+ * above the caller's approval tier, one decided by someone else meanwhile, or
+ * (with `approvalRequestIds`) one whose pending request is not among those the
+ * caller saw, is skipped; an order the approval refuses (a missing promised
+ * date or signature) is failed with the reason. Approving the same orders
+ * again skips the ones already approved, so a retried call is safe.
+ *
+ * @returns `approved`, the orders approved, `skipped`, and `failed`, each
+ * with its readable id and the reason.
+ *
+ * @mcp
+ */
+export const approvePurchaseOrders = defineServiceFn({
+  input: z.object({
+    purchaseOrderIds: z.array(z.string()).min(1).max(100),
+    /** The pending requests the caller decided on. An order whose latest
+     *  pending request is not one of them was resubmitted since, and is
+     *  skipped. Absent: the latest pending request of each order. */
+    approvalRequestIds: z.array(z.string()).optional(),
+    /** The PDFs' locale (BCP 47); en-US when absent. */
+    locale: z.string().optional()
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+
+  async run(ctx, { purchaseOrderIds, approvalRequestIds, locale }) {
+    const system = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const ids = [...new Set(purchaseOrderIds)];
+    const seen = approvalRequestIds ? new Set(approvalRequestIds) : null;
+
+    const [orders, requests] = await Promise.all([
+      system
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId")
+        .in("id", ids)
+        .eq("companyId", companyId),
+      system
+        .from("approvalRequest")
+        .select("id, documentId, amount, requestedBy")
+        .eq("documentType", "purchaseOrder")
+        .in("documentId", ids)
+        .eq("companyId", companyId)
+        .eq("status", "Pending")
+        .order("requestedAt", { ascending: false })
+    ]);
+    if (orders.error || requests.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the purchase orders",
+        orders.error ?? requests.error
+      );
+    }
+
+    // The latest pending request of each order: the first one read.
+    const pending = new Map<string, service.PendingPurchaseOrderRequest>();
+    for (const request of requests.data) {
+      if (request.documentId && !pending.has(request.documentId)) {
+        pending.set(request.documentId, request);
+      }
+    }
+
+    const approved: string[] = [];
+    const skipped: { purchaseOrderId: string; readableId: string }[] = [];
+    const failed: {
+      purchaseOrderId: string;
+      readableId: string;
+      message: string;
+    }[] = [];
+    // One at a time: each decision takes its own transaction and row locks.
+    for (const order of orders.data) {
+      const readableId = order.purchaseOrderId ?? order.id;
+      const request = pending.get(order.id);
+      if (!request || (seen && !seen.has(request.id))) {
+        skipped.push({ purchaseOrderId: order.id, readableId });
+        continue;
+      }
+      const decided = await service
+        .decidePendingPurchaseOrderRequest(ctx, request, {
+          purchaseOrderId: order.id,
+          decision: "Approved",
+          notification: "None",
+          locale
+        })
+        .catch((err) =>
+          ctx.error("internal", "Failed to approve the purchase order", err)
+        );
+      if (!(decided instanceof CarbonError)) {
+        approved.push(order.id);
+      } else if (
+        decided.category === "forbidden" ||
+        !(await service.isPendingApprovalRequest(ctx, request.id))
+      ) {
+        // Above the caller's tier, or decided by someone else meanwhile.
+        skipped.push({ purchaseOrderId: order.id, readableId });
+      } else {
+        failed.push({
+          purchaseOrderId: order.id,
+          readableId,
+          message: decided.message
+        });
+      }
+    }
+    return { approved, skipped, failed };
+  }
+});
+
 /**
  * Confirm a purchase return order.
  *
