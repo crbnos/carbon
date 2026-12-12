@@ -1689,8 +1689,9 @@ export const moveScheduleJob = defineServiceFn({
  *
  * @remarks
  * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled), and an event left running (no `endTime`) is refused on a Paused
- * job. An event sent with an `endTime` is posted to the GL right away
+ * Cancelled) or Paused: a pause saved the time logged so far, and no time is
+ * logged on the job until it is resumed. An event sent with an `endTime` is
+ * posted to the GL right away
  * (`post-production-event`); when that is skipped or fails the event is still
  * saved and the reason is returned as `postingError`. On a work center set to
  * one job at a time, an entry that leaves Machine time open is refused while
@@ -1720,9 +1721,9 @@ export const createProductionEvent = defineServiceFn({
     if (isJobLocked(operation.data.job?.status)) {
       return ctx.error("rule", JOB_LOCKED_MESSAGE);
     }
-    // A paused job is on hold: a correction with an end time is allowed, but
-    // no time may start running on it.
-    if (operation.data.job?.status === "Paused" && !event.endTime) {
+    // A paused job is on hold: the pause saved its time, and none is logged
+    // until it is resumed.
+    if (operation.data.job?.status === "Paused") {
       return ctx.error("rule", JOB_PAUSED_REFUSAL);
     }
 
@@ -1770,8 +1771,9 @@ export const createProductionEvent = defineServiceFn({
  * when that is skipped or fails the update still stands and the reason is
  * returned as `postingError`. On a work center set to one job at a time, an
  * entry that leaves Machine time open is refused while another job's machine
- * time runs there; a closed entry is always allowed. An event left running (no
- * `endTime`) is refused on a Paused job.
+ * time runs there; a closed entry is always allowed. Refused when the event's
+ * job, or the job of the operation it moves to, is Paused: a pause saved the
+ * time logged so far, and none of it changes until the job is resumed.
  *
  * @mcp
  */
@@ -1780,25 +1782,31 @@ export const updateProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
-    // A paused job is on hold: clearing an event's end time would start its
-    // time running again.
-    if (!event.endTime) {
-      const operation = await ctx.asCaller.supabase
+    // A paused job is on hold: the pause saved its time, and none of it
+    // changes until it is resumed, on the event's job or the one it moves to.
+    const [stored, target] = await Promise.all([
+      ctx.asCaller.supabase
+        .from("productionEvent")
+        .select("jobOperation(job(status))")
+        .eq("id", id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle(),
+      ctx.asCaller.supabase
         .from("jobOperation")
         .select("job(status)")
         .eq("id", event.jobOperationId)
         .eq("companyId", ctx.company.id)
-        .maybeSingle();
-      if (operation.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the operation",
-          operation.error
-        );
-      }
-      if (operation.data?.job?.status === "Paused") {
-        return ctx.error("rule", JOB_PAUSED_REFUSAL);
-      }
+        .maybeSingle()
+    ]);
+    const readError = stored.error ?? target.error;
+    if (readError) {
+      return ctx.error("internal", "Failed to read the event's job", readError);
+    }
+    if (
+      stored.data?.jobOperation?.job?.status === "Paused" ||
+      target.data?.job?.status === "Paused"
+    ) {
+      return ctx.error("rule", JOB_PAUSED_REFUSAL);
     }
 
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {

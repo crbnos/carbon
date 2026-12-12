@@ -246,45 +246,69 @@ describe("pausing and reopening a job", () => {
     );
   });
 
-  // A paused job is on hold in the office too: no time may start running on
-  // it. A correction with an end time is still allowed.
-  test("on a paused job, a time entry left running is refused, and one with an end time is saved", async ({
+  // A paused job is on hold in the office too: the pause saved the time logged
+  // so far, and no time is added or changed until the job is resumed.
+  test("on a paused job, a time entry can be neither added nor changed", async ({
     as,
     company
   }) => {
     const { operationId } = await job(company, { status: "Paused" });
+    const other = await job(company, { status: "In Progress" }, "2");
     const workCenterId = await createWorkCenter(company);
     const entry = {
       jobOperationId: operationId,
       type: "Labor" as const,
       workCenterId,
       employeeId: USER,
-      startTime: "2026-12-08T08:00:00.000Z"
-    };
-
-    const running = await production.createProductionEvent(
-      as.employee(JOBS),
-      entry
-    );
-    const closed = await production.createProductionEvent(as.employee(JOBS), {
-      ...entry,
+      startTime: "2026-12-08T08:00:00.000Z",
       endTime: "2026-12-08T09:00:00.000Z"
-    });
-    const reopened = await production.updateProductionEvent(as.employee(JOBS), {
-      ...entry,
-      id: closed.data?.id ?? ""
-    });
+    };
+    const [saved] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({ ...entry, companyId: company.companyId, createdBy: USER })
+        .returning("id")
+        .execute()
+    );
 
-    expect(running.error?.category).toBe("rule");
-    expect(closed.error).toBeNull();
-    expect(reopened.error?.category).toBe("rule");
-    const stillOpen = await company.db
+    const refusals = [
+      await production.createProductionEvent(as.employee(JOBS), {
+        ...entry,
+        endTime: undefined
+      }),
+      await production.createProductionEvent(as.employee(JOBS), entry),
+      await production.updateProductionEvent(as.employee(JOBS), {
+        ...entry,
+        id: saved.id,
+        endTime: "2026-12-08T10:00:00.000Z"
+      }),
+      await production.updateProductionEvent(as.employee(JOBS), {
+        ...entry,
+        id: saved.id,
+        jobOperationId: other.operationId
+      })
+    ];
+
+    expect(refusals.map((result) => result.error?.category)).toEqual([
+      "rule",
+      "rule",
+      "rule",
+      "rule"
+    ]);
+    const entries = await company.db
+      .selectFrom("productionEvent")
+      .select(["id", "jobOperationId"])
+      .where("jobOperationId", "in", [operationId, other.operationId])
+      .where("endTime", "=", "2026-12-08T09:00:00.000Z")
+      .execute();
+    expect(entries).toEqual([{ id: saved.id, jobOperationId: operationId }]);
+    const anyOther = await company.db
       .selectFrom("productionEvent")
       .select("id")
-      .where("jobOperationId", "=", operationId)
-      .where("endTime", "is", null)
+      .where("jobOperationId", "in", [operationId, other.operationId])
+      .where("id", "!=", saved.id)
       .execute();
-    expect(stillOpen).toEqual([]);
+    expect(anyOther).toEqual([]);
   });
 
   for (const [operation, status] of [
