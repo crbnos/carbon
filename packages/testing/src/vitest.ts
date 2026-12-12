@@ -7,6 +7,10 @@
 // tagged errors by what they hold. Without it `toEqual` walks them as
 // iterables (they are, for `Result.gen`) and panics. Loaded as a setup file:
 // `setupFiles: ["@carbon/testing/vitest"]`.
+//
+// A failure message's first line says what came back (`got Conflict (409): …`):
+// `crbn test`'s summary and a CI annotation show that line alone. The
+// expected and received values follow it.
 
 import { expect } from "vitest";
 
@@ -49,9 +53,17 @@ function fieldsOf(error: Tagged): Record<string, unknown> {
 
 /** A refusal as a failure message names it: `Conflict (409): Changed by someone else`. */
 function described(error: unknown): string {
-  if (!isTagged(error)) return String(error);
+  if (!isTagged(error)) return String(error).split("\n")[0] ?? "";
   const { status } = error as { status?: unknown };
-  return `${error._tag}${typeof status === "number" ? ` (${status})` : ""}: ${error.message}`;
+  const [summary = ""] = (error.message ?? "").split("\n");
+  return `${error._tag}${typeof status === "number" ? ` (${status})` : ""}: ${summary}`;
+}
+
+/** What kind of value it is, in a word: the first line of a message stays one line. */
+function kindOf(value: unknown): string {
+  if (value === null) return "null";
+  if (typeof value !== "object") return typeof value;
+  return value.constructor?.name ?? "object";
 }
 
 /** `{ a: { b: 1 } }` as a matcher that, like `toMatchObject`, ignores keys left out at every level. */
@@ -99,7 +111,8 @@ expect.extend({
     if (!isResult(received)) {
       return {
         pass: false,
-        message: () => `expected a Result, got ${printReceived(received)}`
+        message: () =>
+          `expected a Result, got ${kindOf(received)}\n\nReceived: ${printReceived(received)}`
       };
     }
     if (!received.isOk()) {
@@ -115,7 +128,7 @@ expect.extend({
       message: () =>
         pass
           ? `expected not to be Ok${expected.length ? ` with ${printExpected(expected[0])}` : ""}`
-          : `expected Ok with ${printExpected(expected[0])}, got Ok with ${printReceived(received.value)}`
+          : `got Ok, but not with the value expected\n\n${this.utils.diff(expected[0], received.value) ?? `Expected: ${printExpected(expected[0])}\nReceived: ${printReceived(received.value)}`}`
     };
   },
 
@@ -124,14 +137,15 @@ expect.extend({
     if (!isResult(received)) {
       return {
         pass: false,
-        message: () => `expected a Result, got ${printReceived(received)}`
+        message: () =>
+          `expected a Result, got ${kindOf(received)}\n\nReceived: ${printReceived(received)}`
       };
     }
     if (received.isOk()) {
       return {
         pass: false,
         message: () =>
-          `expected a refusal, got Ok with ${printReceived(received.value)}`
+          `expected a refusal, got Ok\n\nReceived: ${printReceived(received.value)}`
       };
     }
     const { error } = received;
@@ -148,7 +162,7 @@ expect.extend({
       message: () =>
         pass
           ? `expected not to be refused${expected === undefined ? "" : ` as ${printExpected(expected)}`}, got ${described(error)}`
-          : `expected a refusal matching ${printExpected(expected)}, got ${described(error)} ${printReceived(isTagged(error) ? fieldsOf(error) : error)}`
+          : `got ${described(error)}, not the refusal expected\n\nExpected: ${printExpected(expected)}\nReceived: ${printReceived(isTagged(error) ? fieldsOf(error) : error)}`
     };
   }
 });
