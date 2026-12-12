@@ -7171,7 +7171,8 @@ export async function queueSalesInvoiceEmail(
     companyId: string;
     invoiceId: string;
     customerContactId: string;
-    cc: string[];
+    /** Null: the default CC and the receivables mailbox. */
+    cc: string[] | null;
     /** Formats the emailed PDF and email. */
     locale: string;
     /** The person sending it: the reply address of last resort, and a copy. */
@@ -7204,7 +7205,6 @@ export async function queueSalesInvoiceStripeSend(
     (queuedAt) =>
       trigger("invoice-automate", {
         ...args,
-        resend: true,
         queuedAt,
         mode: "Post and Send via Stripe"
       })
@@ -7432,7 +7432,7 @@ async function fileAndSendPostedSalesInvoice(
       companyId,
       invoiceId,
       customerContactId: args.customerContact,
-      cc: args.cc ?? [],
+      cc: args.cc ?? null,
       locale,
       senderUserId: userId
     });

@@ -626,11 +626,11 @@ export function daysPastDue(asOfDate: string, dateDue: string | null) {
   return Math.max(0, parseDate(asOfDate).compare(parseDate(dateDue)));
 }
 
-/** The columns that say whether an invoice went out. */
 /** The columns an invoice's state is read from: select them with this. */
 export const SALES_INVOICE_SEND_COLUMNS =
   "status, postingDate, automationHoldReason, sentAt, sentTo, sendError, sendQueuedAt, sendVia" as const;
 
+/** The columns that say whether an invoice went out. */
 export type SalesInvoiceSendFields = {
   status: string | null;
   postingDate: string | null;

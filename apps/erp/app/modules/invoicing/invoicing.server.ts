@@ -608,13 +608,14 @@ export const voidSalesInvoice = defineServiceFn({
  *
  * @remarks
  * Refused for an invoice that is not posted, is voided, or was already sent.
- * The invoice reads "Sending…" until the send ends. An invoice whose own post
- * was sent via Stripe, or whose contract or rental agreement sends via Stripe,
- * goes through Stripe again and takes no contact. Any other invoice is
- * emailed to `customerContact` (else the invoice's contact) and `cc`.
+ * The invoice reads "Sending…" until the send ends. With `customerContact`,
+ * the invoice is emailed to that contact. Without one, an invoice whose own
+ * post was sent via Stripe, or whose contract or rental agreement sends via
+ * Stripe, goes through Stripe again; any other is emailed to the invoice's
+ * contact.
  *
- * @param customerContact - The customer contact to email, else the invoice's contact. It must have an email address.
- * @param cc - Who else gets a copy, instead of the default CC.
+ * @param customerContact - The customer contact to email. It must have an email address. Absent: Stripe as above, else the invoice's contact.
+ * @param cc - Who else gets a copy, instead of the default CC. Absent: the default CC and the receivables mailbox.
  * @param locale - Formats the emailed PDF and email, as Post's does.
  *
  * @mcp
@@ -655,11 +656,14 @@ export const sendSalesInvoice = defineServiceFn({
       return ctx.error("rule", "This invoice has already been sent");
     }
 
-    const viaStripe = await salesInvoiceSendsViaStripe(
-      ctx.asSystem.supabase,
-      companyId,
-      invoice.data
-    ).catch((cause: unknown) => ({ cause }));
+    // A named contact is always emailed: a failing Stripe send can fall back.
+    const viaStripe = customerContact
+      ? false
+      : await salesInvoiceSendsViaStripe(
+          ctx.asSystem.supabase,
+          companyId,
+          invoice.data
+        ).catch((cause: unknown) => ({ cause }));
     if (typeof viaStripe === "object") {
       return ctx.error(
         "internal",
@@ -707,7 +711,7 @@ export const sendSalesInvoice = defineServiceFn({
       started = await service.queueSalesInvoiceEmail(ctx.asSystem.supabase, {
         ...sender,
         customerContactId,
-        cc: cc ?? []
+        cc: cc ?? null
       });
     }
 

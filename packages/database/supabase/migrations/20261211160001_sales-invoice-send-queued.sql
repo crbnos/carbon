@@ -13,10 +13,20 @@ ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendVia" TEXT
 RESET lock_timeout;
 
 -- Before "sendVia", a Stripe send was marked only by "sentTo" = 'Stripe'. The
--- send state reads "sendVia" alone.
-UPDATE "salesInvoice"
-SET "sendVia" = 'Stripe'
-WHERE "sentTo" = 'Stripe' AND "sendVia" IS NULL;
+-- send state reads "sendVia" alone. Marking how an invoice was sent changes
+-- nothing an accounting provider, webhook or workflow cares about, so their
+-- events are suppressed (a DO block, so the setting and the update share one
+-- transaction).
+DO $$
+BEGIN
+  PERFORM set_config('app.sync_in_progress', 'true', true);
+
+  UPDATE "salesInvoice"
+  SET "sendVia" = 'Stripe'
+  WHERE "sentTo" = 'Stripe' AND "sendVia" IS NULL;
+
+  PERFORM set_config('app.sync_in_progress', 'false', true);
+END $$;
 
 -- Forked from 20261202123103_invoice-overdue-on-the-company-day.sql, the newest
 -- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt"

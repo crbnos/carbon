@@ -14,6 +14,7 @@ import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { salesInvoiceStatus } from "@carbon/database/lifecycle";
 import {
+  endSalesInvoiceSendQueue,
   markSalesInvoiceSendFailed,
   markSalesInvoiceSent,
   SALES_INVOICE_SEND_FAILED,
@@ -26,10 +27,11 @@ import {
   dedupeViolations,
   evaluateSalesRulesForSalesDocument
 } from "@carbon/ee/rules.server";
-import { getDocumentType, storage } from "@carbon/files";
+import { getDocumentType, isStoredDocumentPdf, storage } from "@carbon/files";
 import {
   getInvoiceContractId,
-  getInvoiceRentalAgreementId
+  getInvoiceRentalAgreementId,
+  resolveInvoiceAutomation
 } from "@carbon/lib/invoice-automation.server";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import {
@@ -514,17 +516,25 @@ async function getSenderEmail(
 async function hasFiledInvoicePdf(
   client: Client,
   companyId: string,
-  invoiceId: string
+  invoiceId: string,
+  /** The invoice's number, which names its PDF. */
+  readableId: string | null
 ): Promise<boolean> {
+  if (!readableId) return false;
   const filed = await client
     .from("document")
-    .select("id")
+    .select("name")
     .eq("companyId", companyId)
     .eq("sourceDocument", "Sales Invoice")
-    .eq("sourceDocumentId", invoiceId)
-    .limit(1);
+    .eq("sourceDocumentId", invoiceId);
   if (filed.error) throw new Error(filed.error.message);
-  return filed.data.length > 0;
+  // Only the invoice's own PDF, not a file a person attached: a Post files
+  // it as `storedDocumentPdfName`, this job as `<company> - <number>.pdf`.
+  return filed.data.some(
+    ({ name }) =>
+      isStoredDocumentPdf(name, [readableId]) ||
+      name.endsWith(` - ${readableId}.pdf`)
+  );
 }
 
 /** The recurring source's owner as a user id — the contract's or agreement's
@@ -771,7 +781,7 @@ export async function emailPostedInvoice(args: {
   companyId: string;
   invoiceId: string;
   /** The person's choice; absent = the invoice's stored contact and the default CC. */
-  recipient?: { customerContactId: string; cc: string[] };
+  recipient?: { customerContactId: string; cc: string[] | null };
   locale?: string;
   senderUserId?: string;
   queuedAt?: string;
@@ -786,7 +796,7 @@ async function emailLockedInvoice(args: {
   client: Client;
   companyId: string;
   invoiceId: string;
-  recipient?: { customerContactId: string; cc: string[] };
+  recipient?: { customerContactId: string; cc: string[] | null };
   locale?: string;
   senderUserId?: string;
   queuedAt?: string;
@@ -844,7 +854,7 @@ async function emailLockedInvoice(args: {
         args.senderUserId
           ? getSenderEmail(client, companyId, invoiceId, args.senderUserId)
           : null,
-        hasFiledInvoicePdf(client, companyId, invoiceId)
+        hasFiledInvoicePdf(client, companyId, invoiceId, invoice.data.invoiceId)
       ]);
     if (company.error) throw new Error(company.error.message);
     if (!company.data.companyGroupId) {
@@ -1055,5 +1065,106 @@ async function sendLockedInvoiceViaStripe(args: {
       error
     });
     return fail(sendErrorText(error));
+  }
+}
+
+/**
+ * The Inngest step tools a run needs: a finished step's output is kept, and a
+ * retry of the run gets it back without running the step again. `run` returns
+ * `any` because Inngest wraps the result in `Jsonify<T>`; call sites annotate it.
+ */
+export type InvoiceAutomationSteps = {
+  run: (id: string, fn: () => unknown) => Promise<any>;
+};
+
+/**
+ * One `invoice-automate` run: posts a drafted invoice per its source's mode
+ * (or `mode`), files its PDF, and emails it or sends it through Stripe. A
+ * person's Send (`queuedAt`) ends its own queue whatever happened, or a run
+ * that sent nothing (a zero invoice, one not posted) would read "Sending…"
+ * until it timed out.
+ */
+export async function automateInvoice(
+  args: {
+    client: Client;
+    db: Kysely<KyselyDatabase>;
+    companyId: string;
+    invoiceId: string;
+    /** Absent: the invoice's recurring source's effective mode. */
+    mode?: InvoiceAutomation;
+    locale?: string;
+    senderUserId?: string;
+    queuedAt?: string;
+  },
+  step: InvoiceAutomationSteps
+) {
+  const { client, db, companyId, invoiceId, queuedAt } = args;
+  const result = await automateOnce();
+  if (queuedAt) {
+    await step.run("end-send-queue", async () => {
+      const error = await endSalesInvoiceSendQueue(
+        client,
+        { companyId, invoiceId },
+        queuedAt
+      );
+      if (error) {
+        logger.error("Failed to end an invoice send queue", {
+          companyId,
+          invoiceId,
+          error
+        });
+      }
+    });
+  }
+  return result;
+
+  async function automateOnce() {
+    const mode: InvoiceAutomation | null =
+      args.mode ??
+      (await step.run("resolve-mode", () =>
+        resolveInvoiceAutomation(client, companyId, invoiceId)
+      ));
+    if (!mode || !invoiceAutomationPosts(mode)) {
+      return { mode, outcome: "skipped" };
+    }
+
+    const posted: PostOutcome = await step.run("post", () =>
+      postSalesInvoiceUnattended({ client, db, companyId, invoiceId })
+    );
+    // Every posted invoice gets its PDF, as a manual Post files one — also
+    // under a mode that sends nothing.
+    if (posted.outcome === "posted") {
+      await step.run("pdf", () =>
+        attachPostedInvoicePdf({ client, companyId, invoiceId })
+      );
+    }
+    if (posted.outcome === "posted" && mode === "Post and Send via Stripe") {
+      const sent: EmailOutcome = await step.run("stripe", () =>
+        sendPostedInvoiceViaStripe({
+          client,
+          db,
+          companyId,
+          invoiceId,
+          queuedAt
+        })
+      );
+      return { mode, posted, sent };
+    }
+    if (posted.outcome !== "posted" || mode !== "Post and Email") {
+      logger.info("Invoice automation finished", { invoiceId, ...posted });
+      return { mode, posted };
+    }
+    const emailed: EmailOutcome = await step.run("email", () =>
+      emailPostedInvoice({
+        client,
+        db,
+        companyId,
+        invoiceId,
+        locale: args.locale,
+        senderUserId: args.senderUserId,
+        queuedAt
+      })
+    );
+    return { mode, posted, emailed };
   }
 }

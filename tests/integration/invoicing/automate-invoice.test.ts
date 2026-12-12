@@ -15,6 +15,7 @@ import type { KyselyDatabase } from "@carbon/database/client";
 import { endSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
 import {
   attachPostedInvoicePdf,
+  automateInvoice,
   emailPostedInvoice,
   INVOICE_POST_INTERRUPTED,
   INVOICE_SEND_NO_EMAIL,
@@ -739,7 +740,7 @@ const email = (
     senderUserId,
     queuedAt
   }: {
-    recipient?: { customerContactId: string; cc: string[] };
+    recipient?: { customerContactId: string; cc: string[] | null };
     senderUserId?: string;
     queuedAt?: string;
   } = {}
@@ -940,6 +941,53 @@ test("an email to a chosen contact and CC goes to both, files no other PDF, and 
     sendQueuedAt: null
   });
   expect(await documentsOf(f)).toHaveLength(1);
+});
+
+// A file a person attached shares the invoice's documents; only the PDF the
+// post or a send filed is the invoice's own.
+test("a file a person attached is not the invoice's PDF: a send still files it", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await seed(f, (trx) =>
+    trx
+      .insertInto("document")
+      .values({
+        path: `${f.companyId}/sales-invoice/${invoiceId(f)}/customer-po.pdf`,
+        name: "customer-po.pdf",
+        size: 1,
+        type: "PDF",
+        sourceDocument: "Sales Invoice",
+        sourceDocumentId: invoiceId(f),
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+
+  await email(companies);
+
+  expect(smtp.received).toHaveLength(1);
+  expect((await documentsOf(f)).map(({ name }) => name).sort()).toEqual(
+    [`${f.prefix} - INV-1.pdf`, "customer-po.pdf"].sort()
+  );
+});
+
+test("a person's send with no CC chosen copies the default CC and receivables", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await receivables(f, "ar@acme.com");
+
+  await email(companies, jobClient(), f, f.db, {
+    recipient: { customerContactId: `${f.prefix}-customer-contact`, cc: null }
+  });
+
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    [expect.any(String), "ops@acme.com", "ar@acme.com"]
+  ]);
 });
 
 test("a person's send of an invoice whose post filed no PDF files it", async ({
@@ -1323,6 +1371,43 @@ test("a person's Send that sent nothing ends its own queue, not a newer Send's",
   });
   await end("2026-12-10T09:00:00Z");
   expect(await invoiceOf(company)).toMatchObject({ sendQueuedAt: null });
+});
+
+test("a person's Stripe Send that sends nothing, as for a zero invoice, ends its own queue", async ({
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await linkStripe(company, "customer", company.customerId, "cus_ours");
+  await seed(company, async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .updateTable("salesInvoiceLine")
+      .set({ unitPrice: 0 })
+      .where("invoiceId", "=", invoiceId(company))
+      .execute();
+  });
+  await queueSend(company);
+
+  const run = await automateInvoice(
+    {
+      client: jobClient().client,
+      db: company.db,
+      companyId: company.companyId,
+      invoiceId: invoiceId(company),
+      mode: "Post and Send via Stripe",
+      queuedAt: "2026-12-10T08:00:00Z"
+    },
+    { run: async (_id, fn) => fn() }
+  );
+
+  expect(run).toMatchObject({ sent: { emailed: false } });
+  expect(stripeApi.requests).toEqual([]);
+  expect(await invoiceOf(company)).toMatchObject({
+    ...NOT_SENT,
+    sendError: null,
+    sendQueuedAt: null
+  });
 });
 
 test("another company's invoice is not sent through Stripe", async ({

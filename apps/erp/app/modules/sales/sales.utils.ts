@@ -1469,7 +1469,8 @@ export function rentalInvoiceValueEdits(
     if (line.rentalLineType !== "Rent") continue;
     const saved = edits?.rows?.[`line:${line.rentalAgreementLineId}`];
     if (!saved) continue;
-    // The wording names the unit, so its details are the period alone.
+    // The wording names the unit, so its details are the period alone; a line
+    // with no period (a Draft agreement's sample) gets none.
     const period =
       "line.description" in saved &&
       !("line.details" in saved) &&

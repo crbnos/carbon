@@ -1189,18 +1189,14 @@ export type Events = {
     data: {
       companyId: string;
       invoiceId: string;
-      /** Absent = the invoice's recurring source's effective mode. */
+      /** Absent = the invoice's recurring source's effective mode. A person's
+       *  Send through Stripe names "Post and Send via Stripe". */
       mode?: InvoiceAutomation;
-      /**
-       * The invoice's Send action: retry a failed send of a posted invoice —
-       * via Stripe when that is the effective mode, else by email.
-       */
-      resend?: boolean;
-      /** The person's locale for an emailed resend; absent = en-US. */
+      /** The locale of an emailed invoice; absent = en-US. */
       locale?: string;
-      /** A person's resend: who sent it (Reply-To of last resort, and a copy). */
+      /** A person's Send: who sent it. */
       senderUserId?: string;
-      /** A person's resend: the `sendQueuedAt` it ends. */
+      /** A person's Send: the `sendQueuedAt` it ends, sent or failed. */
       queuedAt?: string;
     };
   };
@@ -1212,8 +1208,8 @@ export type Events = {
       invoiceId: string;
       /** The contact the person chose, not the invoice's stored contact. */
       customerContactId: string;
-      /** Exactly the CC the person chose. */
-      cc: string[];
+      /** Exactly the CC the person chose; null: the default CC and receivables. */
+      cc: string[] | null;
       /** The person's locale: the PDF and email are formatted in it. */
       locale: string;
       /** The person sending it: the reply address of last resort, and a copy. */

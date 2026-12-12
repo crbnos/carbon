@@ -505,7 +505,8 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
       companyId: company.companyId,
       invoiceId,
       customerContactId,
-      cc: [],
+      // None chosen: the job copies the default CC and receivables.
+      cc: null,
       locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)
@@ -577,13 +578,55 @@ test("a send with no contact after a person's failed Stripe send retries through
     {
       companyId: company.companyId,
       invoiceId,
-      resend: true,
       locale: "en-US",
       senderUserId: USER,
       queuedAt: expect.any(String),
       mode: "Post and Send via Stripe"
     }
   ]);
+});
+
+// A named contact is emailed even when the invoice last went via Stripe: a
+// Stripe send that keeps failing can fall back to email.
+test("a send to a named contact of an invoice sent via Stripe emails that contact", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    notification: "None"
+  });
+  expect(posted.error).toBeNull();
+  await seed(company, (trx) =>
+    trx
+      .updateTable("salesInvoice")
+      .set({ sendVia: "Stripe", sendError: "No Stripe customer is linked" })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  const customerContact = await emailableContact(company);
+
+  const sent = await sendSalesInvoice(contextOf(company, filingClient), {
+    invoiceId,
+    customerContact,
+    cc: ["cc@buyer.com"]
+  });
+
+  expect(sent.error).toBeNull();
+  expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
+    expect.objectContaining({ customerContactId: customerContact })
+  ]);
+  expect(
+    receivedEvents({ invoiceId, companyId: company.companyId }).filter(
+      (event) => event.name === "carbon/invoice.automate"
+    )
+  ).toEqual([]);
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    sendVia: "Email",
+    sendError: null
+  });
 });
 
 /** A contact of a customer other than the invoice's, with an email. */

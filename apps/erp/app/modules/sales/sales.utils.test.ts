@@ -1189,6 +1189,14 @@ describe("rentalInvoiceValueEdits", () => {
     ).toEqual({ rows: { "line:inv-line-1": saved } });
   });
 
+  it("prints no details under a line with no period, such as a unit's name alone", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ description: "Skid Steer — Tracked" })
+      ])
+    ).toEqual({ rows: { "line:inv-line-1": WORDING } });
+  });
+
   it("gives a unit with no saved row nothing", () => {
     expect(
       rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [

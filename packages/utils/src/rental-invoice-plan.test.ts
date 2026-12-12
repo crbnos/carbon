@@ -157,6 +157,10 @@ describe("rentLineDescription", () => {
     );
   });
 
+  it("a unit's name is not a period, whatever it holds", () => {
+    expect(rentLinePeriodText("Skid Steer — Tracked")).toBeNull();
+  });
+
   it("a Monthly unit on a Monthly agreement names the month rate, not a unit count", () => {
     expect(
       rentLineDescription({

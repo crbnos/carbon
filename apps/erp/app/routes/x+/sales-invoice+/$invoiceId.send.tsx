@@ -22,7 +22,8 @@ export async function action(args: ActionFunctionArgs) {
   return api.invoicing.sendSalesInvoice({
     invoiceId: input.params.invoiceId,
     customerContact: input.data.customerContact,
-    cc: input.data.cc,
+    // The dialog always shows CC: none submitted is a list the person cleared.
+    cc: input.data.cc ?? [],
     locale: getPreferenceHeaders(args.request).locale
   });
 }
