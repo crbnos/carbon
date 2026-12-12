@@ -799,7 +799,7 @@ export const cancelJob = defineServiceFn({
  * moves to Paused first, so no new time starts on it, then every timer still
  * running on its operations ends and its time is posted. Stopping those timers
  * is confirmed first: without `stopRunningTimers`, a job with running timers
- * is refused, nothing changes, and the refusal names each timer. A batch's
+ * is refused as a conflict, nothing changes, and the refusal names each timer. A batch's
  * shared timer keeps running, since it covers other jobs' operations too, and
  * needs no confirmation. The job's operations, picks and schedule stay as they
  * are. As with a cancel, when the timers cannot be stopped or their cost cannot
@@ -854,7 +854,9 @@ export const pauseJob = defineServiceFn({
         (timer) => !timer.jobOperationBatchId
       );
       if (stopping.length > 0) {
-        return ctx.error("rule", service.pauseStopsTimersRefusal(stopping));
+        // A conflict, not a rule: the job page tells it apart from a status
+        // refusal and asks the person to confirm.
+        return ctx.error("conflict", service.pauseStopsTimersRefusal(stopping));
       }
     }
     const paused = await service.moveJobStatus(ctx, jobId, {
@@ -1773,7 +1775,9 @@ export const createProductionEvent = defineServiceFn({
  * entry that leaves Machine time open is refused while another job's machine
  * time runs there; a closed entry is allowed there. Refused when the event's
  * job, or the job of the operation it moves to, is Paused: a pause saved the
- * time logged so far, and none of it changes until the job is resumed.
+ * time logged so far, and none of it changes until the job is resumed. The one
+ * change allowed there closes a timer that still runs (sets its `endTime`),
+ * with nothing else about it changed: stopping time is never blocked.
  *
  * @mcp
  */
@@ -1787,7 +1791,9 @@ export const updateProductionEvent = defineServiceFn({
     const [stored, target] = await Promise.all([
       ctx.asCaller.supabase
         .from("productionEvent")
-        .select("jobOperation(job(status))")
+        .select(
+          "endTime, jobOperationId, type, employeeId, workCenterId, startTime, jobOperation(job(status))"
+        )
         .eq("id", id)
         .eq("companyId", ctx.company.id)
         .maybeSingle(),
@@ -1806,7 +1812,19 @@ export const updateProductionEvent = defineServiceFn({
       stored.data?.jobOperation?.job?.status === "Paused" ||
       target.data?.job?.status === "Paused"
     ) {
-      return ctx.error("rule", JOB_PAUSED_REFUSAL);
+      // Stopping time is never blocked: closing a timer that still runs, with
+      // nothing else about it changed, is the one change a hold allows.
+      const was = stored.data;
+      const closesRunningTimer =
+        !!was &&
+        was.endTime === null &&
+        !!event.endTime &&
+        event.jobOperationId === was.jobOperationId &&
+        event.type === was.type &&
+        (event.employeeId ?? null) === was.employeeId &&
+        (event.workCenterId ?? null) === was.workCenterId &&
+        Date.parse(event.startTime) === Date.parse(was.startTime);
+      if (!closesRunningTimer) return ctx.error("rule", JOB_PAUSED_REFUSAL);
     }
 
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
@@ -1857,7 +1875,7 @@ const TIMER_NEEDS_SIGN_IN =
  * time against the signed-in caller. An API key is refused: it must be the
  * caller's own sign-in (the MCP connector or a session). Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
- * floor, a work center that does not run the operation's process, a work
+ * floor, an unbatched operation of a Paused job, a work center that does not run the operation's process, a work
  * center blocked for maintenance, a missing required ability, a unit the
  * operation cannot run, and a Machine start on a work center set to one job
  * at a time while another job's machine time runs there. Refused when the
@@ -6930,6 +6948,7 @@ export const deleteProcedureParameter = defineServiceFn({
  * If the event was posted to the GL, its journal entry is reversed first. When
  * the reversal fails or is refused, the event is not deleted. Production
  * quantities recorded against the event stay, with their link to it cleared.
+ * Refused on a Paused job: none of its time changes until it is resumed.
  *
  * Fails as not applied when no event has that id.
  *
@@ -6939,6 +6958,22 @@ export const deleteProductionEvent = defineServiceFn({
   input: z.looseObject({ productionEventId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
+    const event = await ctx.asCaller.supabase
+      .from("productionEvent")
+      .select("jobOperation(job(status))")
+      .eq("id", input.productionEventId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (event.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the event's job",
+        event.error
+      );
+    }
+    if (event.data?.jobOperation?.job?.status === "Paused") {
+      return ctx.error("rule", JOB_PAUSED_REFUSAL);
+    }
     return unwrap(
       ctx,
       await service.deleteProductionEvent(

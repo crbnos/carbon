@@ -43,14 +43,15 @@ export async function action(args: ActionFunctionArgs) {
       );
     }
     case "Paused": {
-      // pauseJob refuses an unconfirmed pause that would stop timers. Then
-      // list them, so the person sees whose work stops and confirms.
+      // pauseJob refuses an unconfirmed pause that would stop timers, as a
+      // conflict. Then list them, so the person sees whose work stops and
+      // confirms. Any other refusal is shown as it is.
       const stopRunningTimers = input.data.stopRunningTimers === "true";
       const result = await api.production.pauseJob({
         jobId,
         stopRunningTimers
       });
-      if (!stopRunningTimers && result.error?.category === "rule") {
+      if (!stopRunningTimers && result.error?.category === "conflict") {
         const timers = await api.production.getJobRunningTimers({ jobId });
         if (timers.error) return timers;
         if (timers.data.some((timer) => !timer.jobOperationBatchId)) {

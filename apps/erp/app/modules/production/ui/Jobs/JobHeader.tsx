@@ -314,6 +314,7 @@ const JobHeader = () => {
         disabled={
           !["Cancelled", "Completed"].includes(routeData?.job?.status ?? "") ||
           statusFetcher.state !== "idle" ||
+          pause.state !== "idle" ||
           !permissions.has({ "production.jobs": "Edit" })
         }
         onClick={() => {
@@ -542,23 +543,27 @@ const JobHeader = () => {
               isPhone &&
               !["Ready", "In Progress"].includes(status ?? "") ? null : (
                 <RecordAction slot="secondary">
-                  <pause.Form method="post" action={path.to.jobStatus(jobId)}>
-                    <input type="hidden" name="status" value="Paused" />
-                    <Button
-                      isLoading={pause.state !== "idle"}
-                      isDisabled={
-                        !["Ready", "In Progress"].includes(status ?? "") ||
-                        pause.state !== "idle" ||
-                        statusFetcher.state !== "idle" ||
-                        !permissions.has({ "production.jobs": "Edit" })
-                      }
-                      leftIcon={<LuCirclePause />}
-                      type="submit"
-                      variant="secondary"
-                    >
-                      <Trans>Pause</Trans>
-                    </Button>
-                  </pause.Form>
+                  {/* `pause.submit`, not a form: its answer always reaches
+                      onSuccess, which opens the confirmation. */}
+                  <Button
+                    isLoading={pause.state !== "idle"}
+                    isDisabled={
+                      !["Ready", "In Progress"].includes(status ?? "") ||
+                      pause.state !== "idle" ||
+                      statusFetcher.state !== "idle" ||
+                      !permissions.has({ "production.jobs": "Edit" })
+                    }
+                    leftIcon={<LuCirclePause />}
+                    onClick={() =>
+                      pause.submit(
+                        { status: "Paused" },
+                        { method: "post", action: path.to.jobStatus(jobId) }
+                      )
+                    }
+                    variant="secondary"
+                  >
+                    <Trans>Pause</Trans>
+                  </Button>
                 </RecordAction>
               )
             ) : (
@@ -575,6 +580,7 @@ const JobHeader = () => {
                     }
                     isDisabled={
                       statusFetcher.state !== "idle" ||
+                      pause.state !== "idle" ||
                       !permissions.has({ "production.jobs": "Edit" })
                     }
                     leftIcon={<LuCirclePlay />}
@@ -594,6 +600,7 @@ const JobHeader = () => {
                 isDisabled={
                   !isReleasable ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   release.isPending ||
                   !permissions.has({ "production.jobs": "Edit" }) ||
                   (routeData?.job?.quantity === 0 &&
@@ -621,6 +628,7 @@ const JobHeader = () => {
                 isDisabled={
                   ["Completed", "Cancelled"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   !permissions.has({ "production.jobs": "Edit" })
                 }
                 leftIcon={<LuCircleCheck />}
@@ -637,6 +645,7 @@ const JobHeader = () => {
                 isDisabled={
                   ["Cancelled", "Completed"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   cancel.isPending ||
                   !permissions.has({ "production.jobs": "Edit" })
                 }

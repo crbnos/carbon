@@ -205,7 +205,8 @@ describe("pausing and reopening a job", () => {
 
     const result = await production.pauseJob(as.employee(JOBS), { jobId });
 
-    expect(result.error?.category).toBe("rule");
+    // A conflict, not a rule: the page tells it apart from a status refusal.
+    expect(result.error?.category).toBe("conflict");
     expect(result.error?.message).toContain("stopRunningTimers");
     expect((await jobOf(company, jobId)).status).toBe("In Progress");
     const stillRunning = await company.db
@@ -286,10 +287,14 @@ describe("pausing and reopening a job", () => {
         ...entry,
         id: saved.id,
         jobOperationId: other.operationId
+      }),
+      await production.deleteProductionEvent(as.employee(JOBS), {
+        productionEventId: saved.id
       })
     ];
 
     expect(refusals.map((result) => result.error?.category)).toEqual([
+      "rule",
       "rule",
       "rule",
       "rule",
@@ -309,6 +314,56 @@ describe("pausing and reopening a job", () => {
       .where("id", "!=", saved.id)
       .execute();
     expect(anyOther).toEqual([]);
+  });
+
+  // Stopping a running timer is never blocked: on a paused job the office can
+  // still close one the pause left running, but change nothing else about it.
+  test("on a paused job, a running timer can be closed, and closing it changes nothing else", async ({
+    as,
+    company
+  }) => {
+    const { operationId } = await job(company, { status: "Paused" });
+    const workCenterId = await createWorkCenter(company);
+    const running = {
+      jobOperationId: operationId,
+      type: "Labor" as const,
+      workCenterId,
+      employeeId: USER,
+      startTime: "2026-12-08T08:00:00.000Z"
+    };
+    const [open] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({ ...running, companyId: company.companyId, createdBy: USER })
+        .returning("id")
+        .execute()
+    );
+
+    const movedStart = await production.updateProductionEvent(
+      as.employee(JOBS),
+      {
+        ...running,
+        id: open.id,
+        startTime: "2026-12-08T07:00:00.000Z",
+        endTime: "2026-12-08T09:00:00.000Z"
+      }
+    );
+    const closed = await production.updateProductionEvent(as.employee(JOBS), {
+      ...running,
+      id: open.id,
+      endTime: "2026-12-08T09:00:00.000Z"
+    });
+
+    expect(movedStart.error?.category).toBe("rule");
+    expect(closed.error).toBeNull();
+    const stored = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", open.id)
+      .where("startTime", "=", "2026-12-08T08:00:00.000Z")
+      .where("endTime", "=", "2026-12-08T09:00:00.000Z")
+      .execute();
+    expect(stored).toEqual([{ id: open.id }]);
   });
 
   for (const [operation, status] of [
