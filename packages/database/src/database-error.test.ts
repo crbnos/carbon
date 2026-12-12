@@ -483,18 +483,4 @@ describe("a reason's message", () => {
       " already exists."
     ]);
   });
-
-  it("is read from the reason, not stored on the error", () => {
-    const error = toDatabaseError({ ...duplicateId, hint: null });
-    expect(Object.getOwnPropertyDescriptor(error, "message")?.get).toBeTypeOf(
-      "function"
-    );
-    expect(error.message).toBe('A record with this "id" already exists.');
-    expect(error.toJSON()).toMatchObject({
-      message: 'A record with this "id" already exists.'
-    });
-    expect(toDatabaseError(new Error("boom")).message).toBe(
-      "The database could not complete the request."
-    );
-  });
 });

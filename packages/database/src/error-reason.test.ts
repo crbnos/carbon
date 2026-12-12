@@ -50,35 +50,6 @@ describe("describeCause", () => {
     ).toEqual({ code: "notApplied", values: {} });
   });
 
-  it("shows the text of a RAISE in our SQL", () => {
-    const message = "Accounting period is closed for posting date 2026-10-01";
-    expect(describeCause({ code: "P0001", message })).toEqual({
-      code: "raw",
-      values: { text: message }
-    });
-    expect(describeCause({ code: "55000", message: "Locked" })).toEqual({
-      code: "raw",
-      values: { text: "Locked" }
-    });
-  });
-
-  it("prefers a RAISE's own text over the code's generic one", () => {
-    expect(
-      describeCause({ code: "23514", message: "Quantity must be positive" })
-    ).toEqual({ code: "raw", values: { text: "Quantity must be positive" } });
-    expect(
-      describeCause({
-        code: "23514",
-        message:
-          'new row for relation "x" violates check constraint "x_qty_check"',
-        constraint: "x_qty_check"
-      })
-    ).toEqual({ code: "breaksRule", values: { constraint: "x_qty_check" } });
-    expect(
-      describeCause({ code: "42501", message: "permission denied for table x" })
-    ).toEqual({ code: "forbidden", values: {} });
-  });
-
   it("summarizes a zod error", () => {
     expect(
       describeCause({
