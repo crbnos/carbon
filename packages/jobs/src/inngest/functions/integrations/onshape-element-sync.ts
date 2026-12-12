@@ -3,12 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-id";
+import { staticSchema } from "inngest";
 import { inngest } from "../../client";
 import {
   ONSHAPE_CHECKPOINTING,
   runOnshapeDrawingSync,
-  runOnshapeElementSync
+  runOnshapeElementSync,
+  type SyncOnshapeDrawingInput,
+  type SyncOnshapeElementInput
 } from "./onshape-sync-element";
 
 /**
@@ -24,21 +26,14 @@ export const onshapeElementSyncFunction = inngest.createFunction(
     // As the backfill's: a 429 reschedules the step through RetryAfterError,
     // and each reschedule counts against this budget.
     retries: 10,
-    concurrency: { key: "event.data.itemId", limit: 1 }
+    concurrency: { key: "event.data.itemId", limit: 1 },
+    triggers: {
+      event: "carbon/onshape-element-sync",
+      schema: staticSchema<SyncOnshapeElementInput>()
+    }
   },
-  { event: "carbon/onshape-element-sync" },
   async ({ event, step }) =>
-    runOnshapeElementSync(
-      step,
-      getCarbonServiceRole(),
-      {
-        ...event.data,
-        integrationId: event.data.integrationId as
-          | OnshapeOAuthIntegrationId
-          | undefined
-      },
-      "element"
-    )
+    runOnshapeElementSync(step, getCarbonServiceRole(), event.data, "element")
 );
 
 /** One released drawing's PDF export as its own run (the backfill
@@ -50,19 +45,12 @@ export const onshapeDrawingSyncFunction = inngest.createFunction(
     // As the backfill's: a 429 reschedules the step through RetryAfterError,
     // and each reschedule counts against this budget.
     retries: 10,
-    concurrency: { key: "event.data.itemId", limit: 1 }
+    concurrency: { key: "event.data.itemId", limit: 1 },
+    triggers: {
+      event: "carbon/onshape-drawing-sync",
+      schema: staticSchema<SyncOnshapeDrawingInput>()
+    }
   },
-  { event: "carbon/onshape-drawing-sync" },
   async ({ event, step }) =>
-    runOnshapeDrawingSync(
-      step,
-      getCarbonServiceRole(),
-      {
-        ...event.data,
-        integrationId: event.data.integrationId as
-          | OnshapeOAuthIntegrationId
-          | undefined
-      },
-      "drawing"
-    )
+    runOnshapeDrawingSync(step, getCarbonServiceRole(), event.data, "drawing")
 );

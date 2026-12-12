@@ -25,7 +25,7 @@
     "@slack/web-api": "catalog:",
     "ai": "catalog:",
     "axios": "catalog:",
-    "inngest": "^3.54.2",
+    "inngest": "^4.27.0",
     "kysely": "catalog:",
     "nanoid": "catalog:",
     "react-email": "catalog:",

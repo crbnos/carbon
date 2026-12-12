@@ -33,9 +33,9 @@ export type SearchPayload = z.infer<typeof SearchPayloadSchema>;
 export const searchFunction = inngest.createFunction(
   {
     id: "event-handler-search",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/event-search" }
   },
-  { event: "carbon/event-search" },
   async ({ event, step, logger }) => {
     const payload = SearchPayloadSchema.parse(event.data);
 

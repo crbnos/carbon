@@ -26,9 +26,9 @@ export const mrpAutoCreateJobsFunction = inngest.createFunction(
     // A burst of MRP runs (item edits, confirmed orders) is one sweep.
     debounce: { key: "event.data.companyId", period: "30s", timeout: "10m" },
     // Two runs of one company must not both make the same suggestion a job.
-    concurrency: { limit: 1, key: "event.data.companyId" }
+    concurrency: { limit: 1, key: "event.data.companyId" },
+    triggers: { event: "carbon/mrp.completed" }
   },
-  { event: "carbon/mrp.completed" },
   async ({ event, step }) => {
     const { companyId, userId } = event.data;
 

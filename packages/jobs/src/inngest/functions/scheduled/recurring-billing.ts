@@ -49,13 +49,16 @@ type DraftedInvoice = {
  * owners of notice and end dates and expires leases that have run out.
  */
 export const recurringBillingFunction = inngest.createFunction(
-  { id: "recurring-billing", retries: 2 },
-  // Unlike the month-end proposal, no hour can pick the WRONG period here: the
-  // job bills everything due on or before the company's local today, so the
-  // hour only decides how soon after its due date a period is drafted — within
-  // a day in every zone. 05:00 UTC is early morning in Europe and late evening
-  // the day before in the Americas; a period missed today is billed tomorrow.
-  { cron: "0 5 * * *" },
+  {
+    id: "recurring-billing",
+    retries: 2,
+    // Unlike the month-end proposal, no hour can pick the WRONG period here: the
+    // job bills everything due on or before the company's local today, so the
+    // hour only decides how soon after its due date a period is drafted — within
+    // a day in every zone. 05:00 UTC is early morning in Europe and late evening
+    // the day before in the Americas; a period missed today is billed tomorrow.
+    triggers: { cron: "0 5 * * *" }
+  },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
 

@@ -79,8 +79,7 @@ type NotifyEvent = {
 };
 
 export const cleanupFunction = inngest.createFunction(
-  { id: "cleanup", retries: 2 },
-  { cron: "0 7 * * *" },
+  { id: "cleanup", retries: 2, triggers: { cron: "0 7 * * *" } },
   async ({ step, logger }) => {
     // Jitter: spread the daily run across the hour so every environment
     // sharing infrastructure doesn't hammer storage/DB at exactly 07:00 UTC.

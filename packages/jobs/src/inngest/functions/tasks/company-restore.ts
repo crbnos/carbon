@@ -8,9 +8,10 @@ import {
   REALTIME_TABLES
 } from "@carbon/database/realtime-tables";
 import { requireBackupsEntitlement } from "@carbon/ee/backups.server";
+import type { Events } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
 import { chunkArray } from "@carbon/utils/arrays";
-import { NonRetriableError } from "inngest";
+import { NonRetriableError, staticSchema } from "inngest";
 import { sql } from "kysely";
 import { clearCompanyAccessCaches } from "../../../backups/access-cache";
 import {
@@ -865,9 +866,12 @@ export const companyRestoreFunction = inngest.createFunction(
       key: "'company-restore-' + event.data.companyId",
       scope: "env",
       limit: 1
+    },
+    triggers: {
+      event: "carbon/company-restore",
+      schema: staticSchema<Events["carbon/company-restore"]["data"]>()
     }
   },
-  { event: "carbon/company-restore" },
   async ({ event, step, logger }) => {
     await requireBackupsEntitlement(event.data.companyId);
 
@@ -888,9 +892,12 @@ export const companyRestoreFinalizeFunction = inngest.createFunction(
       key: "'company-restore-' + event.data.companyId",
       scope: "env",
       limit: 1
+    },
+    triggers: {
+      event: "carbon/company-restore-finalize",
+      schema: staticSchema<Events["carbon/company-restore-finalize"]["data"]>()
     }
   },
-  { event: "carbon/company-restore-finalize" },
   async ({ event, step, logger }) => {
     // No entitlement gate here: finalize only RESOLVES an already-started (and
     // already-gated) restore. If BACKUPS lapsed while the restore sat "ready",
@@ -913,9 +920,12 @@ export const companyRestoreRevertFunction = inngest.createFunction(
       key: "'company-restore-' + event.data.companyId",
       scope: "env",
       limit: 1
+    },
+    triggers: {
+      event: "carbon/company-restore-revert",
+      schema: staticSchema<Events["carbon/company-restore-revert"]["data"]>()
     }
   },
-  { event: "carbon/company-restore-revert" },
   async ({ event, step, logger }) => {
     // No entitlement gate here (see finalize): revert must always be able to
     // undo a pending restore and return the pre-restore snapshot, even if
