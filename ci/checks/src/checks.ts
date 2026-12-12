@@ -24,6 +24,7 @@ import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit
 import { noPostgresChanges } from "./conformance/data-access/no-postgres-changes";
 import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
 import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
+import { noTryCatchInOperation } from "./conformance/data-access/no-try-catch-in-operation";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
@@ -111,6 +112,7 @@ export const CHECKS: Check[] = [
   routeGateNamesPage,
   noInlineSqlstate,
   transactionResultUsed,
+  noTryCatchInOperation,
   noRawOrSearch,
   noQueryInLoop,
   noPostgresChanges,
