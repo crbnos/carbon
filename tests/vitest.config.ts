@@ -84,8 +84,6 @@ const databaseEnv = localStackEnv();
 const database = {
   environment: "./helpers/environment.ts",
   isolate: false,
-  // A passing test's logs are its failure paths working: shown only when it fails.
-  silent: "passed-only" as const,
   testTimeout: DATABASE_TIMEOUT,
   hookTimeout: DATABASE_TIMEOUT,
   // @carbon/env throws at import time when these are unset; tests that
@@ -198,6 +196,10 @@ export default defineConfig({
       ...filesEveryTestDependsOn.map((path) => `${repo}/${path}`)
     ],
     passWithNoTests: true,
+    // A passing test's logs are its failure paths working: shown only when it
+    // fails. Set on the root: `crbn test` names its reporters, and then Vitest
+    // ignores a project's `silent`.
+    silent: "passed-only",
     // Once for the run; a project that extended this config would run it again.
     globalSetup: ["./helpers/setup.ts"]
   }
