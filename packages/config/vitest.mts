@@ -10,6 +10,8 @@ export default defineConfig({
     globals: false,
     environment: "node",
     passWithNoTests: true,
+    // A passing test's logs are its failure paths working: shown only when it fails.
+    silent: "passed-only",
     setupFiles: [fileURLToPath(new URL("./vitest-setup.ts", import.meta.url))],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     exclude: ["node_modules", "dist", "test/__fixtures__", ".turbo"],

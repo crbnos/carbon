@@ -84,6 +84,8 @@ const databaseEnv = localStackEnv();
 const database = {
   environment: "./helpers/environment.ts",
   isolate: false,
+  // A passing test's logs are its failure paths working: shown only when it fails.
+  silent: "passed-only" as const,
   testTimeout: DATABASE_TIMEOUT,
   hookTimeout: DATABASE_TIMEOUT,
   // @carbon/env throws at import time when these are unset; tests that

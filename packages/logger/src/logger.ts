@@ -7,9 +7,11 @@ import {
   getConfig,
   getConsoleSink,
   getLogger as getLogTapeLogger,
+  getTextFormatter,
   type LoggerConfig,
   type Logger as LogTapeLogger
 } from "@logtape/logtape";
+import { readEnv } from "./env";
 import { resolveLevel } from "./levels";
 
 /** Root category — every Carbon log sits under this prefix. */
@@ -28,6 +30,27 @@ export const META_LOGGER: LoggerConfig<"console", never> = {
 /** A LogTape logger with one name per level: `warning`, never the `warn` alias. */
 export type Logger = Omit<LogTapeLogger, "warn">;
 
+// A stack frame in a dependency or in Node itself.
+const LIBRARY_FRAME = /^\s*at .*(?:[\\/]node_modules[\\/]|\(?node:)/;
+
+/**
+ * A test's logs as text, each error with its own frames only. LogTape's
+ * console default hands values to `console` as `%o`, which in Node prints an
+ * error's stack and then its hidden `[stack]` and `[message]` again; and the
+ * frames of Kysely, pg and Node say nothing about the test. A test passes its
+ * logs by only when it fails (`silent: "passed-only"`).
+ */
+export const testFormatter = getTextFormatter({
+  timestamp: "time",
+  format: ({ timestamp, level, category, message }) =>
+    `${timestamp} ${level} ${category} ${message}`,
+  value: (value, inspect) =>
+    inspect(value)
+      .split("\n")
+      .filter((line) => !LIBRARY_FRAME.test(line))
+      .join("\n")
+});
+
 /**
  * Until an app configures logging, records go to a plain console sink instead
  * of being dropped. A script, a seed or a test then logs like the app does,
@@ -36,7 +59,11 @@ export type Logger = Omit<LogTapeLogger, "warn">;
  */
 function configureFallback(): void {
   configureSync({
-    sinks: { console: getConsoleSink() },
+    sinks: {
+      console: getConsoleSink(
+        readEnv("VITEST") ? { formatter: testFormatter } : {}
+      )
+    },
     loggers: [
       {
         category: [CARBON_ROOT_CATEGORY],

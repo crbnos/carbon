@@ -47,6 +47,8 @@ export default defineConfig({
       }
     ],
     passWithNoTests: true,
+    // A passing test's logs are its failure paths working: shown only when it fails.
+    silent: "passed-only",
     // A test that asserts nothing fails.
     expect: { requireAssertions: true },
     // @carbon/env throws at import time when these are unset; tests that
