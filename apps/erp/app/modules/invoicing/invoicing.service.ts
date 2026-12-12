@@ -25658,13 +25658,15 @@ export async function changePurchaseInvoicePostingDate(
       "Changing a posting date needs Edit on Journal Entries."
     );
   }
-  const postingStatus = await journalPostingStatus(db, companyId);
   // The post's own date rules. They read outside the transaction, as the
   // post's first check does; the periods are locked again below.
-  const { postingDate } = await previewPurchaseInvoicePostingDate(ctx, {
-    invoiceId,
-    postingDate: requested
-  });
+  const [postingStatus, { postingDate }] = await Promise.all([
+    journalPostingStatus(db, companyId),
+    previewPurchaseInvoicePostingDate(ctx, {
+      invoiceId,
+      postingDate: requested
+    })
+  ]);
 
   return withTransaction(db, async (trx) => {
     await assertPostingStatusUnchanged(trx, companyId, postingStatus);
