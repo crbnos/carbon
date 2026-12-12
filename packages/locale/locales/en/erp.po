@@ -7079,6 +7079,9 @@ msgstr "Carbon posts the opening journal, posts every journal dated on or after 
 msgid "Carbon starts every company on its default chart. Import your own chart now, before the trial balance, which matches accounts by number. The import needs two files: your chart, and the default accounts template filled with your account numbers. To keep Carbon's chart, continue."
 msgstr "Carbon starts every company on its default chart. Import your own chart now, before the trial balance, which matches accounts by number. The import needs two files: your chart, and the default accounts template filled with your account numbers. To keep Carbon's chart, continue."
 
+msgid "Carbon takes the invoice off the day it is posted on and books it on the new day. The invoice keeps its number, payments and due date. Both accounting periods must be open."
+msgstr "Carbon takes the invoice off the day it is posted on and books it on the new day. The invoice keeps its number, payments and due date. Both accounting periods must be open."
+
 msgid "Carbon value"
 msgstr "Carbon value"
 
@@ -7265,6 +7268,9 @@ msgstr "Change owner"
 
 msgid "Change parent"
 msgstr "Change parent"
+
+msgid "Change Posting Date"
+msgstr "Change Posting Date"
 
 msgid "Change priority"
 msgstr "Change priority"
@@ -24442,6 +24448,9 @@ msgstr "Posting date"
 
 msgid "Posting Date"
 msgstr "Posting Date"
+
+msgid "Posting date changed"
+msgstr "Posting date changed"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "Posting refunds the advances held for this document."

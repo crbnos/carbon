@@ -81,7 +81,7 @@ msgstr "{0, plural, =0 {Его процесс требует квалифици�
 
 #. placeholder {0}: firstRows?.length ?? 0
 msgid "{0, plural, one {(# row)} other {(# rows)}}"
-msgstr ""
+msgstr "{0, plural, one {(# строка)} few {(# строки)} many {(# строк)} other {(# строки)}}"
 
 #. placeholder {0}: pending.approvalRules
 msgid "{0, plural, one {# approval rule} other {# approval rules}}"
@@ -869,7 +869,7 @@ msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} имеет проведенную историю, поэтому его нельзя удалить."
 
 msgid "{already} already entered + {added} new = {toReceive} to receive"
-msgstr ""
+msgstr "{already} уже введено + {added} новых = {toReceive} ожидает приемки"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} деталей пропущено — у них уже есть открытые производственные заказы"
@@ -1096,7 +1096,7 @@ msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
 msgid "{empty, plural, one {# box still to fill before posting} other {# boxes still to fill before posting}}"
-msgstr ""
+msgstr "{empty, plural, one {Осталось заполнить # поле перед проведением} few {Осталось заполнить # поля перед проведением} many {Осталось заполнить # полей перед проведением} other {Осталось заполнить # поля перед проведением}}"
 
 msgid "{errors, plural, one {# row needs fixing} other {# rows need fixing}}"
 msgstr "{errors, plural, one {# строка требует исправления} other {# строк требуют исправления}}"
@@ -1172,19 +1172,19 @@ msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} вставлено, {updated} обновлено, {0} требуют исправления, {1} пропущено."
 
 msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr ""
+msgstr "{issueCount, plural, one {В файле # ошибка. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} few {В файле # ошибки. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} many {В файле # ошибок. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} other {В файле # ошибки. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# изменение} few {# изменения} other {# изменений}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
-msgstr ""
+msgstr "{itemReadableId}: введите серийный номер, чтобы сохранить свойства строки, или очистите их."
 
 msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
-msgstr ""
+msgstr "{itemReadableId}: свойства строки еще не сохранены. Повторите попытку через минуту."
 
 msgid "{itemReadableId}: the properties did not save. {reason}"
-msgstr ""
+msgstr "{itemReadableId}: свойства не сохранились. {reason}"
 
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} завершается после целевой даты {elementName}"
@@ -1238,7 +1238,7 @@ msgid "{mappedCount} of {totalCount} mapped"
 msgstr "Сопоставлено {mappedCount} из {totalCount}"
 
 msgid "{matched, plural, one {# serial in the file is already on this receipt} other {# serials in the file are already on this receipt}}"
-msgstr ""
+msgstr "{matched, plural, one {# серийный номер из файла уже есть в этом поступлении} few {# серийных номера из файла уже есть в этом поступлении} many {# серийных номеров из файла уже есть в этом поступлении} other {# серийных номера из файла уже есть в этом поступлении}}"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}МБ максимум"
@@ -1487,7 +1487,7 @@ msgid "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgstr "{statusTotal, plural, one {# несоответствие всего} few {# несоответствия всего} many {# несоответствий всего} other {# несоответствия всего}}"
 
 msgid "{stayOpen} will stay open"
-msgstr ""
+msgstr "Открытыми останутся: {stayOpen}"
 
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# поставщик имеет налоговый процент без кода налога. Выберите его и нажмите Назначить код налога.} other {# поставщиков имеют налоговые проценты без кодов налога. Выберите их и нажмите Назначить код налога.}}"
@@ -1499,7 +1499,7 @@ msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# месяц} few {# месяца} many {# месяцев} other {# месяцев}}"
 
 msgid "{toReceive} to receive"
-msgstr ""
+msgstr "{toReceive} ожидает приемки"
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {Объединено # значение.} few {Объединено # значения.} many {Объединено # значений.} other {Объединено # значения.}}"
@@ -1637,7 +1637,7 @@ msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 Внимание: {0} ваша учётная запись будет перенесена на erp.try.carbon.ms"
 
 msgid "0 applied"
-msgstr ""
+msgstr "Применено: 0"
 
 msgid "0 operations"
 msgstr "0 операций"
@@ -3451,7 +3451,7 @@ msgid "Add Event"
 msgstr "Добавить событие"
 
 msgid "Add expiration date"
-msgstr ""
+msgstr "Добавить дату истечения срока"
 
 msgid "Add filter"
 msgstr "Добавить фильтр"
@@ -4136,7 +4136,7 @@ msgid "Also notify"
 msgstr "Также уведомить"
 
 msgid "Also on this receipt, posting with it"
-msgstr ""
+msgstr "Также в этом поступлении — проводится вместе с ним"
 
 msgid "Always"
 msgstr "Всегда"
@@ -4697,7 +4697,7 @@ msgid "Apply to {0}"
 msgstr "Применить к {0}"
 
 msgid "Apply to draft"
-msgstr ""
+msgstr "Применить к черновику"
 
 msgid "Apply to invoice"
 msgstr "Применить к счет-фактуре"
@@ -7079,6 +7079,9 @@ msgstr "Carbon проводит начальную операцию, прово�
 msgid "Carbon starts every company on its default chart. Import your own chart now, before the trial balance, which matches accounts by number. The import needs two files: your chart, and the default accounts template filled with your account numbers. To keep Carbon's chart, continue."
 msgstr "Carbon начинает каждую организацию со своего стандартного плана счетов. Импортируйте ваш план счетов сейчас, перед проверкой баланса, которая сопоставляет счета по номерам. Импорт требует два файла: ваш план счетов и шаблон стандартных счетов, заполненный номерами ваших счетов. Чтобы сохранить план счетов Carbon, продолжайте."
 
+msgid "Carbon takes the invoice off the day it is posted on and books it on the new day. The invoice keeps its number, payments and due date. Both accounting periods must be open."
+msgstr "Carbon снимает счет-фактуру с прежней даты проведения и проводит ее на новую дату. Счет-фактура сохраняет свой номер, платежи и срок выполнения. Оба учетных периода должны быть открыты."
+
 msgid "Carbon value"
 msgstr "Значение Carbon"
 
@@ -7266,6 +7269,9 @@ msgstr "Изменить ответственного"
 msgid "Change parent"
 msgstr "Изменить родителя"
 
+msgid "Change Posting Date"
+msgstr "Изменить дату проведения"
+
 msgid "Change priority"
 msgstr "Изменить приоритет"
 
@@ -7331,10 +7337,10 @@ msgid "Changes"
 msgstr "Изменения"
 
 msgid "Changes to the receipt are still saving."
-msgstr ""
+msgstr "Изменения поступления еще сохраняются."
 
 msgid "Changing received quantities needs Edit on receipts"
-msgstr ""
+msgstr "Изменение принятого количества требует права «Изменить» для поступлений"
 
 msgid "Changing the base currency converts no amounts"
 msgstr "Смена базовой валюты не пересчитывает суммы"
@@ -7540,7 +7546,7 @@ msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Выберите пакетируемый процесс, чтобы увидеть операции, которые могут выполняться вместе."
 
 msgid "Choose a column"
-msgstr ""
+msgstr "Выберите столбец"
 
 msgid "Choose a CSV file"
 msgstr "Выберите файл CSV"
@@ -13211,7 +13217,7 @@ msgid "Enter what it cost to make. The value is booked to the asset from the acc
 msgstr "Введите себестоимость производства. Стоимость проводится на актив со счета, с которого она была потрачена: Нераспределенная прибыль за предыдущий год или расходы труда и материалов текущего года."
 
 msgid "Entered"
-msgstr ""
+msgstr "Введено"
 
 msgid "Entered At Receipt"
 msgstr "Введено при получении"
@@ -13775,16 +13781,16 @@ msgid "Expiration Date"
 msgstr "Дата истечения срока"
 
 msgid "Expiration Date (optional)"
-msgstr ""
+msgstr "Дата истечения срока (необязательно)"
 
 msgid "Expiration date for new serials"
-msgstr ""
+msgstr "Дата истечения срока для новых серийных номеров"
 
 msgid "Expiration date for new serials of {itemReadableId}"
-msgstr ""
+msgstr "Дата истечения срока для новых серийных номеров {itemReadableId}"
 
 msgid "Expiration date of serial {position} for {itemReadableId}"
-msgstr ""
+msgstr "Дата истечения срока серийного номера {position} для {itemReadableId}"
 
 msgid "Expired"
 msgstr "Истек срок"
@@ -13814,7 +13820,7 @@ msgid "Expires {0}"
 msgstr "Истекает {0}"
 
 msgid "Expires {shownDate}"
-msgstr ""
+msgstr "Истекает {shownDate}"
 
 msgid "Expires <0/>"
 msgstr "Истекает <0/>"
@@ -14124,7 +14130,7 @@ msgid "Failed to load supplier returns"
 msgstr "Не удалось загрузить возвраты поставщика"
 
 msgid "Failed to load the receipt's serial and batch numbers. Try again."
-msgstr ""
+msgstr "Не удалось загрузить серийные номера и серии поступления. Повторите попытку."
 
 msgid "Failed to load the supplier part"
 msgstr "Не удалось загрузить деталь поставщика"
@@ -14217,7 +14223,7 @@ msgid "Failed to save the earned value"
 msgstr "Не удалось сохранить накопленную стоимость"
 
 msgid "Failed to save the serial number"
-msgstr ""
+msgstr "Не удалось сохранить серийный номер"
 
 msgid "Failed to save tools"
 msgstr "Ошибка при сохранении инструментов"
@@ -14385,7 +14391,7 @@ msgid "FIFO"
 msgstr "ФИФО"
 
 msgid "File"
-msgstr ""
+msgstr "Файл"
 
 msgid "File deleted successfully"
 msgstr "Файл успешно удален"
@@ -14516,7 +14522,7 @@ msgid "Finish onboarding"
 msgstr "Завершить адаптацию"
 
 msgid "Finish the receipt's changes first"
-msgstr ""
+msgstr "Сначала завершите изменения поступления"
 
 msgid "Finish To"
 msgstr "Завершить в"
@@ -14637,7 +14643,7 @@ msgstr "Основное средство (по себестоимости)"
 
 #. placeholder {0}: other.serialNumber
 msgid "Fixed asset {0}"
-msgstr ""
+msgstr "Основное средство {0}"
 
 msgid "Fixed asset class"
 msgstr "Класс основных средств"
@@ -16104,7 +16110,7 @@ msgid "Import results"
 msgstr "Импортировать результаты"
 
 msgid "Import serial numbers"
-msgstr ""
+msgstr "Импортировать серийные номера"
 
 msgid "Import WBS"
 msgstr "Импортировать WBS"
@@ -16154,7 +16160,7 @@ msgid "In DCAA timekeeping, only the project's members can charge time to it"
 msgstr "При учете времени DCAA только члены проекта могут списывать время на него"
 
 msgid "In file, already entered"
-msgstr ""
+msgstr "В файле, уже введено"
 
 msgid "In Maintenance"
 msgstr "На техническом обслуживании"
@@ -19614,7 +19620,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "Больше записей ожидают. Отправьте еще раз, чтобы продолжить."
 
 msgid "More than one column fits. Choose one."
-msgstr ""
+msgstr "Подходит несколько столбцов. Выберите один."
 
 msgid "Morning, {name}."
 msgstr "Доброе утро, {name}."
@@ -22053,7 +22059,7 @@ msgid "Nothing to review"
 msgstr "Нечего рассматривать"
 
 msgid "Nothing was applied. Review the updated proposal and apply again."
-msgstr ""
+msgstr "Ничего не применено. Проверьте обновленное предложение и примените его снова."
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Ничего не было импортировано. Исправьте эти строки:"
@@ -24443,6 +24449,9 @@ msgstr "Дата проведения"
 msgid "Posting Date"
 msgstr "Дата проведения"
 
+msgid "Posting date changed"
+msgstr "Дата проведения изменена"
+
 msgid "Posting refunds the advances held for this document."
 msgstr "При проведении возвращаются авансы, удерживаемые по этому документу."
 
@@ -25830,7 +25839,7 @@ msgid "Reactivation"
 msgstr "Повторная активация"
 
 msgid "Read the receipt again"
-msgstr ""
+msgstr "Загрузите поступление заново"
 
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Прочитайте это внимательно — что Carbon будет и не будет делать для вашей настройки. Когда это будет выглядеть правильно, отметьте согласие ниже."
@@ -26046,7 +26055,7 @@ msgid "Received lines from this supplier with quantity remaining to return"
 msgstr "Полученные строки от этого поставщика с количеством, оставшимся для возврата"
 
 msgid "Received on the draft: {current} now, {toReceive} after applying"
-msgstr ""
+msgstr "Принято в черновике: {current} сейчас, {toReceive} после применения"
 
 msgid "Received parts that need inspection go to the inspection storage unit. Rejected stock moves to the rejected storage unit. To keep their stock out of planning, make them non-nettable in their own settings."
 msgstr "Принятые детали, требующие контроля, попадают в единицу хранения для контроля. Отклонённый запас перемещается в единицу хранения для брака. Чтобы их запас не учитывался в планировании, отметьте их как не учитываемые в MRP в их собственных настройках."
@@ -26514,7 +26523,7 @@ msgid "Releasing the batch releases its jobs, and each one must be ready for the
 msgstr "Запуск серии запускает её производственные заказы, и каждый должен быть готов к цеху."
 
 msgid "Reload the page"
-msgstr ""
+msgstr "Перезагрузите страницу"
 
 msgid "Reload the page to try again."
 msgstr "Перезагрузите страницу и попробуйте снова."
@@ -26948,7 +26957,7 @@ msgid "Replace existing pricing with source values"
 msgstr "Заменить существующее ценообразование значениями источника"
 
 msgid "Replace file"
-msgstr ""
+msgstr "Заменить файл"
 
 msgid "Replace PDF"
 msgstr "Заменить PDF"
@@ -29300,7 +29309,7 @@ msgid "Serial"
 msgstr "Серийный"
 
 msgid "Serial {position} of {itemReadableId}: {reason}"
-msgstr ""
+msgstr "Серийный номер {position} для {itemReadableId}: {reason}"
 
 msgid "Serial / Batch"
 msgstr "Серийный номер / Партия"
@@ -29349,7 +29358,7 @@ msgid "Serial Numbers"
 msgstr "Серийные номера"
 
 msgid "Serial numbers applied to the receipt."
-msgstr ""
+msgstr "Серийные номера, привязанные к поступлению."
 
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "Серийные номера назначаются при производстве единицы"
@@ -29398,7 +29407,7 @@ msgstr "Серийные номера и партии на складе, пол�
 
 #. placeholder {0}: line.partNumber
 msgid "Serials for {0}"
-msgstr ""
+msgstr "Серийные номера для {0}"
 
 msgid "Series"
 msgstr "Серия"
@@ -32482,7 +32491,7 @@ msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed 
 msgstr "Режим учета себестоимости, отображаемый как «Основное средство», для проекта, который создает основные средства. Его начисления проводятся на активы в стадии строительства: один на проект и по одному на каждый элемент конечного актива, до «Ввод в эксплуатацию»."
 
 msgid "The CSV file has no rows."
-msgstr ""
+msgstr "В CSV-файле нет строк."
 
 msgid "The CSV file is empty."
 msgstr "Файл CSV пуст."
@@ -33373,16 +33382,16 @@ msgid "The reasons you record when you decline an RFQ"
 msgstr "Причины, которые вы записываете, когда отклоняете РФП"
 
 msgid "The receipt changed"
-msgstr ""
+msgstr "Поступление изменилось"
 
 msgid "The receipt has not shown them yet. Read it again before making other changes."
-msgstr ""
+msgstr "Поступление пока их не показывает. Перечитайте его, прежде чем вносить другие изменения."
 
 msgid "The receipt was not voided"
 msgstr "Поступление не было аннулировано"
 
 msgid "The received quantity of {itemName} did not save. {reason}"
-msgstr ""
+msgstr "Принятое количество для {itemName} не сохранено. {reason}"
 
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "Запись, на которую указывает уведомление рабочего процесса, названная как id и её тип; оставьте пустым, и уведомление будет указывать на сам прогон рабочего процесса."
@@ -33470,10 +33479,10 @@ msgid "the selected class"
 msgstr "выбранный класс"
 
 msgid "The serial numbers were already on the receipt."
-msgstr ""
+msgstr "Серийные номера уже есть в поступлении."
 
 msgid "The serial numbers were applied"
-msgstr ""
+msgstr "Серийные номера присвоены"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "Задача обслуживания открывается при проведении квитанции."
@@ -33575,7 +33584,7 @@ msgid "The storage service didn't respond in time. Please try again."
 msgstr "Сервис хранилища не ответил вовремя. Пожалуйста, попробуйте еще раз."
 
 msgid "The storage unit of {itemName} did not save. {reason}"
-msgstr ""
+msgstr "Единица хранения для {itemName} не сохранена. {reason}"
 
 msgid "The substances your materials are made of"
 msgstr "Вещества, из которых изготовлены ваши материалы"

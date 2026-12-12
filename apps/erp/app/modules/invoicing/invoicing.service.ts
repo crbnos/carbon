@@ -164,7 +164,9 @@ import {
 } from "@carbon/database/tax-components";
 import {
   buildTaxLedgerRows,
-  type TaxLedgerDocument
+  negateTaxLedgerRows,
+  type TaxLedgerDocument,
+  type TaxLedgerRow
 } from "@carbon/database/tax-ledger";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
@@ -25465,6 +25467,390 @@ async function postPurchaseInvoiceRoundingJournal(
   }
 
   return { journalId: journal.id, journalEntryId };
+}
+
+export const changePurchaseInvoicePostingDateInput = z.object({
+  invoiceId: z.string().min(1),
+  postingDate: z.iso.date()
+});
+
+/** Statuses whose posting date is never moved. */
+const POSTING_DATE_CHANGE_REFUSED_STATUSES: Record<string, string> = {
+  Draft: "The invoice is not posted. Post it on the date you want.",
+  Pending: "The invoice is being posted. Try again in a moment.",
+  Voided: "A voided invoice cannot change its posting date."
+};
+
+export const POSTING_DATE_CHANGE_BEFORE_CUTOVER_ERROR =
+  "This invoice is from before your accounting cutover. Record a journal entry to correct it instead.";
+
+type PostedJournalLine = Selectable<KyselyDatabase["journalLine"]>;
+
+/**
+ * The two line sets that move a posting to another day: `leaving` negates
+ * each line on the day the invoice is on, `arriving` books each line again as
+ * it was. The arriving lines keep their descriptions and document keys, so
+ * the readers of a posted invoice (roles, the line account change, the void)
+ * find them as they found the originals.
+ */
+export function buildPostingDateChangeLines(lines: PostedJournalLine[]) {
+  const copy = (line: PostedJournalLine) => ({
+    accountId: line.accountId,
+    accountDefaultRole: line.accountDefaultRole,
+    accrual: line.accrual,
+    documentType: line.documentType,
+    documentId: line.documentId,
+    externalDocumentId: line.externalDocumentId,
+    documentLineReference: line.documentLineReference,
+    journalLineReference: line.journalLineReference,
+    companyId: line.companyId
+  });
+  return {
+    leaving: lines.map((line) => ({
+      ...copy(line),
+      description: `Posting date change: ${line.description}`,
+      amount: -line.amount,
+      quantity: -line.quantity
+    })),
+    arriving: lines.map((line) => ({
+      ...copy(line),
+      description: line.description,
+      amount: line.amount,
+      quantity: line.quantity
+    }))
+  };
+}
+
+/** The Open period of `date`, locked until commit, or null for a Provisional
+ *  journal, which has no period.
+ *  @throws InvalidInputError when the period is Locked or Closed. */
+async function lockOpenPostingPeriod(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    date: string;
+    postingStatus: Awaited<ReturnType<typeof journalPostingStatus>>;
+  }
+): Promise<string | null> {
+  if (args.postingStatus !== "Posted") return null;
+  const period = await trx
+    .selectFrom("accountingPeriod")
+    .select([
+      "closeStatus",
+      "closedAt",
+      "fiscalYear",
+      "periodNumber",
+      sql<string>`"startDate"::text`.as("startDate"),
+      sql<string>`"endDate"::text`.as("endDate")
+    ])
+    .where("companyId", "=", args.companyId)
+    .where("startDate", "<=", args.date)
+    .where("endDate", ">=", args.date)
+    .orderBy("startDate")
+    .forUpdate()
+    .executeTakeFirst();
+  const refusal = period
+    ? lineAccountChangePeriodRefusal(period, "changing the posting date")
+    : null;
+  if (refusal) throw new InvalidInputError(refusal);
+  return (
+    await resolveAccountingPeriod(trx, args.companyId, args.date, "historical")
+  ).id;
+}
+
+/** One of a posting date change's two journals: its lines with the
+ *  dimensions of the lines they copy, and its tax ledger rows. */
+async function postPostingDateChangeJournal(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    postingStatus: Awaited<ReturnType<typeof journalPostingStatus>>;
+    invoiceNumber: string;
+    postingDate: string;
+    accountingPeriodId: string | null;
+    lines: ReturnType<typeof buildPostingDateChangeLines>[
+      | "leaving"
+      | "arriving"];
+    originalLineIds: string[];
+    taxRows: (stamp: {
+      journalId: string;
+      postingDate: string;
+      createdBy: string;
+    }) => TaxLedgerRow[];
+  }
+): Promise<void> {
+  const { companyId, userId, postingDate } = args;
+  const journal = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId: await getNextSequence(trx, "journalEntry", companyId),
+      accountingPeriodId: args.accountingPeriodId,
+      description: `Posting date change Purchase Invoice ${args.invoiceNumber}`,
+      postingDate,
+      companyId,
+      sourceType: "Purchase Invoice",
+      status: args.postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  const lineIds = await allocateJournalLineIds(trx, args.lines.length);
+  await trx
+    .insertInto("journalLine")
+    .values(
+      args.lines.map((line, index) => ({
+        ...line,
+        id: lineIds[index]!,
+        journalId: journal.id,
+        createdBy: userId
+      }))
+    )
+    .execute();
+  await copyJournalLineDimensions(trx, {
+    companyId,
+    reversals: args.originalLineIds.map((originalLineId, index) => ({
+      originalLineId,
+      reversingLineId: lineIds[index]!
+    }))
+  });
+  const taxRows = args.taxRows({
+    journalId: journal.id,
+    postingDate,
+    createdBy: userId
+  });
+  if (taxRows.length > 0) {
+    await trx.insertInto("taxLedger").values(taxRows).execute();
+  }
+}
+
+/**
+ * Moves a posted purchase invoice to another posting date. Posted journals
+ * are never edited: one journal takes the invoice's lines off the day it is
+ * on, another books them on the new day, and the tax ledger moves with them.
+ * The invoice keeps its number, status, due date, settlements, payment
+ * requests and Ramp bill.
+ *
+ * The date passes the rules of a post on that date
+ * (`previewPurchaseInvoicePostingDate`); both periods must be Open.
+ *
+ * @throws InvalidInputError for an invoice that is not posted, the date it is
+ *   already on, a date the post would refuse, a Locked or Closed period, an
+ *   invoice that moved stock or cost, charged a project or is read by an
+ *   intercompany elimination, or a date after its first payment.
+ * @throws ForbiddenError without Edit on Journal Entries.
+ */
+export async function changePurchaseInvoicePostingDate(
+  ctx: ServiceContext,
+  raw: z.input<typeof changePurchaseInvoicePostingDateInput>
+) {
+  const { invoiceId, postingDate: requested } =
+    changePurchaseInvoicePostingDateInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenError(
+      "Changing a posting date needs Edit on Journal Entries."
+    );
+  }
+  const postingStatus = await journalPostingStatus(db, companyId);
+  // The post's own date rules. They read outside the transaction, as the
+  // post's first check does; the periods are locked again below.
+  const { postingDate } = await previewPurchaseInvoicePostingDate(ctx, {
+    invoiceId,
+    postingDate: requested
+  });
+
+  return withTransaction(db, async (trx) => {
+    await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+    // FOR UPDATE: a void, a rounding adjustment or a line account change
+    // waits, so the lines read below are every line the invoice has.
+    const invoice = await trx
+      .selectFrom("purchaseInvoice")
+      .select([
+        "id",
+        "invoiceId",
+        "status",
+        sql<string | null>`"postingDate"::text`.as("postingDate")
+      ])
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!invoice) throw new NotFoundError("Purchase invoice not found");
+    const refusedStatus = invoice.status
+      ? POSTING_DATE_CHANGE_REFUSED_STATUSES[invoice.status]
+      : undefined;
+    if (refusedStatus) throw new InvalidInputError(refusedStatus);
+    const previousPostingDate = invoice.postingDate;
+    if (!previousPostingDate) {
+      throw new InvalidInputError(POSTING_DATE_CHANGE_REFUSED_STATUSES.Draft!);
+    }
+    if (previousPostingDate === postingDate) {
+      throw new InvalidInputError(
+        `The invoice is already posted on ${postingDate}.`
+      );
+    }
+    await refuseVoidBeforeCutover(
+      trx,
+      companyId,
+      previousPostingDate,
+      POSTING_DATE_CHANGE_BEFORE_CUTOVER_ERROR
+    );
+
+    // Rows that carry a date of their own, which this change does not move.
+    const [stock, cost, project, firstSettlement] = await Promise.all([
+      trx
+        .selectFrom("itemLedger")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("documentId", "=", invoiceId)
+        .limit(1)
+        .executeTakeFirst(),
+      trx
+        .selectFrom("costLedger")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("documentId", "=", invoiceId)
+        .where("documentType", "in", ["Purchase Invoice", "Purchase Receipt"])
+        .limit(1)
+        .executeTakeFirst(),
+      trx
+        .selectFrom("projectLedger")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("documentId", "=", invoiceId)
+        .limit(1)
+        .executeTakeFirst(),
+      trx
+        .selectFrom("invoiceSettlement")
+        .select(sql<string | null>`min("appliedDate")::text`.as("appliedDate"))
+        .where("companyId", "=", companyId)
+        .where("targetPurchaseInvoiceId", "=", invoiceId)
+        .executeTakeFirst()
+    ]);
+    if (stock || cost) {
+      throw new InvalidInputError(
+        "This invoice moved stock or cost on its posting date, so its date cannot change."
+      );
+    }
+    if (project) {
+      throw new InvalidInputError(
+        "This invoice is charged to a project on its posting date, so its date cannot change."
+      );
+    }
+    const firstPaid = firstSettlement?.appliedDate?.slice(0, 10);
+    if (firstPaid && postingDate > firstPaid) {
+      throw new InvalidInputError(
+        `The invoice was first paid on ${firstPaid}. Choose a posting date on or before it.`
+      );
+    }
+
+    // The lines on the day the invoice is on: an earlier move left lines on
+    // other days, which already net to zero there.
+    const documentLines = await documentJournalLines(trx, companyId, {
+      documentId: invoiceId,
+      documentType: "Invoice"
+    });
+    const journalIds = [...new Set(documentLines.map((l) => l.journalId))];
+    const journalsOnDate =
+      journalIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("journal")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", journalIds)
+            .where("postingDate", "=", previousPostingDate)
+            .execute();
+    const onDate = new Set(journalsOnDate.map((journal) => journal.id));
+    const lines = documentLines.filter((line) => onDate.has(line.journalId));
+
+    if (lines.length > 0) {
+      const eliminated = await trx
+        .selectFrom("intercompanyEliminationLine")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where(
+          "journalLineId",
+          "in",
+          lines.map((line) => line.id)
+        )
+        .limit(1)
+        .executeTakeFirst();
+      if (eliminated) {
+        throw new InvalidInputError(
+          "Intercompany eliminations read this invoice's posted lines, so its date cannot change."
+        );
+      }
+
+      // Earlier day first: two changes then lock the periods in one order.
+      const [firstDate, secondDate] = [previousPostingDate, postingDate].sort();
+      const firstPeriodId = await lockOpenPostingPeriod(trx, {
+        companyId,
+        date: firstDate!,
+        postingStatus
+      });
+      const secondPeriodId = await lockOpenPostingPeriod(trx, {
+        companyId,
+        date: secondDate!,
+        postingStatus
+      });
+      const periodIdOf = (date: string) =>
+        date === firstDate ? firstPeriodId : secondPeriodId;
+
+      const { leaving, arriving } = buildPostingDateChangeLines(lines);
+      const taxRows = (
+        await trx
+          .selectFrom("taxLedger")
+          .selectAll()
+          .where("companyId", "=", companyId)
+          .where("documentType", "=", "Purchase Invoice")
+          .where("documentId", "=", invoiceId)
+          .where("postingDate", "=", previousPostingDate)
+          .execute()
+      ).map(
+        ({ id: _id, createdAt: _createdAt, updatedBy: _updatedBy, ...row }) =>
+          row
+      ) as TaxLedgerRow[];
+      const journal = {
+        companyId,
+        userId,
+        postingStatus,
+        invoiceNumber: invoice.invoiceId,
+        originalLineIds: lines.map((line) => line.id)
+      };
+      await postPostingDateChangeJournal(trx, {
+        ...journal,
+        postingDate: previousPostingDate,
+        accountingPeriodId: periodIdOf(previousPostingDate),
+        lines: leaving,
+        taxRows: (stamp) => negateTaxLedgerRows(taxRows, stamp)
+      });
+      await postPostingDateChangeJournal(trx, {
+        ...journal,
+        postingDate,
+        accountingPeriodId: periodIdOf(postingDate),
+        lines: arriving,
+        taxRows: (stamp) => taxRows.map((row) => ({ ...row, ...stamp }))
+      });
+    }
+
+    const moved = await trx
+      .updateTable("purchaseInvoice")
+      .set({ postingDate, updatedBy: userId, updatedAt: datetime.timestamp() })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .executeTakeFirst();
+    if (!moved) throw new Error("Failed to record the new posting date");
+
+    return { invoiceId, previousPostingDate, postingDate };
+  });
 }
 
 // Posting a pre-cutover purchase invoice to the GL.

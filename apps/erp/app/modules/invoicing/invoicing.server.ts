@@ -5026,6 +5026,49 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
 });
 
 /**
+ * Move a posted purchase invoice to another posting date.
+ *
+ * @remarks
+ * For an invoice that posted on the wrong day: posted late, or a bill from
+ * Ramp that fell back to today. Nothing is voided. One journal takes the
+ * invoice's lines off the day it is on and another books them on the new
+ * day, with its tax ledger rows, so the old day nets to zero. The invoice
+ * keeps its number, status, due date, date issued, payments, payment
+ * requests and Ramp bill.
+ *
+ * The date passes the checks of a post on that date
+ * (`invoicing_checkPurchaseInvoicePostingDate`): not after today, on or after
+ * the accounting cutover, no line that keeps today's date. Both the period
+ * the invoice is in and the period it moves to must be Open. Needs Edit on
+ * Journal Entries too. Refused for a Draft, Pending or Voided invoice, the
+ * date the invoice is already on, an invoice that moved stock or cost or
+ * charged a project, one an intercompany elimination reads, and a date after
+ * the invoice was first paid. Returns `previousPostingDate` and
+ * `postingDate`.
+ *
+ * @param invoiceId - The purchase invoice id.
+ * @param postingDate - The day to move to, YYYY-MM-DD.
+ *
+ * @mcp
+ */
+export const changePurchaseInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string().min(1),
+    postingDate: z.iso.date()
+  }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "change-purchase-invoice-posting-date", () =>
+      service.changePurchaseInvoicePostingDate(ctx, input)
+    );
+  }
+});
+
+/**
  * Read what can be done about a purchase invoice's Ramp bill link.
  *
  * @remarks

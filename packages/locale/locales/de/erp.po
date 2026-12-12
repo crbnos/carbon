@@ -81,7 +81,7 @@ msgstr "{0, plural, =0 {Das Verfahren benötigt einen qualifizierten Werker, dah
 
 #. placeholder {0}: firstRows?.length ?? 0
 msgid "{0, plural, one {(# row)} other {(# rows)}}"
-msgstr ""
+msgstr "{0, plural, one {(# Zeile)} other {(# Zeilen)}}"
 
 #. placeholder {0}: pending.approvalRules
 msgid "{0, plural, one {# approval rule} other {# approval rules}}"
@@ -869,7 +869,7 @@ msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} hat Buchungsverlauf, daher kann es nicht entfernt werden."
 
 msgid "{already} already entered + {added} new = {toReceive} to receive"
-msgstr ""
+msgstr "{already} bereits erfasst + {added} neu = {toReceive} zu empfangen"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} übersprungene Teile — sie haben bereits offene Fertigungsaufträge"
@@ -1096,7 +1096,7 @@ msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
 msgid "{empty, plural, one {# box still to fill before posting} other {# boxes still to fill before posting}}"
-msgstr ""
+msgstr "{empty, plural, one {# Feld muss vor der Buchung noch ausgefüllt werden} other {# Felder müssen vor der Buchung noch ausgefüllt werden}}"
 
 msgid "{errors, plural, one {# row needs fixing} other {# rows need fixing}}"
 msgstr "{errors, plural, one {# Zeile muss korrigiert werden} other {# Zeilen müssen korrigiert werden}}"
@@ -1172,19 +1172,19 @@ msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} eingefügt, {updated} aktualisiert, {0} benötigen Behebung, {1} übersprungen."
 
 msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr ""
+msgstr "{issueCount, plural, one {Die Datei hat # Problem. Korrigieren Sie die Datei und ersetzen Sie sie: Es wird nichts übernommen, bis jede Zeile fehlerfrei ist.} other {Die Datei hat # Probleme. Korrigieren Sie die Datei und ersetzen Sie sie: Es wird nichts übernommen, bis jede Zeile fehlerfrei ist.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# Änderung} other {# Änderungen}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
-msgstr ""
+msgstr "{itemReadableId}: Geben Sie eine Seriennummer ein, um die Eigenschaften der Position zu speichern, oder entfernen Sie sie."
 
 msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
-msgstr ""
+msgstr "{itemReadableId}: Die Eigenschaften der Position sind noch nicht gespeichert. Versuchen Sie es in einem Moment erneut."
 
 msgid "{itemReadableId}: the properties did not save. {reason}"
-msgstr ""
+msgstr "{itemReadableId}: Die Eigenschaften wurden nicht gespeichert. {reason}"
 
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} wird fertiggestellt nach dem Zieldatum von {elementName}"
@@ -1238,7 +1238,7 @@ msgid "{mappedCount} of {totalCount} mapped"
 msgstr "{mappedCount} von {totalCount} zugeordnet"
 
 msgid "{matched, plural, one {# serial in the file is already on this receipt} other {# serials in the file are already on this receipt}}"
-msgstr ""
+msgstr "{matched, plural, one {# Seriennummer in der Datei ist bereits auf diesem Wareneingang} other {# Seriennummern in der Datei sind bereits auf diesem Wareneingang}}"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB-Limit"
@@ -1487,7 +1487,7 @@ msgid "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgstr "{statusTotal, plural, one {# Qualitätsabweichung insgesamt} other {# Qualitätsabweichungen insgesamt}}"
 
 msgid "{stayOpen} will stay open"
-msgstr ""
+msgstr "{stayOpen} bleibt offen"
 
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# Lieferant hat einen Steuersatz und keinen Steuerkode. Wählen Sie ihn aus und wählen Sie \"Steuerkode zuweisen\".} other {# Lieferanten haben einen Steuersatz und keinen Steuerkode. Wählen Sie sie aus und wählen Sie \"Steuerkode zuweisen\".}}"
@@ -1499,7 +1499,7 @@ msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# Monat} other {# Monate}}"
 
 msgid "{toReceive} to receive"
-msgstr ""
+msgstr "{toReceive} zu empfangen"
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {# Wert zusammengefügt.} other {# Werte zusammengefügt.}}"
@@ -1637,7 +1637,7 @@ msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 Hinweis: Am {0} wird Ihr Konto zu erp.try.carbon.ms verschoben"
 
 msgid "0 applied"
-msgstr ""
+msgstr "0 übernommen"
 
 msgid "0 operations"
 msgstr "0 Arbeitsgänge"
@@ -3451,7 +3451,7 @@ msgid "Add Event"
 msgstr "Ereignis hinzufügen"
 
 msgid "Add expiration date"
-msgstr ""
+msgstr "Verfallsdatum hinzufügen"
 
 msgid "Add filter"
 msgstr "Filter hinzufügen"
@@ -4136,7 +4136,7 @@ msgid "Also notify"
 msgstr "Auch benachrichtigen"
 
 msgid "Also on this receipt, posting with it"
-msgstr ""
+msgstr "Auch auf diesem Wareneingang, wird mit gebucht"
 
 msgid "Always"
 msgstr "Immer"
@@ -4697,7 +4697,7 @@ msgid "Apply to {0}"
 msgstr "Anwenden auf {0}"
 
 msgid "Apply to draft"
-msgstr ""
+msgstr "Auf Entwurf anwenden"
 
 msgid "Apply to invoice"
 msgstr "Auf Rechnung anwenden"
@@ -7079,6 +7079,9 @@ msgstr "Carbon bucht den Eröffnungsbuchungssatz, bucht jeden Buchungssatz, der 
 msgid "Carbon starts every company on its default chart. Import your own chart now, before the trial balance, which matches accounts by number. The import needs two files: your chart, and the default accounts template filled with your account numbers. To keep Carbon's chart, continue."
 msgstr "Carbon startet jedes Unternehmen mit seinem Standardkontenplan. Importieren Sie Ihren eigenen Kontenplan jetzt, vor der Rohbilanz, die Konten nach Nummer zuordnet. Der Import benötigt zwei Dateien: Ihren Kontenplan und die Standardkonten-Vorlage gefüllt mit Ihren Kontonummern. Um den Kontenplan von Carbon beizubehalten, fahren Sie fort."
 
+msgid "Carbon takes the invoice off the day it is posted on and books it on the new day. The invoice keeps its number, payments and due date. Both accounting periods must be open."
+msgstr "Carbon löst die Rechnung vom bisherigen Buchungsdatum und bucht sie auf das neue Datum. Die Rechnung behält ihre Nummer, ihre Zahlungen und ihr Fälligkeitsdatum. Beide Buchungsperioden müssen offen sein."
+
 msgid "Carbon value"
 msgstr "Carbon-Wert"
 
@@ -7266,6 +7269,9 @@ msgstr "Verantwortlichen ändern"
 msgid "Change parent"
 msgstr "Übergeordnetes Element ändern"
 
+msgid "Change Posting Date"
+msgstr "Buchungsdatum ändern"
+
 msgid "Change priority"
 msgstr "Priorität ändern"
 
@@ -7331,10 +7337,10 @@ msgid "Changes"
 msgstr "Änderungen"
 
 msgid "Changes to the receipt are still saving."
-msgstr ""
+msgstr "Änderungen am Wareneingang werden noch gespeichert."
 
 msgid "Changing received quantities needs Edit on receipts"
-msgstr ""
+msgstr "Das Ändern erhaltener Mengen erfordert die Berechtigung „Bearbeiten“ für Wareneingänge"
 
 msgid "Changing the base currency converts no amounts"
 msgstr "Beim Ändern der Basiswährung werden keine Beträge umgerechnet"
@@ -7540,7 +7546,7 @@ msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Wählen Sie ein losfähiges Verfahren, um die Arbeitsgänge anzuzeigen, die zusammen laufen können."
 
 msgid "Choose a column"
-msgstr ""
+msgstr "Spalte auswählen"
 
 msgid "Choose a CSV file"
 msgstr "CSV-Datei auswählen"
@@ -13211,7 +13217,7 @@ msgid "Enter what it cost to make. The value is booked to the asset from the acc
 msgstr "Geben Sie ein, was die Herstellung gekostet hat. Der Wert wird der Anlage vom Konto verbucht, auf dem es ausgegeben wurde: Gewinnvortrag für ein früheres Jahr oder der Personal- oder Materialaufwand dieses Jahres."
 
 msgid "Entered"
-msgstr ""
+msgstr "Erfasst"
 
 msgid "Entered At Receipt"
 msgstr "Bei Wareneingang erfasst"
@@ -13775,16 +13781,16 @@ msgid "Expiration Date"
 msgstr "Verfallsdatum"
 
 msgid "Expiration Date (optional)"
-msgstr ""
+msgstr "Verfallsdatum (optional)"
 
 msgid "Expiration date for new serials"
-msgstr ""
+msgstr "Verfallsdatum für neue Seriennummern"
 
 msgid "Expiration date for new serials of {itemReadableId}"
-msgstr ""
+msgstr "Verfallsdatum für neue Seriennummern von {itemReadableId}"
 
 msgid "Expiration date of serial {position} for {itemReadableId}"
-msgstr ""
+msgstr "Verfallsdatum der Seriennummer {position} für {itemReadableId}"
 
 msgid "Expired"
 msgstr "Abgelaufen"
@@ -13814,7 +13820,7 @@ msgid "Expires {0}"
 msgstr "Läuft ab am {0}"
 
 msgid "Expires {shownDate}"
-msgstr ""
+msgstr "Läuft ab am {shownDate}"
 
 msgid "Expires <0/>"
 msgstr "Läuft ab <0/>"
@@ -14124,7 +14130,7 @@ msgid "Failed to load supplier returns"
 msgstr "Fehler beim Laden von Lieferantenrückgaben"
 
 msgid "Failed to load the receipt's serial and batch numbers. Try again."
-msgstr ""
+msgstr "Die Seriennummern und Losnummern des Wareneingangs konnten nicht geladen werden. Versuchen Sie es erneut."
 
 msgid "Failed to load the supplier part"
 msgstr "Fehler beim Laden des Lieferantenteils"
@@ -14217,7 +14223,7 @@ msgid "Failed to save the earned value"
 msgstr "Fehler beim Speichern des Leistungswerts"
 
 msgid "Failed to save the serial number"
-msgstr ""
+msgstr "Die Seriennummer konnte nicht gespeichert werden"
 
 msgid "Failed to save tools"
 msgstr "Werkzeuge konnten nicht gespeichert werden"
@@ -14385,7 +14391,7 @@ msgid "FIFO"
 msgstr "FIFO"
 
 msgid "File"
-msgstr ""
+msgstr "Datei"
 
 msgid "File deleted successfully"
 msgstr "Datei erfolgreich gelöscht"
@@ -14516,7 +14522,7 @@ msgid "Finish onboarding"
 msgstr "Onboarding abschließen"
 
 msgid "Finish the receipt's changes first"
-msgstr ""
+msgstr "Schließen Sie zuerst die Änderungen am Wareneingang ab"
 
 msgid "Finish To"
 msgstr "Fertigstellen zu"
@@ -14637,7 +14643,7 @@ msgstr "Anlagegut (zu Anschaffungskosten)"
 
 #. placeholder {0}: other.serialNumber
 msgid "Fixed asset {0}"
-msgstr ""
+msgstr "Anlagegut {0}"
 
 msgid "Fixed asset class"
 msgstr "Anlagenklasse"
@@ -16104,7 +16110,7 @@ msgid "Import results"
 msgstr "Importergebnisse"
 
 msgid "Import serial numbers"
-msgstr ""
+msgstr "Seriennummern importieren"
 
 msgid "Import WBS"
 msgstr "WBS importieren"
@@ -16154,7 +16160,7 @@ msgid "In DCAA timekeeping, only the project's members can charge time to it"
 msgstr "In der DCAA-Zeiterfassung können nur die Mitglieder des Projekts Zeit auf dieses Projekt verbuchen"
 
 msgid "In file, already entered"
-msgstr ""
+msgstr "In Datei, bereits erfasst"
 
 msgid "In Maintenance"
 msgstr "In Wartung"
@@ -19614,7 +19620,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "Weitere Datensätze warten. Übertragen Sie erneut, um fortzufahren."
 
 msgid "More than one column fits. Choose one."
-msgstr ""
+msgstr "Mehr als eine Spalte passt. Wählen Sie eine aus."
 
 msgid "Morning, {name}."
 msgstr "Morgen, {name}."
@@ -22053,7 +22059,7 @@ msgid "Nothing to review"
 msgstr "Nichts zu überprüfen"
 
 msgid "Nothing was applied. Review the updated proposal and apply again."
-msgstr ""
+msgstr "Nichts wurde übernommen. Prüfen Sie den aktualisierten Vorschlag und übernehmen Sie ihn erneut."
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nichts wurde importiert. Beheben Sie diese Positionen:"
@@ -24443,6 +24449,9 @@ msgstr "Buchungsdatum"
 msgid "Posting Date"
 msgstr "Buchungsdatum"
 
+msgid "Posting date changed"
+msgstr "Buchungsdatum geändert"
+
 msgid "Posting refunds the advances held for this document."
 msgstr "Durch die Buchung werden die für dieses Dokument gehaltenen Anzahlungen erstattet."
 
@@ -25830,7 +25839,7 @@ msgid "Reactivation"
 msgstr "Reaktivierung"
 
 msgid "Read the receipt again"
-msgstr ""
+msgstr "Laden Sie den Wareneingang erneut"
 
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Lesen Sie dies durch — was Carbon für Ihr Setup kann und nicht kann. Wenn es richtig aussieht, markieren Sie es unten als akzeptiert."
@@ -26046,7 +26055,7 @@ msgid "Received lines from this supplier with quantity remaining to return"
 msgstr "Von diesem Lieferanten eingegangene Zeilen mit verbleibender Menge zur Rückgabe"
 
 msgid "Received on the draft: {current} now, {toReceive} after applying"
-msgstr ""
+msgstr "Im Entwurf erhalten: {current} jetzt, {toReceive} nach dem Übernehmen"
 
 msgid "Received parts that need inspection go to the inspection storage unit. Rejected stock moves to the rejected storage unit. To keep their stock out of planning, make them non-nettable in their own settings."
 msgstr "Prüfpflichtige Wareneingänge kommen in die Prüf-Lagereinheit. Abgelehnte Ware wird in die Lagereinheit für abgelehnte Ware verschoben. Damit ihr Bestand nicht in die Planung eingeht, stellen Sie die Lagereinheiten in ihren eigenen Einstellungen auf nicht disponierbar."
@@ -26514,7 +26523,7 @@ msgid "Releasing the batch releases its jobs, and each one must be ready for the
 msgstr "Die Freigabe des Loses gibt seine Fertigungsaufträge frei, und jeder muss für die Werkstatt bereit sein."
 
 msgid "Reload the page"
-msgstr ""
+msgstr "Seite neu laden"
 
 msgid "Reload the page to try again."
 msgstr "Seite neu laden, um es erneut zu versuchen."
@@ -26948,7 +26957,7 @@ msgid "Replace existing pricing with source values"
 msgstr "Ersetzen Sie die vorhandene Preisfindung durch Quellwerte"
 
 msgid "Replace file"
-msgstr ""
+msgstr "Datei ersetzen"
 
 msgid "Replace PDF"
 msgstr "PDF ersetzen"
@@ -29300,7 +29309,7 @@ msgid "Serial"
 msgstr "Seriennummer"
 
 msgid "Serial {position} of {itemReadableId}: {reason}"
-msgstr ""
+msgstr "Seriennummer {position} von {itemReadableId}: {reason}"
 
 msgid "Serial / Batch"
 msgstr "Seriennummer / Charge"
@@ -29349,7 +29358,7 @@ msgid "Serial Numbers"
 msgstr "Seriennummern"
 
 msgid "Serial numbers applied to the receipt."
-msgstr ""
+msgstr "Seriennummern auf dem Wareneingang erfasst."
 
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "Seriennummern werden bei der Herstellung einer Einheit vergeben"
@@ -29398,7 +29407,7 @@ msgstr "Im Bestand befindliche Serien- und Chargen, die von diesem Lieferanten e
 
 #. placeholder {0}: line.partNumber
 msgid "Serials for {0}"
-msgstr ""
+msgstr "Seriennummern für {0}"
 
 msgid "Series"
 msgstr "Serie"
@@ -32482,7 +32491,7 @@ msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed 
 msgstr "Die als Anlagegut angezeigte Kostenbehandlung eines Projekts, das Anlagegüter aufbaut. Seine Belastungen werden auf Anlagen im Bau gebucht, eine für das Projekt und eine je Anlagegut-Endelement, bis zur Inbetriebnahme."
 
 msgid "The CSV file has no rows."
-msgstr ""
+msgstr "Die CSV-Datei enthält keine Zeilen."
 
 msgid "The CSV file is empty."
 msgstr "Die CSV-Datei ist leer."
@@ -33373,16 +33382,16 @@ msgid "The reasons you record when you decline an RFQ"
 msgstr "Die Gründe, die Sie aufzeichnen, wenn Sie eine Anfrage ablehnen"
 
 msgid "The receipt changed"
-msgstr ""
+msgstr "Der Wareneingang wurde geändert"
 
 msgid "The receipt has not shown them yet. Read it again before making other changes."
-msgstr ""
+msgstr "Der Wareneingang zeigt sie noch nicht an. Laden Sie ihn neu, bevor Sie weitere Änderungen vornehmen."
 
 msgid "The receipt was not voided"
 msgstr "Der Wareneingang wurde nicht storniert"
 
 msgid "The received quantity of {itemName} did not save. {reason}"
-msgstr ""
+msgstr "Die erhaltene Menge von {itemName} wurde nicht gespeichert. {reason}"
 
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "Der Datensatz, auf den eine Workflow-Benachrichtigung verweist, benannt als eine ID plus seine Art; lassen Sie sie leer und die Benachrichtigung verweist auf den Workflow-Ausführungsdatensatz selbst."
@@ -33470,10 +33479,10 @@ msgid "the selected class"
 msgstr "die ausgewählte Klasse"
 
 msgid "The serial numbers were already on the receipt."
-msgstr ""
+msgstr "Die Seriennummern waren bereits im Wareneingang erfasst."
 
 msgid "The serial numbers were applied"
-msgstr ""
+msgstr "Die Seriennummern wurden erfasst"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "Der Dienstleistungsauftrag wird beim Buchen der Quittung eröffnet."
@@ -33575,7 +33584,7 @@ msgid "The storage service didn't respond in time. Please try again."
 msgstr "Der Speicherdienst hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es erneut."
 
 msgid "The storage unit of {itemName} did not save. {reason}"
-msgstr ""
+msgstr "Die Lagereinheit von {itemName} wurde nicht gespeichert. {reason}"
 
 msgid "The substances your materials are made of"
 msgstr "Die Stoffe, aus denen deine Materialien bestehen"
