@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   LuBookCheck,
+  LuCalendarClock,
   LuCheckCheck,
   LuCoins,
   LuHandCoins,
@@ -58,6 +59,7 @@ import { useItems } from "~/stores";
 import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
 import { isPurchaseInvoiceLocked } from "../../invoicing.models";
+import PurchaseInvoicePostingDateModal from "./PurchaseInvoicePostingDateModal";
 import PurchaseInvoicePostModal from "./PurchaseInvoicePostModal";
 import PurchaseInvoicePostToLedgerModal from "./PurchaseInvoicePostToLedgerModal";
 import PurchaseInvoiceRampBillModal, {
@@ -82,6 +84,7 @@ const PurchaseInvoiceHeader = () => {
   const postingModal = useDisclosure();
   const voidModal = useDisclosure();
   const roundingModal = useDisclosure();
+  const postingDateModal = useDisclosure();
   const rampBillModal = useDisclosure();
   const rampBillUnlinkModal = useDisclosure();
   const postToLedgerModal = useDisclosure();
@@ -285,6 +288,21 @@ const PurchaseInvoiceHeader = () => {
           >
             <DropdownMenuIcon icon={<LuCoins />} />
             <Trans>Adjust for Rounding</Trans>
+          </DropdownMenuItem>
+        </>
+      )}
+      {isPosted && !isVoided && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={
+              !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
+              !permissions.has({ "accounting.journalEntries": "Edit" })
+            }
+            onClick={postingDateModal.onOpen}
+          >
+            <DropdownMenuIcon icon={<LuCalendarClock />} />
+            <Trans>Change Posting Date</Trans>
           </DropdownMenuItem>
         </>
       )}
@@ -527,6 +545,16 @@ const PurchaseInvoiceHeader = () => {
             (purchaseInvoice.exchangeRate ?? 1)
           }
           onClose={roundingModal.onClose}
+        />
+      )}
+      {purchaseInvoice.postingDate && (
+        <PurchaseInvoicePostingDateModal
+          open={postingDateModal.isOpen}
+          invoiceId={invoiceId}
+          defaultDate={
+            purchaseInvoice.dateIssued ?? purchaseInvoice.postingDate
+          }
+          onClose={postingDateModal.onClose}
         />
       )}
       <PurchaseInvoiceRampBillModal

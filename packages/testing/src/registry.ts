@@ -48,6 +48,7 @@ export const TestRegistry = {
     "job.cancel",
     "job.release",
     "purchaseInvoice.post",
+    "purchaseInvoice.postingDate",
     "purchaseOrder.finalize",
     "receipt.post",
     "salesInvoice.post",
@@ -92,6 +93,7 @@ export const TestRegistry = {
     "location",
     "login",
     "maintenanceDispatch",
+    "materialRequest",
     "memo",
     "method.material",
     "onboarding.company",
@@ -141,6 +143,7 @@ export const TestRegistry = {
     "supplierQuote.line",
     "supplierType",
     "training",
+    "unitOfMeasure",
     "warehouseTransfer",
     "warehouseTransfer.line",
     "workCenter"

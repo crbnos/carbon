@@ -4,6 +4,7 @@
 
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import {
   isReminderItemStatus,
   NotificationEmail,
@@ -154,7 +155,7 @@ type EventContentOptions = {
 // notify step for good instead of burning every Inngest retry on it. Any other
 // error (network, timeout) is returned unchanged and retried as before.
 function documentLookupError(error: { code?: string; message: string }) {
-  if (error.code === "PGRST116") {
+  if (classify(error)?.kind === "notFound") {
     return new NonRetriableError(
       `Notification document not found in this company: ${error.message}`,
       { cause: error }

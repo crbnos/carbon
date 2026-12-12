@@ -21,6 +21,7 @@ import { getCompanyTimeZone, journalReference } from "@carbon/database";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   journalPostingStatus,
@@ -1807,11 +1808,11 @@ export const CHARGE_COST_LINE_TAKEN = "This line already pays another charge";
 export function isChargeCostLinkTaken(
   error: { code?: string; message?: string } | null | undefined
 ): boolean {
+  const failure = classify(error);
   return (
-    error?.code === "23505" &&
-    /serviceJobItem_(reimbursementLineId|purchaseInvoiceLineId)_key/.test(
-      error.message ?? ""
-    )
+    failure?.kind === "duplicate" &&
+    (failure.constraint === "serviceJobItem_reimbursementLineId_key" ||
+      failure.constraint === "serviceJobItem_purchaseInvoiceLineId_key")
   );
 }
 

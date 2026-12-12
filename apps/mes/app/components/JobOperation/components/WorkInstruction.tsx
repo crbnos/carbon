@@ -27,13 +27,19 @@ import {
   useRef,
   useState
 } from "react";
-import { LuGitBranchPlus, LuPackageX, LuQrCode } from "react-icons/lu";
+import {
+  LuGitBranchPlus,
+  LuPackageSearch,
+  LuPackageX,
+  LuQrCode
+} from "react-icons/lu";
 import { Await } from "react-router";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
 import { canScrapParts, issueOf, materialForItem } from "#/utils/jobMaterial";
 import { getPrivateUrl } from "#/utils/path";
+import type { PresetItem } from "./NeedMaterialModal";
 
 // Long enough that sweeping the pointer across a paragraph opens nothing.
 const PEEK_DELAY_MS = 300;
@@ -58,6 +64,8 @@ type WorkInstructionProps = {
   materials: Promise<{ materials: JobMaterial[] }>;
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
+  /** Ask the floor for the part, whether or not the job lists it. */
+  onRequest: (item: PresetItem) => void;
   /** The operator may not issue or scrap here. */
   disabled?: boolean;
   className?: string;
@@ -66,7 +74,7 @@ type WorkInstructionProps = {
 /**
  * A work instruction, read-only. Its part mentions are links: hovering one
  * shows the part's picture, and clicking it offers what the operator can do
- * with the part on this job (issue it, scrap it).
+ * with the part on this job (issue it, scrap it, ask for more).
  */
 export function WorkInstruction({
   content,
@@ -74,10 +82,12 @@ export function WorkInstruction({
   materials,
   onIssue,
   onScrap,
+  onRequest,
   disabled,
   className
 }: WorkInstructionProps) {
   const { isPhone } = useViewport();
+  const [items] = useItems();
   const [target, setTarget] = useState<Target | null>(null);
   // Radix measures the anchor through a ref; the chip is markup, not React.
   const anchorRef = useRef<HTMLElement | null>(null);
@@ -122,11 +132,11 @@ export function WorkInstruction({
     if (target?.mode === "peek") setTarget(null);
   };
 
-  const run = (action: (material: JobMaterial) => void) => {
-    return (material: JobMaterial) => {
+  const run = <T,>(action: (arg: T) => void) => {
+    return (arg: T) => {
       refocusChip.current = false;
       close();
-      action(material);
+      action(arg);
     };
   };
 
@@ -166,7 +176,7 @@ export function WorkInstruction({
           <PopoverContent
             side="top"
             className={cn(
-              "w-80 overflow-hidden rounded-xl p-0 shadow-2xl",
+              "w-96 overflow-hidden rounded-xl p-0 shadow-2xl",
               peek && "pointer-events-none"
             )}
             // A peek follows the pointer; only the menu takes focus.
@@ -200,6 +210,10 @@ export function WorkInstruction({
             >
               <Await resolve={materials}>
                 {(resolved) => {
+                  const name =
+                    items.find((i) => i.id === target.itemId)?.name ||
+                    target.anchor.dataset.label ||
+                    "";
                   const material = materialForItem(
                     resolved.materials,
                     target.itemId,
@@ -212,17 +226,22 @@ export function WorkInstruction({
                       material={material}
                       footer={
                         peek ? (
-                          material && (
-                            <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                              <Trans>Click to issue or scrap</Trans>
-                            </p>
-                          )
+                          <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                            {material ? (
+                              <Trans>Click to issue, scrap or request</Trans>
+                            ) : (
+                              <Trans>Click to request</Trans>
+                            )}
+                          </p>
                         ) : (
                           <PartActions
                             material={material}
                             disabled={disabled}
                             onIssue={run(onIssue)}
                             onScrap={run(onScrap)}
+                            onRequest={() =>
+                              run(onRequest)({ id: target.itemId, name })
+                            }
                           />
                         )
                       }
@@ -424,24 +443,28 @@ function MaterialFigures({ material }: { material: JobMaterial }) {
   );
 }
 
+/**
+ * Issue and scrap need the part on this job and a station that may write;
+ * a request does neither, as the station's own "Need material" does not.
+ */
 function PartActions({
   material,
   disabled,
   onIssue,
-  onScrap
+  onScrap,
+  onRequest
 }: {
   material: JobMaterial | null;
   disabled?: boolean;
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
+  onRequest: () => void;
 }) {
-  if (!material) return null;
-  const issue = issueOf(material);
-  const scrap = canScrapParts(material);
-  if (!issue && !scrap) return null;
+  const issue = material && issueOf(material);
+  const scrap = material && canScrapParts(material);
   return (
     <div className="grid auto-cols-fr grid-flow-col gap-2 border-t bg-muted/40 p-3">
-      {issue && (
+      {material && issue && (
         <Button
           variant="secondary"
           size="lg"
@@ -452,7 +475,7 @@ function PartActions({
           <Trans>Issue</Trans>
         </Button>
       )}
-      {scrap && (
+      {material && scrap && (
         <Button
           variant="destructive"
           size="lg"
@@ -463,6 +486,14 @@ function PartActions({
           <Trans>Scrap</Trans>
         </Button>
       )}
+      <Button
+        variant="secondary"
+        size="lg"
+        leftIcon={<LuPackageSearch />}
+        onClick={onRequest}
+      >
+        <Trans>Request</Trans>
+      </Button>
     </div>
   );
 }

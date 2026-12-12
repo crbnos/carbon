@@ -42,6 +42,7 @@ import {
   runConfigurationRule,
   transpileRule
 } from "@carbon/database/configuration-rule";
+import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import {
   type ComputedJobQuantityNode,
@@ -191,7 +192,7 @@ import {
 } from "@carbon/utils/batch-time-split";
 import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
-import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import {
   type PhotoCaptures,
@@ -2602,7 +2603,8 @@ export async function getJobMaterial(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getJobMaterialsByMethodId(
@@ -4872,9 +4874,10 @@ export const SECOND_OPEN_TIMER_MESSAGE =
 
 /** One open Setup or Labor event per employee per operation (productionEvent_one_open_per_operator_idx). */
 export function isSecondOpenTimer(error: { code?: string; message?: string }) {
+  const failure = classify(error);
   return (
-    error.code === "23505" &&
-    (error.message ?? "").includes("productionEvent_one_open_per_operator_idx")
+    failure?.kind === "duplicate" &&
+    failure.constraint === "productionEvent_one_open_per_operator_idx"
   );
 }
 
@@ -14798,7 +14801,7 @@ export async function releasePlanningActionClaim(
     userId: args.userId
   });
   if (!reopened.error) return { error: null };
-  if (!isUniqueViolation(reopened.error)) {
+  if (classify(reopened.error)?.kind !== "duplicate") {
     return { error: reopened.error.message };
   }
 
@@ -19174,10 +19177,8 @@ async function saveBackMethod(
         .setIsolationLevel("repeatable read")
         .execute(save);
     } catch (error) {
-      const retryable =
-        error instanceof Error &&
-        "code" in error &&
-        (error.code === "40001" || error.code === "40P01");
+      // A serialization failure or a deadlock rolled it back: run it again.
+      const retryable = classify(error)?.kind === "contention";
       if (!retryable || attempt >= 2) throw error;
     }
   }

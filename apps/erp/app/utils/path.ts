@@ -2423,6 +2423,8 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${id}/post`),
     purchaseInvoicePostToLedger: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
+    purchaseInvoicePostingDate: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/posting-date`),
     purchaseInvoiceRampBill: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/ramp-bill`),
     purchaseInvoiceRampBillUnlink: (id: string) =>

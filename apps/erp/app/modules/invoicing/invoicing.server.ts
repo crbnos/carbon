@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
+import { InvalidInputError } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { classify, raisedText } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus
@@ -46,7 +47,6 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -4410,7 +4410,7 @@ export const requestDocumentForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             `A force delete of ${document.readableId} is already waiting for approval`
@@ -4639,7 +4639,7 @@ export const decideDocumentForceDelete = defineServiceFn({
         }
       } catch (error) {
         await release();
-        const raised = raisedMessage(error);
+        const raised = raisedText(error);
         if (raised) return ctx.error("rule", `Cannot force delete: ${raised}`);
         if (error instanceof InvalidInputError) {
           return ctx.error("rule", error.message);
@@ -4737,7 +4737,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           } catch (error) {
             // A rule raised by the database (held stock, a picked Put Away):
             // a refusal in words for the person.
-            const raised = raisedMessage(error);
+            const raised = raisedText(error);
             if (raised) {
               return ctx.error("rule", `Cannot force delete: ${raised}`);
             }
@@ -5021,6 +5021,49 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
   async run(ctx, input) {
     return run(ctx, "adjust-purchase-invoice-rounding", () =>
       service.adjustPurchaseInvoiceRounding(ctx, input)
+    );
+  }
+});
+
+/**
+ * Move a posted purchase invoice to another posting date.
+ *
+ * @remarks
+ * For an invoice that posted on the wrong day: posted late, or a bill from
+ * Ramp that fell back to today. Nothing is voided. One journal takes the
+ * invoice's lines off the day it is on and another books them on the new
+ * day, with its tax ledger rows, so the old day nets to zero. The invoice
+ * keeps its number, status, due date, date issued, payments, payment
+ * requests and Ramp bill.
+ *
+ * The date passes the checks of a post on that date
+ * (`invoicing_checkPurchaseInvoicePostingDate`): not after today, on or after
+ * the accounting cutover, no line that keeps today's date. Both the period
+ * the invoice is in and the period it moves to must be Open. Needs Edit on
+ * Journal Entries too. Refused for a Draft, Pending or Voided invoice, the
+ * date the invoice is already on, an invoice that moved stock or cost or
+ * charged a project, one an intercompany elimination reads, and a date after
+ * the invoice was first paid. Returns `previousPostingDate` and
+ * `postingDate`.
+ *
+ * @param invoiceId - The purchase invoice id.
+ * @param postingDate - The day to move to, YYYY-MM-DD.
+ *
+ * @mcp
+ */
+export const changePurchaseInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string().min(1),
+    postingDate: z.iso.date()
+  }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "change-purchase-invoice-posting-date", () =>
+      service.changePurchaseInvoicePostingDate(ctx, input)
     );
   }
 });
