@@ -178,7 +178,7 @@ export default defineConfig({
       {
         ...app,
         test: {
-          name: "integration",
+          name: "parallel",
           include: ["integration/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...ALONE, SQL_FILES],
           ...database,
@@ -190,7 +190,7 @@ export default defineConfig({
       {
         ...app,
         test: {
-          name: "integration alone",
+          name: "alone",
           include: ALONE,
           ...database,
           setupFiles: ["./helpers/vitest-setup.ts"],
@@ -200,7 +200,7 @@ export default defineConfig({
       },
       {
         test: {
-          name: "integration sql",
+          name: "sql",
           include: [SQL_FILES],
           // Beside the rest: they run in a Postgres of their own
           // (CARBON_TEST_SQL_POSTGRES), so their locks hold up none of the
