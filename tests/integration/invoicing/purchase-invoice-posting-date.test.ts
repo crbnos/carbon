@@ -10,7 +10,11 @@ import {
   USER,
   unwrap
 } from "@tests/helpers/company";
-import { type Connect, connectWithoutTriggers } from "@tests/helpers/database";
+import {
+  type Connect,
+  connectWithoutTriggers,
+  withoutTriggers
+} from "@tests/helpers/database";
 import {
   draftReceiptFromPurchaseOrder,
   draftSuppliesInvoice,
@@ -851,3 +855,157 @@ test("a line of a moved invoice still changes account, on the day the invoice mo
     [to]: ledger[from]
   });
 });
+
+/** Sets the close status of the period that holds `date`. */
+const setPeriod = (
+  company: Company,
+  date: string,
+  closeStatus: "Open" | "Locked" | "Closed"
+) =>
+  seed(company, (trx) =>
+    trx
+      .updateTable("accountingPeriod")
+      .set({ closeStatus })
+      .where("companyId", "=", company.companyId)
+      .where("startDate", "<=", date)
+      .where("endDate", ">=", date)
+      .execute()
+  );
+
+// A move writes into two periods: the one the invoice leaves and the one it
+// arrives in. Neither may be shut.
+test("a move is refused while the period it arrives in is closed, or the period it leaves is locked", async ({
+  company,
+  as
+}) => {
+  const caller = as.apiKey(finance);
+  const { invoiceId } = await postedLate(company, caller);
+  const before = await ledgerByDay(company, invoiceId);
+  const move = () =>
+    changePurchaseInvoicePostingDate(caller, {
+      invoiceId,
+      postingDate: issued
+    });
+
+  await setPeriod(company, issued, "Closed");
+  expect((await move()).error?.message).toMatch(/is closed/);
+  await setPeriod(company, issued, "Open");
+
+  await setPeriod(company, company.today, "Locked");
+  expect((await move()).error?.message).toMatch(
+    /is locked\. Unlock it before changing the posting date/
+  );
+  expect(await ledgerByDay(company, invoiceId)).toEqual(before);
+  expect((await posted(company, invoiceId)).invoice.postingDate).toBe(
+    company.today
+  );
+});
+
+// These rows carry a date of their own that the move does not change, or read
+// the posted lines in place.
+for (const [what, reason, add] of [
+  [
+    "moved stock",
+    /moved stock or cost/,
+    (company: Company, invoiceId: string) =>
+      withoutTriggers(company.db, (trx) =>
+        trx
+          .insertInto("itemLedger")
+          .values({
+            companyId: company.companyId,
+            entryType: "Positive Adjmt.",
+            documentType: "Purchase Invoice",
+            documentId: invoiceId,
+            itemId: company.partId,
+            quantity: 1,
+            postingDate: company.today,
+            createdBy: USER
+          })
+          .execute()
+      )
+  ],
+  [
+    "booked a cost layer",
+    /moved stock or cost/,
+    (company: Company, invoiceId: string) =>
+      withoutTriggers(company.db, (trx) =>
+        trx
+          .insertInto("costLedger")
+          .values({
+            companyId: company.companyId,
+            costLedgerType: "Direct Cost",
+            itemLedgerType: "Purchase",
+            documentType: "Purchase Invoice",
+            documentId: invoiceId,
+            itemId: company.partId,
+            quantity: 1,
+            cost: 60,
+            postingDate: company.today
+          })
+          .execute()
+      )
+  ],
+  [
+    "charged a project",
+    /charged to a project/,
+    (company: Company, invoiceId: string) =>
+      withoutTriggers(company.db, (trx) =>
+        trx
+          .insertInto("projectLedger")
+          .values({
+            companyId: company.companyId,
+            projectId: `${company.prefix}-project`,
+            costType: "Other Direct",
+            amount: 60,
+            documentType: "Purchase Invoice",
+            documentId: invoiceId,
+            postingDate: company.today,
+            createdBy: USER
+          })
+          .execute()
+      )
+  ],
+  [
+    "is read by an intercompany elimination",
+    /Intercompany eliminations read/,
+    (company: Company, invoiceId: string) =>
+      withoutTriggers(company.db, async (trx) => {
+        const line = await trx
+          .selectFrom("journalLine")
+          .select(["id", "accountId"])
+          .where("companyId", "=", company.companyId)
+          .where("documentId", "=", invoiceId)
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("intercompanyEliminationLine")
+          .values({
+            companyId: company.companyId,
+            intercompanyTransactionId: `${company.prefix}-ic`,
+            journalLineId: line.id,
+            accountId: line.accountId ?? company.account("payables"),
+            amount: 60,
+            role: "Control",
+            createdBy: USER
+          })
+          .execute();
+      })
+  ]
+] as const) {
+  test(`a move is refused for an invoice that ${what}`, async ({
+    company,
+    as
+  }) => {
+    const caller = as.apiKey(finance);
+    const { invoiceId } = await postedLate(company, caller);
+    await add(company, invoiceId);
+    const before = await ledgerByDay(company, invoiceId);
+
+    const result = await changePurchaseInvoicePostingDate(caller, {
+      invoiceId,
+      postingDate: issued
+    });
+
+    expect(result.error?.message).toMatch(reason);
+    expect(await ledgerByDay(company, invoiceId)).toEqual(before);
+  });
+}
