@@ -36,6 +36,7 @@ export type RampBillDraft = {
   lines: RampBillLine[];
   purchaseOrderId?: string;
   memo?: string;
+  /** The bill's remote id, when it is not a payment request's. */
   carbonBornInvoiceId?: string | null;
 };
 
@@ -83,12 +84,14 @@ export async function stageOrResumeRampBill(
       await mapping.unlink("bill", mappedId, "ramp");
       mappedId = null;
     }
-    const explicitId = mappedId ?? args.carbonBornInvoiceId;
-    existing ??= await invoiceOf(explicitId);
-    if (explicitId && !existing)
-      throw new Error(
-        "The invoice Carbon sent to Ramp as this bill no longer exists in this company"
-      );
+    // Whoever creates a bill writes its remote id. It names a Carbon invoice
+    // only when this company has one with that id; any other value came from
+    // another system, and the bill is staged like one entered in Ramp.
+    const carbonBorn = mappedId
+      ? undefined
+      : await invoiceOf(args.carbonBornInvoiceId);
+    existing ??= carbonBorn;
+    const explicitId = mappedId ?? carbonBorn?.id;
     if (!existing && args.supplierReference) {
       const candidates = await tx
         .selectFrom("purchaseInvoice")
@@ -142,9 +145,7 @@ export async function stageOrResumeRampBill(
       if (
         !mappedId &&
         existing.status === "Draft" &&
-        (existing.createdBy !== "system" ||
-          existing.postingDate ||
-          args.carbonBornInvoiceId)
+        (existing.createdBy !== "system" || existing.postingDate || carbonBorn)
       ) {
         throw new Error(
           "Untracked Draft is not a valid legacy Ramp bill; reconcile manually"
