@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# दिन की कमी} other {# दिन की कमी}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# दिन} other {# दिन}}"
 
@@ -34353,9 +34354,6 @@ msgstr "टाई-आउट"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Out उपलब्ध नहीं है"
-
-msgid "Tier"
-msgstr "स्तर"
 
 msgid "tight"
 msgstr "तंग"

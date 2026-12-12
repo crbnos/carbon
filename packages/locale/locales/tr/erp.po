@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# gün gecikme} other {# gün gecikme}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# gün} other {# gün}}"
 
@@ -34353,9 +34354,6 @@ msgstr "Mutabakat Kontrolü"
 
 msgid "Tie-Out unavailable"
 msgstr "Uzlaştırma kullanılamıyor"
-
-msgid "Tier"
-msgstr "Kademe"
 
 msgid "tight"
 msgstr "dar"

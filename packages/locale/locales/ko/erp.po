@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 일 부족} other {# 일 부족}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {#일} other {#일}}"
 
@@ -34353,9 +34354,6 @@ msgstr "대사"
 
 msgid "Tie-Out unavailable"
 msgstr "동적 대조 불가능"
-
-msgid "Tier"
-msgstr "등급"
 
 msgid "tight"
 msgstr "빠듯함"

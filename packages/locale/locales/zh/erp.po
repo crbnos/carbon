@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {缺# 天} other {缺# 天}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# 天} other {# 天}}"
 
@@ -34353,9 +34354,6 @@ msgstr "对账"
 
 msgid "Tie-Out unavailable"
 msgstr "结账检验不可用"
-
-msgid "Tier"
-msgstr "档次"
 
 msgid "tight"
 msgstr "紧张"

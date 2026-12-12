@@ -16,7 +16,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
@@ -85,12 +85,6 @@ const RentalBillingPeriods = ({
                   <Trans>Period</Trans>
                 </Th>
                 <Th className="text-right">
-                  <Trans>Days</Trans>
-                </Th>
-                <Th>
-                  <Trans>Tier</Trans>
-                </Th>
-                <Th className="text-right">
                   <Trans>Amount</Trans>
                 </Th>
                 <Th>
@@ -113,18 +107,26 @@ const RentalBillingPeriods = ({
                         "—"}
                     </Td>
                     <Td>
-                      <span className="whitespace-nowrap">
-                        <DateTime value={period.periodStart} variant="date" /> –{" "}
-                        <DateTime value={period.periodEnd} variant="date" />
-                      </span>
+                      {/* Each date stays whole; a narrow pane breaks after the dash. */}
+                      <DateTime value={period.periodStart} variant="date" /> –{" "}
+                      <DateTime value={period.periodEnd} variant="date" />
                       {period.isAdjustment && (
                         <Badge variant="orange" className="ml-2">
                           <Trans>Adjustment</Trans>
                         </Badge>
                       )}
+                      {/* Days and tier under the dates, not in columns of
+                          their own: the table fits beside the side panels. */}
+                      <div className="text-xs text-muted-foreground tabular-nums">
+                        <Plural
+                          value={period.days}
+                          one="# day"
+                          other="# days"
+                        />
+                        {period.rateUnitApplied &&
+                          ` · ${tierLabel(period.rateUnitApplied)}`}
+                      </div>
                     </Td>
-                    <Td className="text-right tabular-nums">{period.days}</Td>
-                    <Td>{tierLabel(period.rateUnitApplied)}</Td>
                     <Td className="text-right">
                       <Money
                         value={period.amount}

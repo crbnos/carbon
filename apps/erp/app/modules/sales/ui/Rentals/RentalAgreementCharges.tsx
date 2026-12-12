@@ -109,9 +109,6 @@ const RentalAgreementCharges = ({
                     <Trans>Date</Trans>
                   </Th>
                   <Th>
-                    <Trans>Unit</Trans>
-                  </Th>
-                  <Th>
                     <Trans>Description</Trans>
                   </Th>
                   <Th className="text-right">
@@ -137,10 +134,6 @@ const RentalAgreementCharges = ({
                         <DateTime value={charge.chargeDate} variant="date" />
                       </Td>
                       <Td>
-                        {charge.rentalAgreementLine?.fixedAsset?.fixedAssetId ??
-                          "—"}
-                      </Td>
-                      <Td>
                         <HStack spacing={2} className="flex-wrap">
                           <span>{charge.description}</span>
                           {charge.invoiceSeparately && (
@@ -149,6 +142,14 @@ const RentalAgreementCharges = ({
                             </Badge>
                           )}
                         </HStack>
+                        {/* The unit under the charge, not a column of its own:
+                            the table fits beside the side panels. */}
+                        {charge.rentalAgreementLine?.fixedAsset
+                          ?.fixedAssetId && (
+                          <div className="text-xs text-muted-foreground">
+                            {charge.rentalAgreementLine.fixedAsset.fixedAssetId}
+                          </div>
+                        )}
                       </Td>
                       <Td className="text-right">
                         <Money

@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 日の不足} other {# 日の不足}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# 日} other {# 日}}"
 
@@ -34353,9 +34354,6 @@ msgstr "照合"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Outは利用できません"
-
-msgid "Tier"
-msgstr "ティア"
 
 msgid "tight"
 msgstr "逼迫"

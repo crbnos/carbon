@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# Tag zu kurz} other {# Tage zu kurz}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# Tag} other {# Tage}}"
 
@@ -34353,9 +34354,6 @@ msgstr "Abstimmung"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Out nicht verfügbar"
-
-msgid "Tier"
-msgstr "Stufe"
 
 msgid "tight"
 msgstr "knapp"

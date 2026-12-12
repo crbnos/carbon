@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# día de atraso} other {# días de atraso}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# día} other {# días}}"
 
@@ -34353,9 +34354,6 @@ msgstr "Conciliación"
 
 msgid "Tie-Out unavailable"
 msgstr "Conciliación no disponible"
-
-msgid "Tier"
-msgstr "Nivel"
 
 msgid "tight"
 msgstr "ajustado"

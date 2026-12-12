@@ -129,6 +129,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# день недостатка} few {# дня недостатка} many {# дней недостатка} other {# дней недостатка}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# день} few {# дня} many {# дней} other {# дня}}"
 
@@ -34353,9 +34354,6 @@ msgstr "Сверка"
 
 msgid "Tie-Out unavailable"
 msgstr "Сверка недоступна"
-
-msgid "Tier"
-msgstr "Уровень"
 
 msgid "tight"
 msgstr "плотно"
