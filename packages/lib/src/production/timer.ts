@@ -30,7 +30,7 @@ import {
 import { floorCheck, maintenanceRefusal, workCenterRefusal } from "./floor";
 import { nextJobMessage } from "./next-job";
 import { machineBusyMessage } from "./occupancy";
-import { OUTSIDE_PROCESSING_REFUSAL } from "./shop-floor";
+import { JOB_PAUSED_REFUSAL, OUTSIDE_PROCESSING_REFUSAL } from "./shop-floor";
 import { loadStartGates, pauseReasonRequiredFor } from "./start-gates";
 import { stepOrderRefusal, stepOrderWarning } from "./step-order";
 import { resolveWorkUnit } from "./work-unit-resolve";
@@ -161,7 +161,7 @@ export type StartTimerInput = {
  * Starts a timer: the checks a shop-floor Start runs, in order, then the
  * write. Refused before anything is written for a Machine press without
  * `production.jobs` Create, Outside Processing, an
- * operation not on the floor, a work center that does not run the
+ * operation not on the floor, a paused job, a work center that does not run the
  * operation's process, a work center blocked for maintenance, a missing
  * required ability (Block policy), an operator who must take the work
  * center's next job, an operation whose earlier steps are not finished
@@ -232,9 +232,11 @@ export async function startOperationTimer(
       employeeId,
       operation: { id: jobOperationId, ...operation.data },
       workCenterId: workCenterId ?? null,
+      jobStatus: floor.jobStatus,
       permitted: deps.permitted
     })
   ]);
+  if (gates.jobPaused) return refuse("rule", JOB_PAUSED_REFUSAL);
   if (wrongWorkCenter) return refuse("rule", wrongWorkCenter);
   if (gates.maintenance) {
     return refuse("rule", maintenanceRefusal(gates.maintenance));

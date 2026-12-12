@@ -15960,6 +15960,50 @@ export async function postEndedTimerEvents(
   return reasons;
 }
 
+/** The timers running on a job's operations, oldest first: what a pause stops. */
+export async function getJobRunningTimers(
+  client: SupabaseClient<Database>,
+  args: { jobId: string; companyId: string }
+) {
+  return client
+    .from("productionEvent")
+    .select(
+      "id, type, startTime, employeeId, jobOperationBatchId, jobOperation!inner(description, jobId), workCenter(name)"
+    )
+    .eq("jobOperation.jobId", args.jobId)
+    .eq("companyId", args.companyId)
+    .is("endTime", null)
+    .order("startTime")
+    .order("id");
+}
+
+/**
+ * Ends the timers running on a job's operations, in one statement, and
+ * returns their ids for posting. A batch's shared timer keeps running: it
+ * covers other jobs' operations, and posts when the batch completes. Throws.
+ */
+export async function endJobTimers(
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; userId: string }
+) {
+  const now = datetime.timestamp();
+  return db
+    .updateTable("productionEvent")
+    .set({ endTime: now, updatedBy: args.userId, updatedAt: now })
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("jobOperationId", "in", (eb) =>
+      eb
+        .selectFrom("jobOperation")
+        .select("id")
+        .where("jobId", "=", args.jobId)
+        .where("companyId", "=", args.companyId)
+    )
+    .returning("id")
+    .execute();
+}
+
 /**
  * The clients and callbacks the shared timer Start and End
  * (`@carbon/lib/production/timer`) take, for the caller of `ctx`. The posting

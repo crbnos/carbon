@@ -45,7 +45,7 @@ import {
   parseDate,
   today
 } from "@internationalized/date";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -77,6 +77,7 @@ import {
 import { RiProgress8Line } from "react-icons/ri";
 import type { FetcherWithComponents } from "react-router";
 import { Link, useFetcher, useNavigate, useParams } from "react-router";
+import { DateTime, EmployeeAvatar } from "~/components";
 import { useAuditLog } from "~/components/AuditLog";
 import {
   EditDocumentMenuItem,
@@ -196,6 +197,24 @@ const JobHeader = () => {
       if (data?.warning) toast.error(data.warning);
     }
   });
+  // A pause stops the job's running timers: the first press returns them, so
+  // the person pausing sees whose work stops before confirming.
+  const pauseModal = useDisclosure();
+  const pause = useAction<typeof statusAction>({
+    onSuccess: (result) => {
+      if ("runningTimers" in result) {
+        pauseModal.onOpen();
+        return;
+      }
+      pauseModal.onClose();
+      toast.success(t`Job paused`);
+      if (result.data && "warning" in result.data && result.data.warning) {
+        toast.error(result.data.warning);
+      }
+    }
+  });
+  const runningTimers =
+    pause.data && "runningTimers" in pause.data ? pause.data.runningTimers : [];
   const expediteFetcher = useFetcher<{
     expedite: {
       projectedCompletionAt: string | null;
@@ -523,18 +542,13 @@ const JobHeader = () => {
               isPhone &&
               !["Ready", "In Progress"].includes(status ?? "") ? null : (
                 <RecordAction slot="secondary">
-                  <statusFetcher.Form
-                    method="post"
-                    action={path.to.jobStatus(jobId)}
-                  >
+                  <pause.Form method="post" action={path.to.jobStatus(jobId)}>
                     <input type="hidden" name="status" value="Paused" />
                     <Button
-                      isLoading={
-                        statusFetcher.state !== "idle" &&
-                        statusFetcher.formData?.get("status") === "Paused"
-                      }
+                      isLoading={pause.state !== "idle"}
                       isDisabled={
                         !["Ready", "In Progress"].includes(status ?? "") ||
+                        pause.state !== "idle" ||
                         statusFetcher.state !== "idle" ||
                         !permissions.has({ "production.jobs": "Edit" })
                       }
@@ -544,7 +558,7 @@ const JobHeader = () => {
                     >
                       <Trans>Pause</Trans>
                     </Button>
-                  </statusFetcher.Form>
+                  </pause.Form>
                 </RecordAction>
               )
             ) : (
@@ -665,6 +679,13 @@ const JobHeader = () => {
         job={routeData?.job}
         onClose={cancelModal.onClose}
         cancel={cancel}
+      />
+      <JobPauseModal
+        open={pauseModal.isOpen && runningTimers.length > 0}
+        job={routeData?.job}
+        timers={runningTimers}
+        onClose={pauseModal.onClose}
+        pause={pause}
       />
       {completeModal.openCount > 0 && (
         <JobCompleteModal
@@ -1387,6 +1408,129 @@ function JobCancelModal({
         </ModalFooter>
       </ModalContent>
     </Modal>
+  );
+}
+
+type RunningTimers = Extract<
+  Awaited<ReturnType<typeof statusAction>>,
+  { runningTimers: unknown }
+>["runningTimers"];
+
+function JobPauseModal({
+  open,
+  job,
+  timers,
+  onClose,
+  pause
+}: {
+  open: boolean;
+  job?: Job;
+  timers: RunningTimers;
+  onClose: () => void;
+  pause: ReturnType<typeof useAction<typeof statusAction>>;
+}) {
+  if (!job) return null;
+  // A batch's shared timer covers other jobs' operations: the pause leaves it.
+  const stopping = timers.filter((timer) => !timer.jobOperationBatchId);
+  const batched = timers.filter((timer) => timer.jobOperationBatchId);
+  const stoppingCount = stopping.length;
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Pause</Trans> {job.jobId}
+          </ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <VStack spacing={2}>
+            {stoppingCount > 0 && (
+              <Alert variant="warning">
+                <LuTriangleAlert />
+                <AlertTitle>
+                  <Plural
+                    value={stoppingCount}
+                    one="# running timer will stop"
+                    other="# running timers will stop"
+                  />
+                </AlertTitle>
+                <AlertDescription>
+                  <Trans>
+                    Time logged so far will be saved. Operators won't be able to
+                    log more time on this job until it's resumed.
+                  </Trans>
+                </AlertDescription>
+              </Alert>
+            )}
+            {stopping.map((timer) => (
+              <RunningTimerRow key={timer.id} timer={timer} />
+            ))}
+            {batched.length > 0 && (
+              <>
+                <p className="text-sm text-muted-foreground pt-2">
+                  <Trans>
+                    Batch timers will keep running: a batch covers other jobs
+                    too.
+                  </Trans>
+                </p>
+                {batched.map((timer) => (
+                  <RunningTimerRow key={timer.id} timer={timer} />
+                ))}
+              </>
+            )}
+          </VStack>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Don't Pause</Trans>
+          </Button>
+          <Button
+            isLoading={pause.state !== "idle"}
+            isDisabled={pause.state !== "idle"}
+            onClick={() => {
+              pause.submit(
+                { status: "Paused", stopTimers: "true" },
+                { method: "post", action: path.to.jobStatus(job.id!) }
+              );
+            }}
+          >
+            <Trans>Pause Job</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
+  return (
+    <HStack
+      className="w-full justify-between rounded-md border border-border px-3 py-2"
+      spacing={4}
+    >
+      <VStack spacing={0} className="min-w-0">
+        <span className="text-sm font-medium truncate">
+          {timer.jobOperation?.description}
+        </span>
+        <span className="text-xs text-muted-foreground truncate">
+          {timer.type}
+          {timer.workCenter?.name ? ` · ${timer.workCenter.name}` : null}
+          {" · "}
+          <DateTime value={timer.startTime} />
+        </span>
+      </VStack>
+      <div className="shrink-0">
+        <EmployeeAvatar employeeId={timer.employeeId} />
+      </div>
+    </HStack>
   );
 }
 

@@ -140,7 +140,8 @@ const eventWrites = (fake: ReturnType<typeof fakeClient>) =>
   fake.writes().filter((w) => w.table === "productionEvent");
 
 describe("startOperationTimer", () => {
-  it.each(["Draft", "Planned", "Completed", "Cancelled"])(
+  // A Paused job is on the floor (its page opens) but on hold: no new time.
+  it.each(["Draft", "Planned", "Paused", "Completed", "Cancelled"])(
     "refuses an operation whose job is %s, before anything is written",
     async (jobStatus) => {
       const fake = floor({ jobStatus });

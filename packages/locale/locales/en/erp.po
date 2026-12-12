@@ -1489,6 +1489,9 @@ msgstr "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} will stay open"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 
@@ -6090,6 +6093,9 @@ msgstr "Batch Quantities"
 
 msgid "Batch Size"
 msgstr "Batch Size"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Batch timers will keep running: a batch covers other jobs too."
 
 msgid "Batch tracking"
 msgstr "Batch tracking"
@@ -11811,6 +11817,9 @@ msgstr "Don't Cancel"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Don't let them work on this process until they have the ability."
 
+msgid "Don't Pause"
+msgstr "Don't Pause"
+
 msgid "Don't see a serial number?"
 msgstr "Don't see a serial number?"
 
@@ -17330,6 +17339,9 @@ msgstr "job operations"
 
 msgid "Job Operations"
 msgstr "Job Operations"
+
+msgid "Job paused"
+msgstr "Job paused"
 
 msgid "Job Priority"
 msgstr "Job Priority"
@@ -23578,6 +23590,9 @@ msgstr "Path"
 
 msgid "Pause"
 msgstr "Pause"
+
+msgid "Pause Job"
+msgstr "Pause Job"
 
 msgid "Pause Reason"
 msgstr "Pause Reason"
@@ -34521,6 +34536,9 @@ msgstr "Time and Materials"
 
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Time entered after the entry window, with the reason given"
+
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
 
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Time moved between charge numbers, with the reason and approver"

@@ -20,6 +20,7 @@ import {
 } from "@carbon/lib/production/event-writes";
 import { floorCheck, maintenanceRefusal } from "@carbon/lib/production/floor";
 import { nextJobMessage } from "@carbon/lib/production/next-job";
+import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import {
   stepOrderRefusal,
@@ -110,24 +111,32 @@ export async function startOperationByScan(
   // op needs its batch released (not Planned); an unbatched op needs its job
   // released (Ready/In Progress/Paused). These guards must run BEFORE the
   // productionEvent re-open below so a not-released op never mutates timers.
-  // The Start gates are read alongside, and refused in the order below.
-  const [floor, { gates, stepOrderError }] = await Promise.all([
-    floorCheck(serviceRole, {
-      companyId,
-      jobId: jobOperation.data.jobId,
-      jobOperationBatchId: jobOperation.data.jobOperationBatchId
-    }),
-    loadStartGates(serviceRole, {
-      companyId,
-      employeeId: userId,
-      operation: jobOperation.data,
-      permitted: deps.permitted
-    })
-  ]);
+  // The Start gates read the job status the floor check read, and are refused
+  // in the order below.
+  const floor = await floorCheck(serviceRole, {
+    companyId,
+    jobId: jobOperation.data.jobId,
+    jobOperationBatchId: jobOperation.data.jobOperationBatchId
+  });
   if (floor.refusal) {
     throw redirect(
       path.to.operations,
       await flash(request, error(null, floor.refusal))
+    );
+  }
+  const { gates, stepOrderError } = await loadStartGates(serviceRole, {
+    companyId,
+    employeeId: userId,
+    operation: jobOperation.data,
+    jobStatus: floor.jobStatus,
+    permitted: deps.permitted
+  });
+
+  // A paused job is on hold: its page opens, but no new time starts.
+  if (gates.jobPaused) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, JOB_PAUSED_REFUSAL))
     );
   }
 

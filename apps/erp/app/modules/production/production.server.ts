@@ -791,11 +791,16 @@ export const cancelJob = defineServiceFn({
   }
 });
 /**
- * Pause a job on the floor.
+ * Pause a job on the floor, and stop the timers running on its operations.
  *
  * @remarks
- * Only a Ready or In Progress job can be paused. The status is the only
- * change: its operations, picks and schedule stay as they are.
+ * Only a Ready or In Progress job can be paused. A pause is a hold: the job
+ * moves to Paused first, so no new time starts on it, then every timer still
+ * running on its operations ends and its time is posted. A batch's shared
+ * timer keeps running, since it covers other jobs' operations too. The job's
+ * operations, picks and schedule stay as they are. When the timers cannot be
+ * stopped the job stays Paused and `warning` says so; a posting that is
+ * skipped or fails is returned in `postingErrors`.
  *
  * @mcp
  */
@@ -804,11 +809,71 @@ export const pauseJob = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { jobId }) {
-    return service.moveJobStatus(ctx, jobId, {
+    const paused = await service.moveJobStatus(ctx, jobId, {
       from: ["Ready", "In Progress"],
       to: "Paused",
       refusal: "Only a Ready or In Progress job can be paused"
     });
+    if (paused instanceof CarbonError) return paused;
+
+    let stopped: { id: string }[];
+    try {
+      stopped = await service.endJobTimers(ctx.asSystem.pg, {
+        jobId,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId
+      });
+    } catch (error) {
+      logger.error("Failed to stop the timers of a paused job", {
+        jobId,
+        companyId: ctx.company.id,
+        error
+      });
+      return {
+        ...paused,
+        stoppedTimers: 0,
+        postingErrors: [],
+        warning: "The job is Paused, but its running timers were not stopped"
+      };
+    }
+    const postingErrors = await service.postEndedTimerEvents(
+      ctx,
+      stopped.map((event) => event.id)
+    );
+    return {
+      ...paused,
+      stoppedTimers: stopped.length,
+      postingErrors,
+      warning: null
+    };
+  }
+});
+
+/**
+ * The timers running on a job's operations: what pausing the job would stop.
+ *
+ * @remarks
+ * Each timer's operation, work center, type, operator and start time, oldest
+ * first. A timer with a `jobOperationBatchId` is a batch's shared timer,
+ * which a pause leaves running.
+ */
+export const getJobRunningTimers = defineServiceFn({
+  input: z.object({ jobId: z.string() }),
+  permission: { "production.jobs": "View" },
+
+  async run(ctx, { jobId }) {
+    const timers = await service.getJobRunningTimers(ctx.asCaller.supabase, {
+      jobId,
+      companyId: ctx.company.id
+    });
+    if (timers.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the job's running timers",
+        timers.error
+      );
+    }
+    return timers.data;
   }
 });
 

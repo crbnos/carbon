@@ -18,6 +18,7 @@ import {
   receivedEvents,
   refusingEvents
 } from "@tests/helpers/inngest-receiver";
+import { createActiveBatch } from "@tests/helpers/operation-batch";
 import { expect, test } from "@tests/helpers/test";
 import { unreachable } from "@tests/helpers/test-context";
 import { describe } from "vitest";
@@ -77,12 +78,18 @@ const scheduleNotices = async (company: Company) =>
   ).length;
 
 describe("pausing and reopening a job", () => {
-  for (const [operation, from, to] of [
-    ["pauseJob", "Ready", "Paused"],
-    ["pauseJob", "In Progress", "Paused"],
-    ["resumeJob", "Paused", "Ready"],
-    ["reopenJob", "Cancelled", "Draft"],
-    ["reopenJob", "Completed", "In Progress"]
+  // A pause also reports the timers it stopped: none on a fresh job.
+  const NOTHING_STOPPED = {
+    stoppedTimers: 0,
+    postingErrors: [],
+    warning: null
+  };
+  for (const [operation, from, to, stopped] of [
+    ["pauseJob", "Ready", "Paused", NOTHING_STOPPED],
+    ["pauseJob", "In Progress", "Paused", NOTHING_STOPPED],
+    ["resumeJob", "Paused", "Ready", {}],
+    ["reopenJob", "Cancelled", "Draft", {}],
+    ["reopenJob", "Completed", "In Progress", {}]
   ] as const) {
     test(`${operation} moves a ${from} job to ${to}`, async ({
       as,
@@ -92,10 +99,85 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result).toEqual({ data: { jobId, status: to }, error: null });
+      expect(result).toEqual({
+        data: { jobId, status: to, ...stopped },
+        error: null
+      });
       expect((await jobOf(company, jobId)).status).toBe(to);
     });
   }
+
+  // A pause is a hold: no time runs on the job while it is Paused. A batch's
+  // shared timer covers other jobs too, so it keeps running.
+  test("pausing a job stops the timers running on its operations, and leaves a batch's shared timer running", async ({
+    as,
+    company
+  }) => {
+    const { batchId, first, second } = await createActiveBatch(company);
+    // One open timer per operation, type and operator (a unique index).
+    const timer = (
+      jobOperationId: string,
+      row: {
+        type?: "Setup" | "Labor";
+        jobOperationBatchId?: string;
+        endTime?: string;
+      } = {}
+    ) => ({
+      jobOperationId,
+      type: "Labor" as const,
+      startTime: "2026-12-08T08:00:00.000Z",
+      employeeId: USER,
+      companyId: company.companyId,
+      createdBy: USER,
+      ...row
+    });
+    const [own, shared, otherJob, ended] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values([
+          timer(first.operationId),
+          timer(first.operationId, {
+            type: "Setup",
+            jobOperationBatchId: batchId
+          }),
+          timer(second.operationId),
+          timer(first.operationId, { endTime: "2026-12-08T09:00:00.000Z" })
+        ])
+        .returning("id")
+        .execute()
+    );
+
+    const result = await production.pauseJob(as.employee(JOBS), {
+      jobId: first.jobId
+    });
+
+    expect(result).toEqual({
+      data: {
+        jobId: first.jobId,
+        status: "Paused",
+        stoppedTimers: 1,
+        postingErrors: expect.any(Array),
+        warning: null
+      },
+      error: null
+    });
+    const stillRunning = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "in", [own.id, shared.id, otherJob.id, ended.id])
+      .where("endTime", "is", null)
+      .execute();
+    expect(stillRunning.map((row) => row.id).toSorted()).toEqual(
+      [shared.id, otherJob.id].toSorted()
+    );
+    const keptItsEnd = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", ended.id)
+      .where("endTime", "=", "2026-12-08T09:00:00.000Z")
+      .execute();
+    expect(keptItsEnd).toEqual([{ id: ended.id }]);
+  });
 
   for (const [operation, status] of [
     ["pauseJob", "Draft"],

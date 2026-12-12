@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The shop-floor gates on a live database: step order on a timer Start and a
-// kanban Start scan, and the pause reason on a timer End. The operation has a
+// kanban Start scan, a paused job on a kanban Start scan, and the pause reason
+// on a timer End. The operation has a
 // "Prepare" step before it (`mesFloor`, `later`). `interceptErpPostings`
 // stands in for the ERP's posting endpoint (HTTP).
 
@@ -51,11 +52,13 @@ async function gates(
   {
     policy = "Off",
     requirePauseReason = false,
-    predecessorStatus
+    predecessorStatus,
+    jobStatus
   }: {
     policy?: "Off" | "Warn" | "Block";
     requirePauseReason?: boolean;
     predecessorStatus?: "Done" | "Canceled";
+    jobStatus?: "Paused";
   } = {}
 ) {
   const floor = await mesFloor(company, { later: true });
@@ -66,6 +69,14 @@ async function gates(
       .set({ stepOrderPolicy: policy, requirePauseReason })
       .where("id", "=", company.companyId)
       .execute();
+    if (jobStatus) {
+      await trx
+        .updateTable("job")
+        .set({ status: jobStatus })
+        .where("id", "=", floor.jobId)
+        .where("companyId", "=", company.companyId)
+        .execute();
+    }
     if (predecessorStatus) {
       await trx
         .updateTable("jobOperation")
@@ -198,6 +209,28 @@ test("a kanban Start scan refuses an operation out of step order under Block", a
     `/x/operation/${op}`
   );
   expect(await toast(thrown)).toBe('Finish "Prepare" first');
+  expect(await timers()).toEqual([]);
+});
+
+// A paused job is on hold: its operation still opens, but no new time starts.
+test("a kanban Start scan of a paused job opens its operation and writes no timer", async ({
+  client,
+  company
+}) => {
+  const { deps, caller, op, timers } = await gates(client, company, {
+    jobStatus: "Paused"
+  });
+  const thrown = await startOperationByScan(deps, {
+    ...caller,
+    request: new Request(`http://mes.test/x/start/${op}`),
+    operationId: op
+  }).catch((response: unknown) => response);
+  expect((thrown as Response).headers.get("Location")).toContain(
+    `/x/operation/${op}`
+  );
+  expect(await toast(thrown)).toBe(
+    "This job is paused, so no new time can start on it"
+  );
   expect(await timers()).toEqual([]);
 });
 
