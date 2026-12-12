@@ -168,7 +168,7 @@ describe("updating a quote line", () => {
   });
 });
 
-test("configuring a made quote line saves the configuration, clears its prices and takes its item's method", async ({
+test("configuring a made quote line saves the configuration and prices it at its item's method", async ({
   as,
   company
 }) => {
@@ -193,7 +193,10 @@ test("configuring a made quote line saves the configuration, clears its prices a
   expect((await lineOf(company, lineId)).configuration).toEqual({
     finish: "Anodized"
   });
-  expect(await pricesOf(company, lineId)).toEqual([]);
+  // The typed price of 100 is gone: 2 parts at a unit cost of 10.
+  expect(await pricesOf(company, lineId)).toEqual([
+    { quantity: 1, unitPrice: 20 }
+  ]);
   const materials = await company.db
     .selectFrom("quoteMaterial")
     .select(["itemId", "quantity"])

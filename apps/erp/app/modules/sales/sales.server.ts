@@ -1596,8 +1596,9 @@ export const convertQuote = defineServiceFn({
  *
  * @remarks
  * Saves the configuration on the line, clears its prices, copies the item's
- * method for that configuration, then prices its Purchase to Order materials
- * from supplier price breaks (a typed cost is left alone).
+ * method for that configuration (which prices the line at the method's
+ * cost), then prices its Purchase to Order materials from supplier price
+ * breaks (a typed cost is left alone).
  *
  * Not published: no page calls it, and it leaves the line unpriced by the
  * pricing rules. The quote line form saves a configuration through
@@ -2509,18 +2510,15 @@ export const confirmSalesOrder = defineServiceFn({
         }),
       catch: (error) => error
     });
-    const pdf = attached.isOk()
-      ? attached.value
-      : new InternalFailure({
-          message: "Failed to generate PDF",
-          cause: attached.error
-        });
-    if (pdf instanceof Error) {
+    if (attached.isErr()) {
       return new InternalFailure({
         message: "Failed to generate PDF",
-        cause: pdf
+        cause: attached.error
       });
     }
+    // A failure it returns already names what failed.
+    const pdf = attached.value;
+    if (pdf instanceof Error) return pdf;
 
     if (notification === "Email") {
       if (!customerContact) {
