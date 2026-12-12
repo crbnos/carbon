@@ -1695,7 +1695,7 @@ export const moveScheduleJob = defineServiceFn({
  * (`post-production-event`); when that is skipped or fails the event is still
  * saved and the reason is returned as `postingError`. On a work center set to
  * one job at a time, an entry that leaves Machine time open is refused while
- * another job's machine time runs there; a closed entry is always allowed.
+ * another job's machine time runs there; a closed entry is allowed there.
  *
  * @mcp
  */
@@ -1771,7 +1771,7 @@ export const createProductionEvent = defineServiceFn({
  * when that is skipped or fails the update still stands and the reason is
  * returned as `postingError`. On a work center set to one job at a time, an
  * entry that leaves Machine time open is refused while another job's machine
- * time runs there; a closed entry is always allowed. Refused when the event's
+ * time runs there; a closed entry is allowed there. Refused when the event's
  * job, or the job of the operation it moves to, is Paused: a pause saved the
  * time logged so far, and none of it changes until the job is resumed.
  *
