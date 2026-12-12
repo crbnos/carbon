@@ -6,7 +6,7 @@ import { useAction } from "@carbon/query";
 import { toast } from "@carbon/react";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import type { BulkActionScope } from "~/components/Table";
 import { useBulkStartToast } from "~/hooks/useBulkAction";
 import { appendBulkSelection } from "~/utils/bulk-selection";
@@ -77,8 +77,7 @@ export function useApprovePurchaseOrders() {
     }
   });
 
-  const submitRef = useRef(fetcher.submit);
-  submitRef.current = fetcher.submit;
+  const { submit } = fetcher;
   /** `approvalRequestIds`: the pending requests the user saw, so an order
    *  resubmitted since is skipped. */
   const approve = useCallback(
@@ -95,12 +94,12 @@ export function useApprovePurchaseOrders() {
       for (const id of options.approvalRequestIds ?? []) {
         formData.append("approvalRequestIds", id);
       }
-      submitRef.current(formData, {
+      submit(formData, {
         method: "post",
         action: path.to.bulkUpdatePurchaseOrder
       });
     },
-    []
+    [submit]
   );
 
   return { approve, isPending: fetcher.isPending };

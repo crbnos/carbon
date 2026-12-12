@@ -3877,6 +3877,7 @@ export const approvePurchaseOrders = defineServiceFn({
         skipped.push({ purchaseOrderId: order.id, readableId });
         continue;
       }
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const decided = await service
         .decidePendingPurchaseOrderRequest(ctx, request, {
           purchaseOrderId: order.id,
