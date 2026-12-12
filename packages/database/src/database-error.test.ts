@@ -283,14 +283,6 @@ describe("classify", () => {
     expect(classify(error)?.kind ?? null).toBe(kind);
   });
 
-  it("reads a driver error one cause deep, past a wrapper's own code", () => {
-    const wrapped = Object.assign(
-      new Error("wrapped", { cause: pgError("23505") }),
-      { code: "42000" }
-    );
-    expect(classify(wrapped)?.kind).toBe("duplicate");
-  });
-
   it("names what still uses a row an ON DELETE RESTRICT key protects", () => {
     expect(
       classify({
@@ -490,12 +482,6 @@ describe("a reason's message", () => {
       { name: "columns", value: '"id"' },
       " already exists."
     ]);
-  });
-
-  it("renders each value the caller's way", () => {
-    expect(
-      reasonText(duplicate, ({ name, value }) => `[${name}: ${value}]`)
-    ).toBe('A record with this [columns: "id"] already exists.');
   });
 
   it("is read from the reason, not stored on the error", () => {

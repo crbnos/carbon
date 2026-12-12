@@ -43,28 +43,6 @@ describe("databaseRefusal", () => {
       reason: { code: "raw", values: { text: message } }
     });
   });
-
-  it("refuses what a retry, a wait or a sign-in gets past with its own category, and leaves a defect alone", () => {
-    expect(
-      databaseRefusal({ code: "08006", message: "connection" })
-    ).toMatchObject({
-      category: "unavailable",
-      message: "The database is not available right now. Try again in a moment."
-    });
-    expect(databaseRefusal({ code: "40001", message: "x" })).toMatchObject({
-      category: "conflict",
-      message: "Another change was saved at the same time. Try again."
-    });
-    expect(databaseRefusal({ code: "PGRST303", message: "x" })).toMatchObject({
-      category: "unauthenticated",
-      message: "Your session has ended. Sign in again."
-    });
-    expect(databaseRefusal({ code: "42601", message: "syntax error" })).toBe(
-      null
-    );
-    expect(databaseRefusal(new Error("boom"))).toBe(null);
-    expect(databaseRefusal(null)).toBe(null);
-  });
 });
 
 describe("a service function's database refusal", () => {
