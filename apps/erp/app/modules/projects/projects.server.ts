@@ -21,6 +21,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { Constants, getCompanyTimeZone } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
 import { applyRate } from "@carbon/database/precision";
 import {
   approveRequest,
@@ -282,28 +283,32 @@ export const createProject = defineServiceFn({
       }
     }
 
-    try {
-      const projectId = sourceProjectId
-        ? await service.copyProject(ctx.asSystem.pg, {
-            ...project,
-            companyId,
-            userId: ctx.auditUserId,
-            sourceProjectId
-          })
-        : await service.createProject(ctx.asSystem.pg, {
-            ...project,
-            companyId,
-            userId: ctx.auditUserId,
-            wbsTemplateKey
-          });
-      return { projectId };
-    } catch (err) {
+    const created = await Result.tryPromise({
+      try: () =>
+        sourceProjectId
+          ? service.copyProject(ctx.asSystem.pg, {
+              ...project,
+              companyId,
+              userId: ctx.auditUserId,
+              sourceProjectId
+            })
+          : service.createProject(ctx.asSystem.pg, {
+              ...project,
+              companyId,
+              userId: ctx.auditUserId,
+              wbsTemplateKey
+            }),
+      catch: (error) => error
+    });
+    if (created.isErr()) {
       return new InternalFailure({
         message:
           "Failed to create the project. Check that its identifier is not in use.",
-        cause: err
+        cause: created.error
       });
     }
+    const projectId = created.value;
+    return { projectId };
   }
 });
 
@@ -422,17 +427,20 @@ export const updateProject = defineServiceFn({
       fields.costTreatment === "Capitalize" &&
       current.data.status !== "Draft"
     ) {
-      try {
-        await service.ensureCapitalAssets(ctx.asSystem.pg, {
-          companyId,
-          userId: ctx.auditUserId,
-          projectId
-        });
-      } catch (err) {
+      const ensured = await Result.tryPromise({
+        try: () =>
+          service.ensureCapitalAssets(ctx.asSystem.pg, {
+            companyId,
+            userId: ctx.auditUserId,
+            projectId
+          }),
+        catch: (error) => error
+      });
+      if (ensured.isErr()) {
         logger.error("Failed to create the capital assets", {
           companyId,
           projectId,
-          error: err
+          error: ensured.error
         });
         return {
           id: projectId,
@@ -518,16 +526,19 @@ export const updateProjectStatus = defineServiceFn({
     // charges. Create them before the status changes: the call is safe to
     // repeat, so a failed status change leaves nothing wrong behind.
     if (status === "Released") {
-      try {
-        await service.ensureCapitalAssets(ctx.asSystem.pg, {
-          companyId,
-          userId: ctx.auditUserId,
-          projectId
-        });
-      } catch (err) {
+      const ensured = await Result.tryPromise({
+        try: () =>
+          service.ensureCapitalAssets(ctx.asSystem.pg, {
+            companyId,
+            userId: ctx.auditUserId,
+            projectId
+          }),
+        catch: (error) => error
+      });
+      if (ensured.isErr()) {
         return new InternalFailure({
           message: "Failed to create the assets under construction",
-          cause: err
+          cause: ensured.error
         });
       }
     }
@@ -585,30 +596,34 @@ export const stopProjectWork = defineServiceFn({
   input: stopWorkValidator,
   permission: { "projects.projects": "Edit" },
   async run(ctx, input) {
-    try {
-      const result = await stopWork(ctx.asCaller.supabase, {
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        projectId: input.projectId,
-        orderDate: input.orderDate
-      });
-      if (result.error) {
-        return "code" in result.error && result.error.code
-          ? new InternalFailure({
-              message: result.error.message ?? "Failed to stop work",
-              cause: result.error
-            })
-          : new RuleRefusal({
-              message: result.error.message ?? "Failed to stop work"
-            });
+    const stopped = await Result.tryPromise({
+      try: () =>
+        stopWork(ctx.asCaller.supabase, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          projectId: input.projectId,
+          orderDate: input.orderDate
+        }),
+      catch: (error) => error
+    });
+    if (stopped.isErr()) {
+      if (stopped.error instanceof EntitlementError) {
+        return new EntitlementRefusal({ message: stopped.error.message });
       }
-      return { projectId: input.projectId };
-    } catch (err) {
-      if (err instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: err.message });
-      }
-      throw err;
+      throw stopped.error;
     }
+    const result = stopped.value;
+    if (result.error) {
+      return "code" in result.error && result.error.code
+        ? new InternalFailure({
+            message: result.error.message ?? "Failed to stop work",
+            cause: result.error
+          })
+        : new RuleRefusal({
+            message: result.error.message ?? "Failed to stop work"
+          });
+    }
+    return { projectId: input.projectId };
   }
 });
 
@@ -655,25 +670,29 @@ export const updateProjectControlSettings = defineServiceFn({
   input: projectControlSettingsValidator,
   permission: { "projects.projects": "Edit" },
   async run(ctx, input) {
-    try {
-      const result = await updateControlSettings(ctx.asCaller.supabase, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-      if (result.error) {
-        return new InternalFailure({
-          message: "Failed to save the control settings",
-          cause: result.error
-        });
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateControlSettings(ctx.asCaller.supabase, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      if (saved.error instanceof EntitlementError) {
+        return new EntitlementRefusal({ message: saved.error.message });
       }
-      return { projectId: input.projectId };
-    } catch (err) {
-      if (err instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: err.message });
-      }
-      throw err;
+      throw saved.error;
     }
+    const result = saved.value;
+    if (result.error) {
+      return new InternalFailure({
+        message: "Failed to save the control settings",
+        cause: result.error
+      });
+    }
+    return { projectId: input.projectId };
   }
 });
 
@@ -1089,18 +1108,21 @@ export const completeProjectMilestone = defineServiceFn({
     }
     if (!input.completed) return { ...result.data, baselineFailed: false };
 
-    try {
-      await service.createProjectBaseline(ctx.asSystem.pg, {
-        companyId,
-        userId: ctx.auditUserId,
-        projectId: result.data.projectId,
-        name: `${result.data.name} (completed)`,
-        source: "Milestone",
-        milestoneId: result.data.id
-      });
-    } catch (err) {
+    const baselined = await Result.tryPromise({
+      try: () =>
+        service.createProjectBaseline(ctx.asSystem.pg, {
+          companyId,
+          userId: ctx.auditUserId,
+          projectId: result.data.projectId,
+          name: `${result.data.name} (completed)`,
+          source: "Milestone",
+          milestoneId: result.data.id
+        }),
+      catch: (error) => error
+    });
+    if (baselined.isErr()) {
       logger.error("Failed to write the milestone baseline", {
-        error: err,
+        error: baselined.error,
         milestoneId: result.data.id
       });
       return { ...result.data, baselineFailed: true };
@@ -1506,20 +1528,24 @@ export const createProjectBaseline = defineServiceFn({
   input: projectBaselineValidator.extend({ projectId: z.string() }),
   permission: { "projects.projects": "Edit" },
   async run(ctx, input) {
-    try {
-      return await service.createProjectBaseline(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        projectId: input.projectId,
-        name: input.name,
-        source: "Manual"
-      });
-    } catch (err) {
+    const baseline = await Result.tryPromise({
+      try: () =>
+        service.createProjectBaseline(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          projectId: input.projectId,
+          name: input.name,
+          source: "Manual"
+        }),
+      catch: (error) => error
+    });
+    if (baseline.isErr()) {
       return new InternalFailure({
         message: "Failed to take the baseline",
-        cause: err
+        cause: baseline.error
       });
     }
+    return baseline.value;
   }
 });
 
@@ -1600,20 +1626,24 @@ export const createProjectChangeRequest = defineServiceFn({
       return new RuleRefusal({ message: "A Closed project cannot change" });
     }
 
-    try {
-      return await service.createChangeRequest(ctx.asSystem.pg, {
-        companyId,
-        userId: ctx.auditUserId,
-        projectId: input.projectId,
-        title: input.title,
-        reason: input.reason
-      });
-    } catch (err) {
+    const opened = await Result.tryPromise({
+      try: () =>
+        service.createChangeRequest(ctx.asSystem.pg, {
+          companyId,
+          userId: ctx.auditUserId,
+          projectId: input.projectId,
+          title: input.title,
+          reason: input.reason
+        }),
+      catch: (error) => error
+    });
+    if (opened.isErr()) {
       return new InternalFailure({
         message: "Failed to open the change request",
-        cause: err
+        cause: opened.error
       });
     }
+    return opened.value;
   }
 });
 
@@ -1732,18 +1762,21 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             ? await getApproverUserIdsForRule(serviceRole, rule.data)
             : [];
           if (approverIds.length > 0) {
-            try {
-              await trigger("notify", {
-                event: NotificationEvent.ApprovalRequested,
-                companyId,
-                documentId: notificationDocumentId,
-                documentType: "projectChangeRequest",
-                recipient: { type: "users", userIds: approverIds },
-                from: userId
-              });
-            } catch (e) {
+            const notified = await Result.tryPromise({
+              try: () =>
+                trigger("notify", {
+                  event: NotificationEvent.ApprovalRequested,
+                  companyId,
+                  documentId: notificationDocumentId,
+                  documentType: "projectChangeRequest",
+                  recipient: { type: "users", userIds: approverIds },
+                  from: userId
+                }),
+              catch: (error) => error
+            });
+            if (notified.isErr()) {
               logger.error("Failed to trigger approval notification", {
-                error: e
+                error: notified.error
               });
             }
           }
@@ -1802,23 +1835,26 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             pendingApproval.requestedBy &&
             pendingApproval.requestedBy !== userId
           ) {
-            try {
-              await trigger("notify", {
-                event: approved
-                  ? NotificationEvent.ApprovalApproved
-                  : NotificationEvent.ApprovalRejected,
-                companyId,
-                documentId: notificationDocumentId,
-                documentType: "projectChangeRequest",
-                recipient: {
-                  type: "user",
-                  userId: pendingApproval.requestedBy
-                },
-                from: userId
-              });
-            } catch (e) {
+            const notified = await Result.tryPromise({
+              try: () =>
+                trigger("notify", {
+                  event: approved
+                    ? NotificationEvent.ApprovalApproved
+                    : NotificationEvent.ApprovalRejected,
+                  companyId,
+                  documentId: notificationDocumentId,
+                  documentType: "projectChangeRequest",
+                  recipient: {
+                    type: "user",
+                    userId: pendingApproval.requestedBy
+                  },
+                  from: userId
+                }),
+              catch: (error) => error
+            });
+            if (notified.isErr()) {
               logger.error("Failed to trigger approval decision notification", {
-                error: e
+                error: notified.error
               });
             }
           }
@@ -1840,35 +1876,37 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
 
         // Applies the Approved change request. A conflict keeps it Approved
         // and lists the rows the live plan changed; the author reopens it.
-        try {
-          const { applied } = await service.applyChangeRequest(db, {
-            companyId,
-            userId,
-            changeRequestId
-          });
-          return {
-            message: applied
-              ? `${readableId} applied`
-              : `${readableId} approved`
-          };
-        } catch (err) {
-          if (err instanceof service.ProjectChangeConflictError) {
+        const applying = await Result.tryPromise({
+          try: () =>
+            service.applyChangeRequest(db, {
+              companyId,
+              userId,
+              changeRequestId
+            }),
+          catch: (error) => error
+        });
+        if (applying.isErr()) {
+          if (applying.error instanceof service.ProjectChangeConflictError) {
             return new ConflictRefusal({
-              message: `${readableId} is approved but cannot apply: the current plan changed under ${err.conflicts.length} of its rows. Reopen it to fix them.`,
-              cause: err
+              message: `${readableId} is approved but cannot apply: the current plan changed under ${applying.error.conflicts.length} of its rows. Reopen it to fix them.`,
+              cause: applying.error
             });
           }
-          if (err instanceof service.ProjectChangeRequestError) {
+          if (applying.error instanceof service.ProjectChangeRequestError) {
             return new RuleRefusal({
-              message: `${readableId} is approved but cannot apply: ${err.message}`,
-              cause: err
+              message: `${readableId} is approved but cannot apply: ${applying.error.message}`,
+              cause: applying.error
             });
           }
           return new InternalFailure({
             message: `${readableId} is approved but failed to apply`,
-            cause: err
+            cause: applying.error
           });
         }
+        const { applied } = applying.value;
+        return {
+          message: applied ? `${readableId} applied` : `${readableId} approved`
+        };
       }
 
       case "cancel": {
@@ -1895,23 +1933,32 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
       }
 
       case "reopen": {
-        try {
-          const { dropped } = await service.reopenChangeRequest(db, scope);
-          return {
-            message:
-              dropped > 0
-                ? `${readableId} reopened. ${dropped} change(s) no longer fit the current plan and were removed.`
-                : `${readableId} reopened`
-          };
-        } catch (err) {
-          if (err instanceof service.ProjectChangeRequestError) {
-            return new RuleRefusal({ message: err.message, cause: err });
+        const reopened = await Result.tryPromise({
+          try: () => service.reopenChangeRequest(db, scope),
+          catch: (error) => error
+        });
+        if (reopened.isErr()) {
+          if (reopened.error instanceof service.ProjectChangeRequestError) {
+            return new RuleRefusal({
+              message: reopened.error.message,
+              cause: reopened.error
+            });
           }
           return new InternalFailure({
-            message: err instanceof Error ? err.message : "Failed to reopen",
-            cause: err
+            message:
+              reopened.error instanceof Error
+                ? reopened.error.message
+                : "Failed to reopen",
+            cause: reopened.error
           });
         }
+        const { dropped } = reopened.value;
+        return {
+          message:
+            dropped > 0
+              ? `${readableId} reopened. ${dropped} change(s) no longer fit the current plan and were removed.`
+              : `${readableId} reopened`
+        };
       }
     }
   }
@@ -2144,21 +2191,27 @@ export const importProjectWbs = defineServiceFn({
       });
     }
 
-    try {
-      return await service.importProjectWbs(ctx.asSystem.pg, {
-        companyId,
-        userId: ctx.auditUserId,
-        projectId: input.projectId,
-        rows: input.rows,
-        apply: input.apply
-      });
-    } catch (err) {
+    const imported = await Result.tryPromise({
+      try: () =>
+        service.importProjectWbs(ctx.asSystem.pg, {
+          companyId,
+          userId: ctx.auditUserId,
+          projectId: input.projectId,
+          rows: input.rows,
+          apply: input.apply
+        }),
+      catch: (error) => error
+    });
+    if (imported.isErr()) {
       return new InternalFailure({
         message:
-          err instanceof Error ? err.message : "Failed to import the WBS",
-        cause: err
+          imported.error instanceof Error
+            ? imported.error.message
+            : "Failed to import the WBS",
+        cause: imported.error
       });
     }
+    return imported.value;
   }
 });
 
@@ -2181,19 +2234,23 @@ export const pinProjectWbsCodes = defineServiceFn({
     );
     if (locked) return new RuleRefusal({ message: locked });
 
-    try {
-      const count = await service.pinProjectWbsCodes(ctx.asSystem.pg, {
-        companyId,
-        userId: ctx.auditUserId,
-        projectId: input.projectId
-      });
-      return { count };
-    } catch (err) {
+    const pinned = await Result.tryPromise({
+      try: () =>
+        service.pinProjectWbsCodes(ctx.asSystem.pg, {
+          companyId,
+          userId: ctx.auditUserId,
+          projectId: input.projectId
+        }),
+      catch: (error) => error
+    });
+    if (pinned.isErr()) {
       return new InternalFailure({
         message: "Failed to pin the WBS codes",
-        cause: err
+        cause: pinned.error
       });
     }
+    const count = pinned.value;
+    return { count };
   }
 });
 
@@ -2219,20 +2276,24 @@ export const renumberProjectWbsSubtree = defineServiceFn({
     );
     if (locked) return new RuleRefusal({ message: locked });
 
-    try {
-      const count = await service.renumberWbsSubtree(ctx.asSystem.pg, {
-        companyId,
-        userId: ctx.auditUserId,
-        projectId: input.projectId,
-        elementId: input.elementId
-      });
-      return { count };
-    } catch (err) {
+    const renumbered = await Result.tryPromise({
+      try: () =>
+        service.renumberWbsSubtree(ctx.asSystem.pg, {
+          companyId,
+          userId: ctx.auditUserId,
+          projectId: input.projectId,
+          elementId: input.elementId
+        }),
+      catch: (error) => error
+    });
+    if (renumbered.isErr()) {
       return new InternalFailure({
         message: "Failed to renumber the WBS",
-        cause: err
+        cause: renumbered.error
       });
     }
+    const count = renumbered.value;
+    return { count };
   }
 });
 
@@ -2778,30 +2839,37 @@ export const updateProjectElementEarnedValue = defineServiceFn({
   async run(ctx, { projectId, ...fields }) {
     const project = await service.requireOpenProject(ctx, projectId);
     if (isServiceError(project)) return project;
-    try {
-      const result = await updateElementEarnedValue(ctx.asCaller.supabase, {
-        ...fields,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-      if (result.error) {
-        // A database failure stays one; the ee function's own refusals
-        // carry no code.
-        if ("code" in result.error && result.error.code) {
-          return unwrap(ctx, result);
-        }
-        return new ValidationRefusal({
-          message:
-            result.error.message ?? "Failed to save the earned value fields"
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateElementEarnedValue(ctx.asCaller.supabase, {
+          ...fields,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      if (saved.error instanceof EntitlementError) {
+        return new EntitlementRefusal({
+          message: saved.error.message,
+          cause: saved.error
         });
       }
-      return { elementId: fields.elementId };
-    } catch (err) {
-      if (err instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: err.message, cause: err });
-      }
-      throw err;
+      throw saved.error;
     }
+    const result = saved.value;
+    if (result.error) {
+      // A database failure stays one; the ee function's own refusals
+      // carry no code.
+      if ("code" in result.error && result.error.code) {
+        return unwrap(ctx, result);
+      }
+      return new ValidationRefusal({
+        message:
+          result.error.message ?? "Failed to save the earned value fields"
+      });
+    }
+    return { elementId: fields.elementId };
   }
 });
 
@@ -3570,21 +3638,24 @@ export const buildElementsFromPart = defineServiceFn({
   input: buildFromPartValidator.safeExtend({ projectId: z.string() }),
   permission: { "projects.projects": "Edit" },
   async run(ctx, { projectId, ...data }) {
-    try {
-      return await service.buildElementsFromPart(
-        ctx.asCaller.supabase,
-        ctx.asSystem.pg,
-        {
+    const built = await Result.tryPromise({
+      try: () =>
+        service.buildElementsFromPart(ctx.asCaller.supabase, ctx.asSystem.pg, {
           ...service.toBuildFromPartArgs(data, ctx.company.id, projectId),
           userId: ctx.auditUserId
-        }
-      );
-    } catch (error) {
+        }),
+      catch: (error) => error
+    });
+    if (built.isErr()) {
       return new InternalFailure({
-        message: getErrorMessage(error, "The elements could not be created"),
-        cause: error
+        message: getErrorMessage(
+          built.error,
+          "The elements could not be created"
+        ),
+        cause: built.error
       });
     }
+    return built.value;
   }
 });
 
@@ -4184,20 +4255,23 @@ export const createManualPeg = defineServiceFn({
   }),
   permission: { "projects.projects": "Edit" },
   async run(ctx, input) {
-    let result: Awaited<ReturnType<typeof pegging.createManualPeg>>;
-    try {
-      result = await pegging.createManualPeg(
-        ctx.asCaller.supabase,
-        ctx.asSystem.pg,
-        { ...input, companyId: ctx.company.id, userId: ctx.auditUserId }
-      );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const pegged = await Result.tryPromise({
+      try: () =>
+        pegging.createManualPeg(ctx.asCaller.supabase, ctx.asSystem.pg, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (pegged.isErr()) {
+      if (!(pegged.error instanceof EntitlementError)) throw pegged.error;
       return new EntitlementRefusal({
         message: "Upgrade to use planning groups",
-        cause: err
+        cause: pegged.error
       });
     }
+    const result = pegged.value;
     if (result.error || !result.id) {
       logger.error("Failed to create a manual peg", {
         companyId: ctx.company.id,
@@ -4285,18 +4359,21 @@ export const placeProjectAssetsInService = defineServiceFn({
       .filter((result) => !result.error)
       .map((result) => assetById.get(result.fixedAssetId)?.elementId)
       .filter((id): id is string => Boolean(id));
-    try {
-      await service.completeElementSubtrees(db, {
-        companyId,
-        projectId,
-        elementIds: placedElementIds,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const completed = await Result.tryPromise({
+      try: () =>
+        service.completeElementSubtrees(db, {
+          companyId,
+          projectId,
+          elementIds: placedElementIds,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (completed.isErr()) {
       logger.error("Failed to complete the placed elements", {
         companyId,
         projectId,
-        error: err
+        error: completed.error
       });
     }
 
@@ -4893,26 +4970,29 @@ export const createTimesheetCorrection = defineServiceFn({
       });
     }
 
-    let correction: Awaited<
-      ReturnType<typeof service.createTimesheetCorrection>
-    >;
-    try {
-      correction = await service.createTimesheetCorrection(ctx.asSystem.pg, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const corrected = await Result.tryPromise({
+      try: () =>
+        service.createTimesheetCorrection(ctx.asSystem.pg, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (corrected.isErr()) {
       logger.error("Failed to correct a timesheet entry", {
         companyId: ctx.company.id,
-        error: err
+        error: corrected.error
       });
       return new RuleRefusal({
         message:
-          err instanceof Error ? err.message : "Failed to correct the entry",
-        cause: err
+          corrected.error instanceof Error
+            ? corrected.error.message
+            : "Failed to correct the entry",
+        cause: corrected.error
       });
     }
+    const correction = corrected.value;
 
     const settings = await getCompanySettings(
       ctx.asCaller.supabase,
@@ -4965,24 +5045,31 @@ export const acceptTimesheetReview = defineServiceFn({
   input: timesheetReviewAcceptValidator,
   permission: "employee",
   async run(ctx, { ids }) {
-    try {
-      const acceptedIds = await service.acceptTimesheetReview(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        employeeId: ctx.auditUserId,
-        ids,
-        userId: ctx.auditUserId
-      });
-      return { acceptedIds };
-    } catch (err) {
+    const accepted = await Result.tryPromise({
+      try: () =>
+        service.acceptTimesheetReview(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          employeeId: ctx.auditUserId,
+          ids,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (accepted.isErr()) {
       logger.error("Failed to accept timesheet changes", {
         companyId: ctx.company.id,
-        error: err
+        error: accepted.error
       });
       return new RuleRefusal({
-        message: err instanceof Error ? err.message : "Failed to accept",
-        cause: err
+        message:
+          accepted.error instanceof Error
+            ? accepted.error.message
+            : "Failed to accept",
+        cause: accepted.error
       });
     }
+    const acceptedIds = accepted.value;
+    return { acceptedIds };
   }
 });
 
@@ -5109,36 +5196,39 @@ export const sendMissingTimeReminders = defineServiceFn({
     );
 
     // A reminder names five dates, then "and N more".
-    try {
-      await Promise.all(
-        chosen.map((employee) => {
-          const shown = employee.dates
-            .slice(0, 5)
-            .map((date) => formatDate(date))
-            .join(", ");
-          const more = employee.dates.length - 5;
-          return trigger("notify", {
-            event: NotificationEvent.TimesheetMissing,
-            companyId: ctx.company.id,
-            documentId: employee.dates[employee.dates.length - 1]!,
-            recipient: { type: "users", userIds: [employee.employeeId] },
-            from: ctx.auditUserId,
-            body:
-              more > 0
-                ? `No time entered for ${shown} and ${more} more days`
-                : `No time entered for ${shown}`
-          });
-        })
-      );
-    } catch (err) {
+    const reminded = await Result.tryPromise({
+      try: () =>
+        Promise.all(
+          chosen.map((employee) => {
+            const shown = employee.dates
+              .slice(0, 5)
+              .map((date) => formatDate(date))
+              .join(", ");
+            const more = employee.dates.length - 5;
+            return trigger("notify", {
+              event: NotificationEvent.TimesheetMissing,
+              companyId: ctx.company.id,
+              documentId: employee.dates[employee.dates.length - 1]!,
+              recipient: { type: "users", userIds: [employee.employeeId] },
+              from: ctx.auditUserId,
+              body:
+                more > 0
+                  ? `No time entered for ${shown} and ${more} more days`
+                  : `No time entered for ${shown}`
+            });
+          })
+        ),
+      catch: (error) => error
+    });
+    if (reminded.isErr()) {
       logger.error("Failed to send the missing time reminders", {
         companyId: ctx.company.id,
         employeeIds,
-        error: err
+        error: reminded.error
       });
       return new InternalFailure({
         message: "Failed to send the reminders",
-        cause: err
+        cause: reminded.error
       });
     }
     return { sent: chosen.length };
@@ -5165,25 +5255,32 @@ export const updateTimesheetRequired = defineServiceFn({
   }),
   permission: { "projects.reports": "View", "people.employees": "Edit" },
   async run(ctx, { employeeId, timesheetRequired }) {
-    try {
-      const updated = await service.updateTimesheetRequired(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        employeeId,
-        timesheetRequired,
-        updatedBy: ctx.auditUserId
-      });
-      if (!updated) {
-        return new RuleRefusal({
-          message: "Set up the person's job before you change this"
-        });
-      }
-    } catch (err) {
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.updateTimesheetRequired(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          employeeId,
+          timesheetRequired,
+          updatedBy: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
       logger.error("Failed to update timesheetRequired", {
         companyId: ctx.company.id,
         employeeId,
-        error: err
+        error: saved.error
       });
-      return new InternalFailure({ message: "Failed to update", cause: err });
+      return new InternalFailure({
+        message: "Failed to update",
+        cause: saved.error
+      });
+    }
+    const updated = saved.value;
+    if (!updated) {
+      return new RuleRefusal({
+        message: "Set up the person's job before you change this"
+      });
     }
     return { employeeId, timesheetRequired };
   }
@@ -5557,30 +5654,34 @@ export const upsertPlanningGroup = defineServiceFn({
       "projects.planningGroups": id ? "Edit" : "Create"
     });
     if (refused) return refused;
-    try {
-      const result = id
-        ? await eeUpsertPlanningGroup(ctx.asCaller.supabase, {
-            ...fields,
-            id,
-            companyId: ctx.company.id,
-            updatedBy: ctx.auditUserId
-          })
-        : await eeUpsertPlanningGroup(ctx.asCaller.supabase, {
-            ...fields,
-            companyId: ctx.company.id,
-            createdBy: ctx.auditUserId
-          });
-      // A refusal of the ee service carries no code: its message is for the person.
-      if (result.error && !result.error.code) {
-        return new RuleRefusal({ message: result.error.message });
-      }
-      return unwrap(ctx, result);
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const upserted = await Result.tryPromise({
+      try: () =>
+        id
+          ? eeUpsertPlanningGroup(ctx.asCaller.supabase, {
+              ...fields,
+              id,
+              companyId: ctx.company.id,
+              updatedBy: ctx.auditUserId
+            })
+          : eeUpsertPlanningGroup(ctx.asCaller.supabase, {
+              ...fields,
+              companyId: ctx.company.id,
+              createdBy: ctx.auditUserId
+            }),
+      catch: (error) => error
+    });
+    if (upserted.isErr()) {
+      if (!(upserted.error instanceof EntitlementError)) throw upserted.error;
       return new EntitlementRefusal({
         message: "Upgrade to use planning groups"
       });
     }
+    const result = upserted.value;
+    // A refusal of the ee service carries no code: its message is for the person.
+    if (result.error && !result.error.code) {
+      return new RuleRefusal({ message: result.error.message });
+    }
+    return unwrap(ctx, result);
   }
 });
 
@@ -6006,28 +6107,32 @@ export const upsertIndirectPool = defineServiceFn({
       "accounting.indirectPools": input.id ? "Edit" : "Create"
     });
     if (refused) return refused;
-    try {
-      const result = await eeUpsertIndirectPool(ctx.asCaller.supabase, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-      if (result.error) {
-        const fieldErrors = indirectRatesFieldErrors(result.error);
-        if (fieldErrors) {
-          return new ConflictRefusal({
-            message: Object.values(fieldErrors)[0]!,
-            cause: result.error
-          });
-        }
-      }
-      return unwrap(ctx, result);
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const upserted = await Result.tryPromise({
+      try: () =>
+        eeUpsertIndirectPool(ctx.asCaller.supabase, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (upserted.isErr()) {
+      if (!(upserted.error instanceof EntitlementError)) throw upserted.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const result = upserted.value;
+    if (result.error) {
+      const fieldErrors = indirectRatesFieldErrors(result.error);
+      if (fieldErrors) {
+        return new ConflictRefusal({
+          message: Object.values(fieldErrors)[0]!,
+          cause: result.error
+        });
+      }
+    }
+    return unwrap(ctx, result);
   }
 });
 
@@ -6135,25 +6240,29 @@ export const deleteIndirectPool = defineServiceFn({
     // A delete that matches no row would answer success.
     const refused = await refuseUnlessOwned(ctx, "indirectPool", { id });
     if (refused) return refused;
-    try {
-      const deleted = await eeDeleteIndirectPool(ctx.asCaller.supabase, {
-        id,
-        companyId: ctx.company.id
-      });
-      if (deleted.error) {
-        // A refusal of the ee service carries no code: its message is for the person.
-        if (!("code" in deleted.error) || !deleted.error.code) {
-          return new RuleRefusal({ message: deleted.error.message });
-        }
-        return unwrap(ctx, deleted);
-      }
-      return { id };
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const removed = await Result.tryPromise({
+      try: () =>
+        eeDeleteIndirectPool(ctx.asCaller.supabase, {
+          id,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (removed.isErr()) {
+      if (!(removed.error instanceof EntitlementError)) throw removed.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const deleted = removed.value;
+    if (deleted.error) {
+      // A refusal of the ee service carries no code: its message is for the person.
+      if (!("code" in deleted.error) || !deleted.error.code) {
+        return new RuleRefusal({ message: deleted.error.message });
+      }
+      return unwrap(ctx, deleted);
+    }
+    return { id };
   }
 });
 
@@ -6177,32 +6286,36 @@ export const upsertIndirectPoolAccount = defineServiceFn({
   input: indirectPoolAccountValidator,
   permission: { "accounting.indirectPools": "Edit" },
   async run(ctx, input) {
-    try {
-      const result = await eeUpsertIndirectPoolAccount(ctx.asCaller.supabase, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-      if (result.error) {
-        const fieldErrors = indirectRatesFieldErrors(result.error);
-        if (fieldErrors) {
-          return new ConflictRefusal({
-            message: Object.values(fieldErrors)[0]!,
-            cause: result.error
-          });
-        }
-        // A refusal of the ee service carries no code: its message is for the person.
-        if (!("code" in result.error) || !result.error.code) {
-          return new RuleRefusal({ message: result.error.message });
-        }
-      }
-      return unwrap(ctx, result);
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const upserted = await Result.tryPromise({
+      try: () =>
+        eeUpsertIndirectPoolAccount(ctx.asCaller.supabase, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (upserted.isErr()) {
+      if (!(upserted.error instanceof EntitlementError)) throw upserted.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const result = upserted.value;
+    if (result.error) {
+      const fieldErrors = indirectRatesFieldErrors(result.error);
+      if (fieldErrors) {
+        return new ConflictRefusal({
+          message: Object.values(fieldErrors)[0]!,
+          cause: result.error
+        });
+      }
+      // A refusal of the ee service carries no code: its message is for the person.
+      if (!("code" in result.error) || !result.error.code) {
+        return new RuleRefusal({ message: result.error.message });
+      }
+    }
+    return unwrap(ctx, result);
   }
 });
 
@@ -6220,19 +6333,23 @@ export const deleteIndirectPoolAccount = defineServiceFn({
     // A delete that matches no row would answer success.
     const refused = await refuseUnlessOwned(ctx, "indirectPoolAccount", { id });
     if (refused) return refused;
-    try {
-      const deleted = await eeDeleteIndirectPoolAccount(ctx.asCaller.supabase, {
-        id,
-        companyId: ctx.company.id
-      });
-      if (deleted.error) return unwrap(ctx, deleted);
-      return { id };
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const removed = await Result.tryPromise({
+      try: () =>
+        eeDeleteIndirectPoolAccount(ctx.asCaller.supabase, {
+          id,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (removed.isErr()) {
+      if (!(removed.error instanceof EntitlementError)) throw removed.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const deleted = removed.value;
+    if (deleted.error) return unwrap(ctx, deleted);
+    return { id };
   }
 });
 
@@ -6257,32 +6374,36 @@ export const setIndirectRate = defineServiceFn({
   input: indirectRateEntryValidator,
   permission: { "accounting.indirectRates": "Edit" },
   async run(ctx, input) {
-    try {
-      const result = await eeSetIndirectRate(ctx.asCaller.supabase, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-      // A refusal of the ee service carries no code: its message is for the person.
-      if (result.error && (!("code" in result.error) || !result.error.code)) {
-        return new RuleRefusal({ message: result.error.message });
-      }
-      const rates = unwrap(ctx, result);
-      if (isServiceError(rates)) return rates;
-      if (!rates) {
-        return new InternalFailure({
-          message: "Failed to save the indirect rates"
-        });
-      }
-      // One row per period from `fromPeriod` on; an object, so the tool does
-      // not read as a paged list.
-      return { ids: rates.map((rate) => rate.id) };
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+    const rated = await Result.tryPromise({
+      try: () =>
+        eeSetIndirectRate(ctx.asCaller.supabase, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (rated.isErr()) {
+      if (!(rated.error instanceof EntitlementError)) throw rated.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const result = rated.value;
+    // A refusal of the ee service carries no code: its message is for the person.
+    if (result.error && (!("code" in result.error) || !result.error.code)) {
+      return new RuleRefusal({ message: result.error.message });
+    }
+    const rates = unwrap(ctx, result);
+    if (isServiceError(rates)) return rates;
+    if (!rates) {
+      return new InternalFailure({
+        message: "Failed to save the indirect rates"
+      });
+    }
+    // One row per period from `fromPeriod` on; an object, so the tool does
+    // not read as a paged list.
+    return { ids: rates.map((rate) => rate.id) };
   }
 });
 
@@ -6302,25 +6423,24 @@ export const runIndirectRatePeriod = defineServiceFn({
   }),
   permission: { "accounting.indirectRates": "Edit" },
   async run(ctx, { accountingPeriodId }) {
-    try {
-      const result = await eeRunIndirectRatePeriod(
-        ctx.asSystem.pg,
-        ctx.asCaller.supabase,
-        {
+    const computed = await Result.tryPromise({
+      try: () =>
+        eeRunIndirectRatePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
           companyId: ctx.company.id,
           userId: ctx.auditUserId,
           accountingPeriodId
-        }
-      );
-      if (result.error)
-        return new RuleRefusal({ message: result.error.message });
-      return { accountingPeriodId, completed: true as const };
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+        }),
+      catch: (error) => error
+    });
+    if (computed.isErr()) {
+      if (!(computed.error instanceof EntitlementError)) throw computed.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const result = computed.value;
+    if (result.error) return new RuleRefusal({ message: result.error.message });
+    return { accountingPeriodId, completed: true as const };
   }
 });
 
@@ -6343,25 +6463,24 @@ export const runFinalTrueUp = defineServiceFn({
   }),
   permission: { "accounting.indirectRates": "Edit" },
   async run(ctx, { fiscalYear, accountingPeriodId }) {
-    try {
-      const result = await eeRunFinalTrueUp(
-        ctx.asSystem.pg,
-        ctx.asCaller.supabase,
-        {
+    const trueUp = await Result.tryPromise({
+      try: () =>
+        eeRunFinalTrueUp(ctx.asSystem.pg, ctx.asCaller.supabase, {
           companyId: ctx.company.id,
           userId: ctx.auditUserId,
           fiscalYear,
           accountingPeriodId
-        }
-      );
-      if (result.error)
-        return new RuleRefusal({ message: result.error.message });
-      return { accountingPeriodId, fiscalYear, completed: true as const };
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+        }),
+      catch: (error) => error
+    });
+    if (trueUp.isErr()) {
+      if (!(trueUp.error instanceof EntitlementError)) throw trueUp.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
       });
     }
+    const result = trueUp.value;
+    if (result.error) return new RuleRefusal({ message: result.error.message });
+    return { accountingPeriodId, fiscalYear, completed: true as const };
   }
 });

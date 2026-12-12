@@ -15,6 +15,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { qualityDocumentStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
@@ -201,12 +202,15 @@ export const createIssue = defineServiceFn({
     const { id: issueId, nonConformanceId } = created.data;
 
     if (trackedEntityIds.length > 0) {
-      try {
-        await service.linkIssueTrackedEntities(ctx, {
-          nonConformanceId: issueId,
-          trackedEntityIds
-        });
-      } catch (err) {
+      const linked = await Result.tryPromise({
+        try: () =>
+          service.linkIssueTrackedEntities(ctx, {
+            nonConformanceId: issueId,
+            trackedEntityIds
+          }),
+        catch: (error) => error
+      });
+      if (linked.isErr()) {
         const removed = await service.deleteIssue(ctx, issueId);
         if (removed.error) {
           logger.error("Failed to remove an issue whose units did not link", {
@@ -217,7 +221,7 @@ export const createIssue = defineServiceFn({
         }
         return new InternalFailure({
           message: "Failed to link the tracked entities to the issue",
-          cause: err
+          cause: linked.error
         });
       }
     }
@@ -2035,22 +2039,24 @@ export const saveInspectionDocument = defineServiceFn({
       ReturnType<typeof service.replaceInspectionDocumentParameters>
     > | null = null;
     if (input.parameters) {
-      try {
-        parameters = await service.replaceInspectionDocumentParameters(
-          ctx.asSystem.pg,
-          {
+      const submitted = input.parameters;
+      const replaced = await Result.tryPromise({
+        try: () =>
+          service.replaceInspectionDocumentParameters(ctx.asSystem.pg, {
             inspectionDocumentId: id,
             companyId,
             userId: ctx.auditUserId,
-            parameters: input.parameters
-          }
-        );
-      } catch (err) {
+            parameters: submitted
+          }),
+        catch: (error) => error
+      });
+      if (replaced.isErr()) {
         return new InternalFailure({
           message: "Failed to save parameters",
-          cause: err
+          cause: replaced.error
         });
       }
+      parameters = replaced.value;
       if (!parameters) return service.inspectionDocumentWriteRefusal(ctx, id);
     }
 
@@ -2202,13 +2208,9 @@ export const attachInspectionDocumentModel = defineServiceFn({
     // A quality user need not hold parts permissions, and the model belongs to
     // the plan, not to a part: it is recorded as the system, linked to nothing,
     // in the transaction that claims the plan.
-    let attached: Awaited<
-      ReturnType<typeof service.attachModelToInspectionDocument>
-    >;
-    try {
-      attached = await service.attachModelToInspectionDocument(
-        ctx.asSystem.pg,
-        {
+    const attaching = await Result.tryPromise({
+      try: () =>
+        service.attachModelToInspectionDocument(ctx.asSystem.pg, {
           id,
           companyId: ctx.company.id,
           userId: ctx.auditUserId,
@@ -2216,14 +2218,16 @@ export const attachInspectionDocumentModel = defineServiceFn({
           path,
           name,
           size
-        }
-      );
-    } catch (error) {
+        }),
+      catch: (error) => error
+    });
+    if (attaching.isErr()) {
       return new InternalFailure({
         message: "Failed to attach the model",
-        cause: error
+        cause: attaching.error
       });
     }
+    const attached = attaching.value;
     if (!attached.ok) {
       switch (attached.reason) {
         case "notFound":
@@ -2402,23 +2406,28 @@ export const decideQualityDocumentApproval = defineServiceFn({
     }
 
     if (result.requestedBy !== userId) {
-      await trigger("notify", {
-        event:
-          decision === "Approved"
-            ? NotificationEvent.ApprovalApproved
-            : NotificationEvent.ApprovalRejected,
-        companyId,
-        documentId: qualityDocumentId,
-        documentType: "qualityDocument",
-        recipient: { type: "user", userId: result.requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event:
+              decision === "Approved"
+                ? NotificationEvent.ApprovalApproved
+                : NotificationEvent.ApprovalRejected,
+            companyId,
+            documentId: qualityDocumentId,
+            documentType: "qualityDocument",
+            recipient: { type: "user", userId: result.requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger approval decision notification", {
           companyId,
           documentId: qualityDocumentId,
-          error: e
-        })
-      );
+          error: notified.error
+        });
+      }
     }
     return { qualityDocumentId, decision };
   }
@@ -4822,19 +4831,22 @@ export const deleteInspectionDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.inspectionPlans": "Full" },
   async run(ctx, input) {
-    let deleted: Awaited<ReturnType<typeof service.deleteInspectionDocument>>;
-    try {
-      deleted = await service.deleteInspectionDocument(
-        ctx.asSystem.pg,
-        input.id,
-        ctx.company.id
-      );
-    } catch (err) {
+    const deleting = await Result.tryPromise({
+      try: () =>
+        service.deleteInspectionDocument(
+          ctx.asSystem.pg,
+          input.id,
+          ctx.company.id
+        ),
+      catch: (error) => error
+    });
+    if (deleting.isErr()) {
       return new InternalFailure({
         message: "Failed to delete inspection plan",
-        cause: err
+        cause: deleting.error
       });
     }
+    const deleted = deleting.value;
     if (!deleted) {
       return new NotFoundRefusal({ message: "Inspection plan not found" });
     }
@@ -4909,21 +4921,22 @@ export const createInspectionDocumentVersion = defineServiceFn({
   input: z.object({ copyFromId: z.string() }),
   permission: { "quality.inspectionPlans": "Create" },
   async run(ctx, input) {
-    let created: Awaited<
-      ReturnType<typeof service.copyInspectionDocumentAsVersion>
-    >;
-    try {
-      created = await service.copyInspectionDocumentAsVersion(ctx.asSystem.pg, {
-        copyFromId: input.copyFromId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const copied = await Result.tryPromise({
+      try: () =>
+        service.copyInspectionDocumentAsVersion(ctx.asSystem.pg, {
+          copyFromId: input.copyFromId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (copied.isErr()) {
       return new InternalFailure({
         message: "Failed to create a new version",
-        cause: err
+        cause: copied.error
       });
     }
+    const created = copied.value;
     if (!created) {
       return new NotFoundRefusal({ message: "Inspection plan not found" });
     }
@@ -4946,20 +4959,22 @@ export const activateInspectionDocumentVersion = defineServiceFn({
   input: z.object({ id: z.string() }),
   permission: { "quality.inspectionPlans": "Edit" },
   async run(ctx, input) {
-    let activated: Awaited<
-      ReturnType<typeof service.activateInspectionDocumentVersion>
-    >;
-    try {
-      activated = await service.activateInspectionDocumentVersion(
-        ctx.asSystem.pg,
-        { id: input.id, companyId: ctx.company.id, userId: ctx.auditUserId }
-      );
-    } catch (err) {
+    const activating = await Result.tryPromise({
+      try: () =>
+        service.activateInspectionDocumentVersion(ctx.asSystem.pg, {
+          id: input.id,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (activating.isErr()) {
       return new InternalFailure({
         message: "Failed to publish the version",
-        cause: err
+        cause: activating.error
       });
     }
+    const activated = activating.value;
     if (!activated) {
       return new NotFoundRefusal({ message: "Inspection plan not found" });
     }

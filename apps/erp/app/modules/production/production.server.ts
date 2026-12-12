@@ -18,6 +18,7 @@ import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { jobOperationStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { scrapAllowance } from "@carbon/database/precision";
 import {
   loadProductionRecord,
@@ -393,24 +394,34 @@ export const releaseCheckedJobs = defineServiceFn({
           jobId: id,
           error: picking.error
         });
-        try {
-          const noted = await service.appendJobNoteParagraph(ctx.asSystem.pg, {
-            jobId: id,
-            companyId,
-            text: `Carbon released the job but could not create its picking list: ${picking.error}`
-          });
-          if (!noted) {
-            logger.error("Failed to note the picking list failure on the job", {
-              companyId,
-              jobId: id,
-              error: "No job row matched"
-            });
-          }
-        } catch (error) {
+        const noting = await Result.tryPromise({
+          try: async () => {
+            const noted = await service.appendJobNoteParagraph(
+              ctx.asSystem.pg,
+              {
+                jobId: id,
+                companyId,
+                text: `Carbon released the job but could not create its picking list: ${picking.error}`
+              }
+            );
+            if (!noted) {
+              logger.error(
+                "Failed to note the picking list failure on the job",
+                {
+                  companyId,
+                  jobId: id,
+                  error: "No job row matched"
+                }
+              );
+            }
+          },
+          catch: (error) => error
+        });
+        if (noting.isErr()) {
           logger.error("Failed to note the picking list failure on the job", {
             companyId,
             jobId: id,
-            error
+            error: noting.error
           });
         }
         warnings.push({
@@ -658,19 +669,22 @@ export const releaseJobs = defineServiceFn({
     // that are already released. One run per location.
     let scheduled = true;
     for (const locationId of locationIds) {
-      try {
-        await runLocationSchedule({
-          db: ctx.asSystem.pg,
-          client: ctx.asSystem.supabase,
-          locationId,
-          companyId,
-          userId: ctx.auditUserId
-        });
-      } catch (error) {
+      const ran = await Result.tryPromise({
+        try: () =>
+          runLocationSchedule({
+            db: ctx.asSystem.pg,
+            client: ctx.asSystem.supabase,
+            locationId,
+            companyId,
+            userId: ctx.auditUserId
+          }),
+        catch: (error) => error
+      });
+      if (ran.isErr()) {
         logger.error("Failed to schedule released jobs", {
           companyId,
           locationId,
-          error
+          error: ran.error
         });
         scheduled = false;
       }
@@ -759,30 +773,34 @@ export const cancelJob = defineServiceFn({
       reasons.length > 0
         ? `The job is cancelled, but ${reasons.join(" and ")}.`
         : null;
-    try {
-      const ended = await service.endOpenProductionEventsForJob(
-        ctx.asSystem.pg,
-        { jobId, companyId, userId }
-      );
-      // Batch timers are not ended here, so every ended event posts.
-      const unposted: string[] = [];
-      for (const event of ended) {
-        const reason = await service.postEndedEvent(ctx, event.id);
-        if (reason) unposted.push(reason);
-      }
-      if (unposted.length > 0) {
-        logger.error("Posting stopped timers failed after a cancel", {
-          companyId,
-          jobId,
-          reasons: unposted
-        });
-        warnings.push("the cost of its stopped timers was not posted");
-      }
-    } catch (error) {
+    const stopped = await Result.tryPromise({
+      try: async () => {
+        const ended = await service.endOpenProductionEventsForJob(
+          ctx.asSystem.pg,
+          { jobId, companyId, userId }
+        );
+        // Batch timers are not ended here, so every ended event posts.
+        const unposted: string[] = [];
+        for (const event of ended) {
+          const reason = await service.postEndedEvent(ctx, event.id);
+          if (reason) unposted.push(reason);
+        }
+        if (unposted.length > 0) {
+          logger.error("Posting stopped timers failed after a cancel", {
+            companyId,
+            jobId,
+            reasons: unposted
+          });
+          warnings.push("the cost of its stopped timers was not posted");
+        }
+      },
+      catch: (error) => error
+    });
+    if (stopped.isErr()) {
       logger.error("Ending running timers failed after a cancel", {
         companyId,
         jobId,
-        error
+        error: stopped.error
       });
       warnings.push("its running timers were not stopped");
     }
@@ -3447,18 +3465,21 @@ export const reorderJobOperations = defineServiceFn({
   async run(ctx, { jobId, orders }) {
     const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    try {
-      await service.updateJobOperationOrder(
-        ctx.asSystem.pg,
-        ctx.company.id,
-        ctx.auditUserId,
-        jobId,
-        Object.entries(orders).map(([id, sortOrder]) => ({ id, sortOrder }))
-      );
-    } catch (err) {
+    const reordered = await Result.tryPromise({
+      try: () =>
+        service.updateJobOperationOrder(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          ctx.auditUserId,
+          jobId,
+          Object.entries(orders).map(([id, sortOrder]) => ({ id, sortOrder }))
+        ),
+      catch: (error) => error
+    });
+    if (reordered.isErr()) {
       return new InternalFailure({
         message: "Failed to update sort order",
-        cause: err
+        cause: reordered.error
       });
     }
     const recalculated = await service.recalculateJob(ctx, jobId, {
@@ -5334,32 +5355,31 @@ export const applyPlanningActions = defineServiceFn({
             row.suggestedDate
         );
         if (dateActions.length > 0) {
-          let outcome:
-            | Awaited<
-                ReturnType<typeof service.applyProductionPlanningDateActions>
-              >
-            | undefined;
-          try {
-            outcome = await service.applyProductionPlanningDateActions(db, {
-              companyId,
-              userId,
-              actions: dateActions.map(({ planningActionId, row }) => ({
-                planningActionId,
-                jobId: row.jobId!,
-                suggestedDate: row.suggestedDate
-              }))
-            });
-          } catch (err) {
+          const rescheduled = await Result.tryPromise({
+            try: () =>
+              service.applyProductionPlanningDateActions(db, {
+                companyId,
+                userId,
+                actions: dateActions.map(({ planningActionId, row }) => ({
+                  planningActionId,
+                  jobId: row.jobId!,
+                  suggestedDate: row.suggestedDate
+                }))
+              }),
+            catch: (error) => error
+          });
+          if (rescheduled.isErr()) {
             // One transaction: none of the dates moved, the actions stay Open.
             logger.error("Failed to reschedule jobs from planning", {
               companyId,
               planningActionIds: dateActions.map((a) => a.planningActionId),
-              error: err
+              error: rescheduled.error
             });
             errors.push(
-              `Failed to reschedule jobs: ${getErrorMessage(err, "unknown error")}`
+              `Failed to reschedule jobs: ${getErrorMessage(rescheduled.error, "unknown error")}`
             );
           }
+          const outcome = rescheduled.isOk() ? rescheduled.value : undefined;
           if (outcome) {
             applied.push(...outcome.applied);
             requiresManualAction.push(...outcome.refused);
@@ -5625,23 +5645,26 @@ export const updatePlannedOrder = defineServiceFn({
     }
     const order = await service.readPlannedOrderForChange(ctx, id, locationId);
     if (isServiceError(order)) return order;
-    let changed: string[];
-    try {
-      changed = await service.updatePlannedOrders(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        edits: [{ id, quantity, dueDate }]
-      });
-    } catch (err) {
+    const updated = await Result.tryPromise({
+      try: () =>
+        service.updatePlannedOrders(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          edits: [{ id, quantity, dueDate }]
+        }),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
       // a due date no planning week holds: the order would have no week
-      if (err instanceof service.PlannedOrderOutsideHorizonError) {
-        return new ValidationRefusal({ message: err.message });
+      if (updated.error instanceof service.PlannedOrderOutsideHorizonError) {
+        return new ValidationRefusal({ message: updated.error.message });
       }
       return new InternalFailure({
         message: "Failed to update the planned order",
-        cause: err
+        cause: updated.error
       });
     }
+    const changed: string[] = updated.value;
     if (changed.length === 0) {
       return new ConflictRefusal({
         message: "The planned order changed since it was read"
@@ -6575,20 +6598,26 @@ export const syncAssemblyToOperation = defineServiceFn({
         message: "This job is locked — steps can't be synced to it"
       });
     }
-    try {
-      return await service.syncAssemblyInstructionToOperation(ctx.asSystem.pg, {
-        assemblyInstructionId: id,
-        operationId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const synced = await Result.tryPromise({
+      try: () =>
+        service.syncAssemblyInstructionToOperation(ctx.asSystem.pg, {
+          assemblyInstructionId: id,
+          operationId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (synced.isErr()) {
       return new RuleRefusal({
         message:
-          err instanceof Error ? err.message : "Failed to sync assembly to BOP",
-        cause: err
+          synced.error instanceof Error
+            ? synced.error.message
+            : "Failed to sync assembly to BOP",
+        cause: synced.error
       });
     }
+    return synced.value;
   }
 });
 /**

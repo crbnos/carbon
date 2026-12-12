@@ -11,6 +11,7 @@ import {
   RateLimitedRefusal
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { Result } from "@carbon/database/postgrest";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { Ratelimit, redis } from "@carbon/kv";
 import { z } from "zod";
@@ -121,21 +122,24 @@ export const startAgentTurn = defineServiceFn({
       return new NotFoundRefusal({ message: "Conversation not found" });
 
     const saveQuestion = async (question: string) => {
-      try {
-        await service.saveUserMessage(ctx.asSystem.pg, {
-          threadId,
-          companyId,
-          userId,
-          text: question,
-          context
-        });
-        return null;
-      } catch (error) {
+      const saved = await Result.tryPromise({
+        try: () =>
+          service.saveUserMessage(ctx.asSystem.pg, {
+            threadId,
+            companyId,
+            userId,
+            text: question,
+            context
+          }),
+        catch: (error) => error
+      });
+      if (saved.isErr()) {
         return new InternalFailure({
           message: "Failed to save your message",
-          cause: error
+          cause: saved.error
         });
       }
+      return null;
     };
     const loadHistory = async () => {
       const history = await service.getModelHistory(client, {

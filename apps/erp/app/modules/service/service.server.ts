@@ -23,6 +23,7 @@ import {
   serviceJobEstimateStatus,
   serviceJobStatus
 } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -166,20 +167,27 @@ export const registerCustomerAsset = defineServiceFn({
         : null);
     if (refused) return refused;
 
-    try {
-      return await service.registerCustomerAsset(ctx.asSystem.pg, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return err instanceof service.CustomerAssetError
-        ? new RuleRefusal({ message: err.message, cause: err })
+    const registered = await Result.tryPromise({
+      try: () =>
+        service.registerCustomerAsset(ctx.asSystem.pg, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (registered.isErr()) {
+      return registered.error instanceof service.CustomerAssetError
+        ? new RuleRefusal({
+            message: registered.error.message,
+            cause: registered.error
+          })
         : new InternalFailure({
             message: "Failed to register the customer asset",
-            cause: err
+            cause: registered.error
           });
     }
+    return registered.value;
   }
 });
 
@@ -583,17 +591,20 @@ export const updateServiceJob = defineServiceFn({
     if (isServiceError(values)) return values;
 
     if (field === "laborBillRate") {
-      try {
-        await service.updateServiceJobLaborBillRate(ctx.asSystem.pg, {
-          ids,
-          companyId: ctx.company.id,
-          updatedBy: ctx.auditUserId,
-          laborBillRate: values.laborBillRate ?? null
-        });
-      } catch (err) {
+      const rated = await Result.tryPromise({
+        try: () =>
+          service.updateServiceJobLaborBillRate(ctx.asSystem.pg, {
+            ids,
+            companyId: ctx.company.id,
+            updatedBy: ctx.auditUserId,
+            laborBillRate: values.laborBillRate ?? null
+          }),
+        catch: (error) => error
+      });
+      if (rated.isErr()) {
         return new InternalFailure({
           message: "Failed to update the bill rate",
-          cause: err
+          cause: rated.error
         });
       }
       return { ids };
@@ -954,19 +965,24 @@ export const sendServiceJobEstimate = defineServiceFn({
 
     // The PDF is filed on the job before anything changes, as a quote's is on
     // Finalize: a send that cannot produce its estimate changes nothing.
-    const rendered = await renderServiceJobEstimatePdf(ctx.asCaller.supabase, {
-      id: jobId,
-      companyId: ctx.company.id,
-      companyGroupId: ctx.company.groupId,
-      locale
-    }).catch((err: unknown) => {
+    const render = await Result.tryPromise({
+      try: () =>
+        renderServiceJobEstimatePdf(ctx.asCaller.supabase, {
+          id: jobId,
+          companyId: ctx.company.id,
+          companyGroupId: ctx.company.groupId,
+          locale
+        }),
+      catch: (error) => error
+    });
+    if (render.isErr()) {
       logger.error("Failed to render the service job estimate", {
         companyId: ctx.company.id,
         serviceJobId: jobId,
-        error: err
+        error: render.error
       });
-      return null;
-    });
+    }
+    const rendered = render.isOk() ? render.value : null;
     if (!rendered) {
       return new InternalFailure({
         message: "Failed to generate the estimate PDF"
@@ -1017,30 +1033,33 @@ export const sendServiceJobEstimate = defineServiceFn({
       return { id: jobId, warning: null };
     }
     // The estimate is Sent either way; a failed email is reported, not undone.
-    try {
-      await service.emailServiceJobEstimate(ctx, {
-        serviceJobId: rendered.estimate.serviceJobId,
-        customerContactId: customerContact,
-        cc,
-        companyName: rendered.companyName,
-        total: rendered.estimate.total,
-        itemName: rendered.estimate.itemName,
-        serial: rendered.estimate.serial,
-        pdf: rendered.pdf,
-        fileName: filed.fileName
-      });
-      return { id: jobId, warning: null };
-    } catch (err) {
+    const emailed = await Result.tryPromise({
+      try: () =>
+        service.emailServiceJobEstimate(ctx, {
+          serviceJobId: rendered.estimate.serviceJobId,
+          customerContactId: customerContact,
+          cc,
+          companyName: rendered.companyName,
+          total: rendered.estimate.total,
+          itemName: rendered.estimate.itemName,
+          serial: rendered.estimate.serial,
+          pdf: rendered.pdf,
+          fileName: filed.fileName
+        }),
+      catch: (error) => error
+    });
+    if (emailed.isErr()) {
       logger.error("Failed to email the service job estimate", {
         companyId: ctx.company.id,
         serviceJobId: jobId,
-        error: err
+        error: emailed.error
       });
       return {
         id: jobId,
         warning: "The estimate is marked Sent, but the email failed"
       };
     }
+    return { id: jobId, warning: null };
   }
 });
 
@@ -1306,19 +1325,22 @@ export const stopServiceJobClock = defineServiceFn({
     const job = await service.editableServiceJob(ctx, serviceJobId);
     if (isServiceError(job)) return job;
 
-    let stopped: string[];
-    try {
-      stopped = await service.stopServiceJobClocks(ctx.asSystem.pg, {
-        serviceJobId,
-        companyId: ctx.company.id,
-        updatedBy: ctx.auditUserId
-      });
-    } catch (err) {
+    const stopping = await Result.tryPromise({
+      try: () =>
+        service.stopServiceJobClocks(ctx.asSystem.pg, {
+          serviceJobId,
+          companyId: ctx.company.id,
+          updatedBy: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (stopping.isErr()) {
       return new InternalFailure({
         message: "Failed to stop the clock",
-        cause: err
+        cause: stopping.error
       });
     }
+    const stopped = stopping.value;
 
     const postingError =
       stopped.length > 0

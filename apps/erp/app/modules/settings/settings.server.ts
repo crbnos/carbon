@@ -23,6 +23,7 @@ import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -1075,20 +1076,23 @@ export const updateSecuritySettings = defineServiceFn({
       .eq("id", ctx.company.id)
       .single();
 
-    let update: Awaited<ReturnType<typeof updateRequireMfaSetting>>;
-    try {
+    const updated = await Result.tryPromise({
       // Settings → Company owns companySettings; this page's permission is the gate.
-      update = await updateRequireMfaSetting(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        requireMfa
-      );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+      try: () =>
+        updateRequireMfaSetting(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          requireMfa
+        ),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
+      if (!(updated.error instanceof EntitlementError)) throw updated.error;
       return new EntitlementRefusal({
         message: "Upgrade to Business to require two-factor authentication"
       });
     }
+    const update = updated.value;
     if (update.error) {
       return new InternalFailure({
         message: "Failed to update two-factor requirement",
@@ -1423,16 +1427,19 @@ export const updateCompanyDetails = defineServiceFn({
         ctx.company.id
       );
       if (refused) return refused;
-      try {
-        await service.updateCompanyWithBaseCurrencyChange(
-          ctx.asSystem.pg,
-          ctx.company.id,
-          { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
-        );
-      } catch (err) {
+      const changed = await Result.tryPromise({
+        try: () =>
+          service.updateCompanyWithBaseCurrencyChange(
+            ctx.asSystem.pg,
+            ctx.company.id,
+            { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
+          ),
+        catch: (error) => error
+      });
+      if (changed.isErr()) {
         return new InternalFailure({
           message: "Failed to update company",
-          cause: err
+          cause: changed.error
         });
       }
     } else {
@@ -1641,17 +1648,20 @@ export const updateSubsidiaryDetails = defineServiceFn({
     ) {
       const refused = await service.refuseBaseCurrencyChange(ctx, id);
       if (refused) return refused;
-      try {
-        await service.updateCompanyWithBaseCurrencyChange(
-          ctx.asSystem.pg,
-          id,
-          { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
-          Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
-        );
-      } catch (error) {
+      const changed = await Result.tryPromise({
+        try: () =>
+          service.updateCompanyWithBaseCurrencyChange(
+            ctx.asSystem.pg,
+            id,
+            { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
+            Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
+          ),
+        catch: (error) => error
+      });
+      if (changed.isErr()) {
         return new InternalFailure({
           message: "Failed to update subsidiary",
-          cause: error
+          cause: changed.error
         });
       }
     } else {
@@ -1811,22 +1821,26 @@ export const testPrinterRoute = defineServiceFn({
       if (apiKey.data) headers["X-API-Key"] = apiKey.data;
     }
 
-    try {
-      const response = await fetch(route.printerUrl, {
-        method: "POST",
-        headers,
-        body: testLabel,
-        signal: AbortSignal.timeout(10_000)
-      });
-      if (!response.ok) {
-        return new UnavailableRefusal({
-          message: `Print failed (${response.status} ${response.statusText})`
-        });
-      }
-    } catch (err) {
+    const printed = await Result.tryPromise({
+      try: () =>
+        fetch(route.printerUrl, {
+          method: "POST",
+          headers,
+          body: testLabel,
+          signal: AbortSignal.timeout(10_000)
+        }),
+      catch: (error) => error
+    });
+    if (printed.isErr()) {
       return new UnavailableRefusal({
-        message: `Print failed: ${err instanceof Error ? err.message : "Unknown error"}`,
-        cause: err
+        message: `Print failed: ${printed.error instanceof Error ? printed.error.message : "Unknown error"}`,
+        cause: printed.error
+      });
+    }
+    const response = printed.value;
+    if (!response.ok) {
+      return new UnavailableRefusal({
+        message: `Print failed (${response.status} ${response.statusText})`
       });
     }
     return { routeId };
@@ -2122,15 +2136,18 @@ export const reprintPrintJob = defineServiceFn({
       });
     }
 
-    try {
-      await trigger("print-job-deliver", {
-        printJobId: job.data.id,
-        companyId: ctx.company.id
-      });
-    } catch (err) {
+    const delivering = await Result.tryPromise({
+      try: () =>
+        trigger("print-job-deliver", {
+          printJobId: job.data.id,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (delivering.isErr()) {
       logger.error("Failed to trigger delivery", {
         companyId: ctx.company.id,
-        error: err
+        error: delivering.error
       });
     }
     return { printJobId: job.data.id };
@@ -2435,25 +2452,28 @@ export const saveDocumentTemplate = defineServiceFn({
     }
 
     // The header layout and the template land together or not at all.
-    try {
-      await service.upsertDocumentTemplate(
-        ctx.asSystem.pg,
-        {
-          companyId: ctx.company.id,
-          documentType: template.documentType,
-          blocks: template.blocks as DocumentBlock[],
-          theme: template.theme as DocumentTheme,
-          settings: template.settings as DocumentSettings,
-          headerSectionId: headerSectionId || null,
-          footerSectionId: template.footerSectionId || null,
-          userId: ctx.auditUserId
-        },
-        header
-      );
-    } catch (err) {
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.upsertDocumentTemplate(
+          ctx.asSystem.pg,
+          {
+            companyId: ctx.company.id,
+            documentType: template.documentType,
+            blocks: template.blocks as DocumentBlock[],
+            theme: template.theme as DocumentTheme,
+            settings: template.settings as DocumentSettings,
+            headerSectionId: headerSectionId || null,
+            footerSectionId: template.footerSectionId || null,
+            userId: ctx.auditUserId
+          },
+          header
+        ),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
       return new InternalFailure({
         message: "Failed to save document layout",
-        cause: err
+        cause: saved.error
       });
     }
     return { documentType: template.documentType };
@@ -2743,18 +2763,21 @@ export const disconnectIntegrationConnection = defineServiceFn({
       return new NotFoundRefusal({ message: "Connection not found" });
     }
 
-    try {
-      await disconnectConnection(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        connection.pieceName,
-        id,
-        ctx.auditUserId
-      );
-    } catch (err) {
+    const disconnected = await Result.tryPromise({
+      try: () =>
+        disconnectConnection(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          connection.pieceName,
+          id,
+          ctx.auditUserId
+        ),
+      catch: (error) => error
+    });
+    if (disconnected.isErr()) {
       return new InternalFailure({
         message: "Failed to disconnect",
-        cause: err
+        cause: disconnected.error
       });
     }
 
@@ -2782,17 +2805,19 @@ export const enableCompanyAuditLog = defineServiceFn({
   input: z.object({}),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
-    try {
-      await enableAuditLog(ctx.asCaller.supabase, ctx.company.id);
-    } catch (err) {
-      if (err instanceof EntitlementError) {
+    const enabled = await Result.tryPromise({
+      try: () => enableAuditLog(ctx.asCaller.supabase, ctx.company.id),
+      catch: (error) => error
+    });
+    if (enabled.isErr()) {
+      if (enabled.error instanceof EntitlementError) {
         return new EntitlementRefusal({
           message: "Upgrade to Business to enable audit logging"
         });
       }
       return new InternalFailure({
         message: "Failed to enable audit logging",
-        cause: err
+        cause: enabled.error
       });
     }
     return { auditLogEnabled: true };
@@ -2817,12 +2842,14 @@ export const disableCompanyAuditLog = defineServiceFn({
         message: "Audit logging cannot be disabled in a controlled environment"
       });
     }
-    try {
-      await disableAuditLog(ctx.asCaller.supabase, ctx.company.id);
-    } catch (err) {
+    const disabled = await Result.tryPromise({
+      try: () => disableAuditLog(ctx.asCaller.supabase, ctx.company.id),
+      catch: (error) => error
+    });
+    if (disabled.isErr()) {
       return new InternalFailure({
         message: "Failed to disable audit logging",
-        cause: err
+        cause: disabled.error
       });
     }
     return { auditLogEnabled: false };
@@ -2834,19 +2861,18 @@ export const getAuditArchiveDownloadUrl = defineServiceFn({
   input: z.object({ archiveId: z.string().min(1) }),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx, { archiveId }) {
-    try {
-      const url = await getArchiveDownloadUrl(
-        ctx.asSystem.supabase,
-        archiveId,
-        ctx.company.id
-      );
-      return { url };
-    } catch (err) {
+    const signed = await Result.tryPromise({
+      try: () =>
+        getArchiveDownloadUrl(ctx.asSystem.supabase, archiveId, ctx.company.id),
+      catch: (error) => error
+    });
+    if (signed.isErr()) {
       return new InternalFailure({
         message: "Failed to generate download URL",
-        cause: err
+        cause: signed.error
       });
     }
+    return { url: signed.value };
   }
 });
 
@@ -2862,23 +2888,27 @@ export const getBillingPortalUrl = defineServiceFn({
         message: "Only the company owner can manage the subscription"
       });
     }
-    try {
-      const plans = await ctx.asCaller.supabase
-        .from("plan")
-        .select("stripePriceId")
-        .eq("userBasedPricing", true);
-      const priceIds = plans.data?.map((plan) => plan.stripePriceId);
-      const url = await getBillingPortalRedirectUrl({
-        companyId: ctx.company.id,
-        priceIds
-      });
-      return { url };
-    } catch (err) {
+    const portal = await Result.tryPromise({
+      try: async () => {
+        const plans = await ctx.asCaller.supabase
+          .from("plan")
+          .select("stripePriceId")
+          .eq("userBasedPricing", true);
+        const priceIds = plans.data?.map((plan) => plan.stripePriceId);
+        return getBillingPortalRedirectUrl({
+          companyId: ctx.company.id,
+          priceIds
+        });
+      },
+      catch: (error) => error
+    });
+    if (portal.isErr()) {
       return new InternalFailure({
         message: "Failed to access billing portal",
-        cause: err
+        cause: portal.error
       });
     }
+    return { url: portal.value };
   }
 });
 
@@ -3685,9 +3715,8 @@ export const saveOeeDeviceMapping = defineServiceFn({
       }
     }
 
-    let result: { error: string | null };
-    try {
-      result =
+    const mapped = await Result.tryPromise({
+      try: async () =>
         workCenterId && device
           ? await upsertWorkCenterDevice(
               ctx.asCaller.supabase,
@@ -3712,13 +3741,16 @@ export const saveOeeDeviceMapping = defineServiceFn({
                 integration: integrationId,
                 externalDeviceId
               }
-            );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+            ),
+      catch: (error) => error
+    });
+    if (mapped.isErr()) {
+      if (!(mapped.error instanceof EntitlementError)) throw mapped.error;
       return new EntitlementRefusal({
-        message: `Failed to save device mapping: ${err.message}`
+        message: `Failed to save device mapping: ${mapped.error.message}`
       });
     }
+    const result: { error: string | null } = mapped.value;
     if (result.error) {
       return new RuleRefusal({
         message: `Failed to save device mapping: ${result.error}`

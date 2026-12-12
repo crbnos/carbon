@@ -29,6 +29,7 @@ import {
   warehouseTransferStatus
 } from "@carbon/database/lifecycle";
 import * as materialRequests from "@carbon/database/material-request";
+import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
 import { syncReceiptBatchQuantities } from "@carbon/database/receipt-batch-numbers";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
@@ -442,18 +443,21 @@ export const postReceipt = defineServiceFn({
 
     // Every line: an API read stops at its row cap, and the claim below
     // compares against what this read.
-    let checked: service.ReceiptPostingState | null;
-    try {
-      checked = await service.readReceiptPostingState(ctx.asSystem.pg, {
-        companyId,
-        receiptId
-      });
-    } catch (error) {
+    const postingState = await Result.tryPromise({
+      try: () =>
+        service.readReceiptPostingState(ctx.asSystem.pg, {
+          companyId,
+          receiptId
+        }),
+      catch: (error) => error
+    });
+    if (postingState.isErr()) {
       return new InternalFailure({
         message: "Failed to post receipt",
-        cause: error
+        cause: postingState.error
       });
     }
+    const checked = postingState.value;
     if (!checked) return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
     const { receipt, lines } = checked;
     if (receipt.status === "Posted") {
@@ -543,20 +547,23 @@ export const postReceipt = defineServiceFn({
     // changed since. Conditional on a postable status, so a concurrent void
     // or post is not flipped back to Pending, and nothing below touches a
     // posted receipt.
-    let claim: service.ReceiptPostingClaim;
-    try {
-      claim = await service.claimReceiptForPosting(ctx.asSystem.pg, {
-        companyId,
-        receiptId,
-        userId,
-        checked
-      });
-    } catch (error) {
+    const claimed = await Result.tryPromise({
+      try: () =>
+        service.claimReceiptForPosting(ctx.asSystem.pg, {
+          companyId,
+          receiptId,
+          userId,
+          checked
+        }),
+      catch: (error) => error
+    });
+    if (claimed.isErr()) {
       return new InternalFailure({
         message: "Failed to post receipt",
-        cause: error
+        cause: claimed.error
       });
     }
+    const claim: service.ReceiptPostingClaim = claimed.value;
     if (!claim.claimed) {
       switch (claim.reason) {
         case "notFound":
@@ -585,43 +592,52 @@ export const postReceipt = defineServiceFn({
       });
 
     let failure: ServiceError | null = null;
-    try {
-      const posted = await invokePosting(
-        ctx,
-        "post-receipt",
-        {
-          receiptId,
-          postingDate,
-          checkedPurchaseOrderLines: checked.purchaseOrderLines.map((line) => ({
-            id: line.id,
-            purchaseQuantity: line.purchaseQuantity,
-            quantityReceived: line.quantityReceived
-          })),
-          surplusSerialIds: claim.surplusIds,
-          claim: claim.claim
-        },
-        service.postReceipt
-      );
-      if (posted.error) {
-        await backToDraft();
-        // Below 500 the posting refused the receipt, in words for the person.
-        return posted.error.status < 500
-          ? service.serverFnFailure(
-              ctx,
-              posted.error,
-              posted.error.message || "Failed to post receipt"
-            )
-          : new InternalFailure({
-              message: "Failed to post receipt",
-              cause: posted.error
-            });
-      }
-    } catch (thrown) {
+    const posting = await Result.tryPromise({
+      try: async () => {
+        const posted = await invokePosting(
+          ctx,
+          "post-receipt",
+          {
+            receiptId,
+            postingDate,
+            checkedPurchaseOrderLines: checked.purchaseOrderLines.map(
+              (line) => ({
+                id: line.id,
+                purchaseQuantity: line.purchaseQuantity,
+                quantityReceived: line.quantityReceived
+              })
+            ),
+            surplusSerialIds: claim.surplusIds,
+            claim: claim.claim
+          },
+          service.postReceipt
+        );
+        if (posted.error) {
+          await backToDraft();
+          // Below 500 the posting refused the receipt, in words for the person.
+          return posted.error.status < 500
+            ? service.serverFnFailure(
+                ctx,
+                posted.error,
+                posted.error.message || "Failed to post receipt"
+              )
+            : new InternalFailure({
+                message: "Failed to post receipt",
+                cause: posted.error
+              });
+        }
+        return null;
+      },
+      catch: (error) => error
+    });
+    if (posting.isErr()) {
       await backToDraft();
       failure = new InternalFailure({
         message: "Failed to post receipt",
-        cause: thrown
+        cause: posting.error
       });
+    } else if (posting.value) {
+      return posting.value;
     }
 
     if (!failure) {
@@ -879,10 +895,9 @@ export const updateReceiptLines = defineServiceFn({
         });
       }
       // Drop serials beyond the new quantity in the same transaction.
-      try {
-        const held = await ctx.asSystem.pg
-          .transaction()
-          .execute(async (trx) => {
+      const updatedLines = await Result.tryPromise({
+        try: () =>
+          ctx.asSystem.pg.transaction().execute(async (trx) => {
             if (!(await holdDraft(trx))) return false;
             const updated = await trx
               .updateTable("receiptLine")
@@ -929,13 +944,17 @@ export const updateReceiptLines = defineServiceFn({
               });
             }
             return true;
-          });
-        if (!held) return new RuleRefusal({ message: RECEIPT_LOCKED });
-      } catch (error) {
+          }),
+        catch: (error) => error
+      });
+      if (updatedLines.isErr()) {
         return new InternalFailure({
           message: "Failed to update receipt lines",
-          cause: error
+          cause: updatedLines.error
         });
+      }
+      if (!updatedLines.value) {
+        return new RuleRefusal({ message: RECEIPT_LOCKED });
       }
       return { ids };
     }
@@ -978,28 +997,31 @@ export const updateReceiptLines = defineServiceFn({
       }
     }
 
-    try {
-      const held = await ctx.asSystem.pg.transaction().execute(async (trx) => {
-        if (!(await holdDraft(trx))) return false;
-        await trx
-          .updateTable("receiptLine")
-          .set({
-            storageUnitId,
-            updatedBy: ctx.auditUserId,
-            updatedAt: datetime.timestamp()
-          })
-          .where("id", "in", ids)
-          .where("companyId", "=", ctx.company.id)
-          .execute();
-        return true;
-      });
-      if (!held) return new RuleRefusal({ message: RECEIPT_LOCKED });
-    } catch (error) {
+    const stored = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute(async (trx) => {
+          if (!(await holdDraft(trx))) return false;
+          await trx
+            .updateTable("receiptLine")
+            .set({
+              storageUnitId,
+              updatedBy: ctx.auditUserId,
+              updatedAt: datetime.timestamp()
+            })
+            .where("id", "in", ids)
+            .where("companyId", "=", ctx.company.id)
+            .execute();
+          return true;
+        }),
+      catch: (error) => error
+    });
+    if (stored.isErr()) {
       return new InternalFailure({
         message: "Failed to update receipt lines",
-        cause: error
+        cause: stored.error
       });
     }
+    if (!stored.value) return new RuleRefusal({ message: RECEIPT_LOCKED });
     return { ids };
   }
 });
@@ -1215,23 +1237,26 @@ export const setReceiptLineSerial = defineServiceFn({
       receiptLineId: input.receiptLineId,
       index: input.index
     };
-    let saved: service.ReceiptSerialBoxResult;
-    try {
-      saved = await service.saveReceiptSerialBox(ctx.asSystem.pg, {
-        ...box,
-        receiptId: input.receiptId,
-        itemId: line.itemId ?? "",
-        serialNumber: input.serialNumber.trim(),
-        expiryDate: input.expiryDate,
-        expiryDateScope: input.expiryDateScope,
-        properties: input.properties
-      });
-    } catch (error) {
+    const saving = await Result.tryPromise({
+      try: () =>
+        service.saveReceiptSerialBox(ctx.asSystem.pg, {
+          ...box,
+          receiptId: input.receiptId,
+          itemId: line.itemId ?? "",
+          serialNumber: input.serialNumber.trim(),
+          expiryDate: input.expiryDate,
+          expiryDateScope: input.expiryDateScope,
+          properties: input.properties
+        }),
+      catch: (error) => error
+    });
+    if (saving.isErr()) {
       return new InternalFailure({
         message: "Failed to update tracking",
-        cause: error
+        cause: saving.error
       });
     }
+    const saved: service.ReceiptSerialBoxResult = saving.value;
 
     if (!saved.ok) {
       switch (saved.reason) {
@@ -1305,19 +1330,22 @@ export const previewReceiptSerialImport = defineServiceFn({
     const loaded = await service.loadReceiptSerialImport(ctx, input);
     if (isServiceError(loaded)) return loaded;
 
-    let state: ReceiptSerialImportState | null;
-    try {
-      state = await service.readReceiptSerialImportState(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        receiptId: input.receiptId,
-        rows: loaded.file.rows
-      });
-    } catch (error) {
+    const stateRead = await Result.tryPromise({
+      try: () =>
+        service.readReceiptSerialImportState(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          receiptId: input.receiptId,
+          rows: loaded.file.rows
+        }),
+      catch: (error) => error
+    });
+    if (stateRead.isErr()) {
       return new InternalFailure({
         message: "Failed to preview the import",
-        cause: service.importFailureCause(error)
+        cause: service.importFailureCause(stateRead.error)
       });
     }
+    const state: ReceiptSerialImportState | null = stateRead.value;
     if (!state) return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
     const plan = planReceiptSerialImport(loaded.file, state);
     const preview = service.receiptSerialImportPreview(ctx, {
@@ -1392,50 +1420,53 @@ export const applyReceiptSerialImport = defineServiceFn({
     const newUnitId = (unit: ReceiptSerialImportWrite) =>
       service.receiptSerialImportUnitId(confirmation.nonce, unit);
 
-    let staged: service.ReceiptSerialImportStage;
-    try {
-      staged = await service.stageReceiptSerialImport(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        receiptId: input.receiptId,
-        userId: ctx.auditUserId,
-        rows: loaded.file.rows,
-        lockTimeout: RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT,
-        plan: (state) => planReceiptSerialImport(loaded.file, state),
-        newUnitId,
-        decide: (state, plan) => {
-          if (!sameUpload) return false;
-          const asPreviewed =
-            confirmation.before ===
-              service.sha256Hex(receiptSerialImportStateKey(state)) &&
-            confirmation.result ===
-              service.sha256Hex(
-                receiptSerialImportResultKey(state, plan, newUnitId)
-              );
-          const alreadyThere =
-            plan.units.length === 0 &&
-            confirmation.result ===
-              service.sha256Hex(receiptSerialImportResultKey(state));
-          if (!asPreviewed && !alreadyThere) return false;
-          // The original change's permission holds for its replay too.
-          if (
-            (plan.changesQuantity || confirmation.changesQuantity) &&
-            !canEdit
-          ) {
-            verdict = "forbidden";
-            return false;
+    const staging = await Result.tryPromise({
+      try: () =>
+        service.stageReceiptSerialImport(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          receiptId: input.receiptId,
+          userId: ctx.auditUserId,
+          rows: loaded.file.rows,
+          lockTimeout: RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT,
+          plan: (state) => planReceiptSerialImport(loaded.file, state),
+          newUnitId,
+          decide: (state, plan) => {
+            if (!sameUpload) return false;
+            const asPreviewed =
+              confirmation.before ===
+                service.sha256Hex(receiptSerialImportStateKey(state)) &&
+              confirmation.result ===
+                service.sha256Hex(
+                  receiptSerialImportResultKey(state, plan, newUnitId)
+                );
+            const alreadyThere =
+              plan.units.length === 0 &&
+              confirmation.result ===
+                service.sha256Hex(receiptSerialImportResultKey(state));
+            if (!asPreviewed && !alreadyThere) return false;
+            // The original change's permission holds for its replay too.
+            if (
+              (plan.changesQuantity || confirmation.changesQuantity) &&
+              !canEdit
+            ) {
+              verdict = "forbidden";
+              return false;
+            }
+            verdict = asPreviewed && plan.units.length > 0 ? "write" : "replay";
+            return verdict === "write";
           }
-          verdict = asPreviewed && plan.units.length > 0 ? "write" : "replay";
-          return verdict === "write";
-        }
-      });
-    } catch (error) {
-      if (service.isLockTimeout(error))
+        }),
+      catch: (error) => error
+    });
+    if (staging.isErr()) {
+      if (service.isLockTimeout(staging.error))
         return new ConflictRefusal({ message: RECEIPT_IMPORT_BUSY });
       return new InternalFailure({
         message: "Failed to apply the import",
-        cause: service.importFailureCause(error)
+        cause: service.importFailureCause(staging.error)
       });
     }
+    const staged: service.ReceiptSerialImportStage = staging.value;
 
     switch (staged.outcome) {
       case "notFound":
@@ -1521,21 +1552,24 @@ export const setReceiptLineSerialProperties = defineServiceFn({
     const line = await service.receiptLineOf(ctx, input);
     if (line instanceof Error) return line;
 
-    let saved: Awaited<ReturnType<typeof service.saveReceiptSerialProperties>>;
-    try {
-      saved = await service.saveReceiptSerialProperties(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        receiptId: input.receiptId,
-        receiptLineId: input.receiptLineId,
-        itemId: line.itemId ?? "",
-        properties: input.properties
-      });
-    } catch (error) {
+    const saving = await Result.tryPromise({
+      try: () =>
+        service.saveReceiptSerialProperties(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          receiptId: input.receiptId,
+          receiptLineId: input.receiptLineId,
+          itemId: line.itemId ?? "",
+          properties: input.properties
+        }),
+      catch: (error) => error
+    });
+    if (saving.isErr()) {
       return new InternalFailure({
         message: "Failed to update tracking",
-        cause: error
+        cause: saving.error
       });
     }
+    const saved = saving.value;
     if (!saved.ok) {
       switch (saved.reason) {
         case "notFound":
@@ -2333,11 +2367,12 @@ export const postShipment = defineServiceFn({
     );
     const expired = entities.filter((entity) => {
       if (!entity.expirationDate) return false;
-      try {
-        return parseDate(entity.expirationDate).compare(today) < 0;
-      } catch {
-        return false;
-      }
+      const expirationDate = entity.expirationDate;
+      const past = Result.try({
+        try: () => parseDate(expirationDate).compare(today) < 0,
+        catch: (error) => error
+      });
+      return past.isOk() ? past.value : false;
     });
     let warning: string | null = null;
     if (expired.length > 0) {
@@ -2404,29 +2439,36 @@ export const postShipment = defineServiceFn({
 
     let failure: ServiceError | null = null;
     let splitEntityIds: string[] = [];
-    try {
-      await service.savePackingSlip(ctx, { shipmentId, locale });
-      const posted = await invokePosting(
-        ctx,
-        "post-shipment",
-        {
-          type: "post",
-          shipmentId,
-          postingDate
-        },
-        service.postShipment
-      );
-      if (posted.error) {
-        await backToDraft();
-        return fromServerFn(ctx, posted.error, "Failed to post shipment");
-      }
-      splitEntityIds = posted.data?.splitEntityIds ?? [];
-    } catch (thrown) {
+    const posting = await Result.tryPromise({
+      try: async () => {
+        await service.savePackingSlip(ctx, { shipmentId, locale });
+        const posted = await invokePosting(
+          ctx,
+          "post-shipment",
+          {
+            type: "post",
+            shipmentId,
+            postingDate
+          },
+          service.postShipment
+        );
+        if (posted.error) {
+          await backToDraft();
+          return fromServerFn(ctx, posted.error, "Failed to post shipment");
+        }
+        splitEntityIds = posted.data?.splitEntityIds ?? [];
+        return null;
+      },
+      catch: (error) => error
+    });
+    if (posting.isErr()) {
       await backToDraft();
       failure = new InternalFailure({
         message: "Failed to post shipment",
-        cause: thrown
+        cause: posting.error
       });
+    } else if (posting.value) {
+      return posting.value;
     }
 
     if (!failure) {
@@ -3145,22 +3187,25 @@ export const createStockTransfer = defineServiceFn({
       }
       return moved();
     };
-    try {
-      pickedLineIds.push(
-        ...(await service.pickUntrackedStockTransferLines(ctx.asSystem.pg, {
-          stockTransferId: created.data.id,
+    const stockTransferId = created.data.id;
+    const picked = await Result.tryPromise({
+      try: () =>
+        service.pickUntrackedStockTransferLines(ctx.asSystem.pg, {
+          stockTransferId,
           companyId: ctx.company.id,
           userId: ctx.auditUserId
-        }))
-      );
-    } catch (error) {
+        }),
+      catch: (error) => error
+    });
+    if (picked.isErr()) {
       logger.error("Moving the lines of a new stock transfer failed", {
         companyId: ctx.company.id,
         stockTransferId: created.data.id,
-        error
+        error: picked.error
       });
-      return failed(getErrorMessage(error, "Moving its lines failed"));
+      return failed(getErrorMessage(picked.error, "Moving its lines failed"));
     }
+    pickedLineIds.push(...picked.value);
 
     // A tracked line that names its unit is picked through the same posting a
     // scan uses, so the source-bin and expiry checks still apply.
@@ -3248,28 +3293,29 @@ export const pickAllStockTransferLines = defineServiceFn({
     if (transfer.data.status === "Draft") {
       return new RuleRefusal({ message: service.STOCK_TRANSFER_NOT_RELEASED });
     }
-    try {
-      const pickedLineIds = await service.pickUntrackedStockTransferLines(
-        ctx.asSystem.pg,
-        {
+    const picked = await Result.tryPromise({
+      try: () =>
+        service.pickUntrackedStockTransferLines(ctx.asSystem.pg, {
           stockTransferId,
           companyId: ctx.company.id,
           userId: ctx.auditUserId
-        }
-      );
-      return { stockTransferId, pickedLineIds };
-    } catch (error) {
+        }),
+      catch: (error) => error
+    });
+    if (picked.isErr()) {
       // The locked re-read can still find it gone or Completed.
-      if (error instanceof NotFoundError) {
+      if (picked.error instanceof NotFoundError) {
         return new NotFoundRefusal({
           message: "The stock transfer could not be found"
         });
       }
-      if (error instanceof service.StockTransferPickRefusal) {
-        return new RuleRefusal({ message: error.message });
+      if (picked.error instanceof service.StockTransferPickRefusal) {
+        return new RuleRefusal({ message: picked.error.message });
       }
-      throw error;
+      throw picked.error;
     }
+    const pickedLineIds = picked.value;
+    return { stockTransferId, pickedLineIds };
   }
 });
 
@@ -3289,17 +3335,21 @@ export const getTrackedStockAtLocation = defineServiceFn({
   permission: { "inventory.stockTransfers": "View" },
 
   async run(ctx, { locationId }) {
-    try {
-      return await service.getTrackedStockAtLocation(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        locationId
-      });
-    } catch (error) {
+    const stock = await Result.tryPromise({
+      try: () =>
+        service.getTrackedStockAtLocation(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          locationId
+        }),
+      catch: (error) => error
+    });
+    if (stock.isErr()) {
       return new InternalFailure({
         message: "Failed to load serial and batch stock",
-        cause: error
+        cause: stock.error
       });
     }
+    return stock.value;
   }
 });
 
@@ -3334,25 +3384,29 @@ export const assignBatchToUnnumberedStock = defineServiceFn({
   permission: { "inventory.quantities": "Edit" },
 
   async run(ctx, input) {
-    try {
-      return await service.assignBatchToUnnumberedStock(ctx.asSystem.pg, {
-        ...input,
-        storageUnitId: input.storageUnitId ?? null,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (error) {
-      if (error instanceof NotFoundError) {
-        return new NotFoundRefusal({ message: error.message });
+    const assigned = await Result.tryPromise({
+      try: () =>
+        service.assignBatchToUnnumberedStock(ctx.asSystem.pg, {
+          ...input,
+          storageUnitId: input.storageUnitId ?? null,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (assigned.isErr()) {
+      if (assigned.error instanceof NotFoundError) {
+        return new NotFoundRefusal({ message: assigned.error.message });
       }
-      if (error instanceof service.AssignBatchRefusal) {
-        return new RuleRefusal({ message: error.message });
+      if (assigned.error instanceof service.AssignBatchRefusal) {
+        return new RuleRefusal({ message: assigned.error.message });
       }
       return new InternalFailure({
         message: "Failed to give the stock a batch",
-        cause: error
+        cause: assigned.error
       });
     }
+    return assigned.value;
   }
 });
 
@@ -3996,16 +4050,20 @@ export const createInventoryCount = defineServiceFn({
 
     // The header and the snapshot are not one transaction: a failed snapshot
     // deletes the header instead of leaving an empty Draft count.
-    try {
-      await service.generateInventoryCountLines(ctx.asSystem.pg, {
-        inventoryCountId: created.data.id,
-        companyId,
-        locationId,
-        createdBy: ctx.auditUserId,
-        storageUnitIds,
-        itemType
-      });
-    } catch (error) {
+    const inventoryCountId = created.data.id;
+    const generated = await Result.tryPromise({
+      try: () =>
+        service.generateInventoryCountLines(ctx.asSystem.pg, {
+          inventoryCountId,
+          companyId,
+          locationId,
+          createdBy: ctx.auditUserId,
+          storageUnitIds,
+          itemType
+        }),
+      catch: (error) => error
+    });
+    if (generated.isErr()) {
       await service.deleteInventoryCount(
         ctx.asCaller.supabase,
         created.data.id,
@@ -4013,7 +4071,7 @@ export const createInventoryCount = defineServiceFn({
       );
       return new InternalFailure({
         message: "Failed to generate count lines",
-        cause: error
+        cause: generated.error
       });
     }
     return { id: created.data.id };
@@ -4151,21 +4209,26 @@ export const postInventoryCount = defineServiceFn({
       return service.inventoryCountPostingFailure(ctx, posted.error);
     }
     // The count is already posted: a failed read only loses the warning.
-    let heldStockWarnings: service.HeldStockWarning[] = [];
-    try {
-      heldStockWarnings = await service.heldStockMovedByCount(
-        ctx.asSystem.pg,
-        ctx.company.id,
-        inventoryCountId,
-        posted.data?.heldTrackedEntityIds ?? []
-      );
-    } catch (error) {
+    const held = await Result.tryPromise({
+      try: () =>
+        service.heldStockMovedByCount(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          inventoryCountId,
+          posted.data?.heldTrackedEntityIds ?? []
+        ),
+      catch: (error) => error
+    });
+    if (held.isErr()) {
       logger.error("Failed to read the held stock a posted count moved", {
         companyId: ctx.company.id,
         inventoryCountId,
-        error
+        error: held.error
       });
     }
+    const heldStockWarnings: service.HeldStockWarning[] = held.isOk()
+      ? held.value
+      : [];
     return { inventoryCountId, heldStockWarnings };
   }
 });
@@ -5110,19 +5173,22 @@ export const scanKanban = defineServiceFn({
 
       // After the status is persisted: the scheduler only places released jobs.
       if (released) {
-        try {
-          await runLocationSchedule({
-            db: ctx.asSystem.pg,
-            client: serviceRole,
-            locationId,
-            companyId,
-            userId
-          });
-        } catch (error) {
+        const scheduled = await Result.tryPromise({
+          try: () =>
+            runLocationSchedule({
+              db: ctx.asSystem.pg,
+              client: serviceRole,
+              locationId,
+              companyId,
+              userId
+            }),
+          catch: (error) => error
+        });
+        if (scheduled.isErr()) {
           logger.error("Failed to schedule a kanban job", {
             companyId,
             jobId,
-            error
+            error: scheduled.error
           });
         }
       }
@@ -5527,20 +5593,23 @@ export const deleteReceiptLine = defineServiceFn({
   input: z.looseObject({ receiptLineId: z.string() }),
   permission: { "inventory.receipts": "Full" },
   async run(ctx, input) {
-    let deleted: Awaited<ReturnType<typeof service.deleteDraftReceiptLine>>;
-    try {
-      // Holds the receipt Draft while it deletes, so a post that has claimed
-      // the receipt never loses a line it is posting.
-      deleted = await service.deleteDraftReceiptLine(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        receiptLineId: input.receiptLineId
-      });
-    } catch (error) {
+    // Holds the receipt Draft while it deletes, so a post that has claimed
+    // the receipt never loses a line it is posting.
+    const deleting = await Result.tryPromise({
+      try: () =>
+        service.deleteDraftReceiptLine(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          receiptLineId: input.receiptLineId
+        }),
+      catch: (error) => error
+    });
+    if (deleting.isErr()) {
       return new InternalFailure({
         message: "Failed to delete receipt line",
-        cause: error
+        cause: deleting.error
       });
     }
+    const deleted = deleting.value;
     if (deleted === "notFound") {
       return new NotFoundRefusal({
         message: "The receipt line could not be found"

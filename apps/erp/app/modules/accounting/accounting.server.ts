@@ -23,6 +23,7 @@ import {
 } from "@carbon/database";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
 import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -311,25 +312,31 @@ export const postDepreciationRun = defineServiceFn({
     const dimensionId = (entityType: string) =>
       (dimensions.data ?? []).find((d) => d.entityType === entityType)?.id;
 
-    try {
-      await service.postDepreciationRun(ctx.asSystem.pg, {
-        depreciationRunId,
-        depreciationRunReadableId: readableId,
-        periods: periods.data,
-        lineIds: lines.data.map((line) => line.id),
-        locationDimensionId: dimensionId("Location"),
-        assetClassDimensionId: dimensionId("FixedAssetClass"),
-        taxEnabled,
-        taxRate,
-        dtlAccountId,
-        dtExpenseAccountId,
-        companyId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return err instanceof service.RunOutOfDateError
-        ? new ConflictRefusal({ message: err.message, cause: err })
-        : service.refusal(ctx, err, "Failed to post depreciation run");
+    const posted = await Result.tryPromise({
+      try: () =>
+        service.postDepreciationRun(ctx.asSystem.pg, {
+          depreciationRunId,
+          depreciationRunReadableId: readableId,
+          periods: periods.data,
+          lineIds: lines.data.map((line) => line.id),
+          locationDimensionId: dimensionId("Location"),
+          assetClassDimensionId: dimensionId("FixedAssetClass"),
+          taxEnabled,
+          taxRate,
+          dtlAccountId,
+          dtExpenseAccountId,
+          companyId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (posted.isErr()) {
+      return posted.error instanceof service.RunOutOfDateError
+        ? new ConflictRefusal({
+            message: posted.error.message,
+            cause: posted.error
+          })
+        : service.refusal(ctx, posted.error, "Failed to post depreciation run");
     }
 
     return { id: depreciationRunId, readableId };
@@ -392,29 +399,30 @@ export const recalculateDepreciationRun = defineServiceFn({
       });
     }
 
-    try {
-      const result = await service.replaceDepreciationRunLines(
-        ctx.asSystem.pg,
-        {
+    const recalculated = await Result.tryPromise({
+      try: () =>
+        service.replaceDepreciationRunLines(ctx.asSystem.pg, {
           depreciationRunId,
           lines: proposal.data.lines,
           companyId,
           userId: ctx.auditUserId
-        }
-      );
-      return {
-        id: depreciationRunId,
-        readableId,
-        lineCount: proposal.data.lines.length,
-        changed: result.changed,
-        deleted: result.deleted
-      };
-    } catch (err) {
+        }),
+      catch: (error) => error
+    });
+    if (recalculated.isErr()) {
       return new InternalFailure({
         message: "Failed to recalculate depreciation run",
-        cause: err
+        cause: recalculated.error
       });
     }
+    const result = recalculated.value;
+    return {
+      id: depreciationRunId,
+      readableId,
+      lineCount: proposal.data.lines.length,
+      changed: result.changed,
+      deleted: result.deleted
+    };
   }
 });
 
@@ -558,23 +566,30 @@ export const reverseDepreciationRun = defineServiceFn({
       });
     }
 
-    try {
-      const reversed = await service.reverseDepreciationRun(ctx.asSystem.pg, {
-        depreciationRunId,
-        periods: periods.data,
-        companyId,
-        userId: ctx.auditUserId
-      });
-      return { id: depreciationRunId, readableId: reversed.depreciationRunId };
-    } catch (err) {
-      return err instanceof service.RunReversalError ||
-        err instanceof MoveRefusedError
-        ? new RuleRefusal({ message: err.message, cause: err })
+    const reversal = await Result.tryPromise({
+      try: () =>
+        service.reverseDepreciationRun(ctx.asSystem.pg, {
+          depreciationRunId,
+          periods: periods.data,
+          companyId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (reversal.isErr()) {
+      return reversal.error instanceof service.RunReversalError ||
+        reversal.error instanceof MoveRefusedError
+        ? new RuleRefusal({
+            message: reversal.error.message,
+            cause: reversal.error
+          })
         : new InternalFailure({
             message: "Failed to reverse depreciation run",
-            cause: err
+            cause: reversal.error
           });
     }
+    const reversed = reversal.value;
+    return { id: depreciationRunId, readableId: reversed.depreciationRunId };
   }
 });
 
@@ -727,25 +742,35 @@ export const postRevenueRecognitionRun = defineServiceFn({
     const dimensionId = (entityType: string) =>
       (dimensions.data ?? []).find((d) => d.entityType === entityType)?.id;
 
-    try {
-      await service.postRevenueRecognitionRun(ctx.asSystem.pg, {
-        runId,
-        companyId,
-        userId: ctx.auditUserId,
-        periods: periods.data,
-        dimensionIds: {
-          customer: dimensionId("Customer"),
-          item: dimensionId("Item"),
-          location: dimensionId("Location"),
-          project: dimensionId("Project"),
-          projectElement: dimensionId("ProjectElement"),
-          supplier: dimensionId("Supplier")
-        }
-      });
-    } catch (err) {
-      return err instanceof service.RunOutOfDateError
-        ? new ConflictRefusal({ message: err.message, cause: err })
-        : service.refusal(ctx, err, "Failed to post revenue recognition run");
+    const posted = await Result.tryPromise({
+      try: () =>
+        service.postRevenueRecognitionRun(ctx.asSystem.pg, {
+          runId,
+          companyId,
+          userId: ctx.auditUserId,
+          periods: periods.data,
+          dimensionIds: {
+            customer: dimensionId("Customer"),
+            item: dimensionId("Item"),
+            location: dimensionId("Location"),
+            project: dimensionId("Project"),
+            projectElement: dimensionId("ProjectElement"),
+            supplier: dimensionId("Supplier")
+          }
+        }),
+      catch: (error) => error
+    });
+    if (posted.isErr()) {
+      return posted.error instanceof service.RunOutOfDateError
+        ? new ConflictRefusal({
+            message: posted.error.message,
+            cause: posted.error
+          })
+        : service.refusal(
+            ctx,
+            posted.error,
+            "Failed to post revenue recognition run"
+          );
     }
 
     return { id: runId };
@@ -849,30 +874,34 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
       });
     }
 
-    try {
-      const reversed = await service.reverseRevenueRecognitionRun(
-        ctx.asSystem.pg,
-        {
+    const reversal = await Result.tryPromise({
+      try: () =>
+        service.reverseRevenueRecognitionRun(ctx.asSystem.pg, {
           runId,
           periods: periods.data,
           companyId,
           userId: ctx.auditUserId
-        }
-      );
-      return {
-        id: runId,
-        readableId: reversed.runId,
-        deleted: reversed.deleted
-      };
-    } catch (err) {
-      return err instanceof service.RunReversalError ||
-        err instanceof MoveRefusedError
-        ? new RuleRefusal({ message: err.message, cause: err })
+        }),
+      catch: (error) => error
+    });
+    if (reversal.isErr()) {
+      return reversal.error instanceof service.RunReversalError ||
+        reversal.error instanceof MoveRefusedError
+        ? new RuleRefusal({
+            message: reversal.error.message,
+            cause: reversal.error
+          })
         : new InternalFailure({
             message: "Failed to reverse revenue recognition run",
-            cause: err
+            cause: reversal.error
           });
     }
+    const reversed = reversal.value;
+    return {
+      id: runId,
+      readableId: reversed.runId,
+      deleted: reversed.deleted
+    };
   }
 });
 
@@ -952,14 +981,17 @@ export const deleteRevenueRecognitionRun = defineServiceFn({
     }
     if (!run.data) return new NotFoundRefusal({ message: "Run not found" });
 
-    try {
-      await service.deleteRevenueRecognitionRun(ctx.asSystem.pg, {
-        runId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusal(ctx, err, "Failed to delete the run");
+    const deleted = await Result.tryPromise({
+      try: () =>
+        service.deleteRevenueRecognitionRun(ctx.asSystem.pg, {
+          runId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (deleted.isErr()) {
+      return service.refusal(ctx, deleted.error, "Failed to delete the run");
     }
     return { id: runId, type: run.data.type };
   }
@@ -996,26 +1028,30 @@ export const lockPeriod = defineServiceFn({
       return service.refusal(ctx, result.error, "Failed to lock period");
     // The lock is the monthly trigger of the indirect rate run
     // (Government Contracting 5b). A failed send never fails the lock.
-    try {
-      const pools = await client
-        .from("indirectPool")
-        .select("id", { count: "exact", head: true })
-        .eq("companyId", companyId)
-        .eq("active", true)
-        .eq("appliesToProjects", true);
-      if (pools.error) throw pools.error;
-      if ((pools.count ?? 0) > 0) {
-        await trigger("indirect-rates", {
-          companyId,
-          accountingPeriodId: periodId,
-          userId: ctx.auditUserId
-        });
-      }
-    } catch (e) {
+    const sent = await Result.tryPromise({
+      try: async () => {
+        const pools = await client
+          .from("indirectPool")
+          .select("id", { count: "exact", head: true })
+          .eq("companyId", companyId)
+          .eq("active", true)
+          .eq("appliesToProjects", true);
+        if (pools.error) throw pools.error;
+        if ((pools.count ?? 0) > 0) {
+          await trigger("indirect-rates", {
+            companyId,
+            accountingPeriodId: periodId,
+            userId: ctx.auditUserId
+          });
+        }
+      },
+      catch: (error) => error
+    });
+    if (sent.isErr()) {
       periodCloseLogger.warning("Failed to send the indirect rate run", {
         companyId,
         periodId,
-        error: e
+        error: sent.error
       });
     }
     return { periodId, closeStatus: "Locked" as const };
@@ -1035,26 +1071,30 @@ export const updateBurdenSettings = defineServiceFn({
   permission: { "settings.accounting": "Edit" },
   async run(ctx, input) {
     const companyId = ctx.company.id;
-    try {
-      const update = await updateBurdenSettingsEe(ctx.asCaller.supabase, {
-        ...input,
-        companyId,
-        userId: ctx.auditUserId
-      });
-      if (update.error) {
-        periodCloseLogger.error("Failed to update the burden settings", {
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateBurdenSettingsEe(ctx.asCaller.supabase, {
+          ...input,
           companyId,
-          error: update.error
-        });
-        return new InternalFailure({
-          message: "Failed to save the burden settings",
-          cause: update.error
-        });
-      }
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      if (!(saved.error instanceof EntitlementError)) throw saved.error;
       return new EntitlementRefusal({
         message: "Upgrade to use indirect rates"
+      });
+    }
+    const update = saved.value;
+    if (update.error) {
+      periodCloseLogger.error("Failed to update the burden settings", {
+        companyId,
+        error: update.error
+      });
+      return new InternalFailure({
+        message: "Failed to save the burden settings",
+        cause: update.error
       });
     }
     return { success: true, message: "Burden settings saved" };
@@ -1075,28 +1115,31 @@ export const computePeriodBurden = defineServiceFn({
   permission: { "accounting.accountingPeriods": "Edit" },
   async run(ctx, { periodId }) {
     const companyId = ctx.company.id;
-    try {
-      const result = await runIndirectRatePeriod(
-        ctx.asSystem.pg,
-        ctx.asCaller.supabase,
-        { companyId, userId: ctx.auditUserId, accountingPeriodId: periodId }
-      );
-      if (result.error)
-        return new RuleRefusal({ message: result.error.message });
-    } catch (e) {
-      if (e instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: e.message });
+    const computed = await Result.tryPromise({
+      try: () =>
+        runIndirectRatePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+          companyId,
+          userId: ctx.auditUserId,
+          accountingPeriodId: periodId
+        }),
+      catch: (error) => error
+    });
+    if (computed.isErr()) {
+      if (computed.error instanceof EntitlementError) {
+        return new EntitlementRefusal({ message: computed.error.message });
       }
       periodCloseLogger.error("Failed to compute burden", {
         companyId,
         periodId,
-        error: e
+        error: computed.error
       });
       return new InternalFailure({
         message: "Failed to compute burden",
-        cause: e
+        cause: computed.error
       });
     }
+    const result = computed.value;
+    if (result.error) return new RuleRefusal({ message: result.error.message });
     return { periodId, burdenComputed: true as const };
   }
 });
@@ -1116,29 +1159,32 @@ export const closePeriodEarnedValue = defineServiceFn({
   permission: { "accounting.accountingPeriods": "Edit" },
   async run(ctx, { periodId }) {
     const companyId = ctx.company.id;
-    try {
-      const result = await closeEarnedValuePeriod(
-        ctx.asSystem.pg,
-        ctx.asCaller.supabase,
-        { companyId, userId: ctx.auditUserId, accountingPeriodId: periodId }
-      );
-      if (result.error)
-        return new RuleRefusal({ message: result.error.message });
-      return { periodId, ...result.data };
-    } catch (e) {
-      if (e instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: e.message });
+    const closed = await Result.tryPromise({
+      try: () =>
+        closeEarnedValuePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+          companyId,
+          userId: ctx.auditUserId,
+          accountingPeriodId: periodId
+        }),
+      catch: (error) => error
+    });
+    if (closed.isErr()) {
+      if (closed.error instanceof EntitlementError) {
+        return new EntitlementRefusal({ message: closed.error.message });
       }
       periodCloseLogger.error("Failed to close earned value", {
         companyId,
         periodId,
-        error: e
+        error: closed.error
       });
       return new InternalFailure({
         message: "Failed to close earned value",
-        cause: e
+        cause: closed.error
       });
     }
+    const result = closed.value;
+    if (result.error) return new RuleRefusal({ message: result.error.message });
+    return { periodId, ...result.data };
   }
 });
 
@@ -1849,28 +1895,36 @@ export const disposeFixedAsset = defineServiceFn({
     const dimensionId = (entityType: string) =>
       (dimensions.data ?? []).find((d) => d.entityType === entityType)?.id;
 
-    try {
-      await service.postDisposal(ctx.asSystem.pg, {
-        fixedAssetId,
-        fixedAssetReadableId: asset.data.fixedAssetId,
-        disposalDate,
-        disposalMethod: "Scrapping",
-        acquisitionCost: Number(asset.data.acquisitionCost),
-        accumulatedDepreciation: Number(asset.data.accumulatedDepreciation),
-        locationId: asset.data.locationId,
-        fixedAssetClassId: asset.data.fixedAssetClassId,
-        assetAccountId: assetClass.assetAccountId,
-        accumulatedDepreciationAccountId:
-          assetClass.accumulatedDepreciationAccountId,
-        lossOnDisposalAccountId: assetClass.lossOnDisposalAccountId,
-        accountingPeriodId: period.data,
-        locationDimensionId: dimensionId("Location"),
-        assetClassDimensionId: dimensionId("FixedAssetClass"),
-        companyId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusal(ctx, err, "Failed to post asset disposal");
+    const accountingPeriodId = period.data;
+    const posted = await Result.tryPromise({
+      try: () =>
+        service.postDisposal(ctx.asSystem.pg, {
+          fixedAssetId,
+          fixedAssetReadableId: asset.data.fixedAssetId,
+          disposalDate,
+          disposalMethod: "Scrapping",
+          acquisitionCost: Number(asset.data.acquisitionCost),
+          accumulatedDepreciation: Number(asset.data.accumulatedDepreciation),
+          locationId: asset.data.locationId,
+          fixedAssetClassId: asset.data.fixedAssetClassId,
+          assetAccountId: assetClass.assetAccountId,
+          accumulatedDepreciationAccountId:
+            assetClass.accumulatedDepreciationAccountId,
+          lossOnDisposalAccountId: assetClass.lossOnDisposalAccountId,
+          accountingPeriodId,
+          locationDimensionId: dimensionId("Location"),
+          assetClassDimensionId: dimensionId("FixedAssetClass"),
+          companyId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (posted.isErr()) {
+      return service.refusal(
+        ctx,
+        posted.error,
+        "Failed to post asset disposal"
+      );
     }
     return { fixedAssetId };
   }
@@ -1950,50 +2004,53 @@ export const registerFixedAsset = defineServiceFn({
     const dimensionId = (entityType: string) =>
       dimensions.data.find((d) => d.entityType === entityType)?.id;
 
-    try {
-      // A GL entry (Dr asset / Cr owner equity) rather than a bare status
-      // flip, so no capitalized asset exists without a journal. An asset in a
-      // construction-in-progress class is registered as Under Construction: it
-      // accumulates cost until it is capitalized into its in-service class,
-      // and is not depreciated before then.
-      await service.postAssetRegistration(ctx.asSystem.pg, {
-        fixedAssetId,
-        fixedAssetReadableId: asset.data.fixedAssetId,
-        registration,
-        posting: {
-          locationId: asset.data.locationId,
-          fixedAssetClassId: asset.data.fixedAssetClassId,
-          assetAccountId: assetClass.assetAccountId,
-          accumulatedDepreciationAccountId:
-            assetClass.accumulatedDepreciationAccountId,
-          offsetAccountId: defaults.data.retainedEarningsAccount,
-          locationDimensionId: dimensionId("Location"),
-          assetClassDimensionId: dimensionId("FixedAssetClass"),
-          resolveAccountingPeriodId: async (postingDate) => {
-            // Accounting → Periods owns the period: found or created as
-            // the system, for this company.
-            const period = await service.getOrCreateAccountingPeriod(
-              ctx.asSystem.supabase,
-              companyId,
-              postingDate,
-              "accounting"
-            );
-            if (period.error || !period.data) {
-              throw new Error(
-                period.error?.message ?? "Failed to get accounting period"
+    // A GL entry (Dr asset / Cr owner equity) rather than a bare status
+    // flip, so no capitalized asset exists without a journal. An asset in a
+    // construction-in-progress class is registered as Under Construction: it
+    // accumulates cost until it is capitalized into its in-service class,
+    // and is not depreciated before then.
+    const registered = await Result.tryPromise({
+      try: () =>
+        service.postAssetRegistration(ctx.asSystem.pg, {
+          fixedAssetId,
+          fixedAssetReadableId: asset.data.fixedAssetId,
+          registration,
+          posting: {
+            locationId: asset.data.locationId,
+            fixedAssetClassId: asset.data.fixedAssetClassId,
+            assetAccountId: assetClass.assetAccountId,
+            accumulatedDepreciationAccountId:
+              assetClass.accumulatedDepreciationAccountId,
+            offsetAccountId: defaults.data.retainedEarningsAccount,
+            locationDimensionId: dimensionId("Location"),
+            assetClassDimensionId: dimensionId("FixedAssetClass"),
+            resolveAccountingPeriodId: async (postingDate) => {
+              // Accounting → Periods owns the period: found or created as
+              // the system, for this company.
+              const period = await service.getOrCreateAccountingPeriod(
+                ctx.asSystem.supabase,
+                companyId,
+                postingDate,
+                "accounting"
               );
+              if (period.error || !period.data) {
+                throw new Error(
+                  period.error?.message ?? "Failed to get accounting period"
+                );
+              }
+              return period.data;
             }
-            return period.data;
-          }
-        },
-        status: assetClass.isConstructionInProgress
-          ? "Under Construction"
-          : "Active",
-        companyId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusal(ctx, err, "Failed to register asset");
+          },
+          status: assetClass.isConstructionInProgress
+            ? "Under Construction"
+            : "Active",
+          companyId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (registered.isErr()) {
+      return service.refusal(ctx, registered.error, "Failed to register asset");
     }
     return { fixedAssetId };
   }
@@ -2133,10 +2190,9 @@ export const updateCurrency = defineServiceFn({
       }
     }
 
-    try {
-      const saved = await service.saveCurrencyWithRateOverride(
-        ctx.asSystem.pg,
-        {
+    const updated = await Result.tryPromise({
+      try: () =>
+        service.saveCurrencyWithRateOverride(ctx.asSystem.pg, {
           currencyId: input.currencyId,
           companyId,
           companyGroupId: ctx.company.groupId,
@@ -2147,15 +2203,17 @@ export const updateCurrency = defineServiceFn({
             customFields: input.customFields ?? {}
           },
           overrideRate
-        }
-      );
-      if (!saved) return new NotFoundRefusal({ message: "Currency not found" });
-    } catch (err) {
+        }),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
       return new InternalFailure({
         message: "Failed to update currency",
-        cause: err
+        cause: updated.error
       });
     }
+    const saved = updated.value;
+    if (!saved) return new NotFoundRefusal({ message: "Currency not found" });
     return { currencyId: input.currencyId };
   }
 });

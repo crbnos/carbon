@@ -32,6 +32,7 @@ import {
   supplierQuoteStatus,
   supplierSupplierStatus
 } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
   convertUnitPrice,
@@ -586,31 +587,38 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       );
 
       for (const email of emails) {
-        try {
-          const link = `${ERP_URL}${path.to.externalSupplierQuote(email.externalLinkId)}`;
-          const body = `Hey ${email.firstName},\n\nPlease provide pricing and lead time(s) for the linked quote:`;
-          const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
-          await trigger("send-email", {
-            document: true,
-            to: [user.data.email, email.to],
-            from: user.data.email,
-            subject: `Supplier Quote ${email.quoteReadableId} from ${company.data.name}`,
-            html: [
-              body.replace(/\n/g, "<br>"),
-              `<br><a href="${link}">${link}</a>`,
-              itemFiles.html,
-              notesHtml ? `<br><br>${notesHtml}` : "",
-              `<br><br>${signature.replace(/\n/g, "<br>")}`
-            ].join(""),
-            text: `${body}\n\n${link}${itemFiles.text}\n\n${signature}`,
-            attachments: [
-              ...attachments.map(({ filename, path }) => ({ filename, path })),
-              ...itemFiles.attachments
-            ],
-            companyId
-          });
-        } catch (err) {
-          logger.error("Failed to send email", { error: err });
+        const sent = await Result.tryPromise({
+          try: async () => {
+            const link = `${ERP_URL}${path.to.externalSupplierQuote(email.externalLinkId)}`;
+            const body = `Hey ${email.firstName},\n\nPlease provide pricing and lead time(s) for the linked quote:`;
+            const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
+            await trigger("send-email", {
+              document: true,
+              to: [user.data.email, email.to],
+              from: user.data.email,
+              subject: `Supplier Quote ${email.quoteReadableId} from ${company.data.name}`,
+              html: [
+                body.replace(/\n/g, "<br>"),
+                `<br><a href="${link}">${link}</a>`,
+                itemFiles.html,
+                notesHtml ? `<br><br>${notesHtml}` : "",
+                `<br><br>${signature.replace(/\n/g, "<br>")}`
+              ].join(""),
+              text: `${body}\n\n${link}${itemFiles.text}\n\n${signature}`,
+              attachments: [
+                ...attachments.map(({ filename, path }) => ({
+                  filename,
+                  path
+                })),
+                ...itemFiles.attachments
+              ],
+              companyId
+            });
+          },
+          catch: (error) => error
+        });
+        if (sent.isErr()) {
+          logger.error("Failed to send email", { error: sent.error });
         }
       }
     }
@@ -693,11 +701,14 @@ export const updateSupplierQuotes = defineServiceFn({
     } else if (field === "expirationDate") {
       let expirationDate: CalendarDate | null = null;
       if (value) {
-        try {
-          expirationDate = parseDate(value);
-        } catch {
+        const parsed = Result.try({
+          try: () => parseDate(value),
+          catch: (error) => error
+        });
+        if (parsed.isErr()) {
           return new ValidationRefusal({ message: "Invalid expiration date" });
         }
+        expirationDate = parsed.value;
       }
       // Expiry is judged on the company's calendar — one set of books, one
       // "today" — not the server's or the editing user's.
@@ -953,27 +964,30 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       contact.data.contact.firstName || "there"
     },\n\nPlease provide pricing and lead time(s) for the linked quote:`;
     const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
-    try {
-      await trigger("send-email", {
-        document: true,
-        to: [user.data.email, contact.data.contact.email].filter(
-          Boolean
-        ) as string[],
-        cc: cc?.length ? cc : undefined,
-        from: user.data.email,
-        subject: `Supplier Quote ${quote.data.supplierQuoteId} from ${company.data.name}`,
-        html: `${body.replace(/\n/g, "<br>")}<br><a href="${url}">${url}</a>${itemFiles.html}<br><br>${signature.replace(/\n/g, "<br>")}`,
-        text: `${body}\n\n${url}${itemFiles.text}\n\n${signature}`,
-        attachments: [
-          ...attachments.map(({ filename, path }) => ({ filename, path })),
-          ...itemFiles.attachments
-        ],
-        companyId
-      });
-    } catch (err) {
+    const sent = await Result.tryPromise({
+      try: () =>
+        trigger("send-email", {
+          document: true,
+          to: [user.data.email, contact.data.contact.email].filter(
+            Boolean
+          ) as string[],
+          cc: cc?.length ? cc : undefined,
+          from: user.data.email,
+          subject: `Supplier Quote ${quote.data.supplierQuoteId} from ${company.data.name}`,
+          html: `${body.replace(/\n/g, "<br>")}<br><a href="${url}">${url}</a>${itemFiles.html}<br><br>${signature.replace(/\n/g, "<br>")}`,
+          text: `${body}\n\n${url}${itemFiles.text}\n\n${signature}`,
+          attachments: [
+            ...attachments.map(({ filename, path }) => ({ filename, path })),
+            ...itemFiles.attachments
+          ],
+          companyId
+        }),
+      catch: (error) => error
+    });
+    if (sent.isErr()) {
       return new InternalFailure({
         message: "Failed to send email",
-        cause: err
+        cause: sent.error
       });
     }
     return { supplierQuoteId };
@@ -1204,16 +1218,19 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     }
     const groupIds = settings.data?.supplierQuoteNotificationGroup ?? [];
     if (groupIds.length > 0) {
-      try {
-        await trigger("notify", {
-          companyId,
-          documentId: supplierQuoteId,
-          event: NotificationEvent.SupplierQuoteResponse,
-          recipient: { type: "group", groupIds }
-        });
-      } catch (err) {
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            companyId,
+            documentId: supplierQuoteId,
+            event: NotificationEvent.SupplierQuoteResponse,
+            recipient: { type: "group", groupIds }
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger supplier quote notification", {
-          error: err
+          error: notified.error
         });
       }
     }
@@ -1388,16 +1405,23 @@ export const requestSupplierApproval = defineServiceFn({
     }
 
     if (opened.approverIds.length > 0) {
-      await trigger("notify", {
-        event: NotificationEvent.ApprovalRequested,
-        companyId,
-        documentId: supplierId,
-        documentType: "supplier",
-        recipient: { type: "users", userIds: opened.approverIds },
-        from: userId
-      }).catch((e) =>
-        logger.error("Failed to trigger approval notification", { error: e })
-      );
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event: NotificationEvent.ApprovalRequested,
+            companyId,
+            documentId: supplierId,
+            documentType: "supplier",
+            recipient: { type: "users", userIds: opened.approverIds },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
+        logger.error("Failed to trigger approval notification", {
+          error: notified.error
+        });
+      }
     }
     return { supplierId };
   }
@@ -1499,21 +1523,26 @@ export const decideSupplierApproval = defineServiceFn({
     }
 
     if (result.requestedBy !== userId) {
-      await trigger("notify", {
-        event:
-          decision === "Approved"
-            ? NotificationEvent.ApprovalApproved
-            : NotificationEvent.ApprovalRejected,
-        companyId,
-        documentId: supplierId,
-        documentType: "supplier",
-        recipient: { type: "user", userId: result.requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event:
+              decision === "Approved"
+                ? NotificationEvent.ApprovalApproved
+                : NotificationEvent.ApprovalRejected,
+            companyId,
+            documentId: supplierId,
+            documentType: "supplier",
+            recipient: { type: "user", userId: result.requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger approval decision notification", {
-          error: e
-        })
-      );
+          error: notified.error
+        });
+      }
     }
     return { supplierId, decision };
   }
@@ -1627,14 +1656,17 @@ export const cancelReturnOrder = defineServiceFn({
   permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId }) {
-    try {
-      await service.cancelPurchaseReturnOrder(ctx.asSystem.pg, {
-        id: purchaseReturnOrderId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusedBy(ctx, err, "Failed to update status");
+    const cancelled = await Result.tryPromise({
+      try: () =>
+        service.cancelPurchaseReturnOrder(ctx.asSystem.pg, {
+          id: purchaseReturnOrderId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (cancelled.isErr()) {
+      return service.refusedBy(ctx, cancelled.error, "Failed to update status");
     }
     return { purchaseReturnOrderId };
   }
@@ -1654,14 +1686,17 @@ export const reopenReturnOrder = defineServiceFn({
   permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId }) {
-    try {
-      await service.reopenPurchaseReturnOrder(ctx.asSystem.pg, {
-        id: purchaseReturnOrderId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusedBy(ctx, err, "Failed to update status");
+    const reopened = await Result.tryPromise({
+      try: () =>
+        service.reopenPurchaseReturnOrder(ctx.asSystem.pg, {
+          id: purchaseReturnOrderId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (reopened.isErr()) {
+      return service.refusedBy(ctx, reopened.error, "Failed to update status");
     }
     return { purchaseReturnOrderId };
   }
@@ -2232,9 +2267,18 @@ export const updatePurchaseOrders = defineServiceFn({
       const amendableIds = [...(before?.data?.values() ?? [])]
         .filter((order) => isPurchaseOrderAmendable(order.status))
         .map((order) => order.id);
-      const priorVersions = await service
-        .getPurchaseOrderVersions(ctx.asSystem.pg, companyId, amendableIds)
-        .catch((error: unknown) => failed(error));
+      const versions = await Result.tryPromise({
+        try: () =>
+          service.getPurchaseOrderVersions(
+            ctx.asSystem.pg,
+            companyId,
+            amendableIds
+          ),
+        catch: (error) => error
+      });
+      const priorVersions = versions.isOk()
+        ? versions.value
+        : failed(versions.error);
       if (isServiceError(priorVersions)) return priorVersions;
 
       const update = await client
@@ -2246,24 +2290,27 @@ export const updatePurchaseOrders = defineServiceFn({
 
       for (const order of before?.data?.values() ?? []) {
         if (!isPurchaseOrderAmendable(order.status)) continue;
-        await service
-          .settlePurchaseOrderAmendment(
-            ctx.asSystem.pg,
-            ctx.asSystem.supabase,
-            {
-              companyId,
-              userId: ctx.auditUserId,
-              purchaseOrderId: order.id,
-              previousTotal: order.total,
-              priorVersion: priorVersions.get(order.id)
-            }
-          )
-          .catch((error) =>
-            logger.error(
-              "Failed to settle the approval of an edited purchase order",
-              { companyId, purchaseOrderId: order.id, error }
-            )
+        const settled = await Result.tryPromise({
+          try: () =>
+            service.settlePurchaseOrderAmendment(
+              ctx.asSystem.pg,
+              ctx.asSystem.supabase,
+              {
+                companyId,
+                userId: ctx.auditUserId,
+                purchaseOrderId: order.id,
+                previousTotal: order.total,
+                priorVersion: priorVersions.get(order.id)
+              }
+            ),
+          catch: (error) => error
+        });
+        if (settled.isErr()) {
+          logger.error(
+            "Failed to settle the approval of an edited purchase order",
+            { companyId, purchaseOrderId: order.id, error: settled.error }
           );
+        }
       }
       return { ids };
     });
@@ -2858,48 +2905,54 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         });
       }
 
-      try {
-        if (pending.purchaseOrderId) {
-          const receipts = await service.getPurchaseOrderForceDeleteReceipts(
-            system,
-            { companyId, purchaseOrderId: pending.purchaseOrderId }
-          );
-          for (const receipt of receipts) {
-            if (receipt.status !== "Posted") continue;
-            const voided = await invokePosting(
-              ctx,
-              "post-receipt",
-              { type: "void" as const, receiptId: receipt.id },
-              postReceipt
+      const voiding = await Result.tryPromise({
+        try: async () => {
+          if (pending.purchaseOrderId) {
+            const receipts = await service.getPurchaseOrderForceDeleteReceipts(
+              system,
+              { companyId, purchaseOrderId: pending.purchaseOrderId }
             );
-            if (!voided.error) continue;
-            // Reversed by adjusting the stock out, in step 2.
-            if (
-              voided.error.status < 500 &&
-              (voided.error.message === INVENTORY_VOID_BEFORE_CUTOVER_ERROR ||
-                voided.error.message === RECEIPT_VOID_STOCK_MOVED_ERROR)
-            ) {
-              continue;
+            for (const receipt of receipts) {
+              if (receipt.status !== "Posted") continue;
+              const voided = await invokePosting(
+                ctx,
+                "post-receipt",
+                { type: "void" as const, receiptId: receipt.id },
+                postReceipt
+              );
+              if (!voided.error) continue;
+              // Reversed by adjusting the stock out, in step 2.
+              if (
+                voided.error.status < 500 &&
+                (voided.error.message === INVENTORY_VOID_BEFORE_CUTOVER_ERROR ||
+                  voided.error.message === RECEIPT_VOID_STOCK_MOVED_ERROR)
+              ) {
+                continue;
+              }
+              await release();
+              return voided.error.status < 500
+                ? new RuleRefusal({
+                    message: `${receipt.readableId} could not be reversed: ${voided.error.message}`
+                  })
+                : new InternalFailure({
+                    message: `Failed to reverse ${receipt.readableId}`,
+                    cause: voided.error
+                  });
             }
-            await release();
-            return voided.error.status < 500
-              ? new RuleRefusal({
-                  message: `${receipt.readableId} could not be reversed: ${voided.error.message}`
-                })
-              : new InternalFailure({
-                  message: `Failed to reverse ${receipt.readableId}`,
-                  cause: voided.error
-                });
           }
-        }
-        reversal = await service.resolveForceDeleteReversalAccounting(system, {
-          companyId,
-          userId
-        });
-      } catch (error) {
+          return service.resolveForceDeleteReversalAccounting(system, {
+            companyId,
+            userId
+          });
+        },
+        catch: (error) => error
+      });
+      if (voiding.isErr()) {
         await release();
-        throw error;
+        throw voiding.error;
       }
+      if (isServiceError(voiding.value)) return voiding.value;
+      reversal = voiding.value;
     }
 
     const settled = await ctx.transaction(async (tx) => {
@@ -3000,25 +3053,30 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           return new RuleRefusal({ message: reversible.refusal });
         }
         const plan = reversible.plan;
-        try {
-          await service.reverseReceiptsByAdjustment(db, {
-            companyId,
-            userId,
-            purchaseOrderId,
-            purchaseOrderReadableId: request.purchaseOrderReadableId,
-            receipts: receipts.filter((receipt) => receipt.status === "Posted"),
-            removals: plan.removals,
-            reversal
-          });
-        } catch (error) {
+        const adjusted = await Result.tryPromise({
+          try: () =>
+            service.reverseReceiptsByAdjustment(db, {
+              companyId,
+              userId,
+              purchaseOrderId,
+              purchaseOrderReadableId: request.purchaseOrderReadableId,
+              receipts: receipts.filter(
+                (receipt) => receipt.status === "Posted"
+              ),
+              removals: plan.removals,
+              reversal
+            }),
+          catch: (error) => error
+        });
+        if (adjusted.isErr()) {
           // A stock rule raised by the database (held stock, a picked Put
           // Away): a refusal in words for the person, as the void gives it.
-          if (error instanceof InvalidInputError) {
-            return new RuleRefusal({ message: error.message });
+          if (adjusted.error instanceof InvalidInputError) {
+            return new RuleRefusal({ message: adjusted.error.message });
           }
           return new InternalFailure({
             message: "Cannot force delete",
-            cause: error
+            cause: adjusted.error
           });
         }
         const drafts = receipts.filter((receipt) => receipt.status === "Draft");
@@ -3696,18 +3754,23 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           ? await getApproverUserIdsForRule(system, rule.data)
           : [];
         if (approverIds.length > 0) {
-          await trigger("notify", {
-            event: NotificationEvent.ApprovalRequested,
-            companyId,
-            documentId: purchaseOrderId,
-            documentType: "purchaseOrder",
-            recipient: { type: "users", userIds: approverIds },
-            from: userId
-          }).catch((e) =>
+          const notified = await Result.tryPromise({
+            try: () =>
+              trigger("notify", {
+                event: NotificationEvent.ApprovalRequested,
+                companyId,
+                documentId: purchaseOrderId,
+                documentType: "purchaseOrder",
+                recipient: { type: "users", userIds: approverIds },
+                from: userId
+              }),
+            catch: (error) => error
+          });
+          if (notified.isErr()) {
             logger.error("Failed to trigger approval notification", {
-              error: e
-            })
-          );
+              error: notified.error
+            });
+          }
         }
       }
       return { purchaseOrderId, needsApproval: true, budgetWarning };
@@ -3744,69 +3807,78 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     if (isServiceError(pdf)) return pdf;
 
     if (notification === "Email" && supplierContact) {
-      try {
-        const email = await service.purchaseOrderEmail(ctx, {
-          purchaseOrderId,
-          supplierContactId: supplierContact,
-          locale: locale ?? "en-US"
-        });
-        if (email) {
-          const interactionId = email.purchaseOrder.supplierInteractionId;
-          const defaults = await service.getDefaultAttachmentsForPO(system, {
-            companyId,
-            supplierId: email.purchaseOrder.supplierId ?? null,
-            itemIds: [
-              ...new Set(
-                email.lines.flatMap((line) =>
-                  line.itemId ? [line.itemId] : []
-                )
-              )
-            ]
+      const sent = await Result.tryPromise({
+        try: async () => {
+          const email = await service.purchaseOrderEmail(ctx, {
+            purchaseOrderId,
+            supplierContactId: supplierContact,
+            locale: locale ?? "en-US"
           });
-          const attachments = [
-            ...(await service.signedAttachments(system, companyId, [
-              { filename: pdf.fileName, path: pdf.path }
-            ])),
-            ...(interactionId
-              ? await service.interactionAttachments(
-                  system,
-                  companyId,
-                  interactionId,
-                  { withoutPurchaseOrderPdfs: true }
-                )
-              : []),
-            ...(await service.signedAttachments(
-              system,
+          if (email) {
+            const interactionId = email.purchaseOrder.supplierInteractionId;
+            const defaults = await service.getDefaultAttachmentsForPO(system, {
               companyId,
-              defaults.map((file) => ({ filename: file.name, path: file.path }))
-            ))
-          ];
-          const totalKb = attachments.length
-            ? pdf.size + defaults.reduce((sum, r) => sum + (r.size ?? 0), 0)
-            : 0;
-          if (totalKb > PO_EMAIL_ATTACHMENT_LIMIT_MB * 1024) {
-            return new RuleRefusal({
-              message: `Total attachments exceed ${PO_EMAIL_ATTACHMENT_LIMIT_MB} MB limit`
+              supplierId: email.purchaseOrder.supplierId ?? null,
+              itemIds: [
+                ...new Set(
+                  email.lines.flatMap((line) =>
+                    line.itemId ? [line.itemId] : []
+                  )
+                )
+              ]
+            });
+            const attachments = [
+              ...(await service.signedAttachments(system, companyId, [
+                { filename: pdf.fileName, path: pdf.path }
+              ])),
+              ...(interactionId
+                ? await service.interactionAttachments(
+                    system,
+                    companyId,
+                    interactionId,
+                    { withoutPurchaseOrderPdfs: true }
+                  )
+                : []),
+              ...(await service.signedAttachments(
+                system,
+                companyId,
+                defaults.map((file) => ({
+                  filename: file.name,
+                  path: file.path
+                }))
+              ))
+            ];
+            const totalKb = attachments.length
+              ? pdf.size + defaults.reduce((sum, r) => sum + (r.size ?? 0), 0)
+              : 0;
+            if (totalKb > PO_EMAIL_ATTACHMENT_LIMIT_MB * 1024) {
+              return new RuleRefusal({
+                message: `Total attachments exceed ${PO_EMAIL_ATTACHMENT_LIMIT_MB} MB limit`
+              });
+            }
+            await trigger("send-email", {
+              document: true,
+              to: email.to,
+              cc: cc?.length ? cc : undefined,
+              from: email.from,
+              subject: email.subject,
+              html: email.html,
+              text: email.text,
+              attachments: attachments.length ? attachments : undefined,
+              companyId
             });
           }
-          await trigger("send-email", {
-            document: true,
-            to: email.to,
-            cc: cc?.length ? cc : undefined,
-            from: email.from,
-            subject: email.subject,
-            html: email.html,
-            text: email.text,
-            attachments: attachments.length ? attachments : undefined,
-            companyId
-          });
-        }
-      } catch (err) {
+          return null;
+        },
+        catch: (error) => error
+      });
+      if (sent.isErr()) {
         return new InternalFailure({
           message: "Failed to send email",
-          cause: err
+          cause: sent.error
         });
       }
+      if (sent.value) return sent.value;
     }
     return { purchaseOrderId, needsApproval: false, budgetWarning };
   }
@@ -3941,44 +4013,54 @@ export const decidePurchaseOrderApproval = defineServiceFn({
         : NotificationEvent.ApprovalRejected;
     const requestedBy = request.data.requestedBy;
     if (requestedBy && requestedBy !== userId) {
-      await trigger("notify", {
-        event,
-        companyId,
-        documentId: purchaseOrderId,
-        documentType: "purchaseOrder",
-        recipient: { type: "user", userId: requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event,
+            companyId,
+            documentId: purchaseOrderId,
+            documentType: "purchaseOrder",
+            recipient: { type: "user", userId: requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger approval decision notification", {
-          error: e
-        })
-      );
-    }
-    // The approvers of every lower tier see spend that bypassed their tier.
-    try {
-      const lowerTier = await getLowerTierApproverUserIds(
-        system,
-        "purchaseOrder",
-        companyId,
-        request.data.amount ?? undefined
-      );
-      const recipients = lowerTier.filter(
-        (id) => id !== requestedBy && id !== userId
-      );
-      if (recipients.length > 0) {
-        await trigger("notify", {
-          event,
-          companyId,
-          documentId: purchaseOrderId,
-          documentType: "purchaseOrder",
-          recipient: { type: "users", userIds: recipients },
-          from: userId
+          error: notified.error
         });
       }
-    } catch (e) {
+    }
+    // The approvers of every lower tier see spend that bypassed their tier.
+    const amount = request.data.amount ?? undefined;
+    const lowerTierNotified = await Result.tryPromise({
+      try: async () => {
+        const lowerTier = await getLowerTierApproverUserIds(
+          system,
+          "purchaseOrder",
+          companyId,
+          amount
+        );
+        const recipients = lowerTier.filter(
+          (id) => id !== requestedBy && id !== userId
+        );
+        if (recipients.length > 0) {
+          await trigger("notify", {
+            event,
+            companyId,
+            documentId: purchaseOrderId,
+            documentType: "purchaseOrder",
+            recipient: { type: "users", userIds: recipients },
+            from: userId
+          });
+        }
+      },
+      catch: (error) => error
+    });
+    if (lowerTierNotified.isErr()) {
       logger.error(
         "Failed to trigger lower-tier spend notification for purchase order",
-        { error: e }
+        { error: lowerTierNotified.error }
       );
     }
 
@@ -4034,53 +4116,64 @@ export const confirmReturnOrder = defineServiceFn({
       });
     }
 
-    try {
-      await service.confirmPurchaseReturnOrder(
-        ctx.asSystem.pg,
-        { id: purchaseReturnOrderId, companyId },
-        userId
+    const confirmed = await Result.tryPromise({
+      try: () =>
+        service.confirmPurchaseReturnOrder(
+          ctx.asSystem.pg,
+          { id: purchaseReturnOrderId, companyId },
+          userId
+        ),
+      catch: (error) => error
+    });
+    if (confirmed.isErr()) {
+      return service.refusedBy(
+        ctx,
+        confirmed.error,
+        "Failed to confirm return order"
       );
-    } catch (err) {
-      return service.refusedBy(ctx, err, "Failed to confirm return order");
     }
 
-    try {
-      const pdf = await renderPurchaseReturnOrderPdf(ctx.asCaller.supabase, {
-        companyId,
-        companyGroupId: ctx.company.groupId,
-        purchaseReturnOrderId,
-        locale: locale ?? "en-US"
-      });
-      const fileName = storedDocumentPdfName(
-        order.data.purchaseReturnOrderId ?? "",
-        datetime.timestamp()
-      );
-      const path = `${companyId}/purchase-return-order/${purchaseReturnOrderId}/${fileName}`;
-      const upload = await storage(system)
-        .company(companyId)
-        .upload(path, pdf.body, {
-          cacheControl: `${12 * 60 * 60}`,
-          contentType: "application/pdf",
-          upsert: true
+    const attached = await Result.tryPromise({
+      try: async () => {
+        const pdf = await renderPurchaseReturnOrderPdf(ctx.asCaller.supabase, {
+          companyId,
+          companyGroupId: ctx.company.groupId,
+          purchaseReturnOrderId,
+          locale: locale ?? "en-US"
         });
-      if (upload.error) throw upload.error;
-      const document = await upsertDocument(system, {
-        path,
-        name: fileName,
-        size: service.kilobytes(pdf.body),
-        sourceDocument: "Purchase Return Order",
-        sourceDocumentId: purchaseReturnOrderId,
-        readGroups: [userId],
-        writeGroups: [userId],
-        createdBy: userId,
-        companyId
-      });
-      if (document.error) throw document.error;
-    } catch (err) {
+        const fileName = storedDocumentPdfName(
+          order.data.purchaseReturnOrderId ?? "",
+          datetime.timestamp()
+        );
+        const path = `${companyId}/purchase-return-order/${purchaseReturnOrderId}/${fileName}`;
+        const upload = await storage(system)
+          .company(companyId)
+          .upload(path, pdf.body, {
+            cacheControl: `${12 * 60 * 60}`,
+            contentType: "application/pdf",
+            upsert: true
+          });
+        if (upload.error) throw upload.error;
+        const document = await upsertDocument(system, {
+          path,
+          name: fileName,
+          size: service.kilobytes(pdf.body),
+          sourceDocument: "Purchase Return Order",
+          sourceDocumentId: purchaseReturnOrderId,
+          readGroups: [userId],
+          writeGroups: [userId],
+          createdBy: userId,
+          companyId
+        });
+        if (document.error) throw document.error;
+      },
+      catch: (error) => error
+    });
+    if (attached.isErr()) {
       logger.error("Failed to attach the return order PDF", {
         companyId,
         purchaseReturnOrderId,
-        error: err
+        error: attached.error
       });
       return {
         purchaseReturnOrderId,
@@ -5146,37 +5239,41 @@ export const applyPlanningActions = defineServiceFn({
       const lineIds = [
         ...new Set(eligible.map(({ row }) => row.purchaseOrderLineId!))
       ];
-      let lineById: Map<string, PlanningLine>;
-      try {
-        const lines =
-          lineIds.length > 0
-            ? await db
-                .selectFrom("purchaseOrderLine as pol")
-                .innerJoin("purchaseOrder as po", (join) =>
-                  join
-                    .onRef("po.id", "=", "pol.purchaseOrderId")
-                    .on("po.companyId", "=", companyId)
-                )
-                .leftJoin("purchaseOrderDelivery as pod", "pod.id", "po.id")
-                .select([
-                  "pol.id",
-                  "pol.purchaseOrderId",
-                  "pol.conversionFactor",
-                  "pol.promisedDate",
-                  "po.status as purchaseOrderStatus",
-                  "pod.receiptPromisedDate"
-                ])
-                .where("pol.id", "in", lineIds)
-                .where("pol.companyId", "=", companyId)
-                .execute()
-            : [];
-        lineById = new Map(lines.map((line) => [line.id, line]));
-      } catch (err) {
+      const read = await Result.tryPromise({
+        try: async () => {
+          const lines =
+            lineIds.length > 0
+              ? await db
+                  .selectFrom("purchaseOrderLine as pol")
+                  .innerJoin("purchaseOrder as po", (join) =>
+                    join
+                      .onRef("po.id", "=", "pol.purchaseOrderId")
+                      .on("po.companyId", "=", companyId)
+                  )
+                  .leftJoin("purchaseOrderDelivery as pod", "pod.id", "po.id")
+                  .select([
+                    "pol.id",
+                    "pol.purchaseOrderId",
+                    "pol.conversionFactor",
+                    "pol.promisedDate",
+                    "po.status as purchaseOrderStatus",
+                    "pod.receiptPromisedDate"
+                  ])
+                  .where("pol.id", "in", lineIds)
+                  .where("pol.companyId", "=", companyId)
+                  .execute()
+              : [];
+          return new Map(lines.map((line) => [line.id, line]));
+        },
+        catch: (error) => error
+      });
+      if (read.isErr()) {
         return new InternalFailure({
           message: "Failed to read the planning actions' purchase order lines",
-          cause: err
+          cause: read.error
         });
       }
+      const lineById: Map<string, PlanningLine> = read.value;
 
       const mayDeleteLines = ctx.can({ "purchasing.purchaseOrders": "Full" });
       const toClaim: {
@@ -5245,45 +5342,51 @@ export const applyPlanningActions = defineServiceFn({
 
       // PO lines: ONE transaction. A failure rolls all of them back (their
       // actions stay Open) and is listed, since the writes above stand.
-      try {
-        const outcome = await service.applyPurchasingPlanningActions(db, {
-          companyId,
-          companyGroupId: ctx.company.groupId,
-          userId: ctx.auditUserId,
-          actions: toClaim.map(({ planningActionId, row, line }) => ({
-            planningActionId,
-            type: row.type as
-              | "Expedite"
-              | "Defer"
-              | "Increase"
-              | "Decrease"
-              | "Cancel",
-            lineId: line.id,
-            purchaseOrderId: line.purchaseOrderId,
-            suggestedDate: row.suggestedDate ?? null,
-            suggestedQuantity: planningActionQuantity(row.suggestedQuantity)
-          }))
-        });
-        applied.push(...outcome.applied);
-        requiresManualAction.push(...outcome.refused);
-        for (const id of outcome.alreadyApplied) {
-          errors.push(`Planning action ${id} was already applied`);
-        }
-        for (const failure of outcome.failed) {
-          errors.push(`Planning action ${failure.id}: ${failure.message}`);
-        }
-      } catch (err) {
+      const lineActions = await Result.tryPromise({
+        try: async () => {
+          const outcome = await service.applyPurchasingPlanningActions(db, {
+            companyId,
+            companyGroupId: ctx.company.groupId,
+            userId: ctx.auditUserId,
+            actions: toClaim.map(({ planningActionId, row, line }) => ({
+              planningActionId,
+              type: row.type as
+                | "Expedite"
+                | "Defer"
+                | "Increase"
+                | "Decrease"
+                | "Cancel",
+              lineId: line.id,
+              purchaseOrderId: line.purchaseOrderId,
+              suggestedDate: row.suggestedDate ?? null,
+              suggestedQuantity: planningActionQuantity(row.suggestedQuantity)
+            }))
+          });
+          applied.push(...outcome.applied);
+          requiresManualAction.push(...outcome.refused);
+          for (const id of outcome.alreadyApplied) {
+            errors.push(`Planning action ${id} was already applied`);
+          }
+          for (const failure of outcome.failed) {
+            errors.push(`Planning action ${failure.id}: ${failure.message}`);
+          }
+        },
+        catch: (error) => error
+      });
+      if (lineActions.isErr()) {
         logger.error(
           "Failed to apply planning actions to purchase order lines",
           {
             companyId,
             planningActionIds: toClaim.map((a) => a.planningActionId),
-            error: err
+            error: lineActions.error
           }
         );
         errors.push(
           `Failed to apply planning actions: ${
-            err instanceof Error ? err.message : "unknown error"
+            lineActions.error instanceof Error
+              ? lineActions.error.message
+              : "unknown error"
           }`
         );
       }

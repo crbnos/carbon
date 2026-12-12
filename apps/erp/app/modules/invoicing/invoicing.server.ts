@@ -30,6 +30,7 @@ import {
   salesInvoiceStatus
 } from "@carbon/database/lifecycle";
 import * as paymentRequests from "@carbon/database/payment-requests";
+import { Result } from "@carbon/database/postgrest";
 import { deriveRate } from "@carbon/database/precision";
 import { getAdminApprovers, isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
@@ -461,17 +462,20 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
       "Cannot delete lines on a locked sales invoice."
     );
     if (locked) return locked;
-    try {
-      await deleteSalesInvoiceLineReleasingRentals(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        invoiceId,
-        salesInvoiceLineId: lineId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const deleted = await Result.tryPromise({
+      try: () =>
+        deleteSalesInvoiceLineReleasingRentals(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          invoiceId,
+          salesInvoiceLineId: lineId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (deleted.isErr()) {
       return new InternalFailure({
         message: "Failed to delete sales invoice line",
-        cause: err
+        cause: deleted.error
       });
     }
     return { invoiceId, lineId };
@@ -542,16 +546,19 @@ export const deleteDraftSalesInvoice = defineServiceFn({
       "Only a Draft sales invoice can be deleted."
     );
     if (locked) return locked;
-    try {
-      await deleteSalesInvoiceReleasingRentals(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        invoiceId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const deleted = await Result.tryPromise({
+      try: () =>
+        deleteSalesInvoiceReleasingRentals(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          invoiceId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (deleted.isErr()) {
       return new InternalFailure({
         message: "Failed to delete sales invoice",
-        cause: err
+        cause: deleted.error
       });
     }
     return { invoiceId };
@@ -663,12 +670,15 @@ export const sendSalesInvoice = defineServiceFn({
       return new RuleRefusal({ message: "This invoice has already been sent" });
     }
 
-    try {
-      await trigger("invoice-automate", { companyId, invoiceId, resend: true });
-    } catch (err) {
+    const sent = await Result.tryPromise({
+      try: () =>
+        trigger("invoice-automate", { companyId, invoiceId, resend: true }),
+      catch: (error) => error
+    });
+    if (sent.isErr()) {
       return new InternalFailure({
         message: "Failed to send invoice",
-        cause: err
+        cause: sent.error
       });
     }
     return { invoiceId };
@@ -799,23 +809,28 @@ export const postSalesInvoice = defineServiceFn({
     // The revenue checkpoint, and the only gate a standalone invoice passes:
     // lines arrive from convert, the API and MCP without the per-line check.
     // Before the claim below, or a blocked post strands the invoice Pending.
-    let found: SalesRuleCheck;
-    try {
-      found = await evaluateSalesRulesForSalesDocument({
-        client: serviceRole,
-        companyId,
-        userId,
-        documentType: "salesInvoice",
-        documentId: invoiceId
-      });
-    } catch (err) {
+    const evaluated = await Result.tryPromise({
+      try: () =>
+        evaluateSalesRulesForSalesDocument({
+          client: serviceRole,
+          companyId,
+          userId,
+          documentType: "salesInvoice",
+          documentId: invoiceId
+        }),
+      catch: (error) => error
+    });
+    if (evaluated.isErr()) {
       return new InternalFailure({
         message: `Invoice not posted — ${
-          err instanceof Error ? err.message : "sales rule evaluation failed"
+          evaluated.error instanceof Error
+            ? evaluated.error.message
+            : "sales rule evaluation failed"
         }`,
-        cause: err
+        cause: evaluated.error
       });
     }
+    const found: SalesRuleCheck = evaluated.value;
     const check = {
       violations: dedupeViolations(found.violations),
       ruleNames: found.ruleNames
@@ -851,24 +866,26 @@ export const postSalesInvoice = defineServiceFn({
 
     let stripeSend: StripeSendContext | null = null;
     if (notification === "Stripe") {
-      const preflight = await service
-        .preflightStripeSend(ctx, {
-          invoiceId,
-          customerContact,
-          stripeCustomerAction: input.stripeCustomerAction,
-          stripeCustomerId: input.stripeCustomerId,
-          stripeContactEmail: input.stripeContactEmail
-        })
-        .catch(
-          (err: unknown) =>
-            ({
-              ok: false,
-              message:
-                err instanceof Error
-                  ? err.message
-                  : "the Stripe preflight failed"
-            }) as const
-        );
+      const preflighted = await Result.tryPromise({
+        try: () =>
+          service.preflightStripeSend(ctx, {
+            invoiceId,
+            customerContact,
+            stripeCustomerAction: input.stripeCustomerAction,
+            stripeCustomerId: input.stripeCustomerId,
+            stripeContactEmail: input.stripeContactEmail
+          }),
+        catch: (error) => error
+      });
+      const preflight = preflighted.isOk()
+        ? preflighted.value
+        : ({
+            ok: false,
+            message:
+              preflighted.error instanceof Error
+                ? preflighted.error.message
+                : "the Stripe preflight failed"
+          } as const);
       if (!preflight.ok) {
         return new RuleRefusal({
           message: `Invoice not posted — ${preflight.message}`
@@ -1295,74 +1312,85 @@ export const postPurchaseInvoice = defineServiceFn({
       }
     };
 
-    let receiptIds: string[] | undefined;
-    let postedOn: string | undefined;
-    let refusedDate: service.RefusedPurchasePostingDate | undefined;
-    try {
-      const posted = await invokePosting(
-        ctx,
-        "post-purchase-invoice",
-        {
-          invoiceId,
-          skipReceiptPost,
-          postingDate,
-          ifDateRefused
-        },
-        service.postPurchaseInvoice
-      );
-      if (posted.error) {
-        await backToDraft();
-        logger.error("Failed to post purchase invoice", {
-          companyId,
-          invoiceId,
-          error: posted.error
-        });
-        // A refusal the user can act on (a 4xx, such as a Reverse Charge
-        // line that still carries a tax amount) says what to fix; anything
-        // else stays generic.
-        return fromServerFn(
+    const posting = await Result.tryPromise({
+      try: async () => {
+        const posted = await invokePosting(
           ctx,
-          posted.error,
-          "Failed to post purchase invoice"
-        );
-      }
-      receiptIds = posted.data?.receiptIds;
-      postedOn = posted.data?.postingDate;
-      refusedDate = posted.data?.refusedDate;
-
-      const settings = await getCompanySettings(
-        ctx.asSystem.supabase,
-        companyId
-      );
-      const timing = settings.data?.purchasePriceUpdateTiming;
-      if (!timing || timing === "Purchase Invoice Post") {
-        const prices = await invokePosting(
-          ctx,
-          "update-purchased-prices",
+          "post-purchase-invoice",
           {
             invoiceId,
-            source: "purchaseInvoice",
-            updatePrices: true,
-            updateLeadTimes: false
+            skipReceiptPost,
+            postingDate,
+            ifDateRefused
           },
-          purchasingPostings.updatePurchasedPrices
+          service.postPurchaseInvoice
         );
-        // The post has committed: the invoice stays Open with its journal.
-        if (prices.error) {
-          logger.error("Failed to update purchased prices on invoice post", {
+        if (posted.error) {
+          await backToDraft();
+          logger.error("Failed to post purchase invoice", {
             companyId,
             invoiceId,
-            error: prices.error
+            error: posted.error
           });
+          // A refusal the user can act on (a 4xx, such as a Reverse Charge
+          // line that still carries a tax amount) says what to fix; anything
+          // else stays generic.
+          return {
+            refusal: fromServerFn(
+              ctx,
+              posted.error,
+              "Failed to post purchase invoice"
+            )
+          };
         }
-      }
-    } catch (err) {
+
+        const settings = await getCompanySettings(
+          ctx.asSystem.supabase,
+          companyId
+        );
+        const timing = settings.data?.purchasePriceUpdateTiming;
+        if (!timing || timing === "Purchase Invoice Post") {
+          const prices = await invokePosting(
+            ctx,
+            "update-purchased-prices",
+            {
+              invoiceId,
+              source: "purchaseInvoice",
+              updatePrices: true,
+              updateLeadTimes: false
+            },
+            purchasingPostings.updatePurchasedPrices
+          );
+          // The post has committed: the invoice stays Open with its journal.
+          if (prices.error) {
+            logger.error("Failed to update purchased prices on invoice post", {
+              companyId,
+              invoiceId,
+              error: prices.error
+            });
+          }
+        }
+        return {
+          refusal: null,
+          receiptIds: posted.data?.receiptIds,
+          postedOn: posted.data?.postingDate,
+          refusedDate: posted.data?.refusedDate
+        };
+      },
+      catch: (error) => error
+    });
+    if (posting.isErr()) {
       await backToDraft();
       return new InternalFailure({
         message: "Failed to post purchase invoice",
-        cause: err
+        cause: posting.error
       });
     }
+    if (posting.value.refusal) return posting.value.refusal;
+    const receiptIds: string[] | undefined = posting.value.receiptIds;
+    const postedOn: string | undefined = posting.value.postedOn;
+    const refusedDate: service.RefusedPurchasePostingDate | undefined =
+      posting.value.refusedDate;
 
     // The posting may have created a Ready automatic request.
     await service.queueRampPaymentRequestPush(ctx, {
@@ -1481,16 +1509,19 @@ export const deleteDraftPurchaseInvoice = defineServiceFn({
       "Only a Draft purchase invoice can be deleted."
     );
     if (locked) return locked;
-    try {
-      await deletePurchaseInvoiceReleasingLeases(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        invoiceId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const deleted = await Result.tryPromise({
+      try: () =>
+        deletePurchaseInvoiceReleasingLeases(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          invoiceId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (deleted.isErr()) {
       return new InternalFailure({
         message: "Failed to delete purchase invoice",
-        cause: err
+        cause: deleted.error
       });
     }
     return { invoiceId };
@@ -1517,17 +1548,20 @@ export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
       "Cannot delete lines on a confirmed purchase invoice."
     );
     if (locked) return locked;
-    try {
-      await deletePurchaseInvoiceLineReleasingLeases(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        invoiceId,
-        purchaseInvoiceLineId: lineId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const deleted = await Result.tryPromise({
+      try: () =>
+        deletePurchaseInvoiceLineReleasingLeases(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          invoiceId,
+          purchaseInvoiceLineId: lineId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (deleted.isErr()) {
       return new InternalFailure({
         message: "Failed to delete purchase invoice line",
-        cause: err
+        cause: deleted.error
       });
     }
     return { invoiceId, lineId };
@@ -1751,17 +1785,22 @@ export const createPayment = defineServiceFn({
     );
     if (depositError) return new ValidationRefusal({ message: depositError });
 
-    try {
-      await service.getPaymentCurrencyConfiguration(
-        client,
-        companyId,
-        payment.currencyCode
-      );
-    } catch (err) {
+    const configured = await Result.tryPromise({
+      try: () =>
+        service.getPaymentCurrencyConfiguration(
+          client,
+          companyId,
+          payment.currencyCode
+        ),
+      catch: (error) => error
+    });
+    if (configured.isErr()) {
       return new RuleRefusal({
         message:
-          err instanceof Error ? err.message : "Invalid currency configuration",
-        cause: err
+          configured.error instanceof Error
+            ? configured.error.message
+            : "Invalid currency configuration",
+        cause: configured.error
       });
     }
 
@@ -1794,37 +1833,44 @@ export const createPayment = defineServiceFn({
 
     // A payment made from a contract financing request receives that request.
     if (financingRequestId && payment.customerContractId) {
-      try {
-        await linkFinancingPayment(client, ctx.asSystem.pg, {
-          companyId,
-          userId: ctx.auditUserId,
-          customerContractId: payment.customerContractId,
-          requestId: financingRequestId,
-          paymentId: id
-        });
-      } catch (err) {
+      const customerContractId = payment.customerContractId;
+      const linked = await Result.tryPromise({
+        try: () =>
+          linkFinancingPayment(client, ctx.asSystem.pg, {
+            companyId,
+            userId: ctx.auditUserId,
+            customerContractId,
+            requestId: financingRequestId,
+            paymentId: id
+          }),
+        catch: (error) => error
+      });
+      if (linked.isErr()) {
         logger.error("Failed to link the payment to the financing request", {
           companyId,
           financingRequestId,
-          error: err
+          error: linked.error
         });
       }
     }
 
     let warning: string | null = null;
     if (seedInvoiceIds.length > 0) {
-      try {
-        await service.seedPaymentApplications(ctx, {
-          id,
-          ...payment,
-          seedInvoiceIds
-        });
-      } catch (err) {
+      const seeded = await Result.tryPromise({
+        try: () =>
+          service.seedPaymentApplications(ctx, {
+            id,
+            ...payment,
+            seedInvoiceIds
+          }),
+        catch: (error) => error
+      });
+      if (seeded.isErr()) {
         // A Draft with no applications is valid; they are applied by hand.
         logger.error("Failed to seed payment applications", {
           companyId,
           paymentId: id,
-          error: err
+          error: seeded.error
         });
         warning = "Payment created, but applying it to the invoices failed";
       }
@@ -1863,17 +1909,20 @@ export const postPayment = defineServiceFn({
       return fromServerFn(ctx, posted.error, "Failed to post payment");
     }
     // A contract deposit can receive a financing request: it is now Paid.
-    try {
-      await markFinancingRequestsPaid(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        paymentId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const markedPaid = await Result.tryPromise({
+      try: () =>
+        markFinancingRequestsPaid(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          paymentId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (markedPaid.isErr()) {
       logger.error("Failed to mark the financing request paid", {
         companyId: ctx.company.id,
         paymentId,
-        error: err
+        error: markedPaid.error
       });
     }
     return { paymentId };
@@ -1908,17 +1957,20 @@ export const voidPayment = defineServiceFn({
     if (voided.error) {
       return fromServerFn(ctx, voided.error, "Failed to void payment");
     }
-    try {
-      await reopenFinancingRequests(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        paymentId,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const reopened = await Result.tryPromise({
+      try: () =>
+        reopenFinancingRequests(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          paymentId,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (reopened.isErr()) {
       logger.error("Failed to reopen the voided payment's financing request", {
         companyId: ctx.company.id,
         paymentId,
-        error: err
+        error: reopened.error
       });
     }
     return { paymentId };
@@ -2029,16 +2081,22 @@ export const deleteDraftMemo = defineServiceFn({
     const party = memo.data.supplierId ? "supplier" : "customer";
 
     if (memo.data.rentalAgreementId) {
-      try {
-        await deleteRentalCreditMemoReleasingPeriods(ctx.asSystem.pg, {
-          companyId,
-          memoId,
-          userId: ctx.auditUserId
-        });
-      } catch (err) {
+      const deleted = await Result.tryPromise({
+        try: () =>
+          deleteRentalCreditMemoReleasingPeriods(ctx.asSystem.pg, {
+            companyId,
+            memoId,
+            userId: ctx.auditUserId
+          }),
+        catch: (error) => error
+      });
+      if (deleted.isErr()) {
         return new InternalFailure({
-          message: err instanceof Error ? err.message : "Failed to delete memo",
-          cause: err
+          message:
+            deleted.error instanceof Error
+              ? deleted.error.message
+              : "Failed to delete memo",
+          cause: deleted.error
         });
       }
       return { memoId, party };
@@ -2181,20 +2239,23 @@ export const saveReimbursement = defineServiceFn({
       });
     }
 
-    try {
-      await service.upsertReimbursementLines(ctx.asSystem.pg, {
-        reimbursementId: header.id,
-        companyId: ctx.company.id,
-        createdBy: ctx.auditUserId,
-        lines
-      });
-    } catch (err) {
+    const savedLines = await Result.tryPromise({
+      try: () =>
+        service.upsertReimbursementLines(ctx.asSystem.pg, {
+          reimbursementId: header.id,
+          companyId: ctx.company.id,
+          createdBy: ctx.auditUserId,
+          lines
+        }),
+      catch: (error) => error
+    });
+    if (savedLines.isErr()) {
       return new InternalFailure({
         message:
-          err instanceof Error && err.message
-            ? err.message
+          savedLines.error instanceof Error && savedLines.error.message
+            ? savedLines.error.message
             : "Failed to save coding lines",
-        cause: err
+        cause: savedLines.error
       });
     }
     return { reimbursementId: header.id };
@@ -2370,17 +2431,22 @@ export const payReimbursement = defineServiceFn({
       });
     }
 
-    try {
-      await service.getPaymentCurrencyConfiguration(
-        client,
-        companyId,
-        reimbursement.currencyCode
-      );
-    } catch (err) {
+    const configured = await Result.tryPromise({
+      try: () =>
+        service.getPaymentCurrencyConfiguration(
+          client,
+          companyId,
+          reimbursement.currencyCode
+        ),
+      catch: (error) => error
+    });
+    if (configured.isErr()) {
       return new RuleRefusal({
         message:
-          err instanceof Error ? err.message : "Invalid currency configuration",
-        cause: err
+          configured.error instanceof Error
+            ? configured.error.message
+            : "Invalid currency configuration",
+        cause: configured.error
       });
     }
 
@@ -2414,32 +2480,35 @@ export const payReimbursement = defineServiceFn({
     }
     const paymentId = payment.data.id;
 
-    try {
-      // The employee arm here is the authority on party, currency, Posted
-      // status and the balance ceiling.
-      await service.replaceInvoiceSettlements(ctx.asSystem.pg, {
-        paymentId,
-        companyId,
-        createdBy: ctx.auditUserId,
-        applications: [
-          {
-            targetReimbursementId: reimbursementId,
-            sourceAmount: amount,
-            appliedAmount: toBaseAmount(amount, exchangeRate),
-            discountAmount: 0,
-            writeOffAmount: 0,
-            targetExchangeRate: exchangeRate,
-            sourceExchangeRate: exchangeRate,
-            appliedDate: paymentDate
-          }
-        ]
-      });
-    } catch (err) {
+    // The employee arm here is the authority on party, currency, Posted
+    // status and the balance ceiling.
+    const applied = await Result.tryPromise({
+      try: () =>
+        service.replaceInvoiceSettlements(ctx.asSystem.pg, {
+          paymentId,
+          companyId,
+          createdBy: ctx.auditUserId,
+          applications: [
+            {
+              targetReimbursementId: reimbursementId,
+              sourceAmount: amount,
+              appliedAmount: toBaseAmount(amount, exchangeRate),
+              discountAmount: 0,
+              writeOffAmount: 0,
+              targetExchangeRate: exchangeRate,
+              sourceExchangeRate: exchangeRate,
+              appliedDate: paymentDate
+            }
+          ]
+        }),
+      catch: (error) => error
+    });
+    if (applied.isErr()) {
       logger.error("Failed to apply a reimbursement payout", {
         companyId,
         reimbursementId,
         paymentId,
-        error: err
+        error: applied.error
       });
       return {
         paymentId,
@@ -4631,71 +4700,80 @@ export const decideDocumentForceDelete = defineServiceFn({
     let adjustOut = false;
     let byJournal = false;
     if (decision === "approve") {
-      try {
-        const pending = await readRequest(system, false);
-        const document = pending
-          ? await service.getForceDeleteDocument(system, {
+      const stepOne = await Result.tryPromise({
+        try: async () => {
+          const pending = await readRequest(system, false);
+          const document = pending
+            ? await service.getForceDeleteDocument(system, {
+                companyId,
+                documentType,
+                documentId: pending.documentId
+              })
+            : null;
+          if (document) {
+            const blocked = await service.getForceDeleteRefusal(system, {
               companyId,
-              documentType,
-              documentId: pending.documentId
-            })
-          : null;
-        if (document) {
-          const blocked = await service.getForceDeleteRefusal(system, {
-            companyId,
-            document
-          });
-          if (blocked) {
-            await release();
-            return new RuleRefusal({ message: blocked });
-          }
-          reversal =
-            await purchasingPostings.resolveForceDeleteReversalAccounting(
-              system,
-              { companyId, userId }
-            );
-          await service.unapplyForceDeleteSettlements(system, {
-            companyId,
-            userId,
-            document,
-            accounting: reversal
-          });
-          await service.reverseRecognizedRevenue(system, {
-            companyId,
-            userId,
-            document,
-            reversal
-          });
-          if (document.step === "void") {
-            const voided = await service.voidForceDeleteDocument(ctx, document);
-            if (voided.refusal !== null) {
-              // The postings report refusals as server errors too, so any
-              // void failure falls back to the reversal by journal; a real
-              // fault fails that step as well, and the claim is released.
-              logger.warning(
-                "Force delete: the void refused, reversing by journal",
-                {
-                  documentId: document.id,
-                  refusal: voided.refusal,
-                  error: "internal" in voided ? voided.internal : undefined
-                }
+              document
+            });
+            if (blocked) {
+              await release();
+              return new RuleRefusal({ message: blocked });
+            }
+            reversal =
+              await purchasingPostings.resolveForceDeleteReversalAccounting(
+                system,
+                { companyId, userId }
               );
-              byJournal = true;
-            } else {
-              adjustOut = voided.adjustOut;
+            await service.unapplyForceDeleteSettlements(system, {
+              companyId,
+              userId,
+              document,
+              accounting: reversal
+            });
+            await service.reverseRecognizedRevenue(system, {
+              companyId,
+              userId,
+              document,
+              reversal
+            });
+            if (document.step === "void") {
+              const voided = await service.voidForceDeleteDocument(
+                ctx,
+                document
+              );
+              if (voided.refusal !== null) {
+                // The postings report refusals as server errors too, so any
+                // void failure falls back to the reversal by journal; a real
+                // fault fails that step as well, and the claim is released.
+                logger.warning(
+                  "Force delete: the void refused, reversing by journal",
+                  {
+                    documentId: document.id,
+                    refusal: voided.refusal,
+                    error: "internal" in voided ? voided.internal : undefined
+                  }
+                );
+                byJournal = true;
+              } else {
+                adjustOut = voided.adjustOut;
+              }
             }
           }
-        }
-      } catch (error) {
+          return null;
+        },
+        catch: (error) => error
+      });
+      if (stepOne.isErr()) {
         await release();
-        if (error instanceof InvalidInputError) {
-          return new RuleRefusal({ message: error.message });
+        if (stepOne.error instanceof InvalidInputError) {
+          return new RuleRefusal({ message: stepOne.error.message });
         }
         return new InternalFailure({
           message: "Cannot force delete",
-          cause: error
+          cause: stepOne.error
         });
       }
+      if (stepOne.value) return stepOne.value;
     }
 
     const settled = await ctx.transaction(async (tx) => {
@@ -4763,35 +4841,39 @@ export const decideDocumentForceDelete = defineServiceFn({
             reversal.accounting.postingStatus
           );
         }
-        try {
-          // Its void refused: its postings, stock and sources come back
-          // by journal (`reverseDocumentByJournal`), then it is deleted.
-          const reversedByJournal =
-            byJournal && document.step === "void" && reversal !== null;
-          if (reversedByJournal && reversal) {
-            await service.reverseDocumentByJournal(db, {
+        const deleted = await Result.tryPromise({
+          try: async () => {
+            // Its void refused: its postings, stock and sources come back
+            // by journal (`reverseDocumentByJournal`), then it is deleted.
+            const reversedByJournal =
+              byJournal && document.step === "void" && reversal !== null;
+            if (reversedByJournal && reversal) {
+              await service.reverseDocumentByJournal(db, {
+                companyId,
+                userId,
+                document,
+                reversal
+              });
+            }
+            await service.deleteForceDeleteDocument(db, {
               companyId,
               userId,
               document,
-              reversal
+              reversal: adjustOut ? reversal : null,
+              reversedByJournal
             });
-          }
-          await service.deleteForceDeleteDocument(db, {
-            companyId,
-            userId,
-            document,
-            reversal: adjustOut ? reversal : null,
-            reversedByJournal
-          });
-        } catch (error) {
+          },
+          catch: (error) => error
+        });
+        if (deleted.isErr()) {
           // A rule raised by the database (held stock, a picked Put Away):
           // a refusal in words for the person.
-          if (error instanceof InvalidInputError) {
-            return new RuleRefusal({ message: error.message });
+          if (deleted.error instanceof InvalidInputError) {
+            return new RuleRefusal({ message: deleted.error.message });
           }
           return new InternalFailure({
             message: "Cannot force delete",
-            cause: error
+            cause: deleted.error
           });
         }
       }

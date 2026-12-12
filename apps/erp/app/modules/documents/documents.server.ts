@@ -5,6 +5,7 @@
 import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { Result } from "@carbon/database/postgrest";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -178,23 +179,28 @@ export const cancelModelOptimize = defineServiceFn({
 
     // The optimise job id is `optimize-<modelUploadId>`, so no run lookup.
     if (ASSEMBLER_SERVICE_URL && cancelled.data.length > 0) {
-      await fetch(
-        `${ASSEMBLER_SERVICE_URL}/v1/jobs/optimize-${modelUploadId}/cancel`,
-        {
-          method: "POST",
-          headers: ASSEMBLER_SERVICE_API_KEY
-            ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
-            : {},
-          signal: AbortSignal.timeout(5000)
-        }
-      ).catch((error) => {
+      const cancelledJob = await Result.tryPromise({
+        try: () =>
+          fetch(
+            `${ASSEMBLER_SERVICE_URL}/v1/jobs/optimize-${modelUploadId}/cancel`,
+            {
+              method: "POST",
+              headers: ASSEMBLER_SERVICE_API_KEY
+                ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
+                : {},
+              signal: AbortSignal.timeout(5000)
+            }
+          ),
+        catch: (error) => error
+      });
+      if (cancelledJob.isErr()) {
         // The row is already Failed. A missed cancel only means the compute
         // finishes and flips it to Success, and that artifact is real.
         logger.warning("Failed to cancel the assembler optimise job", {
           modelUploadId,
-          error
+          error: cancelledJob.error
         });
-      });
+      }
     }
 
     return { cancelled: cancelled.data.length > 0 };

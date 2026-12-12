@@ -18,6 +18,7 @@ import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { postSuggestionToCarbonSlack } from "@carbon/lib/slack.server";
@@ -1005,13 +1006,17 @@ export const updateMaintenanceDispatchField = defineServiceFn({
     const isTime = (dispatchTimeFields as readonly string[]).includes(field);
     let fieldValue = value || null;
     if (isTime && fieldValue) {
-      try {
-        fieldValue = parseAbsolute(fieldValue, "UTC").toAbsoluteString();
-      } catch {
+      const time = fieldValue;
+      const parsed = Result.try({
+        try: () => parseAbsolute(time, "UTC").toAbsoluteString(),
+        catch: (error) => error
+      });
+      if (parsed.isErr()) {
         return new ValidationRefusal({
           message: "A time must be an ISO 8601 instant with an offset"
         });
       }
+      fieldValue = parsed.value;
     }
     const update: Record<string, string | null> = {
       [field]: fieldValue,
@@ -1598,21 +1603,25 @@ export const createSuggestion = defineServiceFn({
     }
 
     if (!company.error && company.data?.suggestionNotificationGroup?.length) {
-      try {
-        await trigger("notify", {
-          companyId,
-          documentId: insert.data.id,
-          event: NotificationEvent.SuggestionResponse,
-          recipient: {
-            type: "group",
-            groupIds: company.data.suggestionNotificationGroup
-          },
-          from: userId ?? ctx.auditUserId
-        });
-      } catch (err) {
+      const groupIds = company.data.suggestionNotificationGroup;
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            companyId,
+            documentId: insert.data.id,
+            event: NotificationEvent.SuggestionResponse,
+            recipient: {
+              type: "group",
+              groupIds
+            },
+            from: userId ?? ctx.auditUserId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger suggestion notification", {
           companyId,
-          error: err
+          error: notified.error
         });
       }
     }
@@ -1742,11 +1751,14 @@ export const updateTrainingField = defineServiceFn({
     let fieldValue: unknown = value;
     if (field === "grantsAbilityId") fieldValue = value || null;
     if (field === "content") {
-      try {
-        fieldValue = JSON.parse(value);
-      } catch {
+      const parsed = Result.try({
+        try: () => JSON.parse(value),
+        catch: (error) => error
+      });
+      if (parsed.isErr()) {
         return new ValidationRefusal({ message: "Invalid training content" });
       }
+      fieldValue = parsed.value;
     }
 
     const updated = await client

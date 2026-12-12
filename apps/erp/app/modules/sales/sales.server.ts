@@ -28,6 +28,7 @@ import {
   salesOrderStatus,
   salesRfqStatus
 } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
@@ -432,17 +433,20 @@ export const setSalesRfqStatus = defineServiceFn({
       const settings = await getCompanySettings(client, ctx.company.id);
       const groupIds = settings.data?.rfqReadyNotificationGroup;
       if (Array.isArray(groupIds) && groupIds.length > 0) {
-        try {
-          await trigger("notify", {
-            companyId: ctx.company.id,
-            documentId: id,
-            event: NotificationEvent.SalesRfqReady,
-            recipient: { type: "group", groupIds }
-          });
-        } catch (err) {
+        const notified = await Result.tryPromise({
+          try: () =>
+            trigger("notify", {
+              companyId: ctx.company.id,
+              documentId: id,
+              event: NotificationEvent.SalesRfqReady,
+              recipient: { type: "group", groupIds }
+            }),
+          catch: (error) => error
+        });
+        if (notified.isErr()) {
           return new InternalFailure({
             message: "Failed to send notification",
-            cause: err
+            cause: notified.error
           });
         }
       }
@@ -811,19 +815,22 @@ export const mapSalesRfqLines = defineServiceFn({
         customerPartByItem.set(itemId, map.customerPartId);
     }
 
-    try {
-      await service.setSalesRfqLineItems(
-        ctx.asSystem.pg,
-        companyId,
-        userId,
-        rfqId,
-        [...itemIdByLine].map(([lineId, itemId]) => ({ lineId, itemId }))
-      );
-    } catch (error) {
+    const mapped = await Result.tryPromise({
+      try: () =>
+        service.setSalesRfqLineItems(
+          ctx.asSystem.pg,
+          companyId,
+          userId,
+          rfqId,
+          [...itemIdByLine].map(([lineId, itemId]) => ({ lineId, itemId }))
+        ),
+      catch: (error) => error
+    });
+    if (mapped.isErr()) {
       logger.error("Failed to map RFQ lines to items", {
         companyId,
         rfqId,
-        error
+        error: mapped.error
       });
       return { failed: failed + itemIdByLine.size };
     }
@@ -1223,23 +1230,26 @@ export const updateQuoteLine = defineServiceFn({
       priceRows = built?.rows ?? [];
     }
 
-    try {
-      await service.saveQuoteLineWithPrices(ctx.asSystem.pg, {
-        companyId,
-        quoteId,
-        lineId,
-        line: {
-          ...sanitize({ ...line, updatedBy: userId }),
-          customFields
-        },
-        removedQuantities: removed,
-        priceRows
-      });
-    } catch (err) {
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.saveQuoteLineWithPrices(ctx.asSystem.pg, {
+          companyId,
+          quoteId,
+          lineId,
+          line: {
+            ...sanitize({ ...line, updatedBy: userId }),
+            customFields
+          },
+          removedQuantities: removed,
+          priceRows
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
       // A rollback: nothing was written.
       return new InternalFailure({
         message: "Failed to update quote line",
-        cause: err
+        cause: saved.error
       });
     }
 
@@ -1358,25 +1368,30 @@ export const finalizeAndSendQuote = defineServiceFn({
         .eq("companyId", companyId);
     }
 
-    const pdf = await renderQuotePdf(ctx.asCaller.supabase, {
-      id: quoteId,
-      companyId,
-      companyGroupId: ctx.company.groupId,
-      locale
-    })
-      .then((rendered) =>
-        service.attachDocumentPdf(ctx, {
-          pdf: rendered,
-          identifier: getQuoteDisplayId(quote.data),
-          folder: `opportunity/${quote.data.opportunityId}`,
-          sourceDocument: "Quote",
-          sourceDocumentId: quoteId
-        })
-      )
-      .catch(
-        (err: unknown) =>
-          new InternalFailure({ message: "Failed to generate PDF", cause: err })
-      );
+    const attached = await Result.tryPromise({
+      try: () =>
+        renderQuotePdf(ctx.asCaller.supabase, {
+          id: quoteId,
+          companyId,
+          companyGroupId: ctx.company.groupId,
+          locale
+        }).then((rendered) =>
+          service.attachDocumentPdf(ctx, {
+            pdf: rendered,
+            identifier: getQuoteDisplayId(quote.data),
+            folder: `opportunity/${quote.data.opportunityId}`,
+            sourceDocument: "Quote",
+            sourceDocumentId: quoteId
+          })
+        ),
+      catch: (error) => error
+    });
+    const pdf = attached.isOk()
+      ? attached.value
+      : new InternalFailure({
+          message: "Failed to generate PDF",
+          cause: attached.error
+        });
     if (pdf instanceof Error) return pdf;
 
     const finalized = await service.finalizeQuote(
@@ -1409,22 +1424,25 @@ export const finalizeAndSendQuote = defineServiceFn({
     if (notification !== "Email" || !customerContact) {
       return { quoteId, warning: null };
     }
-    try {
-      await service.emailQuote(ctx, {
-        quote: quote.data,
-        customerContactId: customerContact,
-        cc,
-        ...pdf
-      });
-      return { quoteId, warning: null };
-    } catch (err) {
+    const emailed = await Result.tryPromise({
+      try: () =>
+        service.emailQuote(ctx, {
+          quote: quote.data,
+          customerContactId: customerContact,
+          cc,
+          ...pdf
+        }),
+      catch: (error) => error
+    });
+    if (emailed.isErr()) {
       logger.error("Failed to email the finalized quote", {
         companyId,
         quoteId,
-        error: err
+        error: emailed.error
       });
       return { quoteId, warning: "Failed to send email" };
     }
+    return { quoteId, warning: null };
   }
 });
 /**
@@ -1529,38 +1547,45 @@ export const convertQuote = defineServiceFn({
 
     // Neither the PDF nor the email holds up the new order.
     let warning: string | null = null;
-    try {
-      const pdf = await service.attachSalesOrderPdf(ctx, {
-        salesOrderId,
-        locale: input.locale
-      });
-      if (pdf instanceof Error) throw pdf;
-      if (notification === "Email" && customerContact) {
-        const sent = await sendSalesOrderEmail({
+    const delivered = await Result.tryPromise({
+      try: async () => {
+        const pdf = await service.attachSalesOrderPdf(ctx, {
           salesOrderId,
-          companyId,
-          companyGroupId: ctx.company.groupId,
-          userId,
-          recipient: { customerContactId: customerContact },
-          cc: input.cc,
-          documentFilePath: pdf.documentFilePath,
-          fileName: pdf.fileName,
-          serviceRole,
-          locales: [input.locale]
+          locale: input.locale
         });
-        if (!sent.success) {
-          warning = `Quote converted, but the email was not sent: ${sent.message ?? "unknown error"}`;
+        if (pdf instanceof Error) throw pdf;
+        if (notification === "Email" && customerContact) {
+          const sent = await sendSalesOrderEmail({
+            salesOrderId,
+            companyId,
+            companyGroupId: ctx.company.groupId,
+            userId,
+            recipient: { customerContactId: customerContact },
+            cc: input.cc,
+            documentFilePath: pdf.documentFilePath,
+            fileName: pdf.fileName,
+            serviceRole,
+            locales: [input.locale]
+          });
+          if (!sent.success) {
+            return `Quote converted, but the email was not sent: ${sent.message ?? "unknown error"}`;
+          }
         }
-      }
-    } catch (err) {
+        return null;
+      },
+      catch: (error) => error
+    });
+    if (delivered.isErr()) {
       logger.error("Failed to generate PDF or send email after conversion", {
         companyId,
         salesOrderId,
-        error: err
+        error: delivered.error
       });
       if (notification === "Email") {
         warning = "Quote converted, but the email was not sent";
       }
+    } else {
+      warning = delivered.value;
     }
 
     return { salesOrderId, warning };
@@ -1667,15 +1692,23 @@ export const configureQuoteLine = defineServiceFn({
     });
     // The line is configured either way: a cost a refresh misses keeps its
     // last value.
-    await service
-      .updateQuoteMaterialUnitCosts(ctx.asSystem.pg, companyId, lineId, costs)
-      .catch((error: unknown) =>
-        logger.error("Failed to refresh quote material costs", {
+    const refreshed = await Result.tryPromise({
+      try: () =>
+        service.updateQuoteMaterialUnitCosts(
+          ctx.asSystem.pg,
           companyId,
-          quoteLineId: lineId,
-          error
-        })
-      );
+          lineId,
+          costs
+        ),
+      catch: (error) => error
+    });
+    if (refreshed.isErr()) {
+      logger.error("Failed to refresh quote material costs", {
+        companyId,
+        quoteLineId: lineId,
+        error: refreshed.error
+      });
+    }
     return { lineId };
   }
 });
@@ -1877,14 +1910,19 @@ export const acceptDigitalQuote = defineServiceFn({
     if (salesOrderId) {
       await service.checkConvertedSalesOrderDeliveryDates(ctx, salesOrderId);
       // The order stands without its PDF or its email.
-      const pdf = await service
-        .attachSalesOrderPdf(ctx, {
-          salesOrderId,
-          locale: "en-US"
-        })
-        .catch((err: unknown) =>
-          err instanceof Error ? err : new Error(String(err))
-        );
+      const attached = await Result.tryPromise({
+        try: () =>
+          service.attachSalesOrderPdf(ctx, {
+            salesOrderId,
+            locale: "en-US"
+          }),
+        catch: (error) => error
+      });
+      const pdf = attached.isOk()
+        ? attached.value
+        : attached.error instanceof Error
+          ? attached.error
+          : new Error(String(attached.error));
       if (pdf instanceof Error) {
         logger.error("Failed to generate PDF after digital quote acceptance", {
           companyId,
@@ -2463,15 +2501,20 @@ export const confirmSalesOrder = defineServiceFn({
     });
     if (gate.blocked) return gate.blocked;
 
-    const pdf = await service
-      .attachSalesOrderPdf(ctx, {
-        salesOrderId,
-        locale: input.locale
-      })
-      .catch(
-        (err: unknown) =>
-          new InternalFailure({ message: "Failed to generate PDF", cause: err })
-      );
+    const attached = await Result.tryPromise({
+      try: () =>
+        service.attachSalesOrderPdf(ctx, {
+          salesOrderId,
+          locale: input.locale
+        }),
+      catch: (error) => error
+    });
+    const pdf = attached.isOk()
+      ? attached.value
+      : new InternalFailure({
+          message: "Failed to generate PDF",
+          cause: attached.error
+        });
     if (pdf instanceof Error) {
       return new InternalFailure({
         message: "Failed to generate PDF",
@@ -2485,22 +2528,25 @@ export const confirmSalesOrder = defineServiceFn({
           message: "Customer contact is required"
         });
       }
-      const sent = await sendSalesOrderEmail({
-        salesOrderId,
-        companyId,
-        companyGroupId: ctx.company.groupId,
-        userId,
-        recipient: { customerContactId: customerContact },
-        cc: input.cc,
-        documentFilePath: pdf.documentFilePath,
-        fileName: pdf.fileName,
-        serviceRole,
-        locales: [input.locale]
-      }).catch((err: unknown) => ({
-        success: false,
-        message: undefined,
-        error: err
-      }));
+      const emailed = await Result.tryPromise({
+        try: () =>
+          sendSalesOrderEmail({
+            salesOrderId,
+            companyId,
+            companyGroupId: ctx.company.groupId,
+            userId,
+            recipient: { customerContactId: customerContact },
+            cc: input.cc,
+            documentFilePath: pdf.documentFilePath,
+            fileName: pdf.fileName,
+            serviceRole,
+            locales: [input.locale]
+          }),
+        catch: (error) => error
+      });
+      const sent = emailed.isOk()
+        ? emailed.value
+        : { success: false, message: undefined, error: emailed.error };
       if (!sent.success) {
         return new InternalFailure({
           message: sent.message ?? "Failed to send email"
@@ -3221,43 +3267,53 @@ export const confirmReturnOrder = defineServiceFn({
       });
     }
 
-    try {
-      await service.confirmSalesReturnOrder(
-        ctx.asSystem.pg,
-        { id, companyId },
-        ctx.auditUserId
-      );
-    } catch (err) {
+    const confirmed = await Result.tryPromise({
+      try: () =>
+        service.confirmSalesReturnOrder(
+          ctx.asSystem.pg,
+          { id, companyId },
+          ctx.auditUserId
+        ),
+      catch: (error) => error
+    });
+    if (confirmed.isErr()) {
       // Its refusals (a quantity over the source's cap) are thrown.
       return new RuleRefusal({
         message:
-          err instanceof Error ? err.message : "Failed to confirm return order",
-        cause: err
+          confirmed.error instanceof Error
+            ? confirmed.error.message
+            : "Failed to confirm return order",
+        cause: confirmed.error
       });
     }
 
     // The RMA is confirmed: a failed PDF does not undo it.
     // Render inside the chain, so a failed render is caught like a failed
     // upload.
-    const pdf = await renderSalesReturnOrderPdf(ctx.asCaller.supabase, {
-      id,
-      companyId,
-      companyGroupId: ctx.company.groupId,
-      locale
-    })
-      .then((rendered) =>
-        service.attachDocumentPdf(ctx, {
-          pdf: rendered,
-          identifier: order.data.salesReturnOrderId ?? "",
-          folder: `sales-return-order/${id}`,
-          sourceDocument: "Sales Return Order",
-          sourceDocumentId: id
-        })
-      )
-      .catch(
-        (err: unknown) =>
-          new InternalFailure({ message: "Failed to generate PDF", cause: err })
-      );
+    const attached = await Result.tryPromise({
+      try: () =>
+        renderSalesReturnOrderPdf(ctx.asCaller.supabase, {
+          id,
+          companyId,
+          companyGroupId: ctx.company.groupId,
+          locale
+        }).then((rendered) =>
+          service.attachDocumentPdf(ctx, {
+            pdf: rendered,
+            identifier: order.data.salesReturnOrderId ?? "",
+            folder: `sales-return-order/${id}`,
+            sourceDocument: "Sales Return Order",
+            sourceDocumentId: id
+          })
+        ),
+      catch: (error) => error
+    });
+    const pdf = attached.isOk()
+      ? attached.value
+      : new InternalFailure({
+          message: "Failed to generate PDF",
+          cause: attached.error
+        });
     if (pdf instanceof Error) {
       logger.error("Failed to file the confirmed RMA's PDF", {
         companyId,
@@ -4656,20 +4712,24 @@ export const createContractFromSalesOrder = defineServiceFn({
   permission: createContractFromSalesOrderPermission,
 
   async run(ctx, input) {
-    try {
-      const id = await service.createContractFromSalesOrder(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        asOf: await service.companyToday(ctx),
-        input
-      });
-      return { id };
-    } catch (err) {
+    const created = await Result.tryPromise({
+      try: async () =>
+        service.createContractFromSalesOrder(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          asOf: await service.companyToday(ctx),
+          input
+        }),
+      catch: (error) => error
+    });
+    if (created.isErr()) {
       return new RuleRefusal({
-        message: getErrorMessage(err, "Failed to create contract"),
-        cause: err
+        message: getErrorMessage(created.error, "Failed to create contract"),
+        cause: created.error
       });
     }
+    const id = created.value;
+    return { id };
   }
 });
 
@@ -5121,30 +5181,34 @@ export const confirmContract = defineServiceFn({
       billingCustomerId
     ) {
       let message: string | null = null;
-      try {
-        const linked = await linkStripeCustomerForBilling({
-          serviceRole: ctx.asSystem.supabase,
-          db: ctx.asSystem.pg,
-          companyId,
-          userId: ctx.auditUserId,
-          billingCustomerId,
-          customerContactId: contract.data.invoiceCustomerContactId,
-          action: stripeCustomerAction,
-          stripeCustomerId: stripe.stripeCustomerId,
-          contactEmail: stripe.stripeContactEmail
-        });
-        if (!linked.ok) message = linked.message;
-      } catch (err) {
+      const linking = await Result.tryPromise({
+        try: () =>
+          linkStripeCustomerForBilling({
+            serviceRole: ctx.asSystem.supabase,
+            db: ctx.asSystem.pg,
+            companyId,
+            userId: ctx.auditUserId,
+            billingCustomerId,
+            customerContactId: contract.data.invoiceCustomerContactId,
+            action: stripeCustomerAction,
+            stripeCustomerId: stripe.stripeCustomerId,
+            contactEmail: stripe.stripeContactEmail
+          }),
+        catch: (error) => error
+      });
+      if (linking.isErr()) {
         logger.error("Failed to link the Stripe customer", {
           companyId,
           customerContractId: id,
           billingCustomerId,
-          error: err
+          error: linking.error
         });
         message = getErrorMessage(
-          err,
+          linking.error,
           "the Stripe customer could not be linked"
         );
+      } else if (!linking.value.ok) {
+        message = linking.value.message;
       }
       if (message) {
         return new RuleRefusal({
@@ -5545,15 +5609,20 @@ export const createRentalAgreement = defineServiceFn({
     const warnings: string[] = [];
 
     if (primaryId || contacts?.length) {
-      const saved = await service
-        .saveRentalAgreementContacts(ctx.asSystem.pg, {
-          rentalAgreementId: id,
-          primaryId: primaryId ?? null,
-          contacts: contacts ?? [],
-          companyId,
-          userId: ctx.auditUserId
-        })
-        .catch((error: unknown) => ({ data: null, error }));
+      const saving = await Result.tryPromise({
+        try: () =>
+          service.saveRentalAgreementContacts(ctx.asSystem.pg, {
+            rentalAgreementId: id,
+            primaryId: primaryId ?? null,
+            contacts: contacts ?? [],
+            companyId,
+            userId: ctx.auditUserId
+          }),
+        catch: (error) => error
+      });
+      const saved = saving.isOk()
+        ? saving.value
+        : { data: null, error: saving.error };
       if (saved.error) {
         logger.error("Failed to add contacts to a new rental agreement", {
           companyId,
@@ -6240,34 +6309,38 @@ export const classifyRentalUnit = defineServiceFn({
     if (!update.data) return new ConflictRefusal({ message: fixed });
 
     // Best-effort: a failed audit write never undoes the override.
-    try {
-      await insertAuditLogEntries(serviceRole, companyId, [
-        {
-          tableName: "rentalAgreementLine",
-          entityType: "rentalAgreement",
-          entityId: id,
-          recordId: lineId,
-          operation: "UPDATE",
-          actorId: ctx.auditUserId,
-          diff: {
-            lessorClassification: {
-              old: line.data.lessorClassification,
-              new: classification
-            },
-            classificationOverride: {
-              old: line.data.classificationOverride,
-              new: true
-            },
-            classificationOverrideReason: {
-              old: line.data.classificationOverrideReason,
-              new: reason
+    const previous = line.data;
+    const audited = await Result.tryPromise({
+      try: () =>
+        insertAuditLogEntries(serviceRole, companyId, [
+          {
+            tableName: "rentalAgreementLine",
+            entityType: "rentalAgreement",
+            entityId: id,
+            recordId: lineId,
+            operation: "UPDATE",
+            actorId: ctx.auditUserId,
+            diff: {
+              lessorClassification: {
+                old: previous.lessorClassification,
+                new: classification
+              },
+              classificationOverride: {
+                old: previous.classificationOverride,
+                new: true
+              },
+              classificationOverrideReason: {
+                old: previous.classificationOverrideReason,
+                new: reason
+              }
             }
           }
-        }
-      ]);
-    } catch (err) {
+        ]),
+      catch: (error) => error
+    });
+    if (audited.isErr()) {
       logger.error("audit write skipped for a classification override", {
-        error: err
+        error: audited.error
       });
     }
     return { rentalAgreementLineId: lineId, classification };
@@ -6374,23 +6447,26 @@ export const sellRentalUnit = defineServiceFn({
           });
     }
 
-    let invoices: DraftedRentalInvoice[];
-    try {
-      ({ invoices } = await service.generateRentalInvoicesNow(ctx.asSystem.pg, {
-        companyId,
-        asOf: today,
-        rentalAgreementId: id,
-        userId: ctx.auditUserId
-      }));
-    } catch (err) {
+    const drafted = await Result.tryPromise({
+      try: () =>
+        service.generateRentalInvoicesNow(ctx.asSystem.pg, {
+          companyId,
+          asOf: today,
+          rentalAgreementId: id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (drafted.isErr()) {
       return new InternalFailure({
         message:
-          err instanceof Error
-            ? `The purchase option was billed but its invoice was not drafted: ${err.message}`
+          drafted.error instanceof Error
+            ? `The purchase option was billed but its invoice was not drafted: ${drafted.error.message}`
             : "The purchase option was billed but its invoice was not drafted",
-        cause: err
+        cause: drafted.error
       });
     }
+    const invoices: DraftedRentalInvoice[] = drafted.value.invoices;
 
     // Normally on a held charges invoice; anything automatable posts in the
     // background.
@@ -12694,25 +12770,31 @@ export const generateContractBillableItems = defineServiceFn({
     const through = await service.companyToday(ctx);
 
     if (line.data.billingMethod === "Cost Plus") {
-      let result: Awaited<ReturnType<typeof generateCostPlusItems>>;
-      try {
-        result = await generateCostPlusItems(ctx.asSystem.pg, {
-          companyId,
-          userId: ctx.auditUserId,
-          through,
-          customerContractLineId
-        });
-      } catch (err) {
+      const generating = await Result.tryPromise({
+        try: () =>
+          generateCostPlusItems(ctx.asSystem.pg, {
+            companyId,
+            userId: ctx.auditUserId,
+            through,
+            customerContractLineId
+          }),
+        catch: (error) => error
+      });
+      if (generating.isErr()) {
         logger.error("Failed to generate Cost Plus items", {
           companyId,
           customerContractLineId,
-          error: err
+          error: generating.error
         });
         return new InternalFailure({
-          message: getErrorMessage(err, "Failed to generate billable items"),
-          cause: err
+          message: getErrorMessage(
+            generating.error,
+            "Failed to generate billable items"
+          ),
+          cause: generating.error
         });
       }
+      const result = generating.value;
       if (result.gated) {
         return new EntitlementRefusal({
           message: defaultUpgradeMessage(
@@ -13094,19 +13176,23 @@ export const createSalesRule = defineServiceFn({
   permission: { "sales.salesRules": "Create" },
 
   async run(ctx, input) {
-    try {
-      return unwrap(
-        ctx,
-        await upsertEnforcementRule(
-          ctx.asCaller.supabase,
-          "sales",
-          ctx.company.id,
-          { ...service.salesRuleRow(input), createdBy: ctx.auditUserId }
-        )
-      );
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const created = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await upsertEnforcementRule(
+            ctx.asCaller.supabase,
+            "sales",
+            ctx.company.id,
+            { ...service.salesRuleRow(input), createdBy: ctx.auditUserId }
+          )
+        ),
+      catch: (error) => error
+    });
+    if (created.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, created.error);
     }
+    return created.value;
   }
 });
 
@@ -13142,19 +13228,23 @@ export const updateSalesRule = defineServiceFn({
       family: "sales"
     });
     if (refused) return refused;
-    try {
-      return unwrap(
-        ctx,
-        await upsertEnforcementRule(
-          ctx.asCaller.supabase,
-          "sales",
-          ctx.company.id,
-          { ...service.salesRuleRow(input), id, updatedBy: ctx.auditUserId }
-        )
-      );
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const updated = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await upsertEnforcementRule(
+            ctx.asCaller.supabase,
+            "sales",
+            ctx.company.id,
+            { ...service.salesRuleRow(input), id, updatedBy: ctx.auditUserId }
+          )
+        ),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, updated.error);
     }
+    return updated.value;
   }
 });
 
@@ -13179,21 +13269,25 @@ export const deleteSalesRule = defineServiceFn({
       family: "sales"
     });
     if (refused) return refused;
-    try {
-      const deleted = unwrap(
-        ctx,
-        await deleteEnforcementRule(
-          ctx.asCaller.supabase,
-          "sales",
-          id,
-          ctx.company.id
-        )
-      );
-      if (isServiceError(deleted)) return deleted;
-      return { id };
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const deleting = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await deleteEnforcementRule(
+            ctx.asCaller.supabase,
+            "sales",
+            id,
+            ctx.company.id
+          )
+        ),
+      catch: (error) => error
+    });
+    if (deleting.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, deleting.error);
     }
+    const deleted = deleting.value;
+    if (isServiceError(deleted)) return deleted;
+    return { id };
   }
 });
 
@@ -13221,21 +13315,25 @@ export const assignSalesRule = defineServiceFn({
     if (foreignRule) return foreignRule;
     const foreignItem = await refuseUnlessOwned(ctx, "item", { id: itemId });
     if (foreignItem) return foreignItem;
-    try {
-      const pinned = unwrap(
-        ctx,
-        await eeAssignSalesRule(ctx.asCaller.supabase, {
-          itemId,
-          ruleId,
-          companyId: ctx.company.id,
-          createdBy: ctx.auditUserId
-        })
-      );
-      if (isServiceError(pinned)) return pinned;
-      return { ruleId, itemId };
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const pinning = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await eeAssignSalesRule(ctx.asCaller.supabase, {
+            itemId,
+            ruleId,
+            companyId: ctx.company.id,
+            createdBy: ctx.auditUserId
+          })
+        ),
+      catch: (error) => error
+    });
+    if (pinning.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, pinning.error);
     }
+    const pinned = pinning.value;
+    if (isServiceError(pinned)) return pinned;
+    return { ruleId, itemId };
   }
 });
 
@@ -13279,19 +13377,23 @@ export const unassignSalesRule = defineServiceFn({
         message: "The item is not pinned to this rule"
       });
     }
-    try {
-      const unpinned = unwrap(
-        ctx,
-        await eeUnassignSalesRule(ctx.asCaller.supabase, {
-          itemId,
-          ruleId,
-          companyId: ctx.company.id
-        })
-      );
-      if (isServiceError(unpinned)) return unpinned;
-      return { ruleId, itemId };
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const unpinning = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await eeUnassignSalesRule(ctx.asCaller.supabase, {
+            itemId,
+            ruleId,
+            companyId: ctx.company.id
+          })
+        ),
+      catch: (error) => error
+    });
+    if (unpinning.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, unpinning.error);
     }
+    const unpinned = unpinning.value;
+    if (isServiceError(unpinned)) return unpinned;
+    return { ruleId, itemId };
   }
 });

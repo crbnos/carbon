@@ -20,6 +20,7 @@ import {
   ITEM_PAGES,
   type PageGate
 } from "@carbon/database/access";
+import { Result } from "@carbon/database/postgrest";
 import { StripeConnect } from "@carbon/ee";
 import {
   type SyncedEntityType,
@@ -156,18 +157,21 @@ export const assignRecord = defineServiceFn({
     }
     if (!documentId) return { id };
 
-    try {
-      await trigger("notify", {
-        companyId: ctx.company.id,
-        documentId,
-        event,
-        recipient: { type: "user", userId: assignee },
-        from: ctx.auditUserId
-      });
-    } catch (error) {
+    const notified = await Result.tryPromise({
+      try: () =>
+        trigger("notify", {
+          companyId: ctx.company.id,
+          documentId,
+          event,
+          recipient: { type: "user", userId: assignee },
+          from: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (notified.isErr()) {
       return new InternalFailure({
         message: "Failed to notify user",
-        cause: error
+        cause: notified.error
       });
     }
     return { id };
@@ -503,15 +507,17 @@ export const createIssueFromSlack = defineServiceFn({
 
     // The workspace's Slack connection holds the token and the channel picked
     // at install; `companyIntegration.slack` is only the installed flag.
-    let workspace: Awaited<ReturnType<typeof getSlackWorkspace>>;
-    try {
-      workspace = await getSlackWorkspace(serviceRole, companyId);
-    } catch (error) {
+    const connection = await Result.tryPromise({
+      try: () => getSlackWorkspace(serviceRole, companyId),
+      catch: (error) => error
+    });
+    if (connection.isErr()) {
       return new InternalFailure({
         message: "Failed to read the Slack connection",
-        cause: error
+        cause: connection.error
       });
     }
+    const workspace = connection.value;
     if (workspace === null) {
       return new NotFoundRefusal({
         message: "Slack integration not found for this workspace."
@@ -634,67 +640,72 @@ export const startStripeConnectOnboarding = defineServiceFn({
     }
     const email = user.data.email;
 
-    try {
-      let stripeAccountId = await getOrCreateConnectAccount(
-        client,
-        companyId,
-        email
-      );
-
-      let redirectUrl: string;
-      try {
-        redirectUrl = await createConnectAccountLink(
-          stripeAccountId,
-          returnUrl,
-          refreshUrl
-        );
-      } catch (linkError) {
-        if (!isStaleConnectAccountError(linkError)) throw linkError;
-        logger.warning(
-          "Stripe Connect account link failed against the stored account; creating a new account",
-          { companyId, stripeAccountId, error: linkError }
-        );
-        stripeAccountId = await getOrCreateConnectAccount(
+    const onboarding = await Result.tryPromise({
+      try: async () => {
+        let stripeAccountId = await getOrCreateConnectAccount(
           client,
           companyId,
-          email,
-          { forceNew: true }
+          email
         );
-        redirectUrl = await createConnectAccountLink(
-          stripeAccountId,
-          returnUrl,
-          refreshUrl
-        );
-      }
 
-      const existing = await client
-        .from("companyIntegration")
-        .select("metadata")
-        .eq("id", "stripe-connect")
-        .eq("companyId", companyId)
-        .maybeSingle();
-      const saved = await client.from("companyIntegration").upsert({
-        id: "stripe-connect",
-        companyId,
-        active: true,
-        metadata: {
-          ...(existing.data?.metadata as Record<string, unknown> | undefined),
-          stripeAccountId,
-          onboardingStarted: true
-        }
-      });
-      if (saved.error) {
-        // Without the account id the callback fails with "No Stripe Connect
-        // account found", after onboarding against an unrecorded account.
-        return new InternalFailure({
-          message: `Failed to save Stripe Connect account id: ${saved.error.message}`,
-          cause: saved.error
+        let redirectUrl: string;
+        const linked = await Result.tryPromise({
+          try: () =>
+            createConnectAccountLink(stripeAccountId, returnUrl, refreshUrl),
+          catch: (error) => error
         });
-      }
+        if (linked.isErr()) {
+          if (!isStaleConnectAccountError(linked.error)) throw linked.error;
+          logger.warning(
+            "Stripe Connect account link failed against the stored account; creating a new account",
+            { companyId, stripeAccountId, error: linked.error }
+          );
+          stripeAccountId = await getOrCreateConnectAccount(
+            client,
+            companyId,
+            email,
+            { forceNew: true }
+          );
+          redirectUrl = await createConnectAccountLink(
+            stripeAccountId,
+            returnUrl,
+            refreshUrl
+          );
+        } else {
+          redirectUrl = linked.value;
+        }
 
-      return { redirectUrl };
-    } catch (error) {
-      const stripeError = error as {
+        const existing = await client
+          .from("companyIntegration")
+          .select("metadata")
+          .eq("id", "stripe-connect")
+          .eq("companyId", companyId)
+          .maybeSingle();
+        const saved = await client.from("companyIntegration").upsert({
+          id: "stripe-connect",
+          companyId,
+          active: true,
+          metadata: {
+            ...(existing.data?.metadata as Record<string, unknown> | undefined),
+            stripeAccountId,
+            onboardingStarted: true
+          }
+        });
+        if (saved.error) {
+          // Without the account id the callback fails with "No Stripe Connect
+          // account found", after onboarding against an unrecorded account.
+          return new InternalFailure({
+            message: `Failed to save Stripe Connect account id: ${saved.error.message}`,
+            cause: saved.error
+          });
+        }
+
+        return { redirectUrl };
+      },
+      catch: (error) => error
+    });
+    if (onboarding.isErr()) {
+      const stripeError = onboarding.error as {
         message?: string;
         code?: string;
         raw?: { code?: string };
@@ -707,10 +718,14 @@ export const startStripeConnectOnboarding = defineServiceFn({
         (stripeError.code ?? stripeError.raw?.code) ===
         "platform_account_required"
       ) {
-        return new UnavailableRefusal({ message: message, cause: error });
+        return new UnavailableRefusal({
+          message: message,
+          cause: onboarding.error
+        });
       }
-      return new InternalFailure({ message: message, cause: error });
+      return new InternalFailure({ message: message, cause: onboarding.error });
     }
+    return onboarding.value;
   }
 });
 
@@ -767,16 +782,27 @@ export const createJiraIssue = defineServiceFn({
 
     let description: ReturnType<typeof tiptapToAdf> | undefined;
     if (task.notes && typeof task.notes === "object") {
-      try {
-        description = tiptapToAdf(task.notes as TiptapDocument);
-      } catch (error) {
-        logger.error("Failed to convert notes to ADF", { error });
+      const converted = Result.try({
+        try: () => tiptapToAdf(task.notes as TiptapDocument),
+        catch: (error) => error
+      });
+      if (converted.isOk()) {
+        description = converted.value;
+      } else {
+        logger.error("Failed to convert notes to ADF", {
+          error: converted.error
+        });
       }
     }
     if (!description && input.description) {
-      try {
-        description = tiptapToAdf(JSON.parse(input.description));
-      } catch {
+      const text = input.description;
+      const parsed = Result.try({
+        try: () => tiptapToAdf(JSON.parse(text)),
+        catch: (error) => error
+      });
+      if (parsed.isOk()) {
+        description = parsed.value;
+      } else {
         description = {
           version: 1,
           type: "doc",
@@ -900,23 +926,29 @@ export const unlinkJiraIssue = defineServiceFn({
     }
 
     if (mapping) {
-      try {
-        const jira = getJiraClient();
-        const remoteLinks = await jira.getRemoteLinks(companyId, mapping.id);
-        const carbonLink = remoteLinks.find(
-          (link) =>
-            link.application?.name === "Carbon" ||
-            link.globalId.startsWith("carbon-")
-        );
-        if (carbonLink) {
-          await jira.deleteRemoteLink(
-            companyId,
-            mapping.id,
-            carbonLink.globalId
+      const cleaned = await Result.tryPromise({
+        try: async () => {
+          const jira = getJiraClient();
+          const remoteLinks = await jira.getRemoteLinks(companyId, mapping.id);
+          const carbonLink = remoteLinks.find(
+            (link) =>
+              link.application?.name === "Carbon" ||
+              link.globalId.startsWith("carbon-")
           );
-        }
-      } catch (error) {
-        logger.error("Failed to clean up Jira remote link", { error });
+          if (carbonLink) {
+            await jira.deleteRemoteLink(
+              companyId,
+              mapping.id,
+              carbonLink.globalId
+            );
+          }
+        },
+        catch: (error) => error
+      });
+      if (cleaned.isErr()) {
+        logger.error("Failed to clean up Jira remote link", {
+          error: cleaned.error
+        });
       }
     }
     return { actionId };
@@ -1058,19 +1090,25 @@ export const unlinkLinearIssue = defineServiceFn({
       });
     }
 
-    try {
-      // Remove only this record's back-link: records of one project share a
-      // URL prefix, so match the exact URL on this issue.
-      const parentId = syncedEntityParentId(unlinked.data, entityType);
-      if (parentId && mapping) {
-        await getLinearClient().removeIssueLink(
-          companyId,
-          mapping.id,
-          service.actionTaskUrl(entityType, parentId, actionId)
-        );
-      }
-    } catch (error) {
-      logger.error("Failed to clean up Linear attachment", { error });
+    const cleaned = await Result.tryPromise({
+      try: async () => {
+        // Remove only this record's back-link: records of one project share a
+        // URL prefix, so match the exact URL on this issue.
+        const parentId = syncedEntityParentId(unlinked.data, entityType);
+        if (parentId && mapping) {
+          await getLinearClient().removeIssueLink(
+            companyId,
+            mapping.id,
+            service.actionTaskUrl(entityType, parentId, actionId)
+          );
+        }
+      },
+      catch: (error) => error
+    });
+    if (cleaned.isErr()) {
+      logger.error("Failed to clean up Linear attachment", {
+        error: cleaned.error
+      });
     }
     return { actionId };
   }
@@ -1455,19 +1493,22 @@ export const updateSavedViewOrder = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, { updates }) {
-    try {
-      await service.reorderSavedViews(
-        ctx.asSystem.pg,
-        ctx.company.id,
-        ctx.auditUserId,
-        updates
-      );
-    } catch (err) {
-      return err instanceof NotFoundError
-        ? new NotFoundRefusal({ message: err.message })
+    const reordered = await Result.tryPromise({
+      try: () =>
+        service.reorderSavedViews(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          ctx.auditUserId,
+          updates
+        ),
+      catch: (error) => error
+    });
+    if (reordered.isErr()) {
+      return reordered.error instanceof NotFoundError
+        ? new NotFoundRefusal({ message: reordered.error.message })
         : new InternalFailure({
             message: "Failed to update the view order",
-            cause: err
+            cause: reordered.error
           });
     }
     return { updated: updates.length };

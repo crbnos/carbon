@@ -17,6 +17,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { classify } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import {
   activationRefusalMessage,
   getMethodPartsMissingPullFrom,
@@ -236,18 +237,21 @@ export const setItemSourcing = defineServiceFn({
       : defaultMethodType
         ? deriveItemMethodUpdate("defaultMethodType", defaultMethodType)
         : deriveItemMethodUpdate("sourcingType", sourcingType ?? "");
-    try {
-      await service.updateItemMethodAndSourcing(ctx.asSystem.pg, {
-        itemIds: ids,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        itemUpdate,
-        cascade
-      });
-    } catch (err) {
+    const updated = await Result.tryPromise({
+      try: () =>
+        service.updateItemMethodAndSourcing(ctx.asSystem.pg, {
+          itemIds: ids,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          itemUpdate,
+          cascade
+        }),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
       return new InternalFailure({
         message: "Failed to update item",
-        cause: err
+        cause: updated.error
       });
     }
     return { ids };
@@ -576,20 +580,23 @@ export const renameService = defineServiceFn({
   permission: { "parts.services": "Edit" },
 
   async run(ctx, { itemId, name }) {
-    let renamed: Awaited<ReturnType<typeof service.updateServiceName>>;
-    try {
-      renamed = await service.updateServiceName(ctx.asSystem.pg, {
-        itemId,
-        name,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
+    const renaming = await Result.tryPromise({
+      try: () =>
+        service.updateServiceName(ctx.asSystem.pg, {
+          itemId,
+          name,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (renaming.isErr()) {
       return new InternalFailure({
         message: "Failed to update service name",
-        cause: err
+        cause: renaming.error
       });
     }
+    const renamed = renaming.value;
     if (renamed.error)
       return new RuleRefusal({ message: renamed.error.message });
     return renamed.data;
@@ -1768,20 +1775,25 @@ export const setChangeNoticeStatus = defineServiceFn({
         userId
       });
       if (opened.status === "opened" && opened.approverIds.length > 0) {
-        await trigger("notify", {
-          event: NotificationEvent.ApprovalRequested,
-          companyId,
-          documentId: id,
-          documentType: "changeOrder",
-          recipient: { type: "users", userIds: opened.approverIds },
-          from: userId
-        }).catch((e) =>
+        const notified = await Result.tryPromise({
+          try: () =>
+            trigger("notify", {
+              event: NotificationEvent.ApprovalRequested,
+              companyId,
+              documentId: id,
+              documentType: "changeOrder",
+              recipient: { type: "users", userIds: opened.approverIds },
+              from: userId
+            }),
+          catch: (error) => error
+        });
+        if (notified.isErr()) {
           logger.error("Failed to notify change notice approvers", {
             companyId,
             changeNoticeId: id,
-            error: e
-          })
-        );
+            error: notified.error
+          });
+        }
       }
       if (opened.status === "failed") {
         return new InternalFailure({
@@ -1906,23 +1918,28 @@ export const decideChangeNoticeApproval = defineServiceFn({
     }
 
     if (result.requestedBy !== userId) {
-      await trigger("notify", {
-        event:
-          decision === "Approved"
-            ? NotificationEvent.ApprovalApproved
-            : NotificationEvent.ApprovalRejected,
-        companyId,
-        documentId: changeNoticeId,
-        documentType: "changeOrder",
-        recipient: { type: "user", userId: result.requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event:
+              decision === "Approved"
+                ? NotificationEvent.ApprovalApproved
+                : NotificationEvent.ApprovalRejected,
+            companyId,
+            documentId: changeNoticeId,
+            documentType: "changeOrder",
+            recipient: { type: "user", userId: result.requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to notify the approval requester", {
           companyId,
           changeNoticeId,
-          error: e
-        })
-      );
+          error: notified.error
+        });
+      }
     }
 
     if (decision === "Approved") {
@@ -2456,15 +2473,20 @@ export const assertMethodOperationIsDraft = defineServiceFn({
     from: "methodOperation"
   }),
   async run(ctx, input) {
-    try {
-      await service.assertMethodOperationIsDraft(
-        ctx.asCaller.supabase,
-        input.operationId
-      );
-    } catch (err) {
+    const draft = await Result.tryPromise({
+      try: () =>
+        service.assertMethodOperationIsDraft(
+          ctx.asCaller.supabase,
+          input.operationId
+        ),
+      catch: (error) => error
+    });
+    if (draft.isErr()) {
       return new RuleRefusal({
         message:
-          err instanceof Error ? err.message : "Failed to find method operation"
+          draft.error instanceof Error
+            ? draft.error.message
+            : "Failed to find method operation"
       });
     }
     return { operationId: input.operationId };
@@ -8084,31 +8106,36 @@ export const getBuildableQuantity = defineServiceFn({
   permission: service.itemRule("View", { id: "itemId" }),
 
   async run(ctx, { itemId, locationId, targetQuantity }) {
-    try {
-      // The calculation reads by company, so another company's location (or
-      // a mistyped one) would answer with no stock rather than refuse. Checked
-      // first: the lookup is one primary-key read, the calculation is not.
-      const location = await ctx.asSystem.pg
-        .selectFrom("location")
-        .select("id")
-        .where("id", "=", locationId)
-        .where("companyId", "=", ctx.company.id)
-        .executeTakeFirst();
-      if (!location)
-        return new NotFoundRefusal({ message: "Location not found" });
+    const buildable = await Result.tryPromise({
+      try: async () => {
+        // The calculation reads by company, so another company's location (or
+        // a mistyped one) would answer with no stock rather than refuse. Checked
+        // first: the lookup is one primary-key read, the calculation is not.
+        const location = await ctx.asSystem.pg
+          .selectFrom("location")
+          .select("id")
+          .where("id", "=", locationId)
+          .where("companyId", "=", ctx.company.id)
+          .executeTakeFirst();
+        if (!location)
+          return new NotFoundRefusal({ message: "Location not found" });
 
-      const result = await loadBuildable(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        itemId,
-        locationId,
-        targetQuantity
-      });
-      return result ?? new NotFoundRefusal({ message: "Item not found" });
-    } catch (error) {
+        const result = await loadBuildable(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          itemId,
+          locationId,
+          targetQuantity
+        });
+        return result ?? new NotFoundRefusal({ message: "Item not found" });
+      },
+      catch: (error) => error
+    });
+    if (buildable.isErr()) {
       return new InternalFailure({
         message: "Failed to calculate buildable quantity",
-        cause: error
+        cause: buildable.error
       });
     }
+    return buildable.value;
   }
 });

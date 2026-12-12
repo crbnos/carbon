@@ -20,6 +20,7 @@ import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
 import { LEVELS, pageById } from "@carbon/database/access";
+import { Result } from "@carbon/database/postgrest";
 import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
 import {
   ACCESS_READER_GATE,
@@ -356,23 +357,26 @@ export const resendInvites = defineServiceFn({
     if (reinvitable.isErr()) return reinvitable.error;
     const revokedAt = reinvitable.value;
     if (userIds.length > 1) {
-      try {
-        await batchTrigger(
-          "user-admin",
-          userIds.map((id) => ({
-            payload: {
-              id,
-              type: "resend" as const,
-              companyId,
-              ...service.inviteOrigin(ctx.origin),
-              revokedAt: revokedAt.get(id) ?? null
-            }
-          }))
-        );
-      } catch (err) {
+      const queued = await Result.tryPromise({
+        try: () =>
+          batchTrigger(
+            "user-admin",
+            userIds.map((id) => ({
+              payload: {
+                id,
+                type: "resend" as const,
+                companyId,
+                ...service.inviteOrigin(ctx.origin),
+                revokedAt: revokedAt.get(id) ?? null
+              }
+            }))
+          ),
+        catch: (error) => error
+      });
+      if (queued.isErr()) {
         return new InternalFailure({
           message: "Failed to reinvite users",
-          cause: err
+          cause: queued.error
         });
       }
       return { queued: true };
@@ -394,19 +398,26 @@ export const resendInvites = defineServiceFn({
 
     // An acceptance or a revoke since the check above fails the refresh: no
     // new code, no email.
-    const refreshed = await refreshResentInvite(serviceRole, {
-      userId,
-      email: user.data.email,
-      companyId,
-      revokedAt: revokedAt.get(userId) ?? null
-    }).catch(
-      (cause: unknown) =>
-        new InternalFailure({
+    const email = user.data.email;
+    const refresh = await Result.tryPromise({
+      try: () =>
+        refreshResentInvite(serviceRole, {
+          userId,
+          email,
+          companyId,
+          revokedAt: revokedAt.get(userId) ?? null
+        }),
+      catch: (error) => error
+    });
+    const refreshed = refresh.isOk()
+      ? refresh.value
+      : new InternalFailure({
           message:
-            cause instanceof Error ? cause.message : "Failed to refresh invite",
-          cause: cause
-        })
-    );
+            refresh.error instanceof Error
+              ? refresh.error.message
+              : "Failed to refresh invite",
+          cause: refresh.error
+        });
     if (isServiceError(refreshed)) return refreshed;
     if ("failure" in refreshed) {
       return refusal(REFRESH_REFUSAL[refreshed.failure], {
@@ -571,17 +582,20 @@ export const deactivateUsers = defineServiceFn({
       return { queued: false, message: result.message };
     }
 
-    try {
-      await batchTrigger(
-        "user-admin",
-        userIds.map((id) => ({
-          payload: { id, type: "deactivate" as const, companyId, actorId, ip }
-        }))
-      );
-    } catch (err) {
+    const queued = await Result.tryPromise({
+      try: () =>
+        batchTrigger(
+          "user-admin",
+          userIds.map((id) => ({
+            payload: { id, type: "deactivate" as const, companyId, actorId, ip }
+          }))
+        ),
+      catch: (error) => error
+    });
+    if (queued.isErr()) {
       return new InternalFailure({
         message: "Failed to deactivate users",
-        cause: err
+        cause: queued.error
       });
     }
     return {
@@ -870,19 +884,22 @@ export const createGroup = defineServiceFn({
     const foreign = await service.refuseForeignGroupMembers(ctx, members);
     if (foreign) return foreign;
 
-    try {
-      const id = await service.insertGroupWithMembers(ctx.asSystem.pg, {
-        name,
-        companyId: ctx.company.id,
-        members
-      });
-      return { id };
-    } catch (err) {
+    const inserted = await Result.tryPromise({
+      try: () =>
+        service.insertGroupWithMembers(ctx.asSystem.pg, {
+          name,
+          companyId: ctx.company.id,
+          members
+        }),
+      catch: (error) => error
+    });
+    if (inserted.isErr()) {
       return new InternalFailure({
         message: "Failed to create the group",
-        cause: err
+        cause: inserted.error
       });
     }
+    return { id: inserted.value };
   }
 });
 
@@ -916,19 +933,24 @@ export const updateGroup = defineServiceFn({
     const foreign = await service.refuseForeignGroupMembers(ctx, members, id);
     if (foreign) return foreign;
 
-    try {
-      const replaced = await service.replaceGroup(ctx.asSystem.pg, {
-        id,
-        name,
-        companyId: ctx.company.id,
-        members
-      });
-      if (!replaced) return new NotFoundRefusal({ message: "Group not found" });
-    } catch (err) {
+    const replaced = await Result.tryPromise({
+      try: () =>
+        service.replaceGroup(ctx.asSystem.pg, {
+          id,
+          name,
+          companyId: ctx.company.id,
+          members
+        }),
+      catch: (error) => error
+    });
+    if (replaced.isErr()) {
       return new InternalFailure({
         message: "Failed to update group",
-        cause: err
+        cause: replaced.error
       });
+    }
+    if (!replaced.value) {
+      return new NotFoundRefusal({ message: "Group not found" });
     }
     return { id };
   }
@@ -977,19 +999,22 @@ export const addConsoleOperator = defineServiceFn({
     }
 
     const pin = generateConsolePin();
-    try {
-      await setEmployeePin(ctx.asSystem.pg, {
-        employeeId: created.userId,
-        companyId,
-        pin,
-        updatedBy: ctx.auditUserId
-      });
-    } catch (err) {
+    const pinned = await Result.tryPromise({
+      try: () =>
+        setEmployeePin(ctx.asSystem.pg, {
+          employeeId: created.userId,
+          companyId,
+          pin,
+          updatedBy: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (pinned.isErr()) {
       await updateSubscriptionQuantityForCompany(companyId);
       return new InternalFailure({
         message:
           "Operator created, but the PIN could not be set. Use Reset PIN.",
-        cause: err
+        cause: pinned.error
       });
     }
 
@@ -1017,17 +1042,20 @@ export const resetConsoleOperatorPin = defineServiceFn({
     if (refused) return refused;
 
     const pin = generateConsolePin();
-    try {
-      await setEmployeePin(ctx.asSystem.pg, {
-        employeeId: operatorId,
-        companyId: ctx.company.id,
-        pin,
-        updatedBy: ctx.auditUserId
-      });
-    } catch (err) {
+    const pinned = await Result.tryPromise({
+      try: () =>
+        setEmployeePin(ctx.asSystem.pg, {
+          employeeId: operatorId,
+          companyId: ctx.company.id,
+          pin,
+          updatedBy: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (pinned.isErr()) {
       return new InternalFailure({
         message: "Failed to reset PIN",
-        cause: err
+        cause: pinned.error
       });
     }
     return { pin };
