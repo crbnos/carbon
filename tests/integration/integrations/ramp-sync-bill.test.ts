@@ -31,6 +31,7 @@ import { loseNextOutcome, rampApi, createRamp } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
+import { changePurchaseInvoicePostingDate } from "~/modules/invoicing/invoicing.service";
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {
@@ -117,6 +118,32 @@ async function createBill(db: Db, client: SupabaseClient<Database>) {
 }
 
 type BillFixture = Awaited<ReturnType<typeof createBill>>;
+
+/** Ramp pays the bill in full by ACH on `paymentDate`, and its payments sync. */
+function syncPaidInRamp(t: BillFixture, paymentDate: string) {
+  api.bills = [
+    {
+      ...t.bill,
+      status: "PAID",
+      payment: {
+        id: `payment-${t.bill.id}`,
+        amount: t.bill.amount,
+        payment_method: "ACH",
+        payment_date: paymentDate
+      }
+    } as RampBill
+  ];
+  return syncRampBillPayments(
+    t.contextOn(t.db, {
+      metadata: {
+        ...t.ctx.metadata,
+        statementBankAccountId: t.account("bank")
+      }
+    }),
+    t.ramp,
+    undefined
+  );
+}
 
 /** A purchase order of two lines of 10 at 20, known to Ramp, that the bill
  *  covers 5 of. */
@@ -842,6 +869,40 @@ describe("Ramp bills in Sync Activity", () => {
       ]
     });
   });
+  // A bill that fell back to today is moved once its period is open. The move
+  // must not cost the bill its invoice, or Ramp's payment its target.
+  test("a bill moved to another posting date stays the bill's one invoice, is confirmed again and is paid by Ramp's payment", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    await stampCutover(t);
+    await t.sync();
+    const [invoice] = await t.invoices();
+    if (!invoice) throw new Error("The bill staged no invoice");
+
+    await changePurchaseInvoicePostingDate(t.service, {
+      invoiceId: invoice.id,
+      postingDate: t.cutoverDate
+    });
+
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 0 });
+    expect((await t.invoices()).map((row) => row.id)).toEqual([invoice.id]);
+    expect(await t.mappedInvoice()).toBe(invoice.id);
+    expect((await dated(t)).invoice.postingDate).toBe(t.cutoverDate);
+
+    expect(await syncPaidInRamp(t, t.today)).toMatchObject({
+      created: 1,
+      failed: 0
+    });
+    const { balance } = await t.db
+      .selectFrom("purchaseInvoices")
+      .select("balance")
+      .where("id", "=", invoice.id)
+      .where("companyId", "=", t.companyId)
+      .executeTakeFirstOrThrow();
+    expect(Number(balance)).toBe(0);
+  });
 });
 
 describe("A posted invoice linked by hand to its Ramp bill", () => {
@@ -892,31 +953,7 @@ describe("A posted invoice linked by hand to its Ramp bill", () => {
           .execute(),
       /** The outcome Carbon last reported to Ramp. */
       lastConfirmation: () => api.confirmations().at(-1),
-      /** Ramp pays the bill in full by ACH, and its payments sync. */
-      syncPayment: () => {
-        api.bills = [
-          {
-            ...t.bill,
-            status: "PAID",
-            payment: {
-              id: `payment-${t.bill.id}`,
-              amount: t.bill.amount,
-              payment_method: "ACH",
-              payment_date: "2026-11-30"
-            }
-          } as RampBill
-        ];
-        return syncRampBillPayments(
-          t.contextOn(t.db, {
-            metadata: {
-              ...t.ctx.metadata,
-              statementBankAccountId: t.account("bank")
-            }
-          }),
-          t.ramp,
-          undefined
-        );
-      },
+      syncPayment: () => syncPaidInRamp(t, "2026-11-30"),
       /** What is still owed on the invoice, of its 100. */
       balance: async () =>
         Number(

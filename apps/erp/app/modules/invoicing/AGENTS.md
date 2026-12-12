@@ -33,12 +33,12 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 
 - Posting and its claim: `postSalesInvoice`, `postPurchaseInvoice` in `invoicing.server.ts`.
 - What a payment may apply to, per payee: `replaceInvoiceSettlements` (`invoicing.server.ts`).
-- The payment journal and its locks: `postPaymentTransaction` (`invoicing.service.ts`).
-- Invoice dates: `backdatedIssueDate` (opening AR), `previewSalesInvoicePostingDate`, `resolvePurchasePostingDate`.
+- The payment journal, its locks: `postPaymentTransaction` (`invoicing.service.ts`).
+- Dates: `backdatedIssueDate` (opening AR), `previewSalesInvoicePostingDate`, `resolvePurchasePostingDate`, `changePurchaseInvoicePostingDate`.
 - Memo tax legs: `planMemoTax` (`invoicing.service.ts`).
 - A posted line's account: `changeInvoiceLineAccount` (`invoicing.service.ts`).
 - The emergency delete: `decideDocumentForceDelete` (`invoicing.server.ts`).
-- Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/implemented/2026-11-23-supplier-payment-requests.md`.
+- Payment requests: building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/implemented/2026-11-23-supplier-payment-requests.md`.
 
 ## Domain terms
 

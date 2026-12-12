@@ -1,5 +1,5 @@
 {
-  "totalTools": 1918,
+  "totalTools": 1919,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -344,6 +344,7 @@
     {"name":"invoicing_applyCreditsToInvoices","classification":"DESTRUCTIVE","schema":"5015b8187c1a","response":"none","permission":"invoicing.payments:create+update+view","paginates":false},
     {"name":"invoicing_cancelPaymentRequest","classification":"DESTRUCTIVE","schema":"3797626bd17e","response":"bed54cefadc6","permission":"invoicing.payments:create+update+view","paginates":false},
     {"name":"invoicing_changePurchaseInvoiceLineAccount","classification":"WRITE","schema":"85487136f4cd","response":"c788b0362de1","permission":"all of accounting.journalEntries:Edit+invoicing.purchaseInvoices:Edit","paginates":false},
+    {"name":"invoicing_changePurchaseInvoicePostingDate","classification":"WRITE","schema":"26898da71bdd","response":"d6da92c9d7a5","permission":"invoicing.purchaseInvoices:create+update+view","paginates":false},
     {"name":"invoicing_changeSalesInvoiceLineAccount","classification":"WRITE","schema":"2fdaf17271fa","response":"c788b0362de1","permission":"all of accounting.journalEntries:Edit+invoicing.salesInvoices:Edit","paginates":false},
     {"name":"invoicing_checkPurchaseInvoicePostingDate","classification":"READ","schema":"840cb1d59b1e","response":"4b37964d5a52","permission":"invoicing:view one of invoicing.payables|invoicing.purchaseInvoices|invoicing.supplierCredits|invoicing.charges|invoicing.reimbursements|invoicing.receivables|invoicing.salesInvoices|invoicing.creditMemos|invoicing.payments","paginates":false},
     {"name":"invoicing_checkSalesInvoicePostingDate","classification":"READ","schema":"cc21556b0276","response":"3804c46372b8","permission":"invoicing:view one of invoicing.payables|invoicing.purchaseInvoices|invoicing.supplierCredits|invoicing.charges|invoicing.reimbursements|invoicing.receivables|invoicing.salesInvoices|invoicing.creditMemos|invoicing.payments","paginates":false},
