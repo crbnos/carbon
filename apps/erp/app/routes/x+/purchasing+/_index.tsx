@@ -94,6 +94,10 @@ import { SupplierStatusIndicator } from "~/modules/purchasing/ui/Supplier/Suppli
 import { SupplierQuoteStatus } from "~/modules/purchasing/ui/SupplierQuote";
 import type { loader as kpiLoader } from "~/routes/api+/purchasing.kpi.$key";
 import { useSuppliers } from "~/stores/suppliers";
+import {
+  DASHBOARD_DOCUMENT_TABLE,
+  DASHBOARD_PARTY_CELL
+} from "~/utils/dashboard-table";
 import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "purchasing", "dashboard");
@@ -775,10 +779,10 @@ export default function PurchaseDashboard() {
               <Trans>Recently Created</Trans>
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-6">
+          <CardContent className="p-4">
             <div className="min-h-[200px] max-h-[360px] w-full overflow-y-auto">
               {mergedOpenDocs.length > 0 ? (
-                <Table>
+                <Table className={DASHBOARD_DOCUMENT_TABLE}>
                   <Thead>
                     <Tr>
                       <Th>
@@ -787,7 +791,7 @@ export default function PurchaseDashboard() {
                       <Th>
                         <Trans>Status</Trans>
                       </Th>
-                      <Th>
+                      <Th className="w-full">
                         <Trans>Supplier</Trans>
                       </Th>
                     </Tr>
@@ -832,18 +836,20 @@ export default function PurchaseDashboard() {
         </Card>
 
         <Card>
-          <CardHeader className="flex-row gap-2">
+          <CardHeader className="flex-row items-center gap-2">
             <LuInbox className="text-muted-foreground" />
             <CardTitle>
               <Trans>Assigned to Me</Trans>
             </CardTitle>
-            <CardAction>
+            {/* Right-aligned; the negative margin keeps the header as tall
+                as the card beside it. */}
+            <CardAction className="ml-auto -my-2 p-0 text-foreground">
               <ApprovePurchaseOrdersButton
                 purchaseOrders={purchaseOrdersNeedingApproval.data ?? []}
               />
             </CardAction>
           </CardHeader>
-          <CardContent className="min-h-[200px]">
+          <CardContent className="min-h-[200px] p-4">
             <Suspense fallback={<Loading isLoading />}>
               <Await
                 resolve={assignedToMe}
@@ -995,7 +1001,7 @@ function AssignedDocumentsTable({
   }
 
   return (
-    <Table>
+    <Table className={DASHBOARD_DOCUMENT_TABLE}>
       <Thead>
         <Tr>
           <Th>
@@ -1004,7 +1010,7 @@ function AssignedDocumentsTable({
           <Th>
             <Trans>Status</Trans>
           </Th>
-          <Th>
+          <Th className="w-full">
             <Trans>Supplier</Trans>
           </Th>
         </Tr>
@@ -1054,7 +1060,7 @@ function ForceDeleteApprovalRow({ doc }: { doc: ForceDeleteApproval }) {
         {doc.to ? (
           <Hyperlink className="max-md:min-h-11" to={doc.to}>
             <HStack spacing={1}>
-              <LuShieldAlert className="size-4" />
+              <LuShieldAlert className="size-4 shrink-0" />
               <span>{doc.readableId}</span>
             </HStack>
           </Hyperlink>
@@ -1067,8 +1073,10 @@ function ForceDeleteApprovalRow({ doc }: { doc: ForceDeleteApproval }) {
           <Trans>Force delete</Trans>
         </Badge>
       </Td>
-      <Td>
-        {doc.supplierId && <SupplierAvatar supplierId={doc.supplierId} />}
+      <Td className={DASHBOARD_PARTY_CELL}>
+        {doc.supplierId && (
+          <SupplierAvatar className="truncate" supplierId={doc.supplierId} />
+        )}
       </Td>
     </Tr>
   );
@@ -1083,7 +1091,7 @@ function SupplierQuoteRow({ doc }: { doc: SupplierQuote }) {
           to={path.to.supplierQuote(doc.id!)}
         >
           <HStack spacing={1}>
-            <LuPackageSearch className="size-4" />
+            <LuPackageSearch className="size-4 shrink-0" />
             <span>{doc.supplierQuoteId}</span>
           </HStack>
         </Hyperlink>
@@ -1091,8 +1099,8 @@ function SupplierQuoteRow({ doc }: { doc: SupplierQuote }) {
       <Td>
         <SupplierQuoteStatus status={doc.status} />
       </Td>
-      <Td>
-        <SupplierAvatar supplierId={doc.supplierId} />
+      <Td className={DASHBOARD_PARTY_CELL}>
+        <SupplierAvatar className="truncate" supplierId={doc.supplierId} />
       </Td>
     </Tr>
   );
@@ -1107,7 +1115,7 @@ function PurchaseOrderDocumentRow({ doc }: { doc: PurchaseOrder }) {
           to={path.to.purchaseOrder(doc.id!)}
         >
           <HStack spacing={1}>
-            <LuLayoutList className="size-4" />
+            <LuLayoutList className="size-4 shrink-0" />
             <span>{doc.purchaseOrderId}</span>
           </HStack>
         </Hyperlink>
@@ -1115,8 +1123,8 @@ function PurchaseOrderDocumentRow({ doc }: { doc: PurchaseOrder }) {
       <Td>
         <PurchasingStatus status={doc.status} />
       </Td>
-      <Td>
-        <SupplierAvatar supplierId={doc.supplierId} />
+      <Td className={DASHBOARD_PARTY_CELL}>
+        <SupplierAvatar className="truncate" supplierId={doc.supplierId} />
       </Td>
     </Tr>
   );
@@ -1131,7 +1139,7 @@ function PurchaseInvoiceRow({ doc }: { doc: PurchaseInvoice }) {
           to={path.to.purchaseInvoice(doc.id!)}
         >
           <HStack spacing={1}>
-            <LuCreditCard className="size-4" />
+            <LuCreditCard className="size-4 shrink-0" />
             <span>{doc.invoiceId}</span>
           </HStack>
         </Hyperlink>
@@ -1140,8 +1148,8 @@ function PurchaseInvoiceRow({ doc }: { doc: PurchaseInvoice }) {
         {/* @ts-expect-error - Return type is not defined */}
         <PurchaseInvoicingStatus status={doc.status} />
       </Td>
-      <Td>
-        <SupplierAvatar supplierId={doc.supplierId} />
+      <Td className={DASHBOARD_PARTY_CELL}>
+        <SupplierAvatar className="truncate" supplierId={doc.supplierId} />
       </Td>
     </Tr>
   );
