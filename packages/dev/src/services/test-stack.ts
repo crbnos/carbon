@@ -345,8 +345,8 @@ const seconds = (start: number) =>
 /**
  * Starts the run's test stack. Postgres starts from the snapshot image of
  * this checkout's migrations, built first when it is missing. `"integration"`
- * adds PostgREST, the gateway and Redis; `"e2e"` also GoTrue, Realtime,
- * Storage, imgproxy and Inngest, which calls the ERP on `appPorts.erp`.
+ * adds PostgREST, Storage, imgproxy, the gateway and Redis; `"e2e"` also
+ * GoTrue, Realtime and Inngest, which calls the ERP on `appPorts.erp`.
  */
 export async function startTestStack({
   root,
@@ -623,12 +623,14 @@ async function startOn(
   const starts = await Promise.allSettled([
     run("postgrest", dev),
     run("redis", shared, [{ container: 6379, host: redisPort }]),
+    // Without Storage the gateway answers every storage read with a 503, and
+    // the server's client retries a read 1.5 s before it fails.
+    run("imgproxy", shared),
+    run("storage", dev),
     ...(browser
       ? [
           run("gotrue", dev),
           run("realtime", dev),
-          run("imgproxy", shared),
-          run("storage", dev),
           run("inngest", dev, [{ container: 8288, host: inngestPort }]),
           run("inbucket", dev, [
             { container: 2500, host: smtpPort },
@@ -640,7 +642,7 @@ async function startOn(
   const failed = starts.find((start) => start.status === "rejected");
   if (failed) throw failed.reason;
   await run("api-gw", dev, [{ container: 8000, host: apiPort }]);
-  await waitForApi(apiPort, jwt.serviceKey, { auth: browser });
+  await waitForApi(apiPort, jwt.serviceKey, { auth: browser, storage: true });
   if (browser) {
     await ensureConfigRow(db, jwt.anonKey, {
       api: "api-gw",
