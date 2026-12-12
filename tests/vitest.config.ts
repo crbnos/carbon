@@ -19,16 +19,15 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
 // runner a test that takes 2 seconds alone has taken more than 5. Vitest's
 // default 5 seconds failed a different one of them on one run in five.
 const DATABASE_TIMEOUT = 60_000;
-// Each worker loads the app's modules (0.7 GB) and takes its own connections.
-// Past a few they get in each other's way in the database: on 14 cores, 13 took
-// 79 seconds, 3 took 49. A busy machine gets fewer. The stack's containers
-// took 1.8 cores for 5 workers (the database peaked at 2.5): with Docker held
-// to 1 core the run took 2 min, with 8 it took 76 s.
+// Each worker loads the app's modules (0.7 GB) and takes its own connections,
+// and keeps about one of Docker's cores busy in the database. Past that they
+// get in each other's way: with Docker at 8 cores (14-core host), 5 workers
+// ran the files in 53 s, 8 in 44 s, 11 in 95 s. A busy machine gets fewer.
 const DATABASE_WORKERS = getWorkerConcurrency("integration", {
   cores: 1,
   memoryGB: 0.7,
-  dockerCores: 0.5,
-  max: 5
+  dockerCores: 1,
+  max: 8
 });
 // Supabase's hook on creating or dropping a trigger or policy locks storage.buckets and
 // realtime.messages to the end of the transaction, so a test that does
