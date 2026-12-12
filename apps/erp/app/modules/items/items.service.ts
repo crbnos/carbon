@@ -70,6 +70,7 @@ import {
 } from "@carbon/utils/items";
 import { pick } from "@carbon/utils/object";
 import { photoCapturesColumn } from "@carbon/utils/photo-captures";
+import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -1227,7 +1228,7 @@ export async function getItemDemand(
     companyId: string;
   }
 ) {
-  const [actuals, forecasts, projections] = await Promise.all([
+  const [actuals, forecasts, projections, planning] = await Promise.all([
     client
       .from("demandActual")
       .select("*")
@@ -1249,16 +1250,32 @@ export async function getItemDemand(
       .eq("itemId", itemId)
       .eq("locationId", locationId)
       .eq("companyId", companyId)
-      .in("periodId", periods)
+      .in("periodId", periods),
+    client
+      .from("itemPlanning")
+      .select("reorderingPolicy")
+      .eq("itemId", itemId)
+      .eq("locationId", locationId)
+      .eq("companyId", companyId)
+      .maybeSingle()
   ]);
 
   // A failed read is reported, not folded into an empty series: an item with
   // no demand yet has empty series too, and the two must not look alike.
+  // A policy that ignores forecasts plans none of the item's projections, so
+  // the chart leaves them out as MRP and the planning grids do.
   return {
     actuals: actuals.data ?? [],
     forecasts: forecasts.data ?? [],
-    projections: projections.data ?? [],
-    error: actuals.error ?? forecasts.error ?? projections.error ?? null
+    projections: planDemandForecast(planning.data?.reorderingPolicy)
+      ? (projections.data ?? [])
+      : [],
+    error:
+      actuals.error ??
+      forecasts.error ??
+      projections.error ??
+      planning.error ??
+      null
   };
 }
 

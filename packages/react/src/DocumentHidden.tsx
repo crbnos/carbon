@@ -12,7 +12,9 @@ export const DOCUMENT_HIDDEN_ATTRIBUTE = "data-doc-hidden";
  * automation) runs no animations, so that never happens: the closed layer
  * stays in the DOM and keeps the rest of the page aria-hidden. With no exit
  * animation, Radix Presence unmounts the layer at once. The same holds when
- * the user asks for reduced motion.
+ * the user asks for reduced motion. A closing part is found by its
+ * `data-state`, so every element Presence wraps carries one (the drawer's
+ * positioning layer too): one without it keeps its exit and outlives its panel.
  */
 export const closedLayerMotionCss = `[${DOCUMENT_HIDDEN_ATTRIBUTE}] [data-state="closed"]{animation:none!important}@media (prefers-reduced-motion: reduce){[data-state="closed"]{animation:none!important}}`;
 

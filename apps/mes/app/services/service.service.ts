@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The MES side of a service job: the Service queue, the job page, the clock.
-// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md` (MES, phase 2).
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` (MES, phase 2).
 
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";

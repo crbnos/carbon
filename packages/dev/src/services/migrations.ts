@@ -163,6 +163,44 @@ export async function applyMigrations(
   root: string,
   db: DbTarget
 ): Promise<{ applied: boolean }> {
+  const result = await migrateUp(root, db);
+  await grantQueueAccess(db);
+  return result;
+}
+
+/**
+ * The migrations run as `supabase_admin`, so `pgmq.create` makes it the
+ * owner of every queue table, and unlike `public` the `pgmq` schema has no
+ * default grants to `postgres`. The jobs connect as `postgres`: without these
+ * grants `pgmq.read` fails with "permission denied" and no queued event is
+ * ever processed. Hosted Supabase migrates as `postgres`, which owns its
+ * queues. Runs on every migrate, so a database migrated before this heals.
+ */
+const QUEUE_GRANTS_SQL = `
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'pgmq') THEN
+    GRANT USAGE ON SCHEMA pgmq TO postgres;
+    GRANT ALL ON ALL TABLES IN SCHEMA pgmq TO postgres;
+    GRANT ALL ON ALL SEQUENCES IN SCHEMA pgmq TO postgres;
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA pgmq
+      GRANT ALL ON TABLES TO postgres;
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA pgmq
+      GRANT ALL ON SEQUENCES TO postgres;
+  END IF;
+END $$;`;
+
+async function grantQueueAccess(db: DbTarget) {
+  await withClient(db, (c) => c.query(QUEUE_GRANTS_SQL), {
+    user: "supabase_admin",
+    password: "postgres"
+  });
+}
+
+async function migrateUp(
+  root: string,
+  db: DbTarget
+): Promise<{ applied: boolean }> {
   const args = [
     "migration",
     "up",

@@ -185,6 +185,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const periods = await getOrCreatePeriods(
     getDatabaseClient(),
+    companyId,
     today,
     PLANNING_WEEKS
   );
@@ -341,8 +342,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // twice. The look-ahead runs over every charted week, where the delivery
   // date check looks only to the item's lead time, so the chart can show
   // less free stock than the check would still promise: a shortage far out
-  // reserves stock here that the check does not see. The weeks start on
-  // Sunday, as `getOrCreatePeriods` makes them.
+  // reserves stock here that the check does not see. The weeks are the
+  // company's planning weeks, as `getOrCreatePeriods` makes them.
   const weeks = periods.map((p) => p.startDate ?? "");
   const free = freeStockByWeek({ ...freeStock.data, weeks, todayIso });
   const availableToPromise = periods.map((p, index) => ({

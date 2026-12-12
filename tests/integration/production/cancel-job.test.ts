@@ -15,7 +15,11 @@ import { createClient } from "@supabase/supabase-js";
 import {
   type Company,
   createJob,
+  createWorkCenter,
+  journalLinesOf,
+  newJournals,
   seed,
+  stampCutover,
   USER,
   unwrap
 } from "@tests/helpers/company";
@@ -23,6 +27,7 @@ import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { postPicking } from "~/modules/inventory/inventory.service";
 import { cancelJob } from "~/modules/production/production.server";
 import { invokePosting } from "~/modules/shared/shared.service";
@@ -313,4 +318,101 @@ test("a job sweep leaves an open job's picks at lineside", async ({
 
   expect(await onHand(company, job.linesideId)).toBe(1);
   expect((await pick(company, job)).returned).toBe(0);
+});
+
+test("a cancel stops the job's running Machine timer, so its work center is free", async ({
+  company
+}) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
+  const workCenterId = await createWorkCenter(company);
+  await company.db
+    .insertInto("productionEvent")
+    .values({
+      jobOperationId: picked.operationId,
+      type: "Machine",
+      workCenterId,
+      startTime: "2026-12-09T08:00:00.000Z",
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+
+  const result = await cancelJob(cancelContext(company), {
+    jobId: picked.jobId
+  });
+
+  expect(result).toBeOk({ jobId: picked.jobId, warning: null });
+  expect(
+    await company.db
+      .selectFrom("workCenterOccupancy")
+      .select("productionEventId")
+      .where("workCenterId", "=", workCenterId)
+      .execute()
+  ).toEqual([]);
+});
+
+test("a cancel posts the cost of the timers it stops", async ({ company }) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
+  const workCenterId = await createWorkCenter(company);
+  await company.db
+    .insertInto("productionEvent")
+    .values({
+      jobOperationId: picked.operationId,
+      type: "Labor",
+      workCenterId,
+      employeeId: USER,
+      startTime: sql<string>`now() - interval '1 hour'`,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+
+  let result: Awaited<ReturnType<typeof cancelJob>> | undefined;
+  const journals = await newJournals(company, async () => {
+    result = await cancelJob(cancelContext(company), { jobId: picked.jobId });
+  });
+
+  expect(result).toBeOk({ jobId: picked.jobId, warning: null });
+  expect(
+    (await journalLinesOf(company, journals))
+      .filter((line) => line.documentType === "Production Event")
+      .map((line) => ({
+        accountId: line.accountId,
+        debit: line.amount > 0
+      }))
+      .filter((line) => line.accountId === company.account("wip"))
+  ).toEqual([{ accountId: company.account("wip"), debit: true }]);
+});
+
+test("a cancel that fails to post its timers and to return material says both", async ({
+  company
+}) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
+  const workCenterId = await createWorkCenter(company);
+  // After the cutover, the fixture's empty labor absorption default refuses the posting.
+  await stampCutover(company);
+  await company.db
+    .insertInto("productionEvent")
+    .values({
+      jobOperationId: picked.operationId,
+      type: "Labor",
+      workCenterId,
+      employeeId: USER,
+      startTime: sql<string>`now() - interval '1 hour'`,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+
+  const result = await cancelJob(
+    cancelContext(company, "not-the-service-role-key"),
+    { jobId: picked.jobId }
+  );
+
+  expect(unwrap(result).warning).toBe(
+    "The job is cancelled, but the cost of its stopped timers was not posted and its picked material was not returned to stock."
+  );
 });

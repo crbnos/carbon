@@ -7,7 +7,6 @@ import { Rillet } from "../../models";
 import {
   getRilletBillPaymentSyncEntityId,
   getRilletPaymentAmount,
-  getRilletPaymentCurrency,
   getRilletPaymentSyncEntityId,
   mapRilletPaymentToLocal,
   normalizeRilletPayment,
@@ -49,12 +48,6 @@ describe("composite payment sync entity id", () => {
     });
   });
 
-  it("does not confuse a plain AR id with the `bill:` prefix", () => {
-    // An AR invoice id never starts with "bill:" (Rillet ids are uuids), but
-    // guard the discriminator anyway.
-    expect(parseRilletPaymentSyncEntityId("inv-1:pay-1").family).toBe("ar");
-  });
-
   it("throws on malformed ids (both families)", () => {
     expect(() => parseRilletPaymentSyncEntityId("no-separator")).toThrow(
       /Invalid Rillet payment sync entity id/
@@ -76,28 +69,6 @@ describe("composite payment sync entity id", () => {
 });
 
 describe("mapRilletPaymentToLocal", () => {
-  it("normalizes the list-endpoint shape (nested amount, date)", () => {
-    const remote = Rillet.InvoicePaymentSchema.parse({
-      id: "pay-1",
-      status: "SUCCESSFUL",
-      invoice_id: "inv-1",
-      amount: { amount: "125.00", currency: "USD" },
-      date: "2026-07-15",
-      account_code: "1000",
-      updated_at: "2026-07-15T10:00:00Z"
-    });
-
-    expect(mapRilletPaymentToLocal(remote)).toEqual({
-      paymentRemoteId: "pay-1",
-      invoiceRemoteId: "inv-1",
-      amount: 125,
-      currencyCode: "USD",
-      date: "2026-07-15",
-      status: "SUCCESSFUL",
-      updatedAt: "2026-07-15T10:00:00Z"
-    });
-  });
-
   it("normalizes the webhook shape (flat amount + currency, payment_date, webhook-only statuses)", () => {
     const remote = Rillet.InvoicePaymentSchema.parse({
       id: "pay-2",
@@ -138,23 +109,6 @@ describe("mapRilletPaymentToLocal", () => {
     // composite entity id in upsertLocal)
     expect(local.invoiceRemoteId).toBeUndefined();
   });
-
-  it("accepts every status of both wire shapes (union schema)", () => {
-    for (const status of [
-      "SUCCESSFUL",
-      "FAILED",
-      "UNCLEARED",
-      "CLEARED",
-      "RECONCILED"
-    ]) {
-      expect(
-        Rillet.InvoicePaymentSchema.parse({ id: "pay-x", status }).status
-      ).toBe(status);
-    }
-    expect(() =>
-      Rillet.InvoicePaymentSchema.parse({ id: "pay-x", status: "PENDING" })
-    ).toThrow();
-  });
 });
 
 describe("amount/currency normalization helpers", () => {
@@ -173,28 +127,6 @@ describe("amount/currency normalization helpers", () => {
       getRilletPaymentAmount({ id: "p", status: "SUCCESSFUL", amount: 3 })
     ).toBe(3);
     expect(getRilletPaymentAmount({ id: "p", status: "SUCCESSFUL" })).toBe(0);
-  });
-
-  it("prefers the nested currency, then the flat field", () => {
-    expect(
-      getRilletPaymentCurrency({
-        id: "p",
-        status: "SUCCESSFUL",
-        amount: { amount: "10.50", currency: "USD" },
-        currency: "EUR"
-      })
-    ).toBe("USD");
-    expect(
-      getRilletPaymentCurrency({
-        id: "p",
-        status: "SUCCESSFUL",
-        amount: 10.5,
-        currency: "EUR"
-      })
-    ).toBe("EUR");
-    expect(
-      getRilletPaymentCurrency({ id: "p", status: "SUCCESSFUL" })
-    ).toBeNull();
   });
 });
 

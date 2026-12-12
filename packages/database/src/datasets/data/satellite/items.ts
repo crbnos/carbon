@@ -397,6 +397,18 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "CNC Mill",
         description: "Machine structural panels",
         order: 1,
+        workInstruction: [
+          [
+            "Check the heat lot on the ",
+            { item: "MAT-AL7075-PLT" },
+            " against the traveler before you clamp it."
+          ],
+          [
+            "Rough every panel, then finish the bracket bores to size for the ",
+            { item: "BRG-6201" },
+            " bearings."
+          ]
+        ],
         setupTime: 0.75,
         laborTime: 4,
         machineTime: 3.5,
@@ -410,6 +422,13 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "TIG Welder Cell",
         description: "Weld bracket assemblies",
         order: 2,
+        workInstruction: [
+          [
+            "Tack the brackets in the fixture, then tap each ",
+            { item: "FST-M6-A286" },
+            " hole after welding, not before."
+          ]
+        ],
         setupTime: 0.5,
         laborTime: 2
       },
@@ -454,6 +473,18 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "Clean Room Bay A",
         description: "Layup solar array substrate",
         order: 1,
+        workInstruction: [
+          [
+            "Lay up two plies of ",
+            { item: "MAT-CF-LAM" },
+            " at 0° and 90°, then bag and cure."
+          ],
+          [
+            "Mask the harness channel with ",
+            { item: "MAT-KAPTON" },
+            " before the cure."
+          ]
+        ],
         setupTime: 0.5,
         laborTime: 6,
         machineTime: 4
@@ -463,6 +494,18 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "Clean Room Bay A",
         description: "Bond cells to substrate",
         order: 2,
+        workInstruction: [
+          [
+            "Wear gloves: a fingerprint on a ",
+            { item: "MAT-GAAS-CELL" },
+            " costs output. Bond the cells in strings of eight."
+          ],
+          [
+            "Scrap a cracked cell here, before it is bonded. Cover the string interconnects with ",
+            { item: "MAT-KAPTON" },
+            "."
+          ]
+        ],
         laborTime: 8
       },
       {
@@ -487,13 +530,32 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "PCB Lab",
         description: "SMT placement & reflow",
         order: 1,
-        laborTime: 1.5
+        laborTime: 1.5,
+        workInstruction: [
+          [
+            "Bake the ",
+            { item: "PCB-BARE-REV3" },
+            " for 4 hours at 125 °C before paste if its bag was opened."
+          ]
+        ]
       },
       {
         process: "Potting & Conformal Coat",
         workCenter: "Potting Station",
         description: "Coat and pot",
         order: 2,
+        workInstruction: [
+          [
+            "Spray one even coat of ",
+            { item: "MAT-CONFCOAT" },
+            ", keeping the connectors masked."
+          ],
+          [
+            "Mix ",
+            { item: "MAT-SYLGARD" },
+            " 10:1, degas it, then pot the power stage up to the fill line."
+          ]
+        ],
         laborTime: 0.5
       },
       {
@@ -528,6 +590,13 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "Potting Station",
         description: "Conformal coat",
         order: 2,
+        workInstruction: [
+          [
+            "Spray one even coat of ",
+            { item: "MAT-CONFCOAT" },
+            ". Check the coverage under UV before the board moves on."
+          ]
+        ],
         laborTime: 0.25
       },
       {
@@ -553,6 +622,20 @@ export const METHODS: MakeMethodSpec[] = [
         workCenter: "Clean Room Bay A",
         description: "Integrate solar arrays & battery",
         order: 1,
+        workInstruction: [
+          [
+            "Mount the ",
+            { item: "BAT-LIION-48V" },
+            " first, then the ",
+            { item: "PCB-EPS-R1" },
+            ". Connect the battery last."
+          ],
+          [
+            "Hinge both ",
+            { item: "SAW-001" },
+            " wings and check that they fold flat."
+          ]
+        ],
         laborTime: 4
       },
       {

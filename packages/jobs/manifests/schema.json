@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261208110000",
+  "schemaVersion": "20261211153805",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-08T09:09:34.446Z",
+  "exportedAt": "2026-12-11T15:43:55.013Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -527,7 +527,13 @@
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
         "lastMrpRunStartedAt",
-        "pickMadePartsOnRelease"
+        "pickMadePartsOnRelease",
+        "planReorderPointItemsFromStock",
+        "stepOrderPolicy",
+        "requirePauseReason",
+        "requireNextJob",
+        "operationIdleTimeoutMinutes",
+        "planningWeekStartDay"
       ]
     },
     {
@@ -1719,6 +1725,11 @@
       ]
     },
     {
+      "name": "operatorActivity",
+      "rows": 0,
+      "columns": ["companyId", "employeeId", "lastActiveAt"]
+    },
+    {
       "name": "part",
       "rows": 0,
       "columns": [
@@ -1734,6 +1745,20 @@
         "updatedAt",
         "customFields",
         "tags"
+      ]
+    },
+    {
+      "name": "pauseReason",
+      "rows": 0,
+      "columns": [
+        "id",
+        "name",
+        "companyId",
+        "customFields",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -5002,7 +5027,8 @@
         "departmentId",
         "alwaysOn",
         "batchCapacity",
-        "minimumBatchQuantity"
+        "minimumBatchQuantity",
+        "oneJobAtATime"
       ]
     },
     {
@@ -5985,26 +6011,6 @@
       ]
     },
     {
-      "name": "materialRequest",
-      "rows": 0,
-      "columns": [
-        "id",
-        "companyId",
-        "locationId",
-        "workCenterId",
-        "jobOperationId",
-        "itemId",
-        "note",
-        "status",
-        "resolvedBy",
-        "resolvedAt",
-        "createdBy",
-        "createdAt",
-        "updatedBy",
-        "updatedAt"
-      ]
-    },
-    {
       "name": "methodCorrectionTrigger",
       "rows": 0,
       "columns": [
@@ -6404,7 +6410,8 @@
         "updatedBy",
         "notes",
         "postedToGL",
-        "jobOperationBatchId"
+        "jobOperationBatchId",
+        "pauseReasonId"
       ]
     },
     {
@@ -7210,6 +7217,32 @@
       ]
     },
     {
+      "name": "materialRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "locationId",
+        "workCenterId",
+        "jobOperationId",
+        "itemId",
+        "note",
+        "status",
+        "resolvedBy",
+        "resolvedAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "quantity",
+        "jobMaterialId",
+        "storageUnitId",
+        "deliveredQuantity",
+        "dismissedReason",
+        "parentTrackedEntityId"
+      ]
+    },
+    {
       "name": "nonConformanceJobOperation",
       "rows": 0,
       "columns": [
@@ -7894,6 +7927,28 @@
         "updatedBy",
         "updatedAt",
         "taxCodeId"
+      ]
+    },
+    {
+      "name": "purchaseRequisition",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "locationId",
+        "itemId",
+        "quantity",
+        "neededBy",
+        "jobId",
+        "note",
+        "supplierId",
+        "status",
+        "purchaseOrderLineId",
+        "dismissedReason",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {

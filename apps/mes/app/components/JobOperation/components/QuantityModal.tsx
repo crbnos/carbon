@@ -8,6 +8,7 @@ import {
   TextArea,
   ValidatedForm
 } from "@carbon/form";
+import { unissuedTrackedMaterials } from "@carbon/lib/production/required-scans";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -42,7 +43,6 @@ import type {
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
 import { path } from "#/utils/path";
-import { unissuedTrackedMaterials } from "#/utils/trackedMaterials";
 import ScrapReason from "./ScrapReason";
 
 // Fractional quantities for weight/length UoMs, capped at the 2 decimals

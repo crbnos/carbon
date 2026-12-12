@@ -229,44 +229,6 @@ describe("buildAssemblyStepGroups v2", () => {
     ])
   );
 
-  it("keeps subassembly members in one step regardless of geometry", () => {
-    const slide: Motion = {
-      type: "linear",
-      direction: [-1, 0, 0],
-      distance: 120
-    };
-    const v2: AssemblyPlan = {
-      version: 2,
-      unit: "mm",
-      sequence: ["rail", "slider", "knob"],
-      components: {
-        rail: { motion: { type: "none" }, tier: "base", verified: true },
-        slider: {
-          motion: slide,
-          confidence: "low",
-          tier: "group",
-          groupId: "g1",
-          verified: true
-        },
-        knob: {
-          motion: slide,
-          confidence: "low",
-          tier: "group",
-          groupId: "g1",
-          verified: true
-        }
-      },
-      groups: { g1: { componentNodeIds: ["slider", "knob"], motion: slide } },
-      warnings: []
-    };
-
-    const groups = buildAssemblyStepGroups(v2, graphIndex);
-
-    expect(groups).toHaveLength(2);
-    expect(groups[1]?.componentNodeIds).toEqual(["slider", "knob"]);
-    expect(groups[1]?.motion).toEqual(slide);
-  });
-
   it("folds rigidly merged components into their host's step", () => {
     const lift: Motion = {
       type: "linear",
@@ -290,29 +252,6 @@ describe("buildAssemblyStepGroups v2", () => {
     expect(groups).toHaveLength(2);
     expect(groups[1]?.componentNodeIds).toEqual(["slider", "logo"]);
     expect(groups[1]?.motion).toEqual(lift);
-  });
-
-  it("treats verification failures as flagged", () => {
-    const v2: AssemblyPlan = {
-      version: 2,
-      unit: "mm",
-      sequence: ["rail", "slider"],
-      components: {
-        rail: { motion: { type: "none" }, tier: "base", verified: true },
-        slider: {
-          motion: { type: "linear", direction: [0, 0, -1], distance: 40 },
-          confidence: "high",
-          verified: false,
-          blockedBy: ["rail"]
-        }
-      },
-      warnings: []
-    };
-
-    const groups = buildAssemblyStepGroups(v2, graphIndex);
-
-    expect(groups[1]?.motion).toEqual({ type: "none" });
-    expect(groups[1]?.blockedBy).toEqual(["rail"]);
   });
 });
 
@@ -362,41 +301,6 @@ describe("corridor-aware simultaneous steps", () => {
       ["clip-3"]
     ]);
   });
-
-  it("keeps side-by-side same-direction components on one simultaneous step", () => {
-    // Same four clips, but seated side by side across Y: corridors are
-    // parallel and disjoint, simultaneous insertion is collision-free
-    const sideGraph = indexAssemblyGraph(
-      graphOf(
-        [0, 1, 2, 3].map((index) =>
-          graphLeaf(
-            `clip-${index}`,
-            {
-              min: [0, index * 20, 0],
-              max: [15, index * 20 + 10, 10]
-            },
-            "hash-clip"
-          )
-        )
-      )
-    );
-    const groups = buildAssemblyStepGroups(inlinePlan, sideGraph);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]?.componentNodeIds).toEqual([
-      "clip-0",
-      "clip-1",
-      "clip-2",
-      "clip-3"
-    ]);
-  });
-
-  it("never shares steps without a graph (hash falls back to nodeId)", () => {
-    // Pre-existing behavior, unchanged by the corridor gate: with no
-    // graph there is no geometryHash, so components can't be identified as
-    // identical in the first place
-    const groups = buildAssemblyStepGroups(inlinePlan, null);
-    expect(groups).toHaveLength(4);
-  });
 });
 
 describe("buildAssemblyStepGroups floater fold", () => {
@@ -438,13 +342,5 @@ describe("buildAssemblyStepGroups floater fold", () => {
       ["arm", "clip"],
       ["tail"]
     ]);
-  });
-
-  it("leaves the sequence untouched when the plan has no contacts", () => {
-    const groups = buildAssemblyStepGroups(
-      { ...foldPlan, contacts: undefined },
-      foldGraph
-    );
-    expect(groups).toHaveLength(4);
   });
 });

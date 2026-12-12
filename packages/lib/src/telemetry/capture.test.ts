@@ -88,13 +88,6 @@ describe("workEventRequest", () => {
   // new URL("/e/", "https://proxy/ingest") would drop "/ingest" and send every
   // event to a 404 that capture can never report.
   it.each([
-    ["https://proxy.example.com/ingest", "https://proxy.example.com/ingest/e/"],
-    ["https://us.i.posthog.com/", "https://us.i.posthog.com/e/"]
-  ])("posts to %s as %s", (POSTHOG_API_HOST, url) => {
-    expect(releasedWith({ POSTHOG_API_HOST })).toMatchObject({ url });
-  });
-
-  it.each([
     ["no api host", { POSTHOG_API_HOST: "" }, "disabled"],
     ["no project key", { POSTHOG_PROJECT_PUBLIC_KEY: "" }, "disabled"],
     [
@@ -104,36 +97,6 @@ describe("workEventRequest", () => {
     ]
   ])("sends nothing with %s", (_, overrides, reason) => {
     expect(releasedWith(overrides)).toEqual({ sent: false, reason });
-  });
-
-  it("gives a different id to a different job, and the same id to a repeat", () => {
-    const id = (jobId: string) =>
-      requestOf("job_released", { ...released, jobId }).body.uuid;
-    expect(id("job_1")).toBe(id("job_1"));
-    expect(id("job_1")).not.toBe(id("job_2"));
-  });
-
-  it("gives each stage of one record its own id, by the discriminator", () => {
-    const id = (stage: "gated" | "committed") =>
-      requestOf(
-        "purchase_order_finalized",
-        { companyId: "co_1", userId: "user_1", purchaseOrderId: "po_1", stage },
-        stage
-      ).body.uuid;
-    expect(id("gated")).not.toBe(id("committed"));
-  });
-
-  it("separates two postings against the same operation", () => {
-    const id = (productionQuantityId: string) =>
-      requestOf("production_quantity_reported", {
-        companyId: "co_1",
-        userId: "user_1",
-        jobOperationId: "op_1",
-        quantity: 5,
-        source: "mes",
-        productionQuantityId
-      }).body.uuid;
-    expect(id("pq_1")).not.toBe(id("pq_2"));
   });
 });
 

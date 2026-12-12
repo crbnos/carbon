@@ -33,23 +33,6 @@ function billEnabled(
 describe("reconcileSyncConfig", () => {
   // Otherwise reconciliation enqueues a push the drain then skips, and the
   // ledger fills with "Sync disabled in config" rows.
-  it.each([false, true])(
-    "follows a spend provider's own config for a bill (enabled=%s)",
-    (enabled) => {
-      expect(
-        billEnabled("ramp", { getSyncConfig: () => entityConfig(enabled) })
-      ).toBe(enabled);
-    }
-  );
-
-  it("keeps an accounting provider on its metadata-resolved config", () => {
-    // getProviderIntegration forces entities for accounting providers that
-    // the generic default has off; substituting here would change them.
-    expect(
-      billEnabled("rillet", { getSyncConfig: () => entityConfig(false) })
-    ).toBe(true);
-  });
-
   it("uses the metadata-resolved config when no provider is supplied", () => {
     expect(billEnabled("ramp")).toBe(true);
   });

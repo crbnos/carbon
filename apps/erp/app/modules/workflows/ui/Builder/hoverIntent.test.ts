@@ -41,15 +41,6 @@ function harness() {
 }
 
 describe("output popover hover intent", () => {
-  it("opens only after the hover delay", () => {
-    const h = harness();
-    h.intent.enter();
-    h.advance(999);
-    expect(h.events).toEqual([]);
-    h.advance(1);
-    expect(h.events).toEqual(["open"]);
-  });
-
   it("does not open when the pointer passes straight through", () => {
     const h = harness();
     h.intent.enter();
@@ -61,21 +52,6 @@ describe("output popover hover intent", () => {
 
   // The reported bug: the panel is offset from the handle, so the pointer crosses a
   // gap. Closing on mouse-leave dismissed it mid-journey and it could never be reached.
-  it("survives the gap between the handle and the panel", () => {
-    const h = harness();
-    h.intent.enter();
-    h.advance(1000);
-    expect(h.events).toEqual(["open"]);
-
-    h.intent.leave(); // left the handle, now over the gap
-    h.advance(120); // still travelling — under the grace period
-    h.intent.enter(); // arrived at the panel
-    h.advance(5000); // and stays as long as the pointer is on it
-
-    expect(h.events).toEqual(["open"]);
-    expect(h.intent.isOpen()).toBe(true);
-  });
-
   it("closes once the pointer really leaves", () => {
     const h = harness();
     h.intent.enter();

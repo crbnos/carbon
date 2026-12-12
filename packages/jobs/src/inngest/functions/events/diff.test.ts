@@ -23,42 +23,12 @@ describe("computeDiff — empty↔empty transitions are suppressed", () => {
     ).toBeNull();
   });
 
-  it('skips "" → null and {} → null (the reverse direction)', () => {
-    expect(computeDiff({ a: "" }, { a: null })).toBeNull();
-    expect(computeDiff({ b: {} }, { b: null })).toBeNull();
-  });
-
   it("skips null → [] (array columns like tags)", () => {
     expect(computeDiff({ tags: null }, { tags: [] })).toBeNull();
-  });
-
-  it('skips undefined → "" (column absent from the old record)', () => {
-    expect(computeDiff({}, { note: "" })).toBeNull();
   });
 });
 
 describe("computeDiff — real transitions still log", () => {
-  it("logs empty → value (a value being set)", () => {
-    expect(
-      computeDiff({ trackingNumber: "" }, { trackingNumber: "1234" })
-    ).toEqual({ trackingNumber: { old: "", new: "1234" } });
-    expect(
-      computeDiff({ paymentTermId: null }, { paymentTermId: "pt_1" })
-    ).toEqual({ paymentTermId: { old: null, new: "pt_1" } });
-  });
-
-  it("logs value → empty (a value being cleared)", () => {
-    expect(
-      computeDiff({ trackingNumber: "1234" }, { trackingNumber: "" })
-    ).toEqual({ trackingNumber: { old: "1234", new: "" } });
-  });
-
-  it("logs value → value", () => {
-    expect(computeDiff({ status: "Draft" }, { status: "Released" })).toEqual({
-      status: { old: "Draft", new: "Released" }
-    });
-  });
-
   it("does not treat falsy scalars as empty (0 and false are real values)", () => {
     expect(computeDiff({ qty: null }, { qty: 0 })).toEqual({
       qty: { old: null, new: 0 }

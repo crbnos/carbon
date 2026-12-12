@@ -6,16 +6,15 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { holdsGate } from "@carbon/database/access";
 import {
   getOrCreateJobOperationInspection,
   getRecentInspectionGauges,
   prefillInspectionSamples,
   reconcileInspectionSamplingPlans
 } from "@carbon/database/quality";
-import {
-  floorRuleRefusal,
-  maintenanceBlock
-} from "@carbon/lib/production/floor";
+import { floorRuleRefusal } from "@carbon/lib/production/floor";
+import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -24,7 +23,6 @@ import { useLoaderData, useParams } from "react-router";
 import { InspectionView } from "#/components/Inspection/InspectionView";
 import { getDatabaseClient } from "#/services/database.server";
 import {
-  getAbilityShortfall,
   getJob,
   getJobMakeMethod,
   getJobOperationById,
@@ -44,7 +42,7 @@ import {
 import type { InspectionSample, OperationWithDetails } from "#/services/types";
 import { readUnitHolds } from "#/services/unit-hold.server";
 import { makeDurations } from "#/utils/durations";
-import { type Handle, operationMaintenanceRealtime } from "#/utils/handle";
+import { type Handle, startGateRealtime } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
 import { resolveOperationView } from "#/utils/operationView";
 import { path } from "#/utils/path";
@@ -66,7 +64,7 @@ export const handle: Handle = {
           : undefined
     },
     { table: "jobOperation", column: "id", param: "operationId" },
-    operationMaintenanceRealtime
+    ...startGateRealtime
   ]
 };
 
@@ -82,7 +80,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { userId, companyId } = await authorize(request, {});
+  const { userId, companyId, permissions } = await authorize(request, {});
 
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
@@ -303,25 +301,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     );
   }
-  const [abilityWarning, holds, workCenterBlock] = await Promise.all([
-    getAbilityShortfall(serviceRole, {
-      operationId,
-      employeeId: userId,
-      companyId
-    }),
+  const [holds, startGates] = await Promise.all([
     requiresSerialTracking
       ? readUnitHolds(serviceRole, {
           companyId,
           unitIds: (trackedEntities.data ?? []).map((unit) => unit.id)
         })
       : { data: {}, error: null },
-    // The timer Start refuses a blocked work center; the view disables Start.
-    op.workCenterId
-      ? maintenanceBlock(serviceRole, {
-          companyId,
-          workCenterId: op.workCenterId
-        })
-      : null
+    // A failed read fails open; the timer Start re-checks on its own read.
+    loadStartGates(serviceRole, {
+      companyId,
+      employeeId: userId,
+      operation: {
+        id: operationId,
+        status: op.operationStatus,
+        workCenterId: op.workCenterId,
+        jobOperationBatchId: scopedOperation.data.jobOperationBatchId
+      },
+      hasTime: !!events.error || (events.data ?? []).length > 0,
+      permitted: (gate) => holdsGate(permissions, gate, companyId)
+    })
   ]);
   if (holds.error) {
     throw redirect(
@@ -334,8 +333,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return {
-    abilityWarning,
-    maintenanceBlock: workCenterBlock,
+    gates: startGates.gates,
+    oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
     correctionName,

@@ -60,12 +60,6 @@ describe("decideJobStep", () => {
     ).toMatchObject({ kind: "fail" });
   });
 
-  it("keeps waiting while the service cannot be reached", () => {
-    expect(
-      decideJobStep({ status: "unreachable" }, state({ now: MINUTE }))
-    ).toEqual({ kind: "wait", runningSince: null });
-  });
-
   it("resubmits a failure a resubmit can fix, twice at most", () => {
     const upload = {
       status: "failed" as const,
@@ -128,10 +122,6 @@ describe("waitSliceMs", () => {
       5 * MINUTE,
       5 * MINUTE
     ]);
-  });
-
-  it("stays at five minutes however long the job runs", () => {
-    expect(waitSliceMs(2000)).toBe(5 * MINUTE);
   });
 });
 

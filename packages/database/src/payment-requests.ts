@@ -6,7 +6,7 @@
 // settlement path. Server-only. Every function takes `db` (a Kysely handle or
 // transaction) and filters by companyId; the caller (the ERP operations, the
 // Ramp sync) decides the transaction boundary.
-// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 import { type Kysely, sql } from "kysely";
 import type { KyselyDatabase, KyselyTx } from "./client.ts";
@@ -500,6 +500,222 @@ export async function releasePaymentRequestsOfPayment(
     .where("paymentId", "=", args.paymentId)
     .where("status", "in", paymentRequestStatus.from("Planned", ["Paid"]))
     .execute();
+}
+
+/**
+ * A payment lowered what the invoices owe: their requests are cut back to fit.
+ * While an invoice's open requests ask for more than its open balance, the
+ * Planned and Ready requests no spend platform holds are cancelled, automatic
+ * ones first, then the newest. The last is lowered instead when the balance
+ * still covers part of it. A request Ramp holds is left: only Ramp can drop
+ * its bill. Run inside the transaction that posted the payment; a second call
+ * changes nothing.
+ *
+ * @returns The requests it cancelled or lowered.
+ */
+export async function fitPaymentRequestsToBalance(
+  db: Db,
+  args: {
+    companyId: string;
+    userId: string;
+    paymentId: string;
+    purchaseInvoiceIds: readonly string[];
+  }
+) {
+  const { companyId, userId } = args;
+  const invoiceIds = [...new Set(args.purchaseInvoiceIds)].sort();
+  if (!invoiceIds.length) return [];
+  // A payment Ramp made pays a request, which `settlePaymentRequest` marks
+  // Paid after the post. Until then that request still counts as open, and
+  // the others would be cut for it.
+  const fromRamp = await db
+    .selectFrom("externalIntegrationMapping")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", "ramp")
+    .where("entityType", "=", "payment")
+    .where("entityId", "=", args.paymentId)
+    .executeTakeFirst();
+  if (fromRamp) return [];
+  // The lock every request writer takes, in the order a payment post takes it.
+  await db
+    .selectFrom("purchaseInvoice")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "in", invoiceIds)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  // The row lock holds off the push, which marks a request Sent under it.
+  const requests = await db
+    .selectFrom("paymentRequest as r")
+    .select((eb) => [
+      "r.id",
+      "r.purchaseInvoiceId",
+      "r.status",
+      "r.amount",
+      eb
+        .exists(
+          eb
+            .selectFrom("externalIntegrationMapping as m")
+            .select("m.id")
+            .whereRef("m.companyId", "=", "r.companyId")
+            .whereRef("m.entityId", "=", "r.id")
+            .where("m.entityType", "=", PAYMENT_REQUEST_MAPPING_ENTITY)
+        )
+        .as("handedOff")
+    ])
+    .where("r.companyId", "=", companyId)
+    .where("r.purchaseInvoiceId", "in", invoiceIds)
+    .where("r.status", "in", [...OPEN_PAYMENT_REQUEST_STATUSES])
+    .orderBy("r.isAutomatic", "desc")
+    .orderBy("r.requestNumber", "desc")
+    .forUpdate("r")
+    .execute();
+  if (!requests.length) return [];
+  const balances = await db
+    .selectFrom("purchaseInvoices")
+    .select(["id", "balance"])
+    .where("companyId", "=", companyId)
+    .where("id", "in", invoiceIds)
+    .execute();
+
+  // Per invoice, what its open requests ask for beyond the balance.
+  const excess = new Map<string | null, number>(
+    balances.map((row) => [row.id, -Math.max(0, Number(row.balance ?? 0))])
+  );
+  for (const request of requests) {
+    const over = excess.get(request.purchaseInvoiceId);
+    if (over === undefined) continue;
+    excess.set(request.purchaseInvoiceId, over + Number(request.amount ?? 0));
+  }
+  const changed: PaymentRequestRow[] = [];
+  for (const request of requests) {
+    const over = money(excess.get(request.purchaseInvoiceId) ?? 0);
+    const amount = money(Number(request.amount ?? 0));
+    if (
+      over <= 0 ||
+      amount <= 0 ||
+      request.handedOff ||
+      !paymentRequestStatus.is("editable", request.status)
+    ) {
+      continue;
+    }
+    const cut = Math.min(amount, over);
+    excess.set(request.purchaseInvoiceId, over - cut);
+    changed.push(
+      await transitionPaymentRequest(db, {
+        companyId,
+        userId,
+        requestId: request.id,
+        from: [request.status],
+        ...(cut < amount
+          ? { to: request.status, patch: { amount: money(amount - cut) } }
+          : { to: "Cancelled" as const })
+      })
+    );
+  }
+  return changed;
+}
+
+/**
+ * Ramp already holds a bill for the invoice: the requests Carbon has not sent
+ * are cancelled, so no second bill goes to Ramp. A request Ramp holds is left:
+ * only Ramp can drop its bill. Run in a transaction that holds the invoice's
+ * row lock; a second call changes nothing.
+ *
+ * @returns The requests it cancelled.
+ */
+export async function cancelUnsentPaymentRequests(
+  db: Db,
+  args: { companyId: string; userId: string; purchaseInvoiceId: string }
+) {
+  const { companyId, userId } = args;
+  const requests = await db
+    .selectFrom("paymentRequest as r")
+    .select(["r.id", "r.status"])
+    .where("r.companyId", "=", companyId)
+    .where("r.purchaseInvoiceId", "=", args.purchaseInvoiceId)
+    .where("r.status", "in", [...paymentRequestStatus.sets.editable])
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("externalIntegrationMapping as m")
+            .select("m.id")
+            .whereRef("m.companyId", "=", "r.companyId")
+            .whereRef("m.entityId", "=", "r.id")
+            .where("m.entityType", "=", PAYMENT_REQUEST_MAPPING_ENTITY)
+        )
+      )
+    )
+    .orderBy("r.requestNumber")
+    .forUpdate("r")
+    .execute();
+  const cancelled: PaymentRequestRow[] = [];
+  for (const request of requests) {
+    cancelled.push(
+      await transitionPaymentRequest(db, {
+        companyId,
+        userId,
+        requestId: request.id,
+        from: [request.status],
+        to: "Cancelled"
+      })
+    );
+  }
+  return cancelled;
+}
+
+/**
+ * The Ready and Sent requests that ask for more than their invoice still
+ * owes, in one read. A Ready request counts every other open request, as
+ * `getRequestAllowance` does. A Sent one counts only the other Sent requests:
+ * a request Carbon can still cancel never blames a bill Ramp holds.
+ */
+export async function findPaymentRequestsOverBalance(
+  db: Db,
+  companyId: string
+) {
+  const rows = await db
+    .selectFrom("paymentRequest as r")
+    .innerJoin("purchaseInvoices as pi", (join) =>
+      join
+        .onRef("pi.id", "=", "r.purchaseInvoiceId")
+        .onRef("pi.companyId", "=", "r.companyId")
+    )
+    .select((eb) => [
+      "r.id",
+      "r.status",
+      "r.amount",
+      "pi.balance",
+      eb
+        .selectFrom("paymentRequest as o")
+        .select((o) => o.fn.sum<string>("o.amount").as("total"))
+        .whereRef("o.companyId", "=", "r.companyId")
+        .whereRef("o.purchaseInvoiceId", "=", "r.purchaseInvoiceId")
+        .whereRef("o.id", "!=", "r.id")
+        .where((o) =>
+          o.or([
+            o("o.status", "=", "Sent"),
+            o.and([
+              o("r.status", "=", "Ready"),
+              o("o.status", "in", [...OPEN_PAYMENT_REQUEST_STATUSES])
+            ])
+          ])
+        )
+        .as("others")
+    ])
+    .where("r.companyId", "=", companyId)
+    .where("r.status", "in", ["Ready", "Sent"])
+    .execute();
+  return rows
+    .filter(
+      (row) =>
+        money(Number(row.amount ?? 0)) >
+        Math.max(0, money(Number(row.balance ?? 0) - Number(row.others ?? 0)))
+    )
+    .map((row) => ({ id: row.id, status: row.status as "Ready" | "Sent" }));
 }
 
 /**

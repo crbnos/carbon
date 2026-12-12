@@ -508,16 +508,10 @@ export async function getGroupMembers(
 export async function getGroups(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & {
-    search: string | null;
-    uid: string | null;
-  }
+  args?: GenericQueryFilters & { search: string | null }
 ) {
   let query = client
-    .rpc("groups_query", {
-      _uid: args?.uid ?? "",
-      _name: args?.search ?? ""
-    })
+    .rpc("groups_query", { _name: args?.search ?? "" })
     .eq("companyId", companyId);
 
   if (args) query = setGenericQueryFilters(query, args);

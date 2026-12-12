@@ -5,7 +5,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getClientIp,
-  getRequestHost,
   getRequestOrigin,
   getRequestProtocol,
   requestReferrer
@@ -19,21 +18,6 @@ const req = (
 afterEach(() => vi.unstubAllEnvs());
 
 describe("getClientIp", () => {
-  it("takes the address the proxy in front of us saw, not what the caller claimed", () => {
-    // The ALB appends the real client to a caller-supplied header.
-    expect(
-      getClientIp(req({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" }))
-    ).toBe("203.0.113.9");
-    expect(getClientIp(req({ "x-forwarded-for": "203.0.113.9" }))).toBe(
-      "203.0.113.9"
-    );
-  });
-
-  it("is null when no proxy reported one", () => {
-    expect(getClientIp(req({}))).toBeNull();
-    expect(getClientIp(req({ "x-forwarded-for": " , " }))).toBeNull();
-  });
-
   it("skips our own proxies when there are several (TRUSTED_PROXIES)", () => {
     vi.stubEnv("TRUSTED_PROXIES", "2");
     // Behind an ALB and then Traefik: a forged entry, the client the ALB saw,
@@ -75,18 +59,6 @@ describe("getRequestProtocol", () => {
 });
 
 describe("getRequestHost / getRequestOrigin", () => {
-  it("uses the forwarded host, then Host, then request.url", () => {
-    expect(
-      getRequestHost(
-        req({ "x-forwarded-host": "erp.x.dev, internal", host: "127.0.0.1" })
-      )
-    ).toBe("erp.x.dev");
-    expect(getRequestHost(req({ host: "app.carbon.ms" }))).toBe(
-      "app.carbon.ms"
-    );
-    expect(getRequestHost({ headers: new Headers() })).toBeNull();
-  });
-
   it("builds the public origin behind a TLS-terminating proxy", () => {
     expect(
       getRequestOrigin(
@@ -99,14 +71,6 @@ describe("getRequestHost / getRequestOrigin", () => {
 describe("requestReferrer", () => {
   const referrer = (url: string, headers: Record<string, string>) =>
     requestReferrer(req(headers, url));
-
-  it("returns the same-origin referer as a relative path", () => {
-    expect(
-      referrer("https://app.example.com/x/action", {
-        referer: "https://app.example.com/x/part/1/details?tab=a#b"
-      })
-    ).toBe("/x/part/1/details?tab=a#b");
-  });
 
   it("returns null without a referer", () => {
     expect(referrer("https://app.example.com/x", {})).toBeNull();

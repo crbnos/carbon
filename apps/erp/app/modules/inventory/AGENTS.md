@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/inventory
 cd apps/erp && pnpm exec vitest list app/modules/inventory
 ```
 
-- Browser flows: none of its own. The purchasing flows in `tests/e2e/purchasing/` receive an order. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/inventory/`. The purchasing flows in `tests/e2e/purchasing/` receive an order. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - What a test can make and do (`receipt.post()`): `tests/e2e/records/inventory/`. These are the module's verbs.
 - The goods-in inspection hold is tested with quality: `tests/integration/quality/inspection-hold.test.ts` and its siblings, and `tests/integration/sql/inspection-hold.test.sql`.
 - More rules of this module live in `tests/integration/sql/non-nettable-storage.test.sql`, `tests/integration/sql/kanban-replenishment-level.test.sql`, `tests/integration/sql/item-tracking-type-change.test.sql`, `tests/integration/platform/service-fn-guards.test.ts` (warehouse transfers), `tests/integration/projects/post-project-stock-transfer.test.ts`, `tests/integration/production/traveler-print-claim.test.ts` and `packages/ee/src/rules/storage/context.test.ts`.
@@ -24,7 +24,6 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 - Put Away needs a Posted receipt and refuses when nothing is ready (`createReceiptPutAway`).
 - A warehouse transfer's lines change only while it is Draft (`createWarehouseTransferLine`, `updateWarehouseTransferLine`).
 - A storage type in use is deleted only with `cascade`, and a storage unit with nested units too (`deleteStorageTypeWithCascade`, `removeStorageUnit`).
-- A serial taken off a receipt is deleted only when it has no stock history; else it only loses its receipt link (`releaseReceiptSerialEntities`).
 - A force delete adjusts out a purchase order receipt whose void refuses because its stock moved (`reverseReceiptsByAdjustment`).
 
 ## Where to start reading
@@ -35,6 +34,8 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 - Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
 - Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
 - Picking lists: `generatePickingList` (`inventory.server.ts`).
+- Delivering a material request from a bin, closing, dismissing or cancelling it: `resolveMaterialRequest`, `dismissMaterialRequest`, `cancelMaterialRequest` (`inventory.server.ts`). The delivery is the `resolveMaterialRequest` posting in `issueMaterial` (`inventory.service.ts`). A serial or batch part is delivered as scanned lots (`trackedEntities`), consumed into the request's unit by `deliverMaterialRequestLots`.
+- Reading material requests back (what the line asks for, and which parts the BOM lacks): `getMaterialRequests` lists the `materialRequests` view; `getMaterialRequestSummary` counts by the part being built and the item asked for, in `get_material_request_summary`. A request with an item and no `jobMaterialId` is off the BOM. Tests: `tests/integration/inventory/material-request-reads.test.ts`.
 
 ## Domain terms
 
@@ -52,7 +53,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 ## Never
 
 - Insert into `itemLedger` or write `itemStockQuantities` from app code. Use the operation for the movement.
-- Sum ledger rows for a current quantity. Use `getInventoryItems`.
+- Sum ledger rows for a current quantity. Use `getInventoryItems`. Stock per bin is the exception: `itemStockQuantities` keys by location only, so `get_material_request_bins` sums the ledger by bin.
 - Read or write `enforcementRule` without its `family`: sales rules share the table.
 - Build a second violation dialog. Use `useRuleViolations` and `RuleViolationModal`.
 - Change `apps/erp/app/modules/inventory/ui/StorageRules/` in a way that breaks sales rules: the sales module imports those components.
@@ -80,7 +81,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Inspection hold: `apps/erp/app/modules/quality/docs/inspection-system.md`
 - Lineage graph: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 - Kanbans: `apps/erp/app/modules/inventory/docs/kanban-system.md`
-- Counting tracked units: `.ai/specs/2026-10-30-inventory-count-tracked-units.md`
+- Counting tracked units: `.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md`
 
 ## Feature guides
 

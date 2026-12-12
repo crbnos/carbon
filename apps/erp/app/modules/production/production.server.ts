@@ -25,6 +25,7 @@ import {
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -112,6 +113,7 @@ import {
   peopleOvertimeBulkValidator,
   peopleWeekAssignValidator,
   peopleWeekMoveValidator,
+  peopleRestoreValidator,
   peopleWeekUnassignValidator,
   plannedOrderIdValidator,
   procedureStatus,
@@ -474,11 +476,24 @@ export const releaseCheckedJobs = defineServiceFn({
 type JobRef = { jobId: string; readableId: string };
 
 /**
- * Release jobs to the shop floor.
+ * Release Draft or Planned jobs to the shop floor and schedule their locations.
  *
  * @remarks
- * Checks each Draft or Planned job and releases the ones that pass, then
- * schedules their locations. A job that fails a check stays as it is.
+ * Checks each Draft or Planned job and releases the ones that pass. A job that
+ * fails a check stays as it is.
+ *
+ * Each released job goes through these steps, in order: its requirements are
+ * recalculated and MRP runs (a failed MRP run does not stop the release), it is
+ * set Ready, serial units are numbered when the item's serial number timing is
+ * job release, a picking list is created when the company setting for a picking
+ * list on release is on, its outside operations are put on Draft purchase
+ * orders (a new one, or an existing Draft one you choose), and the release date
+ * is stamped. After every job is released, the locations of the released jobs
+ * are scheduled.
+ *
+ * A job can be released and still return a warning. It is then in `released`
+ * and in `warnings`: its serial numbers, picking list, purchase orders or
+ * release date failed after it was set Ready.
  *
  * A job is not released when:
  * - it has nothing to make
@@ -489,15 +504,21 @@ type JobRef = { jobId: string; readableId: string };
  * - a supplier has Draft purchase orders and no choice was sent
  *
  * @param jobIds - The jobs to release.
- * @param supplierProcessByOperationId - The supplier process to use for each outside operation, by operation id.
- * A release of many jobs can run as several calls: `carriedPurchaseOrders`
- * passes in the PO each supplier went on in an earlier call, so the jobs of a
- * later call go on it instead of asking for a choice.
- *
- * @param purchaseOrdersBySupplierId - For each supplier, `new` or the id of one of its Draft purchase orders to add to.
- * @param carriedPurchaseOrders - The PO each supplier went on in an earlier call of the same release, as that call returned it
- *
- * @returns `released`, `failed` (each with its reason), `skipped` (not Draft or Planned), `warnings` (released, but a purchase order or its serial numbers failed), whether the locations were `scheduled`, and `purchaseOrdersBySupplierId` for the next call.
+ * @param supplierProcessByOperationId - The supplier process to use for each
+ * outside operation, by operation id. It is saved on the operation before the
+ * checks run. Refused when the supplier process is for a different process than
+ * the operation's, or the operation is not on these jobs.
+ * @param purchaseOrdersBySupplierId - For each supplier id, `new` or the id of
+ * one of its Draft purchase orders to add the outside operations to.
+ * @param carriedPurchaseOrders - The purchase order each supplier went on in an
+ * earlier call of the same release, as that call returned it in
+ * `purchaseOrdersBySupplierId`. A release of many jobs can run as several
+ * calls: pass this so the jobs of a later call go on that purchase order
+ * instead of asking for a choice.
+ * @returns `released`, `failed` (each with its reason), `skipped` (not Draft or
+ * Planned), `warnings` (released, but serial numbers, the picking list,
+ * purchase orders or the release date failed), whether the locations were
+ * `scheduled`, and `purchaseOrdersBySupplierId` for the next call.
  *
  * @mcp
  */
@@ -669,17 +690,19 @@ export const releaseJobs = defineServiceFn({
   }
 });
 /**
- * Cancel a job.
+ * Set a job to Cancelled, return its unconsumed picked material and cancel its picking list lines.
  *
  * @remarks
  * The one cancel path: the job status route and the planning Cancel action
  * both call it, so neither can skip a step. In order:
  *   1. set the job Cancelled and clear its assignee, only while it is in
  *      `fromStatuses` (by default any status a job can be cancelled from),
- *   2. return the picked material the job did not consume,
- *   3. cancel its lines on every open picking list.
- * A refused cancel changes nothing. The job stays Cancelled when step 2 or 3
- * fails; that failure is returned as `warning`.
+ *   2. end the job's running timers (a batch timer, shared with other jobs,
+ *      keeps running),
+ *   3. return the picked material the job did not consume,
+ *   4. cancel its lines on every open picking list.
+ * A refused cancel changes nothing. The job stays Cancelled when step 2, 3
+ * or 4 fails; every such failure is named in the one `warning`.
  *
  * Returns `notFound` for a job that is not this company's, and `conflict`
  * when the job is not in `fromStatuses`.
@@ -731,6 +754,39 @@ export const cancelJob = defineServiceFn({
       });
     }
 
+    const warnings: string[] = [];
+    const cancelWarning = (reasons: string[]) =>
+      reasons.length > 0
+        ? `The job is cancelled, but ${reasons.join(" and ")}.`
+        : null;
+    try {
+      const ended = await service.endOpenProductionEventsForJob(
+        ctx.asSystem.pg,
+        { jobId, companyId, userId }
+      );
+      // Batch timers are not ended here, so every ended event posts.
+      const unposted: string[] = [];
+      for (const event of ended) {
+        const reason = await service.postEndedEvent(ctx, event.id);
+        if (reason) unposted.push(reason);
+      }
+      if (unposted.length > 0) {
+        logger.error("Posting stopped timers failed after a cancel", {
+          companyId,
+          jobId,
+          reasons: unposted
+        });
+        warnings.push("the cost of its stopped timers was not posted");
+      }
+    } catch (error) {
+      logger.error("Ending running timers failed after a cancel", {
+        companyId,
+        jobId,
+        error
+      });
+      warnings.push("its running timers were not stopped");
+    }
+
     const sweep = await service.returnPickedRemaindersForJob(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
@@ -742,11 +798,8 @@ export const cancelJob = defineServiceFn({
         jobId,
         error: sweep.error
       });
-      return {
-        jobId,
-        warning:
-          "The job is cancelled, but its picked material was not returned to stock."
-      };
+      warnings.push("its picked material was not returned to stock");
+      return { jobId, warning: cancelWarning(warnings) };
     }
 
     const picks = await cancelOpenPickingListsForJob(ctx.asSystem.pg, {
@@ -760,14 +813,10 @@ export const cancelJob = defineServiceFn({
         jobId,
         error: picks.error
       });
-      return {
-        jobId,
-        warning:
-          "The job is cancelled, but its open picking lists were not cancelled."
-      };
+      warnings.push("its open picking lists were not cancelled");
     }
 
-    return { jobId, warning: null };
+    return { jobId, warning: cancelWarning(warnings) };
   }
 });
 /**
@@ -793,7 +842,7 @@ export const pauseJob = defineServiceFn({
 });
 
 /**
- * Resume a paused job.
+ * Return a Paused job to Ready.
  *
  * @remarks
  * Only a Paused job can be resumed, and it goes back to Ready. It is refused
@@ -929,7 +978,7 @@ export const reopenJob = defineServiceFn({
 });
 
 /**
- * Close a completed job.
+ * Close a Completed job and write off its remaining WIP as production variance.
  *
  * @remarks
  * Only a Completed job can be closed, and not while an outside processing
@@ -1184,7 +1233,7 @@ export const releaseBatchMemberJobs = defineServiceFn({
 });
 
 /**
- * Release operation batches.
+ * Release Planned operation batches: release their member jobs and put the batches on the floor.
  *
  * @remarks
  * What the batch drawer's Release and the batches table's Release run. Per
@@ -1334,8 +1383,7 @@ export const releaseBatches = defineServiceFn({
 });
 
 /**
- * Move operations on the schedule board: into a work center's column, in a
- * dispatch order.
+ * Move operations to a work center and set their dispatch order on the schedule board.
  *
  * @remarks
  * Writes the priorities (and work center) a drop on the operations board gives
@@ -1480,7 +1528,7 @@ export const reorderScheduleOperations = defineServiceFn({
 });
 
 /**
- * Move a job on the dates board: to a due date column, in a dispatch order.
+ * Move a job to a due date and set its dispatch order on the dates board.
  *
  * @remarks
  * `columnId` is a date (`YYYY-MM-DD`) or one of the board's undated columns,
@@ -1566,7 +1614,9 @@ export const moveScheduleJob = defineServiceFn({
  * Refused when the operation's job is locked (Completed, Closed or
  * Cancelled). An event sent with an `endTime` is posted to the GL right away
  * (`post-production-event`); when that is skipped or fails the event is still
- * saved and the reason is returned as `postingError`.
+ * saved and the reason is returned as `postingError`. On a work center set to
+ * one job at a time, an entry that leaves Machine time open is refused while
+ * another job's machine time runs there; a closed entry is always allowed.
  *
  * @mcp
  */
@@ -1593,6 +1643,19 @@ export const createProductionEvent = defineServiceFn({
       return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
     }
 
+    if (event.type === "Machine" && event.workCenterId && !event.endTime) {
+      const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        event: { ...event, workCenterId: event.workCenterId }
+      });
+      if ("busy" in written)
+        return new ConflictRefusal({ message: written.busy });
+      if ("notFound" in written)
+        return new NotFoundRefusal({ message: written.notFound });
+      return { id: written.id, postingError: null };
+    }
+
     const insert = await service.upsertProductionEvent(ctx.asCaller.supabase, {
       ...event,
       companyId: ctx.company.id,
@@ -1616,14 +1679,16 @@ export const createProductionEvent = defineServiceFn({
 });
 
 /**
- * Update a production event.
+ * Change a production event's operation, type, employee, work center, times or notes.
  *
  * @remarks
  * Writes the event's operation, type, employee, work center, times and notes.
  * An event that now has an `endTime` is posted to the GL again
  * (`post-production-event` posts the difference from what it posted before);
  * when that is skipped or fails the update still stands and the reason is
- * returned as `postingError`.
+ * returned as `postingError`. On a work center set to one job at a time, an
+ * entry that leaves Machine time open is refused while another job's machine
+ * time runs there; a closed entry is always allowed.
  *
  * @mcp
  */
@@ -1632,6 +1697,20 @@ export const updateProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
+    if (event.type === "Machine" && event.workCenterId && !event.endTime) {
+      const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        id,
+        event: { ...event, workCenterId: event.workCenterId }
+      });
+      if ("busy" in written)
+        return new ConflictRefusal({ message: written.busy });
+      if ("notFound" in written)
+        return new NotFoundRefusal({ message: written.notFound });
+      return { id, postingError: null };
+    }
+
     const update = await service.upsertProductionEvent(ctx.asCaller.supabase, {
       id,
       ...event,
@@ -1668,14 +1747,20 @@ const TIMER_NEEDS_SIGN_IN =
  * caller's own sign-in (the MCP connector or a session). Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
  * floor, a work center that does not run the operation's process, a work
- * center blocked for maintenance, a missing required ability, and a unit the
- * operation cannot run. A Machine timer on a work center ends
+ * center blocked for maintenance, a missing required ability, a unit the
+ * operation cannot run, and a Machine start on a work center set to one job
+ * at a time while another job's machine time runs there. Refused when the
+ * company's step order is Block and an earlier step of the operation is not
+ * Done or Canceled; under Warn it starts and returns the unfinished steps as
+ * `warning`. A Machine timer on a work center ends
  * the work center's other Machine time; those events are posted to the GL, and
  * a posting that is skipped or fails is returned in `postingErrors`.
  *
+ * @param jobOperationId - The job operation to start the timer on.
+ * @param type - The kind of time: `Setup`, `Labor` or `Machine`.
  * @param workCenterId - The work center the time runs on. Defaults to the operation's work center; another must run the operation's process.
  * @param trackedEntityId - The serial unit to run the timer on. A unit not open at the operation is dropped; on the first operation the timer then runs on the next open unit.
- * @returns `id`, the started event, and `unitId`, the unit it runs on.
+ * @returns `id`, the started event, `unitId`, the unit it runs on, and `warning`, set when it started before earlier steps finished.
  *
  * @mcp
  */
@@ -1699,7 +1784,9 @@ export const startOperationTimer = defineServiceFn({
       jobOperationId: input.jobOperationId,
       type: input.type,
       workCenterId: input.workCenterId,
-      trackedEntityId: input.trackedEntityId
+      trackedEntityId: input.trackedEntityId,
+      // The API never asks: under Warn it starts and returns the warning.
+      allowOutOfOrder: true
     });
     if (!started.ok) {
       return refusal(started.category, {
@@ -1707,12 +1794,17 @@ export const startOperationTimer = defineServiceFn({
         cause: started.cause
       });
     }
-    return { id: started.eventId, unitId: started.unitId, postingErrors };
+    return {
+      id: started.eventId,
+      unitId: started.unitId,
+      postingErrors,
+      warning: started.warning
+    };
   }
 });
 
 /**
- * End a running shop-floor timer.
+ * End a running shop-floor timer and post the ended events to the GL.
  *
  * @remarks
  * Runs what the MES pause button runs. Ends the event on its own work center
@@ -1720,19 +1812,27 @@ export const startOperationTimer = defineServiceFn({
  * Machine event on the work center. Needs the caller's own sign-in (the MCP
  * connector or a session); an API key is refused. Refused when the event has
  * already ended, and for a Setup or Labor event of another operator (Machine
- * time is the machine's: anyone may end it). Each event it ended is posted to the GL, and a posting that is
- * skipped or fails is returned in `postingErrors`.
+ * time is the machine's: anyone may end it). Refused without `pauseReasonId`
+ * when the company requires a pause reason and has at least one. Each event
+ * it ended is posted to the GL, and a posting that is skipped or fails is
+ * returned in `postingErrors`.
  *
  * @param productionEventId - The running event, as `production_startOperationTimer` returned it.
+ * @param pauseReasonId - Why the timer is paused, from production_getPauseReasonsList. Required when the company requires a pause reason and has at least one.
+ * @param notes - A note on the pause, kept on the event.
  * @returns `id`, the event, and `endedEventIds`, every event the End ended.
  *
  * @mcp
  */
 export const endOperationTimer = defineServiceFn({
-  input: z.object({ productionEventId: z.string().min(1) }),
+  input: z.object({
+    productionEventId: z.string().min(1),
+    pauseReasonId: z.string().optional(),
+    notes: z.string().optional()
+  }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { productionEventId }) {
+  async run(ctx, { productionEventId, pauseReasonId, notes }) {
     if (ctx.actor.type !== "user") {
       return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
     }
@@ -1740,7 +1840,9 @@ export const endOperationTimer = defineServiceFn({
     const ended = await timer.endOperationTimer(deps, {
       companyId: ctx.company.id,
       userId: ctx.actor.userId,
-      eventId: productionEventId
+      eventId: productionEventId,
+      pauseReasonId,
+      notes
     });
     if (!ended.ok) {
       return refusal(ended.category, {
@@ -1759,7 +1861,7 @@ export const endOperationTimer = defineServiceFn({
 const jobIdsInput = z.array(z.string()).min(1);
 
 /**
- * Delete jobs.
+ * Delete Draft and Planned jobs, with their methods, materials and operations.
  *
  * @remarks
  * Deletes the Draft and Planned jobs (and old Due Today and Overdue ones) and
@@ -1819,7 +1921,7 @@ export const deleteJobs = defineServiceFn({
 });
 
 /**
- * Change the item jobs make.
+ * Change the item that jobs make and pull their method again from it.
  *
  * @remarks
  * Refused when any job is locked or its method has production, a supplier
@@ -2179,8 +2281,7 @@ export const setJobSalesOrderLine = defineServiceFn({
 });
 
 /**
- * Set or clear jobs' charge number: the project and, optionally, one of its
- * elements.
+ * Set or clear the charge number (project and project element) of Draft or Planned jobs.
  *
  * @remarks
  * Refused when any job is locked, and once any job is released (only Draft
@@ -2190,6 +2291,7 @@ export const setJobSalesOrderLine = defineServiceFn({
  * Statistical; receive to project stock is cleared when the project has no
  * project stock.
  *
+ * @param ids - The jobs to change.
  * @param projectId - The project, or null to clear the charge number.
  * @param projectElementId - One of the project's elements, or null.
  *
@@ -2267,8 +2369,7 @@ export const setJobChargeNumber = defineServiceFn({
 });
 
 /**
- * Change jobs' plain fields: customer, job number, location, storage unit,
- * start date or unit of measure.
+ * Change jobs' customer, job number, location, storage unit, start date or unit of measure.
  *
  * @remarks
  * Refused when any job is locked. A field left out is unchanged; null clears
@@ -2323,8 +2424,7 @@ const customFieldsInput = z
   .optional();
 
 /**
- * Save a job's details: item, quantities, dates, deadline, location, unit of
- * measure, customer, model and Make to Asset target.
+ * Save a job's item, quantities, dates, deadline, location, unit of measure, customer, model and Make to Asset target.
  *
  * @remarks
  * Refused when the job is locked. The asset class or asset must be this
@@ -2611,7 +2711,7 @@ export const createJobs = defineServiceFn({
 });
 
 /**
- * Create a job.
+ * Create a job for an item, with the item's method and requirements.
  *
  * @remarks
  * The item, location, customer, model, and fixed-asset class or asset must be
@@ -2691,8 +2791,7 @@ const methodPartsInput = z.object({
   workInstructions: z.boolean()
 });
 /**
- * Overwrite a job's method with another: an item's make method, a quote
- * line's method, or another job's.
+ * Overwrite a job's method with an item's make method, a quote line's method or another job's.
  *
  * @remarks
  * Copies the chosen parts (bill of material, bill of process and, with it,
@@ -3181,7 +3280,10 @@ export const updateJobOperation = defineServiceFn({
  *
  * @param id - The job operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
+ *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
+ *   revision. An unknown number, or a bare number with several revisions, is
+ *   refused. Empty text clears it.
  *
  * @mcp
  */
@@ -3323,12 +3425,15 @@ export const deleteJobOperations = defineServiceFn({
 });
 
 /**
- * Reorder a job's operations.
+ * Set the order of a job's operations.
  *
  * @remarks
  * `orders` maps an operation id to its new order. All or nothing: an id that
  * is not one of the job's operations refuses the whole reorder. Then the
  * job's operation dependencies are recalculated.
+ *
+ * @param orders - The new order of each operation, as a map of operation id to
+ * order.
  *
  * @mcp
  */
@@ -3370,7 +3475,7 @@ export const reorderJobOperations = defineServiceFn({
 });
 
 /**
- * Set a job operation's status.
+ * Set a job operation's status; marking it Done can complete the job.
  *
  * @remarks
  * Marking it Done may complete the job (a database trigger), so the picked
@@ -3450,8 +3555,7 @@ export const setJobOperationStatus = defineServiceFn({
 });
 
 /**
- * Report a produced quantity on a job operation, and finish the operation
- * when it reaches its target.
+ * Report a produced quantity on a job operation and finish it when it reaches its target.
  *
  * @remarks
  * For an operation whose item is not serial or batch tracked; a tracked one is
@@ -3462,6 +3566,8 @@ export const setJobOperationStatus = defineServiceFn({
  * last operation. Then its ended production events are posted to the GL and
  * the picked material it did not consume is returned; a failure there is
  * returned as `warning`. A failed backflush leaves the quantity recorded.
+ * Refused, before anything is recorded, when the company requires tracked
+ * materials issued and the operation's serial or batch materials are short.
  *
  * @mcp
  */
@@ -3497,6 +3603,18 @@ export const completeOperation = defineServiceFn({
         message:
           "This operation's item is serial or batch tracked: complete it per tracked entity at the MES station"
       });
+    }
+
+    const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
+      companyId,
+      jobOperationId: operationId,
+      parentIsSerial: false,
+      quantity
+    });
+    if (scans.message) {
+      return scans.error
+        ? new InternalFailure({ message: scans.message, cause: scans.error })
+        : new RuleRefusal({ message: scans.message });
     }
 
     // Strict backflush: refuse before the quantity is recorded.
@@ -3676,10 +3794,6 @@ export const setJobOperationDueDate = defineServiceFn({
 
 /**
  * Copy a procedure's steps and parameters onto a job operation.
- *
- * @remarks
- * Syncs procedure `procedureId` into operation `operationId`
- * (`get-method` `procedureToOperation`).
  *
  * @mcp
  */
@@ -4156,10 +4270,13 @@ export const assignPerson = defineServiceFn({
 });
 
 /**
- * Remove a person's assignment.
+ * Delete a person's assignment to a work center and reschedule that work center.
  *
  * @remarks
- * Then the work center it was at is rescheduled.
+ * Returns the removed assignment in `removed`, which `restorePersonAssignments`
+ * takes to undo it.
+ *
+ * @param id - The assignment to remove.
  *
  * @mcp destructive
  */
@@ -4182,7 +4299,55 @@ export const unassignPerson = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People assignment removed", [
       removed.data.workCenterId
     ]);
-    return { id };
+    // what was removed, so the caller can offer to put it back
+    return { id, removed: [removed.data] };
+  }
+});
+
+/**
+ * Put back assignments an unassign removed (its `removed` rows), as an undo.
+ *
+ * @remarks
+ * All or nothing. The rows keep their ids, so repeating it changes nothing.
+ * Refused when a day has been booked since. The work centers are rescheduled.
+ *
+ * @mcp
+ */
+export const restorePersonAssignments = defineServiceFn({
+  input: peopleRestoreValidator,
+  permission: { "production.resourcePlanning": "Edit" },
+
+  async run(ctx, { rows }) {
+    const refused = await service.requireBoardReferences(ctx, {
+      employee: rows.map((row) => row.employeeId),
+      location: rows.map((row) => row.locationId),
+      shift: rows.map((row) => row.shiftId),
+      workCenter: rows.map((row) => row.workCenterId)
+    });
+    if (refused) return refused;
+
+    const written = await service.catchInternal(
+      ctx,
+      "Failed to restore people assignments",
+      () =>
+        service.restorePeopleAssignments(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          ctx.auditUserId,
+          rows
+        )
+    );
+    if (isServiceError(written)) return written;
+    if ("conflict" in written) {
+      return new ConflictRefusal({
+        message:
+          "Can't undo: that day has been booked since. Assign them again instead."
+      });
+    }
+    await service.notifyPeopleChange(ctx, "People assignment restored", [
+      ...new Set(rows.map((row) => row.workCenterId))
+    ]);
+    return { restored: written.restored };
   }
 });
 
@@ -4229,11 +4394,15 @@ export const markPersonAbsent = defineServiceFn({
 });
 
 /**
- * Clear a person's absence.
+ * Clear a person's absence so the scheduler counts them again.
  *
  * @remarks
  * Every work center they are assigned at on `date` (the company's today when
  * not given) is rescheduled.
+ *
+ * @param id - The absence to clear.
+ * @param date - The day whose assignments are rescheduled. Left out, the
+ * company's today.
  *
  * @mcp destructive
  */
@@ -4307,8 +4476,7 @@ export const movePerson = defineServiceFn({
 });
 
 /**
- * Move a person's assignment to another person or another day, at the same
- * work center.
+ * Move a person's assignment to another person or another day at the same work center.
  *
  * @remarks
  * A move onto a day where that person already works the same work center
@@ -4351,8 +4519,7 @@ export const movePersonCell = defineServiceFn({
 });
 
 /**
- * Set a person's whole day: the stations they work, their hours at each, the
- * day's note and overtime.
+ * Set a person's whole day: their stations, hours at each, note and overtime.
  *
  * @remarks
  * The given rows become the day's assignments in one transaction (updated,
@@ -4429,8 +4596,7 @@ export const setPersonHours = defineServiceFn({
 });
 
 /**
- * Authorize overtime for every assignment at a location on a date, or a range
- * of dates.
+ * Authorize overtime for the assignments at a location on a date or a range of dates.
  *
  * @remarks
  * Optionally only a department's work centers or one shift. One UPDATE, so it
@@ -4601,7 +4767,7 @@ export const unassignPersonWeek = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People week unassignment", [
       week.workCenterId
     ]);
-    return { employeeId: week.employeeId };
+    return { employeeId: week.employeeId, removed: written };
   }
 });
 
@@ -4920,7 +5086,7 @@ const CHANGE_ACTION_TYPES = [
 ] as const;
 
 /**
- * Apply MRP's change suggestions to their jobs.
+ * Apply MRP's suggestions: edit, defer or cancel jobs and planned orders, or create Draft stock transfers.
  *
  * @remarks
  * Every id is read from the persisted worklist (only an Open change action on
@@ -4945,6 +5111,12 @@ const CHANGE_ACTION_TYPES = [
  * needs Edit on Jobs, else it is listed in `errors`. Every read comes before
  * the first write, so once something is applied a later failure is listed in
  * `errors` and the answer still names what was applied.
+ *
+ * @param planningActionIds - The planning actions to apply. Only Open ones that
+ * are on a job or a planned order, or Transfer and Borrow actions, are applied.
+ * @param type - Apply only actions of this type: Expedite, Defer, Increase,
+ * Decrease or Cancel. Left out, Transfer and Borrow actions are applied too:
+ * each creates a Draft stock transfer.
  *
  * @mcp
  */
@@ -5481,7 +5653,7 @@ export const updatePlannedOrder = defineServiceFn({
 });
 
 /**
- * Dismiss production planning suggestions.
+ * Dismiss Open Make-side planning suggestions, until their need changes materially.
  *
  * @remarks
  * Only Open Make-side actions change; a dismissed one stays dismissed until
@@ -5510,7 +5682,7 @@ export const dismissProductionPlanningActions = defineServiceFn({
 });
 
 /**
- * Reopen dismissed production planning suggestions.
+ * Return Dismissed Make-side planning suggestions to Open.
  *
  * @remarks
  * Only Dismissed Make-side actions change. Returns how many changed.
@@ -6100,8 +6272,7 @@ export const cancelAssemblyJob = defineServiceFn({
 });
 
 /**
- * Throw away an instruction's converted model and plans, and convert it
- * again from the source file.
+ * Discard an instruction's converted model and plans, and convert the source file again.
  *
  * @mcp destructive
  */
@@ -6132,8 +6303,7 @@ export const reconvertAssemblyModel = defineServiceFn({
 });
 
 /**
- * Convert an instruction's model that has not been converted, or whose last
- * conversion failed.
+ * Convert an instruction's model that is not converted yet, or whose last conversion failed.
  *
  * @remarks
  * Refused while a conversion is running, for a converted model, for a format
@@ -6422,7 +6592,7 @@ export const syncAssemblyToOperation = defineServiceFn({
   }
 });
 /**
- * Convert sales order lines to jobs
+ * Create jobs for the Make to Order lines of a sales order that have none.
  *
  * @remarks
  * One job per lot (the item's batch size) for every Make to Order line of
@@ -6581,7 +6751,11 @@ export const createSalesOrderLineJob = defineServiceFn({
 });
 
 /**
- * Delete job operation step
+ * Delete a step of a job operation, with its slides, recorded results and part and tool links.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6600,7 +6774,11 @@ export const deleteJobOperationStep = defineServiceFn({
 });
 
 /**
- * Delete job operation step slide
+ * Delete a slide (an image or model view) from a job operation step.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6619,7 +6797,11 @@ export const deleteJobOperationStepSlide = defineServiceFn({
 });
 
 /**
- * Delete job operation parameter
+ * Delete a key and value parameter from a job operation.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6638,7 +6820,11 @@ export const deleteJobOperationParameter = defineServiceFn({
 });
 
 /**
- * Delete job operation tool
+ * Delete a tool from a job operation, with its links to steps.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6657,7 +6843,11 @@ export const deleteJobOperationTool = defineServiceFn({
 });
 
 /**
- * Delete procedure
+ * Delete one version of a procedure, with its steps and parameters.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it. Other versions of the procedure stay.
  *
  * @mcp destructive
  */
@@ -6676,7 +6866,11 @@ export const deleteProcedure = defineServiceFn({
 });
 
 /**
- * Delete procedure step
+ * Delete a step of a procedure.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6696,7 +6890,11 @@ export const deleteProcedureStep = defineServiceFn({
 });
 
 /**
- * Delete procedure parameter
+ * Delete a parameter of a procedure.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6716,7 +6914,14 @@ export const deleteProcedureParameter = defineServiceFn({
 });
 
 /**
- * Delete production event
+ * Delete a production event, reversing its journal entry first when it was posted to the GL.
+ *
+ * @remarks
+ * If the event was posted to the GL, its journal entry is reversed first. When
+ * the reversal fails or is refused, the event is not deleted. Production
+ * quantities recorded against the event stay, with their link to it cleared.
+ *
+ * Fails as not applied when no event has that id.
  *
  * @mcp destructive
  */
@@ -6738,7 +6943,12 @@ export const deleteProductionEvent = defineServiceFn({
 });
 
 /**
- * Delete production quantity
+ * Undo a recorded production quantity (good, scrap or rework).
+ *
+ * @remarks
+ * Undoes a recorded good, scrap or rework quantity, in one transaction. When the operation's good and reworked quantity drops below its target, a Done operation goes back to In Progress, and the operations its Done released (Ready, not started) go back to Waiting. A good quantity a serial unit completed also clears that unit's completion at the operation, so the shop floor can complete it again. Material the completion backflushed is not returned. It refuses in these cases:
+ * - The job is Completed, Closed or Cancelled: "Cannot modify a locked job. Reopen it first."
+ * - The unit it completed is already received to inventory.
  *
  * @mcp destructive
  */
@@ -6746,18 +6956,20 @@ export const deleteProductionQuantity = defineServiceFn({
   input: z.looseObject({ productionQuantityId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteProductionQuantity(
-        ctx.asCaller.supabase,
-        input.productionQuantityId as never
-      )
+    const result = await ctx.transaction((tx) =>
+      service.deleteProductionQuantity(tx, input.productionQuantityId)
     );
+    if (result.isErr()) return result.error;
+    return result.value;
   }
 });
 
 /**
- * Get active job operation by job id
+ * Get the first open operation of a job's root make method: its id and setup, labor and machine times.
+ *
+ * @remarks
+ * Open means Todo, Ready, In Progress, Waiting or Paused. Returns null when the
+ * job has none.
  *
  * @mcp read
  */
@@ -6774,7 +6986,9 @@ export const getActiveJobOperationByJobId = defineServiceFn({
 });
 
 /**
- * Get active job operations by location
+ * List the active job operations at a location, optionally for chosen work centers.
+ *
+ * @param workCenterIds - Limit the list to these work centers.
  *
  * @mcp read
  */
@@ -6797,7 +7011,10 @@ export const getActiveJobOperationsByLocation = defineServiceFn({
 });
 
 /**
- * Get jobs by date range
+ * List the jobs at a location that fall between two dates.
+ *
+ * @param startDate - First date (YYYY-MM-DD).
+ * @param endDate - Last date (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -6822,7 +7039,7 @@ export const getJobsByDateRange = defineServiceFn({
 });
 
 /**
- * Get unscheduled jobs
+ * List the jobs at a location that are not scheduled yet.
  *
  * @mcp read
  */
@@ -6841,7 +7058,7 @@ export const getUnscheduledJobs = defineServiceFn({
 });
 
 /**
- * Get active production events
+ * List the production events still running (no end time), each with its operation, job, due date and sales order.
  *
  * @mcp read
  */
@@ -6860,7 +7077,34 @@ export const getActiveProductionEvents = defineServiceFn({
 });
 
 /**
- * Delete scrap reason
+ * Delete a pause reason
+ *
+ * @remarks
+ * A reason production events already name cannot be deleted.
+ *
+ * @mcp destructive
+ */
+export const deletePauseReason = defineServiceFn({
+  input: z.looseObject({ pauseReasonId: z.string() }),
+  permission: { "production.pauseReasons": "Full" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.deletePauseReason(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.pauseReasonId
+      )
+    );
+  }
+});
+
+/**
+ * Delete a scrap reason from the list used when recording scrap.
+ *
+ * @remarks
+ * Fails as not applied when no record has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -6879,16 +7123,18 @@ export const deleteScrapReason = defineServiceFn({
 });
 
 /**
- * Get an item's demand projections at a location.
+ * List an item's weekly demand projections at a location, by week.
  *
  * @remarks
- * Each row has its week's start date (`weekStart`), the date the projection
- * writes take. Without `periodIds`, the weeks the writes take (see
- * `createDemandProjections`).
+ * Each row has its week's start date as `weekStart`, and the rows are sorted by
+ * it. Without `periodIds` it reads the 52 weeks from the current week on, plus
+ * one more when the company's and the location's current weeks differ: the
+ * weeks a create takes (see `createDemandProjections`).
  *
  * @param itemId - The item.
  * @param locationId - The location.
- * @param periodIds - The weekly period ids to read (see `shared_getPlanningPeriods`). Leave it out for the weeks the writes take.
+ * @param periodIds - The weekly period ids to read (see
+ * `shared_getPlanningPeriods`). Left out, it reads the weeks a create takes.
  *
  * @mcp read
  */
@@ -6925,15 +7171,18 @@ const demandProjectionInput = z.object({
  * @remarks
  * Needs demand forecasting (the FORECAST feature). A projection is a weekly
  * quantity the planning run counts as demand. A week is named by its start
- * date, a Sunday, among the 52 weeks from this week on in the company's time
- * zone or in the location's (the two can differ by a week). The week before
+ * date, a Sunday (a Monday when the company's planning weeks start on Monday,
+ * `settings_updatePlanningSettings`), among the 52 weeks from this week on in
+ * the company's time zone or in the location's (the two can differ by a
+ * week). The week before
  * them is skipped and not written: a form left open over a week boundary
  * still sends it. Only weeks above 0 are written, and at least one must be.
  * A week the item already has is overwritten.
  *
  * @param itemId - The item.
  * @param locationId - The location.
- * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`.
+ * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, the first day
+ * of a planning week) and `quantity`.
  * @returns The weeks written, each with its period id (see production_getDemandProjections).
  *
  * @mcp
@@ -6960,13 +7209,14 @@ export const createDemandProjections = defineServiceFn({
  * @remarks
  * Needs demand forecasting (the FORECAST feature). Every week sent is
  * written: 0 removes its projection. Weeks not sent keep their quantity. A
- * week is named by its start date, a Sunday, among the weeks a create takes
- * (see `createDemandProjections`); the week before them is skipped, as a
- * create skips it.
+ * week is named by its start date, the first day of a planning week, among
+ * the weeks a create takes (see `createDemandProjections`); the week before
+ * them is skipped, as a create skips it.
  *
  * @param itemId - The item.
  * @param locationId - The location.
- * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`.
+ * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, the first day
+ * of a planning week) and `quantity`.
  * @returns The weeks written, each with its period id (see production_getDemandProjections).
  *
  * @mcp
@@ -7092,7 +7342,17 @@ export const getDemandForecastReport = defineServiceFn({
 });
 
 /**
- * Get job documents
+ * List the files of a job and, when given, those of its sales order or quote line and its item.
+ *
+ * @remarks
+ * Each file has a `bucket`: `job`, `opportunity-line` or `parts`.
+ *
+ * @param id - The job.
+ * @param salesOrderLineId - Also list this sales order line's files. When it is
+ * not set, the files of `quoteLineId` are listed instead.
+ * @param quoteLineId - Also list this quote line's files, when there is no
+ * sales order line.
+ * @param itemId - Also list this item's files.
  *
  * @mcp read
  */
@@ -7114,7 +7374,13 @@ export const getJobDocuments = defineServiceFn({
 });
 
 /**
- * Get job documents with item id
+ * List the files of a job, its sales order or quote line, and its item.
+ *
+ * @remarks
+ * Each file has a `bucket`: `job`, `opportunity-line` or `parts`.
+ *
+ * @param job - The job: its `id`, `salesOrderLineId` and `quoteLineId`.
+ * @param itemId - The job's item.
  *
  * @mcp read
  */
@@ -7139,7 +7405,7 @@ export const getJobDocumentsWithItemId = defineServiceFn({
 });
 
 /**
- * Get job
+ * Get a job's full row from the jobs view.
  *
  * @mcp read
  */
@@ -7155,7 +7421,11 @@ export const getJob = defineServiceFn({
 });
 
 /**
- * Get job expedite forecast
+ * Forecast when a job would finish if it ran first at its location, and what limits it.
+ *
+ * @remarks
+ * A what-if: nothing is saved. Returns `projectedCompletionAt` and `cause`, or
+ * null when the job is not Ready, In Progress or Paused.
  *
  * @mcp read
  */
@@ -7177,7 +7447,7 @@ export const getJobExpediteForecast = defineServiceFn({
 });
 
 /**
- * Get job by operation id
+ * Get the job that owns an operation: its id, company id and customer id.
  *
  * @mcp read
  */
@@ -7196,7 +7466,7 @@ export const getJobByOperationId = defineServiceFn({
 });
 
 /**
- * Get job purchase order lines
+ * List the purchase order lines raised for a job, with their purchase order and job operation.
  *
  * @mcp read
  */
@@ -7215,8 +7485,16 @@ export const getJobPurchaseOrderLines = defineServiceFn({
 });
 
 /**
- * The Outbound report: open jobs at a location that fill a sales order, with
- * where each one ships, ordered by the plant-calendar day they complete.
+ * List the open jobs at a location that fill a sales order, with where each one ships.
+ *
+ * @remarks
+ * Ordered by the plant-calendar day the jobs complete. This is the Outbound
+ * report.
+ *
+ * @param timeZone - The time zone that decides which calendar day a job
+ * completes on.
+ * @param throughDate - The last completion day to include (YYYY-MM-DD). Null
+ * reads every open job.
  *
  * @mcp read
  */
@@ -7240,7 +7518,12 @@ export const getCompletionJobs = defineServiceFn({
 });
 
 /**
- * Get capacity reservations for resources
+ * List the live capacity reservations of work centers and other resources across jobs.
+ *
+ * @remarks
+ * Reservations of jobs that are Cancelled, Completed or Closed are left out.
+ *
+ * @param locationId - Keep only reservations of jobs at this location.
  *
  * @mcp read
  */
@@ -7269,7 +7552,13 @@ export const getCapacityReservationsForResources = defineServiceFn({
 });
 
 /**
- * Get maintenance downtime for resources
+ * List the open maintenance dispatches that take a work center offline.
+ *
+ * @remarks
+ * Completed and Cancelled dispatches are left out. Each row has the dispatch's
+ * work center and its planned and actual times.
+ *
+ * @param locationId - Keep only dispatches at this location.
  *
  * @mcp read
  */
@@ -7289,7 +7578,9 @@ export const getMaintenanceDowntimeForResources = defineServiceFn({
 });
 
 /**
- * Get jobs
+ * List jobs from the jobs view, newest job number first.
+ *
+ * @param search - Keep only jobs whose job number contains this text.
  *
  * @mcp read
  */
@@ -7317,7 +7608,7 @@ export const getJobs = defineServiceFn({
 });
 
 /**
- * Get jobs by sales order line
+ * List the jobs made for a sales order line, oldest first.
  *
  * @mcp read
  */
@@ -7336,7 +7627,9 @@ export const getJobsBySalesOrderLine = defineServiceFn({
 });
 
 /**
- * Get jobs list
+ * List every job as its id and job number.
+ *
+ * @param statuses - Keep only jobs in these statuses.
  *
  * @mcp read
  */
@@ -7373,7 +7666,7 @@ export const getJobsList = defineServiceFn({
 });
 
 /**
- * Get job make method by id
+ * Get a job make method, with its item's type, revision, thumbnail and model.
  *
  * @mcp read
  */
@@ -7393,7 +7686,7 @@ export const getJobMakeMethodById = defineServiceFn({
 });
 
 /**
- * Get root make method
+ * Get the root make method of a job, with its item's type and revision.
  *
  * @mcp read
  */
@@ -7413,7 +7706,14 @@ export const getRootMakeMethod = defineServiceFn({
 });
 
 /**
- * Get job materials with quantity on hand
+ * List a job's materials with the quantity on hand at a location and the quantity on order.
+ *
+ * @remarks
+ * Every material of the job is returned: the list is not paged.
+ *
+ * @param locationId - The location whose stock is counted.
+ * @param search - Keep only materials whose item number, name or description
+ * contains this text.
  *
  * @mcp read
  */
@@ -7421,13 +7721,7 @@ export const getJobMaterialsWithQuantityOnHand = defineServiceFn({
   input: z.looseObject({
     jobId: z.string(),
     locationId: z.string(),
-    search: z.string().nullable().optional(),
-    limit: z
-      .number()
-      .int()
-      .describe("Rows per page. Left out, the read is not paged.")
-      .optional(),
-    offset: z.number().int().default(0)
+    search: z.string().nullable().optional()
   }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7445,7 +7739,7 @@ export const getJobMaterialsWithQuantityOnHand = defineServiceFn({
 });
 
 /**
- * Get job material item ids
+ * List the item id of each material on a job.
  *
  * @mcp read
  */
@@ -7465,7 +7759,16 @@ export const getJobMaterialItemIds = defineServiceFn({
 });
 
 /**
- * Get job order status map
+ * Get the procurement status of a job's materials, by material id: purchase order lines, supply jobs and shortfall.
+ *
+ * @remarks
+ * Returns an empty map for a Draft, Completed, Cancelled or Closed job.
+ *
+ * @param materials - The job's materials, as
+ * `production_getJobMaterialsWithQuantityOnHand` returns them.
+ * @param jobStatus - The job's status.
+ * @param locationId - The location whose stock and incoming supply are counted.
+ * @param asOfDate - The date to judge supply as of (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -7537,7 +7840,7 @@ export const getJobOrderStatusMap = defineServiceFn({
 });
 
 /**
- * Get job method tree
+ * Get a job's method as a tree: its materials, with the materials of made sub-assemblies as children.
  *
  * @mcp read
  */
@@ -7553,7 +7856,7 @@ export const getJobMethodTree = defineServiceFn({
 });
 
 /**
- * Get job materials by method id
+ * List the materials of a job make method in order, with each one's links to operation steps.
  *
  * @mcp read
  */
@@ -7572,7 +7875,9 @@ export const getJobMaterialsByMethodId = defineServiceFn({
 });
 
 /**
- * Get job operations
+ * List a job's operations, with the parent material and item of their make method.
+ *
+ * @param search - Keep only operations whose description contains this text.
  *
  * @mcp read
  */
@@ -7601,7 +7906,7 @@ export const getJobOperations = defineServiceFn({
 });
 
 /**
- * Get job operation dependencies
+ * List the dependencies between a job's operations: each `operationId` and the `dependsOnId` it waits for.
  *
  * @mcp read
  */
@@ -7620,7 +7925,7 @@ export const getJobOperationDependencies = defineServiceFn({
 });
 
 /**
- * Get job operation attachments
+ * Get the files operators attached to File steps, as a map of job operation id to file paths.
  *
  * @mcp read
  */
@@ -7636,7 +7941,7 @@ export const getJobOperationAttachments = defineServiceFn({
 });
 
 /**
- * Get job operations list
+ * List a job's operations in order as id, description and order.
  *
  * @mcp read
  */
@@ -7655,7 +7960,7 @@ export const getJobOperationsList = defineServiceFn({
 });
 
 /**
- * Get job operations by method id
+ * List a make method's operations in order, each with its batch, tools, parameters and steps.
  *
  * @mcp read
  */
@@ -7674,7 +7979,10 @@ export const getJobOperationsByMethodId = defineServiceFn({
 });
 
 /**
- * Get job operation step records
+ * List the step records of a job's operations: what operators recorded on each step.
+ *
+ * @param search - Keep only records whose step name or operation description
+ * contains this text.
  *
  * @mcp read
  */
@@ -7704,7 +8012,7 @@ export const getJobOperationStepRecords = defineServiceFn({
 });
 
 /**
- * Get step timings for a job operation
+ * Estimate how long each step of a job operation took.
  *
  * @remarks
  * Estimates how long each step of a job operation took, from the times its steps were recorded. A step's time is measured from the same operator's previous step record on this operation, or from their latest clock-in to it, whichever is later. Steps recorded at the same instant (a manager's Complete All, or a batch record) are flagged `bulk` and left out of the per-step statistics. A step's time includes any break the operator did not clock out for, and steps recorded together after the work was done read as near zero.
@@ -7734,7 +8042,7 @@ export const getJobOperationStepTimings = defineServiceFn({
 });
 
 /**
- * Get outside operations by job id
+ * List a job's outside processing operations as id and description.
  *
  * @mcp read
  */
@@ -7754,7 +8062,7 @@ export const getOutsideOperationsByJobId = defineServiceFn({
 });
 
 /**
- * Get procedure
+ * Get a procedure with its steps and parameters.
  *
  * @mcp read
  */
@@ -7770,7 +8078,10 @@ export const getProcedure = defineServiceFn({
 });
 
 /**
- * Get procedure versions
+ * List the other versions of a procedure, newest first.
+ *
+ * @param name - The procedure's name.
+ * @param version - The version to leave out: the one you already have.
  *
  * @mcp read
  */
@@ -7790,7 +8101,9 @@ export const getProcedureVersions = defineServiceFn({
 });
 
 /**
- * Get procedures
+ * List procedures, sorted by name.
+ *
+ * @param search - Keep only procedures whose name contains this text.
  *
  * @mcp read
  */
@@ -7818,7 +8131,7 @@ export const getProcedures = defineServiceFn({
 });
 
 /**
- * Get procedures list
+ * List every procedure version as id, name, version, process id and status.
  *
  * @mcp read
  */
@@ -7834,7 +8147,7 @@ export const getProceduresList = defineServiceFn({
 });
 
 /**
- * Get production event
+ * Get a production event, with its operation's description.
  *
  * @mcp read
  */
@@ -7850,7 +8163,10 @@ export const getProductionEvent = defineServiceFn({
 });
 
 /**
- * Get production events
+ * List the production events of the given job operations, oldest first.
+ *
+ * @param search - Keep only events whose operation description contains this
+ * text.
  *
  * @mcp read
  */
@@ -7879,12 +8195,20 @@ export const getProductionEvents = defineServiceFn({
 });
 
 /**
- * Get production planning
+ * List the items to plan at a location, with their weekly projection and the quantity MRP suggests to order or make.
  *
  * @param locationId - The location to plan.
  * @param periods - The weekly period ids, earliest first, from
  *   `shared_getPlanningPeriods` for the same location.
  * @param asOf - The location's today (YYYY-MM-DD).
+ * @param search - Keep only items whose name or readable id contains this text.
+ * @param limit - Rows per page. Left out, the read is not paged.
+ * @param offset - Rows to skip, for the next page.
+ * @param actionTypes - Keep only items that have an Open planning action of one
+ * of these types inside their planning horizon.
+ * @param actionAssignees - Keep only items with an Open planning action
+ * assigned to one of these users. Combined with `actionTypes` on the same
+ * action.
  *
  * @mcp read
  */
@@ -7919,11 +8243,14 @@ export const getProductionPlanning = defineServiceFn({
 });
 
 /**
- * Get production projections
+ * List the items at a location with their weekly production projection.
  *
  * @param locationId - The location to read.
  * @param periods - The weekly period ids, earliest first, from
  *   `shared_getPlanningPeriods` for the same location.
+ * @param limit - Rows per page. Left out, the read is not paged.
+ * @param offset - Rows to skip, for the next page.
+ * @param search - Keep only items whose name or readable id contains this text.
  *
  * @mcp read
  */
@@ -7955,7 +8282,7 @@ export const getProductionProjections = defineServiceFn({
 });
 
 /**
- * Get production quantity
+ * Get a recorded production quantity, with its operation's description.
  *
  * @mcp read
  */
@@ -7974,7 +8301,10 @@ export const getProductionQuantity = defineServiceFn({
 });
 
 /**
- * Get production quantities
+ * List the quantities (good, scrap or rework) recorded on the given job operations, newest first.
+ *
+ * @param search - Keep only quantities whose operation description contains
+ * this text.
  *
  * @mcp read
  */
@@ -8003,7 +8333,7 @@ export const getProductionQuantities = defineServiceFn({
 });
 
 /**
- * Get production data by operations
+ * Get the production quantities, production events and notes of the given job operations.
  *
  * @mcp read
  */
@@ -8019,7 +8349,71 @@ export const getProductionDataByOperations = defineServiceFn({
 });
 
 /**
- * Get scrap reasons list
+ * Get pause reasons list
+ *
+ * @mcp read
+ */
+export const getPauseReasonsList = defineServiceFn({
+  input: z.record(z.string(), z.unknown()),
+  permission: "employee",
+  async run(ctx) {
+    return unwrap(
+      ctx,
+      await service.getPauseReasonsList(ctx.asCaller.supabase, ctx.company.id)
+    );
+  }
+});
+
+/**
+ * Get pause reason
+ *
+ * @mcp read
+ */
+export const getPauseReason = defineServiceFn({
+  input: z.looseObject({ pauseReasonId: z.string() }),
+  permission: { "production.pauseReasons": "View" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getPauseReason(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.pauseReasonId
+      )
+    );
+  }
+});
+
+/**
+ * Get pause reasons
+ *
+ * @mcp read
+ */
+export const getPauseReasons = defineServiceFn({
+  input: z.looseObject({
+    limit: z
+      .number()
+      .int()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().default(0),
+    search: z.string().nullable().optional()
+  }),
+  permission: { "production.pauseReasons": "View" },
+  async run(ctx, input) {
+    return paged(
+      ctx,
+      await service.getPauseReasons(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        payload(ctx, input).build() as never
+      )
+    );
+  }
+});
+
+/**
+ * List every scrap reason as id and name.
  *
  * @mcp read
  */
@@ -8035,7 +8429,7 @@ export const getScrapReasonsList = defineServiceFn({
 });
 
 /**
- * Get scrap reason
+ * Get a scrap reason, including its custom fields.
  *
  * @mcp read
  */
@@ -8054,7 +8448,9 @@ export const getScrapReason = defineServiceFn({
 });
 
 /**
- * Get scrap reasons
+ * List scrap reasons with their custom fields, sorted by name.
+ *
+ * @param search - Keep only reasons whose name contains this text.
  *
  * @mcp read
  */
@@ -8082,7 +8478,10 @@ export const getScrapReasons = defineServiceFn({
 });
 
 /**
- * Get tracked entity by job id
+ * Get the tracked entity (serial or batch unit) of a job's root make method.
+ *
+ * @remarks
+ * Entities that were split are left out. Returns null when there is none.
  *
  * @mcp read
  */
@@ -8101,7 +8500,10 @@ export const getTrackedEntityByJobId = defineServiceFn({
 });
 
 /**
- * Get tracked entities by job id
+ * List the tracked entities (serial or batch units) of a job's root make method.
+ *
+ * @remarks
+ * Entities that were split are left out.
  *
  * @mcp read
  */
@@ -8120,7 +8522,12 @@ export const getTrackedEntitiesByJobId = defineServiceFn({
 });
 
 /**
- * What a job has already received to inventory: its received quantity, the tracked entities its receipts posted, and its Consumed units booked out of stock (issued or shipped), which a completion still receives unless the job already received them
+ * Get what a job has already received to inventory.
+ *
+ * @returns `quantityReceivedToInventory`, `trackedEntityIds` (the tracked entities its
+ * receipts posted) and `issuedTrackedEntityIds` (its Consumed units booked out
+ * of stock, issued or shipped, which a completion still receives unless the job
+ * already received them).
  *
  * @mcp read
  */
@@ -8146,6 +8553,7 @@ export const getJobReceiptSnapshot = defineServiceFn({
  * - The job is not one of the company's: "The job could not be found."
  * - `version` names no saved version: "This version of the production record does not exist."
  *
+ * @param jobId - The job whose Production Record to read.
  * @param version - A saved version number (a number or its digits as text), or `"live"` for the live record. With none, the Reviewed version when one exists, else the live record.
  *
  * @mcp
@@ -8234,6 +8642,7 @@ export const getProductionRecord = defineServiceFn({
  * - A Confirmed version exists, none is Reviewed, and `correctionReason` is empty: "A correction needs a reason."
  * - The Reviewed version changed between the read and the write: "The production record changed. Reload the page."
  *
+ * @param jobId - The completed job to review.
  * @param correctionReason - Why the Confirmed version is corrected. Needed when a Confirmed version exists and none is Reviewed.
  *
  * @mcp
@@ -8260,7 +8669,7 @@ export const reviewProductionRecord = defineServiceFn({
 });
 
 /**
- * Confirm a reviewed Production Record
+ * Confirm a Reviewed Production Record and supersede the previous Confirmed version.
  *
  * @remarks
  * Locks the job, then the record, and builds the record from the job's data once. The job lock stops a status change or a second confirm, not a shop-floor write: a write committed after this read lands after the confirm, and the page then shows the Job changed since that version. It refuses in these cases:
@@ -8304,7 +8713,9 @@ export const confirmProductionRecord = defineServiceFn({
 });
 
 /**
- * Recalculate job requirements
+ * Recalculate a job's material and operation quantities from its quantity.
+ *
+ * @param id - The job's id.
  *
  * @mcp
  */
@@ -8324,14 +8735,22 @@ export const recalculateJobRequirements = defineServiceFn({
 });
 
 /**
- * Run MRP
+ * Run material requirements planning (MRP) for the whole company.
  *
  * @remarks
- * Plans the whole company whatever `type` and `id` name (they are logged),
- * and rewrites its forecasts and planning actions. It reads with the service
- * role, as every MRP run does: a caller's partial view would plan from part of
- * the demand. The planning pages' Recalculate (`api+/mrp.ts`) needs the same
- * inventory update.
+ * Plans the whole company whatever `type` and `id` name: neither narrows the
+ * run. It rewrites the company's forecasts and planning actions. It reads with
+ * the service role, as every MRP run does: a caller's partial view would plan
+ * from part of the demand. The planning pages' Recalculate (`api+/mrp.ts`)
+ * needs the same inventory update.
+ *
+ * When the run finishes, the jobs of items set to create their own follow it,
+ * unless `type` is `job`.
+ *
+ * @param type - What the run is for: `company`, `location`, `job`,
+ * `salesOrder`, `item` or `purchaseOrder`. `job` skips the announcement that
+ * MRP completed; every other value makes it.
+ * @param id - The id of the record named by `type`.
  *
  * @mcp
  */
@@ -8415,7 +8834,14 @@ export const updateJobBatchNumber = defineServiceFn({
 });
 
 /**
- * Get job release readiness
+ * List what stands between jobs and release, and the Draft purchase orders each outside supplier could use.
+ *
+ * @remarks
+ * Returns `jobs`, one entry per job with its blocking problems (nothing to
+ * make, manufacturing blocked, assemblies without operations, outside
+ * operations without a supplier, Make to Asset errors, materials without a
+ * storage unit) and its `supplierIds`, and `suppliers`, each with the Draft
+ * purchase orders the outside operations may be added to.
  *
  * @mcp read
  */
@@ -8435,7 +8861,14 @@ export const getJobReleaseReadiness = defineServiceFn({
 });
 
 /**
- * Update job material order
+ * Set the order of a job's materials.
+ *
+ * @remarks
+ * Each update is its own write: a failure partway leaves the earlier ones
+ * saved.
+ *
+ * @param updates - The materials to reorder: each has the material's `id` and
+ * its new `order`.
  *
  * @mcp
  */
@@ -8456,7 +8889,14 @@ export const updateJobMaterialOrder = defineServiceFn({
 });
 
 /**
- * Update job operation step order
+ * Set the order of the steps of job operations.
+ *
+ * @remarks
+ * Each update is its own write: a failure partway leaves the earlier ones
+ * saved.
+ *
+ * @param updates - The steps to reorder: each has the step's `id` and its new
+ * `sortOrder`.
  *
  * @mcp
  */
@@ -8477,7 +8917,14 @@ export const updateJobOperationStepOrder = defineServiceFn({
 });
 
 /**
- * Update kanban job
+ * Link a kanban to a job, or clear the link.
+ *
+ * @remarks
+ * Sets the job of kanban `id`. Fails as not applied when no kanban has that id
+ * or the caller cannot change it.
+ *
+ * @param id - The kanban.
+ * @param jobId - The job to link, or null to clear the link.
  *
  * @mcp
  */
@@ -8567,7 +9014,14 @@ export const updateMethodOperationStepOrder = defineServiceFn({
 });
 
 /**
- * Update procedure step order
+ * Set the order of a procedure's steps.
+ *
+ * @remarks
+ * Each update is its own write: a failure partway leaves the earlier ones
+ * saved.
+ *
+ * @param updates - The steps to reorder: each has the step's `id` and its new
+ * `sortOrder`.
  *
  * @mcp
  */
@@ -8668,10 +9122,19 @@ export const insertJob = defineServiceFn({
 });
 
 /**
- * Create a job operation step
+ * Create a step on a job operation.
  *
  * @remarks
- * Upsert job operation step
+ * Adds a step to operation `operationId`. The step's `type` says what the
+ * operator records: a task, a value, a measurement, a checkbox, a timestamp, a
+ * person, a list choice, a file or an inspection.
+ *
+ * @param operationId - The job operation the step belongs to.
+ * @param unitOfMeasureCode - The unit of a Measurement step.
+ * @param minValue - The lowest accepted value of a Measurement step.
+ * @param maxValue - The highest accepted value of a Measurement step.
+ * @param listValues - The choices of a List step.
+ * @param sortOrder - The step's position among the operation's steps.
  *
  * @mcp
  */
@@ -8698,7 +9161,7 @@ export const createJobOperationStep = defineServiceFn({
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new record gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -8715,10 +9178,11 @@ export const createJobOperationStep = defineServiceFn({
 });
 
 /**
- * Update a job operation step
+ * Change a job operation step's name, description, type or limits.
  *
  * @remarks
- * Upsert job operation step
+ * Changes the step with `id`. `operationId`, `name`, `description` and `type`
+ * must be sent; other fields left out keep their value.
  *
  * @mcp
  */
@@ -8744,10 +9208,7 @@ export const updateJobOperationStep = defineServiceFn({
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
       sortOrder: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -8764,7 +9225,13 @@ export const updateJobOperationStep = defineServiceFn({
 });
 
 /**
- * Duplicate job operation step
+ * Copy a job operation step, with its slides and its part and tool links.
+ *
+ * @remarks
+ * What operators recorded on the step is not copied, and the copy keeps no
+ * non-conformance link.
+ *
+ * @param id - The step to copy.
  *
  * @mcp
  */
@@ -8783,10 +9250,11 @@ export const duplicateJobOperationStep = defineServiceFn({
 });
 
 /**
- * Create a job operation step slide
+ * Add a slide to a job operation step: an image or a model view, with a caption.
  *
- * @remarks
- * Upsert job operation step slide
+ * @param stepId - The job operation step the slide belongs to.
+ * @param annotations - Markers on the slide: each has an `id`, a position (`x`,
+ * `y`) and optionally a label, a color and a tool.
  *
  * @mcp
  */
@@ -8813,7 +9281,7 @@ export const createJobOperationStepSlide = defineServiceFn({
       .optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new record gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -8830,10 +9298,13 @@ export const createJobOperationStepSlide = defineServiceFn({
 });
 
 /**
- * Update a job operation step slide
+ * Change a job operation step slide's image, caption, size or annotations.
  *
  * @remarks
- * Upsert job operation step slide
+ * Changes the slide with `id`; fields left out keep their value.
+ *
+ * @param annotations - Markers on the slide: each has an `id`, a position (`x`,
+ * `y`) and optionally a label, a color and a tool.
  *
  * @mcp
  */
@@ -8859,10 +9330,7 @@ export const updateJobOperationStepSlide = defineServiceFn({
         )
         .nullable()
         .optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -8879,10 +9347,9 @@ export const updateJobOperationStepSlide = defineServiceFn({
 });
 
 /**
- * Create a job operation parameter
+ * Add a key and value parameter to a job operation.
  *
- * @remarks
- * Upsert job operation parameter
+ * @param operationId - The job operation the parameter belongs to.
  *
  * @mcp
  */
@@ -8893,7 +9360,7 @@ export const createJobOperationParameter = defineServiceFn({
     value: z.string().min(1),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new record gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -8910,10 +9377,10 @@ export const createJobOperationParameter = defineServiceFn({
 });
 
 /**
- * Update a job operation parameter
+ * Change a job operation parameter's key or value.
  *
  * @remarks
- * Upsert job operation parameter
+ * Changes the parameter with `id`: its key and value.
  *
  * @mcp
  */
@@ -8923,10 +9390,7 @@ export const updateJobOperationParameter = defineServiceFn({
       operationId: z.string().min(1),
       key: z.string().min(1),
       value: z.string().min(1),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -8943,10 +9407,10 @@ export const updateJobOperationParameter = defineServiceFn({
 });
 
 /**
- * Create a job operation tool
+ * Add a tool to a job operation, with the quantity needed.
  *
- * @remarks
- * Upsert job operation tool
+ * @param operationId - The job operation the tool is used on.
+ * @param toolId - The tool's item id.
  *
  * @mcp
  */
@@ -8957,7 +9421,7 @@ export const createJobOperationTool = defineServiceFn({
     quantity: z.number().min(0.000001),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new record gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -8974,10 +9438,12 @@ export const createJobOperationTool = defineServiceFn({
 });
 
 /**
- * Update a job operation tool
+ * Change the tool or quantity of a job operation tool.
  *
  * @remarks
- * Upsert job operation tool
+ * Changes the tool row with `id`.
+ *
+ * @param toolId - The tool's item id.
  *
  * @mcp
  */
@@ -8987,10 +9453,7 @@ export const updateJobOperationTool = defineServiceFn({
       operationId: z.string().min(1),
       toolId: z.string().min(1),
       quantity: z.number().min(0.000001),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9007,7 +9470,18 @@ export const updateJobOperationTool = defineServiceFn({
 });
 
 /**
- * Set job material step link
+ * Link a job material to a job operation step, or unlink it.
+ *
+ * @remarks
+ * Linking an existing link again changes its `quantity`. Unlinking deletes the
+ * link; the material and the step stay.
+ *
+ * @param jobMaterialId - The job material (bill of material line).
+ * @param jobOperationStepId - The job operation step.
+ * @param linked - `true` links the material to the step; `false` removes the
+ * link.
+ * @param quantity - The share of the material's quantity used at this step.
+ * Null or left out means the full quantity. Used only when `linked` is true.
  *
  * @mcp destructive
  */
@@ -9031,7 +9505,17 @@ export const setJobMaterialStepLink = defineServiceFn({
 });
 
 /**
- * Set job operation tool step link
+ * Link a tool to a job operation step, or unlink it.
+ *
+ * @remarks
+ * Linking adds the tool to the operation first when the operation does not have
+ * it (quantity 1), then links it to the step. Unlinking removes only the link
+ * to the step; the operation keeps the tool.
+ *
+ * @param operationId - The job operation.
+ * @param toolId - The tool's item id.
+ * @param jobOperationStepId - The job operation step.
+ * @param linked - `true` links the tool to the step; `false` removes the link.
  *
  * @mcp destructive
  */
@@ -9126,10 +9610,15 @@ export const upsertMakeMethodFromJobMethod = defineServiceFn({
 });
 
 /**
- * Create a procedure
+ * Create a procedure, optionally copying another procedure's content, steps and parameters.
  *
  * @remarks
- * Upsert procedure
+ * Creates procedure `name` at `version`. With `copyFromId`, the new procedure
+ * also takes that procedure's content, steps and parameters.
+ *
+ * @param processId - The process the procedure is for.
+ * @param copyFromId - A procedure to copy the content, steps and parameters
+ * from.
  *
  * @mcp
  */
@@ -9139,29 +9628,28 @@ export const createProcedure = defineServiceFn({
     version: z.number().min(0),
     processId: z.string().optional(),
     content: optionalTiptapDoc,
-    copyFromId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    copyFromId: z.string().optional()
   }),
   permission: { "production.procedures": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertProcedure(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a procedure
+ * Change a procedure's name, version, process or content.
  *
  * @remarks
- * Upsert procedure
+ * Changes the procedure with `id`.
  *
  * @mcp
  */
@@ -9173,10 +9661,7 @@ export const updateProcedure = defineServiceFn({
       processId: z.string().optional(),
       content: optionalTiptapDoc,
       copyFromId: z.string().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
   permission: { "production.procedures": "Edit" },
@@ -9192,10 +9677,14 @@ export const updateProcedure = defineServiceFn({
 });
 
 /**
- * Create a procedure step
+ * Add a step to a procedure.
  *
- * @remarks
- * Upsert procedure step
+ * @param procedureId - The procedure the step belongs to.
+ * @param unitOfMeasureCode - The unit of a Measurement step.
+ * @param minValue - The lowest accepted value of a Measurement step.
+ * @param maxValue - The highest accepted value of a Measurement step.
+ * @param listValues - The choices of a List step.
+ * @param sortOrder - The step's position among the procedure's steps.
  *
  * @mcp
  */
@@ -9219,29 +9708,28 @@ export const createProcedureStep = defineServiceFn({
     minValue: z.number().min(0).optional(),
     maxValue: z.number().min(0).optional(),
     listValues: z.array(z.string()).optional(),
-    sortOrder: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    sortOrder: z.number().min(0).optional()
   }),
   permission: { "production.procedures": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertProcedureStep(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a procedure step
+ * Change a procedure step's name, description, type or limits.
  *
  * @remarks
- * Upsert procedure step
+ * Changes the step with `id`.
  *
  * @mcp
  */
@@ -9267,10 +9755,7 @@ export const updateProcedureStep = defineServiceFn({
       maxValue: z.number().min(0).optional(),
       listValues: z.array(z.string()).optional(),
       sortOrder: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
   permission: { "production.procedures": "Edit" },
@@ -9286,10 +9771,9 @@ export const updateProcedureStep = defineServiceFn({
 });
 
 /**
- * Create a procedure parameter
+ * Add a key and value parameter to a procedure.
  *
- * @remarks
- * Upsert procedure parameter
+ * @param procedureId - The procedure the parameter belongs to.
  *
  * @mcp
  */
@@ -9297,29 +9781,28 @@ export const createProcedureParameter = defineServiceFn({
   input: z.looseObject({
     procedureId: z.string().min(1),
     key: z.string().min(1),
-    value: z.string().min(1),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    value: z.string().min(1)
   }),
   permission: { "production.procedures": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertProcedureParameter(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a procedure parameter
+ * Change a procedure parameter's key or value.
  *
  * @remarks
- * Upsert procedure parameter
+ * Changes the parameter with `id`: its key and value.
  *
  * @mcp
  */
@@ -9329,10 +9812,7 @@ export const updateProcedureParameter = defineServiceFn({
       procedureId: z.string().min(1),
       key: z.string().min(1),
       value: z.string().min(1),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
   permission: { "production.procedures": "Edit" },
@@ -9348,10 +9828,55 @@ export const updateProcedureParameter = defineServiceFn({
 });
 
 /**
- * Create a scrap reason
+ * Create a pause reason
  *
  * @remarks
- * Upsert scrap reason
+ * A reason an operator can give when they pause a timer.
+ *
+ * @mcp
+ */
+export const createPauseReason = defineServiceFn({
+  input: z.looseObject({
+    name: z.string().min(1),
+    customFields: z.unknown().optional()
+  }),
+  permission: { "production.pauseReasons": "Create" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.upsertPauseReason(
+        ctx.asCaller.supabase,
+        payload(ctx, input).forCreate() as never
+      )
+    );
+  }
+});
+
+/**
+ * Update a pause reason
+ *
+ * @mcp
+ */
+export const updatePauseReason = defineServiceFn({
+  input: z.looseObject({
+    id: z.string(),
+    name: z.string().min(1),
+    customFields: z.unknown().optional()
+  }),
+  permission: { "production.pauseReasons": "Edit" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.upsertPauseReason(
+        ctx.asCaller.supabase,
+        payload(ctx, input).forUpdate() as never
+      )
+    );
+  }
+});
+
+/**
+ * Create a scrap reason that operators can pick when they record scrap.
  *
  * @mcp
  */
@@ -9361,7 +9886,7 @@ export const createScrapReason = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new record gets its own id.")
       .optional()
   }),
   permission: { "production.scrapReasons": "Create" },
@@ -9377,10 +9902,11 @@ export const createScrapReason = defineServiceFn({
 });
 
 /**
- * Update a scrap reason
+ * Change a scrap reason's name or custom fields.
  *
  * @remarks
- * Upsert scrap reason
+ * Changes the scrap reason with `id`. Fails as not applied when no scrap reason
+ * has that id or the caller cannot change it.
  *
  * @mcp
  */
@@ -9389,10 +9915,7 @@ export const updateScrapReason = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
   permission: { "production.scrapReasons": "Edit" },
@@ -9408,7 +9931,9 @@ export const updateScrapReason = defineServiceFn({
 });
 
 /**
- * Get people assignments
+ * List the people assignments at a location on a date.
+ *
+ * @param date - The day (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -9428,7 +9953,9 @@ export const getPeopleAssignments = defineServiceFn({
 });
 
 /**
- * Get people absences
+ * List the people marked absent on a date.
+ *
+ * @param date - The day (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -9448,7 +9975,10 @@ export const getPeopleAbsences = defineServiceFn({
 });
 
 /**
- * Get people assignments range
+ * List the people assignments at a location between two dates, in date order.
+ *
+ * @param startDate - First day (YYYY-MM-DD).
+ * @param endDate - Last day (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -9472,7 +10002,10 @@ export const getPeopleAssignmentsRange = defineServiceFn({
 });
 
 /**
- * Get people absences range
+ * List the people marked absent between two dates.
+ *
+ * @param startDate - First day (YYYY-MM-DD).
+ * @param endDate - Last day (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -9492,7 +10025,16 @@ export const getPeopleAbsencesRange = defineServiceFn({
 });
 
 /**
- * Open job-operation hours per work center for the capacity view
+ * List the open operations of released jobs at a location, with their times and quantities.
+ *
+ * @remarks
+ * Draft, Planned, Completed, Cancelled and Closed jobs are left out, and so are
+ * Done or Canceled operations and operations with no work center. `started`
+ * says whether any production event exists for the operation.
+ *
+ * @param startDate - Keep operations due from this date (YYYY-MM-DD). Null
+ * reads overdue work back to the earliest open operation.
+ * @param endDate - Keep operations due up to this date (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -9516,7 +10058,7 @@ export const getPeopleCapacityOperations = defineServiceFn({
 });
 
 /**
- * The `workCenterShift` links (rung 1 of the availability ladder) for a set of work centers, in ONE `.in()` query
+ * List the shifts linked to work centers as workCenterId and shiftId pairs.
  *
  * @mcp read
  */
@@ -9536,7 +10078,14 @@ export const getWorkCenterShifts = defineServiceFn({
 });
 
 /**
- * WorkCenter-kind reservations overlapping a window — the Capacity view's Scheduled series
+ * List the work center capacity reservations that overlap a time window.
+ *
+ * @remarks
+ * Placeholders and reservations of Cancelled, Completed or Closed jobs are left
+ * out.
+ *
+ * @param startAt - Start of the window (ISO timestamp).
+ * @param endAt - End of the window (ISO timestamp).
  *
  * @mcp read
  */
@@ -9556,7 +10105,7 @@ export const getWorkCenterReservationsRange = defineServiceFn({
 });
 
 /**
- * Get location employees
+ * List the employees at a location: id, name and avatar.
  *
  * @mcp read
  */
@@ -9576,7 +10125,7 @@ export const getLocationEmployees = defineServiceFn({
 });
 
 /**
- * Gated abilities per work center at a location, for the people board's advisory qualification badge
+ * List the abilities that gate the work centers at a location, as work center and ability pairs.
  *
  * @mcp read
  */
@@ -9596,7 +10145,7 @@ export const getWorkCenterRequiredAbilities = defineServiceFn({
 });
 
 /**
- * Get active employee abilities
+ * List every employee's abilities with their expiry dates and the process each is for.
  *
  * @mcp read
  */
@@ -9615,7 +10164,16 @@ export const getActiveEmployeeAbilities = defineServiceFn({
 });
 
 /**
- * Reactive replanning: notify that a scheduling INPUT changed (shift, qualification, work center, location)
+ * Tell the scheduler that one of its inputs changed, so it plans again.
+ *
+ * @remarks
+ * Sends the message to the scheduler. Fails as `unavailable` when it cannot be
+ * sent.
+ *
+ * @param kind - What changed: `ability`, `shift`, `employee-shift`,
+ * `work-center`, `location`, `reorder` or `people`.
+ * @param reason - Why the scheduler is told.
+ * @param entityId - The record that changed, when one did.
  *
  * @mcp
  */
@@ -9647,7 +10205,11 @@ export const notifyScheduleInputsChanged = defineServiceFn({
 });
 
 /**
- * Get unbatched batchable operation count
+ * Count the open operations on batchable processes that are not in a batch yet.
+ *
+ * @remarks
+ * Open means Todo, Ready or Waiting, on a job that is not Completed, Closed or
+ * Cancelled.
  *
  * @mcp read
  */
@@ -9666,7 +10228,9 @@ export const getUnbatchedBatchableOperationCount = defineServiceFn({
 });
 
 /**
- * Get job operation batches
+ * List operation batches, newest first, with their process and work center.
+ *
+ * @param search - Keep only batches whose readable id contains this text.
  *
  * @mcp read
  */
@@ -9694,7 +10258,9 @@ export const getJobOperationBatches = defineServiceFn({
 });
 
 /**
- * Get job operation batch member stats
+ * Get each batch's member count, total quantity and shared work center name, by batch id.
+ *
+ * @param batchIds - The batches to count.
  *
  * @mcp read
  */
@@ -9714,7 +10280,9 @@ export const getJobOperationBatchMemberStats = defineServiceFn({
 });
 
 /**
- * Get job operation batch members
+ * List the member operations of batches, by batch id, with their job and item.
+ *
+ * @param batchIds - The batches whose members to list.
  *
  * @mcp read
  */
@@ -9734,7 +10302,7 @@ export const getJobOperationBatchMembers = defineServiceFn({
 });
 
 /**
- * Get batch output lots
+ * List the Available lots that a batch's member operations produced.
  *
  * @mcp read
  */
@@ -9754,7 +10322,7 @@ export const getBatchOutputLots = defineServiceFn({
 });
 
 /**
- * Get job operation batch with members
+ * Get a batch with its process, work center and location, and its member operations sorted by job and item.
  *
  * @mcp read
  */
@@ -9774,7 +10342,11 @@ export const getJobOperationBatchWithMembers = defineServiceFn({
 });
 
 /**
- * Get job operation batch events
+ * List a batch's production events, oldest first.
+ *
+ * @remarks
+ * While the batch is Active these are its live aggregate run. After it
+ * completes they are the per-member slices.
  *
  * @mcp read
  */
@@ -9794,7 +10366,7 @@ export const getJobOperationBatchEvents = defineServiceFn({
 });
 
 /**
- * Get batchable operations
+ * List the operations that can be added to a batch of a process at a location.
  *
  * @mcp read
  */
@@ -9814,7 +10386,7 @@ export const getBatchableOperations = defineServiceFn({
 });
 
 /**
- * Get batchable processes
+ * List the active processes that can be batched, with their batch type and batch rules.
  *
  * @mcp read
  */
@@ -9830,7 +10402,7 @@ export const getBatchableProcesses = defineServiceFn({
 });
 
 /**
- * Get assembly instruction
+ * Get an assembly instruction with its model's name, files and conversion status.
  *
  * @mcp read
  */
@@ -9849,7 +10421,14 @@ export const getAssemblyInstruction = defineServiceFn({
 });
 
 /**
- * Get assembly instructions
+ * List assembly instructions, one row per instruction showing its latest version, newest first.
+ *
+ * @param search - Keep only instructions whose name contains this text.
+ * @param status - Keep only instructions in this status.
+ * @param itemId - Keep only instructions for this item.
+ * @param limit - Rows per page. Left out, the read is not paged.
+ * @param offset - Rows to skip, for the next page. With only `limit`, the read
+ * starts at 0.
  *
  * @mcp read
  */
@@ -9874,7 +10453,7 @@ export const getAssemblyInstructions = defineServiceFn({
 });
 
 /**
- * Get assembly instructions for item
+ * List an item's assembly instructions as id, name, version and status, most recently updated first.
  *
  * @mcp read
  */
@@ -9894,7 +10473,7 @@ export const getAssemblyInstructionsForItem = defineServiceFn({
 });
 
 /**
- * Get assembly instruction steps
+ * List an assembly instruction's steps in sort order.
  *
  * @mcp read
  */
@@ -9913,7 +10492,18 @@ export const getAssemblyInstructionSteps = defineServiceFn({
 });
 
 /**
- * Upsert assembly instruction
+ * Create an assembly instruction for a model, or rename and re-link one.
+ *
+ * @remarks
+ * Without `id` it creates an instruction for the model `modelUploadId`. With
+ * `id` it changes that instruction's name and item; `modelUploadId` is not
+ * changed. On an update, an `itemId` that is left out or null clears the item.
+ *
+ * @param id - The instruction to change. Leave out to create one.
+ * @param modelUploadId - The model the steps are authored against. Not changed
+ * on an update.
+ * @param itemId - The item the instruction is for. On an update, left out or
+ * null clears it.
  *
  * @mcp
  */
@@ -9937,7 +10527,14 @@ export const upsertAssemblyInstruction = defineServiceFn({
 });
 
 /**
- * Update assembly instruction status
+ * Set an assembly instruction's status to Draft, Published or Archived.
+ *
+ * @remarks
+ * Refused when the instruction's status cannot change to the new one. Setting
+ * Published stamps the published date. To publish a version and archive the
+ * Published one, use `activateAssemblyInstructionVersion`.
+ *
+ * @param data - An object with the new `status`.
  *
  * @mcp
  */
@@ -9960,7 +10557,11 @@ export const updateAssemblyInstructionStatus = defineServiceFn({
 });
 
 /**
- * Sibling versions of an instruction, for the header's version switcher
+ * List the versions of an assembly instruction, newest first, as id, name, version and status.
+ *
+ * @param id - Any version of the instruction.
+ * @param rootInstructionId - The version group's root, when known. Null or left
+ * out means this version is the root.
  *
  * @mcp read
  */
@@ -9982,12 +10583,14 @@ export const getAssemblyInstructionVersions = defineServiceFn({
 });
 
 /**
- * Create a new Draft version of an assembly instruction as a copy of an
- * existing one, with every step and its materials, slides and tools.
+ * Create a new Draft version of an assembly instruction as a copy of an existing one.
  *
  * @remarks
- * The new version is the highest version plus one. A copy that fails partway
- * leaves a Draft that can be deleted.
+ * Copies every step with its materials, slides and tools. The new version is
+ * the highest version plus one. A copy that fails partway leaves a Draft that
+ * can be deleted.
+ *
+ * @param copyFromId - The instruction version to copy.
  *
  * @mcp
  */
@@ -10006,12 +10609,12 @@ export const copyAssemblyInstructionAsVersion = defineServiceFn({
 });
 
 /**
- * Publish a version of an assembly instruction: archive the version that was
- * Published, publish this one, and move in-flight work to it.
+ * Publish a version of an assembly instruction and archive the version that was Published.
  *
  * @remarks
- * Only job operations that are not Done or Canceled, on jobs that are not
- * Completed, Closed or Cancelled, move. Method operations are not changed.
+ * In-flight work moves to the published version: only job operations that are
+ * not Done or Canceled, on jobs that are not Completed, Closed or Cancelled.
+ * Method operations are not changed.
  *
  * @mcp
  */
@@ -10033,7 +10636,12 @@ export const activateAssemblyInstructionVersion = defineServiceFn({
 });
 
 /**
- * Delete assembly instruction
+ * Delete an assembly instruction, with its steps.
+ *
+ * @remarks
+ * The model's cached motion plan is dropped too, unless another instruction is
+ * authored against the same model. Fails as not applied when no instruction has
+ * that id or the caller cannot change it.
  *
  * @mcp destructive
  */
@@ -10052,7 +10660,21 @@ export const deleteAssemblyInstruction = defineServiceFn({
 });
 
 /**
- * Upsert assembly instruction step
+ * Create or change a step of an assembly instruction.
+ *
+ * @remarks
+ * Without `id` it adds a step to `assemblyInstructionId`, last unless
+ * `sortOrder` says otherwise. With `id` it changes that step: fields left out
+ * keep their value, except `title`, which is cleared. Sending a `type` clears
+ * the fields that do not belong to it: the unit and limits belong to
+ * Measurement, `listValues` to List.
+ *
+ * @param id - The step to change. Leave out to create one.
+ * @param assemblyInstructionId - The instruction the step belongs to.
+ * @param componentNodeIds - The model components the step installs.
+ * @param motion - How the components move into place: `linear`, `L`, `helix`,
+ * `path`, `waypoints` or `none`.
+ * @param sortOrder - The step's position among the instruction's steps.
  *
  * @mcp
  */
@@ -10182,7 +10804,17 @@ export const upsertAssemblyInstructionStep = defineServiceFn({
 });
 
 /**
- * Partial update of a step's viewer-authored motion path and/or camera pose
+ * Change a step's motion path or camera pose without touching its other fields.
+ *
+ * @remarks
+ * Fields left out are unchanged. `camera` null clears the camera pose;
+ * `orientation` null makes the step keep the previous step's build orientation.
+ * The first hand-drawn change to a step's motion keeps the motion it replaces,
+ * and `reset` puts it back.
+ *
+ * @param id - The step to change.
+ * @param reset - Put back the motion the step had before its path was first
+ * drawn.
  *
  * @mcp
  */
@@ -10284,7 +10916,15 @@ export const updateAssemblyStepMotion = defineServiceFn({
 });
 
 /**
- * Update assembly step hidden components
+ * Set the model components hidden while a step plays.
+ *
+ * @remarks
+ * Replaces the step's hidden list. The step's own components are taken out of
+ * the list and duplicates are dropped.
+ *
+ * @param id - The step.
+ * @param assemblyInstructionId - The instruction the step is on.
+ * @param hiddenComponentNodeIds - The components to hide.
  *
  * @mcp
  */
@@ -10307,7 +10947,12 @@ export const updateAssemblyStepHiddenComponents = defineServiceFn({
 });
 
 /**
- * Wrap a top-level step into a new sub-assembly; the step becomes its first step
+ * Wrap a top-level step in a new sub-assembly, with the step as its first step.
+ *
+ * @remarks
+ * Refused when the step is not found or is already a sub-assembly.
+ *
+ * @param stepId - The top-level step to wrap.
  *
  * @mcp
  */
@@ -10326,7 +10971,15 @@ export const makeAssemblySubAssembly = defineServiceFn({
 });
 
 /**
- * Add a step at the end of the instruction, or at the end of the sub-assembly `parentStepId` names (directly before its header)
+ * Add a step to an assembly instruction, or to one of its sub-assemblies.
+ *
+ * @remarks
+ * The step goes at the end of the instruction, or at the end of the
+ * sub-assembly `parentStepId` names (directly before its header). Refused when
+ * `parentStepId` is not a sub-assembly of the instruction.
+ *
+ * @param parentStepId - The sub-assembly header to add the step to. Left out
+ * adds it to the top level.
  *
  * @mcp
  */
@@ -10452,7 +11105,15 @@ export const insertAssemblyInstructionStep = defineServiceFn({
 });
 
 /**
- * Rename a sub-assembly and/or set the step that uses it (`null` = it joins the main build)
+ * Rename a sub-assembly or set the step that uses it.
+ *
+ * @remarks
+ * `usedInStepId` null makes the sub-assembly join the main build. Refused when
+ * the result is not a valid step structure.
+ *
+ * @param headerId - The sub-assembly's header step.
+ * @param usedInStepId - The step that uses the sub-assembly. Null makes it join
+ * the main build.
  *
  * @mcp
  */
@@ -10473,7 +11134,9 @@ export const updateAssemblySubAssembly = defineServiceFn({
 });
 
 /**
- * Remove the sub-assembly but keep its steps: they return to the top level in place
+ * Remove a sub-assembly but keep its steps: they return to the top level in place.
+ *
+ * @param headerId - The sub-assembly's header step.
  *
  * @mcp destructive
  */
@@ -10492,7 +11155,13 @@ export const ungroupAssemblySubAssembly = defineServiceFn({
 });
 
 /**
- * Delete a sub-assembly together with its steps
+ * Delete a sub-assembly together with its steps.
+ *
+ * @remarks
+ * A sub-assembly that was used in one of the deleted steps then joins the main
+ * build.
+ *
+ * @param headerId - The sub-assembly's header step.
  *
  * @mcp destructive
  */
@@ -10511,7 +11180,13 @@ export const deleteAssemblySubAssembly = defineServiceFn({
 });
 
 /**
- * Update assembly instruction step status
+ * Set an assembly instruction step's status to Todo, Review or Done.
+ *
+ * @remarks
+ * Refused when the step's status cannot change to the new one.
+ *
+ * @param id - The step.
+ * @param data - An object with the new `status`.
  *
  * @mcp
  */
@@ -10534,7 +11209,16 @@ export const updateAssemblyInstructionStepStatus = defineServiceFn({
 });
 
 /**
- * Drag-sort of the step list: each step's new position and sub-assembly (`parentStepId`, `null` = top level; omitted = unchanged)
+ * Set the order of an instruction's steps and move them between sub-assemblies.
+ *
+ * @remarks
+ * Each update gives a step's new position (`sortOrder`) and its sub-assembly
+ * (`parentStepId`: null for the top level, left out for no change). Nothing is
+ * written unless the result satisfies the sub-assembly rules. Refused when a
+ * step is listed twice or is not on the instruction.
+ *
+ * @param updates - The steps to place: `id`, `sortOrder` and optionally
+ * `parentStepId`.
  *
  * @mcp
  */
@@ -10562,7 +11246,10 @@ export const updateAssemblyInstructionStepOrder = defineServiceFn({
 });
 
 /**
- * Delete assembly instruction step
+ * Delete a step of an assembly instruction.
+ *
+ * @remarks
+ * Fails as not applied when no step has that id or the caller cannot change it.
  *
  * @mcp destructive
  */
@@ -10581,7 +11268,9 @@ export const deleteAssemblyInstructionStep = defineServiceFn({
 });
 
 /**
- * Get assembly instruction step slides
+ * List the slides of the given assembly instruction steps, in sort order.
+ *
+ * @param stepIds - The steps whose slides to list.
  *
  * @mcp read
  */
@@ -10600,10 +11289,11 @@ export const getAssemblyInstructionStepSlides = defineServiceFn({
 });
 
 /**
- * Create a assembly instruction step slide
+ * Add a slide to an assembly instruction step: an image or a model view, with a caption.
  *
- * @remarks
- * Upsert assembly instruction step slide
+ * @param stepId - The assembly instruction step the slide belongs to.
+ * @param annotations - Markers on the slide: each has an `id`, a position (`x`,
+ * `y`) and optionally a label, a color and a tool.
  *
  * @mcp
  */
@@ -10630,7 +11320,7 @@ export const createAssemblyInstructionStepSlide = defineServiceFn({
       .optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new record gets its own id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -10647,10 +11337,13 @@ export const createAssemblyInstructionStepSlide = defineServiceFn({
 });
 
 /**
- * Update a assembly instruction step slide
+ * Change an assembly instruction step slide's image, caption, size or annotations.
  *
  * @remarks
- * Upsert assembly instruction step slide
+ * Changes the slide with `id`; fields left out keep their value.
+ *
+ * @param annotations - Markers on the slide: each has an `id`, a position (`x`,
+ * `y`) and optionally a label, a color and a tool.
  *
  * @mcp
  */
@@ -10676,10 +11369,7 @@ export const updateAssemblyInstructionStepSlide = defineServiceFn({
         )
         .nullable()
         .optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -10696,7 +11386,11 @@ export const updateAssemblyInstructionStepSlide = defineServiceFn({
 });
 
 /**
- * Delete assembly instruction step slide
+ * Delete a slide from an assembly instruction step.
+ *
+ * @remarks
+ * Fails as not applied when no slide has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -10715,7 +11409,9 @@ export const deleteAssemblyInstructionStepSlide = defineServiceFn({
 });
 
 /**
- * Get assembly instruction step tools
+ * List the tools of the given assembly instruction steps, with their items, in sort order.
+ *
+ * @param stepIds - The steps whose tools to list.
  *
  * @mcp read
  */
@@ -10734,7 +11430,16 @@ export const getAssemblyInstructionStepTools = defineServiceFn({
 });
 
 /**
- * Upsert assembly instruction step tool
+ * Add a tool to an assembly instruction step, or change one.
+ *
+ * @remarks
+ * Without `id` it adds `itemId` to step `stepId`, last unless `sortOrder` says
+ * otherwise, with a quantity of 1 when none is sent. With `id` it changes that
+ * tool's item and quantity (1 when none is sent) and, when sent, its position.
+ *
+ * @param id - The tool row to change. Leave out to add one.
+ * @param stepId - The step the tool is used on. Not changed on an update.
+ * @param itemId - The tool's item.
  *
  * @mcp
  */
@@ -10759,7 +11464,11 @@ export const upsertAssemblyInstructionStepTool = defineServiceFn({
 });
 
 /**
- * Delete assembly instruction step tool
+ * Remove a tool from an assembly instruction step.
+ *
+ * @remarks
+ * Fails as not applied when no tool row has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -10778,7 +11487,9 @@ export const deleteAssemblyInstructionStepTool = defineServiceFn({
 });
 
 /**
- * Get assembly instruction step materials
+ * List the materials of the given assembly instruction steps, with their items, in sort order.
+ *
+ * @param stepIds - The steps whose materials to list.
  *
  * @mcp read
  */
@@ -10797,7 +11508,16 @@ export const getAssemblyInstructionStepMaterials = defineServiceFn({
 });
 
 /**
- * Upsert assembly instruction step material
+ * Add a material to an assembly instruction step, or change one.
+ *
+ * @remarks
+ * Without `id` it adds `itemId` to step `stepId`, last unless `sortOrder` says
+ * otherwise. With `id` it changes that material's item and quantity (a quantity
+ * that is left out or null clears it) and, when sent, its position.
+ *
+ * @param id - The material row to change. Leave out to add one.
+ * @param stepId - The step the material is used on. Not changed on an update.
+ * @param itemId - The material's item.
  *
  * @mcp
  */
@@ -10822,7 +11542,12 @@ export const upsertAssemblyInstructionStepMaterial = defineServiceFn({
 });
 
 /**
- * Update assembly instruction step material order
+ * Set the order of the materials on an instruction's steps.
+ *
+ * @param assemblyInstructionId - The instruction the materials' steps belong
+ * to.
+ * @param updates - The materials to place: each has the material row's `id` and
+ * its new `sortOrder`.
  *
  * @mcp
  */
@@ -10844,7 +11569,11 @@ export const updateAssemblyInstructionStepMaterialOrder = defineServiceFn({
 });
 
 /**
- * Delete assembly instruction step material
+ * Remove a material from an assembly instruction step.
+ *
+ * @remarks
+ * Fails as not applied when no material row has that id or the caller cannot
+ * change it.
  *
  * @mcp destructive
  */
@@ -10863,7 +11592,9 @@ export const deleteAssemblyInstructionStepMaterial = defineServiceFn({
 });
 
 /**
- * Get assembly units
+ * List a model's assembly units by name: named groups of its components.
+ *
+ * @param modelUploadId - The model whose units to list.
  *
  * @mcp read
  */
@@ -10882,7 +11613,17 @@ export const getAssemblyUnits = defineServiceFn({
 });
 
 /**
- * Upsert assembly unit
+ * Create an assembly unit for a model, or change one.
+ *
+ * @remarks
+ * Without `id` it creates a unit named `name` for the model `modelUploadId`.
+ * With `id` it changes that unit's name, components and item; `modelUploadId`
+ * is not changed, and an `itemId` that is left out or null clears the item.
+ *
+ * @param id - The unit to change. Leave out to create one.
+ * @param componentNodeIds - The model components in the unit.
+ * @param itemId - The item the unit stands for. On an update, left out or null
+ * clears it.
  *
  * @mcp
  */
@@ -10907,7 +11648,10 @@ export const upsertAssemblyUnit = defineServiceFn({
 });
 
 /**
- * Delete assembly unit
+ * Delete an assembly unit: a named group of model components.
+ *
+ * @remarks
+ * Fails as not applied when no unit has that id or the caller cannot change it.
  *
  * @mcp destructive
  */
@@ -10923,7 +11667,14 @@ export const deleteAssemblyUnit = defineServiceFn({
 });
 
 /**
- * Latest plan job in any state — used to tell "planning is running" apart from "planning failed" and to avoid enqueueing duplicate plan runs
+ * Get a model's latest motion plan job, in any state.
+ *
+ * @remarks
+ * Returns the job's `id`, `status`, `error`, `planPath` and `createdAt`, or
+ * null when the model has no plan job. Use it to tell a plan that is running
+ * from one that failed.
+ *
+ * @param modelUploadId - The model whose plan job to read.
  *
  * @mcp read
  */
@@ -10942,7 +11693,13 @@ export const getLatestAssemblyPlanJob = defineServiceFn({
 });
 
 /**
- * Downloads and parses plan.json for a model's latest successful plan
+ * Get the parsed motion plan of a model's latest successful plan.
+ *
+ * @remarks
+ * Returns null when the model has no successful plan, the plan file cannot be
+ * read, or its version is older than the current plan version.
+ *
+ * @param modelUploadId - The model whose plan to read.
  *
  * @mcp read
  */
@@ -10958,7 +11715,9 @@ export const getAssemblyPlanJson = defineServiceFn({
 });
 
 /**
- * Mappings from distinct model components (geometry hashes) to BOM items
+ * List the mappings from a model's distinct components (by geometry hash) to bill of material items.
+ *
+ * @param modelUploadId - The model whose mappings to list.
  *
  * @mcp read
  */
@@ -10977,7 +11736,11 @@ export const getAssemblyComponentMappings = defineServiceFn({
 });
 
 /**
- * Delete assembly component mapping
+ * Delete a mapping from a model component to a bill of material item.
+ *
+ * @remarks
+ * Fails as not applied when no mapping has that id or the caller cannot change
+ * it.
  *
  * @mcp destructive
  */
@@ -11017,7 +11780,16 @@ export const getFlattenedBomMaterials = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for a job document
+ * Create a signed URL to upload a file to a job.
+ *
+ * @remarks
+ * The first step of a two-step upload. PUT the file's bytes to the returned
+ * `signedUrl`, then call `documents_insertUploadedDocument` with the returned
+ * `path`, `sourceDocument` set to `Job` and `sourceDocumentId` set to the job's
+ * id.
+ *
+ * @param jobId - The job the file is for.
+ * @param name - The file's name.
  *
  * @mcp
  */

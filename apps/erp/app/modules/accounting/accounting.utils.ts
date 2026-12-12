@@ -2251,7 +2251,7 @@ export function mapTrialBalanceAccounts(
 // The two files of a chart of accounts import. The chart says which accounts
 // exist; the default accounts file says which of them each default role uses.
 // Pure: the route plans and applies the rows
-// (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+// (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 
 /** The columns of the chart template, in order. */
 export const CHART_CSV_COLUMNS = [

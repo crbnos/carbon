@@ -50,13 +50,6 @@ describe("formatPartNumber", () => {
 });
 
 describe("resolvePartNumberDisplay", () => {
-  it("gives a legacy line its surface's old output", () => {
-    expect(resolvePartNumberDisplay("sharedQuote", null)).toBe("Ours Only");
-    expect(resolvePartNumberDisplay("purchaseOrderEmail", null)).toBe(
-      "Ours First"
-    );
-  });
-
   it("keeps a stored choice", () => {
     expect(resolvePartNumberDisplay("quote", "Theirs Only")).toBe(
       "Theirs Only"

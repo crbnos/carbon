@@ -95,7 +95,10 @@ export function CameraCapture({
   };
 
   const canRetry =
-    status === "denied" || status === "busy" || status === "unavailable";
+    status === "denied" ||
+    status === "busy" ||
+    status === "unavailable" ||
+    status === "unresponsive";
 
   return (
     <Modal open onOpenChange={(open) => !open && onClose()}>
@@ -141,6 +144,11 @@ export function CameraCapture({
                     <Trans>
                       Another app is using the camera. Close it and try again,
                       or choose a file instead.
+                    </Trans>
+                  ) : status === "unresponsive" ? (
+                    <Trans>
+                      The camera is not sending a picture. Unplug it, plug it
+                      back in and try again, or choose a file instead.
                     </Trans>
                   ) : status === "unsupported" ? (
                     <Trans>

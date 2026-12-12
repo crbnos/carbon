@@ -19,12 +19,11 @@ cd tests && pnpm exec vitest list integration/platform
 
 - The output wrapper never rejects a response (`jsonSchema`).
 - An input schema zod cannot represent passes every request through, and unknown input keys are kept (`jsonSchemaInput`).
-- The ERP's internal endpoint accepts from the MES only the postings in `MES_POSTINGS` (`isMesPosting`).
 
 ## Where to start reading
 
 - One operation, its gate and its error handling: `defineServiceFn` (`packages/api/src/service-fn.server.ts`).
-- What a route does with a result: `respond`, `dataOrThrow` (`packages/api/src/service-fn.server.ts`).
+- What a route does with a result: `respond` (`packages/api/src/carbon.server.ts`), `dataOrThrow` (`packages/api/src/service-fn.server.ts`).
 - A permission rule and how it is decided: `resolvePermissions`, `requirementOfRows` (`packages/api/src/permissions.ts`).
 - A call from jobs, ee or the MES into the ERP: `PostingContract`, `posting`.
 - A signed server-to-server call: `signInternalCall`, `verifyInternalCall` (`packages/api/src/internal-call.ts`).

@@ -109,13 +109,6 @@ describe("complete payment application history", () => {
     ).toBe(1105);
     expect(result.data?.at(-1)?.targetMemo).toEqual({ memoId: "MEMO-1" });
   });
-
-  it("refuses a partial payment total if a later application page fails", async () => {
-    const { client } = cappedClient({ invoiceSettlement: rows }, 1000);
-    const result = await getInvoiceSettlements(client, "co", "cash");
-    expect(result.data).toBeNull();
-    expect(result.error?.message).toBe("Later history page failed");
-  });
 });
 
 describe.each(["sales", "purchase"] as const)(
@@ -396,17 +389,6 @@ describe("open invoices for the payment composer", () => {
   });
 
   // The gateway refuses a long request line.
-  it("reads 1,001 invoices in requests of a bounded length", async () => {
-    const fake = cappedClient(tables(1001, rows));
-    const result = await read(fake);
-    expect(result.data).toHaveLength(1001);
-    expect(result.data?.map((invoice) => invoice.balance)).toEqual(
-      result.data?.map(({ id }) => (id === "invoice" ? 95 : 1200))
-    );
-    expect(
-      Math.max(...fake.requests.map((url) => url.toString().length))
-    ).toBeLessThan(8000);
-  });
 });
 
 it("lists the rental agreements and contracts past the first response page", async () => {

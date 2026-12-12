@@ -1234,8 +1234,8 @@ export const closePeriod = defineServiceFn({
  * `run` names it: a revenue recognition, lease or depreciation run for the
  * period's end date. Refuses a period that ends in a month that has not
  * started, and a period that already has a Draft run of that kind
- * (recalculate it instead). Otherwise it creates the run as New Run does,
- * which refuses a period with nothing due.
+ * (recalculate it instead). Otherwise it creates the run, which
+ * refuses a period with nothing due.
  *
  * @mcp
  */
@@ -2325,7 +2325,15 @@ export const setCutoverItemCost = defineServiceFn({
 });
 
 /**
- * Get account ledger
+ * List the journal lines of one account, newest first.
+ *
+ * @remarks
+ * Pages through the lines of `accountId` for the company between `startDate`
+ * and `endDate`.
+ *
+ * @param accountId - The account.
+ * @param startDate - First posting date, YYYY-MM-DD. Null: 50 years back.
+ * @param endDate - Last posting date, YYYY-MM-DD. Null: today.
  *
  * @mcp read
  */
@@ -2351,7 +2359,14 @@ export const getAccountLedger = defineServiceFn({
 });
 
 /**
- * Get account ledger summary
+ * Get an account's opening balance, net change and closing balance over a date range.
+ *
+ * @remarks
+ * The opening balance is the closing balance less the net change.
+ *
+ * @param accountId - The account.
+ * @param startDate - First posting date, YYYY-MM-DD. Null: 50 years back.
+ * @param endDate - Last posting date, YYYY-MM-DD. Null: today.
  *
  * @mcp read
  */
@@ -2376,7 +2391,16 @@ export const getAccountLedgerSummary = defineServiceFn({
 });
 
 /**
- * Get financial statement balances
+ * List every account of the company group with its balance over a date range.
+ *
+ * @remarks
+ * Each row is an account with `netChange` (the movement in the range),
+ * `balance` and `balanceAtDate`. With `includeCurrentYearEarnings`, a
+ * computed Net Income line is added to equity so a balance sheet balances.
+ *
+ * @param startDate - First posting date, YYYY-MM-DD. Send null for 50 years back.
+ * @param endDate - Last posting date, YYYY-MM-DD. Send null for today.
+ * @param includeCurrentYearEarnings - Balance sheet only: add a Net Income equity line, the net result of the income statement accounts.
  *
  * @mcp read
  */
@@ -2401,7 +2425,17 @@ export const getFinancialStatementBalances = defineServiceFn({
 });
 
 /**
- * Multi-period financial statement balances: one column per bucket, powered by the accountTreeBalancePeriodSeries RPC (snapshot-based, single journal scan)
+ * List account balances with one column per period bucket.
+ *
+ * @remarks
+ * Gives each account a balance for every bucket, as
+ * `getFinancialStatementBalances` does for one range. With `translate`, the
+ * balances are converted to `targetCurrency`. No buckets gives an empty
+ * list.
+ *
+ * @param buckets - The columns. Each has a `key`, `start` and `end` (YYYY-MM-DD), a `fiscalYear`, an optional `quarter`, and `isPartial`.
+ * @param includeCurrentYearEarnings - Balance sheet only: add a Net Income equity line to each bucket.
+ * @param translate - Send `{ targetCurrency }`, an ISO currency code, to convert the balances to it.
  *
  * @mcp read
  */
@@ -2435,7 +2469,12 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
 });
 
 /**
- * Get report pins
+ * List the reports the caller has pinned or unpinned.
+ *
+ * @remarks
+ * Returns `reportKey` and `pinned` for each report the caller has set. A
+ * report with no row keeps its default: the core financial statements
+ * default to pinned.
  *
  * @mcp read
  */
@@ -2455,7 +2494,13 @@ export const getReportPins = defineServiceFn({
 });
 
 /**
- * Upsert report pin
+ * Pin or unpin a report for the caller.
+ *
+ * @remarks
+ * Saves the caller's choice for `reportKey`; the choice is per user.
+ *
+ * @param reportKey - The report.
+ * @param pinned - True pins the report; false unpins it.
  *
  * @mcp
  */
@@ -2474,7 +2519,13 @@ export const upsertReportPin = defineServiceFn({
 });
 
 /**
- * The leaf accounts inside a report's account scope — the universe the per-report account multi-select filters within
+ * List the active leaf accounts that fall inside a report's account scope.
+ *
+ * @remarks
+ * Group accounts are left out. The result is ordered by account number.
+ *
+ * @param scope - Which accounts: `{ classes }` for account classes, `{ types }` for account types, or `{ source: "scrapAccounts" }` for the accounts in `scrapAccountIds`.
+ * @param scrapAccountIds - The scrap account ids, read when the scope is `scrapAccounts`. See `getScrapAccountIds`.
  *
  * @mcp read
  */
@@ -2533,7 +2584,19 @@ export const getAccountsInScope = defineServiceFn({
 });
 
 /**
- * Get dimension pivot
+ * Sum journal-line amounts by one or two dimensions, by period or by a third dimension.
+ *
+ * @remarks
+ * Reads the lines of the accounts in the report's scope between `startDate`
+ * and `endDate`. A line with no value for a dimension falls in an Unassigned
+ * bucket.
+ *
+ * @param report - The report to pivot: its `key` (revenue, expenses, assets, inventory-change or scrap), its `accountScope` (`classes`, `types` or `source: scrapAccounts`) and its `defaultRows`.
+ * @param scrapAccountIds - The scrap account ids. Needed when `accountScope` is `source: scrapAccounts`; with none, the result is empty. See `getScrapAccountIds`.
+ * @param startDate - First posting date, YYYY-MM-DD. Required.
+ * @param endDate - Last posting date, YYYY-MM-DD. Required.
+ * @param periodEnds - The period end dates (YYYY-MM-DD) for the columns, when the column axis is a period.
+ * @param state - The layout: `rows` (up to two dimension ids), `columnAxis` (a period `bucket` of month, quarter or year, or a `dimensionId`), `measure` (amount, quantity or count), `percentOfTotal`, `sort`, `filters` and `accountIds`.
  *
  * @mcp read
  */
@@ -2636,7 +2699,28 @@ export const getDimensionPivot = defineServiceFn({
 });
 
 /**
- * Drill-through: the journal lines behind one pivot cell
+ * List the journal lines behind one cell of a dimension pivot.
+ *
+ * @remarks
+ * Send the same `report`, dates and `filters` as the pivot, then name the
+ * cell with the row, column or period fields. A dimension sent with no
+ * value, or with its `IsNull` flag true, matches lines with no value for it
+ * (Unassigned). Leave an axis out to leave it unconstrained.
+ *
+ * @param report - The report to pivot: its `key` (revenue, expenses, assets, inventory-change or scrap), its `accountScope` (`classes`, `types` or `source: scrapAccounts`) and its `defaultRows`.
+ * @param scrapAccountIds - The scrap account ids. Needed when `accountScope` is `source: scrapAccounts`; with none, the result is empty. See `getScrapAccountIds`.
+ * @param startDate - First posting date, YYYY-MM-DD. Required.
+ * @param endDate - Last posting date, YYYY-MM-DD. Required.
+ * @param filters - The pivot's dimension filters, each a `dimensionId` and its `valueIds`.
+ * @param rowDimension1 - The first row dimension of the cell.
+ * @param rowValue1 - The cell's value of the first row dimension.
+ * @param rowDimension2 - The second row dimension of the cell.
+ * @param rowValue2 - The cell's value of the second row dimension.
+ * @param columnDimension - The column dimension of the cell.
+ * @param columnValue - The cell's value of the column dimension.
+ * @param columnPeriodStart - First date of the cell's period column, YYYY-MM-DD.
+ * @param columnPeriodEnd - Last date of the cell's period column, YYYY-MM-DD.
+ * @param accountIds - Only lines on these accounts.
  *
  * @mcp read
  */
@@ -2720,7 +2804,17 @@ export const getDimensionPivotLines = defineServiceFn({
 });
 
 /**
- * Get purchase line pivot
+ * Sum purchase-line amounts by one or two fields, by period or by a third field.
+ *
+ * @remarks
+ * Reads the company's purchase lines between `startDate` and `endDate`.
+ * Fields include supplier, supplierType, item, itemPostingGroup and
+ * costCenter.
+ *
+ * @param startDate - First date, YYYY-MM-DD. Required.
+ * @param endDate - Last date, YYYY-MM-DD. Required.
+ * @param periodEnds - The period end dates (YYYY-MM-DD) for the columns, when the column axis is a period.
+ * @param state - The layout: `rows` (up to two fields), `columnAxis` (a period `bucket` of month, quarter or year, or a `dimensionId`), `measure` (amount, quantity or count), `percentOfTotal`, `sort`, `filters` and `accountIds`.
  *
  * @mcp read
  */
@@ -2776,7 +2870,23 @@ export const getPurchaseLinePivot = defineServiceFn({
 });
 
 /**
- * Get purchase line pivot lines
+ * List the purchase lines behind one cell of a purchase-line pivot.
+ *
+ * @remarks
+ * Send the same dates as the pivot, then name the cell with the row, column
+ * or period fields. A field sent with no value matches lines with no value
+ * for it. Leave an axis out to leave it unconstrained.
+ *
+ * @param startDate - First date, YYYY-MM-DD. Required.
+ * @param endDate - Last date, YYYY-MM-DD. Required.
+ * @param rowField1 - The first row field of the cell.
+ * @param rowValue1 - The cell's value of the first row field.
+ * @param rowField2 - The second row field of the cell.
+ * @param rowValue2 - The cell's value of the second row field.
+ * @param columnField - The column field of the cell.
+ * @param columnValue - The cell's value of the column field.
+ * @param columnPeriodStart - First date of the cell's period column, YYYY-MM-DD.
+ * @param columnPeriodEnd - Last date of the cell's period column, YYYY-MM-DD.
  *
  * @mcp read
  */
@@ -2806,7 +2916,13 @@ export const getPurchaseLinePivotLines = defineServiceFn({
 });
 
 /**
- * Get report views
+ * List the saved pivot views of the analytics reports, by name.
+ *
+ * @remarks
+ * Private views are visible to their creator only; Company views to every
+ * employee.
+ *
+ * @param reportKey - Only the views of this report.
  *
  * @mcp read
  */
@@ -2825,10 +2941,12 @@ export const getReportViews = defineServiceFn({
 });
 
 /**
- * Create a report view
+ * Save a named pivot view of an analytics report.
  *
  * @remarks
- * Upsert report view
+ * `visibility` is Private (only the creator sees it) or Company (every
+ * employee reads it). `config` holds the pivot settings. Returns the new
+ * view.
  *
  * @mcp
  */
@@ -2841,21 +2959,24 @@ export const createReportView = defineServiceFn({
   }),
   permission: { "accounting.reporting": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertReportView(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a report view
+ * Change the name, visibility and settings of a saved pivot view.
  *
  * @remarks
- * Upsert report view
+ * Changes the view with `id`. Only its owner can write it.
  *
  * @mcp
  */
@@ -2880,7 +3001,10 @@ export const updateReportView = defineServiceFn({
 });
 
 /**
- * Delete report view
+ * Delete a saved pivot view.
+ *
+ * @remarks
+ * Removes the view with `id`. Refused when the company has no such view.
  *
  * @mcp destructive
  */
@@ -2900,7 +3024,11 @@ export const deleteReportView = defineServiceFn({
 });
 
 /**
- * Get companies in group
+ * List the active companies of the caller's company group, by name.
+ *
+ * @remarks
+ * Returns id, name, base currency, time zone and parent company. Elimination
+ * entities are left out.
  *
  * @mcp read
  */
@@ -2919,7 +3047,11 @@ export const getCompaniesInGroup = defineServiceFn({
 });
 
 /**
- * Delete account
+ * Delete a ledger account.
+ *
+ * @remarks
+ * Removes the account row with `accountId`; it is not deactivated. Refused
+ * when no such account exists.
  *
  * @mcp destructive
  */
@@ -2938,7 +3070,11 @@ export const deleteAccount = defineServiceFn({
 });
 
 /**
- * Delete payment term
+ * Deactivate a payment term.
+ *
+ * @remarks
+ * Marks the payment term with `paymentTermId` inactive. The row stays.
+ * Refused when no such term exists.
  *
  * @mcp destructive
  */
@@ -2957,7 +3093,7 @@ export const deletePaymentTerm = defineServiceFn({
 });
 
 /**
- * Get account
+ * Get one account by id, with all its fields.
  *
  * @mcp read
  */
@@ -2973,7 +3109,15 @@ export const getAccount = defineServiceFn({
 });
 
 /**
- * Get accounts list
+ * List the group's active accounts as id, number, name, class and type.
+ *
+ * @remarks
+ * Ordered by number. Group accounts are included unless `isGroup` says
+ * otherwise.
+ *
+ * @param isGroup - True lists group accounts only; false lists ledger accounts only.
+ * @param incomeBalance - Only Balance Sheet or only Income Statement accounts.
+ * @param classes - Only accounts of these classes.
  *
  * @mcp read
  */
@@ -3002,7 +3146,7 @@ export const getAccountsList = defineServiceFn({
 });
 
 /**
- * Get group accounts
+ * List the group's active group (parent) accounts, by name.
  *
  * @mcp read
  */
@@ -3018,7 +3162,11 @@ export const getGroupAccounts = defineServiceFn({
 });
 
 /**
- * Get base currency
+ * Get the company's base currency.
+ *
+ * @remarks
+ * Returns the currency row of the company group that matches the company's
+ * base currency code.
  *
  * @mcp read
  */
@@ -3034,7 +3182,14 @@ export const getBaseCurrency = defineServiceFn({
 });
 
 /**
- * Get chart of accounts
+ * List the group's active accounts with their balances over a date range.
+ *
+ * @remarks
+ * Ordered by account number.
+ *
+ * @param incomeBalance - Only Balance Sheet or only Income Statement accounts. Send null for both.
+ * @param startDate - First posting date, YYYY-MM-DD. Send null for 50 years back.
+ * @param endDate - Last posting date, YYYY-MM-DD. Send null for today.
  *
  * @mcp read
  */
@@ -3058,7 +3213,9 @@ export const getChartOfAccounts = defineServiceFn({
 });
 
 /**
- * Get currency
+ * Get one currency of the company group by id.
+ *
+ * @param currencyId - The currency row id, not its code.
  *
  * @mcp read
  */
@@ -3077,7 +3234,9 @@ export const getCurrency = defineServiceFn({
 });
 
 /**
- * Get currency by code
+ * Get one currency of the company group by its code.
+ *
+ * @param currencyCode - The ISO code, for example EUR.
  *
  * @mcp read
  */
@@ -3097,7 +3256,14 @@ export const getCurrencyByCode = defineServiceFn({
 });
 
 /**
- * The one sanctioned answer to "how many units of `currencyCode` per 1 unit of THIS company's base currency, right now"
+ * Get how many units of a currency equal one unit of the company's base currency.
+ *
+ * @remarks
+ * The base currency is 1. Next a rate pinned for the company wins; otherwise
+ * the rate is the ratio of the two market rates. A currency with no rate is
+ * an error, never 1.
+ *
+ * @param currencyCode - The ISO code, for example EUR.
  *
  * @mcp read
  */
@@ -3117,7 +3283,11 @@ export const getExchangeRate = defineServiceFn({
 });
 
 /**
- * Every active currency of the company's group, resolved for THIS company, with provenance: 'base' | 'override' | 'market' | 'missing'
+ * List every active currency of the group with its rate for this company.
+ *
+ * @remarks
+ * Each row says where the rate comes from: `base`, `override` (pinned for
+ * the company), `market` or `missing`.
  *
  * @mcp read
  */
@@ -3133,7 +3303,10 @@ export const getExchangeRates = defineServiceFn({
 });
 
 /**
- * Get currencies
+ * List the active currencies of the company group, with paging and search.
+ *
+ * @remarks
+ * `search` matches the currency name.
  *
  * @mcp read
  */
@@ -3161,7 +3334,10 @@ export const getCurrencies = defineServiceFn({
 });
 
 /**
- * The full ISO currency list for pickers, carrying the company group's configured `decimalPlaces` where the currency has been set up
+ * List every ISO currency with the group's decimal places.
+ *
+ * @remarks
+ * `decimalPlaces` is null for a currency the group has not set up.
  *
  * @mcp read
  */
@@ -3180,7 +3356,11 @@ export const getCurrenciesList = defineServiceFn({
 });
 
 /**
- * Get accounting periods
+ * List the company's accounting periods, newest first.
+ *
+ * @remarks
+ * Each row has the dates, `status`, `closeStatus`, fiscal year, period
+ * number and the lock and close stamps.
  *
  * @mcp read
  */
@@ -3196,7 +3376,14 @@ export const getAccountingPeriods = defineServiceFn({
 });
 
 /**
- * Get accounting period deletability
+ * Tell whether an accounting period can be deleted, and why not.
+ *
+ * @remarks
+ * Returns `canDelete`, the `reason` when it is false, `closeStatus` and
+ * `journalCount`. Only an Open period with no journal posted to it can be
+ * deleted.
+ *
+ * @param periodId - The accounting period.
  *
  * @mcp read
  */
@@ -3216,7 +3403,13 @@ export const getAccountingPeriodDeletability = defineServiceFn({
 });
 
 /**
- * Delete accounting period
+ * Delete an accounting period.
+ *
+ * @remarks
+ * Refused unless the period is Open and no journal is posted to it. Its
+ * close checklist tasks go with it.
+ *
+ * @param periodId - The accounting period.
  *
  * @mcp destructive
  */
@@ -3232,7 +3425,11 @@ export const deleteAccountingPeriod = defineServiceFn({
 });
 
 /**
- * Get fiscal calendar committed
+ * Tell whether the fiscal calendar is committed.
+ *
+ * @remarks
+ * Returns `committed`: true once any period is Locked or Closed, or any
+ * journal has posted. After that the fiscal year start month is fixed.
  *
  * @mcp read
  */
@@ -3251,14 +3448,13 @@ export const getFiscalCalendarCommitted = defineServiceFn({
 });
 
 /**
- * Create fiscal year periods
+ * Create the missing monthly accounting periods of a fiscal year.
  *
  * @remarks
  * Creates the fiscal year's monthly accounting periods that do not exist yet,
- * from the fiscal year settings' start month, as Generate Fiscal Year does.
- * Returns the new periods' ids; none when the year is already complete. With
- * `startMonth`, a call is refused when the settings now start the year in
- * another month: the dialog sends the month it showed the range from.
+ * from the fiscal year settings' start month. Returns the new periods' ids;
+ * none when the year is already complete. With `startMonth`, the call is
+ * refused when the settings start the year in another month.
  *
  * @param fiscalYear - The fiscal year, named by the calendar year it ends in (2000 to 2200).
  * @param startMonth - The month (1 to 12) the year is expected to start in. Left out, the settings' month is used.
@@ -3286,7 +3482,14 @@ export const createFiscalYearPeriods = defineServiceFn({
 });
 
 /**
- * Idempotently instantiate the checklist for a period from active definitions, then overlay live readiness
+ * Get a period's close checklist, creating it on first call.
+ *
+ * @remarks
+ * Creates the period's task rows from the active task definitions when they
+ * are missing, then returns the tasks with their live readiness, `canClose`,
+ * `blockingReason` and `autoTaskStates`.
+ *
+ * @param periodId - The accounting period.
  *
  * @mcp
  */
@@ -3306,7 +3509,10 @@ export const getPeriodCloseChecklist = defineServiceFn({
 });
 
 /**
- * Get default accounts
+ * Get the company's default posting accounts.
+ *
+ * @remarks
+ * Returns one row with an account id for each default.
  *
  * @mcp read
  */
@@ -3322,7 +3528,10 @@ export const getDefaultAccounts = defineServiceFn({
 });
 
 /**
- * The GL account ids scrap postings offset to, for the scrap analytics report's account scope (accountScope.source === "scrapAccounts")
+ * List the account ids that scrap postings offset to.
+ *
+ * @remarks
+ * Empty when no scrap account is set.
  *
  * @mcp read
  */
@@ -3338,7 +3547,10 @@ export const getScrapAccountIds = defineServiceFn({
 });
 
 /**
- * Get fiscal year settings
+ * Get the company's fiscal year settings.
+ *
+ * @remarks
+ * Returns the fiscal year start month and the tax year start month.
  *
  * @mcp read
  */
@@ -3354,7 +3566,7 @@ export const getFiscalYearSettings = defineServiceFn({
 });
 
 /**
- * Get payment term
+ * Get one payment term by id.
  *
  * @mcp read
  */
@@ -3373,7 +3585,7 @@ export const getPaymentTerm = defineServiceFn({
 });
 
 /**
- * Get payment terms
+ * List the company's payment terms, with paging and search.
  *
  * @mcp read
  */
@@ -3401,7 +3613,7 @@ export const getPaymentTerms = defineServiceFn({
 });
 
 /**
- * Get payment terms list
+ * List the company's active payment terms as id and name.
  *
  * @mcp read
  */
@@ -3417,7 +3629,12 @@ export const getPaymentTermsList = defineServiceFn({
 });
 
 /**
- * Save both defaults sections atomically after validating the effective mapping
+ * Update the company's default posting accounts.
+ *
+ * @remarks
+ * Saves the accounts sent. An optional account sent as an empty string is
+ * cleared. Refused when the shipping revenue account is not an active
+ * Revenue leaf account of the company group.
  *
  * @mcp
  */
@@ -3502,7 +3719,10 @@ export const updateDefaultAccounts = defineServiceFn({
 });
 
 /**
- * Update fiscal year settings
+ * Set the fiscal year start month and the tax year start month.
+ *
+ * @remarks
+ * Saves `startMonth` and `taxStartMonth` for the company.
  *
  * @mcp
  */
@@ -3550,10 +3770,13 @@ export const updateFiscalYearSettings = defineServiceFn({
 });
 
 /**
- * Create a account
+ * Create a ledger account or a group account in the chart of accounts.
  *
  * @remarks
- * Upsert account
+ * Set `isGroup` for a group account. `parentId` places it under a group. The
+ * class and `incomeBalance` must agree: Asset, Liability and Equity are
+ * Balance Sheet; Revenue and Expense are Income Statement. Returns the new
+ * account.
  *
  * @mcp
  */
@@ -3594,10 +3817,7 @@ export const createAccount = defineServiceFn({
       class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
       consolidatedRate: z.enum(["Average", "Current", "Historical"]),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("Leave out. The id is generated.").optional()
     })
     .refine(accountClassMatchesIncomeBalance, {
       message:
@@ -3617,10 +3837,11 @@ export const createAccount = defineServiceFn({
 });
 
 /**
- * Update a account
+ * Change the details of an account.
  *
  * @remarks
- * Upsert account
+ * Changes the account with `id`. The class and `incomeBalance` must agree,
+ * as for `createAccount`.
  *
  * @mcp
  */
@@ -3661,10 +3882,7 @@ export const updateAccount = defineServiceFn({
       class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
       consolidatedRate: z.enum(["Average", "Current", "Historical"]),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The account to change.").optional()
     })
     .required({ id: true })
     .refine(accountClassMatchesIncomeBalance, {
@@ -3685,10 +3903,12 @@ export const updateAccount = defineServiceFn({
 });
 
 /**
- * Create a payment term
+ * Create a payment term.
  *
  * @remarks
- * Upsert payment term
+ * `daysDue` is when payment is due. `daysDiscount` and `discountPercentage`
+ * set an early-payment discount. `calculationMethod` is Net, End of Month or
+ * Day of Month. Returns the new term's id.
  *
  * @mcp
  */
@@ -3700,10 +3920,7 @@ export const createPaymentTerm = defineServiceFn({
     discountPercentage: z.number().min(0).max(100),
     calculationMethod: z.enum(["Net", "End of Month", "Day of Month"]),
     customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    id: z.string().describe("Leave out. The id is generated.").optional()
   }),
   permission: { "accounting.paymentTerms": "Create" },
   async run(ctx, input) {
@@ -3718,10 +3935,10 @@ export const createPaymentTerm = defineServiceFn({
 });
 
 /**
- * Update a payment term
+ * Change a payment term.
  *
  * @remarks
- * Upsert payment term
+ * Changes the payment term with `id`.
  *
  * @mcp
  */
@@ -3734,10 +3951,7 @@ export const updatePaymentTerm = defineServiceFn({
       discountPercentage: z.number().min(0).max(100),
       calculationMethod: z.enum(["Net", "End of Month", "Day of Month"]),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The payment term to change.").optional()
     })
     .required({ id: true }),
   permission: { "accounting.paymentTerms": "Edit" },
@@ -3753,7 +3967,11 @@ export const updatePaymentTerm = defineServiceFn({
 });
 
 /**
- * Delete cost center
+ * Delete a cost center.
+ *
+ * @remarks
+ * Removes the cost center with `costCenterId`. Refused when no such cost
+ * center exists.
  *
  * @mcp destructive
  */
@@ -3772,7 +3990,7 @@ export const deleteCostCenter = defineServiceFn({
 });
 
 /**
- * Get cost center
+ * Get one cost center by id.
  *
  * @mcp read
  */
@@ -3791,7 +4009,7 @@ export const getCostCenter = defineServiceFn({
 });
 
 /**
- * Get cost centers list
+ * List the company's cost centers as id and name.
  *
  * @mcp read
  */
@@ -3807,7 +4025,10 @@ export const getCostCentersList = defineServiceFn({
 });
 
 /**
- * Get cost centers tree
+ * List the company's cost centers with their parent and owner.
+ *
+ * @remarks
+ * Each row has `parentCostCenterId` for the tree, and the owner's name.
  *
  * @mcp read
  */
@@ -3823,10 +4044,11 @@ export const getCostCentersTree = defineServiceFn({
 });
 
 /**
- * Create a cost center
+ * Create a cost center.
  *
  * @remarks
- * Upsert cost center
+ * `parentCostCenterId` places it in the cost center tree. Returns the new
+ * cost center's id.
  *
  * @mcp
  */
@@ -3836,10 +4058,7 @@ export const createCostCenter = defineServiceFn({
     parentCostCenterId: z.string().optional(),
     ownerId: z.string().min(1),
     customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    id: z.string().describe("Leave out. The id is generated.").optional()
   }),
   permission: { "accounting.costCenters": "Create" },
   async run(ctx, input) {
@@ -3854,10 +4073,10 @@ export const createCostCenter = defineServiceFn({
 });
 
 /**
- * Update a cost center
+ * Change a cost center.
  *
  * @remarks
- * Upsert cost center
+ * Changes the cost center with `id`.
  *
  * @mcp
  */
@@ -3868,10 +4087,7 @@ export const updateCostCenter = defineServiceFn({
       parentCostCenterId: z.string().optional(),
       ownerId: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The cost center to change.").optional()
     })
     .required({ id: true }),
   permission: { "accounting.costCenters": "Edit" },
@@ -3887,7 +4103,7 @@ export const updateCostCenter = defineServiceFn({
 });
 
 /**
- * Get dimensions
+ * List the company group's dimensions with their values, with paging and search.
  *
  * @mcp read
  */
@@ -3915,7 +4131,7 @@ export const getDimensions = defineServiceFn({
 });
 
 /**
- * Get dimension
+ * Get one dimension with its values.
  *
  * @mcp read
  */
@@ -3934,10 +4150,12 @@ export const getDimension = defineServiceFn({
 });
 
 /**
- * Create a dimension
+ * Create an accounting dimension.
  *
  * @remarks
- * Upsert dimension
+ * Inserts the dimension. For a Custom dimension, `dimensionValues` become
+ * its values. Other entity types take their values from the company's
+ * records, so `dimensionValues` is ignored.
  *
  * @mcp destructive
  */
@@ -3987,10 +4205,12 @@ export const createDimension = defineServiceFn({
 });
 
 /**
- * Update a dimension
+ * Change a dimension, and replace a Custom dimension's values.
  *
  * @remarks
- * Upsert dimension
+ * Changes the dimension with `id`. For a Custom dimension, `dimensionValues`
+ * replaces its values by name: values not sent are deleted and new names are
+ * added. Left out, the values stay. Other entity types ignore it.
  *
  * @mcp destructive
  */
@@ -4041,7 +4261,11 @@ export const updateDimension = defineServiceFn({
 });
 
 /**
- * Delete dimension
+ * Deactivate a dimension.
+ *
+ * @remarks
+ * Marks the dimension inactive. The row and its values stay. Refused when no
+ * such dimension exists.
  *
  * @mcp destructive
  */
@@ -4060,7 +4284,12 @@ export const deleteDimension = defineServiceFn({
 });
 
 /**
- * Get active dimensions with values
+ * List the active dimensions with the values each one offers.
+ *
+ * @remarks
+ * A Custom dimension lists its stored values. Other dimensions list the
+ * company's records of their entity type; Customer, Supplier and Item return
+ * none.
  *
  * @mcp read
  */
@@ -4080,7 +4309,13 @@ export const getActiveDimensionsWithValues = defineServiceFn({
 });
 
 /**
- * Get journal line dimensions
+ * List the dimension values set on journal lines.
+ *
+ * @remarks
+ * The result is keyed by journal line id. Each entry has `dimensionId`,
+ * `dimensionName`, `valueId` and `valueName`.
+ *
+ * @param journalLineIds - The journal lines to read.
  *
  * @mcp read
  */
@@ -4099,7 +4334,14 @@ export const getJournalLineDimensions = defineServiceFn({
 });
 
 /**
- * Save journal line dimensions
+ * Replace the dimension values of a journal line.
+ *
+ * @remarks
+ * Replaces the line's dimensions with `dimensions`; ones not sent are
+ * removed. An empty list clears them all.
+ *
+ * @param journalLineId - The journal line.
+ * @param dimensions - The new set, each a `dimensionId` and a `valueId`.
  *
  * @mcp destructive
  */
@@ -4125,7 +4367,18 @@ export const saveJournalLineDimensions = defineServiceFn({
 });
 
 /**
- * Translate company balances
+ * Compute account balances in another currency at consolidation rates.
+ *
+ * @remarks
+ * Computes each leaf account's balance in `targetCurrency` at the
+ * consolidation rates for the period, plus the currency translation
+ * adjustment (CTA) that closes them. Saves nothing. Refused when the company
+ * has no consolidation rates.
+ *
+ * @param targetCurrency - The ISO currency code to translate to.
+ * @param periodStart - First date of the period, YYYY-MM-DD.
+ * @param periodEnd - Last date of the period, YYYY-MM-DD.
+ * @param balances - The balances to translate, as `getFinancialStatementBalances` returns them for the same dates: `id`, `balanceAtDate`, `consolidatedRate`, `isGroup` and `class`.
  *
  * @mcp
  */
@@ -4162,7 +4415,12 @@ export const translateCompanyBalances = defineServiceFn({
 });
 
 /**
- * Get intercompany transactions
+ * List the company group's intercompany transactions.
+ *
+ * @remarks
+ * Each transaction is Unmatched, Matched or Eliminated.
+ *
+ * @param status - Only transactions with this status.
  *
  * @mcp read
  */
@@ -4190,7 +4448,17 @@ export const getIntercompanyTransactions = defineServiceFn({
 });
 
 /**
- * Create intercompany transaction
+ * Record an intercompany transaction between two companies of the group.
+ *
+ * @remarks
+ * Creates a journal on the source company with a debit line on
+ * `debitAccountId` and a credit line on `creditAccountId` for `amount`. Both
+ * lines name the target company as the intercompany partner. The transaction
+ * starts Unmatched. Returns the new transaction's id.
+ *
+ * @param sourceCompanyId - The company that books the journal.
+ * @param targetCompanyId - The partner company.
+ * @param postingDate - The journal date, YYYY-MM-DD. Left out, today in the source company's time zone.
  *
  * @mcp
  */
@@ -4218,7 +4486,13 @@ export const createIntercompanyTransaction = defineServiceFn({
 });
 
 /**
- * Run intercompany matching
+ * Match the group's reciprocal Unmatched intercompany transactions.
+ *
+ * @remarks
+ * Pairs Unmatched transactions one to one when each company is the other's
+ * partner and the amount and currency are equal, and sets both Matched. A
+ * transaction with no counterpart stays Unmatched. Returns every transaction
+ * of the group, newest first. Refused before the group's accounting cutover.
  *
  * @mcp
  */
@@ -4237,7 +4511,15 @@ export const runIntercompanyMatching = defineServiceFn({
 });
 
 /**
- * Generate eliminations
+ * Post elimination journals for the group's Matched intercompany pairs.
+ *
+ * @remarks
+ * Posts eliminations on the group's elimination entity, sets the pairs
+ * Eliminated and returns the number of journals created. Refused before the
+ * group's accounting cutover, and when the elimination entity's period is
+ * Locked or Closed.
+ *
+ * @param regenerate - True first reverses the existing elimination journals that sit in an Open period, sets Eliminated transactions back to Matched, then generates them again.
  *
  * @mcp
  */
@@ -4258,7 +4540,13 @@ export const generateEliminations = defineServiceFn({
 });
 
 /**
- * Market-rate history for the chart on the exchange-rates page
+ * List a currency's daily market rates for about the last six months.
+ *
+ * @remarks
+ * Returns up to 180 daily rows, oldest first. Rates are anchored to USD, not
+ * to the company's base currency.
+ *
+ * @param currencyCode - The ISO code, for example EUR.
  *
  * @mcp read
  */
@@ -4277,7 +4565,10 @@ export const getExchangeRateHistory = defineServiceFn({
 });
 
 /**
- * Get journal entries
+ * List the company's journal entries, newest first.
+ *
+ * @param search - Matches the journal entry number or description.
+ * @param status - Only entries with this status.
  *
  * @mcp read
  */
@@ -4306,7 +4597,9 @@ export const getJournalEntries = defineServiceFn({
 });
 
 /**
- * Get journal entry
+ * Get one journal entry with its lines.
+ *
+ * @param id - The journal's `id`, not its journal entry number.
  *
  * @mcp read
  */
@@ -4322,7 +4615,14 @@ export const getJournalEntry = defineServiceFn({
 });
 
 /**
- * Delete journal entry
+ * Delete a Draft journal entry.
+ *
+ * @remarks
+ * Deletes the entry with `id` only when it is Draft. An entry in any other
+ * status is refused and kept: reverse a Posted entry with
+ * `reverseJournalEntry`.
+ *
+ * @param id - The journal's `id`, not its journal entry number.
  *
  * @mcp destructive
  */
@@ -4338,7 +4638,15 @@ export const deleteJournalEntry = defineServiceFn({
 });
 
 /**
- * Post journal entry
+ * Post a Draft journal entry; only a reversal undoes it.
+ *
+ * @remarks
+ * Sets the entry Posted in the period of its posting date (today in the
+ * company's time zone when it has none). Refused before the accounting
+ * cutover, for an entry that is not Draft, one with no lines, one whose
+ * debits differ from its credits, and a Closed period.
+ *
+ * @param id - The journal's `id`, not its journal entry number.
  *
  * @mcp
  */
@@ -4358,7 +4666,7 @@ export const postJournalEntry = defineServiceFn({
 });
 
 /**
- * Reverse journal entry
+ * Reverse a posted journal entry with a new, negated entry.
  *
  * @remarks
  * Posts a new entry with every line negated (dimensions and document keys
@@ -4394,7 +4702,7 @@ export const reverseJournalEntry = defineServiceFn({
 });
 
 /**
- * Get fixed asset classes
+ * List the company's fixed asset classes, with paging and search.
  *
  * @mcp read
  */
@@ -4422,7 +4730,7 @@ export const getFixedAssetClasses = defineServiceFn({
 });
 
 /**
- * Get fixed asset class
+ * Get one fixed asset class by id.
  *
  * @mcp read
  */
@@ -4438,7 +4746,7 @@ export const getFixedAssetClass = defineServiceFn({
 });
 
 /**
- * Get fixed asset classes list
+ * List the fixed asset classes with their depreciation defaults, by name.
  *
  * @mcp read
  */
@@ -4457,10 +4765,11 @@ export const getFixedAssetClassesList = defineServiceFn({
 });
 
 /**
- * Create a fixed asset class
+ * Create a fixed asset class.
  *
  * @remarks
- * Upsert fixed asset class
+ * A class holds the depreciation defaults and accounts that its assets use.
+ * Returns the new class's id.
  *
  * @mcp
  */
@@ -4479,10 +4788,10 @@ export const createFixedAssetClass = defineServiceFn({
 });
 
 /**
- * Update a fixed asset class
+ * Change a fixed asset class.
  *
  * @remarks
- * Upsert fixed asset class
+ * Changes the class with `id`. A field left out keeps its value.
  *
  * @mcp
  */
@@ -4501,7 +4810,10 @@ export const updateFixedAssetClass = defineServiceFn({
 });
 
 /**
- * Delete fixed asset class
+ * Delete a fixed asset class.
+ *
+ * @remarks
+ * Removes the class with `id`. Refused when no such class exists.
  *
  * @mcp destructive
  */
@@ -4520,7 +4832,9 @@ export const deleteFixedAssetClass = defineServiceFn({
 });
 
 /**
- * Get fixed assets
+ * List the company's fixed assets, with paging, search and a status filter.
+ *
+ * @param status - Only assets in this status.
  *
  * @mcp read
  */
@@ -4558,7 +4872,7 @@ export const getFixedAssets = defineServiceFn({
 });
 
 /**
- * Get fixed asset
+ * Get one fixed asset by id.
  *
  * @mcp read
  */
@@ -4578,7 +4892,15 @@ export const getFixedAsset = defineServiceFn({
 });
 
 /**
- * Insert fixed asset
+ * Create a fixed asset, Draft unless a status is sent.
+ *
+ * @remarks
+ * Takes the next asset number from the sequence unless `fixedAssetId` is
+ * sent. Put a Draft asset on the books with `registerFixedAsset`. Returns
+ * `id` and `fixedAssetId`.
+ *
+ * @param fixedAssetId - The asset number. Left out, the next number in the sequence.
+ * @param fixedAssetClassId - The class that supplies the accounts and defaults.
  *
  * @mcp
  */
@@ -4616,7 +4938,11 @@ export const insertFixedAsset = defineServiceFn({
 });
 
 /**
- * Update fixed asset
+ * Change the details of a fixed asset.
+ *
+ * @remarks
+ * Changes the asset with `id`. A field left out keeps its value. A nullable
+ * field sent as null is cleared.
  *
  * @mcp
  */
@@ -4661,7 +4987,11 @@ export const updateFixedAsset = defineServiceFn({
 });
 
 /**
- * Delete fixed asset
+ * Delete a Draft fixed asset.
+ *
+ * @remarks
+ * Deletes the asset with `id` only when it is Draft. An asset in any other
+ * status is refused and kept.
  *
  * @mcp destructive
  */
@@ -4677,7 +5007,11 @@ export const deleteFixedAsset = defineServiceFn({
 });
 
 /**
- * Delete depreciation run
+ * Delete a Draft depreciation run.
+ *
+ * @remarks
+ * Deletes the run with `id` and its lines only when it is Draft. A Posted
+ * run is refused and kept: reverse it first.
  *
  * @mcp destructive
  */
@@ -4696,7 +5030,10 @@ export const deleteDepreciationRun = defineServiceFn({
 });
 
 /**
- * Get depreciation runs
+ * List the company's depreciation runs, newest first.
+ *
+ * @remarks
+ * `search` matches the run number.
  *
  * @mcp read
  */
@@ -4724,7 +5061,7 @@ export const getDepreciationRuns = defineServiceFn({
 });
 
 /**
- * Get depreciation run
+ * Get one depreciation run by id.
  *
  * @mcp read
  */
@@ -4740,7 +5077,12 @@ export const getDepreciationRun = defineServiceFn({
 });
 
 /**
- * Get depreciation run lines
+ * List the lines of a depreciation run.
+ *
+ * @remarks
+ * A run holds one line per asset per month.
+ *
+ * @param depreciationRunId - The depreciation run.
  *
  * @mcp read
  */
@@ -4759,7 +5101,7 @@ export const getDepreciationRunLines = defineServiceFn({
 });
 
 /**
- * Get revenue recognition run
+ * Get one revenue recognition or lease run by id.
  *
  * @mcp read
  */
@@ -4779,7 +5121,9 @@ export const getRevenueRecognitionRun = defineServiceFn({
 });
 
 /**
- * Get revenue recognition run lines
+ * List the schedule rows of a revenue recognition or lease run.
+ *
+ * @param runId - The run.
  *
  * @mcp read
  */
@@ -4799,9 +5143,14 @@ export const getRevenueRecognitionRunLines = defineServiceFn({
 });
 
 /**
- * The documents around a depreciation or revenue recognition run that its own
- * row does not name: the accounting period its `periodEnd` falls in, and the
- * journal entries it posted.
+ * Get the period and journal entries around a depreciation or revenue recognition run.
+ *
+ * @remarks
+ * Returns the accounting period its `periodEnd` falls in, and the journal
+ * entries it posted.
+ *
+ * @param periodEnd - The run's period end, YYYY-MM-DD.
+ * @param journalIds - The journals the run posted.
  *
  * @mcp read
  */
@@ -4822,7 +5171,14 @@ export const getPeriodRunRelatedItems = defineServiceFn({
 });
 
 /**
- * Get deferred revenue waterfall
+ * Total the planned revenue still to be recognized, by month and type.
+ *
+ * @remarks
+ * Adds up the Planned revenue schedule rows dated on or after `asOf`. Rows
+ * of lessee leases are left out. Each result row has a `bucket` (YYYY-MM), a
+ * `type` and an `amount`.
+ *
+ * @param asOf - The first scheduled date to include, YYYY-MM-DD. Required.
  *
  * @mcp read
  */
@@ -4842,7 +5198,17 @@ export const getDeferredRevenueWaterfall = defineServiceFn({
 });
 
 /**
- * Time and dollar utilization of the rental fleet over `[from, to]` (inclusive `YYYY-MM-DD`)
+ * Get time and dollar utilization of the rental fleet over a date range.
+ *
+ * @remarks
+ * Per fleet asset: days in the fleet, days on rent, recognized income and
+ * dollar utilization, which is the income scaled to a year and divided by
+ * cost. Totals per class are included. Both dates are inclusive. A `to`
+ * before `from` returns no assets.
+ *
+ * @param from - First date, YYYY-MM-DD.
+ * @param to - Last date, YYYY-MM-DD.
+ * @param fixedAssetClassId - Only assets of this class.
  *
  * @mcp read
  */
@@ -4866,7 +5232,14 @@ export const getRentalUtilization = defineServiceFn({
 });
 
 /**
- * The lessor's net investment in sales-type leases as of `asOf` (spec §4)
+ * Get the lessor's net investment in sales-type leases as of a date.
+ *
+ * @remarks
+ * Per sale line that is still live on `asOf`: the net investment at start
+ * less the principal posted so far, the next interest, and the payments
+ * still to come by fiscal year. A line already sold is left out.
+ *
+ * @param asOf - The date, YYYY-MM-DD. Required.
  *
  * @mcp read
  */
@@ -4918,7 +5291,9 @@ export const getLeaseLiabilities = defineServiceFn({
 });
 
 /**
- * Get asset depreciation history
+ * List the depreciation run lines of one asset, newest month first.
+ *
+ * @param fixedAssetId - The fixed asset.
  *
  * @mcp read
  */
@@ -4937,7 +5312,12 @@ export const getAssetDepreciationHistory = defineServiceFn({
 });
 
 /**
- * Get fixed asset disposal
+ * Get the disposal record of a fixed asset.
+ *
+ * @remarks
+ * Null when the asset was not disposed.
+ *
+ * @param fixedAssetId - The fixed asset.
  *
  * @mcp read
  */
@@ -4956,7 +5336,12 @@ export const getFixedAssetDisposal = defineServiceFn({
 });
 
 /**
- * Get fleet assets
+ * List the rental fleet's assets, with paging and search.
+ *
+ * @remarks
+ * `search` matches the name, asset number, serial number or item.
+ *
+ * @param fleetStatus - Only assets with this fleet status.
  *
  * @mcp read
  */
@@ -4985,7 +5370,9 @@ export const getFleetAssets = defineServiceFn({
 });
 
 /**
- * Get fixed asset transfers
+ * List the transfers recorded for one fixed asset, newest first.
+ *
+ * @param fixedAssetId - The fixed asset.
  *
  * @mcp read
  */
@@ -5005,7 +5392,9 @@ export const getFixedAssetTransfers = defineServiceFn({
 });
 
 /**
- * Get fixed asset cip costs
+ * List the costs capitalized into an asset under construction, by date.
+ *
+ * @param fixedAssetId - The fixed asset.
  *
  * @mcp read
  */
@@ -5025,9 +5414,14 @@ export const getFixedAssetCipCosts = defineServiceFn({
 });
 
 /**
- * The capital tied up in a work center: every non-disposed asset assigned to
- * it, with its net book value and, for a straight-line asset, the depreciation
- * it carries each month.
+ * Get the capital tied up in a work center.
+ *
+ * @remarks
+ * Lists every non-disposed asset assigned to the work center, with its net
+ * book value and, for a straight-line asset, the depreciation it carries
+ * each month.
+ *
+ * @param workCenterId - The work center.
  *
  * @mcp read
  */
@@ -5047,8 +5441,7 @@ export const getWorkCenterCapitalCost = defineServiceFn({
 });
 
 /**
- * Capitalize a unit, return an asset to inventory, attach a job to a CIP
- * asset, or capitalize a CIP asset.
+ * Capitalize a unit, return an asset to inventory, attach a job to a CIP asset, or capitalize a CIP asset.
  *
  * @remarks
  * Runs as the caller: the caller needs the transfer's permission, and
@@ -5072,7 +5465,14 @@ export const invokeAssetTransfer = defineServiceFn({
 });
 
 /**
- * The tie-out grid: every persisted cell for the company, joined with account and period identity, newest period first
+ * List the sync tie-out cells of the company, newest period first.
+ *
+ * @remarks
+ * Each cell is joined with its account and period.
+ *
+ * @param integration - Only cells of this integration, or of any in the list.
+ * @param accountingPeriodId - Only cells of this period.
+ * @param accountId - Only cells of this account, or of any in the list.
  *
  * @mcp read
  */
@@ -5102,14 +5502,16 @@ export const getAccountingSyncTieOut = defineServiceFn({
 });
 
 /**
- * One tie-out cell and its drill-down: the posted journals dated in the cell's
- * period with a line on the cell's account, each with its latest sync
- * disposition for the cell's integration.
+ * Get one tie-out cell with the journals behind it.
  *
  * @remarks
- * A reversal journal's disposition is read under the original journal's
- * `<id>:reversal` entity id. Returns the newest journals only, up to a fixed
- * limit.
+ * Lists the posted journals dated in the cell's period with a line on the
+ * cell's account, each with its latest sync disposition for the cell's
+ * integration. A reversal journal's disposition is read under the original
+ * journal's `<id>:reversal` entity id. Returns the newest journals only, up
+ * to a fixed limit.
+ *
+ * @param cellId - The tie-out cell.
  *
  * @mcp read
  */
@@ -5160,7 +5562,10 @@ const taxRegistrationWithFields = taxRegistrationInput.safeExtend({
 });
 
 /**
- * Get tax codes
+ * List the company's tax codes with their components, with paging and search.
+ *
+ * @remarks
+ * `search` matches the code name.
  *
  * @mcp read
  */
@@ -5180,7 +5585,12 @@ export const getTaxCodes = defineServiceFn({
 });
 
 /**
- * Get the active tax codes, with their components
+ * List the active tax codes with their components, by name.
+ *
+ * @remarks
+ * With `includeRetired`, retired codes are listed too, flagged by `active`.
+ *
+ * @param includeRetired - True also lists retired codes.
  *
  * @mcp read
  */
@@ -5198,7 +5608,7 @@ export const getTaxCodesList = defineServiceFn({
 });
 
 /**
- * Get tax code
+ * Get one tax code with its components.
  *
  * @mcp read
  */
@@ -5374,7 +5784,7 @@ export const resolveLineTaxes = defineServiceFn({
 });
 
 /**
- * Get tax authorities
+ * List the company's tax authorities, with paging and search.
  *
  * @mcp read
  */
@@ -5394,7 +5804,7 @@ export const getTaxAuthorities = defineServiceFn({
 });
 
 /**
- * Get tax authorities list
+ * List the company's tax authorities as id and name, by name.
  *
  * @mcp read
  */
@@ -5410,7 +5820,7 @@ export const getTaxAuthoritiesList = defineServiceFn({
 });
 
 /**
- * Get tax authority
+ * Get one tax authority by id.
  *
  * @mcp read
  */
@@ -5426,7 +5836,10 @@ export const getTaxAuthority = defineServiceFn({
 });
 
 /**
- * Create a tax authority
+ * Create a tax authority.
+ *
+ * @remarks
+ * Returns the new authority's id.
  *
  * @mcp
  */
@@ -5446,7 +5859,10 @@ export const createTaxAuthority = defineServiceFn({
 });
 
 /**
- * Update a tax authority
+ * Change a tax authority.
+ *
+ * @remarks
+ * Changes the authority with `id`.
  *
  * @mcp
  */
@@ -5465,7 +5881,11 @@ export const updateTaxAuthority = defineServiceFn({
 });
 
 /**
- * Delete tax authority
+ * Delete a tax authority.
+ *
+ * @remarks
+ * Refused while a tax code component or a posted tax ledger row uses the
+ * authority; the message gives the counts.
  *
  * @mcp destructive
  */
@@ -5485,7 +5905,10 @@ export const deleteTaxAuthority = defineServiceFn({
 });
 
 /**
- * Get tax registrations
+ * List the company's tax registrations, with paging and search.
+ *
+ * @remarks
+ * `search` matches the registration number. Ordered by country.
  *
  * @mcp read
  */
@@ -5505,7 +5928,7 @@ export const getTaxRegistrations = defineServiceFn({
 });
 
 /**
- * Get tax registration
+ * Get one tax registration by id.
  *
  * @mcp read
  */
@@ -5524,7 +5947,7 @@ export const getTaxRegistration = defineServiceFn({
 });
 
 /**
- * Create a tax registration
+ * Create a tax registration for the company.
  *
  * @mcp
  */
@@ -5544,7 +5967,10 @@ export const createTaxRegistration = defineServiceFn({
 });
 
 /**
- * Update a tax registration
+ * Change a tax registration.
+ *
+ * @remarks
+ * Changes the registration with `id`.
  *
  * @mcp
  */
@@ -5563,7 +5989,10 @@ export const updateTaxRegistration = defineServiceFn({
 });
 
 /**
- * Delete tax registration
+ * Delete a tax registration.
+ *
+ * @remarks
+ * Removes the registration with `taxRegistrationId`.
  *
  * @mcp destructive
  */

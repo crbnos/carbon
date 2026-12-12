@@ -19,6 +19,7 @@ import {
   type Database,
   fetchAllByIds,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
@@ -139,6 +140,7 @@ import {
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   isActiveCompanyEmployee,
+  refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
@@ -179,8 +181,14 @@ import {
   purchaseOrderLineDateFields,
   purchaseOrderLineDateRefusal,
   purchaseOrderLineReceivingIntents,
+  purchaseOrderLineTypeForItem,
   purchaseOrderPromisedDateRefusal,
   purchaseOrderStatusType,
+  priceRequisitionLine,
+  purchaseRequisitionIdsValidator,
+  purchaseRequisitionOrderRefusal,
+  purchaseRequisitionUpdateValidator,
+  purchaseRequisitionValidator,
   purchaseReturnOrderLineValidator,
   purchasingRfqFinalizeValidator,
   purchasingRfqValidator,
@@ -265,13 +273,12 @@ const rfqDateFields = [
 ] as const;
 
 /**
- * Change one field of RFQs.
+ * Change one field on one or more RFQs.
  *
  * @remarks
- * The RFQ properties panel's edit. `employeeId`, `expirationDate`,
- * `locationId` and `rfqDate` take one value (null clears it); `supplierIds`
- * replaces the invited suppliers of every RFQ. Refused when any of the RFQs is
- * locked (Requested or Closed).
+ * `employeeId`, `expirationDate`, `locationId` and `rfqDate` take one value
+ * (null clears it); `supplierIds` replaces the invited suppliers of every RFQ.
+ * Refused when any of the RFQs is locked (Requested or Closed).
  *
  * @mcp
  */
@@ -404,14 +411,13 @@ export const cancelPurchasingRfq = defineServiceFn({
 });
 
 /**
- * List the files sent with an RFQ or supplier quote for these items.
+ * List the item files an RFQ or supplier quote can share.
  *
  * @remarks
  * Each item's model, then the files on its Files tab, as
- * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles`
- * takes on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`.
- * `includeSupplierPartFiles` (company settings) is whether the send dialogs
- * start with every file ticked.
+ * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles` takes
+ * on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`. Also
+ * needs View on at least one of the item pages.
  *
  * @mcp read
  */
@@ -453,14 +459,18 @@ export const listItemSupplierFiles = defineServiceFn({
  * Creates one supplier quote per invited supplier, with the RFQ's lines and a
  * share link, and marks the RFQ Requested, in one transaction
  * (`finalize-purchasing-rfq`, which refuses an RFQ that is not Draft). Then,
- * for each supplier with a `contactId`, emails the contact the quote's link
- * with the RFQ's documents attached; a failed email is logged and the rest
- * still go. Refused when the RFQ has no lines.
+ * for each supplier in `suppliers` with a `contactId` whose contact has an
+ * email, emails the contact the quote's link with the RFQ's documents
+ * attached. The sender is also a recipient. A failed email is logged and the
+ * rest still go. Refused when the RFQ has no lines.
  *
  * `partFiles` are the storage paths of the line items' files to share
  * (`listItemSupplierFiles`); a path that is not one of them is ignored, and
- * none are shared when it is left out. They go in each email and are saved
- * on each quote (`sharedFilePaths`), whose share page lists only them.
+ * none are shared when it is left out. They go in each email and are saved on
+ * each quote (`sharedFilePaths`), whose share page lists only them.
+ *
+ * Returns `quotesCreated` and `emailsSent`; `emailsSent` counts the contacts
+ * it tried to email, whether or not the send worked.
  *
  * @mcp
  */
@@ -619,15 +629,14 @@ const supplierQuoteTextFields = [
 ] as const;
 
 /**
- * Change one field of supplier quotes.
+ * Change one field on one or more supplier quotes.
  *
  * @remarks
- * The supplier quote properties panel's edit; `value` null clears the field.
- * A new `supplierId` on one quote takes the supplier's currency. A new
- * `currencyCode` takes today's exchange rate (refused when there is none).
- * A new `expirationDate` (`YYYY-MM-DD`) sets the quote Expired when it is
- * before today on the company's calendar, else Active. Refused when any of
- * the quotes is locked.
+ * `value` null clears the field. A new `supplierId` on one quote takes the
+ * supplier's currency. A new `currencyCode` takes today's exchange rate
+ * (refused when there is none). A new `expirationDate` (`YYYY-MM-DD`) sets the
+ * quote Expired when it is before today on the company's calendar, else
+ * Active. Refused when any of the quotes is locked.
  *
  * @mcp
  */
@@ -726,7 +735,7 @@ export const updateSupplierQuotes = defineServiceFn({
   }
 });
 /**
- * Finalize a supplier quote.
+ * Check a supplier quote's prices and mark it Active.
  *
  * @remarks
  * Refused when the company requires a reachable supplier contact and the
@@ -795,15 +804,19 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
  * @remarks
  * Makes sure the quote has a share link and stamps it sent; the status stays
  * as it is. With `notification` Email, emails `supplierContact` (required
- * then) the link, copying `cc`, with the interaction's and the lines'
- * documents and the picked part files attached (`supplierFileEmailParts`).
- * Share sends nothing: the link is shared by hand.
+ * then, and it needs an email address) the link, copying `cc`, with the
+ * interaction's and the lines' documents and the picked part files attached
+ * (`supplierFileEmailParts`). The sender is also a recipient. Share sends
+ * nothing: the link is shared by hand.
+ *
+ * The quote is marked sent before the email goes out, so an email error comes
+ * back after the quote is already marked sent.
  *
  * `partFiles` are the storage paths of the line items' files to share
  * (`listItemSupplierFiles`); a path that is not one of them is ignored. When
  * sent, they replace the quote's `sharedFilePaths` (what its share page
- * lists); left out, the email carries no part files and the quote keeps
- * the ones it had.
+ * lists); left out, the email carries no part files and the quote keeps the
+ * ones it had.
  *
  * @mcp
  */
@@ -1316,7 +1329,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
 // ── Suppliers ───────────────────────────────────────────────────────────────
 
 /**
- * Submit a supplier for approval.
+ * Open an approval request for a supplier.
  *
  * @remarks
  * Opens an approval request under the company's supplier approval rule, sets
@@ -1391,11 +1404,10 @@ export const requestSupplierApproval = defineServiceFn({
 });
 
 /**
- * Deactivate a supplier.
+ * Set a supplier Inactive.
  *
  * @remarks
- * Sets the supplier Inactive. Only someone who may approve suppliers may do
- * it.
+ * Only someone who may approve suppliers may do it.
  *
  * @mcp destructive
  */
@@ -1519,13 +1531,13 @@ const returnOrderTextFields = [
 ] as const;
 
 /**
- * Change one field of purchase return orders.
+ * Change one field on one or more purchase return orders.
  *
  * @remarks
- * The return order properties panel's edit; `value` null clears the field. A
- * new `supplierId` on one return takes the supplier's currency and today's
- * rate. A new `currencyCode` takes today's rate (refused when there is
- * none). Refused when any of the returns is Completed or Cancelled.
+ * `value` null clears the field. A new `supplierId` on one return takes the
+ * supplier's currency and today's rate. A new `currencyCode` takes today's
+ * rate (refused when there is none). Refused when any of the returns is
+ * Completed or Cancelled.
  *
  * @mcp
  */
@@ -1663,15 +1675,14 @@ const returnOrderLineInput = purchaseReturnOrderLineValidator
   });
 
 /**
- * Add a line to a purchase return order.
+ * Add a line to a Draft purchase return order.
  *
  * @remarks
- * Only while the return is Draft: quantities are checked against their
- * source lines at Confirm. A line added from a purchase order or receipt
- * line links the return to that purchase order when it has none yet (best
- * effort). The batch or serial to send back is `trackedEntityIds`; with none
- * given and a receipt line holding exactly one Available entity, that one is
- * chosen.
+ * Only while the return is Draft: quantities are checked against their source
+ * lines at Confirm. A line added from a purchase order or receipt line links
+ * the return to that purchase order when it has none yet (best effort). The
+ * batch or serial to send back is `trackedEntityIds`; with none given and a
+ * receipt line holding exactly one Available entity, that one is chosen.
  *
  * @mcp
  */
@@ -1779,11 +1790,13 @@ export const addReturnOrderLine = defineServiceFn({
  * Change a line of a purchase return order.
  *
  * @remarks
- * Refused when the return is Completed or Cancelled, or the line is not on
- * it. Once the return is confirmed, the quantity, item, unit price,
- * restocking fee, unit of measure and source links are locked: they were
- * checked against their source lines at Confirm. `trackedEntityIds`
- * replaces the line's batches and serials.
+ * Refused when the return is Completed or Cancelled, or the line is not on it.
+ * Once the return is confirmed, the quantity, item, unit price, restocking
+ * fee, unit of measure and source links are locked: they were checked against
+ * their source lines at Confirm.
+ *
+ * `trackedEntityIds` replaces the line's batches and serials. Leaving it out
+ * clears them.
  *
  * @mcp
  */
@@ -2067,13 +2080,12 @@ const purchaseOrderDeliveryFields = [
 ] as const;
 
 /**
- * Change one field of purchase orders.
+ * Change one field on one or more purchase orders.
  *
  * @remarks
- * The purchase order properties panel's edit; `value` null clears the field
- * (an empty `supplierId` changes nothing). A new `supplierId` on one order
- * takes the supplier's currency and today's rate; a new `currencyCode` takes
- * today's rate (refused when there is none). `receiptRequestedDate`,
+ * `value` null clears the field (an empty `supplierId` changes nothing). A
+ * new `supplierId` on one order takes the supplier's currency and today's
+ * rate; a new `currencyCode` takes today's rate (refused when there is none). `receiptRequestedDate`,
  * `receiptPromisedDate`, `locationId` and `deliveryDate` are the delivery's;
  * a new date also moves the lines still on the order's previous one. Refused
  * on an order in Needs Approval, Completed or Closed, except for
@@ -2262,9 +2274,10 @@ export const updatePurchaseOrders = defineServiceFn({
  * Change one date of a purchase order line.
  *
  * @remarks
- * The requested date is refused once the order is released, the promised date
- * once the line or the order is received; the delivery date can always be
- * corrected.
+ * `requiredDate` is refused when the order is in Needs Approval, Completed or
+ * Closed. `promisedDate` is refused when the order is Closed or fully received
+ * (To Invoice, Completed or Closed), or when the line itself is received in
+ * full. `receivedDate`, the line's delivery date, can always be changed.
  *
  * @param lineId - The purchase order line's id.
  * @param field - Which date: `requiredDate`, `promisedDate` or `receivedDate`.
@@ -2392,7 +2405,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
 });
 
 /**
- * Delete purchase orders.
+ * Delete purchase orders that are not yet released.
  *
  * @remarks
  * Deletes the Draft and Planned orders, and the Needs Approval orders the
@@ -3218,11 +3231,12 @@ const MRP_SUPPLY_STATUSES = new Set<string>([
  * @remarks
  * Moves the order back to Draft (from the order page) or Planned (from the
  * planning pages: Draft is not MRP supply). Reopening a released order needs
- * Full on Purchase Orders. Pending approval requests are cancelled; an order
- * that needs approval can be reopened only by its requester or an approver.
- * With `createRevision`, a released order is reopened as its next revision
- * (refused for an order never released). Reopening to Planned runs MRP for
- * the order unless it already was supply.
+ * Full on Purchase Orders. An order in Needs Approval can be reopened only by
+ * its requester or an approver. Pending approval requests are cancelled only
+ * when the order was Needs Approval or Closed. With `createRevision`, a
+ * released order is reopened as its next revision (refused for an order never
+ * released). Reopening to Planned runs MRP for the order unless it already was
+ * supply.
  *
  * @mcp
  */
@@ -3377,12 +3391,12 @@ export const reopenPurchaseOrder = defineServiceFn({
 });
 
 /**
- * Close a purchase order.
+ * Close a purchase order and cancel its pending approvals.
  *
  * @remarks
  * Sets the order Closed and clears its assignee; nothing more is received or
- * invoiced against it. Its pending approval requests are cancelled. Needs
- * permission to update and to delete purchase orders.
+ * invoiced against it. Needs permission to update and to delete purchase
+ * orders.
  *
  * @mcp destructive
  */
@@ -3446,21 +3460,29 @@ const purchaseOrderNotification = {
 };
 
 /**
- * Finalize a purchase order.
+ * Release a purchase order, or send it for approval.
  *
  * @remarks
- * Refused when the company requires a reachable supplier contact and the
- * supplier has none, or requires approved suppliers and this one is not
- * Active. The order gets its status from its lines and today's order date.
- * When the company's approval rule covers its total (a planning order skips
- * it if the company allows), it goes to Needs Approval instead: an approval
- * request is opened and the approvers notified, and nothing else happens
- * until it is approved. Otherwise the supplier prices are updated (when the
- * company does that on finalize), the PDF is stored as a document, and with
- * `notification` Email the supplier contact gets it with the interaction's
- * files and the default attachments (refused over the attachment limit).
- * Every line charged to a project is checked against the project's budget
- * as a new commitment: a Block project refuses the finalize, a Warn project
+ * Refused when the order has no lines, when the company requires a promised
+ * date and a line has neither its own nor the order's, when the company
+ * requires a reachable supplier contact and the supplier has none, or when it
+ * requires approved suppliers and this one is not Active. The order gets its
+ * status from its lines and today's order date.
+ *
+ * When the company's approval rule covers its total (a planning order skips it
+ * if the company allows), it goes to Needs Approval instead: an approval
+ * request is opened and the approvers notified, and nothing else happens until
+ * it is approved.
+ *
+ * Otherwise the order is released first. Then the supplier prices are updated
+ * (when the company does that on finalize), the PDF is stored as a document,
+ * and with `notification` Email the supplier contact gets it with the
+ * interaction's files and the default attachments. A failure of the PDF, an
+ * email error or going over the attachment limit comes back as an error, but
+ * the order stays released.
+ *
+ * Every line charged to a project is checked against the project's budget as a
+ * new commitment: a Block project refuses the finalize, a Warn project
  * finalizes and the overrun comes back as `budgetWarning`.
  *
  * @mcp
@@ -4077,7 +4099,7 @@ export const confirmReturnOrder = defineServiceFn({
  * Order purchasing suggestions at a location.
  *
  * @remarks
- * The purchasing planning page's Order. Each suggested order with a supplier
+ * Each suggested order with a supplier
  * and a period becomes a line on a Planned purchase order: one order per
  * supplier per week (`planningPurchaseOrderWeek`), reusing the supplier's open
  * Draft / Planned order at the location that covers only that week in the
@@ -4183,10 +4205,14 @@ export const orderPlannedPurchases = defineServiceFn({
       plannedOrderId?: string;
     }[] = [];
 
-    // Weeks are counted from the location's today, as the planning grid's are.
-    const asOf = datetime.today(
-      await getLocationTimeZone(client, locationId, companyId)
-    );
+    // Weeks are counted from the location's today, and start on the
+    // company's planning week start day, as the planning grid's are.
+    const [asOf, weekStartDay] = await Promise.all([
+      getLocationTimeZone(client, locationId, companyId).then((tz) =>
+        datetime.today(tz)
+      ),
+      getPlanningWeekStartDay(ctx.asSystem.pg, companyId)
+    ]);
     const today = asOf.toString();
     const refusedOrders: RefusedPlanningOrder[] = [];
     const invalidCountByItem = new Map<string, number>();
@@ -4482,7 +4508,11 @@ export const orderPlannedPurchases = defineServiceFn({
       // resize or cancel them.
       const ordersByWeek = new Map<string, OrderEntry[]>();
       for (const entry of ordersForSupplier) {
-        const week = planningPurchaseOrderWeek(entry.order.dueDate, asOf);
+        const week = planningPurchaseOrderWeek(
+          entry.order.dueDate,
+          asOf,
+          weekStartDay
+        );
         ordersByWeek.set(week, [...(ordersByWeek.get(week) ?? []), entry]);
       }
 
@@ -4490,7 +4520,8 @@ export const orderPlannedPurchases = defineServiceFn({
         let purchaseOrder = findPlanningPurchaseOrder(
           candidatePurchaseOrders,
           { supplierId, currencyCode, week },
-          asOf
+          asOf,
+          weekStartDay
         );
 
         if (purchaseOrder) {
@@ -4842,7 +4873,7 @@ export const orderPlannedPurchases = defineServiceFn({
  * Change the quantity or due date of a purchase order line from planning.
  *
  * @remarks
- * The planning drawer's Open Orders cell. Only a line at `locationId`, on a
+ * Changes only a line at `locationId`, on a
  * Draft or Planned order (not in approval, not sent), and for a due date only
  * when the supplier has promised none. The tax pair is restated with the
  * quantity.
@@ -5412,12 +5443,18 @@ export const assignPurchasingPlanningActions = defineServiceFn({
   }
 });
 /**
- * Convert supplier quote to order
+ * Create a purchase order from supplier quote lines.
  *
  * @remarks
- * Refused while supplier approval is on and the quote's supplier is not
- * Active.
+ * Creates a purchase order from the quote lines in `selectedLines`, keyed by
+ * quote line id with the quantity, price and tax chosen for each. A line left
+ * out, or with a quantity of 0, is not ordered. The order takes the quote's
+ * supplier, contact, location, reference, currency and exchange rate, and the
+ * supplier's payment and shipping settings. Refused while supplier approval is
+ * on and the quote's supplier is not Active.
  *
+ * @param id - The supplier quote's id.
+ * @param selectedLines - The quote lines to order, keyed by quote line id.
  * @mcp
  */
 export const convertSupplierQuoteToOrder = defineServiceFn({
@@ -5464,12 +5501,13 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
 });
 
 /**
- * Delete purchase order line
+ * Delete one line from a purchase order.
  *
  * @remarks
  * Refused in Needs Approval, Completed and Closed, on a released order (lower
  * the line's quantity instead), and for a line with anything received or
- * invoiced.
+ * invoiced. Deleting a line also takes a planning order off the planning
+ * approval bypass.
  *
  * @mcp destructive
  */
@@ -5507,8 +5545,17 @@ export const deletePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Duplicate purchase order
+ * Copy a purchase order into a new Draft order.
  *
+ * @remarks
+ * Creates a Draft order for the same supplier, contact, location, reference,
+ * currency, type, notes, delivery location and requested date, numbered from
+ * the `purchaseOrder` sequence, then copies the source's lines onto it.
+ * Receipt and invoice progress is not copied. When the lines cannot be copied,
+ * the new order is deleted again. Returns the new order's `id` and
+ * `purchaseOrderId`.
+ *
+ * @param sourcePurchaseOrderId - The purchase order to copy (its id).
  * @mcp
  */
 export const duplicatePurchaseOrder = defineServiceFn({
@@ -5526,7 +5573,11 @@ export const duplicatePurchaseOrder = defineServiceFn({
 });
 
 /**
- * Delete supplier
+ * Delete a supplier.
+ *
+ * @remarks
+ * Deletes the supplier by `supplierId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5545,7 +5596,11 @@ export const deleteSupplier = defineServiceFn({
 });
 
 /**
- * Delete supplier contact
+ * Delete a supplier's contact.
+ *
+ * @remarks
+ * Deletes the contact record behind `supplierContactId`. Fails when that is
+ * not one of the supplier's contacts.
  *
  * @mcp destructive
  */
@@ -5568,7 +5623,11 @@ export const deleteSupplierContact = defineServiceFn({
 });
 
 /**
- * Delete supplier location
+ * Delete a supplier's location.
+ *
+ * @remarks
+ * Deletes the location's address record. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5591,7 +5650,11 @@ export const deleteSupplierLocation = defineServiceFn({
 });
 
 /**
- * Delete supplier bank account
+ * Delete a supplier's bank account.
+ *
+ * @remarks
+ * Needs Full on bank accounts in accounting. Fails when nothing was deleted:
+ * the record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5610,7 +5673,11 @@ export const deleteSupplierBankAccount = defineServiceFn({
 });
 
 /**
- * Lists a supplier's bank accounts
+ * List a supplier's bank accounts.
+ *
+ * @remarks
+ * Sorted by name. Needs View on bank accounts in accounting, not only on
+ * suppliers.
  *
  * @mcp read
  */
@@ -5629,10 +5696,11 @@ export const getSupplierBankAccounts = defineServiceFn({
 });
 
 /**
- * Create a supplier bank account
+ * Add a bank account to a supplier.
  *
  * @remarks
- * Upsert supplier bank account
+ * Needs Create on bank accounts in accounting. Always creates a new account; a
+ * sent `id` is ignored.
  *
  * @mcp
  */
@@ -5652,7 +5720,9 @@ export const createSupplierBankAccount = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Ignored: a new account is always created and given its own id."
+      )
       .optional()
   }),
   permission: { "accounting.bankAccounts": "Create" },
@@ -5665,11 +5735,13 @@ export const createSupplierBankAccount = defineServiceFn({
 });
 
 /**
- * Update a supplier bank account
+ * Change a supplier's bank account.
  *
  * @remarks
- * Upsert supplier bank account
+ * Needs Edit on bank accounts in accounting. The account is matched on `id`
+ * and `supplierId` together, so an account of another supplier is not changed.
  *
+ * @param id - The bank account to change.
  * @mcp
  */
 export const updateSupplierBankAccount = defineServiceFn({
@@ -5687,10 +5759,7 @@ export const updateSupplierBankAccount = defineServiceFn({
       swiftBic: z.string().optional(),
       notes: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The bank account to change.").optional()
     })
     .required({ id: true }),
   permission: { "accounting.bankAccounts": "Edit" },
@@ -5703,7 +5772,12 @@ export const updateSupplierBankAccount = defineServiceFn({
 });
 
 /**
- * Delete supplier process
+ * Remove a process from a supplier.
+ *
+ * @remarks
+ * Deletes the supplier's process entry (its minimum cost and lead time for the
+ * process) by `supplierProcessId`. Fails when nothing was deleted: the record
+ * does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5722,7 +5796,11 @@ export const deleteSupplierProcess = defineServiceFn({
 });
 
 /**
- * Delete supplier quote
+ * Delete a supplier quote.
+ *
+ * @remarks
+ * Deletes the quote by `supplierQuoteId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5741,7 +5819,11 @@ export const deleteSupplierQuote = defineServiceFn({
 });
 
 /**
- * Delete supplier quote line
+ * Delete one line from a supplier quote.
+ *
+ * @remarks
+ * Fails when nothing was deleted: the record does not exist or is not the
+ * caller's to delete.
  *
  * @mcp destructive
  */
@@ -5760,7 +5842,11 @@ export const deleteSupplierQuoteLine = defineServiceFn({
 });
 
 /**
- * Delete supplier type
+ * Delete a supplier type.
+ *
+ * @remarks
+ * Deletes the type by `supplierTypeId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5779,7 +5865,11 @@ export const deleteSupplierType = defineServiceFn({
 });
 
 /**
- * Get purchase order
+ * Get a purchase order's header.
+ *
+ * @remarks
+ * The purchase orders view row for the order: status, supplier, totals and
+ * dates. `purchaseOrderId` is the order's id, not its readable number.
  *
  * @mcp read
  */
@@ -5852,7 +5942,11 @@ export const getPurchaseOrderApproval = defineServiceFn({
 });
 
 /**
- * Get purchase orders
+ * List purchase orders, newest number first.
+ *
+ * @remarks
+ * `search` matches the order or any of its lines (every word must occur);
+ * `status` and `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -5882,7 +5976,11 @@ export const getPurchaseOrders = defineServiceFn({
 });
 
 /**
- * Get purchase order delivery
+ * Get a purchase order's delivery details.
+ *
+ * @remarks
+ * Delivery location, shipping method, requested and promised dates, drop
+ * shipment, incoterm and shipping cost.
  *
  * @mcp read
  */
@@ -5916,7 +6014,10 @@ export const getPurchaseOrderForceDeleteReceipts = defineServiceFn({
 });
 
 /**
- * Get purchase order payment
+ * Get a purchase order's payment details.
+ *
+ * @remarks
+ * The payment term and the invoice-to supplier, contact and location.
  *
  * @mcp read
  */
@@ -5935,7 +6036,10 @@ export const getPurchaseOrderPayment = defineServiceFn({
 });
 
 /**
- * Get purchase order lines
+ * List a purchase order's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
@@ -5954,7 +6058,10 @@ export const getPurchaseOrderLines = defineServiceFn({
 });
 
 /**
- * Get purchase order line
+ * Get one purchase order line.
+ *
+ * @remarks
+ * By `purchaseOrderLineId`.
  *
  * @mcp read
  */
@@ -5973,10 +6080,12 @@ export const getPurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Get purchasing documents assigned to me
+ * List the purchasing documents assigned to the caller.
  *
  * @remarks
- * Only the document types the caller can view: purchase orders, supplier quotes and purchase invoices.
+ * Purchase orders, supplier quotes and purchase invoices whose assignee is the
+ * caller, oldest first, each with a `type`. Only the document types the caller
+ * can view are listed.
  *
  * @mcp read
  */
@@ -6006,13 +6115,18 @@ export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
 });
 
 /**
- * Get purchasing planning
+ * Get a location's purchasing plan by week.
+ *
+ * @remarks
+ * One row per item and netting segment over the weekly `periods`. `search`
+ * matches the item name or number. `actionTypes` keeps items with an open
+ * planning action of those types, and `actionAssignees` those whose action is
+ * assigned to one of those users.
  *
  * @param locationId - The location to plan.
  * @param periods - The weekly period ids, earliest first, from
  *   `shared_getPlanningPeriods` for the same location.
  * @param asOf - The location's today (YYYY-MM-DD).
- *
  * @mcp read
  */
 export const getPurchasingPlanning = defineServiceFn({
@@ -6046,7 +6160,10 @@ export const getPurchasingPlanning = defineServiceFn({
 });
 
 /**
- * Get supplier
+ * Get a supplier by id.
+ *
+ * @remarks
+ * The suppliers view row.
  *
  * @mcp read
  */
@@ -6065,7 +6182,11 @@ export const getSupplier = defineServiceFn({
 });
 
 /**
- * Get supplier contact
+ * Get a supplier contact with the person's details.
+ *
+ * @remarks
+ * By `supplierContactId`: the link to the supplier plus the contact's name,
+ * title, email, phones and notes.
  *
  * @mcp read
  */
@@ -6085,7 +6206,11 @@ export const getSupplierContact = defineServiceFn({
 });
 
 /**
- * Get supplier contacts
+ * List a supplier's contacts.
+ *
+ * @remarks
+ * Each with the person's details and the linked user's active flag, when there
+ * is one.
  *
  * @mcp read
  */
@@ -6104,8 +6229,14 @@ export const getSupplierContacts = defineServiceFn({
 });
 
 /**
- * Get supplier interaction
+ * Get the documents raised under a supplier interaction.
  *
+ * @remarks
+ * The RFQ, supplier quotes, purchase orders and purchase invoices that share
+ * one supplier interaction. Null when `opportunityId` is null.
+ *
+ * @param opportunityId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document); null answers null.
  * @mcp read
  */
 export const getSupplierInteraction = defineServiceFn({
@@ -6123,8 +6254,14 @@ export const getSupplierInteraction = defineServiceFn({
 });
 
 /**
- * Get supplier interaction documents
+ * List the files on a supplier interaction.
  *
+ * @remarks
+ * The files on the Files tab of a purchase order, supplier quote or RFQ. An
+ * empty list when the files cannot be read.
+ *
+ * @param interactionId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document).
  * @mcp read
  */
 export const getSupplierInteractionDocuments = defineServiceFn({
@@ -6146,8 +6283,13 @@ export const getSupplierInteractionDocuments = defineServiceFn({
 });
 
 /**
- * Get supplier interaction line documents
+ * List the files on a line of a supplier interaction.
  *
+ * @remarks
+ * The files on the Files tab of one purchase order, supplier quote or RFQ
+ * line. An empty list when the files cannot be read.
+ *
+ * @param lineId - The document line's id.
  * @mcp read
  */
 export const getSupplierInteractionLineDocuments = defineServiceFn({
@@ -6163,7 +6305,10 @@ export const getSupplierInteractionLineDocuments = defineServiceFn({
 });
 
 /**
- * Get supplier locations
+ * List a supplier's locations.
+ *
+ * @remarks
+ * Each with its address and country.
  *
  * @mcp read
  */
@@ -6182,8 +6327,9 @@ export const getSupplierLocations = defineServiceFn({
 });
 
 /**
- * Get supplier location
+ * Get one supplier location with its address.
  *
+ * @param supplierContactId - The supplier location's id (not a contact id).
  * @mcp read
  */
 export const getSupplierLocation = defineServiceFn({
@@ -6201,7 +6347,10 @@ export const getSupplierLocation = defineServiceFn({
 });
 
 /**
- * Get supplier payment
+ * Get a supplier's payment settings.
+ *
+ * @remarks
+ * The payment term and the invoice-to supplier, contact and location.
  *
  * @mcp read
  */
@@ -6220,7 +6369,10 @@ export const getSupplierPayment = defineServiceFn({
 });
 
 /**
- * Get supplier processes by process
+ * List the suppliers that offer a process.
+ *
+ * @remarks
+ * Rows of the supplier processes view for `processId`.
  *
  * @mcp read
  */
@@ -6239,7 +6391,10 @@ export const getSupplierProcessesByProcess = defineServiceFn({
 });
 
 /**
- * Get supplier processes by supplier
+ * List the processes a supplier offers.
+ *
+ * @remarks
+ * Rows of the supplier processes view for `supplierId`.
  *
  * @mcp read
  */
@@ -6258,7 +6413,10 @@ export const getSupplierProcessesBySupplier = defineServiceFn({
 });
 
 /**
- * Get supplier quote
+ * Get a supplier quote by id.
+ *
+ * @remarks
+ * The supplier quotes view row.
  *
  * @mcp read
  */
@@ -6277,7 +6435,10 @@ export const getSupplierQuote = defineServiceFn({
 });
 
 /**
- * Get supplier quote by external link id
+ * Get the supplier quote behind a share link.
+ *
+ * @remarks
+ * `externalLinkId` is the id in the quote's share link.
  *
  * @mcp read
  */
@@ -6296,7 +6457,10 @@ export const getSupplierQuoteByExternalLinkId = defineServiceFn({
 });
 
 /**
- * Get supplier quotes
+ * List supplier quotes, newest number first.
+ *
+ * @remarks
+ * `search` matches the quote or any of its lines (every word must occur).
  *
  * @mcp read
  */
@@ -6324,7 +6488,10 @@ export const getSupplierQuotes = defineServiceFn({
 });
 
 /**
- * Get supplier quote line
+ * Get one supplier quote line.
+ *
+ * @remarks
+ * By `supplierQuoteLineId`.
  *
  * @mcp read
  */
@@ -6343,7 +6510,10 @@ export const getSupplierQuoteLine = defineServiceFn({
 });
 
 /**
- * Get supplier quote lines
+ * List a supplier quote's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
@@ -6362,7 +6532,10 @@ export const getSupplierQuoteLines = defineServiceFn({
 });
 
 /**
- * Get supplier quote line prices
+ * List the prices quoted for one supplier quote line.
+ *
+ * @remarks
+ * One row per quantity the supplier priced.
  *
  * @mcp read
  */
@@ -6381,7 +6554,10 @@ export const getSupplierQuoteLinePrices = defineServiceFn({
 });
 
 /**
- * Get supplier quote line prices by quote id
+ * List the prices quoted for every line of a supplier quote.
+ *
+ * @remarks
+ * Ordered by line.
  *
  * @mcp read
  */
@@ -6400,7 +6576,11 @@ export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
 });
 
 /**
- * Get supplier shipping
+ * Get a supplier's shipping settings.
+ *
+ * @remarks
+ * The shipping supplier, contact and location, shipping method, incoterm and
+ * incoterm location.
  *
  * @mcp read
  */
@@ -6419,7 +6599,12 @@ export const getSupplierShipping = defineServiceFn({
 });
 
 /**
- * Get supplier report contacts
+ * Get the contacts printed for suppliers on reports.
+ *
+ * @remarks
+ * For each id in `supplierIds`, three lists: the purchasing contacts, the
+ * payment (invoice) contacts and locations, and the shipping contacts and
+ * locations.
  *
  * @mcp read
  */
@@ -6439,7 +6624,11 @@ export const getSupplierReportContacts = defineServiceFn({
 });
 
 /**
- * Get suppliers
+ * List suppliers by name.
+ *
+ * @remarks
+ * `search` matches the supplier name, `type` is a supplier type id, and
+ * `status` is Active, Inactive, Pending or Rejected.
  *
  * @mcp read
  */
@@ -6469,7 +6658,10 @@ export const getSuppliers = defineServiceFn({
 });
 
 /**
- * Get suppliers list
+ * List every supplier's id and name.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
@@ -6485,7 +6677,7 @@ export const getSuppliersList = defineServiceFn({
 });
 
 /**
- * Get supplier type
+ * Get a supplier type by id.
  *
  * @mcp read
  */
@@ -6504,7 +6696,10 @@ export const getSupplierType = defineServiceFn({
 });
 
 /**
- * Get supplier types
+ * List supplier types by name.
+ *
+ * @remarks
+ * `search` matches the type name.
  *
  * @mcp read
  */
@@ -6532,7 +6727,10 @@ export const getSupplierTypes = defineServiceFn({
 });
 
 /**
- * Get supplier types list
+ * List every supplier type's id and name.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
@@ -6548,7 +6746,13 @@ export const getSupplierTypesList = defineServiceFn({
 });
 
 /**
- * Insert supplier contact
+ * Add a contact to a supplier.
+ *
+ * @remarks
+ * Creates the contact and its link to the supplier in one transaction;
+ * `supplierLocationId` puts it at one of the supplier's locations. Refused
+ * when the contact has neither a name nor an email, when the company requires
+ * an email and none is given, or when the supplier or location is not found.
  *
  * @mcp
  */
@@ -6589,7 +6793,11 @@ export const insertSupplierContact = defineServiceFn({
 });
 
 /**
- * Insert supplier location
+ * Add a location to a supplier.
+ *
+ * @remarks
+ * Creates the address, then the location `name` on it. The two writes are
+ * separate: when the location cannot be saved, the address stays.
  *
  * @mcp
  */
@@ -6620,8 +6828,13 @@ export const insertSupplierLocation = defineServiceFn({
 });
 
 /**
- * Update purchase order exchange rate
+ * Set a purchase order's exchange rate.
  *
+ * @remarks
+ * Refused in Needs Approval, Completed and Closed. A rate that takes a
+ * released order above its approved amount sends it back to Needs Approval.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const updatePurchaseOrderExchangeRate = defineServiceFn({
@@ -6663,8 +6876,14 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
 });
 
 /**
- * Update supplier contact
+ * Change a supplier contact's details.
  *
+ * @remarks
+ * A field left out keeps its value; a blank one clears it. Refused when the
+ * contact would have neither a name nor an email, or no email while the
+ * company requires one.
+ *
+ * @param contactId - The contact's id (not the supplier contact's).
  * @mcp
  */
 export const updateSupplierContact = defineServiceFn({
@@ -6693,19 +6912,42 @@ export const updateSupplierContact = defineServiceFn({
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.supplierContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        supplierLocationId: input.supplierLocationId,
+        customFields: input.customFields as never
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No supplier contact has this contact id"
+      })
     );
   }
 });
 
 /**
- * Update supplier location
+ * Change a supplier location's address.
  *
+ * @remarks
+ * Writes the location's `name` and its address fields.
+ *
+ * @param addressId - The id of the location's address (not the supplier
+ *   location's).
  * @mcp
  */
 export const updateSupplierLocation = defineServiceFn({
@@ -6724,18 +6966,31 @@ export const updateSupplierLocation = defineServiceFn({
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        customFields: input.customFields as never
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No supplier location has this address id"
+      })
     );
   }
 });
 
 /**
- * Update supplier payment
+ * Change a supplier's payment settings.
+ *
+ * @remarks
+ * Sets the invoice-to supplier, contact and location and the payment term of
+ * `supplierId`.
  *
  * @mcp
  */
@@ -6761,8 +7016,12 @@ export const updateSupplierPayment = defineServiceFn({
 });
 
 /**
- * Update supplier quote exchange rate
+ * Set a supplier quote's exchange rate.
  *
+ * @remarks
+ * Also stamps when the rate was set. Fails when no quote matches `id`.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuoteExchangeRate = defineServiceFn({
@@ -6780,8 +7039,13 @@ export const updateSupplierQuoteExchangeRate = defineServiceFn({
 });
 
 /**
- * Update supplier quote status
+ * Set a supplier quote's status.
  *
+ * @remarks
+ * `assignee` accepts only null, which clears the quote's assignee. Fails when
+ * no quote matches `id`.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuoteStatus = defineServiceFn({
@@ -6803,7 +7067,11 @@ export const updateSupplierQuoteStatus = defineServiceFn({
 });
 
 /**
- * Update supplier shipping
+ * Change a supplier's shipping settings.
+ *
+ * @remarks
+ * Sets the shipping supplier, contact and location, shipping method, incoterm
+ * and incoterm location of `supplierId`.
  *
  * @mcp
  */
@@ -6845,7 +7113,11 @@ export const updateSupplierShipping = defineServiceFn({
 });
 
 /**
- * Get supplier tax
+ * Get a supplier's tax settings.
+ *
+ * @remarks
+ * Tax and VAT numbers, EORI, exemption and default tax code. Null when the
+ * supplier has none.
  *
  * @mcp read
  */
@@ -6864,7 +7136,11 @@ export const getSupplierTax = defineServiceFn({
 });
 
 /**
- * Update supplier tax
+ * Change a supplier's tax settings.
+ *
+ * @remarks
+ * Sets the tax and VAT numbers, EORI, exemption flag, reason and certificate,
+ * and default tax code of `supplierId`.
  *
  * @mcp
  */
@@ -6978,12 +7254,22 @@ export const assignSupplierTaxCode = defineServiceFn({
 });
 
 /**
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier
+ * Create a purchase order for a supplier.
  *
  * @remarks
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier. LLM can create a PO with just supplierId.
- * A supplier contact or location that is not sent is filled from the supplier's defaults (send null to leave it empty): its purchasing contact, and its shipping location when that is one of the supplier's own, else its only location.
- * The order starts as Draft (or Planned): finalize it to release it, through approval when a rule applies.
+ * Only `supplierId` is required. The number comes from the `purchaseOrder`
+ * sequence unless `purchaseOrderId` is sent. The order takes the supplier's
+ * payment and shipping settings; its delivery location is `locationId`, else
+ * the caller's own location. A `currencyCode` takes its current rate (refused
+ * when there is none).
+ *
+ * A supplier contact or location that is not sent is filled from the
+ * supplier's defaults (send null to leave it empty): its purchasing contact,
+ * and its shipping location when that is one of the supplier's own, else its
+ * only location.
+ *
+ * The order starts as Draft (or Planned): finalize it to release it, through
+ * approval when a rule applies.
  *
  * @mcp
  */
@@ -7072,8 +7358,15 @@ export const updatePurchaseOrder = defineServiceFn({
 });
 
 /**
- * Upsert purchase order delivery
+ * Change a purchase order's delivery details.
  *
+ * @remarks
+ * Always an update of the order `id`. Refused in Needs Approval, Completed and
+ * Closed, and a new `receiptPromisedDate` is refused once the order is fully
+ * received. A released order whose new shipping cost takes it above its
+ * approved amount goes back to Needs Approval.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const upsertPurchaseOrderDelivery = defineServiceFn({
@@ -7130,14 +7423,19 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
 });
 
 /**
- * Create a purchase order line
+ * Add a line to a purchase order.
  *
  * @remarks
- * Upsert purchase order line. A line sent with no `taxCodeId` takes the
- * supplier's tax code at the order date; an empty `taxCodeId` keeps the sent
- * percent with no code. A sent code sets the rate (its rate on the order
- * date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
+ * Always creates a new line; a sent `id` is ignored. The line goes last, and a
+ * date left out takes the order's requested or promised date. A line sent with
+ * no `taxCodeId` takes the supplier's tax code at the order date; an empty
+ * `taxCodeId` keeps the sent percent with no code. A sent code sets the rate
+ * (its rate on the order date), and a Reverse Charge code refuses a supplier
+ * tax amount. A non-taxable item carries no tax, whatever was sent.
+ *
+ * Refused in Needs Approval, Completed and Closed, and for an item a change
+ * notice still holds. A line that takes a released order above its approved
+ * amount sends the order back to Needs Approval.
  *
  * @mcp
  */
@@ -7189,7 +7487,7 @@ export const createPurchaseOrderLine = defineServiceFn({
       .max(1)
       .default(0)
       .describe(
-        "Applied when creating; on update a field left out keeps its value."
+        "Defaults to 0. A tax code, sent or taken from the supplier, sets the rate."
       ),
     taxCodeId: z
       .string()
@@ -7198,10 +7496,7 @@ export const createPurchaseOrderLine = defineServiceFn({
         "Omit to take the supplier's tax code; an empty string keeps the sent percent with no code."
       ),
     customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    id: z.string().describe("Ignored: a new line is always created.").optional()
   }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, { id: _id, ...fields }) {
@@ -7257,13 +7552,19 @@ export const createPurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Update a purchase order line
+ * Change a purchase order line.
  *
  * @remarks
- * Upsert purchase order line. A non-taxable item carries no tax, whatever was
- * sent. A sent code (or the stored one, when only a percent is sent) sets
- * the rate; an empty `taxCodeId` clears the code. A Reverse Charge code
- * refuses a supplier tax amount.
+ * `id` is the line and `purchaseOrderId` must be its order. Refused in Needs
+ * Approval, Completed and Closed. The quantity cannot go below what was
+ * received or invoiced, and once a line has either, its type, item, asset,
+ * purchase unit, conversion factor, job and operation are fixed. A changed
+ * `requiredDate` or `promisedDate` follows the rules of
+ * `updatePurchaseOrderLineDate`.
+ *
+ * A non-taxable item carries no tax, whatever was sent. A sent code (or the
+ * stored one, when only a percent is sent) sets the rate; an empty `taxCodeId`
+ * clears the code. A Reverse Charge code refuses a supplier tax amount.
  *
  * @mcp
  */
@@ -7312,16 +7613,11 @@ export const updatePurchaseOrderLine = defineServiceFn({
         .number()
         .min(0)
         .max(1)
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("Left out, the line keeps its value.")
         .optional(),
       taxCodeId: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.purchaseOrders": "Edit" },
@@ -7410,7 +7706,11 @@ export const updatePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Update purchase order line order
+ * Reorder a purchase order's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `purchaseOrderId` only. Does not check the order's status.
  *
  * @mcp
  */
@@ -7432,12 +7732,17 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
 });
 
 /**
- * Short-close ("stop receiving") or reopen a purchase order line whose remaining quantity will never arrive.
- * Only on a released order (To Receive, To Receive and Invoice, To Invoice, Completed): the header status is
- * recomputed from the line flags, so on an unreleased order this would stand in for approval.
+ * Stop or resume receiving a purchase order line.
  *
+ * @remarks
+ * For a line whose remaining quantity will never arrive. Only on a released
+ * order (To Receive, To Receive and Invoice, To Invoice, Completed): the
+ * header status is recomputed from the line flags, so on an unreleased order
+ * this would stand in for approval.
+ *
+ * @param intent - `close` stops receiving the line's remainder; `reopen`
+ *   resumes it.
  * @mcp
- * @param intent - `close` stops receiving the line's remainder; `reopen` resumes it
  */
 export const shortClosePurchaseOrderLine = defineServiceFn({
   input: z.object({
@@ -7463,8 +7768,14 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Upsert purchase order payment
+ * Change a purchase order's payment details.
  *
+ * @remarks
+ * Always an update of the order `id`: sets the invoice-to supplier, contact
+ * and location and the payment term. Refused in Needs Approval, Completed and
+ * Closed.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const upsertPurchaseOrderPayment = defineServiceFn({
@@ -7495,10 +7806,11 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
 });
 
 /**
- * Create a supplier
+ * Create a supplier.
  *
  * @remarks
- * Upsert supplier
+ * Only `name` is required. Returns the new supplier's id, name, website,
+ * status and readable id.
  *
  * @mcp
  */
@@ -7526,7 +7838,9 @@ export const createSupplier = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new supplier's id when sent; left out, one is generated."
+      )
       .optional()
   }),
   permission: { "purchasing.suppliers": "Create" },
@@ -7542,10 +7856,10 @@ export const createSupplier = defineServiceFn({
 });
 
 /**
- * Update a supplier
+ * Change a supplier.
  *
  * @remarks
- * Upsert supplier
+ * `id` and `name` are required; send the current name to keep it.
  *
  * @mcp
  */
@@ -7572,10 +7886,7 @@ export const updateSupplier = defineServiceFn({
         .nullable()
         .optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The supplier to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.suppliers": "Edit" },
@@ -7591,10 +7902,10 @@ export const updateSupplier = defineServiceFn({
 });
 
 /**
- * Create a supplier process
+ * Add a process to a supplier.
  *
  * @remarks
- * Upsert supplier process
+ * Records the supplier's `minimumCost` and `leadTime` for the process.
  *
  * @mcp
  */
@@ -7607,7 +7918,9 @@ export const createSupplierProcess = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new record's id when sent; left out, one is generated."
+      )
       .optional()
   }),
   permission: { "resources.processes": "Create" },
@@ -7623,10 +7936,10 @@ export const createSupplierProcess = defineServiceFn({
 });
 
 /**
- * Update a supplier process
+ * Change a supplier's process entry.
  *
  * @remarks
- * Upsert supplier process
+ * Changes the `minimumCost` and `leadTime` of the supplier process `id`.
  *
  * @mcp
  */
@@ -7638,10 +7951,7 @@ export const updateSupplierProcess = defineServiceFn({
       minimumCost: z.number().min(0),
       leadTime: z.number().min(0),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The supplier process to change.").optional()
     })
     .required({ id: true }),
   permission: { "resources.processes": "Edit" },
@@ -7657,10 +7967,14 @@ export const updateSupplierProcess = defineServiceFn({
 });
 
 /**
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link
+ * Create a supplier quote for a supplier.
  *
  * @remarks
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link. LLM can create a quote with just supplierId.
+ * Only `supplierId` is required. The number comes from the `supplierQuote`
+ * sequence unless `supplierQuoteId` is sent. A supplier interaction and a
+ * share link are created with the quote, and a `currencyCode` takes its
+ * current rate (refused when there is none). The quote starts Draft unless
+ * `status` is sent.
  *
  * @mcp
  */
@@ -7695,8 +8009,14 @@ export const insertSupplierQuote = defineServiceFn({
 });
 
 /**
- * Update an existing supplier quote - handles exchange rate updates when currency changes
+ * Change a supplier quote's header.
  *
+ * @remarks
+ * A new `currencyCode` takes that currency's current rate (refused when there
+ * is none). `notes` is the internal notes. A null `expirationDate`,
+ * `supplierContactId`, `supplierLocationId` or `notes` clears it.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuote = defineServiceFn({
@@ -7725,10 +8045,10 @@ export const updateSupplierQuote = defineServiceFn({
 });
 
 /**
- * Create a supplier quote line
+ * Add a line to a supplier quote.
  *
  * @remarks
- * Upsert supplier quote line
+ * The line goes last. `quantity` lists the quantities to price.
  *
  * @mcp
  */
@@ -7756,29 +8076,28 @@ export const createSupplierQuoteLine = defineServiceFn({
     conversionFactor: z.number().optional(),
     requiredDate: z.string().optional(),
     quantity: z.array(z.number().min(0.00001)),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: z.unknown().optional()
   }),
   permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertSupplierQuoteLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a supplier quote line
+ * Change a supplier quote line.
  *
  * @remarks
- * Upsert supplier quote line
+ * `id` is the line to change.
  *
  * @mcp
  */
@@ -7808,10 +8127,7 @@ export const updateSupplierQuoteLine = defineServiceFn({
       requiredDate: z.string().optional(),
       quantity: z.array(z.number().min(0.00001)),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.supplierQuotes": "Edit" },
@@ -7827,7 +8143,11 @@ export const updateSupplierQuoteLine = defineServiceFn({
 });
 
 /**
- * Update supplier quote line order
+ * Reorder a supplier quote's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `supplierQuoteId` only.
  *
  * @mcp
  */
@@ -7849,10 +8169,7 @@ export const updateSupplierQuoteLineOrder = defineServiceFn({
 });
 
 /**
- * Create a supplier type
- *
- * @remarks
- * Upsert supplier type
+ * Create a supplier type.
  *
  * @mcp
  */
@@ -7862,7 +8179,9 @@ export const createSupplierType = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new record's id when sent; left out, one is generated."
+      )
       .optional()
   }),
   permission: { "purchasing.types": "Create" },
@@ -7878,10 +8197,10 @@ export const createSupplierType = defineServiceFn({
 });
 
 /**
- * Update a supplier type
+ * Change a supplier type.
  *
  * @remarks
- * Upsert supplier type
+ * Sets the `name` and custom fields of the type `id`.
  *
  * @mcp
  */
@@ -7890,10 +8209,7 @@ export const updateSupplierType = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The supplier type to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.types": "Edit" },
@@ -7909,7 +8225,11 @@ export const updateSupplierType = defineServiceFn({
 });
 
 /**
- * Delete purchasing r f q
+ * Delete an RFQ.
+ *
+ * @remarks
+ * Deletes the RFQ by `purchasingRfqId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -7928,7 +8248,11 @@ export const deletePurchasingRFQ = defineServiceFn({
 });
 
 /**
- * Delete purchasing r f q line
+ * Delete one line from an RFQ.
+ *
+ * @remarks
+ * Fails when nothing was deleted: the record does not exist or is not the
+ * caller's to delete.
  *
  * @mcp destructive
  */
@@ -7947,8 +8271,12 @@ export const deletePurchasingRFQLine = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q
+ * Get an RFQ by id.
  *
+ * @remarks
+ * The purchasing RFQs view row.
+ *
+ * @param id - The RFQ's id, not its readable number.
  * @mcp read
  */
 export const getPurchasingRFQ = defineServiceFn({
@@ -7963,7 +8291,10 @@ export const getPurchasingRFQ = defineServiceFn({
 });
 
 /**
- * Get purchasing r f qs
+ * List RFQs, newest number first.
+ *
+ * @remarks
+ * `search` matches the RFQ or any of its lines (every word must occur).
  *
  * @mcp read
  */
@@ -7991,7 +8322,10 @@ export const getPurchasingRFQs = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q line
+ * Get one RFQ line.
+ *
+ * @remarks
+ * By `lineId`.
  *
  * @mcp read
  */
@@ -8010,7 +8344,10 @@ export const getPurchasingRFQLine = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q lines
+ * List an RFQ's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
@@ -8029,7 +8366,13 @@ export const getPurchasingRFQLines = defineServiceFn({
 });
 
 /**
- * Upsert purchasing r f q
+ * Create or change an RFQ.
+ *
+ * @remarks
+ * With `id`, changes that RFQ. Without it, inserts one numbered `rfqId`: no
+ * number is drawn from the sequence (`createPurchasingRfq` does that). Does
+ * not touch the invited suppliers, and does not check whether the RFQ is
+ * locked.
  *
  * @mcp
  */
@@ -8057,10 +8400,11 @@ export const upsertPurchasingRFQ = defineServiceFn({
 });
 
 /**
- * Create a purchasing rfqline
+ * Add a line to an RFQ.
  *
  * @remarks
- * Upsert purchasing r f q line
+ * `quantity` lists the quantities to quote, and `order` is the line's
+ * position.
  *
  * @mcp
  */
@@ -8078,21 +8422,24 @@ export const createPurchasingRFQLine = defineServiceFn({
   }),
   permission: { "purchasing.rfqs": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertPurchasingRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a purchasing rfqline
+ * Change an RFQ line.
  *
  * @remarks
- * Upsert purchasing r f q line
+ * `id` is the line to change.
  *
  * @mcp
  */
@@ -8122,7 +8469,11 @@ export const updatePurchasingRFQLine = defineServiceFn({
 });
 
 /**
- * Update purchasing r f q line order
+ * Reorder an RFQ's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `purchasingRfqId` only.
  *
  * @mcp
  */
@@ -8144,7 +8495,13 @@ export const updatePurchasingRFQLineOrder = defineServiceFn({
 });
 
 /**
- * Upsert purchasing r f q suppliers
+ * Replace the suppliers invited to an RFQ.
+ *
+ * @remarks
+ * Deletes all the RFQ's invited suppliers, then inserts `supplierIds`; an
+ * empty list leaves it with none. The two writes are separate: when the insert
+ * fails, the RFQ is left without suppliers. Does not check whether the RFQ is
+ * locked.
  *
  * @mcp destructive
  */
@@ -8169,8 +8526,15 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
 });
 
 /**
- * Update purchasing r f q status
+ * Set an RFQ's status and assignee.
  *
+ * @remarks
+ * Only sets `status` (Draft, Requested or Closed) and, when sent, `assignee`.
+ * Refused when the current status does not allow the move. It does not send
+ * the RFQ, create supplier quotes or cancel them:
+ * `finalizePurchasingRfqAndNotify` sends and `cancelPurchasingRfq` cancels.
+ *
+ * @param id - The RFQ's id.
  * @mcp
  */
 export const updatePurchasingRFQStatus = defineServiceFn({
@@ -8192,7 +8556,10 @@ export const updatePurchasingRFQStatus = defineServiceFn({
 });
 
 /**
- * Get linked supplier quotes
+ * List the supplier quotes raised from an RFQ.
+ *
+ * @remarks
+ * Each with its supplier.
  *
  * @mcp read
  */
@@ -8211,7 +8578,11 @@ export const getLinkedSupplierQuotes = defineServiceFn({
 });
 
 /**
- * Get sibling quotes for quote
+ * List the other quotes raised from the same RFQ.
+ *
+ * @remarks
+ * The supplier quotes that share an RFQ with `supplierQuoteId`, without that
+ * quote. Empty when the quote came from no RFQ.
  *
  * @mcp read
  */
@@ -8230,7 +8601,11 @@ export const getSiblingQuotesForQuote = defineServiceFn({
 });
 
 /**
- * Get supplier quotes for comparison
+ * Get an RFQ's supplier quotes to compare.
+ *
+ * @remarks
+ * `quotes` holds every quote of the RFQ with its supplier; `lines` and
+ * `prices` cover only the Active quotes.
  *
  * @mcp read
  */
@@ -8249,7 +8624,10 @@ export const getSupplierQuotesForComparison = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q suppliers with links
+ * List the suppliers invited to an RFQ.
+ *
+ * @remarks
+ * Each with the supplier's id and name.
  *
  * @mcp read
  */
@@ -8268,7 +8646,12 @@ export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
 });
 
 /**
- * Get default attachments for p o
+ * List the default files for purchase order emails.
+ *
+ * @remarks
+ * The default attachments stored for the company, for `supplierId` (when
+ * given) and for each item in `itemIds`. Each file has its `source` (company,
+ * supplier or item), `name`, `size` in KB and `path`.
  *
  * @mcp read
  */
@@ -8287,7 +8670,11 @@ export const getDefaultAttachmentsForPO = defineServiceFn({
 });
 
 /**
- * Get purchase return orders
+ * List purchase return orders, newest first.
+ *
+ * @remarks
+ * `search` matches the return number and the supplier reference; `status` and
+ * `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -8317,7 +8704,10 @@ export const getPurchaseReturnOrders = defineServiceFn({
 });
 
 /**
- * Get purchase return order
+ * Get a purchase return order by id.
+ *
+ * @remarks
+ * The purchase return orders view row.
  *
  * @mcp read
  */
@@ -8336,7 +8726,11 @@ export const getPurchaseReturnOrder = defineServiceFn({
 });
 
 /**
- * Get purchase return order lines
+ * List a purchase return order's lines.
+ *
+ * @remarks
+ * In line number order, each with its return reason and the item's name,
+ * number, tracking type and thumbnail.
  *
  * @mcp read
  */
@@ -8356,7 +8750,10 @@ export const getPurchaseReturnOrderLines = defineServiceFn({
 });
 
 /**
- * Get purchase return order line
+ * Get one purchase return order line.
+ *
+ * @remarks
+ * By `lineId`.
  *
  * @mcp read
  */
@@ -8375,7 +8772,11 @@ export const getPurchaseReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Get purchase return order line tracked entities
+ * List the batches and serials set on return lines.
+ *
+ * @remarks
+ * For the lines in `lineIds`: each tracked entity with its readable id, status
+ * and quantity.
  *
  * @mcp read
  */
@@ -8394,7 +8795,13 @@ export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
 });
 
 /**
- * Insert purchase return order
+ * Create a purchase return order.
+ *
+ * @remarks
+ * `supplierId` and `orderDate` are required. The number comes from the
+ * `purchaseReturnOrder` sequence unless `purchaseReturnOrderId` is sent. The
+ * currency is `currencyCode`, else the supplier's, else the company's base
+ * currency, at its current rate (refused when there is none).
  *
  * @mcp
  */
@@ -8426,7 +8833,11 @@ export const insertPurchaseReturnOrder = defineServiceFn({
 });
 
 /**
- * Delete purchase return order
+ * Delete a purchase return order.
+ *
+ * @remarks
+ * Deletes the return by `purchaseReturnOrderId`. Fails when nothing was
+ * deleted: the record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -8445,7 +8856,11 @@ export const deletePurchaseReturnOrder = defineServiceFn({
 });
 
 /**
- * Delete purchase return order line
+ * Delete one line from a purchase return order.
+ *
+ * @remarks
+ * Deletes the line by `lineId`. Fails when nothing was deleted: the record
+ * does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -8464,7 +8879,10 @@ export const deletePurchaseReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Get purchase return order shipments
+ * List a purchase return order's shipments.
+ *
+ * @remarks
+ * Newest first, each with its number, status and posting date.
  *
  * @mcp read
  */
@@ -8484,7 +8902,10 @@ export const getPurchaseReturnOrderShipments = defineServiceFn({
 });
 
 /**
- * Get purchase return order credits
+ * List the credit memos issued for a purchase return order.
+ *
+ * @remarks
+ * Newest first, each with its number, status, amount, currency and dates.
  *
  * @mcp read
  */
@@ -8504,7 +8925,11 @@ export const getPurchaseReturnOrderCredits = defineServiceFn({
 });
 
 /**
- * Get purchase return order issues
+ * List the issues raised on a purchase return order.
+ *
+ * @remarks
+ * Each links a return line to a non-conformance, with its number, name and
+ * status.
  *
  * @mcp read
  */
@@ -8524,8 +8949,15 @@ export const getPurchaseReturnOrderIssues = defineServiceFn({
 });
 
 /**
- * Short-close ("stop expecting") a supplier return line — the shortClosePurchaseOrderLine mechanic
+ * Stop or resume expecting a return line's remainder.
  *
+ * @remarks
+ * `close` marks the line complete so nothing more is expected; `reopen` clears
+ * that. While the return is To Ship or Completed its status follows its lines:
+ * closing the last open line completes it, and reopening a line of a completed
+ * return puts it back to To Ship. Fails when the line is not on the return.
+ *
+ * @param intent - `close` or `reopen`.
  * @mcp
  */
 export const shortClosePurchaseReturnOrderLine = defineServiceFn({
@@ -8544,7 +8976,14 @@ export const shortClosePurchaseReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Returnable receipt lines for a supplier, searched + paginated in the database via the get_returnable_receipt_lines RPC
+ * List a supplier's receipt lines that can still be returned.
+ *
+ * @remarks
+ * Posted receipt lines with a remainder (received less what returns already
+ * claim), most recent first. `search` matches the receipt, order, item number
+ * and item name, and `purchaseOrderId` narrows it to one order. Pages by
+ * `limit` (5 when left out) and `offset`; each row carries `totalCount`, the
+ * size of the whole set.
  *
  * @mcp read
  */
@@ -8571,7 +9010,11 @@ export const getReturnableLinesForSupplier = defineServiceFn({
 });
 
 /**
- * Entity picker source for supplier return lines: serials/batches on hand that were received from this supplier
+ * List the batches and serials that can go back to a supplier.
+ *
+ * @remarks
+ * Tracked entities of `itemId` that are Available or Rejected and came in on
+ * one of the supplier's posted receipts.
  *
  * @mcp read
  */
@@ -8592,7 +9035,12 @@ export const getReturnableEntitiesForSupplier = defineServiceFn({
 });
 
 /**
- * Per-line creditable pool = shipped − already credited
+ * Get how much of each return line can still be credited.
+ *
+ * @remarks
+ * Per line: the quantity shipped, the quantity already credited (on memos that
+ * are not voided, drafts included), the creditable remainder, the unit price
+ * and the restocking fee percent.
  *
  * @mcp read
  */
@@ -8612,7 +9060,19 @@ export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
 });
 
 /**
- * Issue supplier credit: one AP memo + per-line purchaseReturnOrderCreditLine breakdown
+ * Credit a supplier for the shipped quantities of a return.
+ *
+ * @remarks
+ * Creates accounts-payable memos dated `memoDate`, one per tax rate, that
+ * reduce what the company owes the supplier, with a credit line for each entry
+ * of `lines` (`purchaseReturnOrderLineId` and `quantity`). The memos are
+ * created as Draft; nothing is posted here. A line takes the tax of the
+ * invoice line it returns, else of its order line. Returns the first memo's
+ * id.
+ *
+ * Refused when the return is Draft or Cancelled, a line is not on the return,
+ * a quantity is above what was shipped and not yet credited (voided memos do
+ * not count), or there is nothing to credit.
  *
  * @mcp
  */
@@ -8638,11 +9098,14 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
 });
 
 /**
- * Create a replacement purchase order from a supplier return: a Draft order of
- * the return lines, priced from the linked order line, else the supplier part.
+ * Create a Draft purchase order that replaces a supplier return.
  *
  * @remarks
- * One replacement per return.
+ * Copies the return's lines onto a new order for the same supplier, priced
+ * from the linked order line, else the supplier part (converted to the order's
+ * currency at today's rate). One replacement per return: when one exists, its
+ * id comes back instead. Refused when the return is Draft or Cancelled, or has
+ * no lines.
  *
  * @mcp
  */
@@ -8662,8 +9125,17 @@ export const createReplacementPurchaseOrder = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for a supplier interaction (purchase order/supplier quote/RFQ) document
+ * Create a signed upload URL for a file on a supplier interaction.
  *
+ * @remarks
+ * First step of an upload to the Files tab of a purchase order, supplier quote
+ * or RFQ: PUT the file bytes to the returned `signedUrl`, then call
+ * `documents_insertUploadedDocument` with the returned `path`, the document
+ * type as `sourceDocument` and the document id as `sourceDocumentId`. `name`
+ * is the file name.
+ *
+ * @param interactionId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document).
  * @mcp
  */
 export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
@@ -8681,7 +9153,7 @@ export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
 });
 
 /**
- * Get a signed download URL for a supplier interaction (purchase order/supplier quote/RFQ) document
+ * Get a signed download URL for a file on a supplier interaction.
  *
  * @remarks
  * A signed link to a file on the supplier interaction's Files tab, valid for an
@@ -8716,7 +9188,13 @@ export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for a supplier interaction LINE document
+ * Create a signed upload URL for a file on a document line.
+ *
+ * @remarks
+ * First step of an upload to a line's Files tab: PUT the file bytes to the
+ * returned `signedUrl`, then call `documents_insertUploadedDocument` with the
+ * returned `path`, the line's document type as `sourceDocument` and the line
+ * id as `sourceDocumentId`. `name` is the file name.
  *
  * @mcp
  */
@@ -8735,7 +9213,7 @@ export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
 });
 
 /**
- * Get a signed download URL for a supplier interaction LINE document
+ * Get a signed download URL for a file on a document line.
  *
  * @remarks
  * A signed link to a file on the line's Files tab, valid for an hour
@@ -8761,7 +9239,10 @@ export const getSupplierInteractionLineDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Get leases
+ * List leases, newest first.
+ *
+ * @remarks
+ * `search` matches the lease number, name and supplier name.
  *
  * @mcp read
  */
@@ -8789,8 +9270,9 @@ export const getLeases = defineServiceFn({
 });
 
 /**
- * Get lease
+ * Get a lease by id.
  *
+ * @param leaseId - The lease's id, not its LSE number.
  * @mcp read
  */
 export const getLease = defineServiceFn({
@@ -8812,8 +9294,8 @@ export const getLease = defineServiceFn({
  * Create a lease.
  *
  * @remarks
- * The caller supplies `leaseId`, the readable LSE number. The app draws it from
- * the sequence.
+ * `leaseId` is the readable LSE number and is required: this operation does
+ * not draw one from the sequence.
  *
  * @mcp
  */
@@ -8854,11 +9336,13 @@ export const insertLease = defineServiceFn({
 });
 
 /**
- * Update a lease's details.
+ * Change a lease's name, notes, owner or notice date.
  *
  * @remarks
- * The details are its name, notes, owner and notice date (`leaseDetailFields`).
- * They stay editable in every status, because nothing is measured from them.
+ * Sets `name`, `description`, `assignee` and `noticeDate` (a blank value
+ * clears one), in any status, because nothing is measured from them. Send at
+ * least one. A Draft lease's terms and an active lease's terms are not changed
+ * here.
  *
  * @mcp
  */
@@ -8883,7 +9367,11 @@ export const updateLeaseDetails = defineServiceFn({
 });
 
 /**
- * Only a Draft lease can be deleted; cancel an active one
+ * Delete a Draft lease.
+ *
+ * @remarks
+ * Refused unless the lease is Draft; cancel or terminate an active one
+ * instead.
  *
  * @mcp destructive
  */
@@ -8903,7 +9391,10 @@ export const deleteLease = defineServiceFn({
 });
 
 /**
- * The lease's assets in their order
+ * List a lease's assets.
+ *
+ * @remarks
+ * In their order, each with its fixed asset's thumbnail.
  *
  * @mcp read
  */
@@ -8923,7 +9414,10 @@ export const getLeaseLines = defineServiceFn({
 });
 
 /**
- * Every payment row of every asset: a long lease of many assets runs past PostgREST's 1,000-row page
+ * List every payment row of a lease's assets.
+ *
+ * @remarks
+ * All rows, ordered by due date, not only the first page of 1,000.
  *
  * @mcp read
  */
@@ -8943,7 +9437,11 @@ export const getLeasePayments = defineServiceFn({
 });
 
 /**
- * Removes an asset, and its payment rows with it, from a Draft lease
+ * Remove an asset from a Draft lease.
+ *
+ * @remarks
+ * Its payment rows go with it. Refused unless the lease is Draft, or when the
+ * asset is not on it.
  *
  * @mcp destructive
  */
@@ -8962,7 +9460,12 @@ export const deleteLeaseLine = defineServiceFn({
 });
 
 /**
- * Add or change one payment row of a Draft lease's asset (a rent holiday, an irregular step)
+ * Add or change one payment row of a Draft lease's asset.
+ *
+ * @remarks
+ * With `id`, changes that row; without it, adds one (a rent holiday, an
+ * irregular step). A row due before the lease's invoice-from date is stored as
+ * Skipped, else Pending. Refused unless the lease is Draft.
  *
  * @mcp
  */
@@ -8992,7 +9495,10 @@ export const upsertLeasePayment = defineServiceFn({
 });
 
 /**
- * Delete lease payment
+ * Delete one payment row of a Draft lease.
+ *
+ * @remarks
+ * Refused unless the lease is Draft, or when the payment is not on it.
  *
  * @mcp destructive
  */
@@ -9011,7 +9517,12 @@ export const deleteLeasePayment = defineServiceFn({
 });
 
 /**
- * The monthly schedule of every asset, each line with whether its lease run rows have posted: a long lease of many assets runs past PostgREST's 1,000-row page
+ * Get a lease's monthly schedule.
+ *
+ * @remarks
+ * Every asset's schedule lines by period date, each with the lease run rows
+ * (type, status, journal) that book it. Not capped at PostgREST's 1,000-row
+ * page.
  *
  * @mcp read
  */
@@ -9031,7 +9542,7 @@ export const getLeaseSchedule = defineServiceFn({
 });
 
 /**
- * Get lease events
+ * List a lease's events, latest effective date first.
  *
  * @mcp read
  */
@@ -9051,7 +9562,10 @@ export const getLeaseEvents = defineServiceFn({
 });
 
 /**
- * The purchase invoices that bill the lease, and the journals that name it
+ * List the purchase invoices and journals tied to a lease.
+ *
+ * @remarks
+ * The purchase invoices that bill the lease, and the journals that name it.
  *
  * @mcp read
  */
@@ -9071,7 +9585,7 @@ export const getLeaseRelatedDocuments = defineServiceFn({
 });
 
 /**
- * Get a supplier stage
+ * Get a supplier stage by id.
  *
  * @mcp read
  */
@@ -9091,7 +9605,10 @@ export const getSupplierStage = defineServiceFn({
 });
 
 /**
- * Get supplier stages
+ * List supplier stages by name.
+ *
+ * @remarks
+ * `search` matches the stage name.
  *
  * @mcp read
  */
@@ -9119,7 +9636,10 @@ export const getSupplierStages = defineServiceFn({
 });
 
 /**
- * Get supplier stages list
+ * List every supplier stage's id, name and color.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
@@ -9135,7 +9655,10 @@ export const getSupplierStagesList = defineServiceFn({
 });
 
 /**
- * Create a supplier stage
+ * Create a supplier stage.
+ *
+ * @remarks
+ * `name` is required; `color` is an optional badge color.
  *
  * @mcp
  */
@@ -9159,7 +9682,7 @@ export const createSupplierStage = defineServiceFn({
 });
 
 /**
- * Update a supplier stage
+ * Rename a supplier stage or change its color.
  *
  * @param color - A badge color. Leave out to keep the stage's color; null clears it.
  *
@@ -9332,9 +9855,11 @@ export const getRequestQuoteRows = defineServiceFn({
 });
 
 /**
- * Creates the Draft RFQs for an item or its Bill of Material, one per set of
- * suppliers, in one transaction. Nothing goes to a supplier until each RFQ is
- * finalized.
+ * Create Draft RFQs for an item or its Bill of Material.
+ *
+ * @remarks
+ * One RFQ per set of suppliers, in one transaction. Nothing goes to a supplier
+ * until each RFQ is finalized.
  *
  * @returns `rfqs`, the id and number of each new RFQ.
  *
@@ -9361,5 +9886,506 @@ export const requestQuoteFromItem = defineServiceFn({
     );
     if (isServiceError(rfqs)) return rfqs;
     return { rfqs };
+  }
+});
+
+// ── Purchase requisitions ───────────────────────────────────────────────────
+
+/** Who works the requisition queue: the people who create purchase orders. */
+const PURCHASE_REQUISITION_BUYER = {
+  "purchasing.purchaseOrders": "Create"
+} as const;
+
+/** What an API key needs to act as a requester. */
+const PURCHASE_REQUISITION_KEY = {
+  "purchasing.purchaseOrders": "View"
+} as const;
+
+/**
+ * Create a purchase requisition.
+ *
+ * @remarks
+ * Asks purchasing to buy a quantity of a part for a location by a date,
+ * optionally for a job. Any employee may ask. The requisition goes straight
+ * to the Purchasing → Requisitions queue with the part's preferred supplier
+ * chosen. Sending an `id` (it starts `preq_`) the same user already sent
+ * returns that requisition instead of making another, so a retry is safe. An
+ * API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const createPurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionValidator,
+  permission: "employee",
+
+  async run(ctx, requisition) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const created = await service.insertPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      requisition
+    });
+    if (!created) {
+      return new NotFoundRefusal({
+        message: "The part, location or job was not found"
+      });
+    }
+    return created;
+  }
+});
+
+/**
+ * Get a purchase requisition.
+ *
+ * @remarks
+ * One requisition with its part, location, job, supplier and requester, and
+ * where it is: Open, Ordered (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled. A requester sees their own; anyone with View on
+ * purchasing.purchaseOrders sees every one.
+ *
+ * @mcp read
+ */
+export const getPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (
+      !requisition ||
+      (requisition.requestedBy !== ctx.auditUserId &&
+        !ctx.can({ "purchasing.purchaseOrders": "View" }))
+    ) {
+      return new NotFoundRefusal({ message: "The requisition was not found" });
+    }
+    return requisition;
+  }
+});
+
+/**
+ * List purchase requisitions to order.
+ *
+ * @remarks
+ * The purchasing queue: requisitions not yet ordered, soonest needed first.
+ * Each has the stock on hand and on order at its location, the part's active
+ * suppliers with their prices (the preferred one first), the chosen supplier,
+ * and that supplier's Draft PO at the location if it has one. Up to `limit`
+ * rows after the `after` cursor (the last row's `neededBy` and `id`).
+ *
+ * @mcp
+ */
+export const getPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    locationId: z.string().nullish(),
+    after: z.object({ neededBy: z.iso.date(), id: z.string() }).nullish(),
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: { "purchasing.purchaseOrders": "View" },
+
+  async run(ctx, { locationId, after, limit }) {
+    return service.getPurchaseRequisitionQueue(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      locationId,
+      after,
+      limit
+    });
+  }
+});
+
+/**
+ * List my purchase requisitions.
+ *
+ * @remarks
+ * The caller's own requisitions, newest first: Open, Ordered (with its PO),
+ * Dismissed (with the buyer's reason) or Cancelled.
+ *
+ * @mcp read
+ */
+export const getMyPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: "employee",
+
+  async run(ctx, { limit }) {
+    return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      limit
+    });
+  }
+});
+
+/**
+ * Update my purchase requisition.
+ *
+ * @remarks
+ * Changes the quantity, needed-by date or note of one of the caller's own
+ * requisitions while purchasing has not yet ordered, dismissed or cancelled
+ * it. What is omitted is kept; a null note clears it. Returns the
+ * requisition. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const updatePurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionUpdateValidator,
+  permission: "employee",
+
+  async run(ctx, { id, quantity, neededBy, note }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const updated = await service.updatePurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      id,
+      quantity,
+      neededBy,
+      note
+    });
+    if (!updated) {
+      return new ConflictRefusal({
+        message:
+          "Only your own open requisition can be changed, before it is ordered"
+      });
+    }
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (!requisition) {
+      return new NotFoundRefusal({ message: "The requisition was not found" });
+    }
+    return requisition;
+  }
+});
+
+/**
+ * Choose the supplier for purchase requisitions.
+ *
+ * @remarks
+ * Sets the supplier the requisitions will be ordered from. Requisitions
+ * already ordered, dismissed or cancelled are left alone and listed in
+ * `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const setPurchaseRequisitionSupplier = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    supplierId: z.string()
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, supplierId }) {
+    const changed = await service.setPurchaseRequisitionSupplier(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, userId: ctx.auditUserId, ids, supplierId }
+    );
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Take purchase requisitions off the queue without ordering them.
+ *
+ * @remarks
+ * Takes requisitions off the queue without ordering them. The reason is shown
+ * to the requester. Requisitions already ordered, dismissed or cancelled are
+ * listed in `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const dismissPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    reason: z.string().trim().min(1, "A reason is required").max(500)
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, reason }) {
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids,
+      status: "Dismissed",
+      dismissedReason: reason
+    });
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Cancel my purchase requisition.
+ *
+ * @remarks
+ * Withdraws one of the caller's own requisitions while purchasing has not yet
+ * ordered or dismissed it. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @mcp
+ */
+export const cancelPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids: [id],
+      status: "Cancelled",
+      createdBy: ctx.auditUserId
+    });
+    if (changed.length === 0) {
+      return new ConflictRefusal({
+        message:
+          "Only your own open requisition can be cancelled, before it is ordered"
+      });
+    }
+    return { id };
+  }
+});
+
+/**
+ * Put purchase requisitions on Draft purchase orders for their suppliers.
+ *
+ * @remarks
+ * Puts each requisition on a PO line for its chosen supplier: on that
+ * supplier's Draft purchase order at the requisition's location, or on a new
+ * Draft one. The line is in the supplier's unit (converted from the
+ * requisition, raised to the minimum order quantity and order multiple),
+ * priced from the supplier part's price breaks in the order's currency (else
+ * the item's cost), taxed as the supplier is, required by the requisition's
+ * date and charged to its job. Requisitions with no supplier, or whose part
+ * has purchasing blocked, are listed in `refused`; ones already ordered,
+ * dismissed or cancelled (here or by someone else meanwhile) in
+ * `alreadyHandled`. Safe to retry.
+ *
+ * @returns `ordered` (requisition and PO), the `purchaseOrders` used,
+ * `refused` and `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const orderPurchaseRequisitions = defineServiceFn({
+  input: z.object({ ids: purchaseRequisitionIdsValidator }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids }) {
+    const pg = ctx.asSystem.pg;
+    const client = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const companyGroupId = ctx.company.groupId;
+    const userId = ctx.auditUserId;
+
+    const [requisitions, company, exchangeRates] = await Promise.all([
+      service.getPurchaseRequisitionsToOrder(pg, { companyId, ids }),
+      client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", companyId)
+        .single(),
+      client.rpc("get_exchange_rates", { p_company_id: companyId })
+    ]);
+    if (company.error || exchangeRates.error) {
+      return new InternalFailure({
+        message: "Failed to read the currencies to price the orders",
+        cause: company.error ?? exchangeRates.error
+      });
+    }
+    const baseCurrencyCode = company.data.baseCurrencyCode ?? "USD";
+    const exchangeRateByCurrency = new Map(
+      exchangeRates.data.map((rate) => [rate.currencyCode, Number(rate.rate)])
+    );
+
+    const refused: { id: string; message: string }[] = [];
+    const orderable: service.PurchaseRequisitionToOrder[] = [];
+    for (const requisition of requisitions) {
+      const message = purchaseRequisitionOrderRefusal(requisition);
+      if (message) refused.push({ id: requisition.id, message });
+      else orderable.push(requisition);
+    }
+
+    // One Draft PO per supplier and location: the oldest open one, else a new one.
+    const groups = groupBy(
+      orderable,
+      (requisition) => `${requisition.supplierId}:${requisition.locationId}`
+    );
+    const drafts = await service.getDraftPurchaseOrdersFor(pg, {
+      companyId,
+      pairs: Object.values(groups).map(([first]) => ({
+        supplierId: first!.supplierId!,
+        locationId: first!.locationId
+      }))
+    });
+    const created = new Set<string>();
+    await Promise.all(
+      Object.entries(groups).map(async ([key, [first]]) => {
+        if (drafts.has(key)) return;
+        const order = await service.insertPurchaseOrder(client, {
+          supplierId: first!.supplierId!,
+          locationId: first!.locationId,
+          currencyCode: first!.supplierCurrencyCode ?? undefined,
+          status: "Draft",
+          purchaseOrderType: "Purchase",
+          defaultSupplierParty: true,
+          companyId,
+          companyGroupId,
+          createdBy: userId
+        });
+        if (order.error || !order.data) {
+          logger.error("Failed to create a purchase order for requisitions", {
+            companyId,
+            supplierId: first!.supplierId,
+            error: order.error
+          });
+          return;
+        }
+        created.add(order.data.id);
+        drafts.set(key, {
+          id: order.data.id,
+          purchaseOrderId: order.data.purchaseOrderId,
+          currencyCode: first!.supplierCurrencyCode,
+          exchangeRate: order.data.exchangeRate
+        });
+      })
+    );
+
+    // Price each group's lines, then tax them as their order's supplier is.
+    const priced = await Promise.all(
+      Object.entries(groups).map(async ([key, group]) => {
+        const order = drafts.get(key);
+        if (!order) {
+          for (const requisition of group) {
+            refused.push({
+              id: requisition.id,
+              message: `Failed to create a purchase order for ${requisition.itemReadableId}`
+            });
+          }
+          return [];
+        }
+        const currency = {
+          currencyCode: order.currencyCode ?? baseCurrencyCode,
+          exchangeRate: order.exchangeRate
+        };
+        const lines = group.map((requisition) => ({
+          requisition,
+          ...priceRequisitionLine(requisition, {
+            baseCurrencyCode,
+            exchangeRateByCurrency,
+            order: currency
+          })
+        }));
+        const taxes = await service.newPurchaseOrderLineTaxes(client, {
+          companyId,
+          companyGroupId,
+          purchaseOrderId: order.id,
+          lines: lines.map((line) => ({
+            itemId: line.requisition.itemId,
+            base: taxableBase(line.supplierUnitPrice, line.purchaseQuantity, 0)
+          }))
+        });
+        if (taxes.error !== null) {
+          for (const { requisition } of lines) {
+            refused.push({ id: requisition.id, message: taxes.error });
+          }
+          return [];
+        }
+        return lines.map(
+          (
+            { requisition, ...line },
+            index
+          ): service.PurchaseRequisitionLine => ({
+            requisitionId: requisition.id,
+            supplierId: requisition.supplierId!,
+            purchaseOrderId: order.id,
+            purchaseOrderLineType: purchaseOrderLineTypeForItem(
+              requisition.itemType
+            ),
+            itemId: requisition.itemId,
+            description: requisition.itemName,
+            purchaseQuantity: line.purchaseQuantity,
+            purchaseUnitOfMeasureCode:
+              requisition.supplierPart?.supplierUnitOfMeasureCode ??
+              requisition.unitOfMeasureCode,
+            inventoryUnitOfMeasureCode: requisition.unitOfMeasureCode,
+            conversionFactor: line.conversionFactor,
+            supplierUnitPrice: line.supplierUnitPrice,
+            exchangeRate: currency.exchangeRate,
+            supplierPartId: requisition.supplierPart?.supplierPartId ?? null,
+            taxCodeId: taxes.data[index]?.taxCodeId ?? null,
+            // the columns' defaults, as a line with no tax decided gets them
+            taxPercent: taxes.data[index]?.taxPercent ?? 0,
+            supplierTaxAmount: taxes.data[index]?.supplierTaxAmount ?? 0,
+            requiredDate: requisition.neededBy,
+            locationId: requisition.locationId,
+            jobId: requisition.jobId
+          })
+        );
+      })
+    );
+
+    const settled = await ctx.transaction((tx) =>
+      service.orderPurchaseRequisitionLines(tx.asSystem.pg, {
+        companyId,
+        userId,
+        lines: priced.flat()
+      })
+    );
+    const ordered = settled.isOk() ? settled.value : [];
+
+    // A PO raised here that got no line is removed, whether its requisitions
+    // went elsewhere meanwhile or the transaction failed; an existing Draft is
+    // left as it was.
+    const usedIds = new Set(ordered.map((row) => row.purchaseOrderId));
+    await Promise.all(
+      [...created]
+        .filter((id) => !usedIds.has(id))
+        .map(async (id) => {
+          const removed = await service.deletePurchaseOrder(client, id);
+          if (removed.error) {
+            logger.error("Failed to remove an unused purchase order", {
+              companyId,
+              purchaseOrderId: id,
+              error: removed.error
+            });
+          }
+        })
+    );
+    if (settled.isErr()) {
+      return new InternalFailure({
+        message: "Failed to order the requisitions",
+        cause: settled.error
+      });
+    }
+
+    const handled = new Set([
+      ...ordered.map((row) => row.requisitionId),
+      ...refused.map((row) => row.id)
+    ]);
+    return {
+      ordered,
+      purchaseOrders: [...drafts.values()]
+        .filter((po) => usedIds.has(po.id))
+        .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId })),
+      refused,
+      alreadyHandled: ids.filter((id) => !handled.has(id))
+    };
   }
 });

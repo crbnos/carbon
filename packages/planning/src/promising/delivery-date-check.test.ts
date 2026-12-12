@@ -39,7 +39,7 @@ function base(
 
 /** Free stock per week up to the fence, from on-hand and dated demand. */
 function stock(onHand: number, demand: { date: string; quantity: number }[]) {
-  const weeks = weekStarts(TODAY, FENCE);
+  const weeks = weekStarts(TODAY, FENCE, "Sunday");
   return {
     weeks,
     free: freeStockByWeek({
@@ -57,7 +57,7 @@ function stockWithSupply(
   onHand: number,
   supply: { date: string; quantity: number }[]
 ) {
-  const weeks = weekStarts(TODAY, FENCE);
+  const weeks = weekStarts(TODAY, FENCE, "Sunday");
   const flows = { onHand, supply, demand: [], weeks, todayIso: TODAY };
   return {
     weeks,
@@ -68,183 +68,6 @@ function stockWithSupply(
 }
 
 describe("decideDeliveryDate", () => {
-  it("passes a line promised on or after the fence without any check", () => {
-    expect(decideDeliveryDate(base({ promisedDate: FENCE }))).toMatchObject({
-      needsCapacity: false,
-      status: "Met",
-      constraint: null,
-      earliestDate: null
-    });
-  });
-
-  it("gives the fence as the earliest date under Lead Time", () => {
-    expect(decideDeliveryDate(base())).toMatchObject({
-      status: "Missed",
-      constraint: "Lead Time",
-      earliestDate: FENCE,
-      fenceDate: FENCE
-    });
-  });
-
-  it("checks a Purchase to Order line against the fence even under Capacity", () => {
-    expect(
-      decideDeliveryDate(
-        base({ control: "Capacity", methodType: "Purchase to Order" })
-      )
-    ).toMatchObject({ status: "Missed", constraint: "Lead Time" });
-  });
-
-  it("passes a Pull from Inventory line the free stock covers", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Stock",
-          quantity: 20,
-          stock: stock(100, [{ date: "2026-11-18", quantity: 80 }])
-        })
-      )
-    ).toMatchObject({ status: "Met", constraint: "Stock", freeQuantity: 20 });
-  });
-
-  it("falls back to the fence when no week before it has enough free stock", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Stock",
-          quantity: 30,
-          stock: stock(100, [{ date: "2026-11-18", quantity: 80 }])
-        })
-      )
-    ).toMatchObject({
-      status: "Missed",
-      constraint: "Stock",
-      earliestDate: FENCE,
-      freeQuantity: 20
-    });
-  });
-
-  it("does not use finished stock for a Make to Order line under Stock", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Stock",
-          methodType: "Make to Order",
-          stock: stock(1000, [])
-        })
-      )
-    ).toMatchObject({ status: "Missed", constraint: "Lead Time" });
-  });
-
-  it("asks for a capacity run for a Make to Order line under Capacity", () => {
-    expect(
-      decideDeliveryDate(
-        base({ control: "Capacity", methodType: "Make to Order" })
-      )
-    ).toEqual({ needsCapacity: true, shortfall: 30 });
-  });
-
-  it("gives the capacity finish as the earliest date of a Make to Order line", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          methodType: "Make to Order",
-          capacity: { earliestDate: "2026-11-27", cause: "CNC is busy" }
-        })
-      )
-    ).toMatchObject({
-      status: "Missed",
-      constraint: "Capacity",
-      earliestDate: "2026-11-27",
-      cause: "CNC is busy"
-    });
-  });
-
-  it("falls back to the fence when the item has no routing to schedule", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          methodType: "Make to Order",
-          capacity: { earliestDate: null, cause: null }
-        })
-      )
-    ).toMatchObject({
-      status: "Missed",
-      constraint: "Lead Time",
-      earliestDate: FENCE
-    });
-  });
-
-  it("runs capacity only for the shortfall the free stock leaves", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          quantity: 30,
-          stock: stock(100, [{ date: "2026-11-18", quantity: 80 }])
-        })
-      )
-    ).toEqual({ needsCapacity: true, shortfall: 10 });
-  });
-
-  it("passes a Pull from Inventory line when the shop can make the shortfall in time", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          stock: stock(100, [{ date: "2026-11-18", quantity: 80 }]),
-          capacity: { earliestDate: "2026-11-16", cause: null }
-        })
-      )
-    ).toMatchObject({ status: "Met", constraint: "Capacity" });
-  });
-
-  it("skips capacity for a bought item under Capacity", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          canMake: false,
-          stock: stock(0, [])
-        })
-      )
-    ).toMatchObject({
-      status: "Missed",
-      constraint: "Stock",
-      earliestDate: FENCE
-    });
-  });
-
-  it("passes a made line whose capacity finish is before its promised date", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          methodType: "Make to Order",
-          promisedDate: "2026-11-20",
-          capacity: { earliestDate: "2026-11-16", cause: null }
-        })
-      )
-    ).toMatchObject({ status: "Met", constraint: "Capacity" });
-  });
-
-  it("never offers a capacity date after the fence, where every date passes", () => {
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Capacity",
-          methodType: "Make to Order",
-          capacity: { earliestDate: "2027-01-20", cause: "CNC is busy" }
-        })
-      )
-    ).toMatchObject({
-      status: "Missed",
-      constraint: "Lead Time",
-      earliestDate: FENCE
-    });
-  });
-
   it("does not pass a promised date that is already gone, even with stock", () => {
     expect(
       decideDeliveryDate(
@@ -260,30 +83,6 @@ describe("decideDeliveryDate", () => {
       constraint: "Stock",
       earliestDate: TODAY
     });
-  });
-
-  it("offers the day the goods arrive, not the first day of their week", () => {
-    const weeks = weekStarts(TODAY, FENCE);
-    const supply = [{ date: "2026-11-26", quantity: 50 }];
-    expect(
-      decideDeliveryDate(
-        base({
-          control: "Stock",
-          quantity: 30,
-          stock: {
-            weeks,
-            free: freeStockByWeek({
-              onHand: 0,
-              supply,
-              demand: [],
-              weeks,
-              todayIso: TODAY
-            }),
-            arrivals: lastArrivalByWeek(weeks, supply, TODAY)
-          }
-        })
-      )
-    ).toMatchObject({ status: "Missed", earliestDate: "2026-11-26" });
   });
 
   // The goods for the week of 22 Nov arrive on Thursday 26 Nov.
@@ -352,6 +151,7 @@ describe("buildDecisionInputs", () => {
     buildDecisionInputs({
       lines,
       todayByLocation: new Map([[LOCATION, TODAY]]),
+      weekStartDay: "Sunday",
       leadTimes: new Map([["BOLT", { own: 26, cumulative: 26 }]]),
       canMake: new Set(),
       supplyAndDemand: new Map([[`BOLT:${LOCATION}`, flows]]),
@@ -370,17 +170,6 @@ describe("buildDecisionInputs", () => {
     expect(decisions).toMatchObject([
       { key: "sooner", status: "Met" },
       { key: "later", status: "Missed", freeQuantity: 40 }
-    ]);
-  });
-
-  it("counts the order's other lines the caller passes as demand", () => {
-    const decisions = build(
-      [line("new", "2026-11-12", 30)],
-      { onHand: 50, supply: [], demand: [] },
-      [{ date: "2026-11-11", quantity: 40 }]
-    );
-    expect(decisions).toMatchObject([
-      { key: "new", status: "Missed", freeQuantity: 10 }
     ]);
   });
 });

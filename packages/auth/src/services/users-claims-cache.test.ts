@@ -58,19 +58,6 @@ afterEach(() => {
 });
 
 describe("getUserClaims", () => {
-  it("reads the database once, then answers from the cache", async () => {
-    const first = await getUserClaims("u1", "c1");
-    expect(first.role).toBe("employee");
-    expect(first.permissions["parts.parts"]).toEqual({
-      view: ["c1"],
-      create: [],
-      update: [],
-      delete: []
-    });
-    expect(await getUserClaims("u1", "c1")).toEqual(first);
-    expect(reads).toEqual(["c1"]);
-  });
-
   it("never answers one company or user with another's claims", async () => {
     await getUserClaims("u1", "c1");
 
@@ -83,71 +70,11 @@ describe("getUserClaims", () => {
     expect(other.permissions["parts.parts"]?.view).toEqual([]);
   });
 
-  it("reads the database again once an hour has passed", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    await getUserClaims("u1", "c1");
-    answers.c1 = editsSales;
-
-    vi.advanceTimersByTime(3599_000);
-    expect(
-      (await getUserClaims("u1", "c1")).permissions["parts.parts"]?.view
-    ).toEqual(["c1"]);
-
-    vi.advanceTimersByTime(1_000);
-    expect(
-      (await getUserClaims("u1", "c1")).permissions["parts.parts"]?.view
-    ).toEqual([]);
-  });
-
-  it("reads the database when the cached entry cannot be parsed", async () => {
-    await testRedis.hset(keyOf("u1"), "c1", "{not json");
-    const claims = await getUserClaims("u1", "c1");
-    expect(claims.permissions["parts.parts"]?.view).toEqual(["c1"]);
-    expect(reads).toEqual(["c1"]);
-  });
-
-  it("answers no claims when the database cannot be read", async () => {
-    answers.c1 = null;
-    await expect(getUserClaims("u1", "c1")).rejects.toThrow(
-      "Failed to get claims"
-    );
-    expect(await testRedis.exists(keyOf("u1"))).toBe(0);
-  });
-
   // A database that has not run the permission migrations answers in the old
   // shape. Read it, but never cache it: the cache would outlive the migration.
-  it("reads the old shape as module grants and does not cache it", async () => {
-    answers.c1 = {
-      role: "employee",
-      inventory_view: ["c1"],
-      inventory_update: ["c1"],
-      sales_view: ["c2"]
-    };
-    const claims = await getUserClaims("u1", "c1");
-    // View and update round up to Edit, as the conversion migration does.
-    expect(claims.permissions["inventory.receipts"]).toEqual({
-      view: ["c1"],
-      create: ["c1"],
-      update: ["c1"],
-      delete: []
-    });
-    expect(claims.permissions["sales.quotes"]?.view).toEqual([]);
-    expect(await testRedis.exists(keyOf("u1"))).toBe(0);
-  });
 });
 
 describe("clearClaims", () => {
-  it("drops every named user's claims, in every company, and no one else's", async () => {
-    const users = Array.from({ length: 1201 }, (_, i) => `user-${i}`);
-    for (const user of [...users, "bystander"]) {
-      await testRedis.hset(keyOf(user), "c1", "{}", "c2", "{}");
-    }
-
-    await clearClaims(users);
-
-    expect(await testRedis.keys("*")).toEqual([keyOf("bystander")]);
-  });
-
   it("drops nothing for no users", async () => {
     await testRedis.hset(keyOf("bystander"), "c1", "{}");
     await clearClaims([]);

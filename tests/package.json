@@ -7,6 +7,7 @@
     "clean": "rimraf .turbo node_modules",
     "integration": "crbn test --integration --",
     "e2e": "crbn test --e2e --",
+    "e2e:receipt-import-disable": "CARBON_TEST_DISABLED_FLAG=receipt-serial-import crbn test --e2e -- --config=playwright.receipt-import-disable.config.ts",
     "e2e:watch": "crbn test --e2e --headed -- --workers 1",
     "typecheck": "if [ -n \"$CI\" ]; then ../packages/dev/bin/heavy-lock tsc --noEmit --checkers 2; else ../packages/dev/bin/heavy-lock tsrs --noEmit --checkers ${CARBON_TSC_CHECKERS:-1}; fi"
   },

@@ -52,6 +52,14 @@ export const customerStatuses = [
 
 export const scrapReasons = ["Defective", "Damaged", "Quality"] as const;
 
+export const pauseReasons = [
+  "Break",
+  "Waiting for material",
+  "Machine problem",
+  "Quality check",
+  "Other"
+] as const;
+
 export const returnReasons = [
   "Defective",
   "Wrong Item Shipped",
@@ -634,6 +642,15 @@ export const sequences = [
     table: "projectStockTransfer",
     name: "Project Stock Transfer",
     prefix: "PST",
+    suffix: null,
+    next: 0,
+    size: 6,
+    step: 1
+  },
+  {
+    table: "batchNumber",
+    name: "Batch Number",
+    prefix: "LOT",
     suffix: null,
     next: 0,
     size: 6,

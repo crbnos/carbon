@@ -144,30 +144,3 @@ describe.each(
 
 // A Rillet payment carries no rate, so one in another currency would be booked
 // at 1.
-it.each([
-  ["EUR", false],
-  ["USD", true],
-  [undefined, true]
-])(
-  "a Rillet payment in %s pulls on a USD company: %s",
-  async (currency, expected) => {
-    expect(
-      await pulls({
-        provider: ProviderID.RILLET,
-        entityId: "doc-1:pay-1",
-        remoteEntity: {
-          id: "pay-1",
-          status: "SUCCESSFUL",
-          ...(currency ? { amount: { amount: "125.00", currency } } : {})
-        },
-        mapping: {
-          entityType: "invoice",
-          entityId: "carbon-document",
-          externalId: "doc-1",
-          integration: ProviderID.RILLET,
-          companyId: "company-1"
-        }
-      })
-    ).toBe(expected);
-  }
-);

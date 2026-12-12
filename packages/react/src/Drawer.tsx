@@ -25,7 +25,8 @@ import { ClientOnly } from "./ClientOnly";
 import {
   DialogRoot,
   useDialogDismissable,
-  useDialogInstant
+  useDialogInstant,
+  useDialogOpen
 } from "./DialogRoot";
 import { compactFooterClassName, DialogSheetContent } from "./Modal";
 import { ReportDialogExit } from "./RouteDialogScope";
@@ -45,12 +46,16 @@ const DrawerCloseButton = DialogPrimitive.Close;
 
 // Radix keeps a closing dialog mounted only while the element it wraps is
 // animating, and what the portal wraps is this positioning div, not the panel.
-// So the div runs a no-op exit animation for as long as its panel is closing
-// (`animate-out` with no modifiers animates to the element's own state);
-// without it the portal removes the panel before it can slide out. The
-// duration must match the panel's closing duration below.
+// So the div runs a no-op exit animation while the dialog closes (`animate-out`
+// with no modifiers animates to the element's own state); without it the
+// portal removes the panel before it can slide out. The duration must match
+// the panel's closing duration below.
+// It carries the dialog's own `data-state` and `data-instant`, so whatever
+// closes the panel with no animation (reduced motion, a hidden tab, a
+// shortcut) closes the div too. Keyed to the panel instead, the div lost its
+// exit when the panel left first and stayed over the page, taking every click.
 const portalVariants = cva(
-  "fixed inset-0 z-50 flex p-3 [&:has(>[role=dialog][data-state=closed])]:animate-out [&:has(>[role=dialog][data-state=closed])]:duration-200",
+  "fixed inset-0 z-50 flex p-3 data-[state=closed]:animate-out data-[state=closed]:duration-200 md:data-instant:!animate-none",
   {
     variants: {
       position: {
@@ -67,13 +72,34 @@ const portalVariants = cva(
 interface DrawerPortalProps
   extends
     DialogPrimitive.DialogPortalProps,
-    VariantProps<typeof portalVariants> {}
+    VariantProps<typeof portalVariants> {
+  backdrop: boolean;
+}
 
-const DrawerPortal = ({ position, children, ...props }: DrawerPortalProps) => (
-  <DialogPrimitive.Portal {...props}>
-    <div className={portalVariants({ position })}>{children}</div>
-  </DialogPrimitive.Portal>
-);
+const DrawerPortal = ({
+  position,
+  backdrop,
+  children,
+  ...props
+}: DrawerPortalProps) => {
+  const open = useDialogOpen();
+  const instant = useDialogInstant();
+  return (
+    <DialogPrimitive.Portal {...props}>
+      <div
+        // This wrapper, not the backdrop inside it, is the <body> child, so
+        // the stacked-backdrop rule in theme.css compares it with its
+        // siblings (`[data-backdrop-layer]`).
+        data-backdrop-layer={backdrop ? "" : undefined}
+        data-state={open ? "open" : "closed"}
+        data-instant={instant ? "" : undefined}
+        className={portalVariants({ position })}
+      >
+        {children}
+      </div>
+    </DialogPrimitive.Portal>
+  );
+};
 DrawerPortal.displayName = DialogPrimitive.Portal.displayName;
 
 const DrawerOverlay = forwardRef<
@@ -261,7 +287,11 @@ const DrawerContent = forwardRef<
     return (
       <ClientOnly fallback={null}>
         {() => (
-          <DrawerPortal position={position} container={container}>
+          <DrawerPortal
+            position={position}
+            backdrop={overlay}
+            container={container}
+          >
             {overlay && <DrawerOverlay />}
             <DialogPrimitive.Content
               ref={ref}

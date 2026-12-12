@@ -161,6 +161,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   opportunity: 25, // min 32
   part: 18, // min 23
   partner: 2,
+  pauseReason: 5,
   payment: 8,
   peopleAbsence: 1,
   peopleAssignment: 6,

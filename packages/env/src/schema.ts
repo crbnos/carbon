@@ -198,7 +198,9 @@ export const schema = define({
   SUPABASE_JWT_SECRET: {
     group: "core",
     description: "Secret that signs Supabase JWTs",
-    secret: true
+    secret: true,
+    // Console operator logins sign a user token with it on every request.
+    required: "error"
   },
   SUPABASE_INTERNAL_URL: {
     group: "core",
@@ -595,6 +597,13 @@ export const schema = define({
   PORT_API: {
     group: "dev",
     description: "Written by crbn: local API gateway port"
+  },
+  QUERY_DEVTOOLS: {
+    group: "dev",
+    description:
+      "Set to false to hide the React Query devtools button in development",
+    type: z.enum(["true", "false"]),
+    browser: true
   }
 });
 

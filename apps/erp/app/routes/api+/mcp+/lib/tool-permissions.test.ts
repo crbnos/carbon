@@ -125,6 +125,10 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   // Gated on "employee": `run` checks the page the data decides, and an API
   // key is refused without it (`refuseKeyWithout`).
   inventory_scanKanban: { module: null, actions: [] },
+  // Any employee requisitions parts, and edits or cancels only their own.
+  purchasing_cancelPurchaseRequisition: { module: null, actions: [] },
+  purchasing_createPurchaseRequisition: { module: null, actions: [] },
+  purchasing_updatePurchaseRequisition: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },
   projects_upsertIndirectPool: { module: null, actions: [] },
@@ -473,6 +477,9 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   // comments route needs View on Projects, and the delete runs as the caller,
   // so RLS limits it to the author.
   projects_deleteProjectElementComment: read("projects.projects"),
+  // Anyone who can view an element may comment on it, so the gate is View;
+  // the insert is still a write (`@mcp write`).
+  projects_insertProjectElementComment: read("projects.projects"),
   // An employee corrects their own posted time (the My Time route requires
   // the employee role); the function refuses an entry that is not the
   // caller's.

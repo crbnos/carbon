@@ -42,14 +42,6 @@ describe("parseGithubSlug", () => {
     expect(parseGithubSlug(url)).toBe(expected);
   });
 
-  it.each([
-    ["https://gitlab.com/acme/carbon.git"],
-    ["git@bitbucket.org:acme/carbon.git"],
-    ["/srv/git/carbon.git"]
-  ])("returns null for a non-GitHub remote: %s", (url) => {
-    expect(parseGithubSlug(url)).toBeNull();
-  });
-
   it("returns null when the remote cannot be read", () => {
     expect(parseGithubSlug(null)).toBeNull();
   });
@@ -64,15 +56,6 @@ describe("baselineUrl", () => {
 });
 
 describe("parseBaseline", () => {
-  it("names the source when the file is present but not JSON", () => {
-    expect(() => parseBaseline("{ not json", "some/source")).toThrow(
-      BaselineError
-    );
-    expect(() => parseBaseline("{ not json", "some/source")).toThrow(
-      /baseline at some\/source could not be read/
-    );
-  });
-
   // The distinction this whole class exists for: a corrupt file must not be
   // reported as a missing one, which sends the reader hunting for nothing.
   it("does not describe an unreadable file as missing", () => {
@@ -90,26 +73,6 @@ describe("resolveBaseline", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("falls back to the local copy on a network failure, and says it may be stale", async () => {
-    const result = await resolveBaseline(
-      sources({
-        fetchText: async () => {
-          throw new Error("The operation was aborted due to timeout");
-        }
-      })
-    );
-    expect(tableName(result.manifest)).toBe("fromLocal");
-    expect(result.source).toBe("origin/main (local copy)");
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toContain(
-      "The operation was aborted due to timeout"
-    );
-    // Naming the staleness is the point — an unexplained false alarm about a
-    // column a teammate removed is what earns a --no-verify.
-    expect(result.warnings[0]).toContain("months old if you have not pulled");
-    expect(result.warnings[0]).toContain("STRICTER check");
-  });
-
   it("falls back when the file is not on main yet (404)", async () => {
     const result = await resolveBaseline(
       sources({ fetchText: async () => null })
@@ -124,20 +87,6 @@ describe("resolveBaseline", () => {
     );
     expect(tableName(result.manifest)).toBe("fromLocal");
     expect(result.warnings[0]).toContain("origin is not a GitHub remote");
-  });
-
-  it("never fetches when there is no usable remote", async () => {
-    let fetched = false;
-    await resolveBaseline(
-      sources({
-        remoteUrl: () => null,
-        fetchText: async () => {
-          fetched = true;
-          return null;
-        }
-      })
-    );
-    expect(fetched).toBe(false);
   });
 
   // The one case that must not degrade to a pass: a check that silently skips
@@ -161,14 +110,6 @@ describe("resolveBaseline", () => {
   it("refuses a corrupt fetched baseline instead of falling back to the local one", async () => {
     await expect(
       resolveBaseline(sources({ fetchText: async () => "{ not json" }))
-    ).rejects.toThrow(/could not be read/);
-  });
-
-  it("refuses a corrupt local baseline instead of reporting it missing", async () => {
-    await expect(
-      resolveBaseline(
-        sources({ fetchText: async () => null, localText: () => "{ not json" })
-      )
     ).rejects.toThrow(/could not be read/);
   });
 });

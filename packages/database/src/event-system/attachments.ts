@@ -212,6 +212,8 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  // The shop floor's next-job gate: un-releasing a batch moves the queue on.
+  jobOperationBatch: { statement: ["broadcast_table_changes"] },
   jobOperationDependency: {
     after: ["sync_set_initial_dependency_status"],
     events: true
@@ -250,7 +252,7 @@ export const attachments = {
   makeMethod: { events: true },
   material: { statement: ["broadcast_table_changes"] },
   materialForm: { statement: ["broadcast_table_changes"] },
-  materialRequest: { statement: ["broadcast_table_changes"] },
+  materialRequest: { events: true, statement: ["broadcast_table_changes"] },
   materialSubstance: { statement: ["broadcast_table_changes"] },
   materialType: { statement: ["broadcast_reference_changes"] },
   membership: { before: ["check_membership_system_group"] },

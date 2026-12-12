@@ -39,7 +39,7 @@ import {
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { useMesBottomBar } from "#/components/MesBottomBar";
-import type { productionEventType } from "#/services/models";
+import type { OutOfOrderRefusal, productionEventType } from "#/services/models";
 import { productionEventValidator } from "#/services/models";
 import type {
   Job,
@@ -48,6 +48,7 @@ import type {
 } from "#/services/types";
 import { START_STOP_SHORTCUT } from "#/shortcuts";
 import { path } from "#/utils/path";
+import { useTimerGate } from "../hooks/useTimerGate";
 
 /**
  * The operation's action panel. One mounted instance, laid out by CSS: a
@@ -284,6 +285,7 @@ export function StartStopButton({
   isTrackedActivity,
   trackedEntityId,
   startDisabled = false,
+  requirePauseReason = false,
   ...props
 }: ComponentProps<"button"> & {
   eventType: (typeof productionEventType)[number];
@@ -297,9 +299,11 @@ export function StartStopButton({
   // Starting is refused (ability policy 'block'); a running timer can still
   // be paused.
   startDisabled?: boolean;
+  /** Pause opens the pause reason dialog instead of submitting. */
+  requirePauseReason?: boolean;
 }) {
   const { t } = useLingui();
-  const fetcher = useFetcher<ProductionEvent>();
+  const fetcher = useFetcher<ProductionEvent | OutOfOrderRefusal>();
   // Names the timer the button runs: "Start Labor", not just "Start".
   const workTypeLabel = {
     Setup: t`Setup`,
@@ -388,49 +392,65 @@ export function StartStopButton({
     machineProductionEvent
   ]);
 
-  return (
-    <ValidatedForm
-      id={startStopFormId}
-      action={path.to.productionEvent}
-      method="post"
-      validator={productionEventValidator}
-      defaultValues={{
-        id,
-        jobOperationId: operation.id,
-        action: isActive ? "End" : "Start",
-        type: eventType,
-        workCenterId: operation.workCenterId ?? undefined
-      }}
-      fetcher={fetcher}
-    >
-      <Hidden name="id" value={id} />
-      {isTrackedActivity && (
-        <Hidden name="trackedEntityId" value={trackedEntityId} />
-      )}
-      <Hidden name="jobOperationId" value={operation.id} />
+  // No `exclusive`: this view runs each work type's timer on its own.
+  const fields = {
+    id,
+    ...(isTrackedActivity ? { trackedEntityId } : {}),
+    jobOperationId: operation.id,
+    action: isActive ? "End" : "Start",
+    type: eventType,
+    workCenterId: operation.workCenterId ?? undefined
+  };
+  const gate = useTimerGate({
+    fetcher,
+    fields,
+    openEventId: id,
+    requirePauseReason
+  });
 
-      <Hidden name="action" value={isActive ? "End" : "Start"} />
-      <Hidden name="type" value={eventType} />
-      <Hidden name="workCenterId" value={operation.workCenterId ?? undefined} />
-      {isActive ? (
-        <PauseButton
-          ref={startStopRef}
-          workType={workTypeLabel}
-          disabled={fetcher.state !== "idle"}
-          type="submit"
-          onClick={rememberFocus}
-        />
-      ) : (
-        <PlayButton
-          data-testid={getTestId("action", "operation.start")}
-          ref={startStopRef}
-          workType={workTypeLabel}
-          disabled={startDisabled || fetcher.state !== "idle"}
-          type="submit"
-          onClick={rememberFocus}
-        />
-      )}
-    </ValidatedForm>
+  return (
+    <>
+      <ValidatedForm
+        id={startStopFormId}
+        action={path.to.productionEvent}
+        method="post"
+        validator={productionEventValidator}
+        defaultValues={{
+          id,
+          jobOperationId: operation.id,
+          action: isActive ? "End" : "Start",
+          type: eventType,
+          workCenterId: operation.workCenterId ?? undefined
+        }}
+        fetcher={fetcher}
+      >
+        {Object.entries(fields).map(([name, value]) => (
+          <Hidden key={name} name={name} value={value} />
+        ))}
+        {isActive ? (
+          <PauseButton
+            ref={startStopRef}
+            workType={workTypeLabel}
+            disabled={fetcher.state !== "idle"}
+            type={gate.asksPauseReason ? "button" : "submit"}
+            onClick={(event) => {
+              rememberFocus(event);
+              gate.onPress();
+            }}
+          />
+        ) : (
+          <PlayButton
+            data-testid={getTestId("action", "operation.start")}
+            ref={startStopRef}
+            workType={workTypeLabel}
+            disabled={startDisabled || fetcher.state !== "idle"}
+            type="submit"
+            onClick={rememberFocus}
+          />
+        )}
+      </ValidatedForm>
+      {gate.dialogs}
+    </>
   );
 }
 

@@ -24,11 +24,13 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
-import type { Database, Json } from "@carbon/database";
+import type { Database, Json, WeekStartDay } from "@carbon/database";
 import {
   activeJobStatuses,
   fetchAllFromTable,
-  getCompanyTimeZone
+  getCompanyTimeZone,
+  PERIOD_LOCK_KEY,
+  planningWeekIsoDay
 } from "@carbon/database";
 import { ownersOf } from "@carbon/database/access";
 import { ACCOUNT_DEFAULT_COLUMNS } from "@carbon/database/account-import";
@@ -56,6 +58,7 @@ import {
   groups,
   nonConformanceRequiredActions,
   nonConformanceTypes,
+  pauseReasons,
   paymentTerms,
   periodCloseTaskDefinitions,
   projectStates,
@@ -135,6 +138,7 @@ import {
   getAccountingIntegration,
   getProviderIntegration,
   isAccountingSyncEnabled,
+  planSyncOperationRetry,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
@@ -145,7 +149,8 @@ import {
   type TaxRateOption,
   toXeroTaxRateOptions,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS,
-  type XeroProvider
+  type XeroProvider,
+  SYNC_OPERATION_ALLOWED_TRANSITIONS
 } from "@carbon/ee/accounting";
 import { enableAuditLog } from "@carbon/ee/audit.server";
 import {
@@ -435,9 +440,13 @@ export async function getApiKeys(
   companyId: string,
   args?: GenericQueryFilters & { search: string | null }
 ) {
+  // Every column but `keyHash`: the hash never leaves the server.
   let query = client
     .from("apiKey")
-    .select("*, permission(module, page, level)", { count: listCount(args) })
+    .select(
+      "id, companyId, name, keyPreview, scopes, rateLimit, rateLimitWindow, expiresAt, lastUsedAt, createdAt, createdBy, updatedBy, permission(module, page, level)",
+      { count: listCount(args) }
+    )
     .eq("companyId", companyId);
 
   if (args?.search) {
@@ -3075,19 +3084,39 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
+  // Back to Pending only for a record not already queued: the update would
+  // otherwise break the one-live-row index and move nothing at all.
+  const queued =
+    to === "Pending"
+      ? await alreadyQueuedSyncOperations(client, { ids, companyId })
+      : { data: new Set<string>(), error: null };
+  if (queued.error) return { moved: 0, failures: [], error: queued.error };
+  const toMove = ids.filter((id) => !queued.data.has(id));
+
+  // A person moves only what the UI allows; the drain's own moves (In Flight
+  // → Pending among them) stay the drain's.
+  const movable = (
+    Object.keys(SYNC_OPERATION_ALLOWED_TRANSITIONS) as Array<
+      keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
+    >
+  ).filter((from) => SYNC_OPERATION_ALLOWED_TRANSITIONS[from].includes(to));
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
-    .in("id", ids)
-    .in("status", accountingSyncOperationStatus.from(to))
+    .in("id", toMove)
+    .in("status", accountingSyncOperationStatus.from(to, movable))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
   const moved = new Set(updated.data.map((row) => row.id));
-  const missed = [...new Set(ids)].filter((id) => !moved.has(id));
+  const missed = [...new Set(toMove)].filter((id) => !moved.has(id));
+  const queuedFailures = [...queued.data].map((id) => ({
+    id,
+    reason: `Sync operation ${id} is already queued: a newer sync of its record is pending`
+  }));
   if (missed.length === 0) {
-    return { moved: moved.size, failures: [], error: null };
+    return { moved: moved.size, failures: queuedFailures, error: null };
   }
 
   const current = await client
@@ -3098,6 +3127,7 @@ export async function transitionSyncOperations(
   const statusById = new Map(
     (current.data ?? []).map((row) => [row.id, row.status])
   );
+  const movableSet = new Set<string>(movable);
   const failures = missed.map((id) => {
     const status = statusById.get(id);
     return {
@@ -3106,12 +3136,50 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : accountingSyncOperationStatus.can(status, to)
+          : movableSet.has(status)
             ? `Sync operation ${id} changed while it was being updated`
-            : accountingSyncOperationStatus.refusal(status, to)
+            : status === "In Flight"
+              ? `Sync operation ${id} is being synced now. Wait for it to finish, then try again.`
+              : accountingSyncOperationStatus.refusal(status, to)
     };
   });
-  return { moved: moved.size, failures, error: null };
+  return {
+    moved: moved.size,
+    failures: [...queuedFailures, ...failures],
+    error: null
+  };
+}
+
+/**
+ * The selected operations whose record a retry must not queue again: one
+ * already live, or an older row of a record selected twice.
+ */
+async function alreadyQueuedSyncOperations(
+  client: SupabaseClient<Database>,
+  args: { ids: string[]; companyId: string }
+): Promise<{ data: Set<string>; error: PostgrestError | null }> {
+  const columns = "id, createdAt, integration, entityType, entityId, direction";
+  const selected = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("id", args.ids);
+  if (selected.error) return { data: new Set(), error: selected.error };
+  if (selected.data.length === 0) return { data: new Set(), error: null };
+
+  const live = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("entityId", [...new Set(selected.data.map((row) => row.entityId))])
+    .in("status", ["Pending", "In Flight"]);
+  if (live.error) return { data: new Set(), error: live.error };
+
+  const { alreadyQueued } = planSyncOperationRetry({
+    selected: selected.data,
+    live: live.data
+  });
+  return { data: new Set(alreadyQueued), error: null };
 }
 
 export async function deactivateIntegration(
@@ -4212,6 +4280,259 @@ export async function saveCompanySettingsIn(
   return row !== undefined;
 }
 
+/**
+ * Sets the day the company's planning weeks start on, and moves what the
+ * company keeps on its weeks onto the new ones: its demand projections, its
+ * open and dismissed planning actions and its Firm planned orders. A
+ * projection or an action moves to the new week that shares six of its seven
+ * days: a day later for Monday, a day earlier for Sunday. A Firm planned
+ * order moves to the new week that holds its due date.
+ * Without the move the entered forecast would sit on weeks the planning
+ * screens and MRP no longer read, and MRP would read every action of an old
+ * week as one of the present week, so a dismissal or an assignee would pass to
+ * another week's action.
+ *
+ * A row already on its target week (a save that raced an earlier change) is
+ * kept, and the one that would move onto it is dropped. Of two rows that
+ * would move onto one week (`period` has no unique key, so one week can have
+ * two rows), one moves. MRP's actual demand and supply on the old weeks are
+ * deleted: MRP rewrites them on the new weeks, and it never reads the old
+ * ones again, so they would stay counted beside the new ones.
+ *
+ * Run it in a transaction (`ctx.transaction`). True when the day changed,
+ * false when it is the same day, null when the company has no settings row.
+ */
+export async function setPlanningWeekStartDay(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; startDay: WeekStartDay }
+): Promise<boolean | null> {
+  const { companyId, userId, startDay } = args;
+  // The lock orders the change with MRP's writes, which lock the row too
+  // (`assertPlanningWeekUnchanged`, `writeMrpPlan`).
+  const current = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!current) return null;
+  if (current.planningWeekStartDay === startDay) return false;
+
+  if (
+    !(await saveCompanySettingsIn(db, companyId, {
+      planningWeekStartDay: startDay
+    }))
+  ) {
+    return null;
+  }
+
+  const shift = startDay === "Monday" ? 1 : -1;
+  const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
+  const movedAt = datetime.timestamp();
+  // The first week row of the day a moved row's week starts on.
+  const targetWeek = sql`(
+    SELECT t."id" FROM "period" t
+    WHERE t."periodType" = 'Week'
+      AND t."startDate" = p."startDate" + ${shift}::int
+    ORDER BY t."id"
+    LIMIT 1
+  )`;
+
+  // The first day of the new week that holds a planned order's due date.
+  const dueWeekStart = sql`(po."dueDate" - (
+    (EXTRACT(ISODOW FROM po."dueDate")::int - ${planningWeekIsoDay(startDay)}::int + 7) % 7
+  ))`;
+
+  for (const table of ["demandActual", "supplyActual"] as const) {
+    await db
+      .deleteFrom(table)
+      .where("companyId", "=", companyId)
+      .where("periodId", "in", (eb) =>
+        eb
+          .selectFrom("period")
+          .select("id")
+          .where("periodType", "=", "Week")
+          .where(sql<number>`EXTRACT(ISODOW FROM "startDate")`, "=", oldDay)
+      )
+      .execute();
+  }
+
+  // `period` is shared by every company with no unique key on a week: missing
+  // weeks are inserted under the lock every period writer takes.
+  await sql`SELECT pg_advisory_xact_lock(${PERIOD_LOCK_KEY}::bigint)`.execute(
+    db
+  );
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT
+      p."startDate" + ${shift}::int,
+      p."endDate" + ${shift}::int,
+      'Week'::"periodType"
+    FROM "period" p
+    WHERE p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND (
+        EXISTS (
+          SELECT 1 FROM "demandProjection" dp
+          WHERE dp."periodId" = p."id" AND dp."companyId" = ${companyId}
+        )
+        OR EXISTS (
+          SELECT 1 FROM "planningAction" pa
+          WHERE pa."periodId" = p."id"
+            AND pa."companyId" = ${companyId}
+            AND pa."status" <> 'Actioned'
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = p."startDate" + ${shift}::int
+      )
+  `.execute(db);
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT ${dueWeekStart}, ${dueWeekStart} + 6, 'Week'::"periodType"
+    FROM "plannedOrder" po
+    JOIN "period" p ON p."id" = po."periodId"
+    WHERE po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = ${dueWeekStart}
+      )
+  `.execute(db);
+
+  // One projection per item, location and week: the one already on the target
+  // week, else the one written last.
+  await sql`
+    DELETE FROM "demandProjection" dp
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY m."itemId", m."locationId", p."startDate"
+          ORDER BY m."updatedAt" DESC, m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "demandProjection" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "demandProjection" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE dp."id" = mover."id"
+      AND dp."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "demandProjection" dp
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
+    WHERE p."id" = dp."periodId"
+      AND dp."companyId" = ${companyId}
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // An action with no order (Order, Make, Transfer, Borrow) is one per item,
+  // location, segment, type and week (`planningAction_natural_key_idx`): the
+  // one already on the target week is kept. An action on an order has no week
+  // in its key, and an Actioned one is history that stays on its week.
+  await sql`
+    DELETE FROM "planningAction" pa
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY
+            m."itemId", m."locationId", m."planningSegmentId", m."type",
+            COALESCE(m."fromProjectId", ''), COALESCE(m."toProjectId", ''),
+            p."startDate"
+          ORDER BY m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "planningAction" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."status" <> 'Actioned'
+            AND COALESCE(
+              t."purchaseOrderLineId", t."jobId", t."plannedOrderId"
+            ) IS NULL
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND t."planningSegmentId" = m."planningSegmentId"
+            AND t."type" = m."type"
+            AND COALESCE(t."fromProjectId", '')
+              = COALESCE(m."fromProjectId", '')
+            AND COALESCE(t."toProjectId", '') = COALESCE(m."toProjectId", '')
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "planningAction" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND m."status" <> 'Actioned'
+        AND COALESCE(
+          m."purchaseOrderLineId", m."jobId", m."plannedOrderId"
+        ) IS NULL
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE pa."id" = mover."id"
+      AND pa."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "planningAction" pa
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
+    WHERE p."id" = pa."periodId"
+      AND pa."companyId" = ${companyId}
+      AND pa."status" <> 'Actioned'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // A Firm order is the planner's: MRP never rewrites it, so its week is set
+  // here, to the new week that holds its due date (a Planned one MRP rewrites
+  // on its run, and a Converted one is history). The order was not edited, so
+  // its `updatedBy` and `updatedAt` stay.
+  await sql`
+    UPDATE "plannedOrder" po
+    SET "periodId" = (
+      SELECT t."id" FROM "period" t
+      WHERE t."periodType" = 'Week'
+        AND t."startDate" = ${dueWeekStart}
+      ORDER BY t."id"
+      LIMIT 1
+    )
+    FROM "period" p
+    WHERE p."id" = po."periodId"
+      AND po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+  return true;
+}
+
 const timekeepingLogger = getLogger("erp", "settings", "time");
 
 /**
@@ -4728,6 +5049,18 @@ export async function seedCompany(
         )
         .execute();
 
+      // pause reason codes
+      await trx
+        .insertInto("pauseReason")
+        .values(
+          pauseReasons.map((name) => ({
+            name,
+            companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+
       // return reason codes (shared by customer RMAs and supplier returns)
       await trx
         .insertInto("returnReason")
@@ -5003,7 +5336,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.

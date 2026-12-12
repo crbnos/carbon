@@ -389,7 +389,18 @@ export function unwrap(
 
 /** Gives the company a cutover on the first day of the current month and an
  *  open, active accounting period for the month. Returns the period id. */
-export async function stampCutover(f: Company): Promise<string> {
+export async function stampCutover(
+  f: Pick<
+    Company,
+    | "db"
+    | "prefix"
+    | "companyId"
+    | "cutoverDate"
+    | "periodEnd"
+    | "fiscalYear"
+    | "periodNumber"
+  >
+): Promise<string> {
   const periodId = `${f.prefix}-period`;
   await seed(f, async (trx) => {
     await trx

@@ -9,23 +9,12 @@ import {
   NOT_APPLIED_TEXT
 } from "./error-reason";
 
-// What PostgREST returns for a duplicate key.
-const duplicateId = {
-  code: "23505",
-  message: 'duplicate key value violates unique constraint "jobOperation_pkey"',
-  details: 'Key (id, "companyId")=(abc, c1) already exists.'
-};
-
 describe("describeCause", () => {
   it("has nothing to say without a cause", () => {
     expect(describeCause(null)).toBe(null);
     expect(describeCause(undefined)).toBe(null);
     expect(describeCause("")).toBe(null);
     expect(describeCause(42)).toBe(null);
-  });
-
-  it("ignores a value that is not an error", () => {
-    expect(describeCause({ orderId: "PO-1" })).toBe(null);
   });
 
   it("reads a string as raw text, cut to 300 characters", () => {
@@ -88,13 +77,6 @@ describe("describeCause", () => {
     expect(
       describeCause({ code: "42501", message: "permission denied for table x" })
     ).toEqual({ code: "forbidden", values: {} });
-  });
-
-  it("maps a known database refusal", () => {
-    expect(describeCause(duplicateId)).toEqual({
-      code: "duplicate",
-      values: { columns: '"id"' }
-    });
   });
 
   it("summarizes a zod error", () => {

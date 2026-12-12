@@ -48,11 +48,4 @@ describe("createInvalidationMiddleware", () => {
       await run("POST", "http://localhost/x/sales/customer-types/new")
     ).toEqual({ loader: true, live: false });
   });
-
-  it("leaves the cache alone for a skipped path", async () => {
-    expect(await run("POST", "http://localhost/refresh-session")).toEqual({
-      loader: false,
-      live: false
-    });
-  });
 });

@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Payment requests: what a request may hold against its invoice, and how it
-// moves. Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// moves. Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 import {
   createAutomaticPaymentRequest,
   createPaymentRequest,
+  fitPaymentRequestsToBalance,
   markPaymentRequestPlanned,
   markPaymentRequestReady,
   PAYMENT_REQUEST_MAPPING_ENTITY,
@@ -294,6 +295,144 @@ describe("changing a request", () => {
       status: "Planned",
       paymentId: null,
       amount: 100
+    });
+  });
+});
+
+describe("a payment on the invoice", () => {
+  /** A Posted payment of `amount` on the invoice, then the fit its post runs. */
+  async function pay(
+    company: Company,
+    i: Awaited<ReturnType<typeof invoiceOf>>,
+    amount: number
+  ) {
+    const { companyId } = company;
+    const paymentId = await seed(company, async (trx) => {
+      const payment = await trx
+        .insertInto("payment")
+        .values({
+          paymentId: `PAY-${company.prefix}`,
+          paymentType: "Disbursement",
+          status: "Posted",
+          supplierId: company.supplierId,
+          paymentDate: "2026-11-30",
+          currencyCode: "USD",
+          exchangeRate: 1,
+          totalAmount: amount,
+          bankAccount: company.account("bank"),
+          companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("invoiceSettlement")
+        .values({
+          paymentId: payment.id,
+          targetPurchaseInvoiceId: i.invoiceId,
+          sourceAmount: amount,
+          appliedAmount: amount,
+          sourceExchangeRate: 1,
+          targetExchangeRate: 1,
+          appliedDate: "2026-11-30",
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      return payment.id;
+    });
+    const fit = () =>
+      company.db.transaction().execute((trx) =>
+        fitPaymentRequestsToBalance(trx, {
+          ...i.actor,
+          paymentId,
+          purchaseInvoiceIds: [i.invoiceId]
+        })
+      );
+    return { changed: await fit(), fit };
+  }
+
+  test("a payment that settles the invoice cancels the open requests Ramp does not hold", async ({
+    company
+  }) => {
+    const i = await invoiceOf(company);
+    const planned = await i.add(300);
+    const ready = await i.add(700, "Ready");
+
+    const { changed, fit } = await pay(company, i, 1000);
+
+    expect(changed.map((request) => request.id).sort()).toEqual(
+      [planned.id, ready.id].sort()
+    );
+    expect((await i.status(planned.id)).status).toBe("Cancelled");
+    expect((await i.status(ready.id)).status).toBe("Cancelled");
+    // A retried post finds nothing left to cut.
+    expect(await fit()).toEqual([]);
+  });
+
+  test("a payment shrinks a request the remaining balance partly covers", async ({
+    company
+  }) => {
+    // 1,000 owed, 400 + 600 requested. A payment of 700 leaves 300: the
+    // newer request (600) goes, and the older one keeps the 300 still owed.
+    const i = await invoiceOf(company);
+    const older = await i.add(400);
+    const newer = await i.add(600, "Ready");
+
+    await pay(company, i, 700);
+
+    expect(await i.status(newer.id)).toMatchObject({ status: "Cancelled" });
+    expect(await i.status(older.id)).toMatchObject({
+      status: "Planned",
+      amount: 300
+    });
+  });
+
+  test("a payment cuts the automatic request before one a person added", async ({
+    company
+  }) => {
+    const i = await invoiceOf(company);
+    const { request: automatic } = await createPaymentRequest(company.db, {
+      ...i.actor,
+      target: { purchaseInvoiceId: i.invoiceId },
+      status: "Ready",
+      amount: 500,
+      dueDate: "2026-12-15",
+      isAutomatic: true
+    });
+    const added = await i.add(500, "Ready");
+
+    await pay(company, i, 500);
+
+    expect((await i.status(automatic.id)).status).toBe("Cancelled");
+    expect(await i.status(added.id)).toMatchObject({
+      status: "Ready",
+      amount: 500
+    });
+  });
+
+  test("a payment leaves a request Ramp already holds", async ({ company }) => {
+    // Ramp has no way to drop a draft bill: only a person there can.
+    const i = await invoiceOf(company);
+    const request = await i.add(1000, "Ready");
+    await company.db
+      .insertInto("externalIntegrationMapping")
+      .values({
+        entityType: PAYMENT_REQUEST_MAPPING_ENTITY,
+        entityId: request.id,
+        integration: "ramp",
+        externalId: `draft-${request.id}`,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+
+    const { changed } = await pay(company, i, 1000);
+
+    expect(changed).toEqual([]);
+    expect(await i.status(request.id)).toMatchObject({
+      status: "Ready",
+      amount: 1000
     });
   });
 });

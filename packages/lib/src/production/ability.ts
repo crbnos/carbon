@@ -110,16 +110,19 @@ function abilityRefusalMessage(shortfall: AbilityShortfall): string {
   return `You need the ${shortfall.processName} ability to work on this operation.${expired} ${how}`;
 }
 
-/**
- * The refusal text when the operator may not do production work on this
- * operation (the process's policy is 'Block'); null when the work may go ahead.
- */
+/** The refusal text when the shortfall's policy is 'Block'; null when the work may go ahead. */
+export function abilityBlockMessage(
+  shortfall: AbilityShortfall | null
+): string | null {
+  return shortfall?.policy === "Block"
+    ? abilityRefusalMessage(shortfall)
+    : null;
+}
+
+/** `abilityBlockMessage` on the operator's shortfall, read here. */
 export async function abilityBlockRefusal(
   client: Client,
   args: { operationId: string; employeeId: string; companyId: string }
 ): Promise<string | null> {
-  const shortfall = await getAbilityShortfall(client, args);
-  return shortfall?.policy === "Block"
-    ? abilityRefusalMessage(shortfall)
-    : null;
+  return abilityBlockMessage(await getAbilityShortfall(client, args));
 }

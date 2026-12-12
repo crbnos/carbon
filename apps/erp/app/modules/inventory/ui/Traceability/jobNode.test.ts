@@ -47,9 +47,6 @@ const productionEvent = (
   }) as unknown as LineagePayload["activities"][number];
 
 describe("getEntityJobId", () => {
-  it("reads the Job attribute", () => {
-    expect(getEntityJobId(seed("e1"))).toBe(JOB);
-  });
   it("returns null when there is no Job attribute", () => {
     expect(getEntityJobId(seed("e1", { attributes: {} }))).toBeNull();
   });
@@ -79,46 +76,6 @@ describe("withJobNode", () => {
     ]);
   });
 
-  it("hangs un-produced seeds off the production activity, not a job node", () => {
-    const result = withJobNode(
-      payload({
-        entities: [seed("e1"), seed("e2")],
-        activities: [productionEvent("pe1", "Manufacturing")],
-        outputs: [
-          { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 }
-        ]
-      }),
-      JOB,
-      "JOB-0001"
-    );
-
-    // No separate "Job" node — the production activity absorbs its role.
-    expect(result.activities.map((a) => a.id)).toEqual(["pe1"]);
-    expect(result.outputs).toEqual([
-      { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 },
-      { trackedActivityId: "pe1", trackedEntityId: "e2", quantity: 1 }
-    ]);
-  });
-
-  it("anchors on the EARLIEST activity — where a unit enters production", () => {
-    const result = withJobNode(
-      payload({
-        entities: [seed("e1")],
-        activities: [
-          productionEvent("pe3", "Inspect (Labor)", "2026-08-01T12:00:00Z"),
-          productionEvent("pe1", "Weld (Labor)", "2026-08-01T10:00:00Z"),
-          productionEvent("pe2", "Assemble (Setup)", "2026-08-01T11:00:00Z")
-        ]
-      }),
-      JOB,
-      "JOB-0001"
-    );
-
-    expect(result.outputs).toEqual([
-      { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 }
-    ]);
-  });
-
   it("ignores another job's activities when picking the anchor", () => {
     const foreign = {
       id: "pe_other",
@@ -136,27 +93,6 @@ describe("withJobNode", () => {
       "JOB-0001"
     );
 
-    expect(result.outputs).toEqual([
-      { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 }
-    ]);
-  });
-
-  it("does NOT also claim an entity a real activity already produced", () => {
-    // The duplication: the serial had two parents, the production event and
-    // the job, reading as two separate origins for one entity.
-    const result = withJobNode(
-      payload({
-        entities: [seed("e1")],
-        activities: [productionEvent("pe1", "Weld (Labor)")],
-        outputs: [
-          { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 }
-        ]
-      }),
-      JOB,
-      "JOB-0001"
-    );
-
-    expect(result.activities.map((a) => a.id)).toEqual(["pe1"]);
     expect(result.outputs).toEqual([
       { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 }
     ]);

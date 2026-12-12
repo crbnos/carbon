@@ -22,5 +22,5 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
     return data({ items: [] }, 500);
   }
-  return { items: items.data };
+  return { items: items.data ?? [] };
 }

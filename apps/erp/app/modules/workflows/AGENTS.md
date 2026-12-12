@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/workflows
 cd apps/erp && pnpm exec vitest list app/modules/workflows
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: none for this module. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - The unit tests here are the builder's pure helpers, under `apps/erp/app/modules/workflows/ui/Builder/`.
 - The plan gate on creating a workflow: `apps/erp/app/modules/shared/shared.platform-operations.test.ts`.
 - The definition, validator and trigger sync are tested in `packages/ee/src/workflows/`; the matcher and engine in `packages/jobs/src/workflows/`.
@@ -70,7 +70,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Engine, matcher and catalog: `packages/jobs/src/workflows/docs/workflow-engine.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md`, `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 - Run history: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
-- Publish and unpublish: `.ai/specs/2026-08-24-workflow-publish-unpublish.md`
+- Publish and unpublish: `.ai/specs/implemented/2026-08-24-workflow-publish-unpublish.md`
 - Builder canvas: `.ai/specs/implemented/2026-07-31-workflows-builder-canvas.md`
 
 ## Feature guides

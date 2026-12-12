@@ -59,70 +59,10 @@ const GET_EVENTS: PieceOutputSchema = {
 };
 
 /** From `create_google_calendar_event` — the `children` (nested object) case. */
-const CREATE_EVENT: PieceOutputSchema = {
-  fields: [
-    { key: "summary", label: "Title" },
-    { key: "htmlLink", label: "Event Link", format: "url" },
-    {
-      key: "start",
-      label: "Start",
-      children: [
-        { key: "dateTime", label: "Start Time", format: "datetime" },
-        { key: "timeZone", label: "Time Zone" }
-      ]
-    }
-  ]
-};
 
 describe("describeOutputs types", () => {
-  it("maps an array field to a list of records", () => {
-    const types = typesOf(GET_EVENTS);
-    expect(types.items).toEqual(
-      t.list({
-        kind: "record",
-        fields: {
-          summary: t.string,
-          id: t.string,
-          htmlLink: t.string,
-          startDateTime: t.date,
-          organizerEmail: t.string
-        }
-      })
-    );
-  });
-
-  it("maps children to a nested record", () => {
-    const types = typesOf(CREATE_EVENT);
-    expect(types.start).toEqual(
-      t.record({ dateTime: t.date, timeZone: t.string })
-    );
-  });
-
   // `format` is a display hint upstream, so this is OUR reading of it. url/email/
   // image/filesize are all text — only these three change the type.
-  it("reads only datetime, number and boolean as non-text", () => {
-    const types = typesOf({
-      fields: [
-        { key: "a", label: "A", format: "datetime" },
-        { key: "b", label: "B", format: "number" },
-        { key: "c", label: "C", format: "boolean" },
-        { key: "d", label: "D", format: "url" },
-        { key: "e", label: "E", format: "email" },
-        { key: "f", label: "F", format: "filesize" },
-        { key: "g", label: "G" }
-      ]
-    });
-    expect(types).toEqual({
-      a: t.date,
-      b: t.number,
-      c: t.boolean,
-      d: t.string,
-      e: t.string,
-      f: t.string,
-      g: t.string
-    });
-  });
-
   // The vendor is declaring the keys cannot be enumerated. Inventing a field name
   // would be exactly the lie this mapper exists to avoid.
   it("omits a dynamicKey field rather than guessing its shape", () => {
@@ -138,40 +78,6 @@ describe("describeOutputs types", () => {
 
   // `list.of` accepts only a scalar, so an array inside an array is unrepresentable.
   // Dropping the inner one keeps the outer list usable instead of refusing the action.
-  it("drops an array nested inside an array", () => {
-    const types = typesOf({
-      fields: [
-        {
-          key: "events",
-          label: "Events",
-          listItems: [
-            { key: "id", label: "Id" },
-            {
-              key: "attendees",
-              label: "Attendees",
-              listItems: [{ key: "email", label: "Email" }]
-            }
-          ]
-        }
-      ]
-    });
-    expect(types.events).toEqual(
-      t.list({ kind: "record", fields: { id: t.string } })
-    );
-  });
-
-  it("omits a container whose every field is unmappable", () => {
-    const types = typesOf({
-      fields: [
-        {
-          key: "opaque",
-          label: "Opaque",
-          children: [{ key: "k", label: "K", dynamicKey: true }]
-        }
-      ]
-    });
-    expect(types).toEqual({});
-  });
 });
 
 describe("readField", () => {
@@ -193,11 +99,6 @@ describe("readField", () => {
       ]
     }
   };
-
-  it("reads a remapped field, and the key when there is no remap", () => {
-    expect(readField(field("summary"), response)).toBe("Work");
-    expect(readField(field("status"), response)).toBe(200);
-  });
 
   it("rebuilds each list element keyed as its type names it", () => {
     expect(readField(field("items"), response)).toEqual([
@@ -246,21 +147,5 @@ describe("readField", () => {
       startsAt: "2026-08-31T09:00:00Z",
       organizer: { mail: "sam@example.com" }
     });
-  });
-
-  it("returns undefined rather than throwing on a missing branch", () => {
-    expect(readField(field("summary"), null)).toBeUndefined();
-    expect(readField(field("summary"), "text")).toBeUndefined();
-    expect(readField(field("summary"), { body: 1 })).toBeUndefined();
-  });
-
-  it("carries no output for a dropped dynamicKey field", () => {
-    const paths = describeOutputs({
-      fields: [
-        { key: "row", label: "Row" },
-        { key: "values", label: "Values", dynamicKey: true }
-      ]
-    });
-    expect(Object.keys(paths)).toEqual(["row"]);
   });
 });

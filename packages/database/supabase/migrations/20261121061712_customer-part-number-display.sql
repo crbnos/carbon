@@ -1,4 +1,4 @@
--- Part I of .ai/specs/2026-11-19-part-number-display.md: which part numbers
+-- Part I of .ai/specs/implemented/2026-11-19-part-number-display.md: which part numbers
 -- customer documents print. Each line stores its choice. A null choice is a
 -- legacy line: it prints as its surface printed before this migration.
 

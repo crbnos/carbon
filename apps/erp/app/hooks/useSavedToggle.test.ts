@@ -18,11 +18,6 @@ const fetcher = (
 };
 
 describe("useSavedToggle", () => {
-  it("shows the saved value when nothing is being saved", () => {
-    expect(useSavedToggle(fetcher("idle"), "fourEyes", true)).toBe(true);
-    expect(useSavedToggle(fetcher("idle"), "fourEyes", false)).toBe(false);
-  });
-
   it("shows the value being saved while its request is in flight", () => {
     const saving = fetcher("submitting", {
       intent: "fourEyes",

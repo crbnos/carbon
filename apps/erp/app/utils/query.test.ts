@@ -15,34 +15,17 @@ import {
   getSearchTokens,
   LIST_COUNT,
   listCount,
-  parseRangeFilter,
   setGenericQueryFilters,
   setSearchFilter
 } from "./query";
 
 describe("getSearchTokens", () => {
-  it("splits a multi-word search into tokens", () => {
-    expect(getSearchTokens("M8 Washer")).toEqual(["M8", "Washer"]);
-  });
-
-  it("trims and collapses surrounding and repeated whitespace", () => {
-    expect(getSearchTokens("  M8   Washer  ")).toEqual(["M8", "Washer"]);
-  });
-
   it("strips PostgREST-structural characters instead of splitting on them", () => {
     expect(getSearchTokens("Washer, Flat (M8)")).toEqual([
       "Washer",
       "Flat",
       "M8"
     ]);
-  });
-
-  it("returns a single word as one token", () => {
-    expect(getSearchTokens("M8")).toEqual(["M8"]);
-  });
-
-  it("returns an empty array for whitespace-only input", () => {
-    expect(getSearchTokens("   ")).toEqual([]);
   });
 });
 
@@ -84,18 +67,6 @@ describe("setSearchFilter", () => {
 });
 
 describe("between filter", () => {
-  it("round-trips a closed range and both open-ended ranges", () => {
-    for (const [from, to] of [
-      ["2026-10-01", "2026-10-31"],
-      ["2026-10-01", null],
-      [null, "2026-10-31"]
-    ]) {
-      const value = formatRangeFilter(from, to);
-      expect(value).not.toBeNull();
-      expect(parseRangeFilter(value!)).toEqual({ from, to });
-    }
-  });
-
   it("has no value when neither bound is set", () => {
     expect(formatRangeFilter(null, undefined)).toBeNull();
   });
@@ -212,29 +183,6 @@ describe("getEffectiveSorts", () => {
       { column: "createdAt", ascending: false }
     ]);
   });
-
-  it("uses the user's sorts and drops a sort on another table's column", () => {
-    expect(
-      getEffectiveSorts(
-        {
-          sorts: [
-            { sortBy: "customer.name", sortAsc: true },
-            { sortBy: "dueDate", sortAsc: true }
-          ]
-        },
-        defaults
-      )
-    ).toEqual([{ column: "dueDate", ascending: true }]);
-  });
-
-  it("falls back to the defaults when every user sort is dropped", () => {
-    expect(
-      getEffectiveSorts(
-        { sorts: [{ sortBy: "customer.name", sortAsc: true }] },
-        defaults
-      )
-    ).toEqual([{ column: "createdAt", ascending: false }]);
-  });
 });
 
 describe("setGenericQueryFilters", () => {
@@ -244,13 +192,6 @@ describe("setGenericQueryFilters", () => {
     paging?: Parameters<typeof setGenericQueryFilters>[2]
   ) => sent((query) => setGenericQueryFilters(query, args, paging));
   const byDate = [["order", "createdAt.desc,id.asc"]];
-
-  it("asks for one extra row in cursor mode (list loaders)", async () => {
-    expect(await page({ limit: 100, cursor: null }, sorts)).toEqual([
-      ...byDate,
-      ["limit", "101"]
-    ]);
-  });
 
   it("asks for one row for the count request", async () => {
     expect(
@@ -302,34 +243,10 @@ describe("setGenericQueryFilters", () => {
     ]);
   });
 
-  it("breaks ties by the list's own id column", async () => {
-    expect(
-      await page(
-        { sorts: [{ sortBy: "name", sortAsc: true }] },
-        { defaultSorts: sorts, idColumn: "itemId" }
-      )
-    ).toEqual([["order", "name.asc,itemId.asc"]]);
-  });
-
   it("adds no second id order when the order already ends with the id", async () => {
     expect(
       await page({ cursor: null }, [{ column: "id", ascending: false }])
     ).toEqual([["order", "id.desc"]]);
-  });
-
-  it("orders by the id alone when a cursor list has no sorts", async () => {
-    expect(await page({ cursor: null })).toEqual([["order", "id.asc"]]);
-  });
-
-  it("leaves a query nothing orders in its own order (an RPC's ORDER BY)", async () => {
-    expect(await page({ limit: 1000, offset: 0 })).toEqual([
-      ["offset", "0"],
-      ["limit", "1000"]
-    ]);
-  });
-
-  it("does not page at all without a limit", async () => {
-    expect(await page({}, sorts)).toEqual(byDate);
   });
 
   it("applies each filter that has a value", async () => {

@@ -1,8 +1,7 @@
 # Purchase cost-layer / GL consistency (PPV double-count fix) — implementation plan
 
 **Spec:** none (combined diagnose+plan; design decisions resolved below — veto before /execute)
-**Research:** `.ai/research/purchase-price-variance-actual-costing.md` (SAP/BC/NetSuite/Odoo/Epicor
-survey — validates D1–D3, D7; Odoo 16's correction-SVL redesign is structurally identical to this
+**Research:** a SAP/BC/NetSuite/Odoo/Epicor survey (validates D1–D3, D7; Odoo 16's correction-SVL redesign is structurally identical to this
 plan) + production root-cause session 2026-07-10 (journal JE-2026-07-000001…000009, Acme Inc.
 company `8Qft6S8aTR467wJdYNZCtt`)
 **Branch:** `fix/purchase-cost-layer-gl-consistency`
@@ -84,7 +83,7 @@ mutation; `remainingQuantity` stays the only mutable column).
 - The no-PO direct-invoice branch (`post-purchase-invoice/index.ts:741-854`) — already consistent
   (layer + GL both at invoice cost).
 - Production data correction (D9 — manual follow-up JE).
-- Xero sync (`.ai/rules/accounting-sync-handlers.md` — unrelated).
+- Xero sync (`.claude/rules/feature-guides/accounting-sync-handlers.md` — unrelated).
 - The **Fixed Asset** invoice-line branch (`post-purchase-invoice/index.ts` ~1148–1247) has the
   same variance double-count in the FA subledger (PPV expensed AND `acquisitionCost` inflated
   with no GL asset debit) — tracked as a separate spawned task; do NOT touch the
@@ -733,12 +732,6 @@ follow-up if line-level FX shows up during testing.
 
 **Depends on:** Task 11 (document what shipped, not what was planned)
 **Files:**
-- Create: `.ai/rules/inventory-cost-layers.md` with `paths:` frontmatter covering
-  `packages/database/supabase/functions/post-receipt/**`,
-  `packages/database/supabase/functions/post-purchase-invoice/**`,
-  `packages/database/supabase/functions/shared/calculate-cogs.ts`,
-  `packages/database/supabase/functions/update-purchased-prices/**`
-- Modify: `.ai/lessons.md` — one entry
 - Modify: `.ai/specs/2026-07-04-inventory-valuation-completeness.md` — premise note
 
 **Steps:**
@@ -757,7 +750,7 @@ follow-up if line-level FX shows up during testing.
 
 **Verify:**
 ```bash
-ls .ai/rules/inventory-cost-layers.md && grep -n "inventory-cost-layers" AGENTS.md
+grep -n "inventory-cost-layers" AGENTS.md
 # Expected: file exists; one Task Router row references it
 ```
 

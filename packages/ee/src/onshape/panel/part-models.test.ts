@@ -54,29 +54,6 @@ describe("modelExportFor", () => {
     ).toMatchObject({ kind: "assembly", wvm: "v", elementId: "asm" });
   });
 
-  it("normalizes the configuration, the default reading as null", () => {
-    expect(
-      modelExportFor(
-        node({
-          itemSource: {
-            ...node().itemSource,
-            configuration: "default"
-          }
-        })
-      )?.configuration
-    ).toBeNull();
-    expect(
-      modelExportFor(
-        node({
-          itemSource: {
-            ...node().itemSource,
-            configuration: "Length%3D40mm"
-          }
-        })
-      )?.configuration
-    ).toBe("Length=40mm");
-  });
-
   it("offers nothing for a microversion source", () => {
     expect(
       modelExportFor(

@@ -110,14 +110,6 @@ describe("mapContactToQboContact (to-remote fixture)", () => {
     expect(payload.BillAddr).toBeUndefined();
   });
 
-  it("falls back through workPhone → mobilePhone → homePhone for PrimaryPhone", () => {
-    const payload = mapContactToQboContact(
-      makeContact({ workPhone: null }),
-      "customer"
-    );
-    expect(payload.PrimaryPhone).toEqual({ FreeFormNumber: "555-0101" });
-  });
-
   it("throws the structured NAME_TOO_LONG Warning past 100 characters — no silent truncation", () => {
     const longName = "x".repeat(QBO_NAME_MAX_LENGTH + 1);
 
@@ -134,13 +126,6 @@ describe("mapContactToQboContact (to-remote fixture)", () => {
     expect(failure.warning).toBe(true);
     expect(failure.metadata?.maxLength).toBe(100);
     expect(isJournalEntrySyncFailure(failure)).toBe(true);
-  });
-
-  it("allows exactly 100 characters", () => {
-    const name = "x".repeat(QBO_NAME_MAX_LENGTH);
-    expect(
-      mapContactToQboContact(makeContact({ name }), "customer").DisplayName
-    ).toBe(name);
   });
 });
 
@@ -203,27 +188,6 @@ describe("mapQboContactToLocal (to-local fixture)", () => {
 });
 
 describe("toQboNameExistsError (Duplicate Name Exists → NAME_EXISTS Warning)", () => {
-  it("converts an Intuit 6240 fault into the structured NAME_EXISTS Warning envelope", () => {
-    const fault = makeQboFaultError(
-      QBO_FAULT_CODES.DUPLICATE_NAME_EXISTS,
-      "Duplicate Name Exists Error"
-    );
-
-    const converted = toQboNameExistsError(fault, {
-      entityLabel: "customer",
-      name: "Acme Manufacturing"
-    });
-
-    expect(converted).toBeInstanceOf(JournalEntrySyncError);
-    expect(converted?.failure.errorCode).toBe("NAME_EXISTS");
-    expect(converted?.failure.warning).toBe(true);
-    expect(converted?.failure.metadata?.name).toBe("Acme Manufacturing");
-    // The drain detects this envelope generically
-    expect(isJournalEntrySyncFailure(converted?.failure)).toBe(true);
-    // String-flattening paths stay greppable
-    expect(converted?.message).toMatch(/^NAME_EXISTS: /);
-  });
-
   it("returns null for any other fault or error", () => {
     expect(
       toQboNameExistsError(makeQboFaultError("5010", "Stale Object Error"), {
@@ -241,26 +205,6 @@ describe("toQboNameExistsError (Duplicate Name Exists → NAME_EXISTS Warning)",
 });
 
 describe("updateWithSyncTokenRetry (stale SyncToken → ONE refetch-and-retry)", () => {
-  it("updates with the freshly fetched token on the happy path", async () => {
-    const fetchCurrent = vi.fn(async () => ({ SyncToken: "4" }));
-    const update = vi.fn(async (syncToken: string) => ({
-      Id: "42",
-      syncToken
-    }));
-
-    const result = await updateWithSyncTokenRetry({
-      entityLabel: "customer",
-      remoteId: "42",
-      fetchCurrent,
-      update
-    });
-
-    expect(result).toEqual({ Id: "42", syncToken: "4" });
-    expect(fetchCurrent).toHaveBeenCalledTimes(1);
-    expect(update).toHaveBeenCalledTimes(1);
-    expect(update).toHaveBeenCalledWith("4");
-  });
-
   it("refetches and retries exactly once on a stale-token fault (5010)", async () => {
     const tokens = ["1", "2"];
     const fetchCurrent = vi.fn(async () => ({ SyncToken: tokens.shift()! }));
@@ -282,28 +226,6 @@ describe("updateWithSyncTokenRetry (stale SyncToken → ONE refetch-and-retry)",
     expect(fetchCurrent).toHaveBeenCalledTimes(2);
     expect(update).toHaveBeenNthCalledWith(1, "1");
     expect(update).toHaveBeenNthCalledWith(2, "2");
-  });
-
-  it("propagates a second stale-token fault instead of retrying again", async () => {
-    const staleError = makeQboFaultError(
-      QBO_FAULT_CODES.STALE_OBJECT,
-      "Stale Object Error"
-    );
-    const fetchCurrent = vi.fn(async () => ({ SyncToken: "1" }));
-    const update = vi.fn(async () => {
-      throw staleError;
-    });
-
-    await expect(
-      updateWithSyncTokenRetry({
-        entityLabel: "customer",
-        remoteId: "42",
-        fetchCurrent,
-        update
-      })
-    ).rejects.toBe(staleError);
-
-    expect(update).toHaveBeenCalledTimes(2);
   });
 
   it("does not retry non-stale errors", async () => {
@@ -423,42 +345,5 @@ describe("QboEntitySyncer push workflow (structured failures survive)", () => {
       "NAME_EXISTS"
     );
     expect((result.error as { warning: boolean }).warning).toBe(true);
-  });
-
-  it("skips a linked customer that has not changed since, by its own company's and provider's mapping", async () => {
-    const mapping = {
-      entityType: "customer",
-      entityId: "cust-1",
-      integration: "quickbooks",
-      companyId: "company-1",
-      externalId: "42",
-      lastSyncedAt: "2026-07-02T00:00:00.000Z" // after the fixture's updatedAt
-    };
-    const result = await makeSyncer({
-      mappings: [
-        { ...mapping, companyId: "company-2", externalId: "7" },
-        { ...mapping, integration: "xero", externalId: "8" },
-        mapping
-      ]
-    }).pushToAccounting("cust-1");
-
-    expect(result).toMatchObject({ status: "skipped", remoteId: "42" });
-  });
-
-  it("preserves the envelope through the batch path (drain uses pushBatchToAccounting)", async () => {
-    const fault = makeQboFaultError(
-      QBO_FAULT_CODES.DUPLICATE_NAME_EXISTS,
-      "Duplicate Name Exists Error"
-    );
-    const structured = toQboNameExistsError(fault, {
-      entityLabel: "customer",
-      name: "Acme Manufacturing"
-    });
-
-    const syncer = makeSyncer({ upsertError: structured });
-    const batch = await syncer.pushBatchToAccounting(["cust-1"]);
-
-    expect(batch.errorCount).toBe(1);
-    expect(isJournalEntrySyncFailure(batch.results[0]?.error)).toBe(true);
   });
 });

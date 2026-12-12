@@ -1,5 +1,5 @@
 -- A company's base currency can change until it records its first
--- transaction (spec .ai/specs/2026-11-21-base-currency-change.md).
+-- transaction (spec .ai/specs/implemented/2026-11-21-base-currency-change.md).
 --
 -- 1. base_currency_change_blockers(company) lists why a change is refused,
 --    one reason code per failing check. The ERP reads it to show the

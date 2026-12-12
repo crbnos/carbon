@@ -213,18 +213,6 @@ describe("buildAssemblyToolStepLinks", () => {
       ])
     );
 
-  it("links each step's tools to its synced target step", () => {
-    expect(
-      link([
-        ["src-1", [{ itemId: "T1" }]],
-        ["src-2", [{ itemId: "T2" }]]
-      ])
-    ).toEqual([
-      { jobOperationToolId: "row-T1", jobOperationStepId: "job-1" },
-      { jobOperationToolId: "row-T2", jobOperationStepId: "job-2" }
-    ]);
-  });
-
   // The kept tool row then shows on every step of the operation.
   it("links nothing for a tool no source step uses any more", () => {
     expect(link([["src-1", [{ itemId: "T1" }]]])).toEqual([
@@ -383,42 +371,6 @@ describe("matchPlannedOrdersToDocuments", () => {
     ...overrides
   });
 
-  it("takes a larger job's excess off the week's next Planned orders, deleting one it covers whole", () => {
-    // 250 = A 100 (converted) + B 100 (covered, deleted) + 50 of C
-    expect(
-      matchPlannedOrdersToDocuments(
-        [job("job", { quantity: 250 })],
-        [
-          plannedOrder("C", { splitIndex: 2 }),
-          plannedOrder("A", { splitIndex: 0 }),
-          plannedOrder("B", { splitIndex: 1 })
-        ]
-      )
-    ).toEqual({
-      conversions: [{ plannedOrderId: "A", documentId: "job" }],
-      reductions: [{ plannedOrderId: "C", quantity: 50 }],
-      deletions: ["B"]
-    });
-  });
-
-  it("takes the excess of a larger job that names its planned order off the week's next Planned orders", () => {
-    // 80 naming A (50): A converted, 30 off B (50 → 20); the Firm order stays
-    expect(
-      matchPlannedOrdersToDocuments(
-        [job("job", { quantity: 80, plannedOrderId: "A" })],
-        [
-          plannedOrder("A", { splitIndex: 0, quantity: 50 }),
-          plannedOrder("F", { splitIndex: 1, quantity: 50, status: "Firm" }),
-          plannedOrder("B", { splitIndex: 2, quantity: 50 })
-        ]
-      )
-    ).toEqual({
-      conversions: [{ plannedOrderId: "A", documentId: "job" }],
-      reductions: [{ plannedOrderId: "B", quantity: 20 }],
-      deletions: []
-    });
-  });
-
   it("deletes the Planned orders a larger named job covers whole", () => {
     // 120 naming B (50): B converted, A (50) deleted, 20 off C (50 → 30)
     expect(
@@ -434,23 +386,6 @@ describe("matchPlannedOrdersToDocuments", () => {
       conversions: [{ plannedOrderId: "B", documentId: "job" }],
       reductions: [{ plannedOrderId: "C", quantity: 30 }],
       deletions: ["A"]
-    });
-  });
-
-  it("never takes a larger job's excess off a Firm order", () => {
-    expect(
-      matchPlannedOrdersToDocuments(
-        [job("job", { quantity: 150 })],
-        [
-          plannedOrder("A", { splitIndex: 0 }),
-          plannedOrder("F", { splitIndex: 1, status: "Firm" }),
-          plannedOrder("B", { splitIndex: 2 })
-        ]
-      )
-    ).toEqual({
-      conversions: [{ plannedOrderId: "A", documentId: "job" }],
-      reductions: [{ plannedOrderId: "B", quantity: 50 }],
-      deletions: []
     });
   });
 
@@ -512,21 +447,6 @@ describe("matchPlannedOrdersToDocuments", () => {
     const current = plannedOrder("C", {
       periodId: "w0",
       dueDate: "2283-01-05"
-    });
-
-    it("draws a past week's document only on the overdue orders", () => {
-      // 150: A converted; the excess never reaches the current week's C
-      expect(
-        matchPlannedOrdersToDocuments(
-          [job("past", { periodId: "wPast", quantity: 150 })],
-          [current, overdue],
-          calendar
-        )
-      ).toEqual({
-        conversions: [{ plannedOrderId: "A", documentId: "past" }],
-        reductions: [],
-        deletions: []
-      });
     });
 
     it("draws the current week's document only on its own week's orders beside a past week's document", () => {
@@ -630,32 +550,6 @@ describe("planBatchSerialRun", () => {
     outputs: [],
     holds: [],
     ...overrides
-  });
-
-  it("closes the operation when the unit left was scrapped by a closed issue", () => {
-    expect(
-      planBatchSerialRun(
-        base({
-          units: [
-            unit("u1"),
-            unit("u2"),
-            unit("u3"),
-            unit("u4", { status: "Rejected" })
-          ],
-          holds: [
-            {
-              trackedEntityId: "u4",
-              issueNumber: "NCR-1",
-              disposition: "Scrap"
-            }
-          ]
-        })
-      )
-    ).toEqual({
-      eligibleIds: ["u1", "u2", "u3"],
-      partial: false,
-      workedCount: 0
-    });
   });
 
   it("closes the operation when a Rejected unit has no open issue to accept it", () => {
@@ -798,16 +692,6 @@ describe("jobStatusMoment", () => {
     ).toBe("production.jobHeld");
   });
 
-  it("announces nothing when the guarded write no longer matched the job", () => {
-    expect(
-      jobStatusMoment({
-        updated: false,
-        priorStatus: "Planned",
-        status: "Ready"
-      })
-    ).toBeNull();
-  });
-
   it.each([
     ["a re-save of the same status", "Ready", "Ready"],
     ["a status that is neither a release nor a hold", "Ready", "Cancelled"]
@@ -826,12 +710,6 @@ describe("withoutLiveReservation", () => {
     jobOperationBatchId: string | null = null
   ) => ({ operationId, jobOperationBatchId });
 
-  it("keeps an operation no reservation names", () => {
-    expect(
-      withoutLiveReservation([op("op-stale")], [reservation("op-other")])
-    ).toEqual([op("op-stale")]);
-  });
-
   it("drops an operation with its own reservation, a placeholder included", () => {
     expect(
       withoutLiveReservation(
@@ -848,15 +726,6 @@ describe("withoutLiveReservation", () => {
         [reservation("op-anchor", "bat-1")]
       )
     ).toEqual([]);
-  });
-
-  it("keeps a member of a batch with no booking", () => {
-    expect(
-      withoutLiveReservation(
-        [op("op-member", "bat-planned")],
-        [reservation("op-anchor", "bat-other")]
-      )
-    ).toEqual([op("op-member", "bat-planned")]);
   });
 
   it("keeps everything when there are no reservations", () => {

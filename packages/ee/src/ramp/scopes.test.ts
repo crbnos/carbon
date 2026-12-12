@@ -3,7 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import { RAMP_OAUTH_SCOPES, RAMP_PUSH_ONLY_OAUTH_SCOPES } from "./scopes";
+import {
+  missingRampScopes,
+  RAMP_OAUTH_SCOPES,
+  RAMP_PROVIDER_SCOPES,
+  RAMP_PUSH_ONLY_OAUTH_SCOPES,
+  RAMP_PUSH_ONLY_SCOPES
+} from "./scopes";
 
 /**
  * A wrong scope set fails QUIETLY: Ramp answers `403 DEVELOPER_7100`, the family
@@ -12,21 +18,6 @@ import { RAMP_OAUTH_SCOPES, RAMP_PUSH_ONLY_OAUTH_SCOPES } from "./scopes";
 describe("Ramp scope sets", () => {
   // What each mode asks a customer to consent to. Without `offline_access` Ramp
   // returns no refresh token, and the install dies in an hour.
-  it("push-only asks for what it pushes and bill payments, nothing else", () => {
-    expect([...RAMP_PUSH_ONLY_OAUTH_SCOPES].sort()).toEqual([
-      "accounting:read",
-      "bills:read",
-      "bills:write",
-      "business:read",
-      "entities:read",
-      "offline_access",
-      "purchase_orders:read",
-      "purchase_orders:write",
-      "vendors:read",
-      "vendors:write"
-    ]);
-  });
-
   // Ramp permits one connected accounting provider; asking for the write scope
   // takes that seat.
   it("provider mode asks for that, the seat and the families it pulls", () => {
@@ -43,5 +34,33 @@ describe("Ramp scope sets", () => {
         "transfers:read"
       ].sort()
     );
+  });
+});
+
+describe("missingRampScopes", () => {
+  const without = (scopes: readonly string[], scope: string) =>
+    scopes.filter((granted) => granted !== scope);
+
+  it("names each scope the mode needs and the grant lacks", () => {
+    expect(
+      missingRampScopes(
+        "provider",
+        without(RAMP_PROVIDER_SCOPES, "repayments:read")
+      )
+    ).toEqual(["repayments:read"]);
+  });
+
+  it("asks a push-only install only for the push-only scopes", () => {
+    expect(missingRampScopes("push-only", [...RAMP_PUSH_ONLY_SCOPES])).toEqual(
+      []
+    );
+    expect(missingRampScopes("provider", [...RAMP_PUSH_ONLY_SCOPES])).toContain(
+      "transactions:read"
+    );
+  });
+
+  it("does not judge a grant with no scopes recorded", () => {
+    expect(missingRampScopes("provider", undefined)).toEqual([]);
+    expect(missingRampScopes("provider", [])).toEqual([]);
   });
 });

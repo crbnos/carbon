@@ -22,16 +22,15 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
-- No browser test covers the planning screens.
+- Browser tests of Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order; Order from the drawer after Reschedule from today; Apply of a Cancel; Dismiss and Reopen; Firm and Unfirm), `tests/e2e/production/planning.e2e.ts` (Make from the drawer, then Release) and `tests/e2e/items/supersession.e2e.ts`.
 
 ## Rules no test proves yet
 
-- "Buy and Make" is planned as Buy and never exploded (`effectiveReplenishment`).
 - Plan-line demand nets its consumed PO line (`openProjectMaterialLines`).
-- A source line with no location is skipped (`planCompany`).
 - A run throws when the consumption window cannot be read (`runMrp`).
 - The cron throws when `mrpRunTime` or `company` cannot be read (`mrpFunction`).
-- A failed re-plan never fails the change (`replanAfterChange`).
+- A failed re-plan never fails the change (`replanAfterChange`): a planned order firmed or edited, or an item's planning saved.
+- Switching planning from stock levels queues a run, never runs one in the request (`requestMrpRun`, `mrpRequestedFunction`).
 - The drawer cannot move a supplier-promised due date (`updatePlanningPurchaseOrderLine`).
 - An assignee must pass `isActiveCompanyEmployee` (`assignProductionPlanningActions`, `assignPurchasingPlanningActions`).
 
@@ -48,6 +47,7 @@ cd tests && pnpm exec vitest list integration/planning
 
 - Scope — every run is company-wide. The payload's `type` and `id` are only logged.
 - Projection and forecast — a planner enters `demandProjection`; MRP writes `demandForecast` and `consumedQuantity`. Reads net `forecastQuantity - consumedQuantity`.
+- Reorder-point items — Fixed Reorder Quantity and Maximum Quantity. They never plan a forecast (`planDemandForecast`). With the company's `planReorderPointItemsFromStock` on, their common segment plans from on-hand and open supply alone: no demand nets (`demandExcluded` in `explodeBom`, the `stock_only` CTE of the planning RPCs, `generatePlanningActions`). Their demand rows are still written, and their own planned orders still explode to children. An item that gets no planned order (built inline as Make to Order, superseded) still nets and explodes its demand. A project without project stock is demand in the common segment, so it is excluded too. Delivery date promising still counts the demand.
 - `supplyForecast` — the Order buttons write it; a run only deletes it.
 - Planned orders — `plannedOrder`: Make or Buy supply MRP suggests, in the common segment, for an item on the planning grid (`eligibleOf`). The week's Order / Make action sums them and names none; a change action on a held one carries `plannedOrderId`. An order placed converts them (`convertPlannedOrdersForActions`). A planned order is never frozen.
 - Fence and horizon — the time fence (`planningTimeFenceDays`) holds planned orders in the engine. The horizon (`planningHorizonDays`) only filters what the grids show. At both, 0 means none.
@@ -56,6 +56,7 @@ cd tests && pnpm exec vitest list integration/planning
 - Project netting segments — `project_planning_segment` (SQL), `planningSegmentOf` (TS). Common keys net first; a segment nets its own stock, draws the common true surplus as a Transfer action, then gets new supply. `allowCommonSupplyForProjects` off blocks the draw. Forecast consumption, supersession and Consume First touch the common segment only.
 - Planning groups and pegging — a group's members net in one segment, the group id; `pegGroupSegment` pegs its supply. Postings: `apps/erp/app/modules/projects/docs/projects-system.md`.
 - Today — the location's (`locationToday`), never the browser's.
+- Planning week — starts on `companySettings.planningWeekStartDay` (Sunday or Monday; `startOfPlanningWeek`). `period` has no company, so it holds Sunday and Monday weeks side by side: every read of the weeks that hold a date leaves out the other start day's grid (`otherPlanningWeekIsoDay`). A change of the day moves `demandProjection`, the open and dismissed `planningAction` rows and the Firm `plannedOrder` rows, and deletes the actuals on the old weeks (`setPlanningWeekStartDay`). A run that read the old day plans again (`PlanningWeekChangedError`), and a forecast save that read the old weeks is refused (`refuseDemandProjectionsOnOldWeeks`).
 
 ## Never
 

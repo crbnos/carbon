@@ -30,6 +30,7 @@ import {
   replaceGrants
 } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EntitlementError, requireEntitlement } from "./entitlements.server";
 import {
@@ -55,7 +56,8 @@ import {
 /**
  * Delete one of the company's unprotected employee types. The plan lock is
  * returned as a refusal (`subjectEntitlement`), like every other subject write.
- * A protected type, or one that is not the company's, is left as it is.
+ * A type someone still holds is refused with their names, deactivated people
+ * included; a protected type, or one that is not the company's, is `notFound`.
  */
 export async function deleteEmployeeType(
   client: SupabaseClient<Database>,
@@ -68,8 +70,14 @@ export async function deleteEmployeeType(
     .delete()
     .eq("id", id)
     .eq("companyId", companyId)
-    .eq("protected", false);
+    .eq("protected", false)
+    .select("id");
   if (deleted.error) {
+    // The members are read only once the foreign key refuses, so a person
+    // added between a read and the delete cannot slip past the message.
+    if (classify(deleted.error)?.kind === "stillUsed") {
+      return { error: await employeeTypeInUse(client, companyId, id) };
+    }
     return {
       error: {
         code: "internal",
@@ -78,7 +86,46 @@ export async function deleteEmployeeType(
       }
     };
   }
+  if (deleted.data.length === 0) {
+    return {
+      error: { code: "notFound", message: SUBJECT_RULES.role.notFound }
+    };
+  }
   return { error: null };
+}
+
+const MEMBERS_NAMED = 5;
+
+async function employeeTypeInUse(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  id: string
+): Promise<AccessWriteError> {
+  const members = await client
+    .from("employees")
+    .select("name, status")
+    .eq("companyId", companyId)
+    .eq("employeeTypeId", id)
+    .order("name");
+  const people = (members.data ?? []).map((member) =>
+    member.status === "Active"
+      ? (member.name ?? "Unnamed")
+      : `${member.name ?? "Unnamed"} (${member.status ?? "Inactive"})`
+  );
+  if (people.length === 0) {
+    return {
+      code: "validation",
+      message:
+        "People still have this employee type. Move them to another type first.",
+      cause: members.error ?? undefined
+    };
+  }
+  const more = people.length - MEMBERS_NAMED;
+  const named = people.slice(0, MEMBERS_NAMED).join(", ");
+  return {
+    code: "validation",
+    message: `Move these people to another employee type first: ${named}${more > 0 ? ` and ${more} more` : ""}.`
+  };
 }
 
 /**

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { MaintenanceBlock } from "@carbon/lib/production/floor";
 import { useAction } from "@carbon/query";
 import type { InspectionParameter, JSONContent } from "@carbon/react";
 import {
@@ -10,7 +9,6 @@ import {
   BottomSheetBody,
   BottomSheetContent,
   Button,
-  ClientOnly,
   cn,
   IconButton,
   Modal,
@@ -26,14 +24,7 @@ import {
 } from "@carbon/react";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LuCheck,
   LuCheckCheck,
@@ -42,25 +33,22 @@ import {
   LuFlag,
   LuGitPullRequest,
   LuPackageX,
-  LuPause,
-  LuPlay,
   LuScan,
   LuTrash,
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { AbilityWarning } from "#/components/AbilityWarning";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
 import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
 import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
-import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
+import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
+import { TimerControl } from "#/components/JobOperation/components/TimerControl";
 import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { useUser } from "#/hooks";
-import { useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import type { AbilityShortfall } from "#/services/operations.service";
+import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import type {
   InspectionGauge,
   InspectionMeasurement,
@@ -72,7 +60,7 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
@@ -81,6 +69,12 @@ import {
 } from "#/utils/inspectionOutcome";
 import { OriginInput, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import {
+  autoStartAllowed,
+  type StartGates,
+  startBlocked,
+  type WorkType
+} from "#/utils/startGates";
 import type { UnitHolds } from "#/utils/unitHold";
 import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
@@ -94,12 +88,9 @@ import ScanInspectionSample from "./ScanInspectionSample";
 import type { DrawingBalloonRow, InspectionLot } from "./useInspectionLotState";
 import { useInspectionLotState } from "./useInspectionLotState";
 
-type WorkType = "Setup" | "Labor" | "Machine";
-
 type InspectionViewProps = {
-  abilityWarning?: AbilityShortfall | null;
-  /** The maintenance block on the work center; Start is disabled while it holds. */
-  maintenanceBlock?: MaintenanceBlock | null;
+  /** What stands between the operator and a timer Start. */
+  gates: StartGates;
   operationId: string;
   job: Job;
   operation: OperationWithDetails;
@@ -142,8 +133,7 @@ type InspectionViewProps = {
  * shop-floor actions (timer, complete, scrap, rework, quality issue).
  */
 export function InspectionView({
-  abilityWarning,
-  maintenanceBlock,
+  gates,
   operationId,
   job,
   operation,
@@ -188,8 +178,12 @@ export function InspectionView({
 
   // The process requires an ability this operator lacks and its policy is
   // Block: the lot is read-only for them, as if closed. The routes refuse too.
-  const abilityBlocked = abilityWarning?.policy === "Block";
+  const abilityBlocked = gates.ability?.policy === "Block";
   const isLocked = lotClosed || abilityBlocked;
+  useAutoStartTimer(
+    operationId,
+    !lotClosed && events.length === 0 && autoStartAllowed(gates)
+  );
 
   const lot = useInspectionLotState({
     inspection,
@@ -362,8 +356,7 @@ export function InspectionView({
       .filter(Boolean) as FailedFeatureSummary[];
   }, [hasFeatures, liveFeatures, effectiveMeasurements]);
 
-  // Timers: one control per configured work type (single-phase clocking, same
-  // contract as the assembly view's TimerControl → /x/event).
+  // Timers: one TimerControl per configured work type, shared with the assembly view.
   const workTypes = useMemo<WorkType[]>(() => {
     const list: WorkType[] = [];
     if ((operation.setupDuration ?? 0) > 0) list.push("Setup");
@@ -422,7 +415,9 @@ export function InspectionView({
                 events={events}
                 openEvent={openEventForWorkType(wt)}
                 workType={wt}
-                startDisabled={abilityBlocked || !!maintenanceBlock}
+                startDisabled={startBlocked(gates, wt)}
+                requirePauseReason={gates.requirePauseReason}
+                className="max-md:border-l-0"
               />
             ))}
             <IconButton
@@ -528,21 +523,18 @@ export function InspectionView({
             events={events}
             openEvent={openEventForWorkType(wt)}
             workType={wt}
-            startDisabled={abilityBlocked || !!maintenanceBlock}
+            startDisabled={startBlocked(gates, wt)}
+            requirePauseReason={gates.requirePauseReason}
+            className="max-md:border-l-0"
           />
         ))}
       </InspectionLotHeader>
 
-      {abilityWarning && (
-        <div className="shrink-0 px-4 pt-3">
-          <AbilityWarning warning={abilityWarning} />
-        </div>
-      )}
-      {maintenanceBlock && (
-        <div className="shrink-0 px-4 pt-3">
-          <MaintenanceBlockWarning block={maintenanceBlock} />
-        </div>
-      )}
+      <StartGateBanners
+        gates={gates}
+        runsMachine={workTypes.includes("Machine")}
+        className="shrink-0 px-4 pt-3"
+      />
 
       <InspectionLotBody
         inspection={inspection}
@@ -833,7 +825,7 @@ export function InspectionView({
           block that clears later never starts a timer. */}
       <AutoTimer
         operationId={operationId}
-        enabled={!abilityBlocked && !maintenanceBlock}
+        enabled={autoStartAllowed(gates)}
         workType={autoWorkType}
         workCenterId={operation.workCenterId ?? undefined}
         openEvent={clockedInEvent(events, autoWorkType, user.id) ?? null}
@@ -1151,129 +1143,6 @@ function AutoTimer({
     <div role="status" className="sr-only">
       {phase === "announced" ? t`${workTypeLabel} timer started` : ""}
     </div>
-  );
-}
-
-// Single-phase clocking control — posts Start/End to /x/event with
-// exclusive=true so starting one work type ends any other open one. Same
-// contract as the assembly view's TimerControl.
-function TimerControl({
-  operationId,
-  workCenterId,
-  events,
-  openEvent,
-  workType,
-  startDisabled = false
-}: {
-  operationId: string;
-  workCenterId?: string;
-  events: ProductionEvent[];
-  openEvent: { id: string; startTime: string } | null;
-  workType: WorkType;
-  // Starting is refused (ability policy Block); a running timer can still be
-  // paused.
-  startDisabled?: boolean;
-}) {
-  const { t } = useLingui();
-  const fetcher = useFetcher();
-  const user = useUser();
-  const workTypeLabel = {
-    Setup: t`Setup`,
-    Labor: t`Labor`,
-    Machine: t`Machine`
-  }[workType];
-  const elapsedId = useId();
-
-  // Optimistic state: flip the moment Start/End is submitted instead of
-  // waiting for the post-production-event round-trip.
-  const pendingAction = fetcher.formData?.get("action");
-  const active =
-    pendingAction === "Start"
-      ? true
-      : pendingAction === "End"
-        ? false
-        : !!openEvent;
-
-  // A disabled button drops focus to the page: when the press settles, put
-  // focus back on the button the user pressed.
-  const timerButtonRef = useRef<HTMLButtonElement>(null);
-  const refocusTimer = useRef(false);
-  const isTimerBusy = fetcher.state !== "idle";
-  useEffect(() => {
-    if (isTimerBusy || !refocusTimer.current) return;
-    refocusTimer.current = false;
-    if (!document.activeElement || document.activeElement === document.body) {
-      timerButtonRef.current?.focus();
-    }
-  }, [isTimerBusy]);
-
-  // Freeze the clock while a stop is in flight; otherwise tick live. The button shows this operator's own time.
-  const elapsed = useWorkTypeElapsed({
-    events,
-    workType,
-    openEvent,
-    employeeId: user.id,
-    frozen: pendingAction === "End"
-  });
-
-  return (
-    <fetcher.Form
-      method="post"
-      action={path.to.productionEvent}
-      className="h-full shrink-0"
-    >
-      <input type="hidden" name="jobOperationId" value={operationId} />
-      <input type="hidden" name="type" value={workType} />
-      <input type="hidden" name="exclusive" value="true" />
-      <input type="hidden" name="action" value={openEvent ? "End" : "Start"} />
-      {workCenterId ? (
-        <input type="hidden" name="workCenterId" value={workCenterId} />
-      ) : null}
-      {openEvent ? (
-        <input type="hidden" name="id" value={openEvent.id} />
-      ) : null}
-      <button
-        ref={timerButtonRef}
-        // Disabled while the press is in flight, so a second press can't post
-        // again; the effect above gives focus back once it settles.
-        disabled={isTimerBusy || (startDisabled && !openEvent)}
-        onClick={() => {
-          refocusTimer.current =
-            document.activeElement === timerButtonRef.current;
-        }}
-        type="submit"
-        aria-label={
-          active
-            ? t`Pause ${workTypeLabel} timer`
-            : t`Start ${workTypeLabel} timer`
-        }
-        // The elapsed time, which the label above replaces as the name.
-        aria-describedby={elapsedId}
-        className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors hover:bg-accent active:scale-[0.98] max-md:border-l-0 md:gap-2 md:px-4"
-      >
-        <span className="flex flex-col items-end leading-none">
-          <span id={elapsedId} className="text-sm font-medium tabular-nums">
-            {/* The clock moves between the server render and hydration, so the
-                elapsed time is only rendered in the browser. */}
-            <ClientOnly fallback={formatClock(0)}>
-              {() => formatClock(elapsed)}
-            </ClientOnly>
-            {/* The running state, read with the elapsed time. */}
-            <span className="sr-only">
-              {active ? t`, running` : t`, not running`}
-            </span>
-          </span>
-          <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider text-muted-foreground">
-            {workTypeLabel}
-          </span>
-        </span>
-        {active ? (
-          <LuPause className="size-4" />
-        ) : (
-          <LuPlay className="size-4" />
-        )}
-      </button>
-    </fetcher.Form>
   );
 }
 

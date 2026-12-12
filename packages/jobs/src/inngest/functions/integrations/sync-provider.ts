@@ -15,10 +15,12 @@
 
 import type { Database } from "@carbon/database";
 import {
+  type AccountingEntityType,
   getAccountingIntegration,
   getProviderIntegration,
   ProviderID,
   SpendProviderID,
+  type SyncOperationDirection,
   type SyncProvider,
   type SyncProviderID
 } from "@carbon/ee/accounting";
@@ -27,7 +29,7 @@ import { loadIntegrationTopology } from "./topology";
 // Side-effect import: registers Ramp's syncers with `SyncFactory` at module
 // scope, exactly as importing an accounting provider's barrel does. Without it
 // the drain resolves a RampProvider and then finds no registry for it.
-import "@carbon/ee/ramp/entities";
+import { rampSyncerRegistry } from "@carbon/ee/ramp/entities";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ResolvedSyncProvider = {
@@ -36,7 +38,24 @@ export type ResolvedSyncProvider = {
   metadata: unknown;
   /** Who the ledger attributes operations to (`companyIntegration.updatedBy`). */
   updatedBy: string | null;
+  /** What this provider's drain may claim (`drainSyncOperations`' `only`); all when absent. */
+  drainOnly?: {
+    entityTypes: AccountingEntityType[];
+    direction: SyncOperationDirection;
+  };
 };
+
+/**
+ * A spend provider's drain claims only the pushes its syncers handle. Its pull
+ * rows, and the pushes of any other entity type, belong to the inbound families
+ * (`ramp-sync-*`): the push-only syncers fail a pull, and an entity type with
+ * no syncer fails outright, so a Retry in Sync Activity ended Failed for good.
+ */
+export const SPEND_DRAIN_ONLY: NonNullable<ResolvedSyncProvider["drainOnly"]> =
+  {
+    entityTypes: Object.keys(rampSyncerRegistry) as AccountingEntityType[],
+    direction: "push-to-accounting"
+  };
 
 function isSpendProvider(providerId: string): providerId is SpendProviderID {
   return (Object.values(SpendProviderID) as string[]).includes(providerId);
@@ -88,7 +107,8 @@ export async function resolveSyncProvider(
         }
       ),
       metadata: integration.metadata,
-      updatedBy: row.data?.updatedBy ?? null
+      updatedBy: row.data?.updatedBy ?? null,
+      drainOnly: SPEND_DRAIN_ONLY
     };
   }
 

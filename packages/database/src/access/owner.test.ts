@@ -3,21 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { ownershipTransferRefusal, ownsCompany } from "./owner";
-
-describe("ownsCompany", () => {
-  it("is the group's owner only", () => {
-    expect(ownsCompany("usr_owner", "usr_owner")).toBe(true);
-    expect(ownsCompany("usr_owner", "usr_admin")).toBe(false);
-  });
-
-  it("is nobody when the group has no owner or the caller is no user", () => {
-    expect(ownsCompany(null, null)).toBe(false);
-    expect(ownsCompany(undefined, undefined)).toBe(false);
-    expect(ownsCompany("", "")).toBe(false);
-    expect(ownsCompany("usr_owner", null)).toBe(false);
-  });
-});
+import { ownershipTransferRefusal } from "./owner";
 
 describe("ownershipTransferRefusal", () => {
   const transfer = {

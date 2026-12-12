@@ -63,6 +63,8 @@ export type JobMaterial = NonNullable<
   kitParentId?: string;
   /** Set when the stock the job can draw does not cover what it still needs. */
   stockShortage?: StockShortage | null;
+  /** Scrapped quantity the water spider has not brought a replacement for. */
+  replacementRequested?: number;
 };
 
 export type Kanban = Awaited<ReturnType<typeof getKanbanByJobId>>["data"];

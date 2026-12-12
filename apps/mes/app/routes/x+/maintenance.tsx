@@ -56,7 +56,7 @@ export const handle: Handle = {
 export const meta: MetaFunction = () => pageMeta("Maintenance");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
   const locationId = context.get(userContext)?.locationId;
 
   const url = new URL(request.url);
@@ -104,7 +104,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     await Promise.all([
       getActiveMaintenanceDispatchesByLocation(client, locationId),
       getMaintenanceDispatchesAssignedTo(client, userId),
-      getWorkCentersByLocation(client, locationId)
+      getWorkCentersByLocation(client, locationId, companyId)
     ]);
 
   let filteredDispatches = allDispatches?.data ?? [];

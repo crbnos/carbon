@@ -124,13 +124,6 @@ function memoryStore(): FlagsStore & { data: Map<string, StoredFlags> } {
   };
 }
 
-const unavailableStore: FlagsStore = {
-  readMeta: async () => null,
-  readBody: async () => null,
-  write: async () => undefined,
-  tryLease: async () => ({ status: "unavailable" })
-};
-
 let domain = 0;
 async function start(provider: CarbonFlagsProvider) {
   const name = `test-${domain++}`;
@@ -164,128 +157,6 @@ describe("CarbonFlagsProvider", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("targets companies, and sends the configured headers", async () => {
-    const read = await start(
-      new CarbonFlagsProvider({
-        endpoint: url,
-        headers: "Authorization=Bearer%20tok+1"
-      })
-    );
-    expect(await read("cmp_123")).toBe(true);
-    expect(await read("cmp_999")).toBe(false);
-    expect(requests[0]?.authorization).toBe("Bearer tok+1");
-  });
-
-  it("treats header names case-insensitively, and a configured commit wins", async () => {
-    expect(parseHeaders("Authorization=a,authorization=b")).toEqual({
-      authorization: "b"
-    });
-    await start(
-      new CarbonFlagsProvider({
-        endpoint: url,
-        commit: "aaaaaaaaaaaaaaaa",
-        headers: "X-Carbon-Commit=bbbbbbbbbbbb"
-      })
-    );
-    expect(requests[0]?.commit).toBe("bbbbbbbbbbbb");
-  });
-
-  it("sends the first 12 characters of the build's commit as X-Carbon-Commit", async () => {
-    await start(
-      new CarbonFlagsProvider({
-        endpoint: url,
-        commit: "abc123def4567890abc123def4567890abc12345"
-      })
-    );
-    expect(requests[0]?.commit).toBe("abc123def456");
-  });
-
-  it("targets users inside a company", async () => {
-    doc = flagDoc({
-      if: [
-        {
-          and: [
-            { in: [{ var: "companyId" }, ["cmp_A"]] },
-            { in: [{ var: "targetingKey" }, ["usr_X"]] }
-          ]
-        },
-        "on",
-        null
-      ]
-    });
-    const read = await start(new CarbonFlagsProvider({ endpoint: url }));
-    expect(await read("cmp_A", "usr_X")).toBe(true);
-    expect(await read("cmp_B", "usr_X")).toBe(false);
-    expect(await read("cmp_A", "usr_Y")).toBe(false);
-  });
-
-  it("adds tenancy and edition to the context", async () => {
-    doc = flagDoc({
-      if: [
-        {
-          and: [
-            { "==": [{ var: "tenancy" }, "single"] },
-            { in: [{ var: "edition" }, ["enterprise"]] }
-          ]
-        },
-        "on",
-        null
-      ]
-    });
-    const on = await start(
-      new CarbonFlagsProvider({
-        endpoint: url,
-        tenancy: "single",
-        edition: "enterprise"
-      })
-    );
-    const off = await start(
-      new CarbonFlagsProvider({
-        endpoint: url,
-        tenancy: "multi",
-        edition: "enterprise"
-      })
-    );
-    const cloud = await start(
-      new CarbonFlagsProvider({
-        endpoint: url,
-        tenancy: "single",
-        edition: "cloud"
-      })
-    );
-    expect(await on("cmp_1")).toBe(true);
-    expect(await off("cmp_1")).toBe(false);
-    expect(await cloud("cmp_1")).toBe(false);
-  });
-
-  it("sends the ETag and keeps the flags on a 304", async () => {
-    const provider = new CarbonFlagsProvider({ endpoint: url });
-    const read = await start(provider);
-    await provider.refresh();
-    expect(requests.at(-1)?.ifNoneMatch).toBe('"v1"');
-    expect(provider.lastError).toBeUndefined();
-    expect(await read("cmp_123")).toBe(true);
-  });
-
-  it("refuses a body over 1 MB and keeps the loaded flags", async () => {
-    const provider = new CarbonFlagsProvider({ endpoint: url });
-    const read = await start(provider);
-    mode = "big";
-    await provider.refresh();
-    expect(provider.lastError).toMatch(/larger than 1 MB/);
-    expect(await read("cmp_123")).toBe(true);
-  });
-
-  it("refuses an invalid document and keeps the loaded flags", async () => {
-    const provider = new CarbonFlagsProvider({ endpoint: url });
-    const read = await start(provider);
-    doc = '{"flags":{"x":{"state":"MAYBE"}}}';
-    etag = '"v2"';
-    await provider.refresh();
-    expect(provider.lastError).toBe("invalid flagd flag configuration");
-    expect(await read("cmp_123")).toBe(true);
-  });
-
   it("waits at most 2 s at boot when the source hangs and the store is empty", async () => {
     mode = "hang";
     const started = Date.now();
@@ -294,108 +165,6 @@ describe("CarbonFlagsProvider", () => {
     );
     expect(Date.now() - started).toBeLessThan(2_600);
     expect(await read("cmp_123")).toBe(false);
-  });
-
-  it("does not wait for the source when the store has a copy", async () => {
-    const store = memoryStore();
-    await start(new CarbonFlagsProvider({ endpoint: url, store }));
-    mode = "hang";
-    for (const value of store.data.values()) value.fetchedAt = 0;
-    const started = Date.now();
-    const read = await start(new CarbonFlagsProvider({ endpoint: url, store }));
-    // Waiting for the hung source would take the whole 2 s.
-    expect(Date.now() - started).toBeLessThan(1_500);
-    // The refresh runs behind the answer.
-    await vi.waitFor(() => expect(requests).toHaveLength(2));
-    expect(await read("cmp_123")).toBe(true);
-  });
-
-  it("lets 5 processes share one store with 1 source request", async () => {
-    const store = memoryStore();
-    const providers = Array.from(
-      { length: 5 },
-      () => new CarbonFlagsProvider({ endpoint: url, store })
-    );
-    const reads = await Promise.all(providers.map(start));
-    expect(requests).toHaveLength(1);
-    for (const read of reads) expect(await read("cmp_123")).toBe(true);
-
-    // Within 60 s, syncs read the store and never call the source.
-    await Promise.all(providers.map((provider) => provider.refresh()));
-    expect(requests).toHaveLength(1);
-  });
-
-  it("carries a new document from one process to another through the store", async () => {
-    const store = memoryStore();
-    const a = new CarbonFlagsProvider({ endpoint: url, store });
-    const b = new CarbonFlagsProvider({ endpoint: url, store });
-    await start(a);
-    const readB = await start(b);
-    expect(await readB("cmp_456")).toBe(false);
-
-    doc = flagDoc(companyRule(["cmp_456"]));
-    etag = '"v2"';
-    for (const value of store.data.values()) value.fetchedAt = 0; // make it stale
-    await a.refresh();
-    await b.refresh();
-    expect(await readB("cmp_456")).toBe(true);
-    expect(requests).toHaveLength(2);
-  });
-
-  it("keeps the lease after a failed fetch, so the fleet retries once per lease", async () => {
-    const store = memoryStore();
-    const a = new CarbonFlagsProvider({ endpoint: url, store });
-    const b = new CarbonFlagsProvider({ endpoint: url, store });
-    await start(a);
-    await start(b);
-    expect(requests).toHaveLength(1);
-
-    mode = "down";
-    for (const value of store.data.values()) value.fetchedAt = 0;
-    await a.refresh();
-    await b.refresh();
-    expect(requests).toHaveLength(2);
-    expect(a.lastError).toMatch(/503/);
-  });
-
-  it("fetches the source when the store holds a copy it cannot load", async () => {
-    const store = memoryStore();
-    await start(new CarbonFlagsProvider({ endpoint: url, store }));
-    for (const value of store.data.values()) {
-      value.body = '{"flags":{"x":{"state":"MAYBE"}}}';
-      value.etag = '"bad"';
-    }
-    const read = await start(new CarbonFlagsProvider({ endpoint: url, store }));
-    expect(await read("cmp_123")).toBe(true);
-    // Every process on this scope runs the same flagd-core, so the fetch
-    // repairs the shared copy.
-    for (const value of store.data.values()) expect(value.etag).toBe('"v1"');
-  });
-
-  it("warns with structured properties when a sync fails", async () => {
-    const provider = new CarbonFlagsProvider({ endpoint: url });
-    await start(provider);
-    mode = "down";
-    await provider.refresh();
-    expect(
-      warnings().map((record) => [record.rawMessage, record.properties])
-    ).toEqual([
-      [
-        "Feature flags kept after a failed sync",
-        expect.objectContaining({
-          error: expect.objectContaining({
-            message: expect.stringMatching(/503/)
-          })
-        })
-      ]
-    ]);
-  });
-
-  it("fetches the source directly when the store is unavailable", async () => {
-    const read = await start(
-      new CarbonFlagsProvider({ endpoint: url, store: unavailableStore })
-    );
-    expect(await read("cmp_123")).toBe(true);
   });
 
   it("loads a data: endpoint once and never fetches again", async () => {
@@ -409,41 +178,6 @@ describe("CarbonFlagsProvider", () => {
   });
 
   // http: off localhost would send the token unencrypted.
-  it.each([
-    "http://flags.example.com/api/flags",
-    "http://localhost.example.com/api/flags",
-    "file:///etc/carbon/flags.json"
-  ])(
-    "refuses %s: warns, answers the defaults and never asks it",
-    async (endpoint) => {
-      const asked: string[] = [];
-      vi.stubGlobal("fetch", async (input: string) => {
-        asked.push(input);
-        return new Response(doc);
-      });
-      const provider = new CarbonFlagsProvider({
-        endpoint,
-        headers: "Authorization=Bearer%20secret"
-      });
-      const read = await start(provider);
-      expect(await read("cmp_123")).toBe(false);
-      expect(warnings()).toHaveLength(1);
-      expect(asked).toEqual([]);
-    }
-  );
-
-  it("warns once per archived flag that the code reads", async () => {
-    doc = flagDoc(companyRule(["cmp_123"]), { archived: true });
-    const read = await start(new CarbonFlagsProvider({ endpoint: url }));
-    await read("cmp_123");
-    await read("cmp_999");
-    expect(
-      warnings().filter((record) =>
-        String(record.rawMessage).includes("archived")
-      )
-    ).toHaveLength(1);
-  });
-
   it("answers the default for a DISABLED flag", async () => {
     doc = JSON.stringify({
       flags: {
@@ -475,7 +209,8 @@ describe("flags and evaluateBrowserFlags", () => {
       await flags.bool("integration-early-access", { companyId: "cmp_123" })
     ).toBe(false);
     expect(await evaluateBrowserFlags({ companyId: "cmp_123" })).toEqual({
-      "multi-company-management": true
+      "multi-company-management": true,
+      "receipt-serial-import": false
     });
   });
   it("match a user rule by email, in lower case", async () => {

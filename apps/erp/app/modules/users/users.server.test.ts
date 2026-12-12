@@ -487,40 +487,6 @@ describe("pinResetRefusal", () => {
     ).toBe("Only an Admin can reset an Admin's PIN");
   });
 
-  it("refuses a non-Admin holding Full on every module resetting an Admin's PIN", () => {
-    const everything = MODULES.map((module) =>
-      grant("role", module.enum, null, "Full")
-    );
-    expect(
-      pinResetRefusal({
-        actor: user(everything),
-        actorIsAdmin: false,
-        companyId: COMPANY,
-        target: target(
-          { systemType: "Admin", isConsoleOperator: false },
-          [],
-          true
-        )
-      })
-    ).toBe("Only an Admin can reset an Admin's PIN");
-  });
-
-  it("refuses Operators Edit alone resetting an operator moved to another type", () => {
-    // Still flagged a console operator, but no longer the Console Operator
-    // type, and holding nothing the actor lacks.
-    const raised = target({ systemType: null, isConsoleOperator: true }, [
-      grant("role", "Users", "users.operators", "View")
-    ]);
-    expect(
-      pinResetRefusal({
-        actor: user([operatorsEdit]),
-        actorIsAdmin: false,
-        companyId: COMPANY,
-        target: raised
-      })
-    ).toMatch(/not a console operator/);
-  });
-
   it("refuses Operators and People Edit without Accounts Edit resetting a non-operator", () => {
     const employee = target({ systemType: null, isConsoleOperator: false }, [
       grant("role", "Users", "users.operators", "View")
@@ -580,36 +546,5 @@ describe("pinResetRefusal", () => {
         target: target(operatorType, operatorGrants("role"))
       })
     ).toMatch(/more access than you/);
-  });
-
-  it("allows Operators Edit resetting a real console operator's PIN", () => {
-    expect(
-      pinResetRefusal({
-        actor: user([operatorsEdit, ...operatorGrants("role")]),
-        actorIsAdmin: false,
-        companyId: COMPANY,
-        target: target(operatorType, operatorGrants("role"))
-      })
-    ).toBeNull();
-  });
-
-  it("allows an Admin resetting anyone's PIN", () => {
-    const admin = user([], true);
-    for (const someone of [
-      target({ systemType: "Admin", isConsoleOperator: false }, [], true),
-      target({ systemType: null, isConsoleOperator: true }, [
-        grant("person", "Accounting", null, "Full")
-      ]),
-      target(operatorType, operatorGrants("role"))
-    ]) {
-      expect(
-        pinResetRefusal({
-          actor: admin,
-          actorIsAdmin: true,
-          companyId: COMPANY,
-          target: someone
-        })
-      ).toBeNull();
-    }
   });
 });

@@ -63,6 +63,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const periods = await getOrCreatePeriods(
     getDatabaseClient(),
+    companyId,
     datetime.today(await getLocationTimeZone(client, locationId, companyId)),
     PLANNING_WEEKS
   );

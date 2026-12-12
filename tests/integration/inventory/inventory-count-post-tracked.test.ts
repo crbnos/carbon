@@ -5,7 +5,7 @@
 // // Posting a count of tracked units: a unit counted in another bin moves, a
 // unit Carbon did not know is created, a Consumed unit comes back, and the
 // units quality owns or another location holds are refused
-// (.ai/specs/2026-10-30-inventory-count-tracked-units.md, Post).
+// (.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md, Post).
 
 import {
   createCompany,

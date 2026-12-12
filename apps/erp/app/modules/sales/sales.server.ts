@@ -204,7 +204,7 @@ const salesRfqFields = [
 ] as const;
 
 /**
- * Create a sales RFQ.
+ * Create a sales RFQ with its opportunity, and optionally its lines and a document.
  *
  * @remarks
  * Every customer, contact and location id must belong to this company. The
@@ -401,12 +401,17 @@ export const updateSalesRfqField = defineServiceFn({
 });
 
 /**
- * Set a sales RFQ's status.
+ * Move a sales RFQ to a new status, checking the transition.
  *
  * @remarks
- * Ready for Quote first notifies the company's RFQ-ready group (a failed
- * notification leaves the status unchanged). Closed clears the assignee.
- * `noQuoteReasonId` records why it was not quoted.
+ * Refused when the RFQ cannot move to that status; sales_updateSalesRFQ
+ * writes the status without that check. Ready for Quote first notifies the
+ * company's RFQ-ready group (a failed notification leaves the status
+ * unchanged). Closed clears the assignee. `noQuoteReasonId` records why it
+ * was not quoted.
+ *
+ * @param noQuoteReasonId - Why the RFQ was not quoted. See
+ *   sales_getNoQuoteReasons.
  *
  * @mcp
  */
@@ -3860,8 +3865,7 @@ export const replaceReturnedUnit = defineServiceFn({
 });
 
 /**
- * Change a Return for Warranty line to Return for Service: the warranty is
- * denied.
+ * Change a Return for Warranty line to Return for Service, denying the warranty.
  *
  * @remarks
  * Runs `post-service-job` `set-coverage` on the line's service job: the job
@@ -4219,7 +4223,11 @@ export const updateQuoteMaterial = defineServiceFn({
 });
 
 /**
- * Remove a material from a quote line's method, then reprice the line.
+ * Delete a material of a quote line's method, then reprice the line.
+ *
+ * @remarks
+ * Deletes the material with `id`. Refused when the line is not on the
+ * quote or the material is not on the line.
  *
  * @mcp destructive
  */
@@ -4406,7 +4414,10 @@ export const updateQuoteOperation = defineServiceFn({
  *
  * @param id - The quote operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
+ *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
+ *   revision. An unknown number, or a bare number with several revisions, is
+ *   refused. Empty text clears it.
  *
  * @mcp
  */
@@ -4420,7 +4431,11 @@ export const setQuoteOperationWorkInstruction = defineServiceFn({
 });
 
 /**
- * Remove an operation from a quote line's method, then reprice its line.
+ * Delete an operation of a quote line's method, then reprice the line.
+ *
+ * @remarks
+ * Deletes the operation with `id`, then reprices its line. Fails when no
+ * operation has that id.
  *
  * @mcp destructive
  */
@@ -4950,7 +4965,7 @@ export const setContractTerm = defineServiceFn({
 });
 
 /**
- * Set a contract's type.
+ * Set a contract's type, also while it is Active.
  *
  * @remarks
  * Stays editable while the contract is Active.
@@ -6410,7 +6425,7 @@ export const previewRentalAgreementInvoice = defineServiceFn({
 });
 
 /**
- * Invoice the next periods of a rental agreement
+ * Draft an invoice for the next periods of a rental agreement.
  *
  * @remarks
  * One Draft invoice for the next N periods of each unit and the unbilled
@@ -6447,7 +6462,11 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
 });
 
 /**
- * Copy quote
+ * Copy a quote into a new quote or a new revision of it.
+ *
+ * @param sourceId - The quote to copy.
+ * @param targetId - The same quote id for a new revision; empty for a new
+ *   quote.
  *
  * @mcp
  */
@@ -6467,7 +6486,17 @@ export const copyQuote = defineServiceFn({
 });
 
 /**
- * Create pricing rule
+ * Create a pricing rule.
+ *
+ * @remarks
+ * A Discount or Markup rule adjusts a price by `amount`, a percentage or a
+ * fixed sum per `amountType`; a Configuration rule prices configuration
+ * options through `configurationPrices`. The rule covers the customers,
+ * customer types and items it names, within its quantity range and dates.
+ * It is active unless `active` is false. Returns the new rule's `id`.
+ *
+ * @param itemIds - The items the rule covers.
+ * @param customerTypeIds - The customer types the rule covers.
  *
  * @mcp
  */
@@ -6515,7 +6544,11 @@ export const createPricingRule = defineServiceFn({
 });
 
 /**
- * Delete customer
+ * Delete a customer.
+ *
+ * @remarks
+ * Deletes the customer with `customerId`. Fails when no customer has that
+ * id.
  *
  * @mcp destructive
  */
@@ -6534,7 +6567,10 @@ export const deleteCustomer = defineServiceFn({
 });
 
 /**
- * Delete customer bank account
+ * Delete a customer's bank account.
+ *
+ * @remarks
+ * Deletes the account with `id`. Fails when no account has that id.
  *
  * @mcp destructive
  */
@@ -6553,7 +6589,7 @@ export const deleteCustomerBankAccount = defineServiceFn({
 });
 
 /**
- * Lists a customer's bank accounts
+ * List a customer's bank accounts, ordered by name.
  *
  * @mcp read
  */
@@ -6572,10 +6608,10 @@ export const getCustomerBankAccounts = defineServiceFn({
 });
 
 /**
- * Create a customer bank account
+ * Add a bank account to a customer.
  *
- * @remarks
- * Upsert customer bank account
+ * @param customerId - The customer the account belongs to.
+ * @param countryCode - The bank's country code.
  *
  * @mcp
  */
@@ -6595,7 +6631,7 @@ export const createCustomerBankAccount = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "accounting.bankAccounts": "Create" },
@@ -6608,10 +6644,10 @@ export const createCustomerBankAccount = defineServiceFn({
 });
 
 /**
- * Update a customer bank account
+ * Change the customer bank account with `id`.
  *
- * @remarks
- * Upsert customer bank account
+ * @param customerId - The customer the account belongs to.
+ * @param countryCode - The bank's country code.
  *
  * @mcp
  */
@@ -6630,10 +6666,7 @@ export const updateCustomerBankAccount = defineServiceFn({
       swiftBic: z.string().optional(),
       notes: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "accounting.bankAccounts": "Edit" },
@@ -6646,7 +6679,11 @@ export const updateCustomerBankAccount = defineServiceFn({
 });
 
 /**
- * Delete customer contact
+ * Delete a contact of a customer.
+ *
+ * @remarks
+ * Deletes the contact record behind the customer contact
+ * `customerContactId`, looked up under `customerId`.
  *
  * @mcp destructive
  */
@@ -6669,7 +6706,11 @@ export const deleteCustomerContact = defineServiceFn({
 });
 
 /**
- * Delete customer location
+ * Delete a customer location.
+ *
+ * @remarks
+ * Deletes the location's address record, or the location itself when it
+ * has no address. Looked up under `customerId`.
  *
  * @mcp destructive
  */
@@ -6692,7 +6733,11 @@ export const deleteCustomerLocation = defineServiceFn({
 });
 
 /**
- * Delete customer status
+ * Delete a customer status.
+ *
+ * @remarks
+ * Deletes the status with `customerStatusId`. Fails when no status has
+ * that id.
  *
  * @mcp destructive
  */
@@ -6711,7 +6756,10 @@ export const deleteCustomerStatus = defineServiceFn({
 });
 
 /**
- * Delete customer type
+ * Delete a customer type.
+ *
+ * @remarks
+ * Deletes the type with `customerTypeId`. Fails when no type has that id.
  *
  * @mcp destructive
  */
@@ -6730,7 +6778,11 @@ export const deleteCustomerType = defineServiceFn({
 });
 
 /**
- * Delete no quote reason
+ * Delete a no-quote reason.
+ *
+ * @remarks
+ * Deletes the reason with `noQuoteReasonId`. Fails when no reason has that
+ * id.
  *
  * @mcp destructive
  */
@@ -6749,7 +6801,10 @@ export const deleteNoQuoteReason = defineServiceFn({
 });
 
 /**
- * Delete pricing rule
+ * Delete a pricing rule.
+ *
+ * @remarks
+ * Deletes the rule with `pricingRuleId`. Fails when no rule has that id.
  *
  * @mcp destructive
  */
@@ -6768,7 +6823,10 @@ export const deletePricingRule = defineServiceFn({
 });
 
 /**
- * Delete quote
+ * Delete a quote.
+ *
+ * @remarks
+ * Deletes the quote with `quoteId`. Fails when no quote has that id.
  *
  * @mcp destructive
  */
@@ -6784,7 +6842,10 @@ export const deleteQuote = defineServiceFn({
 });
 
 /**
- * Delete quote line
+ * Delete a quote line.
+ *
+ * @remarks
+ * Deletes the line with `quoteLineId`. Fails when no line has that id.
  *
  * @mcp destructive
  */
@@ -6803,7 +6864,10 @@ export const deleteQuoteLine = defineServiceFn({
 });
 
 /**
- * Delete quote operation step
+ * Delete a step of a quote operation.
+ *
+ * @remarks
+ * Deletes the step with `id`. Fails when no step has that id.
  *
  * @mcp destructive
  */
@@ -6822,7 +6886,10 @@ export const deleteQuoteOperationStep = defineServiceFn({
 });
 
 /**
- * Delete quote operation parameter
+ * Delete a parameter of a quote operation.
+ *
+ * @remarks
+ * Deletes the parameter with `id`. Fails when no parameter has that id.
  *
  * @mcp destructive
  */
@@ -6841,7 +6908,10 @@ export const deleteQuoteOperationParameter = defineServiceFn({
 });
 
 /**
- * Delete quote operation tool
+ * Delete a tool of a quote operation.
+ *
+ * @remarks
+ * Deletes the tool with `id`. Fails when no tool has that id.
  *
  * @mcp destructive
  */
@@ -6860,7 +6930,10 @@ export const deleteQuoteOperationTool = defineServiceFn({
 });
 
 /**
- * Delete sales order
+ * Delete a sales order.
+ *
+ * @remarks
+ * Deletes the order with `salesOrderId`. Fails when no order has that id.
  *
  * @mcp destructive
  */
@@ -6879,7 +6952,11 @@ export const deleteSalesOrder = defineServiceFn({
 });
 
 /**
- * Delete sales order line
+ * Delete a sales order line.
+ *
+ * @remarks
+ * Deletes the line with `salesOrderLineId`. Fails when no line has that
+ * id.
  *
  * @mcp destructive
  */
@@ -6898,7 +6975,10 @@ export const deleteSalesOrderLine = defineServiceFn({
 });
 
 /**
- * Delete sales r f q
+ * Delete a sales RFQ.
+ *
+ * @remarks
+ * Deletes the RFQ with `salesRfqId`. Fails when no RFQ has that id.
  *
  * @mcp destructive
  */
@@ -6917,7 +6997,10 @@ export const deleteSalesRFQ = defineServiceFn({
 });
 
 /**
- * Delete sales r f q line
+ * Delete a sales RFQ line.
+ *
+ * @remarks
+ * Deletes the line with `salesRFQLineId`. Fails when no line has that id.
  *
  * @mcp destructive
  */
@@ -6936,7 +7019,10 @@ export const deleteSalesRFQLine = defineServiceFn({
 });
 
 /**
- * Duplicate pricing rule
+ * Copy a pricing rule as a new rule named "Copy of" and the original name.
+ *
+ * @remarks
+ * Creates the copy from the rule with `id`.
  *
  * @mcp
  */
@@ -6957,7 +7043,10 @@ export const duplicatePricingRule = defineServiceFn({
 });
 
 /**
- * Get configuration parameters by quote line id
+ * Get the configuration parameters and groups of a quote line's item.
+ *
+ * @remarks
+ * Both lists are empty when the line is not found.
  *
  * @mcp read
  */
@@ -6974,7 +7063,7 @@ export const getConfigurationParametersByQuoteLineId = defineServiceFn({
 });
 
 /**
- * Get customer
+ * Get a customer's full record by id.
  *
  * @mcp read
  */
@@ -6994,7 +7083,7 @@ export const getCustomer = defineServiceFn({
 });
 
 /**
- * Get customer contact
+ * Get a customer contact with the contact's name, email, phones, title and notes.
  *
  * @mcp read
  */
@@ -7014,7 +7103,7 @@ export const getCustomerContact = defineServiceFn({
 });
 
 /**
- * Get customer contacts
+ * List a customer's contacts with their details and whether each has an active user.
  *
  * @mcp read
  */
@@ -7034,7 +7123,16 @@ export const getCustomerContacts = defineServiceFn({
 });
 
 /**
- * Get customer item price override
+ * Get the active price override of a customer for an item, with its quantity breaks.
+ *
+ * @remarks
+ * Data is null when the customer has no active override for the item, or
+ * none applies at the quantity and date.
+ *
+ * @param quantity - The quantity to price; picks the matching quantity
+ *   break.
+ * @param date - The day the override's dates are checked against
+ *   (YYYY-MM-DD). Today when left out.
  *
  * @mcp read
  */
@@ -7062,7 +7160,7 @@ export const getCustomerItemPriceOverride = defineServiceFn({
 });
 
 /**
- * Get customer location
+ * Get a customer location with its address and country.
  *
  * @mcp read
  */
@@ -7082,7 +7180,7 @@ export const getCustomerLocation = defineServiceFn({
 });
 
 /**
- * Get customer locations
+ * List a customer's locations with their addresses.
  *
  * @mcp read
  */
@@ -7102,7 +7200,7 @@ export const getCustomerLocations = defineServiceFn({
 });
 
 /**
- * Get customer payment
+ * Get a customer's bill-to and payment term defaults.
  *
  * @mcp read
  */
@@ -7122,7 +7220,7 @@ export const getCustomerPayment = defineServiceFn({
 });
 
 /**
- * Get customer shipping
+ * Get a customer's ship-to, shipping method and incoterm defaults.
  *
  * @mcp read
  */
@@ -7215,7 +7313,7 @@ export const assignCustomerTaxCode = defineServiceFn({
 });
 
 /**
- * Get customer tax
+ * Get a customer's tax settings: tax ids and exemption.
  *
  * @mcp read
  */
@@ -7235,7 +7333,10 @@ export const getCustomerTax = defineServiceFn({
 });
 
 /**
- * Get customers
+ * List customers, paged, with a name search.
+ *
+ * @remarks
+ * `search` matches part of the name.
  *
  * @mcp read
  */
@@ -7263,7 +7364,7 @@ export const getCustomers = defineServiceFn({
 });
 
 /**
- * Get customers list
+ * List the id and name of every customer, ordered by name.
  *
  * @mcp read
  */
@@ -7279,7 +7380,7 @@ export const getCustomersList = defineServiceFn({
 });
 
 /**
- * Get customer status
+ * Get a customer status by id.
  *
  * @mcp read
  */
@@ -7298,7 +7399,7 @@ export const getCustomerStatus = defineServiceFn({
 });
 
 /**
- * Get customer statuses
+ * List customer statuses with their color, paged, with a name search.
  *
  * @mcp read
  */
@@ -7326,7 +7427,7 @@ export const getCustomerStatuses = defineServiceFn({
 });
 
 /**
- * Get customer statuses list
+ * List the id, name and color of every customer status, ordered by name.
  *
  * @mcp read
  */
@@ -7345,7 +7446,7 @@ export const getCustomerStatusesList = defineServiceFn({
 });
 
 /**
- * Get customer type
+ * Get a customer type by id.
  *
  * @mcp read
  */
@@ -7364,7 +7465,7 @@ export const getCustomerType = defineServiceFn({
 });
 
 /**
- * Get customer types
+ * List customer types, paged, with a name search.
  *
  * @mcp read
  */
@@ -7392,7 +7493,7 @@ export const getCustomerTypes = defineServiceFn({
 });
 
 /**
- * Get customer types list
+ * List the id and name of every customer type, ordered by name.
  *
  * @mcp read
  */
@@ -7408,7 +7509,7 @@ export const getCustomerTypesList = defineServiceFn({
 });
 
 /**
- * Get external sales order lines
+ * List the sales order lines of a customer's orders, paged, with a search.
  *
  * @mcp read
  */
@@ -7437,7 +7538,10 @@ export const getExternalSalesOrderLines = defineServiceFn({
 });
 
 /**
- * Get model by quote line id
+ * Get the CAD model of a quote line's item.
+ *
+ * @remarks
+ * Null when the line is not found.
  *
  * @mcp read
  */
@@ -7453,7 +7557,7 @@ export const getModelByQuoteLineId = defineServiceFn({
 });
 
 /**
- * Get no quote reason
+ * Get a no-quote reason by id.
  *
  * @mcp read
  */
@@ -7472,7 +7576,7 @@ export const getNoQuoteReason = defineServiceFn({
 });
 
 /**
- * Get no quote reasons
+ * List the reasons for not quoting, paged, with a name search.
  *
  * @mcp read
  */
@@ -7500,7 +7604,10 @@ export const getNoQuoteReasons = defineServiceFn({
 });
 
 /**
- * Get opportunity
+ * Get an opportunity with its related RFQs, quotes and sales orders.
+ *
+ * @remarks
+ * Data is null when `opportunityId` is null.
  *
  * @mcp read
  */
@@ -7519,7 +7626,10 @@ export const getOpportunity = defineServiceFn({
 });
 
 /**
- * Get opportunity documents
+ * List the files on an opportunity.
+ *
+ * @remarks
+ * Returns an empty list when the files cannot be listed.
  *
  * @mcp read
  */
@@ -7539,7 +7649,7 @@ export const getOpportunityDocuments = defineServiceFn({
 });
 
 /**
- * Get opportunity line documents
+ * List the files on an opportunity line, with the item's own files when `itemId` is given.
  *
  * @mcp read
  */
@@ -7560,7 +7670,7 @@ export const getOpportunityLineDocuments = defineServiceFn({
 });
 
 /**
- * Get pricing rule
+ * Get a pricing rule by id.
  *
  * @mcp read
  */
@@ -7576,7 +7686,7 @@ export const getPricingRule = defineServiceFn({
 });
 
 /**
- * Get pricing rules
+ * List pricing rules, paged, with a name search.
  *
  * @mcp read
  */
@@ -7604,7 +7714,7 @@ export const getPricingRules = defineServiceFn({
 });
 
 /**
- * Get quote
+ * Get a quote's full record by id.
  *
  * @mcp read
  */
@@ -7620,7 +7730,10 @@ export const getQuote = defineServiceFn({
 });
 
 /**
- * Get quotes
+ * List quotes, paged, searching the quote and its lines.
+ *
+ * @remarks
+ * Every word of `search` must occur in the quote or one of its lines.
  *
  * @mcp read
  */
@@ -7648,7 +7761,7 @@ export const getQuotes = defineServiceFn({
 });
 
 /**
- * Get quotes list
+ * List the id, quote number and revision of every quote, newest first.
  *
  * @mcp read
  */
@@ -7664,7 +7777,7 @@ export const getQuotesList = defineServiceFn({
 });
 
 /**
- * Get quote customer details
+ * Get the customer details held on a quote.
  *
  * @mcp read
  */
@@ -7683,7 +7796,7 @@ export const getQuoteCustomerDetails = defineServiceFn({
 });
 
 /**
- * Get quote line
+ * Get a quote line by id, with its item details.
  *
  * @mcp read
  */
@@ -7702,7 +7815,7 @@ export const getQuoteLine = defineServiceFn({
 });
 
 /**
- * Get quote lines list
+ * List a quote's lines with their descriptions and item readable ids.
  *
  * @mcp read
  */
@@ -7721,7 +7834,7 @@ export const getQuoteLinesList = defineServiceFn({
 });
 
 /**
- * Get quote make method
+ * Get a quote make method by id, with its item type.
  *
  * @mcp read
  */
@@ -7740,7 +7853,7 @@ export const getQuoteMakeMethod = defineServiceFn({
 });
 
 /**
- * Get root quote make method
+ * Get the top-level make method of a quote line, with its item type.
  *
  * @mcp read
  */
@@ -7759,7 +7872,7 @@ export const getRootQuoteMakeMethod = defineServiceFn({
 });
 
 /**
- * Get quote method trees
+ * Get the make methods of a quote's lines as nested trees.
  *
  * @mcp read
  */
@@ -7778,7 +7891,7 @@ export const getQuoteMethodTrees = defineServiceFn({
 });
 
 /**
- * Get quote lines
+ * List a quote's lines in sort order, with their item details.
  *
  * @mcp read
  */
@@ -7794,7 +7907,7 @@ export const getQuoteLines = defineServiceFn({
 });
 
 /**
- * Get quote by external id
+ * Get a quote by the id of its external share link.
  *
  * @mcp read
  */
@@ -7813,7 +7926,7 @@ export const getQuoteByExternalId = defineServiceFn({
 });
 
 /**
- * Get quote line prices
+ * List the quantity-break prices of a quote line.
  *
  * @mcp read
  */
@@ -7832,7 +7945,7 @@ export const getQuoteLinePrices = defineServiceFn({
 });
 
 /**
- * Get quote line prices by quote id
+ * List the quantity-break prices of every line on a quote.
  *
  * @mcp read
  */
@@ -7851,7 +7964,7 @@ export const getQuoteLinePricesByQuoteId = defineServiceFn({
 });
 
 /**
- * Get quote materials by method id
+ * List the materials of a quote make method in order, with each item's name and tracking.
  *
  * @mcp read
  */
@@ -7870,7 +7983,7 @@ export const getQuoteMaterialsByMethodId = defineServiceFn({
 });
 
 /**
- * Get quote operations by line
+ * List the operations of a quote line.
  *
  * @mcp read
  */
@@ -7889,7 +8002,7 @@ export const getQuoteOperationsByLine = defineServiceFn({
 });
 
 /**
- * Get quote operations by method id
+ * List the operations of a quote make method in order, with their tools, parameters and steps.
  *
  * @mcp read
  */
@@ -7908,7 +8021,7 @@ export const getQuoteOperationsByMethodId = defineServiceFn({
 });
 
 /**
- * Get quote payment
+ * Get a quote's bill-to and payment term details.
  *
  * @mcp read
  */
@@ -7927,7 +8040,7 @@ export const getQuotePayment = defineServiceFn({
 });
 
 /**
- * Get quote shipment
+ * Get a quote's shipping details.
  *
  * @mcp read
  */
@@ -7946,7 +8059,7 @@ export const getQuoteShipment = defineServiceFn({
 });
 
 /**
- * Get related prices for quote line
+ * List what an item sold or was quoted for before: its earlier quote prices and sales order lines, across revisions.
  *
  * @mcp read
  */
@@ -7963,10 +8076,11 @@ export const getRelatedPricesForQuoteLine = defineServiceFn({
 });
 
 /**
- * Get sales documents assigned to me
+ * List the sales orders, quotes and RFQs assigned to the caller.
  *
  * @remarks
- * Only the document types the caller can view: sales orders, quotes and RFQs.
+ * Only the document types the caller can view: sales orders, quotes and
+ * RFQs.
  *
  * @mcp read
  */
@@ -7996,7 +8110,7 @@ export const getSalesDocumentsAssignedToMe = defineServiceFn({
 });
 
 /**
- * Get sales order
+ * Get a sales order's full record by id.
  *
  * @mcp read
  */
@@ -8015,7 +8129,7 @@ export const getSalesOrder = defineServiceFn({
 });
 
 /**
- * Get sales order related items
+ * List the jobs, shipments, invoices and return orders linked to a sales order.
  *
  * @mcp read
  */
@@ -8032,7 +8146,10 @@ export const getSalesOrderRelatedItems = defineServiceFn({
 });
 
 /**
- * Get sales orders
+ * List sales orders, paged, searching the order and its lines.
+ *
+ * @remarks
+ * Every word of `search` must occur in the order or one of its lines.
  *
  * @mcp read
  */
@@ -8062,7 +8179,7 @@ export const getSalesOrders = defineServiceFn({
 });
 
 /**
- * Get sales orders list
+ * List the id and order number of every sales order.
  *
  * @mcp read
  */
@@ -8078,7 +8195,7 @@ export const getSalesOrdersList = defineServiceFn({
 });
 
 /**
- * Get sales order payment
+ * Get a sales order's bill-to and payment term details.
  *
  * @mcp read
  */
@@ -8097,7 +8214,7 @@ export const getSalesOrderPayment = defineServiceFn({
 });
 
 /**
- * Get sales terms
+ * Get the company's sales terms text.
  *
  * @mcp read
  */
@@ -8113,7 +8230,7 @@ export const getSalesTerms = defineServiceFn({
 });
 
 /**
- * Get sales order shipment
+ * Get a sales order's shipping details.
  *
  * @mcp read
  */
@@ -8132,7 +8249,7 @@ export const getSalesOrderShipment = defineServiceFn({
 });
 
 /**
- * Get sales order lines
+ * List a sales order's lines in sort order, with their item details.
  *
  * @mcp read
  */
@@ -8151,7 +8268,7 @@ export const getSalesOrderLines = defineServiceFn({
 });
 
 /**
- * Get sales order invoice lines
+ * List the invoices that bill a sales order, one row per invoice line.
  *
  * @mcp read
  */
@@ -8170,7 +8287,7 @@ export const getSalesOrderInvoiceLines = defineServiceFn({
 });
 
 /**
- * Get sales order invoices by ids
+ * Get the total, balance, status and currency of sales invoices by id.
  *
  * @mcp read
  */
@@ -8189,7 +8306,7 @@ export const getSalesOrderInvoicesByIds = defineServiceFn({
 });
 
 /**
- * Get sales order invoice payments by ids
+ * List the payments applied to sales invoices, by invoice id.
  *
  * @mcp read
  */
@@ -8209,8 +8326,10 @@ export const getSalesOrderInvoicePaymentsByIds = defineServiceFn({
 });
 
 /**
- * Sales order lines a job can link to: lines for the job's item on sales
- * orders that are still open (not Completed, Invoiced, Cancelled or Closed).
+ * List the open sales order lines of an item, newest first, for a job to link to.
+ *
+ * @remarks
+ * Open means the order is not Completed, Invoiced, Cancelled or Closed.
  *
  * @mcp read
  */
@@ -8230,7 +8349,7 @@ export const getOpenSalesOrderLinesForItem = defineServiceFn({
 });
 
 /**
- * Get sales order line
+ * Get a sales order line by id, with its item details.
  *
  * @mcp read
  */
@@ -8249,7 +8368,7 @@ export const getSalesOrderLine = defineServiceFn({
 });
 
 /**
- * Get sales order line shipments
+ * List the shipment lines that shipped a sales order line, with their shipment and storage unit.
  *
  * @mcp read
  */
@@ -8268,7 +8387,7 @@ export const getSalesOrderLineShipments = defineServiceFn({
 });
 
 /**
- * Get sales r f q
+ * Get a sales RFQ's full record by id.
  *
  * @mcp read
  */
@@ -8284,7 +8403,10 @@ export const getSalesRFQ = defineServiceFn({
 });
 
 /**
- * Get sales r f qs
+ * List sales RFQs, paged, searching the RFQ and its lines.
+ *
+ * @remarks
+ * Every word of `search` must occur in the RFQ or one of its lines.
  *
  * @mcp read
  */
@@ -8312,7 +8434,7 @@ export const getSalesRFQs = defineServiceFn({
 });
 
 /**
- * Get sales r f q line
+ * Get a sales RFQ line by id.
  *
  * @mcp read
  */
@@ -8331,7 +8453,7 @@ export const getSalesRFQLine = defineServiceFn({
 });
 
 /**
- * Get sales r f q lines
+ * List an RFQ's lines in order.
  *
  * @mcp read
  */
@@ -8350,7 +8472,18 @@ export const getSalesRFQLines = defineServiceFn({
 });
 
 /**
- * Insert customer contact
+ * Add a contact to a customer.
+ *
+ * @remarks
+ * Creates the contact and links it to the customer in one transaction.
+ * Refused when the customer is not the company's, when the contact has
+ * neither a name nor an email, or when the company requires a customer
+ * contact email and none is given.
+ *
+ * @param customerId - The customer the contact belongs to.
+ * @param contact - The person: name, title, email and phone numbers.
+ * @param customerLocationId - The customer location the contact is tied
+ *   to.
  *
  * @mcp
  */
@@ -8391,7 +8524,13 @@ export const insertCustomerContact = defineServiceFn({
 });
 
 /**
- * Insert customer location
+ * Add a location to a customer.
+ *
+ * @remarks
+ * Creates the address first, then the location that points to it.
+ *
+ * @param customerId - The customer the location belongs to.
+ * @param address - The street address.
  *
  * @mcp
  */
@@ -8422,7 +8561,18 @@ export const insertCustomerLocation = defineServiceFn({
 });
 
 /**
- * Resolve price
+ * Calculate the unit price of an item for a customer and quantity, with the steps that built it.
+ *
+ * @remarks
+ * Only calculates: it changes nothing. Applies the customer's price
+ * overrides and the pricing rules in effect on `date` (today when left
+ * out).
+ *
+ * @param customerTypeId - Used when no customer is given.
+ * @param existingBasePrice - A base price to start from instead of the
+ *   item's own.
+ * @param configuration - The item's configuration choices, for
+ *   configuration rules.
  *
  * @mcp
  */
@@ -8448,7 +8598,15 @@ export const resolvePrice = defineServiceFn({
 });
 
 /**
- * Resolve price list
+ * Calculate the price list of a customer, a customer type or every customer.
+ *
+ * @remarks
+ * Only calculates: it changes nothing. Lists the items that scope prices
+ * through its own overrides and the ones it inherits, each at the price it
+ * pays today for `quantity` (1 when left out).
+ *
+ * @param allCustomers - True to list the prices set for every customer.
+ * @param quantity - The quantity to price at.
  *
  * @mcp
  */
@@ -8486,7 +8644,7 @@ export const resolvePriceList = defineServiceFn({
 });
 
 /**
- * Get base catalog
+ * List the active items with their sale price and posting group, paged, with a search.
  *
  * @mcp read
  */
@@ -8517,10 +8675,16 @@ export const getBaseCatalog = defineServiceFn({
 });
 
 /**
- * Create a customer
+ * Create a customer.
  *
  * @remarks
- * Upsert customer
+ * Returns the new customer's `id`, `name`, `website` and `readableId`.
+ *
+ * @param customerStatusId - The customer's status. See
+ *   sales_getCustomerStatuses.
+ * @param customerTypeId - The customer's type. See sales_getCustomerTypes.
+ * @param accountManagerId - The employee who manages the account.
+ * @param taxPercent - The customer's tax rate, a fraction from 0 to 1.
  *
  * @mcp
  */
@@ -8545,7 +8709,7 @@ export const createCustomer = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.customers": "Create" },
@@ -8561,10 +8725,15 @@ export const createCustomer = defineServiceFn({
 });
 
 /**
- * Update a customer
+ * Change the customer with `id`.
  *
  * @remarks
- * Upsert customer
+ * Returns the customer's `id`.
+ *
+ * @param customerStatusId - The customer's status. See
+ *   sales_getCustomerStatuses.
+ * @param customerTypeId - The customer's type. See sales_getCustomerTypes.
+ * @param accountManagerId - The employee who manages the account.
  *
  * @mcp
  */
@@ -8588,10 +8757,7 @@ export const updateCustomer = defineServiceFn({
         .nullable()
         .optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.customers": "Edit" },
@@ -8607,13 +8773,24 @@ export const updateCustomer = defineServiceFn({
 });
 
 /**
- * Upsert customer item price override
+ * Set an item's quantity-break prices for a customer, a customer type or every customer.
  *
  * @remarks
- * Sets an item's price for one customer (`customerId`), one customer type
- * (`customerTypeId`), or every customer (`allCustomers: true`). Exactly one
- * scope is required: a price for every customer replaces the item's list
- * price on every quote, so it is never the default.
+ * Creates the override, or changes the one with `id`. Without `id`, an
+ * override that already exists for the same item and scope is changed
+ * instead of a second one created. Exactly one scope is required:
+ * `customerId`, `customerTypeId` or `allCustomers: true`. A price for
+ * every customer replaces the item's list price on every quote, so it is
+ * never the default.
+ * `breaks` is the whole ladder, saved in one transaction. A break with an
+ * `id` of this override is changed, a break without one is added, and a
+ * break of the override that is not listed in `breaks` is deleted.
+ *
+ * @param breaks - Every quantity break to keep: a quantity and its
+ *   override price.
+ * @param applyRulesOnTop - True to apply the pricing rules on top of the
+ *   override price.
+ * @param allCustomers - True to apply the price to every customer.
  *
  * @mcp destructive
  */
@@ -8658,7 +8835,10 @@ export const upsertCustomerItemPriceOverride = defineServiceFn({
 });
 
 /**
- * Delete customer item price override
+ * Delete a customer's price override for an item.
+ *
+ * @remarks
+ * Deletes the override with `id`. Fails when no override has that id.
  *
  * @mcp destructive
  */
@@ -8678,7 +8858,7 @@ export const deleteCustomerItemPriceOverride = defineServiceFn({
 });
 
 /**
- * Get customer item price override by id
+ * Get a price override by id, with its customer, customer type, item and quantity breaks.
  *
  * @mcp read
  */
@@ -8698,7 +8878,15 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
 });
 
 /**
- * Update customer contact
+ * Change a customer contact's details.
+ *
+ * @remarks
+ * A field left out keeps its stored value; a blank one clears it. Refused
+ * when the contact has no email and the company requires one.
+ *
+ * @param contactId - The contact record to change, not the customer
+ *   contact link.
+ * @param contact - The person: name, title, email and phone numbers.
  *
  * @mcp
  */
@@ -8728,18 +8916,39 @@ export const updateCustomerContact = defineServiceFn({
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateCustomerContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.customerContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateCustomerContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        customerLocationId: input.customerLocationId,
+        customFields: input.customFields as never
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No customer contact has this contact id"
+      })
     );
   }
 });
 
 /**
- * Update customer location
+ * Change a customer location's name and address.
+ *
+ * @param addressId - The address record of the location, not the
+ *   location's own id.
  *
  * @mcp
  */
@@ -8755,22 +8964,54 @@ export const updateCustomerLocation = defineServiceFn({
       countryCode: z.string().optional(),
       postalCode: z.string().optional()
     }),
+    taxCodeId: z
+      .string()
+      .nullable()
+      .describe("Left out, the tax code is kept; null clears it.")
+      .optional(),
     customFields: z.unknown().optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateCustomerLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    // The write runs as the system: the tax code must be this company's.
+    if (input.taxCodeId) {
+      const taxCode = await ctx.asCaller.supabase
+        .from("taxCode")
+        .select("id")
+        .eq("id", input.taxCodeId)
+        .eq("companyId", companyId)
+        .maybeSingle();
+      if (taxCode.error) return unwrap(ctx, taxCode);
+      if (!taxCode.data)
+        return new NotFoundRefusal({ message: "Tax code not found" });
+    }
+    const settled = await ctx.transaction((tx) =>
+      service.updateCustomerLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        taxCodeId: input.taxCodeId,
+        customFields: input.customFields as never
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No customer location has this address id"
+      })
     );
   }
 });
 
 /**
- * Update customer payment
+ * Change a customer's bill-to and payment term defaults.
+ *
+ * @param invoiceCustomerId - The customer that is invoiced.
+ * @param invoiceCustomerLocationId - The invoiced customer's location.
+ * @param invoiceCustomerContactId - The invoiced customer's contact.
+ * @param paymentTermId - The payment terms.
  *
  * @mcp
  */
@@ -8795,7 +9036,12 @@ export const updateCustomerPayment = defineServiceFn({
 });
 
 /**
- * Update customer shipping
+ * Change a customer's ship-to, shipping method and incoterm defaults.
+ *
+ * @param shippingCustomerId - The customer that is shipped to.
+ * @param shippingCustomerLocationId - The shipped-to customer's location.
+ * @param shippingCustomerContactId - The shipped-to customer's contact.
+ * @param shippingMethodId - The shipping method.
  *
  * @mcp
  */
@@ -8836,7 +9082,12 @@ export const updateCustomerShipping = defineServiceFn({
 });
 
 /**
- * Update customer tax
+ * Change a customer's tax ids and exemption.
+ *
+ * @param taxExempt - True when the customer pays no tax.
+ * @param taxExemptionReason - Why the customer is exempt.
+ * @param taxExemptionCertificatePath - The stored exemption certificate
+ *   file. Null clears it.
  *
  * @mcp
  */
@@ -8878,7 +9129,13 @@ export const updateCustomerTax = defineServiceFn({
 });
 
 /**
- * Update pricing rule
+ * Change the pricing rule with `id`.
+ *
+ * @remarks
+ * Returns the rule's `id`.
+ *
+ * @param id - The rule to change.
+ * @param data - The fields to change on the rule.
  *
  * @mcp
  */
@@ -8929,10 +9186,10 @@ export const updatePricingRule = defineServiceFn({
 });
 
 /**
- * Create a customer status
+ * Create a customer status.
  *
  * @remarks
- * Upsert customer status
+ * Returns the new status's `id`.
  *
  * @mcp
  */
@@ -8943,7 +9200,7 @@ export const createCustomerStatus = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.statuses": "Create" },
@@ -8959,10 +9216,10 @@ export const createCustomerStatus = defineServiceFn({
 });
 
 /**
- * Update a customer status
+ * Change the customer status with `id`.
  *
  * @remarks
- * Upsert customer status
+ * Fails when no status has that id.
  *
  * @mcp
  */
@@ -8972,10 +9229,7 @@ export const updateCustomerStatus = defineServiceFn({
       name: z.string().min(1),
       color: z.enum(colorNames).nullish(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.statuses": "Edit" },
@@ -8991,10 +9245,10 @@ export const updateCustomerStatus = defineServiceFn({
 });
 
 /**
- * Create a customer type
+ * Create a customer type.
  *
  * @remarks
- * Upsert customer type
+ * Returns the new type's `id`.
  *
  * @mcp
  */
@@ -9004,7 +9258,7 @@ export const createCustomerType = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.types": "Create" },
@@ -9020,10 +9274,10 @@ export const createCustomerType = defineServiceFn({
 });
 
 /**
- * Update a customer type
+ * Change the customer type with `id`.
  *
  * @remarks
- * Upsert customer type
+ * Fails when no type has that id.
  *
  * @mcp
  */
@@ -9032,10 +9286,7 @@ export const updateCustomerType = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.types": "Edit" },
@@ -9051,10 +9302,10 @@ export const updateCustomerType = defineServiceFn({
 });
 
 /**
- * Create a no quote reason
+ * Create a no-quote reason.
  *
  * @remarks
- * Upsert no quote reason
+ * Returns the new reason's `id`.
  *
  * @mcp
  */
@@ -9064,7 +9315,7 @@ export const createNoQuoteReason = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.noQuoteReasons": "Create" },
@@ -9080,10 +9331,10 @@ export const createNoQuoteReason = defineServiceFn({
 });
 
 /**
- * Update a no quote reason
+ * Change the no-quote reason with `id`.
  *
  * @remarks
- * Upsert no quote reason
+ * Fails when no reason has that id.
  *
  * @mcp
  */
@@ -9092,10 +9343,7 @@ export const updateNoQuoteReason = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.noQuoteReasons": "Edit" },
@@ -9111,7 +9359,10 @@ export const updateNoQuoteReason = defineServiceFn({
 });
 
 /**
- * Update quote exchange rate
+ * Set the exchange rate of the quote with `id`.
+ *
+ * @remarks
+ * Stamps the time of the change. Fails when no quote has that id.
  *
  * @mcp
  */
@@ -9130,7 +9381,14 @@ export const updateQuoteExchangeRate = defineServiceFn({
 });
 
 /**
- * Update quote line precision
+ * Set the unit price decimals of a quote line and re-round its prices.
+ *
+ * @remarks
+ * Rewrites the line's prices at the new precision in one transaction; each
+ * price keeps its explanation. Fails when the line or its quote is not
+ * found.
+ *
+ * @param precision - The number of decimals of the unit price.
  *
  * @mcp
  */
@@ -9153,7 +9411,10 @@ export const updateQuoteLinePrecision = defineServiceFn({
 });
 
 /**
- * Update sales order exchange rate
+ * Set the exchange rate of the sales order with `id`.
+ *
+ * @remarks
+ * Stamps the time of the change. Fails when no order has that id.
  *
  * @mcp
  */
@@ -9172,7 +9433,9 @@ export const updateSalesOrderExchangeRate = defineServiceFn({
 });
 
 /**
- * Update quote material order
+ * Set the order of materials on a quote make method.
+ *
+ * @param updates - Each material's id and its new `order`.
  *
  * @mcp
  */
@@ -9193,7 +9456,9 @@ export const updateQuoteMaterialOrder = defineServiceFn({
 });
 
 /**
- * Update quote operation order
+ * Set the order of operations on a quote make method.
+ *
+ * @param updates - Each operation's id and its new `order`.
  *
  * @mcp
  */
@@ -9214,7 +9479,15 @@ export const updateQuoteOperationOrder = defineServiceFn({
 });
 
 /**
- * Upsert make method from quote line
+ * Save a quote line's make method onto an item.
+ *
+ * @remarks
+ * Copies the line's method onto the item `itemId`. `parts` picks what is
+ * copied.
+ *
+ * @param itemId - The item that receives the method.
+ * @param parts - What to copy: bill of material, bill of process,
+ *   parameters, tools, steps and work instructions.
  *
  * @mcp
  */
@@ -9248,7 +9521,15 @@ export const upsertMakeMethodFromQuoteLine = defineServiceFn({
 });
 
 /**
- * Upsert make method from quote method
+ * Save a quote make method onto an item.
+ *
+ * @remarks
+ * Copies the quote make method `sourceId` to `targetId`. `parts` picks
+ * what is copied.
+ *
+ * @param sourceId - The quote make method to copy.
+ * @param parts - What to copy: bill of material, bill of process,
+ *   parameters, tools, steps and work instructions.
  *
  * @mcp
  */
@@ -9281,10 +9562,15 @@ export const upsertMakeMethodFromQuoteMethod = defineServiceFn({
 });
 
 /**
- * Create a new quote with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer
+ * Create a quote for a customer.
  *
  * @remarks
- * Create a new quote with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer. LLM can create a quote with just customerId.
+ * Takes the next quote number unless `quoteId` is given. Creates the
+ * quote's opportunity unless `opportunityId` is given, and fills the
+ * payment and shipping details from the customer's defaults. Only
+ * `customerId` is required. Returns `id` and `quoteId`.
+ *
+ * @param opportunityId - An existing opportunity to attach the quote to.
  *
  * @mcp
  */
@@ -9330,7 +9616,13 @@ export const insertQuote = defineServiceFn({
 });
 
 /**
- * Update quote line order
+ * Set the sort order of a quote's lines.
+ *
+ * @remarks
+ * All rows are written in one transaction. A line that is not on the quote
+ * fails the call and changes nothing.
+ *
+ * @param updates - Each line's id and its new `sortOrder`.
  *
  * @mcp
  */
@@ -9352,7 +9644,13 @@ export const updateQuoteLineOrder = defineServiceFn({
 });
 
 /**
- * Upsert quote line additional charges
+ * Set the additional charges of a quote line.
+ *
+ * @remarks
+ * Replaces the line's `additionalCharges`. Fails when no line has that id.
+ *
+ * @param lineId - The quote line to change.
+ * @param update - Holds `additionalCharges`, a map of charge to amount.
  *
  * @mcp
  */
@@ -9377,7 +9675,18 @@ export const upsertQuoteLineAdditionalCharges = defineServiceFn({
 });
 
 /**
- * Upsert quote line prices
+ * Replace every price on a quote line.
+ *
+ * @remarks
+ * Deletes all of the line's prices and inserts `quoteLinePrices` in their
+ * place, in one transaction. A quantity break that is not sent loses its
+ * price. Fails when the quote or line is not found, or when the quote has
+ * no exchange rate.
+ *
+ * @param lineId - The quote line to reprice.
+ * @param quoteLinePrices - The whole set of prices, one entry per quantity
+ *   break. Each entry's `priceSource` is `system` for a price from the rules,
+ *   `manual` for one typed in.
  *
  * @mcp destructive
  */
@@ -9446,7 +9755,13 @@ export const getQuoteLinePriceTraces = defineServiceFn({
 });
 
 /**
- * Reprices a quote line's system rows to what today's rules give — the `currentTrace` getQuoteLinePriceTraces shows — storing that trace with the price
+ * Reprice a quote line to what today's pricing rules give.
+ *
+ * @remarks
+ * Each quantity break takes the price the rules give now, stored with that
+ * explanation (see sales_getQuoteLinePriceTraces); a break the rules do
+ * not price keeps its price. The prices are saved as upsertQuoteLinePrices
+ * saves them. Refused while the quote is locked.
  *
  * @mcp
  */
@@ -9469,10 +9784,12 @@ export const repriceQuoteLineFromRules = defineServiceFn({
 });
 
 /**
- * Create a quote operation step
+ * Add a step to a quote operation.
  *
- * @remarks
- * Upsert quote operation step
+ * @param operationId - The quote operation the step belongs to.
+ * @param type - What the step records: a task, value, measurement,
+ *   checkbox, timestamp, person, list, file or inspection.
+ * @param listValues - The choices of a List step.
  *
  * @mcp
  */
@@ -9499,7 +9816,7 @@ export const createQuoteOperationStep = defineServiceFn({
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -9516,10 +9833,9 @@ export const createQuoteOperationStep = defineServiceFn({
 });
 
 /**
- * Update a quote operation step
+ * Change the quote operation step with `id`.
  *
- * @remarks
- * Upsert quote operation step
+ * @param operationId - The quote operation the step belongs to.
  *
  * @mcp
  */
@@ -9545,10 +9861,7 @@ export const updateQuoteOperationStep = defineServiceFn({
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
       sortOrder: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9565,10 +9878,9 @@ export const updateQuoteOperationStep = defineServiceFn({
 });
 
 /**
- * Create a quote operation parameter
+ * Add a key and value parameter to a quote operation.
  *
- * @remarks
- * Upsert quote operation parameter
+ * @param operationId - The quote operation the parameter belongs to.
  *
  * @mcp
  */
@@ -9579,7 +9891,7 @@ export const createQuoteOperationParameter = defineServiceFn({
     value: z.string().min(1),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -9596,10 +9908,9 @@ export const createQuoteOperationParameter = defineServiceFn({
 });
 
 /**
- * Update a quote operation parameter
+ * Change the quote operation parameter with `id`.
  *
- * @remarks
- * Upsert quote operation parameter
+ * @param operationId - The quote operation the parameter belongs to.
  *
  * @mcp
  */
@@ -9609,10 +9920,7 @@ export const updateQuoteOperationParameter = defineServiceFn({
       operationId: z.string().min(1),
       key: z.string().min(1),
       value: z.string().min(1),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9629,10 +9937,11 @@ export const updateQuoteOperationParameter = defineServiceFn({
 });
 
 /**
- * Create a quote operation tool
+ * Add a tool to a quote operation.
  *
- * @remarks
- * Upsert quote operation tool
+ * @param operationId - The quote operation that uses the tool.
+ * @param toolId - The tool item to use.
+ * @param quantity - How many of the tool the operation needs.
  *
  * @mcp
  */
@@ -9643,7 +9952,7 @@ export const createQuoteOperationTool = defineServiceFn({
     quantity: z.number().min(0.000001),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -9660,10 +9969,10 @@ export const createQuoteOperationTool = defineServiceFn({
 });
 
 /**
- * Update a quote operation tool
+ * Change the quote operation tool with `id`.
  *
- * @remarks
- * Upsert quote operation tool
+ * @param operationId - The quote operation that uses the tool.
+ * @param toolId - The tool item to use.
  *
  * @mcp
  */
@@ -9673,10 +9982,7 @@ export const updateQuoteOperationTool = defineServiceFn({
       operationId: z.string().min(1),
       toolId: z.string().min(1),
       quantity: z.number().min(0.000001),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9693,7 +9999,12 @@ export const updateQuoteOperationTool = defineServiceFn({
 });
 
 /**
- * Upsert quote payment
+ * Change a quote's bill-to and payment term details.
+ *
+ * @remarks
+ * The record with `id` is the quote's own id.
+ *
+ * @param id - The quote.
  *
  * @mcp
  */
@@ -9719,7 +10030,10 @@ export const upsertQuotePayment = defineServiceFn({
 });
 
 /**
- * Upsert quote shipment
+ * Change a quote's shipping details.
+ *
+ * @param id - The quote.
+ * @param locationId - The location the quote ships from.
  *
  * @mcp
  */
@@ -9760,10 +10074,16 @@ export const upsertQuoteShipment = defineServiceFn({
 });
 
 /**
- * Create a new sales order with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer
+ * Create a sales order for a customer.
  *
  * @remarks
- * Create a new sales order with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer. LLM can create a sales order with just customerId.
+ * Takes the next order number unless `salesOrderId` is given. Creates the
+ * order's opportunity unless `opportunityId` is given, and fills the
+ * payment and shipping details from the customer's defaults. Only
+ * `customerId` is required. Returns `id` and `salesOrderId`.
+ *
+ * @param quoteId - The quote the order comes from.
+ * @param opportunityId - An existing opportunity to attach the order to.
  *
  * @mcp
  */
@@ -9812,7 +10132,11 @@ export const insertSalesOrder = defineServiceFn({
 });
 
 /**
- * Upsert sales order shipment
+ * Change a sales order's shipping details.
+ *
+ * @param id - The sales order.
+ * @param dropShipment - True when the supplier ships straight to the
+ *   customer.
  *
  * @mcp
  */
@@ -9863,7 +10187,13 @@ export const upsertSalesOrderShipment = defineServiceFn({
 });
 
 /**
- * Update sales order line order
+ * Set the sort order of a sales order's lines.
+ *
+ * @remarks
+ * All rows are written in one transaction. A line that is not on the order
+ * fails the call and changes nothing.
+ *
+ * @param updates - Each line's id and its new `sortOrder`.
  *
  * @mcp
  */
@@ -9885,7 +10215,12 @@ export const updateSalesOrderLineOrder = defineServiceFn({
 });
 
 /**
- * Upsert sales order payment
+ * Change a sales order's bill-to and payment term details.
+ *
+ * @remarks
+ * The currency is the order's own and is not changed here.
+ *
+ * @param id - The sales order.
  *
  * @mcp
  */
@@ -10222,10 +10557,16 @@ export const upsertSalesOrderPayment = defineServiceFn({
 });
 
 /**
- * Create a sales rfq
+ * Create a sales RFQ from its header fields only.
  *
  * @remarks
- * Upsert sales r f q
+ * Also creates the opportunity the RFQ hangs on. Adds no lines. Use
+ * sales_createSalesRfq to add extracted lines and a document in the same
+ * call.
+ *
+ * @param rfqId - The RFQ's number.
+ * @param customerEngineeringContactId - The customer's engineering
+ *   contact.
  *
  * @mcp
  */
@@ -10247,7 +10588,7 @@ export const createSalesRFQ = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.rfqs": "Create" },
@@ -10263,10 +10604,18 @@ export const createSalesRFQ = defineServiceFn({
 });
 
 /**
- * Update a sales rfq
+ * Change the header fields of the sales RFQ with `id`.
  *
  * @remarks
- * Upsert sales r f q
+ * Send the whole header: `customerId`, `rfqDate` and `rfqId` are required.
+ * A new `customerId` moves the RFQ's opportunity to that customer.
+ * `status` is written as sent, with no check of the transition and no
+ * Ready for Quote notification: use sales_setSalesRfqStatus to change the
+ * status.
+ *
+ * @param rfqId - The RFQ's number.
+ * @param customerEngineeringContactId - The customer's engineering
+ *   contact.
  *
  * @mcp
  */
@@ -10289,10 +10638,7 @@ export const updateSalesRFQ = defineServiceFn({
       salesPersonId: z.string().optional(),
       rfqId: z.string(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rfqs": "Edit" },
@@ -10310,10 +10656,17 @@ export const updateSalesRFQ = defineServiceFn({
 });
 
 /**
- * Create a sales rfqline
+ * Add a line to a sales RFQ.
  *
  * @remarks
- * Upsert sales r f q line
+ * The line goes after the RFQ's last line: its `order` is set to one more
+ * than the highest in use, whatever is sent.
+ *
+ * @param customerPartId - The customer's own part number for the line.
+ * @param itemId - The item the line maps to, when known.
+ * @param quantity - The quantities to quote, one number per quantity
+ *   break.
+ * @param modelUploadId - An uploaded CAD model for the line.
  *
  * @mcp
  */
@@ -10331,7 +10684,7 @@ export const createSalesRFQLine = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.rfqs": "Create" },
@@ -10347,10 +10700,13 @@ export const createSalesRFQLine = defineServiceFn({
 });
 
 /**
- * Update a sales rfqline
+ * Change the sales RFQ line with `id`.
  *
- * @remarks
- * Upsert sales r f q line
+ * @param customerPartId - The customer's own part number for the line.
+ * @param itemId - The item the line maps to, when known.
+ * @param quantity - The quantities to quote, one number per quantity
+ *   break.
+ * @param modelUploadId - An uploaded CAD model for the line.
  *
  * @mcp
  */
@@ -10367,10 +10723,7 @@ export const updateSalesRFQLine = defineServiceFn({
       order: z.number().min(0),
       modelUploadId: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rfqs": "Edit" },
@@ -10386,7 +10739,13 @@ export const updateSalesRFQLine = defineServiceFn({
 });
 
 /**
- * Update sales r f q line order
+ * Set the sort order of an RFQ's lines.
+ *
+ * @remarks
+ * All rows are written in one transaction. A line that is not on the RFQ
+ * fails the call and changes nothing.
+ *
+ * @param updates - Each line's id and its new `sortOrder`.
  *
  * @mcp
  */
@@ -10408,7 +10767,7 @@ export const updateSalesRFQLineOrder = defineServiceFn({
 });
 
 /**
- * Get return reasons
+ * List return reasons, paged, with a name search.
  *
  * @mcp read
  */
@@ -10436,7 +10795,7 @@ export const getReturnReasons = defineServiceFn({
 });
 
 /**
- * Get return reasons list
+ * List the id, name and inventory-value-zero flag of every return reason, ordered by name.
  *
  * @mcp read
  */
@@ -10452,7 +10811,7 @@ export const getReturnReasonsList = defineServiceFn({
 });
 
 /**
- * Get return reason
+ * Get a return reason by id.
  *
  * @mcp read
  */
@@ -10471,10 +10830,10 @@ export const getReturnReason = defineServiceFn({
 });
 
 /**
- * Create a return reason
+ * Create a return reason.
  *
  * @remarks
- * Upsert return reason
+ * Returns the new reason's `id`.
  *
  * @mcp
  */
@@ -10485,7 +10844,7 @@ export const createReturnReason = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.returnReasons": "Create" },
@@ -10501,10 +10860,10 @@ export const createReturnReason = defineServiceFn({
 });
 
 /**
- * Update a return reason
+ * Change the return reason with `id`.
  *
  * @remarks
- * Upsert return reason
+ * Returns the reason's `id`.
  *
  * @mcp
  */
@@ -10514,10 +10873,7 @@ export const updateReturnReason = defineServiceFn({
       name: z.string().min(1),
       inventoryValueZero: z.boolean().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.returnReasons": "Edit" },
@@ -10533,7 +10889,11 @@ export const updateReturnReason = defineServiceFn({
 });
 
 /**
- * Delete return reason
+ * Delete a return reason.
+ *
+ * @remarks
+ * Deletes the reason with `returnReasonId`. Fails when no reason has that
+ * id.
  *
  * @mcp destructive
  */
@@ -10552,7 +10912,7 @@ export const deleteReturnReason = defineServiceFn({
 });
 
 /**
- * Get sales return orders
+ * List sales return orders (RMAs), paged, searching the number and customer reference.
  *
  * @mcp read
  */
@@ -10582,7 +10942,7 @@ export const getSalesReturnOrders = defineServiceFn({
 });
 
 /**
- * Get sales return order
+ * Get a sales return order (RMA) by id.
  *
  * @mcp read
  */
@@ -10601,7 +10961,7 @@ export const getSalesReturnOrder = defineServiceFn({
 });
 
 /**
- * Get sales return order lines
+ * List a return order's lines in line order, with their return reason and item.
  *
  * @mcp read
  */
@@ -10621,7 +10981,7 @@ export const getSalesReturnOrderLines = defineServiceFn({
 });
 
 /**
- * Get sales return order line
+ * Get a return order line by id.
  *
  * @mcp read
  */
@@ -10640,7 +11000,13 @@ export const getSalesReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Insert sales return order
+ * Create a sales return order (RMA) for a customer.
+ *
+ * @remarks
+ * Takes the next RMA number unless `salesReturnOrderId` is given. Returns
+ * `id` and `salesReturnOrderId`.
+ *
+ * @param salesOrderId - The sales order the goods came from.
  *
  * @mcp
  */
@@ -10672,7 +11038,11 @@ export const insertSalesReturnOrder = defineServiceFn({
 });
 
 /**
- * Delete sales return order
+ * Delete a sales return order (RMA).
+ *
+ * @remarks
+ * Deletes the return order with `salesReturnOrderId`. Fails when none has
+ * that id.
  *
  * @mcp destructive
  */
@@ -10691,7 +11061,10 @@ export const deleteSalesReturnOrder = defineServiceFn({
 });
 
 /**
- * Delete sales return order line
+ * Delete a sales return order (RMA) line.
+ *
+ * @remarks
+ * Deletes the line with `lineId`. Fails when none has that id.
  *
  * @mcp destructive
  */
@@ -10710,7 +11083,7 @@ export const deleteSalesReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Get sales return order receipts
+ * List the receipts posted against a return order, newest first.
  *
  * @mcp read
  */
@@ -10730,7 +11103,7 @@ export const getSalesReturnOrderReceipts = defineServiceFn({
 });
 
 /**
- * Get sales return order credits
+ * List the credit memos issued for a return order, newest first.
  *
  * @mcp read
  */
@@ -10750,7 +11123,7 @@ export const getSalesReturnOrderCredits = defineServiceFn({
 });
 
 /**
- * Get sales return order issues
+ * List the quality issues linked to a return order's lines.
  *
  * @mcp read
  */
@@ -10770,7 +11143,11 @@ export const getSalesReturnOrderIssues = defineServiceFn({
 });
 
 /**
- * Reopen an RMA to Draft so its lines can be edited again
+ * Reopen a return order (RMA) as Draft so its lines can be edited again.
+ *
+ * @remarks
+ * Works from To Receive (undoing Confirm) and from Cancelled. Refused when
+ * a receipt exists or any quantity has been received.
  *
  * @mcp
  */
@@ -10786,7 +11163,12 @@ export const reopenSalesReturnOrder = defineServiceFn({
 });
 
 /**
- * Cancel sales return order
+ * Cancel a return order (RMA).
+ *
+ * @remarks
+ * Refused when the order is Completed or Cancelled, when a receipt that is
+ * not voided exists (delete or void it first), or when any quantity has
+ * been received.
  *
  * @mcp
  */
@@ -10802,7 +11184,14 @@ export const cancelSalesReturnOrder = defineServiceFn({
 });
 
 /**
- * Short-close ("stop expecting") an RMA line — the shortClosePurchaseOrderLine mechanic
+ * Stop expecting the rest of an RMA line, or expect it again.
+ *
+ * @remarks
+ * The RMA's status then follows its lines, so closing the last open line
+ * moves the RMA on: there is no separate Complete action.
+ *
+ * @param intent - `close` to short-close the line, `reopen` to expect it
+ *   again.
  *
  * @mcp
  */
@@ -10822,7 +11211,14 @@ export const shortCloseSalesReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Returnable shipment lines for a customer, searched + paginated in the database via the get_returnable_shipment_lines RPC
+ * List the shipment lines a customer can still return, searched and paged.
+ *
+ * @remarks
+ * Reads the database function get_returnable_shipment_lines. Returns 5
+ * rows unless `limit` is sent.
+ *
+ * @param salesOrderId - Only lines shipped for this sales order.
+ * @param search - Narrows the lines by text.
  *
  * @mcp read
  */
@@ -10849,8 +11245,11 @@ export const getReturnableLinesForCustomer = defineServiceFn({
 });
 
 /**
- * Serials and batches shipped to a customer, for the lines of a return:
- * consumed tracked entities tagged with one of its posted shipments.
+ * List the serials and batches of an item that were shipped to a customer.
+ *
+ * @remarks
+ * Consumed tracked entities of `itemId` that are tagged with one of the
+ * customer's posted shipments. Use it to pick what a return brings back.
  *
  * @mcp read
  */
@@ -10871,8 +11270,11 @@ export const getShippedTrackedEntitiesForCustomer = defineServiceFn({
 });
 
 /**
- * Per-line creditable pool = received − already credited, for the Return to
- * Stock lines (a Service or Warranty unit is not credited)
+ * Get how much of each Return to Stock line of a return order can still be credited.
+ *
+ * @remarks
+ * Per line: received minus already credited. A Service or Warranty unit is
+ * never credited.
  *
  * @mcp read
  */
@@ -10892,7 +11294,18 @@ export const getCreditableQuantities = defineServiceFn({
 });
 
 /**
- * Issue Credit: one AR memo (direction Credit, linked via memo.salesReturnOrderId) + per-line salesReturnOrderCreditLine breakdown
+ * Issue credit memos for the received quantities of a return order (RMA).
+ *
+ * @remarks
+ * One memo is made per tax rate: each line takes the code and rate of the
+ * invoice line it returns, else of its sales order line. A line can be
+ * credited only up to what was received minus what is already credited;
+ * Draft memos count, so two drafts cannot credit the same units. Returns
+ * the first memo's id; the others share the return order.
+ *
+ * @param lines - The return order lines to credit and the quantity of
+ *   each.
+ * @param memoDate - The memo date (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -10918,13 +11331,13 @@ export const createSalesReturnOrderCredit = defineServiceFn({
 });
 
 /**
- * Create a replacement sales order from a return: a Draft order of the
- * Return to Stock lines at their resolved prices, which the user can change.
- * A Service or Warranty line is replaced from its own line (No-charge
- * Replacement), never here.
+ * Create a Draft sales order that replaces the goods of a return order (RMA).
  *
  * @remarks
- * One replacement per return: calling it again returns the existing order.
+ * The order holds the return's Return to Stock lines at their resolved
+ * prices, which can then be changed. One replacement per return: calling
+ * it again returns the existing order. A Service or Warranty line is
+ * replaced from its own line (sales_replaceReturnedUnit), never here.
  *
  * @mcp
  */
@@ -10944,7 +11357,15 @@ export const createReplacementSalesOrder = defineServiceFn({
 });
 
 /**
- * Set an RMA line's disposition
+ * Set the disposition of a return order (RMA) line.
+ *
+ * @remarks
+ * Before anything is received only Pending is allowed. Use As Is also
+ * releases the line's returned entities from On Hold to Available and
+ * records the genealogy. Scrap and Rework are normally set through
+ * sales_escalateReturnOrderLine.
+ *
+ * @param lineId - The return order line.
  *
  * @mcp
  */
@@ -10980,7 +11401,17 @@ export const setSalesReturnOrderLineDisposition = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for an opportunity (quote/sales order/RFQ/sales invoice) document
+ * Create a presigned URL to upload a file to an opportunity.
+ *
+ * @remarks
+ * First step of a two-step upload: PUT the file bytes to the returned
+ * `signedUrl`, then call documents_insertUploadedDocument with the
+ * returned `path`, the document type as `sourceDocument` and the quote or
+ * order id as `sourceDocumentId`.
+ *
+ * @param opportunityId - The opportunity's id, not the quote's or order's
+ *   id.
+ * @param name - The file's name.
  *
  * @mcp
  */
@@ -11029,7 +11460,16 @@ export const getOpportunityDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for an opportunity LINE document
+ * Create a presigned URL to upload a file to an opportunity line.
+ *
+ * @remarks
+ * First step of a two-step upload: PUT the file bytes to the returned
+ * `signedUrl`, then call documents_insertUploadedDocument with the
+ * returned `path`, the line's document type as `sourceDocument` and the
+ * line id as `sourceDocumentId`.
+ *
+ * @param lineId - The opportunity line the file belongs to.
+ * @param name - The file's name.
  *
  * @mcp
  */
@@ -11073,7 +11513,7 @@ export const getOpportunityLineDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Get rental agreements
+ * List rental agreements, paged, searching the agreement number and customer name.
  *
  * @mcp read
  */
@@ -11101,7 +11541,7 @@ export const getRentalAgreements = defineServiceFn({
 });
 
 /**
- * Get rental agreement
+ * Get a rental agreement by id.
  *
  * @mcp read
  */
@@ -11121,7 +11561,12 @@ export const getRentalAgreement = defineServiceFn({
 });
 
 /**
- * Only a Draft agreement can be deleted — an activated one has billing periods and possibly invoices; it is cancelled or closed instead
+ * Delete a Draft rental agreement.
+ *
+ * @remarks
+ * Only a Draft agreement can be deleted. An activated one has billing
+ * periods and possibly invoices, so cancel or close it instead
+ * (sales_setRentalAgreementStatus).
  *
  * @mcp destructive
  */
@@ -11141,7 +11586,7 @@ export const deleteRentalAgreement = defineServiceFn({
 });
 
 /**
- * Get rental agreement lines
+ * List a rental agreement's lines, with each fleet unit and its item.
  *
  * @mcp read
  */
@@ -11161,7 +11606,7 @@ export const getRentalAgreementLines = defineServiceFn({
 });
 
 /**
- * Get rental agreement line
+ * Get a rental agreement line by id, with its fleet unit and item.
  *
  * @mcp read
  */
@@ -11181,10 +11626,17 @@ export const getRentalAgreementLine = defineServiceFn({
 });
 
 /**
- * Create a rental agreement line
+ * Add a fleet unit to a Draft rental agreement.
  *
  * @remarks
- * The line's item and serial always come from its fleet unit, never the form, so a line cannot name one unit and bill another's rates
+ * The line's item and serial come from the fleet unit, never from the
+ * input, so a line cannot name one unit and bill another's rates. A `rate`
+ * left out starts from the customer's rate, else its customer type's, else
+ * the item's, for the `rateUnit`. Refused when the agreement is not Draft.
+ *
+ * @param fixedAssetId - The fleet unit to rent. See
+ *   sales_getRentableFleetAssets.
+ * @param rateUnit - Whether `rate` is per Day, Week or Month.
  *
  * @mcp
  */
@@ -11197,29 +11649,33 @@ export const createRentalAgreementLine = defineServiceFn({
     fairValue: z.number().min(0).optional(),
     economicLifeMonths: z.number().int().gt(0).optional(),
     guaranteedResidualValue: z.number().min(0).optional(),
-    unguaranteedResidualValue: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    unguaranteedResidualValue: z.number().min(0).optional()
   }),
   permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertRentalAgreementLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a rental agreement line
+ * Change the line with `id` on a Draft rental agreement.
  *
  * @remarks
- * The line's item and serial always come from its fleet unit, never the form, so a line cannot name one unit and bill another's rates
+ * The line's item and serial come from the fleet unit, never from the
+ * input. Refused when the agreement is not Draft, or when the line belongs
+ * to another agreement than `rentalAgreementId`.
+ *
+ * @param fixedAssetId - The fleet unit on the line.
+ * @param rateUnit - Whether `rate` is per Day, Week or Month.
  *
  * @mcp
  */
@@ -11234,10 +11690,7 @@ export const updateRentalAgreementLine = defineServiceFn({
       economicLifeMonths: z.number().int().gt(0).optional(),
       guaranteedResidualValue: z.number().min(0).optional(),
       unguaranteedResidualValue: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rentalAgreements": "Edit" },
@@ -11253,7 +11706,11 @@ export const updateRentalAgreementLine = defineServiceFn({
 });
 
 /**
- * Only from a Draft agreement — an activated line has billing periods behind it; return the unit or cancel the agreement instead
+ * Remove a fleet unit from a Draft rental agreement.
+ *
+ * @remarks
+ * Refused on an activated agreement, whose lines have billing periods
+ * behind them: return the unit or cancel the agreement instead.
  *
  * @mcp destructive
  */
@@ -11293,7 +11750,7 @@ export const getRentalAgreementCharges = defineServiceFn({
 });
 
 /**
- * Create a rental agreement charge
+ * Add a charge to a unit on an open rental agreement.
  *
  * @remarks
  * A variable charge (damage, delivery, overage) on one unit of an open agreement.
@@ -11313,14 +11770,13 @@ export const createRentalAgreementCharge = defineServiceFn({
     amount: z.number(),
     taxPercent: z.number().min(0).max(1),
     taxCodeId: z.string().optional(),
-    invoiceSeparately: z.boolean().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    invoiceSeparately: z.boolean().optional()
   }),
   permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     let taxCodeId = input.taxCodeId;
@@ -11361,14 +11817,14 @@ export const createRentalAgreementCharge = defineServiceFn({
       ctx,
       await service.upsertRentalAgreementCharge(
         client,
-        payload(ctx, { ...input, ...tax.data }).forCreate() as never
+        payload(ctx, { ...fields, ...tax.data }).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a rental agreement charge
+ * Change the charge with `id` on an open rental agreement.
  *
  * @remarks
  * A variable charge (damage, delivery, overage) on one unit of an open agreement
@@ -11384,10 +11840,7 @@ export const updateRentalAgreementCharge = defineServiceFn({
       amount: z.number(),
       taxPercent: z.number().min(0).max(1),
       invoiceSeparately: z.boolean().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rentalAgreements": "Edit" },
@@ -11403,7 +11856,7 @@ export const updateRentalAgreementCharge = defineServiceFn({
 });
 
 /**
- * Delete a rental agreement charge.
+ * Delete a charge from an open rental agreement.
  *
  * @remarks
  * Only an open (Draft or Active) agreement's charges can be removed. A charge
@@ -11466,7 +11919,10 @@ export const getRentableFleetAssets = defineServiceFn({
 });
 
 /**
- * Get item rental rate
+ * Get an item's day, week and month rental rates for a currency.
+ *
+ * @remarks
+ * Data is null when the item has no rates in that currency.
  *
  * @mcp read
  */
@@ -11487,7 +11943,11 @@ export const getItemRentalRate = defineServiceFn({
 });
 
 /**
- * One ladder per item and currency: an existing row is replaced in place
+ * Set an item's day, week and month rental rates for a currency.
+ *
+ * @remarks
+ * One set of rates per item and currency: an existing set is replaced. A
+ * rate left out is cleared.
  *
  * @mcp
  */
@@ -11512,9 +11972,13 @@ export const upsertItemRentalRate = defineServiceFn({
 });
 
 /**
- * The rate each item starts at on a rental line for this customer, per
- * frequency: the customer's own rate, else its customer type's, else the
- * item's, in effect on `asOf`. Keyed by item id.
+ * Get the rental rate each item starts at on a rental line for a customer.
+ *
+ * @remarks
+ * Per frequency: the customer's own rate, else its customer type's, else
+ * the item's, in effect on `asOf`. Keyed by item id.
+ *
+ * @param asOf - The day the rates must be in effect (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -11538,7 +12002,7 @@ export const getDefaultRentalRates = defineServiceFn({
 });
 
 /**
- * Get customer item rental rates
+ * List the customer-specific rental rates of an item, oldest first, with the customer and customer type.
  *
  * @mcp read
  */
@@ -11558,7 +12022,7 @@ export const getCustomerItemRentalRates = defineServiceFn({
 });
 
 /**
- * Get customer item rental rate
+ * Get a customer rental rate by id.
  *
  * @mcp read
  */
@@ -11578,7 +12042,17 @@ export const getCustomerItemRentalRate = defineServiceFn({
 });
 
 /**
- * One row per customer (or customer type), item and currency — a second row for the same scope is refused by the unique index (23505)
+ * Create or change a customer's rental rate for an item.
+ *
+ * @remarks
+ * Send `id` to change that rate; without it a new rate is created. A rate
+ * belongs to one customer, or to one customer type when no `customerId` is
+ * given. A second rate for the same customer or type, item and currency is
+ * refused. A rate left out is cleared.
+ *
+ * @param customerTypeId - Used only when no `customerId` is given.
+ * @param validFrom - The first day the rate applies (YYYY-MM-DD).
+ * @param validTo - The last day the rate applies (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -11609,7 +12083,11 @@ export const upsertCustomerItemRentalRate = defineServiceFn({
 });
 
 /**
- * Delete customer item rental rate
+ * Delete a customer's rental rate for an item.
+ *
+ * @remarks
+ * Deletes the rate with `customerItemRentalRateId`. Fails when none has
+ * that id.
  *
  * @mcp destructive
  */
@@ -11649,7 +12127,7 @@ export const getRentalAgreementDeposits = defineServiceFn({
 });
 
 /**
- * Get rental agreement related documents
+ * List the shipments and receipts of a rental agreement.
  *
  * @mcp read
  */
@@ -11980,7 +12458,7 @@ export const getCustomerContractStatuses = defineServiceFn({
 });
 
 /**
- * Create a contract line
+ * Add a line to a Draft contract.
  *
  * @remarks
  * Adds a line to a Draft contract. On a service contract the item must be a
@@ -12044,7 +12522,7 @@ export const createContractLine = defineServiceFn({
 });
 
 /**
- * Update a contract line
+ * Change a line on a Draft contract.
  *
  * @remarks
  * Changes a line on a Draft contract. A field left out keeps the line's

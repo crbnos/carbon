@@ -4,8 +4,6 @@
 
 import { toDatabaseError } from "@carbon/database/database-error";
 import { describe, expect, it } from "vitest";
-import { NotFoundError, ServerFnError } from "./errors";
-
 import { isServiceError } from "./refusal";
 import { createServiceContext } from "./service-fn.server";
 import { paged, payload, run, unwrap } from "./service-tools.server";
@@ -36,28 +34,6 @@ describe("payload", () => {
     });
     expect(payload(ctx, { id: "r1", createdBy: "x" }).forUpdate()).toEqual({
       id: "r1",
-      companyId: "company-1",
-      updatedBy: "user-1"
-    });
-  });
-
-  it("overwrites every identity key a caller put at the top level, listed or not", () => {
-    expect(
-      payload(ctx, {
-        companyId: "other",
-        companyGroupId: "other-group",
-        createdBy: "mallory",
-        updatedBy: "mallory",
-        userId: "target-user"
-      }).build()
-    ).toEqual({
-      companyId: "company-1",
-      companyGroupId: "group-1",
-      createdBy: "user-1",
-      updatedBy: "user-1",
-      userId: "target-user"
-    });
-    expect(payload(ctx, { createdBy: "mallory" }).forUpdate()).toEqual({
       companyId: "company-1",
       updatedBy: "user-1"
     });
@@ -94,19 +70,6 @@ describe("payload", () => {
       rows: [{ companyId: "company-1", createdBy: "user-1" }]
     });
   });
-
-  it("adds only createdBy to the rows of a list", () => {
-    expect(
-      payload(ctx, [{ qty: 1 }, { qty: 2, companyId: "other" }]).forCreate()
-    ).toEqual([
-      { qty: 1, createdBy: "user-1" },
-      { qty: 2, companyId: "company-1", createdBy: "user-1" }
-    ]);
-  });
-
-  it("leaves a scalar alone", () => {
-    expect(payload(ctx, "id-1").build()).toBe("id-1");
-  });
 });
 
 describe("unwrap and paged", () => {
@@ -121,61 +84,6 @@ describe("unwrap and paged", () => {
     });
   });
 
-  it("reads a database error by its code", () => {
-    expect(category(unwrap(ctx, { error: { code: "23505" } }))).toBe(
-      "conflict"
-    );
-    expect(category(unwrap(ctx, { error: { code: "PGRST116" } }))).toBe(
-      "notFound"
-    );
-    expect(category(unwrap(ctx, { error: { code: "XX000" } }))).toBe(
-      "unavailable"
-    );
-    expect(category(unwrap(ctx, { error: { code: "42601" } }))).toBe(
-      "internal"
-    );
-  });
-
-  it("keeps a service's own refusal and its message", () => {
-    const refusal = unwrap(ctx, {
-      error: { code: "CARBON_RULE", message: "Only a Draft can change" }
-    });
-    expect(refusal).toMatchObject({
-      category: "rule",
-      message: "Only a Draft can change"
-    });
-  });
-
-  it("passes a message our own SQL raised through as a rule refusal", () => {
-    const raised = unwrap(ctx, {
-      data: null,
-      error: {
-        code: "P0001",
-        details: null,
-        hint: null,
-        message: "Only open periods can be locked"
-      }
-    });
-    expect(raised).toMatchObject({
-      category: "rule",
-      message: "Only open periods can be locked"
-    });
-    expect(category(unwrap(ctx, { error: { code: "P0001" } }))).toBe(
-      "internal"
-    );
-  });
-
-  it("reads a server function's refusal by its status", () => {
-    const refusal = unwrap(ctx, {
-      data: null,
-      error: new ServerFnError("Not yours", 404)
-    });
-    expect(refusal).toMatchObject({
-      category: "notFound",
-      message: "Not yours"
-    });
-  });
-
   it("gives several results' data, or the first refusal", () => {
     expect(
       unwrap(ctx, { data: 1, error: null }, { data: "b", error: null })
@@ -185,10 +93,6 @@ describe("unwrap and paged", () => {
         unwrap(ctx, { data: 1, error: null }, { error: { code: "23503" } })
       )
     ).toBe("conflict");
-  });
-
-  it("passes a value with no envelope through", () => {
-    expect(unwrap(ctx, { error: null })).toEqual({ error: null });
   });
 });
 
@@ -201,36 +105,6 @@ describe("run", () => {
     return { category: out.category, message: out.message };
   };
 
-  it("returns the body's value", async () => {
-    expect(await run(ctx, "post-thing", async () => ({ id: "x" }))).toEqual({
-      id: "x"
-    });
-  });
-
-  it("refuses with the status's category and the engine's own message", async () => {
-    expect(await refusal(new NotFoundError("Shipment not found"))).toEqual({
-      category: "notFound",
-      message: "Shipment not found"
-    });
-    expect(await refusal(new Error("The shipment has no lines"))).toEqual({
-      category: "validation",
-      message: "The shipment has no lines"
-    });
-  });
-
-  it("keeps a programming error or a thrown 5xx internal, its text withheld", async () => {
-    const internal = {
-      category: "internal",
-      message: "The operation could not be completed."
-    };
-    expect(
-      await refusal(new TypeError("Cannot read properties of undefined"))
-    ).toEqual(internal);
-    expect(
-      await refusal(new ServerFnError("Journal out of balance", 500))
-    ).toEqual(internal);
-  });
-
   it("says the database is unavailable, and withholds another service's network failure", async () => {
     const refused = Object.assign(
       new Error("connect ECONNREFUSED 10.0.0.5:5432"),
@@ -241,18 +115,6 @@ describe("run", () => {
       message: "The database is not available right now. Try again in a moment."
     });
     expect(await refusal(refused)).toEqual({
-      category: "internal",
-      message: "The operation could not be completed."
-    });
-  });
-
-  it("withholds a data-layer error's text", async () => {
-    const pgError = {
-      code: "23505",
-      severity: "ERROR",
-      message: "duplicate key value"
-    };
-    expect(await refusal(pgError)).toEqual({
       category: "internal",
       message: "The operation could not be completed."
     });

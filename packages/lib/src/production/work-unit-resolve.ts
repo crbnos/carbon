@@ -16,7 +16,7 @@
 // next unit or the one left. A `member` write still names it; that is how
 // quality acts on it.
 
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllByIds } from "@carbon/database";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -110,13 +110,18 @@ export async function readOperationUnitFacts(
 ): Promise<Map<string, OperationUnitFacts> | null> {
   const ids = [...new Set(args.operationIds)];
   if (ids.length === 0) return new Map();
-  const read = await client
-    .from("jobOperation")
-    .select(
-      "id, jobId, jobMakeMethodId, operationQuantity, jobMakeMethod(requiresSerialTracking, requiresBatchTracking), priors:jobOperationDependency!jobOperationDependency_operationId_fk(dependsOn:jobOperation!jobOperationDependency_dependsOnId_fk(jobMakeMethodId))"
-    )
-    .in("id", ids)
-    .eq("companyId", args.companyId);
+  // In groups: a traveler scan asks about every active operation at a
+  // location, and one `.in()` of hundreds of ids is refused by the gateway.
+  const read = await fetchAllByIds(ids, (batch) =>
+    client
+      .from("jobOperation")
+      .select(
+        "id, jobId, jobMakeMethodId, operationQuantity, jobMakeMethod(requiresSerialTracking, requiresBatchTracking), priors:jobOperationDependency!jobOperationDependency_operationId_fk(dependsOn:jobOperation!jobOperationDependency_dependsOnId_fk(jobMakeMethodId))"
+      )
+      .in("id", batch)
+      .eq("companyId", args.companyId)
+      .order("id")
+  );
   if (read.error) {
     log.error("Could not read the operations' unit rules", {
       companyId: args.companyId,
