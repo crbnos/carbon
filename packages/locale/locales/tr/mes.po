@@ -849,8 +849,11 @@ msgstr "İstasyon varsayılanını temizle"
 msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
 
-msgid "Click to issue or scrap"
-msgstr "Malzeme çıkışı yapmak veya fire vermek için tıklayın"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "İş başlangıcı"
@@ -3103,6 +3106,9 @@ msgstr "Onarılabilir"
 
 msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "Talep iptal edildi"

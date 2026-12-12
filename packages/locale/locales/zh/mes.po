@@ -849,8 +849,11 @@ msgstr "清除工作站默认值"
 msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
 
-msgid "Click to issue or scrap"
-msgstr "点击领料或报废"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "开工"
@@ -3103,6 +3106,9 @@ msgstr "可修复"
 
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "申请已取消"

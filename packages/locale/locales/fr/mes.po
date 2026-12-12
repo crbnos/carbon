@@ -849,8 +849,11 @@ msgstr "Effacer la station par défaut"
 msgid "Click or drop to replace"
 msgstr "Cliquer ou déposer pour remplacer"
 
-msgid "Click to issue or scrap"
-msgstr "Cliquer pour une sortie de stock ou un rebut"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "Pointage début"
@@ -3103,6 +3106,9 @@ msgstr "Réparable"
 
 msgid "Replacement requested: {requested}"
 msgstr "Remplacement demandé : {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "Demande annulée"

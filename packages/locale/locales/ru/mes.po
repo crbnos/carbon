@@ -849,8 +849,11 @@ msgstr "Очистить станцию по умолчанию"
 msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
 
-msgid "Click to issue or scrap"
-msgstr "Нажмите, чтобы списать в производство или отметить брак"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -3103,6 +3106,9 @@ msgstr "Подлежит ремонту"
 
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
+
+msgid "Request"
+msgstr ""
 
 msgid "Request cancelled"
 msgstr "Запрос отменён"
