@@ -64234,6 +64234,7 @@ export type Database = {
           itemId: string;
           jobId: string | null;
           locationId: string;
+          materialRequestId: string | null;
           neededBy: string;
           note: string | null;
           purchaseOrderLineId: string | null;
@@ -64253,6 +64254,7 @@ export type Database = {
           itemId: string;
           jobId?: string | null;
           locationId: string;
+          materialRequestId?: string | null;
           neededBy: string;
           note?: string | null;
           purchaseOrderLineId?: string | null;
@@ -64271,6 +64273,7 @@ export type Database = {
           itemId?: string;
           jobId?: string | null;
           locationId?: string;
+          materialRequestId?: string | null;
           neededBy?: string;
           note?: string | null;
           purchaseOrderLineId?: string | null;
@@ -64426,6 +64429,20 @@ export type Database = {
             columns: ["locationId", "companyId"];
             isOneToOne: false;
             referencedRelation: "location";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_materialRequestId_fkey";
+            columns: ["materialRequestId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequest";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_materialRequestId_fkey";
+            columns: ["materialRequestId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
             referencedColumns: ["id", "companyId"];
           },
           {

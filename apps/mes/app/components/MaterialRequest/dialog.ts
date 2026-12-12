@@ -53,6 +53,7 @@ export function useDialogRequest(materialRequestId: string, settling: boolean) {
     delivery: query.data?.delivery ?? null,
     bins: query.data?.bins ?? NO_BINS,
     lots: query.data?.lots ?? NO_LOTS,
+    purchaseRequested: query.data?.purchaseRequested ?? false,
     closedElsewhere: !!request && request.status !== "Open" && !settling
   };
 }

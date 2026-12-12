@@ -31,9 +31,10 @@ import {
   useDebounce,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   LuCheck,
   LuInfo,
@@ -115,6 +116,7 @@ function NeedMaterialBody({
         note: ""
       }}
       fetcher={fetcher}
+      data-testid={getTestId("form", "materialRequest")}
     >
       <Hidden name="parentTrackedEntityId" value={unitId ?? ""} />
       <ModalHeader>
@@ -412,11 +414,16 @@ function Option({
   description: ReactNode;
   badge?: ReactNode;
 }) {
+  // Named by its title alone; the rest describes it, so the part number is
+  // what a screen reader, and a test, picks it by.
+  const id = useId();
   return (
     <button
       type="button"
       role="radio"
       aria-checked={isSelected}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-description`}
       onClick={onSelect}
       className={cn(
         "flex w-full shrink-0 items-center gap-3 rounded-lg border p-2 text-left",
@@ -425,8 +432,13 @@ function Option({
     >
       {media}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-base/6 font-medium">{title}</span>
-        <span className="truncate text-sm text-muted-foreground">
+        <span id={`${id}-title`} className="truncate text-base/6 font-medium">
+          {title}
+        </span>
+        <span
+          id={`${id}-description`}
+          className="truncate text-sm text-muted-foreground"
+        >
           {description}
         </span>
       </span>
