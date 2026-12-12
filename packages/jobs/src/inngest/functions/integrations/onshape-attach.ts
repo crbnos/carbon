@@ -4,13 +4,13 @@
 
 import { createHash } from "node:crypto";
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import {
   getCompanyPrivateBucket,
   storage,
   TEMP_STAGING_BUCKET
 } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveModelSourceBucket } from "../tasks/assembler-client";
@@ -159,7 +159,7 @@ async function ensureImmutableModel(
   if (inserted.error) {
     // Do not turn a failed write into success unless another caller actually
     // committed THIS model in THIS company. Other insert errors remain errors.
-    if (!isUniqueViolation(inserted.error) || !(await lookup())) {
+    if (classify(inserted.error)?.kind !== "duplicate" || !(await lookup())) {
       throw new Error(
         `attachOnshapeAssetsToItem: modelUpload insert failed: ${inserted.error.message}`
       );

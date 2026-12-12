@@ -4502,6 +4502,9 @@ msgstr "Tasa anual a la cual se descuenta la renta"
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Anual. Comienza desde la tasa de endeudamiento incremental de la empresa."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "Another company in the group has transactions"
 msgstr "Otra empresa del grupo tiene transacciones"
 
@@ -17104,6 +17107,9 @@ msgstr "Estará disponible pronto. Contacta con Carbon para que la configuren pa
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Todavía está siendo utilizado por un registro de «{table}»; quítelo primero"
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nunca afecta al lado del proveedor en la contabilidad. Anule primero los envíos y los anticipos de la orden, y quite sus líneas de las facturas de compra. Se rechaza hasta que lo haga."
@@ -32554,6 +32560,9 @@ msgstr "La ejecución diaria solo factura las unidades tratadas como venta. Use 
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "El umbral discontinuo por debajo del cual no desea que caiga el inventario."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "La fecha en que se necesita la cantidad de una orden de trabajo — la medida contra la cual se mide la tardanza, y (con el Tipo de Fecha de Vencimiento) el orden en que las órdenes de trabajo reclaman capacidad. No es un ancla de colocación; una orden de trabajo sin fecha de vencimiento aún se programa."
 
@@ -37791,6 +37800,9 @@ msgstr "Tus datos reales están cargados y has verificado una muestra y la has a
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "El motivo y la decisión se guardan en el registro de auditoría."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Su sesión fue bloqueada después de la inactividad."

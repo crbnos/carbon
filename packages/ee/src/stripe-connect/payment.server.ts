@@ -7,6 +7,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getPostgresClient, getProcessPool } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   countedProcessorFee,
   processorFeeAccount
@@ -19,7 +20,6 @@ import {
   toStripeAmount
 } from "@carbon/stripe/connect.server";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { fromAbsolute, toCalendarDate } from "@internationalized/date";
 import { PostgresDriver, sql } from "kysely";
 import { createMappingService } from "../accounting/index";
@@ -434,7 +434,7 @@ export async function recordStripeConnectPayment({
       );
     } catch (err) {
       await serviceRole.from("payment").delete().eq("id", paymentId);
-      if (isUniqueViolation(err)) {
+      if (classify(err)?.kind === "duplicate") {
         return {
           status: "skipped",
           reason: `Stripe invoice ${stripeInvoiceId} was recorded concurrently by another delivery`

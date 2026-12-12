@@ -8,13 +8,13 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { classify, NO_ROW_CODE } from "@carbon/database/database-error";
 import { toJson } from "@carbon/database/json";
 import {
   lockMachinePress,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import type { WorkSource } from "../telemetry/capture";
@@ -35,6 +35,9 @@ type Client = SupabaseClient<Database>;
 export type ProductionEventType =
   Database["public"]["Enums"]["productionEventType"];
 
+/** The code of a write refused because another one holds what it needs. */
+export const CONFLICT_CODE = "CARBON_CONFLICT";
+
 /**
  * A `{ data, error }` failure shaped like a PostgREST response, for when a
  * caller-supplied record id does not belong to the caller's company. Callers
@@ -49,7 +52,7 @@ export function notFoundResponse(message: string) {
       message,
       details: "",
       hint: "",
-      code: "PGRST116"
+      code: NO_ROW_CODE
     } as PostgrestError,
     count: null,
     status: 404,
@@ -65,7 +68,7 @@ function conflictResponse(message: string) {
       message,
       details: "",
       hint: "",
-      code: "PGRST409"
+      code: CONFLICT_CODE
     } as PostgrestError,
     count: null,
     status: 409,
@@ -450,7 +453,8 @@ export async function startProductionEvent(
           `A ${data.type.toLowerCase()} timer is already running on this operation for another unit. Stop it before starting this one.`
         );
   };
-  const raced = (error: unknown) => isTimer && isUniqueViolation(error);
+  const raced = (error: unknown) =>
+    isTimer && classify(error)?.kind === "duplicate";
 
   if (isTimer) {
     const running = await runningTimer();

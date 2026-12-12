@@ -497,6 +497,9 @@ msgstr "ユニットを割り当てる"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "another job"
 msgstr "別の製造指図"
 
@@ -1718,6 +1721,9 @@ msgstr "出庫中。さらに {waiting} 件スキャン済み。"
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "まだ「{table}」レコードで使用されています。最初にそれを除去してください。"
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "斜体"
@@ -3869,6 +3875,9 @@ msgstr "変更とその理由はタイムシートの履歴に保持されます
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "この工程の完了数量が必要数量 {targetQuantity} を下回っています。"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日付がエントリー期間前です。理由はエントリーと共に保持されます。"
 
@@ -4451,6 +4460,9 @@ msgstr "撮影した写真"
 
 msgid "Your profile could not be loaded."
 msgstr "プロフィールを読み込めませんでした。"
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "非アクティビティ後、セッションはロック中になりました。"

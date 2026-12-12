@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { ensureFont, PackingSlipPDF } from "@carbon/documents/pdf";
 import {
   collectSectionIds,
@@ -121,7 +122,7 @@ export async function loadPackingSlipDocument(args: {
     ]);
 
   // No row: the shipment is gone or belongs to another company.
-  if (shipmentResult.error?.code === "PGRST116") {
+  if (classify(shipmentResult.error)?.kind === "notFound") {
     throw new DocumentNotFoundError(`Shipment ${shipmentId} not found`);
   }
   const shipment = must(shipmentResult, "shipment");

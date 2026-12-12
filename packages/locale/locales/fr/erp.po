@@ -4502,6 +4502,9 @@ msgstr "Taux annuel auquel le loyer est actualisé"
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Annuel. Commence à partir du taux d'emprunt supplémentaire de la Société."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "Another company in the group has transactions"
 msgstr "Une autre société du groupe a des transactions"
 
@@ -17104,6 +17107,9 @@ msgstr "Elle sera bientôt disponible. Contactez Carbon pour la faire configurer
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Il est toujours utilisé par un enregistrement « {table} » ; supprimez d'abord celui-ci."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Elle ne modifie jamais la partie fournisseur des comptes. Invalidez d'abord les expéditions et les acomptes de la commande, puis retirez ses lignes des factures d'achat. Elle est refusée tant que vous ne l'avez pas fait."
@@ -32554,6 +32560,9 @@ msgstr "L'exécution quotidienne ne facture que les unités traitées comme une 
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Le seuil pointillé en dessous duquel vous ne voulez pas que l'inventaire tombe."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "La date à laquelle la quantité d'un ordre de fabrication est nécessaire — l'étalon par rapport auquel le retard est mesuré, et (avec le type d'échéance) l'ordre dans lequel les ordres de fabrication demandent de la capacité. Pas une ancre de placement ; un ordre de fabrication sans date d'échéance est toujours planifié."
 
@@ -37792,6 +37801,9 @@ msgstr "Vos données réelles sont chargées et vous avez vérifié un échantil
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "Votre motif et la décision sont conservés dans le journal d'audit."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Votre session a été verrouillée suite à l'inactivité."

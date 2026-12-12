@@ -497,6 +497,9 @@ msgstr "इकाइयों को आवंटित करें"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "another job"
 msgstr "कोई दूसरा जॉब"
 
@@ -1718,6 +1721,9 @@ msgstr "निर्गम हो रहा है। {waiting} और स्क
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "यह अभी भी एक «{table}» रिकॉर्ड द्वारा उपयोग किया जा रहा है; पहले वह निकालें।"
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "इटैलिक"
@@ -3869,6 +3875,9 @@ msgstr "परिवर्तन और इसका कारण टाइम�
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "इस ऑपरेशन के लिए पूर्ण मात्रा आवश्यक मात्रा {targetQuantity} से कम है।"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "तारीख प्रविष्टि विंडो से पहले है। कारण प्रविष्टि के साथ रखा जाता है।"
 
@@ -4451,6 +4460,9 @@ msgstr "आपकी फ़ोटो"
 
 msgid "Your profile could not be loaded."
 msgstr "आपकी प्रोफाइल को लोड नहीं किया जा सका।"
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "आपका सत्र निष्क्रियता के बाद लॉक किया गया था।"

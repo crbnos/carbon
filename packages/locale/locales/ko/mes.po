@@ -497,6 +497,9 @@ msgstr "단위 할당"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하거나 대신 파일을 선택하세요."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "another job"
 msgstr "다른 작업 지시"
 
@@ -1718,6 +1721,9 @@ msgstr "불출 중. {waiting}개 더 스캔됨."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "«{table}» 기록에서 여전히 사용 중입니다. 먼저 제거하세요."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "기울임꼴"
@@ -3869,6 +3875,9 @@ msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "이 공정작업의 완료 수량이 필요 수량 {targetQuantity}보다 적습니다."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "날짜가 입력 윈도우 이전입니다. 이유는 항목과 함께 보관됩니다."
 
@@ -4451,6 +4460,9 @@ msgstr "내 사진"
 
 msgid "Your profile could not be loaded."
 msgstr "프로필을 로드할 수 없었습니다."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "비활성 후 세션이 잠겼습니다."

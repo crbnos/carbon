@@ -174,7 +174,7 @@ import {
   EnumerableAsText,
   useEnumerableAsText
 } from "./Enumerable";
-import { ErrorReason, errorDescription, toastError } from "./ErrorReason";
+import { errorDescription, toastError } from "./ErrorReason";
 import { File } from "./File";
 import {
   FormControl,
@@ -604,7 +604,6 @@ export {
   dockMenuRowClassName,
   Enumerable,
   EnumerableAsText,
-  ErrorReason,
   errorDescription,
   File,
   FormControl,

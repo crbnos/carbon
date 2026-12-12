@@ -12,7 +12,6 @@ import {
 import {
   InvalidInputError,
   NotFoundError,
-  raisedMessage,
   ServerFnError
 } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
@@ -59,6 +58,11 @@ import type {
   KyselyTx
 } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import {
+  classify,
+  rawDatabaseError,
+  raisedText
+} from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
@@ -2931,8 +2935,10 @@ export function receiptSerialImportPreview(
  * the constraint, table and column say what failed.
  */
 export function importFailureCause(error: unknown) {
-  if (error === null || typeof error !== "object") return { code: null };
-  const { code, constraint, table, column } = error as Record<string, unknown>;
+  // A Kysely query throws a DatabaseError: the driver's fields are its cause.
+  const raw = rawDatabaseError(error);
+  if (raw === null || typeof raw !== "object") return { code: null };
+  const { code, constraint, table, column } = raw as Record<string, unknown>;
   const named = (value: unknown) => (typeof value === "string" ? value : null);
   return {
     code: named(code),
@@ -2942,8 +2948,9 @@ export function importFailureCause(error: unknown) {
   };
 }
 
+/** A lock timeout or a deadlock: another write holds what this one needs. */
 export const isLockTimeout = (error: unknown) =>
-  ["55P03", "40P01"].includes((error as { code?: string } | null)?.code ?? "");
+  classify(error)?.kind === "contention";
 
 export async function getReceiptFiles(
   client: SupabaseClient<Database>,
@@ -16544,7 +16551,7 @@ async function refusingHeldStock<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    const raised = raisedMessage(error);
+    const raised = raisedText(error);
     if (raised) throw new InvalidInputError(`Cannot void: ${raised}`);
     throw error;
   }

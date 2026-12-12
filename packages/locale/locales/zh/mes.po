@@ -497,6 +497,9 @@ msgstr "分配单位"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "another job"
 msgstr "其他工单"
 
@@ -1718,6 +1721,9 @@ msgstr "领料中，另有 {waiting} 件已扫码。"
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "它仍在 \"{table}\" 记录中使用；请先移除那个。"
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "斜体"
@@ -3869,6 +3875,9 @@ msgstr "更改及其原因保存在时间表的历史记录中。"
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "此工序的完成数量小于所需数量 {targetQuantity}。"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日期在输入窗口之前。原因与条目一起保存。"
 
@@ -4451,6 +4460,9 @@ msgstr "您的照片"
 
 msgid "Your profile could not be loaded."
 msgstr "无法加载您的资料。"
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "您的会话因不活动而被锁定。"

@@ -5,10 +5,10 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import type { JSONContent } from "@carbon/react";
 import { VStack } from "@carbon/react";
 import { pluckUnique } from "@carbon/utils/arrays";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -116,7 +116,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       createdBy: userId
     });
 
-    if (insertPickMethod.error && !isUniqueViolation(insertPickMethod.error)) {
+    if (
+      insertPickMethod.error &&
+      classify(insertPickMethod.error)?.kind !== "duplicate"
+    ) {
       throw redirect(
         path.to.inventory,
         await flash(

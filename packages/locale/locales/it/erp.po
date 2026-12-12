@@ -4502,6 +4502,9 @@ msgstr "Tasso annuale di sconto applicato al noleggio"
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Annuale. Inizia dal tasso di prestito incrementale dell'azienda"
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "Another company in the group has transactions"
 msgstr "Un'altra azienda del gruppo ha movimenti"
 
@@ -17104,6 +17107,9 @@ msgstr "Sarà disponibile presto. Contatta Carbon per farla configurare per la t
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "È ancora utilizzato da un record \"{table}\"; rimuovi prima quello."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Non modifica mai la contabilità lato fornitore. Storna prima le spedizioni e gli acconti dell'ordine, e rimuovi le sue righe dalle fatture di acquisto. Viene rifiutato finché non lo fai."
@@ -32554,6 +32560,9 @@ msgstr "L'esecuzione giornaliera fattura solo le unità trattate come vendita. U
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "La soglia tratteggiata al di sotto della quale non si desidera che l'inventario scenda."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "La data in cui la quantità di un ordine di produzione è necessaria — il metro di paragone rispetto al quale viene misurato il ritardo, e (con Deadline Type) l'ordine in cui gli ordini di produzione richiedono la capacità. Non un ancoraggio di posizionamento; un ordine di produzione senza data di scadenza si programma comunque."
 
@@ -37791,6 +37800,9 @@ msgstr "I tuoi dati reali sono caricati e hai controllato un campione e lo hai a
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "La motivazione e la decisione vengono conservate nel registro di audit."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "La tua sessione è stata bloccata per inattività."

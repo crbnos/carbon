@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { toDatabaseError } from "@carbon/database/database-error";
 import { describe, expect, it } from "vitest";
-
 import { CarbonError, createServiceContext } from "./service-fn.server";
 import { paged, payload, run, unwrap } from "./service-tools.server";
 
@@ -104,15 +104,16 @@ describe("run", () => {
     return { category: out.category, message: out.message };
   };
 
-  it("withholds a database or network failure's text", async () => {
-    expect(
-      await refusal(
-        Object.assign(new Error("connect ECONNREFUSED 10.0.0.5:5432"), {
-          code: "ECONNREFUSED",
-          syscall: "connect"
-        })
-      )
-    ).toEqual({
+  it("says the database is unavailable, and withholds another service's network failure", async () => {
+    const refused = Object.assign(
+      new Error("connect ECONNREFUSED 10.0.0.5:5432"),
+      { code: "ECONNREFUSED", syscall: "connect" }
+    );
+    expect(await refusal(toDatabaseError(refused, { from: "pg" }))).toEqual({
+      category: "unavailable",
+      message: "The database is not available right now. Try again in a moment."
+    });
+    expect(await refusal(refused)).toEqual({
       category: "internal",
       message: "The operation could not be completed."
     });

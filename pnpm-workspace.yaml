@@ -273,6 +273,7 @@ catalog:
   '@vercel/react-router': 1.2.6
   ai: 7.0.116
   axios: 1.20.0
+  better-result: 3.0.1
   botid: 1.5.11
   class-variance-authority: 0.7.1
   cookie: 1.1.1

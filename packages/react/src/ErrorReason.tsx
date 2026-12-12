@@ -14,7 +14,8 @@ import { toast } from "./Toast";
 
 // The translated text of a reason. A function declaration, so Lingui folds
 // each `t` into this hook (see `.claude/rules/i18n-lingui-system.md`). The
-// English matches `reasonText` in `@carbon/utils`; `raw` is not translated.
+// English matches `reasonText` in `@carbon/database/database-error`; `raw` is
+// not translated.
 function useReasonText(reason: FailureReason): string {
   const { t } = useLingui();
   const { columns, table, target, column, constraint, text } = reason.values;
@@ -25,7 +26,9 @@ function useReasonText(reason: FailureReason): string {
         ? t`A record with this ${columns} already exists.`
         : t`A record with these values already exists.`;
     case "stillUsed":
-      return t`It is still used by a "${table}" record; remove that first.`;
+      return table
+        ? t`It is still used by a "${table}" record; remove that first.`
+        : t`It is still used by another record; remove that first.`;
     case "noMatch":
       if (columns && target) {
         return t`${columns} does not match an existing "${target}".`;
@@ -49,6 +52,12 @@ function useReasonText(reason: FailureReason): string {
       return t`No matching record was found.`;
     case "notApplied":
       return t`You don't have permission to change this record, or it no longer exists.`;
+    case "contention":
+      return t`Another change was saved at the same time. Try again.`;
+    case "unavailable":
+      return t`The database is not available right now. Try again in a moment.`;
+    case "unauthenticated":
+      return t`Your session has ended. Sign in again.`;
     case "raw":
       return text ?? "";
     default: {

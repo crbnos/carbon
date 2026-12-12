@@ -497,6 +497,9 @@ msgstr "Allocate units"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr "Another change was saved at the same time. Try again."
+
 msgid "another job"
 msgstr "another job"
 
@@ -1718,6 +1721,9 @@ msgstr "Issuing. {waiting} more scanned."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "It is still used by a \"{table}\" record; remove that first."
+
+msgid "It is still used by another record; remove that first."
+msgstr "It is still used by another record; remove that first."
 
 msgid "Italic"
 msgstr "Italic"
@@ -3869,6 +3875,9 @@ msgstr "The change and its reason are kept in the timesheet's history."
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "The database is not available right now. Try again in a moment."
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "The date is before the entry window. The reason is kept with the entry."
 
@@ -4451,6 +4460,9 @@ msgstr "Your photo"
 
 msgid "Your profile could not be loaded."
 msgstr "Your profile could not be loaded."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Your session has ended. Sign in again."
 
 msgid "Your session was locked after inactivity."
 msgstr "Your session was locked after inactivity."

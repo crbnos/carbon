@@ -28,6 +28,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   journalPostingStatus,
@@ -2595,9 +2596,14 @@ export async function rejectPurchaseOrderApproval(
  * deadlock or a lost connection, which a retry gets past.
  */
 function isUnrestorableVersionError(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
+  const kind = classify(error)?.kind;
   return (
-    typeof code === "string" && (code.startsWith("23") || code === "P0001")
+    kind === "raised" ||
+    kind === "duplicate" ||
+    kind === "stillUsed" ||
+    kind === "noMatch" ||
+    kind === "required" ||
+    kind === "breaksRule"
   );
 }
 
@@ -2856,7 +2862,7 @@ export async function withPurchaseOrderEditLock<T>(
           trx
         );
       } catch (error) {
-        if ((error as { code?: unknown } | null)?.code === "55P03") {
+        if (classify(error)?.kind === "contention") {
           throw new EditLockBusy();
         }
         throw error;

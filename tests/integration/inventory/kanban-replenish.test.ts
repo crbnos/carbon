@@ -160,7 +160,10 @@ test("the database refuses a Transfer kanban whose From equals its To", async ({
       .where("id", "=", kanban.kanbanId)
       .where("companyId", "=", kanban.companyId)
       .execute()
-  ).rejects.toThrow(/kanban_transfer_distinct_storage_units_check/);
+  ).rejects.toMatchObject({
+    code: "23514",
+    cause: { constraint: "kanban_transfer_distinct_storage_units_check" }
+  });
 });
 
 test("a kanban id outside the company gets no outcome and no transfer", async ({

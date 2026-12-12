@@ -4502,6 +4502,9 @@ msgstr "Annual rate the rent is discounted at"
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Annual. Starts from the company's incremental borrowing rate"
 
+msgid "Another change was saved at the same time. Try again."
+msgstr "Another change was saved at the same time. Try again."
+
 msgid "Another company in the group has transactions"
 msgstr "Another company in the group has transactions"
 
@@ -17104,6 +17107,9 @@ msgstr "It is coming soon. Contact Carbon to have it set up for your company."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "It is still used by a \"{table}\" record; remove that first."
+
+msgid "It is still used by another record; remove that first."
+msgstr "It is still used by another record; remove that first."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
@@ -32554,6 +32560,9 @@ msgstr "The daily run only bills units treated as a sale. Use Invoice to bill th
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "The dashed threshold you don't want inventory to fall below."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "The database is not available right now. Try again in a moment."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 
@@ -37792,6 +37801,9 @@ msgstr "Your real data is loaded and you have checked a sample and approved it."
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "Your reason and the decision are kept in the audit log."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Your session has ended. Sign in again."
 
 msgid "Your session was locked after inactivity."
 msgstr "Your session was locked after inactivity."

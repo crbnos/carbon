@@ -43,6 +43,7 @@ import type {
   KyselyDatabase,
   KyselyTx
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import {
   journalPostingStatus,
@@ -87,7 +88,6 @@ import { NotificationEvent } from "@carbon/notifications";
 import { accountTypeFromClass, credit, debit } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { settleQuantity } from "@carbon/utils/entity-drain";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
 import {
   BILLABLE_REASON_NO_BILL_RATE,
@@ -2135,7 +2135,10 @@ export async function updateProjectElementField(
     .eq("companyId", args.companyId)
     .select("id");
   if (result.error) {
-    if (args.field === "wbsCode" && isUniqueViolation(result.error)) {
+    if (
+      args.field === "wbsCode" &&
+      classify(result.error)?.kind === "duplicate"
+    ) {
       return refusal(`WBS code ${raw} is already pinned in this project`);
     }
     return result;

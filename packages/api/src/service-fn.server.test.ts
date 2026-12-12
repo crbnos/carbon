@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import {
+  Result as QueryResult,
+  toDatabaseError
+} from "@carbon/database/postgrest";
+import { getLogger } from "@carbon/logger";
+import { createClient } from "@supabase/supabase-js";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import { rowRule } from "./permissions";
 import {
@@ -14,6 +20,7 @@ import {
   toPublicResult,
   toResult
 } from "./service-fn.server";
+import { unwrap } from "./service-tools.server";
 
 const productionView = {
   "production.jobs": { view: ["company-1"], create: [], update: [], delete: [] }
@@ -135,7 +142,6 @@ describe("the gate on a row rule", () => {
       }
     }
   };
-
   it("refuses an empty id list as invalid input, before reading", async () => {
     const setCosts = defineServiceFn({
       input: z.object({ ids: z.array(z.string()) }),
@@ -224,23 +230,167 @@ describe("an internal failure's reason", () => {
       }
     });
   });
+});
 
-  it("carries a trigger's RAISE text as the reason", async () => {
-    const update = failing({
-      code: "P0001",
-      message: "Accounting period is closed"
-    });
-    const { error } = await update(ctx, {});
-    expect(toResult({ data: null, error })).toEqual({
-      data: null,
-      error: {
-        category: "internal",
-        status: 500,
-        message: "Failed to update the purchase order",
-        title: "Failed to update the purchase order",
-        reason: { code: "raw", values: { text: "Accounting period is closed" } }
+describe("ctx.db and ctx.asSystem.db", () => {
+  // A Supabase client whose requests carry `key`, so a test can tell them apart.
+  const clientWith = (key: string, sent: string[]) =>
+    createClient("http://postgrest.test", key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: async (_input, init) => {
+          sent.push(new Headers(init?.headers).get("apikey") ?? "");
+          return new Response("[]", {
+            headers: { "content-type": "application/json" }
+          });
+        }
       }
     });
+
+  it("query as the caller and as the system, each through its own client", async () => {
+    const sent: string[] = [];
+    const ctx = createServiceContext({
+      actor: { type: "apiKey", createdBy: "user-1", permissions: {} },
+      company: { id: "company-1", groupId: "group-1" },
+      caller: clientWith("caller", sent) as never,
+      system: () => clientWith("system", sent) as never,
+      pg: () => ({}) as never,
+      kv: () => ({}) as never
+    });
+
+    await ctx.db.from("unitOfMeasure").select("id");
+    await ctx.asSystem.db.from("unitOfMeasure").select("id");
+
+    expect(sent).toEqual(["caller", "system"]);
+    expect(ctx.asSystem.db).toBe(ctx.asSystem.db);
+  });
+});
+
+describe("a body that returns a query's Result", () => {
+  const returning = <R>(result: R) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run() {
+        return result;
+      }
+    });
+
+  const unwrapping = (error: unknown) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return unwrap(ctx, { data: null, error });
+      }
+    });
+
+  it("gives an Ok's value as the data", async () => {
+    const read = returning(QueryResult.ok({ id: "u1" }));
+    expectTypeOf<Awaited<ReturnType<typeof read>>["data"]>().toEqualTypeOf<{
+      id: string;
+    } | null>();
+    await expect(read(ctx, {})).resolves.toEqual({
+      data: { id: "u1" },
+      error: null
+    });
+  });
+
+  // The refusal a caller sees does not change when a building block moves
+  // from `{ data, error }` to a Result.
+  it.each([
+    [
+      "a duplicate",
+      {
+        code: "23505",
+        details: "Key (code)=(EA) already exists.",
+        message:
+          'duplicate key value violates unique constraint "unitOfMeasure_code_key"'
+      },
+      true
+    ],
+    [
+      "a read with no row",
+      {
+        code: "PGRST116",
+        details: "The result contains 0 rows",
+        message: "JSON object requested, multiple (or no) rows returned"
+      },
+      false
+    ],
+    [
+      "a write that changed no row",
+      {
+        code: "PGRST116",
+        details: "The result contains 0 rows",
+        message: "JSON object requested, multiple (or no) rows returned"
+      },
+      true
+    ],
+    [
+      "a RAISE in our SQL",
+      { code: "P0001", message: "Accounting period is closed" },
+      true
+    ]
+  ])(
+    "refuses %s as unwrap does for the same response",
+    async (_, failure, write) => {
+      const error = toDatabaseError(failure, {
+        write,
+        from: "postgrest",
+        status: 400
+      });
+      const before = await unwrapping(error.cause)(ctx, {});
+      const after = await returning(QueryResult.err(error))(ctx, {});
+      expect(after).toEqual(before);
+      expect(after.error).toBeInstanceOf(CarbonError);
+    }
+  );
+
+  // unwrap cannot tell a request that got no answer from an error a building
+  // block wrote by hand; the query's DatabaseError can.
+  it("refuses a request that got no answer as unavailable", async () => {
+    const failure = { code: "", message: "TypeError: fetch failed" };
+    const error = toDatabaseError(failure, { from: "postgrest", status: 0 });
+    const { error: refusal } = await returning(QueryResult.err(error))(ctx, {});
+    expect(refusal).toMatchObject({
+      category: "unavailable",
+      status: 503,
+      message:
+        "The database is not available right now. Try again in a moment.",
+      cause: failure
+    });
+  });
+});
+
+// Kysely's queries now throw a DatabaseError around node-postgres's error;
+// the refusal a caller sees is the one the driver's own error gave.
+describe("a body whose Kysely query throws", () => {
+  const throwing = (error: unknown) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run() {
+        throw error;
+      }
+    });
+  const pgError = (message: string, fields: Record<string, string>) =>
+    Object.assign(new Error(message), { severity: "ERROR", ...fields });
+
+  it("answers a deadlock 409 and logs it as an error, not a warning", async () => {
+    const logger = getLogger("api", "service-fn");
+    const error = vi.spyOn(logger, "error");
+    const warning = vi.spyOn(logger, "warning");
+    const deadlock = pgError("deadlock detected", { code: "40P01" });
+    const result = await throwing(toDatabaseError(deadlock, { from: "pg" }))(
+      ctx,
+      {}
+    );
+    expect(result.error?.status).toBe(409);
+    expect(error).toHaveBeenCalledOnce();
+    expect(warning).not.toHaveBeenCalled();
+    error.mockRestore();
+    warning.mockRestore();
   });
 });
 

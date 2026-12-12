@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -390,7 +391,8 @@ export async function createConnection(
   });
 
   // Two people adding the same name at once: the unique index decides.
-  if (error?.code === "23505") throw new ConnectionNameTakenError(name);
+  if (classify(error)?.kind === "duplicate")
+    throw new ConnectionNameTakenError(name);
   if (error || typeof data !== "string") {
     throw error ?? new Error("Connection not saved.");
   }
@@ -485,7 +487,8 @@ async function writeTokens(
   });
   // The function writes only onto an Active row: one disconnected while its
   // token was being refreshed answers no_data_found and stays revoked.
-  if (error?.code === "P0002") throw new ConnectionRevokedError(connectionId);
+  if (classify(error)?.kind === "notFound")
+    throw new ConnectionRevokedError(connectionId);
   if (error)
     throw new ConnectionSecretUnavailableError(companyId, connectionId);
 }

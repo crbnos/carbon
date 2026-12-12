@@ -5,6 +5,7 @@
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { scrapAllowance } from "@carbon/database/precision";
 import {
@@ -1062,7 +1063,7 @@ export const completeJob = defineServiceFn({
     if (rpc.error) {
       return ctx.error(
         "rule",
-        expectedReceiptPreview && rpc.error.code === "40001"
+        expectedReceiptPreview && classify(rpc.error)?.kind === "contention"
           ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
           : rpc.error.message || "Failed to complete job",
         rpc.error

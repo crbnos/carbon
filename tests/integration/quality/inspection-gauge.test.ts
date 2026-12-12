@@ -318,7 +318,7 @@ describe("inspection gauges against a migrated database", () => {
       test(`is refused when the lot is ${status}`, async ({ db }) => {
         const lots = lotsIn(db);
         const deleteGauge = await recordedOn(lots, status);
-        await expect(deleteGauge()).rejects.toMatchObject({ code: "23503" });
+        await expect(deleteGauge()).rejects.toMatchObject({ code: "23001" });
       });
     }
 

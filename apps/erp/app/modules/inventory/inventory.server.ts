@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+import { NotFoundError } from "@carbon/api/errors";
 import {
   CarbonError,
   createServiceContext,
@@ -11,6 +11,7 @@ import {
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { anyOf, type PageId, writersOf } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import {
   materialRequestStatus,
   pickingListStatus,
@@ -35,7 +36,7 @@ import { getLogger } from "@carbon/logger";
 import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
-import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { getOverReceiptViolations } from "@carbon/utils/receiving";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { Violation } from "@carbon/utils/rules";
@@ -1176,7 +1177,7 @@ export const setReceiptLineSerial = defineServiceFn({
           );
         // The save emptied the box in its own transaction.
         case "failed":
-          return isUniqueViolation(saved.error)
+          return classify(saved.error)?.kind === "duplicate"
             ? ctx.error(
                 "conflict",
                 "Serial number already exists for this item"
@@ -3154,9 +3155,7 @@ export const pickAllStockTransferLines = defineServiceFn({
       if (error instanceof service.StockTransferPickRefusal) {
         return ctx.error("rule", error.message);
       }
-      const raised = raisedMessage(error);
-      if (raised) return ctx.error("rule", raised, error);
-      return ctx.error("internal", "Failed to pick lines", error);
+      throw error;
     }
   }
 });
@@ -7299,7 +7298,7 @@ export const deleteInventoryCount = defineServiceFn({
       input.id,
       ctx.company.id
     );
-    if (count.error && count.error.code !== "PGRST116") {
+    if (count.error && classify(count.error)?.kind !== "notFound") {
       return ctx.error(
         "internal",
         "Failed to load inventory count",
@@ -7631,7 +7630,7 @@ export const updateInventoryCountStatus = defineServiceFn({
       id,
       ctx.company.id
     );
-    if (count.error && count.error.code !== "PGRST116") {
+    if (count.error && classify(count.error)?.kind !== "notFound") {
       return ctx.error(
         "internal",
         "Failed to load inventory count",

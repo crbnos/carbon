@@ -4,8 +4,8 @@
 
 import { type Database, fetchAllRecords } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -239,7 +239,7 @@ export async function enqueueSyncOperation(
     .single();
 
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       // A concurrent enqueue won the race on one of the unique indexes —
       // absorb by returning whichever row now holds it
       const byKey = await getOperationByIdempotencyKey(client, op);
@@ -331,7 +331,7 @@ export async function insertTerminalSyncOperation(
     .single();
 
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       const byKey = await getOperationByIdempotencyKey(client, op);
       if (byKey.data) return byKey;
 

@@ -497,6 +497,9 @@ msgstr "Allouer les unités"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Une autre application utilise la caméra. Fermez-la et réessayez, ou choisissez plutôt un fichier."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "another job"
 msgstr "un autre ordre de fabrication"
 
@@ -1718,6 +1721,9 @@ msgstr "Sortie en cours. {waiting} autre(s) scannée(s)."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Il est toujours utilisé par un enregistrement « {table} » ; retirez-le d'abord."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "Italique"
@@ -3869,6 +3875,9 @@ msgstr "La modification et sa raison sont conservées dans l'historique de la fe
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "La quantité produite pour cette opération est inférieure à la quantité requise de {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "La date est antérieure à la fenêtre de saisie. La raison est conservée avec l'entrée."
 
@@ -4451,6 +4460,9 @@ msgstr "Votre photo"
 
 msgid "Your profile could not be loaded."
 msgstr "Votre profil n'a pas pu être chargé."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Votre session a été verrouillée après inactivité."

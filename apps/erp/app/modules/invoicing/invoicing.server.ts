@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
+import { InvalidInputError } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { classify, raisedText } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus
@@ -46,7 +47,6 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -4410,7 +4410,7 @@ export const requestDocumentForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             `A force delete of ${document.readableId} is already waiting for approval`
@@ -4639,7 +4639,7 @@ export const decideDocumentForceDelete = defineServiceFn({
         }
       } catch (error) {
         await release();
-        const raised = raisedMessage(error);
+        const raised = raisedText(error);
         if (raised) return ctx.error("rule", `Cannot force delete: ${raised}`);
         if (error instanceof InvalidInputError) {
           return ctx.error("rule", error.message);
@@ -4737,7 +4737,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           } catch (error) {
             // A rule raised by the database (held stock, a picked Put Away):
             // a refusal in words for the person.
-            const raised = raisedMessage(error);
+            const raised = raisedText(error);
             if (raised) {
               return ctx.error("rule", `Cannot force delete: ${raised}`);
             }

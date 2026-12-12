@@ -497,6 +497,9 @@ msgstr "Распределить единицы"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "another job"
 msgstr "другой производственный заказ"
 
@@ -1718,6 +1721,9 @@ msgstr "Списание. Еще отсканировано: {waiting}."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Он все еще используется записью «{table}»; удалите его сначала."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "Курсив"
@@ -3869,6 +3875,9 @@ msgstr "Изменение и его причина хранятся в исто
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Количество готовой продукции по этой операции меньше требуемого количества {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Дата находится перед окном ввода. Причина хранится с записью."
 
@@ -4451,6 +4460,9 @@ msgstr "Ваше фото"
 
 msgid "Your profile could not be loaded."
 msgstr "Не удалось загрузить ваш профиль."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Ваш сеанс был заблокирован после неактивности."

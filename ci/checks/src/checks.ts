@@ -19,7 +19,7 @@ import { counterWriteRelative } from "./conformance/data-access/counter-write-re
 import { mesUnitWriteResolvesUnit } from "./conformance/data-access/mes-unit-write-resolves-unit";
 import { noDbClientInService } from "./conformance/data-access/no-db-client-in-service";
 import { noDiscardedQueryError } from "./conformance/data-access/no-discarded-query-error";
-import { noInlineUniqueViolation } from "./conformance/data-access/no-inline-unique-violation";
+import { noInlineSqlstate } from "./conformance/data-access/no-inline-sqlstate";
 import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit-column";
 import { noPostgresChanges } from "./conformance/data-access/no-postgres-changes";
 import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
@@ -108,7 +108,7 @@ export const CHECKS: Check[] = [
   movedTablesCovered,
   routeMapsToPage,
   routeGateNamesPage,
-  noInlineUniqueViolation,
+  noInlineSqlstate,
   noRawOrSearch,
   noQueryInLoop,
   noPostgresChanges,

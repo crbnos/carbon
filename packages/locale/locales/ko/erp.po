@@ -4502,6 +4502,9 @@ msgstr "렌트가 할인되는 연간 요율"
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "연간. 회사의 증분 차입 이율부터 시작합니다."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
+
 msgid "Another company in the group has transactions"
 msgstr "그룹 내 다른 회사에 거래 내역이 있습니다"
 
@@ -17104,6 +17107,9 @@ msgstr "곧 제공될 예정입니다. 회사에 설정하려면 Carbon에 문�
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "「{table}」 레코드에서 아직 사용 중입니다. 먼저 제거하세요."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "공급업체 쪽 장부는 전혀 건드리지 않습니다. 먼저 이 발주의 출하와 선급금을 무효 처리하고, 매입 송장에서 이 발주의 라인을 제거하세요. 그렇게 하기 전까지는 거부됩니다."
@@ -32554,6 +32560,9 @@ msgstr "매일 실행은 판매로 처리된 개만 청구합니다. 나머지 �
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "재고가 이 아래로 내려가지 않기를 원하는 점선 임계값입니다."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "작업 지시의 수량이 필요한 날짜 — 지연이 측정되는 척도이며(마감일 유형 포함) 작업 지시가 용량을 요청하는 순서입니다. 배치 앵커가 아닙니다. 마감일이 없는 작업 지시도 일정이 잡힙니다."
 
@@ -37789,6 +37798,9 @@ msgstr "실제 데이터가 로드되었고 샘플을 확인하여 승인했습�
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "사유와 결정 내용은 감사 로그에 기록됩니다."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "세션이 비활성으로 인해 잠겼습니다."
