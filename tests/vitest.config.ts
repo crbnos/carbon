@@ -35,6 +35,7 @@ const DATABASE_WORKERS = getWorkerConcurrency("integration", {
 // deadlocks with every other test's company and broadcast. They run after the
 // rest, one at a time.
 const ALONE = [
+  "integration/inventory/receipt-serial-entry.test.ts",
   // Two cases watch scrapRequest with a trigger of their own.
   "integration/inventory/scrap-approval.test.ts",
   "integration/platform/authz-helpers.test.ts",

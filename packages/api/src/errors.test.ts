@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { toDatabaseError } from "@carbon/database/database-error";
 import { describe, expect, it } from "vitest";
-import { toServerFnError } from "./errors";
+import { failedOnServer, ServerFnError, toServerFnError } from "./errors";
 
 const toError = (err: unknown) => toServerFnError("test", err);
 
@@ -38,5 +39,74 @@ describe("toServerFnError", () => {
       expect(error.message).toBe("");
       expect(error.status).toBe(500);
     }
+  });
+
+  it("says the database is unavailable, as a 503 whatever the default", () => {
+    const connectionRefused = Object.assign(
+      new Error("connect ECONNREFUSED 10.0.0.5:5432"),
+      { code: "ECONNREFUSED", errno: -111, syscall: "connect" }
+    );
+    const noResult = Object.assign(new Error("no result"), { node: {} });
+    for (const thrown of [
+      // The driver's network failure is the database's.
+      toDatabaseError(connectionRefused, { from: "pg" }),
+      new Error("timeout exceeded when trying to connect"),
+      new Error("Connection terminated unexpectedly"),
+      Object.assign(new Error("sorry, too many clients already"), {
+        code: "53300",
+        severity: "FATAL"
+      })
+    ]) {
+      const error = toServerFnError("test", thrown, 400);
+      expect(error).toMatchObject({
+        message:
+          "The database is not available right now. Try again in a moment.",
+        status: 503
+      });
+    }
+    // Another service's network failure, or a `…OrThrow` read our code
+    // expected to find a row: a bare 500, its text for the log.
+    for (const thrown of [
+      connectionRefused,
+      new AggregateError([connectionRefused], ""),
+      new TypeError("fetch failed", { cause: connectionRefused }),
+      noResult
+    ]) {
+      expect(toServerFnError("test", thrown, 400)).toMatchObject({
+        message: "",
+        status: 500
+      });
+    }
+    expect(
+      toServerFnError("test", new Error("Not enough stock"), 400)
+    ).toMatchObject({
+      message: "Not enough stock",
+      status: 400
+    });
+  });
+});
+
+describe("failedOnServer", () => {
+  const deadlock = toDatabaseError(
+    Object.assign(new Error("deadlock detected"), {
+      code: "40P01",
+      severity: "ERROR"
+    }),
+    { from: "pg" }
+  );
+
+  it("failedOnServer counts contention as the server's although it answers 409", () => {
+    const error = toError(deadlock);
+    expect(error.status).toBe(409);
+    expect(failedOnServer(error, deadlock)).toBe(true);
+  });
+
+  it("failedOnServer leaves a refusal the caller caused out", () => {
+    expect(
+      failedOnServer(new ServerFnError("Not yours", 403), new Error("x"))
+    ).toBe(false);
+    expect(failedOnServer(new ServerFnError("", 500), new Error("x"))).toBe(
+      true
+    );
   });
 });

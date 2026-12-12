@@ -189,7 +189,10 @@ import {
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
-import { NeedMaterialModal } from "./components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
@@ -453,6 +456,12 @@ export const JobOperation = ({
   const maintenanceModal = useDisclosure();
   const qualityIssueModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a work instruction's mention asked for; none from the menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const [activeStep, setActiveStep] = useState(
     parentIsSerial ? serialIndex : 0
   );
@@ -2837,6 +2846,7 @@ export const JobOperation = ({
                   onScrap={(material) =>
                     scrapParts.open(material.id ?? undefined)
                   }
+                  onRequest={requestMaterial}
                   disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
                 />
               </ScrollArea>
@@ -3180,7 +3190,7 @@ export const JobOperation = ({
                 className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               >
                 <LuPackageSearch className="size-4 shrink-0 stroke-muted-foreground" />
@@ -3343,6 +3353,7 @@ export const JobOperation = ({
       <NeedMaterialModal
         operationId={operation.id}
         unitId={trackedEntityId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />

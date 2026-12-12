@@ -188,9 +188,9 @@ test("a line mutation holds the parent lock until commit", async ({
     });
     await writerReady;
     await sql`SET lock_timeout = '250ms'`.execute(poster);
-    await expect(postChargeTransaction(poster, charge.args)).rejects.toThrow(
-      "lock timeout"
-    );
+    await expect(
+      postChargeTransaction(poster, charge.args)
+    ).rejects.toMatchObject({ code: "55P03" }); // lock_not_available
     releaseWriter();
     await heldMutation;
     await sql`SET lock_timeout = '0'`.execute(poster);

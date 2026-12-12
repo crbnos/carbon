@@ -33,7 +33,7 @@ import {
   replaceGrants
 } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { isForeignKeyViolation } from "@carbon/utils/errors";
+import { classify } from "@carbon/database/database-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EntitlementError, requireEntitlement } from "./entitlements.server";
 import {
@@ -78,7 +78,7 @@ export async function deleteEmployeeType(
   if (deleted.error) {
     // The members are read only once the foreign key refuses, so a person
     // added between a read and the delete cannot slip past the message.
-    if (isForeignKeyViolation(deleted.error)) {
+    if (classify(deleted.error)?.kind === "stillUsed") {
       return { error: await employeeTypeInUse(client, companyId, id) };
     }
     return {

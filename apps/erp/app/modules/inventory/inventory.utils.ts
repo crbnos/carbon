@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllRecords } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { parseCsvLines } from "@carbon/files/csv";
+import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getItemStorageUnitQuantities } from "../items/items.utils";
 
@@ -130,16 +131,25 @@ export function serialShortfallMessage(
   return `Serial numbers are missing or unavailable: ${item} ships ${shortfall.shipped}, serial numbers assigned: ${shortfall.assigned}`;
 }
 
+/**
+ * Every tracked entity on a receipt, in id order. Read in pages past the API's
+ * row cap: a receipt can hold more serials than one response returns. A failed
+ * page fails the whole read, so a caller never mistakes it for missing units.
+ */
 export async function getReceiptTracking(
   client: SupabaseClient<Database>,
   receiptId: string,
   companyId: string
 ) {
-  return client
-    .from("trackedEntity")
-    .select("*")
-    .eq("attributes ->> Receipt", receiptId)
-    .eq("companyId", companyId);
+  return fetchAllRecords<Database["public"]["Tables"]["trackedEntity"]["Row"]>(
+    () =>
+      client
+        .from("trackedEntity")
+        .select("*")
+        .eq("attributes ->> Receipt", receiptId)
+        .eq("companyId", companyId)
+        .order("id")
+  );
 }
 
 export async function getShipmentTracking(
@@ -649,4 +659,440 @@ export function shipmentLinesFlash(warnings: string[], message?: string) {
         description: warnings.join(" ")
       }
     : { message };
+}
+
+// The serial editor on a receipt line: each serial keeps its own expiration
+// date. Pure, shared by the operation that saves a box and the editor that
+// shows the boxes.
+
+/** A real calendar date written YYYY-MM-DD (2027-02-30 is not one). */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  try {
+    // parseDate clamps an impossible day, so a round trip tells them apart.
+    return parseDate(value).toString() === value;
+  } catch {
+    return false;
+  }
+}
+
+export type SerialExpiryWrite =
+  /** Write no new date: an existing unit keeps its saved one (`keepDate`), a
+   *  new one gets none or the item's calculated shelf life. */
+  | { kind: "keep" }
+  | { kind: "set"; date: string }
+  /** The form's date was the line's single date, and it may be another
+   *  unit's: refuse rather than overwrite this unit's own. */
+  | { kind: "stale" };
+
+/**
+ * What a serial save does to the unit's expiration date.
+ *
+ * `scope: "unit"` is the per-serial editor: the date is this unit's own.
+ * Without it the date came from a form that showed one date for the whole
+ * line (an older page still open during a rollout). That date is right for a
+ * new unit, for a unit that already has it, and for a line whose units all
+ * share the target's date, no date included (changing it was that form's
+ * purpose). Otherwise it may be another unit's date: refuse, so the person
+ * reloads and sees each date. A saved unit with no date counts as a date of
+ * its own, not as an empty box.
+ */
+export function planSerialExpiryWrite(args: {
+  scope?: "unit";
+  date?: string | null;
+  /** The unit the save writes to; undefined for a new unit. */
+  target?: { expirationDate: string | null };
+  /** The dates of every unit on the line, the target's included. */
+  lineDates: (string | null)[];
+}): SerialExpiryWrite {
+  const date = args.date?.trim();
+  if (!date) return { kind: "keep" };
+  if (args.scope === "unit" || !args.target) return { kind: "set", date };
+
+  const current = args.target.expirationDate ?? null;
+  if (current === date) return { kind: "set", date };
+  return args.lineDates.every((value) => (value ?? null) === current)
+    ? { kind: "set", date }
+    : { kind: "stale" };
+}
+
+/**
+ * The date a serial save passes to the tracking function. With no new date
+ * an existing unit's saved date is passed back: given none, the function
+ * would work out a calculated shelf life again from today and replace it.
+ */
+export function serialExpiryArgument(
+  write: SerialExpiryWrite,
+  target: { expirationDate: string | null } | undefined
+): string | null {
+  if (write.kind === "set") return write.date;
+  return target?.expirationDate ?? null;
+}
+
+/** A unit as the receipt's tracking read returns it. */
+export type ReceiptTrackingUnit = {
+  id: string;
+  readableId: string | null;
+  expirationDate: string | null;
+  attributes: unknown;
+};
+
+export type SerialBoxUnit = {
+  id: string;
+  number: string;
+  expirationDate: string | null;
+};
+
+/**
+ * The receipt's units by line, then by box. A box that more than one unit
+ * claims keeps the one with the lowest id, the order the read returns.
+ */
+export function indexReceiptTracking<T extends ReceiptTrackingUnit>(
+  units: readonly T[]
+): Map<string, Map<number, T>> {
+  const byLine = new Map<string, Map<number, T>>();
+  for (const unit of units) {
+    const attributes = (unit.attributes ?? {}) as Record<string, unknown>;
+    const lineId = attributes["Receipt Line"];
+    const index = Number(attributes["Receipt Line Index"]);
+    if (typeof lineId !== "string" || !Number.isInteger(index) || index < 0) {
+      continue;
+    }
+    let boxes = byLine.get(lineId);
+    if (!boxes) {
+      boxes = new Map();
+      byLine.set(lineId, boxes);
+    }
+    if (!boxes.has(index)) boxes.set(index, unit);
+  }
+  return byLine;
+}
+
+/** One serial box as the editor shows it. */
+export type SerialBox = {
+  index: number;
+  /** What the box shows: the person's unconfirmed edit, else the unit's serial. */
+  number: string;
+  /** What the box's date shows: the person's edit, else the unit's date. */
+  expirationDate: string | null;
+  /** The saved unit in the box, as the last read found it. */
+  unit:
+    | { readableId: string | null; expirationDate: string | null }
+    | undefined;
+  /** The person changed this box's date and the read has not caught up. */
+  dateEdited: boolean;
+};
+
+/**
+ * A value the person entered in a box. It shows while the server holds one of
+ * `bases`: the value it replaced, or an earlier value of the same edit whose
+ * save landed while the person kept typing. Once the server holds anything
+ * else, the server's value shows.
+ */
+export type SerialBoxEdit = { value: string; bases: string[] };
+
+/** Per line, per box index. */
+export type SerialBoxEdits = Record<string, Record<number, SerialBoxEdit>>;
+
+const shownEdit = (edit: SerialBoxEdit | undefined, server: string) =>
+  edit !== undefined && edit.bases.includes(server) ? edit.value : undefined;
+
+/**
+ * The edit after the person changes a box to `value` while the server holds
+ * `server`. An edit still showing carries on, so a save of its earlier value
+ * that lands later does not replace the newer one; an edit the server has
+ * answered starts again from the server's value.
+ */
+export function nextBoxEdit(
+  kept: SerialBoxEdit | undefined,
+  value: string,
+  server: string
+): SerialBoxEdit {
+  if (!kept || !kept.bases.includes(server)) return { value, bases: [server] };
+  const bases = kept.bases.includes(kept.value)
+    ? kept.bases
+    : [...kept.bases, kept.value];
+  return { value, bases };
+}
+
+/**
+ * The edits less every one the server now shows. Once the server holds an
+ * edit's value, the box is the server's again: a later change there (a unit
+ * released, then its box back empty) is shown as it is, not covered by the
+ * old edit. Returns `edits` itself when none is retired.
+ */
+export function retireShownEdits(
+  edits: SerialBoxEdits,
+  server: (lineId: string, index: number) => string
+): SerialBoxEdits {
+  let next: SerialBoxEdits | null = null;
+  for (const [lineId, boxes] of Object.entries(edits)) {
+    for (const [at, edit] of Object.entries(boxes)) {
+      if (server(lineId, Number(at)) !== edit.value) continue;
+      next ??= { ...edits };
+      const { [Number(at)]: _retired, ...rest } = next[lineId] ?? {};
+      next[lineId] = rest;
+    }
+  }
+  return next ?? edits;
+}
+
+/**
+ * The edits less those of a line's boxes from position `count` on: the
+ * person lowered its received quantity to `count`, and those boxes go.
+ */
+export function dropBoxEditsFrom(
+  edits: SerialBoxEdits,
+  lineId: string,
+  count: number
+): SerialBoxEdits {
+  const boxes = edits[lineId];
+  if (!boxes) return edits;
+  const kept = Object.fromEntries(
+    Object.entries(boxes).filter(([at]) => Number(at) < count)
+  );
+  return { ...edits, [lineId]: kept };
+}
+
+/**
+ * The boxes of a line: `quantity` of them, from the server's units with the
+ * person's edits the server has not caught up with on top, so a reload never
+ * overwrites a value being typed or saved.
+ */
+export function serialBoxesOf(args: {
+  quantity: number | string;
+  units:
+    | ReadonlyMap<
+        number,
+        { readableId: string | null; expirationDate: string | null }
+      >
+    | undefined;
+  serialEdits: Record<number, SerialBoxEdit> | undefined;
+  dateEdits: Record<number, SerialBoxEdit> | undefined;
+}): SerialBox[] {
+  // A pending edit's quantity arrives as the submitted text. `Array.from`
+  // takes whole boxes of it, as posting counts them.
+  const requested = Number(args.quantity);
+  const quantity = Number.isFinite(requested) ? Math.max(0, requested) : 0;
+  return Array.from({ length: quantity }, (_, index) => {
+    const unit = args.units?.get(index);
+    const serverNumber = unit?.readableId ?? "";
+    const serverDate = unit?.expirationDate ?? "";
+    const editedDate = shownEdit(args.dateEdits?.[index], serverDate);
+    return {
+      index,
+      number:
+        shownEdit(args.serialEdits?.[index], serverNumber) ?? serverNumber,
+      expirationDate: (editedDate ?? serverDate) || null,
+      unit,
+      dateEdited: editedDate !== undefined
+    };
+  });
+}
+
+/**
+ * The date shown for new serials on a line: the one date its units share,
+ * else none (each unit keeps its own).
+ */
+export function sharedLineDate(
+  boxes: ReadonlyMap<number, { expirationDate: string | null }> | undefined
+): string | null {
+  if (!boxes) return null;
+  const dates = new Set<string>();
+  for (const unit of boxes.values()) {
+    if (unit.expirationDate) dates.add(unit.expirationDate);
+  }
+  return dates.size === 1 ? [...dates][0] : null;
+}
+
+/**
+ * The receipt editor's saves in flight and the edits that did not save, so
+ * an action over the whole draft (importing serials) starts from what the
+ * server holds. Keys name one edit: `serial:<line>:<index>`,
+ * `quantity:<line>`, `properties:<line>`.
+ */
+export type ReceiptSaveTracker = ReturnType<typeof createReceiptSaveTracker>;
+
+export function createReceiptSaveTracker() {
+  const pending = new Map<string, number>();
+  const failures = new Map<string, string>();
+  const checks = new Map<string, () => string | null>();
+  let idle: (() => void)[] = [];
+
+  const wake = () => {
+    if (pending.size > 0) return;
+    const waiting = idle;
+    idle = [];
+    for (const resolve of waiting) resolve();
+  };
+
+  return {
+    /** A save started. Each `begin` needs its own `end`. */
+    begin(key: string) {
+      pending.set(key, (pending.get(key) ?? 0) + 1);
+    },
+    /** A save that can only run once at a time (a fetcher) is in flight. */
+    mark(key: string) {
+      pending.set(key, 1);
+    },
+    /** A save ended: with the message it failed with, or null when it saved. */
+    end(key: string, failure: string | null) {
+      const left = (pending.get(key) ?? 1) - 1;
+      if (left > 0) pending.set(key, left);
+      else pending.delete(key);
+      if (failure) failures.set(key, failure);
+      else failures.delete(key);
+      wake();
+    },
+    /** Forget a key whose editor is gone (a deleted line). */
+    drop(prefix: string) {
+      for (const map of [pending, failures, checks]) {
+        for (const key of [...map.keys()]) {
+          if (key.startsWith(prefix)) map.delete(key);
+        }
+      }
+      wake();
+    },
+    /**
+     * Registers a check `settle` runs last: the message when the person must
+     * resolve something first (properties with no unit to hold them), else
+     * null. Returns its removal.
+     */
+    check(key: string, read: () => string | null) {
+      checks.set(key, read);
+      return () => {
+        if (checks.get(key) === read) checks.delete(key);
+      };
+    },
+    get busy() {
+      return pending.size > 0;
+    },
+    /**
+     * Waits for every save in flight, then lists what did not save and what
+     * still needs the person. `timeoutMs` bounds the wait.
+     */
+    async settle(timeoutMs: number): Promise<{
+      problems: string[];
+      timedOut: boolean;
+    }> {
+      let timedOut = false;
+      if (pending.size > 0) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            timedOut = true;
+            idle = idle.filter((waiting) => waiting !== done);
+            resolve();
+          }, timeoutMs);
+          const done = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          idle.push(done);
+        });
+      }
+      const unresolved = [...checks.values()].flatMap((read) => {
+        const message = read();
+        return message ? [message] : [];
+      });
+      return { problems: [...failures.values(), ...unresolved], timedOut };
+    }
+  };
+}
+
+/** The columns a receipt serial import maps, in the order the person sees them. */
+export const RECEIPT_SERIAL_IMPORT_FIELDS = [
+  "partNumber",
+  "serialNumber",
+  "expirationDate"
+] as const;
+export type ReceiptSerialImportField =
+  (typeof RECEIPT_SERIAL_IMPORT_FIELDS)[number];
+
+// Headers suppliers use for each column, compared with case, spaces and
+// punctuation removed ("S/N", "Part #").
+const RECEIPT_SERIAL_IMPORT_HEADERS: Record<
+  ReceiptSerialImportField,
+  readonly string[]
+> = {
+  partNumber: [
+    "partnumber",
+    "partno",
+    "part",
+    "pn",
+    "partid",
+    "itemnumber",
+    "itemno",
+    "item",
+    "itemid"
+  ],
+  serialNumber: ["serialnumber", "serialno", "serial", "sn", "sno"],
+  expirationDate: [
+    "expirationdate",
+    "expiration",
+    "expirydate",
+    "expiry",
+    "expires",
+    "expdate",
+    "exp",
+    "bestbefore",
+    "useby"
+  ]
+};
+
+const headerKey = (header: string) =>
+  header.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The receipt import's column for each field, matched in the browser from the
+ * file's headers: no header is sent anywhere to be matched. A field keeps the
+ * column `previous` gave it while that header is still in the file exactly
+ * once; otherwise a header known for the field is taken when exactly one
+ * usable header fits. A field two headers fit is `ambiguous`, left for the
+ * person to choose. A header the file repeats is never used. A field the
+ * person set to no column (`null`) stays without one.
+ */
+export function matchReceiptSerialImportHeaders(
+  headers: readonly string[],
+  previous: Partial<Record<ReceiptSerialImportField, string | null>> = {}
+): {
+  mapping: Partial<Record<ReceiptSerialImportField, string | null>>;
+  ambiguous: ReceiptSerialImportField[];
+} {
+  const counts = new Map<string, number>();
+  for (const header of headers.map((h) => h.trim()).filter(Boolean)) {
+    counts.set(header, (counts.get(header) ?? 0) + 1);
+  }
+  const usable = [...counts].flatMap(([header, count]) =>
+    count === 1 ? [header] : []
+  );
+
+  const mapping: Partial<Record<ReceiptSerialImportField, string | null>> = {};
+  const used = new Set<string>();
+  for (const field of RECEIPT_SERIAL_IMPORT_FIELDS) {
+    if (previous[field] === null) {
+      mapping[field] = null;
+      continue;
+    }
+    const kept = previous[field]?.trim();
+    if (kept && usable.includes(kept) && !used.has(kept)) {
+      mapping[field] = kept;
+      used.add(kept);
+    }
+  }
+
+  const ambiguous: ReceiptSerialImportField[] = [];
+  for (const field of RECEIPT_SERIAL_IMPORT_FIELDS) {
+    if (mapping[field] !== undefined) continue;
+    const known = RECEIPT_SERIAL_IMPORT_HEADERS[field];
+    const fits = usable.filter(
+      (header) => !used.has(header) && known.includes(headerKey(header))
+    );
+    if (fits.length === 1) {
+      mapping[field] = fits[0];
+      used.add(fits[0]);
+    } else if (fits.length > 1) {
+      ambiguous.push(field);
+    }
+  }
+  return { mapping, ambiguous };
 }

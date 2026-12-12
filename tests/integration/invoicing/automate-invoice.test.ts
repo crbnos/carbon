@@ -11,7 +11,10 @@
 import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
-import type { KyselyDatabase } from "@carbon/database/client";
+import {
+  getPostgresClient,
+  type KyselyDatabase
+} from "@carbon/database/client";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -37,13 +40,7 @@ import {
 import { withRefusedWrites, type Connect } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
-import {
-  type Insertable,
-  Kysely,
-  PostgresDialect,
-  sql,
-  type Updateable
-} from "kysely";
+import { type Insertable, PostgresDriver, sql, type Updateable } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
@@ -601,11 +598,10 @@ test("a post that cannot reach its database goes back to Draft, held with the re
   company
 }) => {
   await draft(company);
-  const unreachable = new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({
-      pool: new Pool({ host: "127.0.0.1", port: 1 })
-    })
-  });
+  const unreachable = getPostgresClient(
+    new Pool({ host: "127.0.0.1", port: 1 }),
+    PostgresDriver
+  );
   const result = await post(companies, company, unreachable);
   expect(result).toMatchObject({ outcome: "held" });
   await expectHeld(companies, (result as { reason: string }).reason);

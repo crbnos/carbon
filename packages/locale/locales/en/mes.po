@@ -429,8 +429,8 @@ msgstr "Add Spare Part"
 msgid "Add stock to a bin"
 msgstr "Add stock to a bin"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Add the stock you have to a bin, then deliver it from there."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
 
 msgid "Add to bin"
 msgstr "Add to bin"
@@ -496,6 +496,9 @@ msgstr "Allocate units"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "Another change was saved at the same time. Try again."
 
 msgid "another job"
 msgstr "another job"
@@ -864,8 +867,11 @@ msgstr "Clear station default"
 msgid "Click or drop to replace"
 msgstr "Click or drop to replace"
 
-msgid "Click to issue or scrap"
-msgstr "Click to issue or scrap"
+msgid "Click to issue, scrap or request"
+msgstr "Click to issue, scrap or request"
+
+msgid "Click to request"
+msgstr "Click to request"
 
 msgid "Clock In"
 msgstr "Clock In"
@@ -1434,6 +1440,9 @@ msgstr "Failed to save result"
 msgid "Failed to save the hours"
 msgstr "Failed to save the hours"
 
+msgid "Failed to send to purchasing"
+msgstr "Failed to send to purchasing"
+
 msgid "Failed to submit the week"
 msgstr "Failed to submit the week"
 
@@ -1737,6 +1746,9 @@ msgstr "Issuing. {waiting} more scanned."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "It is still used by a \"{table}\" record; remove that first."
+
+msgid "It is still used by another record; remove that first."
+msgstr "It is still used by another record; remove that first."
 
 msgid "Italic"
 msgstr "Italic"
@@ -2923,6 +2935,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "Purchasing"
 
+msgid "Purchasing has been asked for this part."
+msgstr "Purchasing has been asked for this part."
+
 msgid "Quality"
 msgstr "Quality"
 
@@ -3117,6 +3132,9 @@ msgstr "Repairable"
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
 
+msgid "Request"
+msgstr "Request"
+
 msgid "Request cancelled"
 msgstr "Request cancelled"
 
@@ -3128,6 +3146,9 @@ msgstr "Request dismissed"
 
 msgid "Request material"
 msgstr "Request material"
+
+msgid "Request purchase"
+msgstr "Request purchase"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Require a 6-digit code from an authenticator app when signing in."
@@ -3475,6 +3496,9 @@ msgstr "Send"
 
 msgid "Send to Carbon"
 msgstr "Send to Carbon"
+
+msgid "Sent to purchasing"
+msgstr "Sent to purchasing"
 
 msgid "Separate lots"
 msgstr "Separate lots"
@@ -3893,6 +3917,9 @@ msgstr "The change and its reason are kept in the timesheet's history."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
+
+msgid "The database is not available right now. Try again in a moment."
+msgstr "The database is not available right now. Try again in a moment."
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "The date is before the entry window. The reason is kept with the entry."
@@ -4479,6 +4506,9 @@ msgstr "Your photo"
 
 msgid "Your profile could not be loaded."
 msgstr "Your profile could not be loaded."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Your session has ended. Sign in again."
 
 msgid "Your session was locked after inactivity."
 msgstr "Your session was locked after inactivity."

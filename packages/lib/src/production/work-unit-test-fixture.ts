@@ -7,6 +7,8 @@
 // posting, so a test asserts what was (not) written. Like PostgREST's
 // `max_rows`, a read returns at most 1000 rows (`range` pages past it).
 
+import { NO_ROW_CODE } from "@carbon/database/database-error";
+
 type Row = Record<string, unknown>;
 const MAX_ROWS = 1000;
 export type Call = {
@@ -133,7 +135,7 @@ export function fakeClient(
       if (shape === "one" && !row) {
         return resolve({
           data: null,
-          error: { message: "No rows", code: "PGRST116" }
+          error: { message: "No rows", code: NO_ROW_CODE }
         });
       }
       return resolve({ data: row, error: null });

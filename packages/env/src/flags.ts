@@ -20,7 +20,11 @@ export const FLAGS = {
   "multi-company-management": { default: false, browser: true },
   // Install of an `internalOnly` integration on Carbon Cloud. Carbon staff
   // keep access without it. Rules name the users and their company.
-  "integration-early-access": { default: false, browser: false }
+  "integration-early-access": { default: false, browser: false },
+  // Importing supplier serial numbers from a CSV onto a Draft purchase order
+  // receipt: the receipt's button and its route. Off, the serial editor,
+  // scanning and posting work as before.
+  "receipt-serial-import": { default: false, browser: true }
 } as const satisfies Record<string, FlagDefinition>;
 
 type Flags = typeof FLAGS;
