@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
+import { InvalidInputError } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { classify, raisedText } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus
@@ -27,6 +28,11 @@ import {
   reopenFinancingRequests
 } from "@carbon/ee/contract-financing.server";
 import {
+  getRampBillLinkOptions,
+  linkRampBillToInvoice,
+  unlinkRampBillFromInvoice
+} from "@carbon/ee/ramp.server";
+import {
   dedupeViolations,
   evaluateSalesRulesForSalesDocument,
   isBlocked,
@@ -41,7 +47,6 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -1126,6 +1131,45 @@ export const updatePurchaseInvoiceField = defineServiceFn({
 });
 
 /**
+ * Check a posting date for a purchase invoice, without posting.
+ *
+ * @remarks
+ * Today is accepted when its accounting period is open. A past date also
+ * needs accounting enabled, Edit on Journal Entries, a date on or after the
+ * accounting cutover in an open period, and an invoice with nothing that
+ * keeps today's date (a line with no purchase order line that receives
+ * stock, a price that differs from the receipt, a receipt posted after the
+ * date, a fixed asset, a lease or a project). Goods on a purchase order line,
+ * received at the invoice's price or not yet received, may take the date. A
+ * refusal is returned as an error with its reason. On
+ * success, returns `postingDate`, the day the post would take. The post makes
+ * every check again.
+ *
+ * @param invoiceId - The purchase invoice id.
+ * @param postingDate - The date to check, YYYY-MM-DD.
+ * @param ifDateRefused - `today`: a refused past date is not an error. The answer is today's date with `refusedDate`: its `reason` and its `rule` (`date`, `line`, `permission` or `disabled`).
+ *
+ * @mcp read
+ */
+export const checkPurchaseInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string(),
+    postingDate: z.iso.date(),
+    ifDateRefused: z.enum(["today"]).optional()
+  }),
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "check-purchase-invoice-posting-date", () =>
+      service.previewPurchaseInvoicePostingDate(ctx, input)
+    );
+  }
+});
+
+/**
  * Post a Draft purchase invoice.
  *
  * @remarks
@@ -1138,9 +1182,11 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  * are updated next. A failed post returns the invoice to Draft; a failed
  * price update is logged and leaves the posted invoice Open. After the post it
  * may queue a Ramp payment-request push (when the post made a Ready request)
- * and fires the purchase-invoice-posted workflow.
+ * and fires the purchase-invoice-posted workflow. Returns `postingDate`, the
+ * day it posted on.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. Goods on a purchase order line may take that date when they are not yet received, or were received at the invoice's price on or before it. That invoice may not receive stock on a line with no purchase order line, differ in price from its receipt, buy a fixed asset, pay a lease or charge a project; those post today. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset. Either way the invoice keeps its due date and its date issued (this date when it has none; before accounting is enabled, also when this date is later).
+ * @param ifDateRefused - `today`: when `postingDate` cannot be used, post today instead of refusing. The result's `refusedDate` gives the `reason` and the `rule` (`date`, `line`, `permission` or `disabled`). Before accounting is enabled a past date then posts today and loads no open invoice.
  *
  * @mcp
  */
@@ -1148,11 +1194,12 @@ export const postPurchaseInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
     skipReceiptPost: z.boolean().default(false),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput,
+    ifDateRefused: z.enum(["today"]).optional()
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, skipReceiptPost, postingDate }) {
+  async run(ctx, { invoiceId, skipReceiptPost, postingDate, ifDateRefused }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1232,6 +1279,8 @@ export const postPurchaseInvoice = defineServiceFn({
     };
 
     let receiptIds: string[] | undefined;
+    let postedOn: string | undefined;
+    let refusedDate: service.RefusedPurchasePostingDate | undefined;
     try {
       const posted = await invokePosting(
         ctx,
@@ -1239,7 +1288,8 @@ export const postPurchaseInvoice = defineServiceFn({
         {
           invoiceId,
           skipReceiptPost,
-          postingDate
+          postingDate,
+          ifDateRefused
         },
         service.postPurchaseInvoice
       );
@@ -1260,6 +1310,8 @@ export const postPurchaseInvoice = defineServiceFn({
         );
       }
       receiptIds = posted.data?.receiptIds;
+      postedOn = posted.data?.postingDate;
+      refusedDate = posted.data?.refusedDate;
 
       const settings = await getCompanySettings(
         ctx.asSystem.supabase,
@@ -1311,7 +1363,9 @@ export const postPurchaseInvoice = defineServiceFn({
 
     return {
       invoiceId,
-      receiptId: (skipReceiptPost && receiptIds?.[0]) || null
+      receiptId: (skipReceiptPost && receiptIds?.[0]) || null,
+      postingDate: postedOn,
+      ...(refusedDate ? { refusedDate } : {})
     };
   }
 });
@@ -4356,7 +4410,7 @@ export const requestDocumentForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             `A force delete of ${document.readableId} is already waiting for approval`
@@ -4585,7 +4639,7 @@ export const decideDocumentForceDelete = defineServiceFn({
         }
       } catch (error) {
         await release();
-        const raised = raisedMessage(error);
+        const raised = raisedText(error);
         if (raised) return ctx.error("rule", `Cannot force delete: ${raised}`);
         if (error instanceof InvalidInputError) {
           return ctx.error("rule", error.message);
@@ -4683,7 +4737,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           } catch (error) {
             // A rule raised by the database (held stock, a picked Put Away):
             // a refusal in words for the person.
-            const raised = raisedMessage(error);
+            const raised = raisedText(error);
             if (raised) {
               return ctx.error("rule", `Cannot force delete: ${raised}`);
             }
@@ -4967,6 +5021,155 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
   async run(ctx, input) {
     return run(ctx, "adjust-purchase-invoice-rounding", () =>
       service.adjustPurchaseInvoiceRounding(ctx, input)
+    );
+  }
+});
+
+/**
+ * Move a posted purchase invoice to another posting date.
+ *
+ * @remarks
+ * For an invoice that posted on the wrong day: posted late, or a bill from
+ * Ramp that fell back to today. Nothing is voided. One journal takes the
+ * invoice's lines off the day it is on and another books them on the new
+ * day, with its tax ledger rows, so the old day nets to zero. The invoice
+ * keeps its number, status, due date, date issued, payments, payment
+ * requests and Ramp bill.
+ *
+ * The date passes the checks of a post on that date
+ * (`invoicing_checkPurchaseInvoicePostingDate`): not after today, on or after
+ * the accounting cutover, no line that keeps today's date. Both the period
+ * the invoice is in and the period it moves to must be Open. Needs Edit on
+ * Journal Entries too. Refused for a Draft, Pending or Voided invoice, the
+ * date the invoice is already on, an invoice that moved stock or cost or
+ * charged a project, one an intercompany elimination reads, and a date after
+ * the invoice was first paid. Returns `previousPostingDate` and
+ * `postingDate`.
+ *
+ * @param invoiceId - The purchase invoice id.
+ * @param postingDate - The day to move to, YYYY-MM-DD.
+ *
+ * @mcp
+ */
+export const changePurchaseInvoicePostingDate = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string().min(1),
+    postingDate: z.iso.date()
+  }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: input.invoiceId
+    });
+    if (refused) return refused;
+    return run(ctx, "change-purchase-invoice-posting-date", () =>
+      service.changePurchaseInvoicePostingDate(ctx, input)
+    );
+  }
+});
+
+/**
+ * Read what can be done about a purchase invoice's Ramp bill link.
+ *
+ * @remarks
+ * `canLink`: Ramp sends its bills to Carbon, the invoice is posted and it has
+ * no Ramp bill, so `linkPurchaseInvoiceToRampBill` applies. `canUnlink`: its
+ * link was made by hand and the Ramp sync has not accepted it yet, so
+ * `unlinkPurchaseInvoiceFromRampBill` applies. Both false for an invoice of
+ * another company.
+ *
+ * @mcp
+ */
+export const getPurchaseInvoiceRampBillLinkOptions = defineServiceFn({
+  input: z.object({ invoiceId: z.string().min(1) }),
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, { invoiceId }) {
+    return getRampBillLinkOptions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      invoiceId
+    });
+  }
+});
+
+/**
+ * Link a posted purchase invoice to its Ramp bill.
+ *
+ * @remarks
+ * For an invoice entered in Carbon whose bill is also in Ramp: Carbon never
+ * pairs the two by supplier and reference alone. After the link, the next
+ * Ramp sync checks the bill's supplier, currency, invoice number and total
+ * against the invoice, confirms the bill to Ramp without posting anything,
+ * and Ramp's payment then pays the invoice; a difference is reported in Sync
+ * Activity and nothing is confirmed. Starts a Ramp sync. Refused unless Ramp
+ * is installed and sends its bills to Carbon, for an invoice that is not
+ * posted, for an invoice that already has a Ramp bill, and for a bill already
+ * linked to another invoice. Linking the same pair again changes nothing.
+ * Returns the Ramp bill id as `billId`, and `linked`: whether this call made
+ * the link.
+ *
+ * @param rampBill - The Ramp bill's id, or its URL in Ramp (`https://app.ramp.com/bill-pay/bills/<id>`).
+ *
+ * @mcp
+ */
+export const linkPurchaseInvoiceToRampBill = defineServiceFn({
+  input: z.object({
+    invoiceId: z.string().min(1),
+    rampBill: z.string().min(1)
+  }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, { invoiceId, rampBill }) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: invoiceId
+    });
+    if (refused) return refused;
+    const linked = await run(
+      ctx,
+      "link-ramp-bill-to-invoice",
+      () =>
+        linkRampBillToInvoice(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          invoiceId,
+          rampBill
+        }),
+      422
+    );
+    if (linked instanceof CarbonError) return linked;
+    // The link has committed. A repeat queues again: the first may be lost.
+    await service.queueRampPaymentRequestPush(ctx);
+    return linked;
+  }
+});
+
+/**
+ * Remove a purchase invoice's link to a Ramp bill made by hand.
+ *
+ * @remarks
+ * Undoes a wrong `linkPurchaseInvoiceToRampBill`. Allowed only until the Ramp
+ * sync accepts the pair: after that Ramp holds the bill as synced to this
+ * invoice. Refused for a bill Carbon sent to Ramp and for a bill the sync
+ * brought in. An invoice with no Ramp bill changes nothing. Returns
+ * `unlinked`: whether this call removed a link.
+ *
+ * @mcp destructive
+ */
+export const unlinkPurchaseInvoiceFromRampBill = defineServiceFn({
+  input: z.object({ invoiceId: z.string().min(1) }),
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, { invoiceId }) {
+    const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
+      id: invoiceId
+    });
+    if (refused) return refused;
+    return run(
+      ctx,
+      "unlink-ramp-bill-from-invoice",
+      () =>
+        unlinkRampBillFromInvoice(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          invoiceId
+        }),
+      422
     );
   }
 });

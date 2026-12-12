@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { raisedMessage, ServerFnError } from "@carbon/api/errors";
+import { ServerFnError } from "@carbon/api/errors";
 import { anyOfRule } from "@carbon/api/permissions";
 import {
   CarbonError,
@@ -10,6 +10,7 @@ import {
   refusalOf
 } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { classify, raisedText } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
 import {
   activationRefusalMessage,
@@ -29,7 +30,6 @@ import { NotificationEvent } from "@carbon/notifications";
 import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
@@ -129,7 +129,7 @@ export const setItemTrackingType = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      const refusal = raisedMessage(update.error);
+      const refusal = raisedText(update.error);
       if (refusal) return ctx.error("rule", refusal, update.error);
       return ctx.error(
         "internal",
@@ -519,7 +519,7 @@ export const setItemReadableId = defineServiceFn({
           .execute();
       });
     } catch (err) {
-      if (isUniqueViolation(err)) {
+      if (classify(err)?.kind === "duplicate") {
         return ctx.error(
           "conflict",
           `A ${type.toLowerCase()} with this number already exists`
@@ -957,7 +957,7 @@ export const createSupplierPart = defineServiceFn({
       companyId: ctx.company.id,
       createdBy: ctx.auditUserId
     });
-    if (isUniqueViolation(created.error)) {
+    if (classify(created.error)?.kind === "duplicate") {
       return ctx.error("conflict", supplierPartTaken);
     }
     if (created.error) {
@@ -1013,7 +1013,7 @@ export const updateSupplierPart = defineServiceFn({
       companyId,
       updatedBy: ctx.auditUserId
     });
-    if (isUniqueViolation(updated.error)) {
+    if (classify(updated.error)?.kind === "duplicate") {
       return ctx.error("conflict", supplierPartTaken);
     }
     if (updated.error) {
@@ -2585,13 +2585,9 @@ export const deleteUnitOfMeasure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "parts.units": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteUnitOfMeasure(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+    const deleted = await service.deleteUnitOfMeasure(ctx.db, input.id);
+    // The tool has always answered with the deleted rows.
+    return deleted.map((row) => [row]);
   }
 });
 
@@ -4231,14 +4227,7 @@ export const getUnitOfMeasure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "parts.units": "View" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getUnitOfMeasure(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
-    );
+    return service.getUnitOfMeasure(ctx.db, input.id, ctx.company.id);
   }
 });
 
@@ -4255,13 +4244,7 @@ export const getUnitOfMeasureUsage = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "parts.units": "View" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getUnitOfMeasureUsage(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+    return service.getUnitOfMeasureUsage(ctx.db, input.id);
   }
 });
 
@@ -4285,13 +4268,10 @@ export const getUnitOfMeasures = defineServiceFn({
   }),
   permission: { "parts.units": "View" },
   async run(ctx, input) {
-    return paged(
-      ctx,
-      await service.getUnitOfMeasures(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        payload(ctx, input).build() as never
-      )
+    return service.getUnitOfMeasures(
+      ctx.db,
+      ctx.company.id,
+      payload(ctx, input).build() as never
     );
   }
 });
@@ -4305,10 +4285,7 @@ export const getUnitOfMeasuresList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
-    return unwrap(
-      ctx,
-      await service.getUnitOfMeasuresList(ctx.asCaller.supabase, ctx.company.id)
-    );
+    return service.getUnitOfMeasuresList(ctx.db, ctx.company.id);
   }
 });
 
@@ -6826,12 +6803,9 @@ export const createUnitOfMeasure = defineServiceFn({
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
     const { id: _id, ...fields } = input;
-    return unwrap(
-      ctx,
-      await service.upsertUnitOfMeasure(
-        ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
-      )
+    return service.upsertUnitOfMeasure(
+      ctx.db,
+      payload(ctx, fields).forCreate() as never
     );
   }
 });
@@ -6901,12 +6875,9 @@ export const updateUnitOfMeasure = defineServiceFn({
     .required({ id: true }),
   permission: { "parts.units": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertUnitOfMeasure(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    return service.upsertUnitOfMeasure(
+      ctx.db,
+      payload(ctx, input).forUpdate() as never
     );
   }
 });

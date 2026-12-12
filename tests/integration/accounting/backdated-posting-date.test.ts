@@ -493,22 +493,25 @@ for (const document of documents) {
     expect(await journalsOf(company)).toEqual([]);
   });
 
-  test(`a ${document} cannot post on a past date once accounting is enabled`, async ({
-    company
-  }) => {
-    await stampCutover(company);
-    const id = await drafts[document](company);
-    const posted = await postings[document](company, id, day(company, -1));
-    expect(posted.error?.status).toBe(400);
-    expect(posted.error?.message).toMatch(/Accounting is enabled/);
-    expect(await journalsOf(company)).toEqual([]);
+  // A purchase invoice of expense lines may: purchase-invoice-posting-date.test.ts.
+  if (document !== "purchaseInvoice") {
+    test(`a ${document} cannot post on a past date once accounting is enabled`, async ({
+      company
+    }) => {
+      await stampCutover(company);
+      const id = await drafts[document](company);
+      const posted = await postings[document](company, id, day(company, -1));
+      expect(posted.error?.status).toBe(400);
+      expect(posted.error?.message).toMatch(/Accounting is enabled/);
+      expect(await journalsOf(company)).toEqual([]);
 
-    // Today's own date is not a past date.
-    unwrap(await postings[document](company, id, company.today));
-    expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual([
-      company.today
-    ]);
-  });
+      // Today's own date is not a past date.
+      unwrap(await postings[document](company, id, company.today));
+      expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual(
+        [company.today]
+      );
+    });
+  }
 
   test(`a ${document} posts on today's date when it is given none`, async ({
     company

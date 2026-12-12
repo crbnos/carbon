@@ -14,7 +14,11 @@ import {
   type NormalizedPayment,
   upsertLocalPaymentDraft
 } from "@carbon/ee/accounting";
-import type { RampBill, RampBillPayment } from "@carbon/ee/ramp.server";
+import {
+  isUnconfirmedRampBillLink,
+  type RampBill,
+  type RampBillPayment
+} from "@carbon/ee/ramp.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 
@@ -348,9 +352,9 @@ export async function createOrResumeRampPayment(
 
 /**
  * The date a Ramp bill payment posts on. A payment cannot predate the invoice
- * it settles, and a Ramp bill posts in Carbon on the day it syncs, which can
- * be after Ramp paid it. So it is the later of the two, and a retry sends the
- * same date.
+ * it settles, and a Ramp bill whose own date was refused posts in Carbon on
+ * the day it syncs, which can be after Ramp paid it. So it is the later of the
+ * two, and a retry sends the same date.
  */
 export function rampPaymentDate(
   paidDate: string | null | undefined,
@@ -662,6 +666,8 @@ export type RampBillPaymentPageState = {
   postedPaymentIds: Map<string, string>;
   /** Ramp bill id → the Carbon invoice the bill synced to. */
   invoiceIds: Map<string, string>;
+  /** Ramp bills linked by hand that the bill sync has not accepted. */
+  unconfirmedBillIds: Set<string>;
 };
 
 /**
@@ -678,13 +684,14 @@ export async function loadRampBillPaymentPageState(
   const paymentIds = [...new Set(page.paymentIds)];
   const state: RampBillPaymentPageState = {
     postedPaymentIds: new Map(),
-    invoiceIds: new Map()
+    invoiceIds: new Map(),
+    unconfirmedBillIds: new Set()
   };
   if (billIds.length === 0 && paymentIds.length === 0) return state;
 
   const mappings = await db
     .selectFrom("externalIntegrationMapping")
-    .select(["entityType", "entityId", "externalId"])
+    .select(["entityType", "entityId", "externalId", "metadata"])
     .where("integration", "=", "ramp")
     .where("companyId", "=", companyId)
     .where((eb) =>
@@ -713,7 +720,11 @@ export async function loadRampBillPaymentPageState(
   for (const mapping of mappings) {
     if (!mapping.externalId) continue;
     if (mapping.entityType === "bill") {
-      state.invoiceIds.set(mapping.externalId, mapping.entityId);
+      if (isUnconfirmedRampBillLink(mapping.metadata)) {
+        state.unconfirmedBillIds.add(mapping.externalId);
+      } else {
+        state.invoiceIds.set(mapping.externalId, mapping.entityId);
+      }
     } else {
       paymentRowByRampId.set(
         mapping.externalId,

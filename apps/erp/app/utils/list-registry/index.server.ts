@@ -4,6 +4,12 @@
 
 import type { Gate } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
+import {
+  type DatabaseClient,
+  type DatabaseError,
+  database,
+  type Result
+} from "@carbon/database/postgrest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Cursor, Paging } from "../cursor";
 import { toPage } from "../cursor";
@@ -300,6 +306,10 @@ type ParamReader = string | ((params: URLSearchParams) => unknown);
  * });
  * ```
  *
+ * A service that takes a `DatabaseClient` (`@carbon/database/postgrest`) and
+ * returns a counted query is given as `read` instead: its `Result` becomes
+ * the page.
+ *
  * A list with another service shape (a group id, a positional arg, two
  * services) writes its own `query`.
  */
@@ -312,6 +322,7 @@ export function searchList<
   gate,
   paging,
   service,
+  read,
   params: readers = {},
   rows,
   exportNames,
@@ -320,16 +331,11 @@ export function searchList<
   key: string;
   gate: Gate;
   paging: Paging;
-  service: (
-    client: SupabaseClient<Database>,
-    companyId: string,
-    args: TArgs
-  ) => PromiseLike<ListQueryResult<TRow>>;
   params?: Record<string, ParamReader>;
   rows?: (rows: TRow[], context: ListRowsContext) => Promise<TOut[]>;
   exportNames?: ExportNames;
   exportValues?: Record<string, (row: TOut) => unknown>;
-}): ListDefinition<TRow, TOut> {
+} & ListService<TRow, TArgs>): ListDefinition<TRow, TOut> {
   return {
     key,
     gate,
@@ -347,7 +353,7 @@ export function searchList<
         named[arg] =
           typeof reader === "string" ? params.get(reader) : reader(params);
       }
-      return service(client, companyId, {
+      const args = {
         ...named,
         limit,
         cursor,
@@ -355,7 +361,40 @@ export function searchList<
         forScreen,
         sorts,
         filters
-      } as TArgs);
+      } as TArgs;
+      return read
+        ? listPage(read(database(client), companyId, args))
+        : service(client, companyId, args);
     }
   };
+}
+
+type CountedRows<TRow> = { rows: TRow[]; count: number | null };
+
+type ListService<TRow, TArgs> =
+  | {
+      service: (
+        client: SupabaseClient<Database>,
+        companyId: string,
+        args: TArgs
+      ) => PromiseLike<ListQueryResult<TRow>>;
+      read?: never;
+    }
+  | {
+      read: (
+        db: DatabaseClient,
+        companyId: string,
+        args: TArgs
+      ) => PromiseLike<Result<CountedRows<TRow>, DatabaseError>>;
+      service?: never;
+    };
+
+/** A counted query's `Result` as the page a list reads. */
+async function listPage<TRow>(
+  query: PromiseLike<Result<CountedRows<TRow>, DatabaseError>>
+): Promise<ListQueryResult<TRow>> {
+  const result = await query;
+  return result.isOk()
+    ? { data: result.value.rows, count: result.value.count, error: null }
+    : { data: null, count: null, error: result.error };
 }

@@ -63,6 +63,8 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 
 Each inbound family records a `Warning` row on the shared `accountingSyncOperation` ledger for each failed or skipped item, and deletes it when the item later syncs (`clearResolvedSyncOperations`). A synced item writes no row: the Sync Activity tab is an inbox of what did not come through, and why. The inbound families do not use the ledger's enqueue and drain.
 
+- Retried rows, family failures, bill dates: the doc comments in `ramp-sync-shared.ts`.
+
 ## Never
 
 - Delete a bill mapping to force a re-push. The draft survives, the create 409s, and the invoice can never sync again.

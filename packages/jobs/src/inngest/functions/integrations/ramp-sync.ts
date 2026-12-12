@@ -20,8 +20,7 @@ import {
   getRampIntegration,
   pushChartOfAccounts,
   pushCostCenters,
-  pushProjects,
-  pushReadyPaymentRequests
+  pushProjects
 } from "@carbon/ee/ramp.server";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
@@ -40,13 +39,10 @@ import {
   loadRampOutboundCandidates,
   OUTBOUND_RECONCILE_BATCH_SIZE
 } from "./ramp-sync-outbound";
+import { pushRampPaymentRequests } from "./ramp-sync-payment-request";
 import { syncRampReimbursements } from "./ramp-sync-reimbursement-family";
 import { syncRampRepayments } from "./ramp-sync-repayment";
-import {
-  type RampSyncContext,
-  recordRampSyncFailures,
-  resolveRampSyncOperations
-} from "./ramp-sync-shared";
+import type { RampSyncContext } from "./ramp-sync-shared";
 import { reconcileEntities } from "./reconcile-executor";
 import { resolveSyncProvider } from "./sync-provider";
 import { loadIntegrationTopology } from "./topology";
@@ -246,7 +242,8 @@ export const rampSyncFunction = inngest.createFunction(
             companyId,
             integration: SpendProviderID.RAMP,
             provider: resolved.provider,
-            integrationMetadata: resolved.metadata
+            integrationMetadata: resolved.metadata,
+            only: resolved.drainOnly
           });
 
           return {
@@ -287,26 +284,12 @@ export const rampSyncFunction = inngest.createFunction(
           if (!resolved?.provider.getSyncConfig("bill")?.enabled) {
             return { sent: 0, failed: 0, skipped: "invoice push disabled" };
           }
-          const pushed = await pushReadyPaymentRequests({
-            db: jobDb,
+          return await pushRampPaymentRequests(
+            ctx,
             ramp,
-            companyId,
-            userId: ctx.createdBy,
-            codingIdentityIntegrationId: (
-              resolved.provider as { codingIdentityIntegrationId?: string }
-            ).codingIdentityIntegrationId
-          });
-          await recordRampSyncFailures(ctx, {
-            entityType: "paymentRequest",
-            direction: "push-to-accounting",
-            failures: pushed.failed
-          });
-          await resolveRampSyncOperations(ctx, {
-            entityType: "paymentRequest",
-            direction: "push-to-accounting",
-            entityIds: pushed.sent.map((item) => item.id)
-          });
-          return { sent: pushed.sent.length, failed: pushed.failed.length };
+            (resolved.provider as { codingIdentityIntegrationId?: string })
+              .codingIdentityIntegrationId
+          );
         } catch (err) {
           logger.error("Ramp payment request push failed", {
             companyId,

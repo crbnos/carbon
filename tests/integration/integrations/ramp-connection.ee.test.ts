@@ -22,6 +22,7 @@ import {
   patchRampSettings,
   patchRampWebhook
 } from "@packages/ee/src/ramp/lib/state";
+import { RAMP_PROVIDER_SCOPES } from "@packages/ee/src/ramp/scopes";
 import { applyPartyContactRequirements } from "@packages/ee/src/sync/party-contact";
 import { createCompany, type Company } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
@@ -325,6 +326,39 @@ describe("rampHealthcheck", () => {
       ).toBe(true);
       businesses.delete(tokenOf(theirs));
       expect(await rampHealthcheck(theirs.companyId, {})).toBe(false);
+    }));
+
+  test("names the scopes a reconnect must grant, and does not judge an install with none recorded", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      await patchRampSettings(client, ours.companyId, {
+        metadata: { cardLiabilityAccountId: "card" }
+      });
+      expect(await check(client, ours, "Carbon")).toBe(true);
+      const grant = (grantedScopes: string[]) =>
+        patchRampOAuthCredentials(client, ours.companyId, {
+          credentials: {
+            type: "oauth2",
+            accessToken: tokenOf(ours),
+            refreshToken: "refresh-1",
+            expiresAt: EXPIRES
+          },
+          grantedScopes,
+          updatedBy: "system"
+        });
+
+      await grant(
+        RAMP_PROVIDER_SCOPES.filter((scope) => scope !== "repayments:read")
+      );
+      expect(await rampHealthcheck(ours.companyId, {})).toEqual({
+        healthy: false,
+        reason: "Reconnect Ramp to grant: repayments:read"
+      });
+
+      await grant([...RAMP_PROVIDER_SCOPES]);
+      expect(await rampHealthcheck(ours.companyId, {})).toBe(true);
     }));
 
   test("reads the company's own install only", ({ client, db }) =>

@@ -229,6 +229,9 @@ catalogs:
     ai:
       specifier: 7.0.116
       version: 7.0.116
+    better-result:
+      specifier: 3.0.1
+      version: 3.0.1
     botid:
       specifier: 1.5.11
       version: 1.5.11
@@ -2211,6 +2214,9 @@ importers:
       '@supabase/supabase-js':
         specifier: 'catalog:'
         version: 2.117.2(@opentelemetry/api@1.9.0)
+      better-result:
+        specifier: 'catalog:'
+        version: 3.0.1
       dotenv:
         specifier: 16.3.1
         version: 16.3.1
@@ -11244,6 +11250,9 @@ packages:
 
   better-all@0.0.10:
     resolution: {integrity: sha512-xjT8etIijc7026iD5bx7BDc1pbjzPu2cVi5Pf76i9PFnPS8hesw+vMlVTc3Edjije2Gjnsb+/3+TKLVKa5JOpQ==}
+
+  better-result@3.0.1:
+    resolution: {integrity: sha512-rnCeqEXkKPHmz5MO5ZroPRDyHe4YvlNPyy7qj8cVcWs/GnvSvC3086G74/220W+wWcIWlXgzvcjskFV0A4blUQ==}
 
   bidi-js@1.0.3:
     resolution: {integrity: sha512-RKshQI1R3YQ+n9YJz2QQ147P66ELpa1FQEg20Dk8oW9t2KgLbpDLLp9aGZ7y8WHSshDknG0bknqGw5/tyCs5tw==}
@@ -24854,6 +24863,8 @@ snapshots:
       tweetnacl: 0.14.5
 
   better-all@0.0.10: {}
+
+  better-result@3.0.1: {}
 
   bidi-js@1.0.3:
     dependencies:
