@@ -95,7 +95,7 @@ export function toServerFnError(
   const kind = classify(err)?.kind;
   // A refusal the caller caused (bad input, missing record, no permission) is
   // expected traffic; only a server failure is an error.
-  if (error.status >= 500) {
+  if (failedOnServer(error, err)) {
     logger.error("{name} failed", { name, kind, error: err });
   } else {
     logger.warning("{name} refused", {
@@ -106,6 +106,18 @@ export function toServerFnError(
     });
   }
   return error;
+}
+
+/**
+ * Whether a failure is the server's to watch: a 5xx, or contention (a
+ * deadlock, a serialization failure, a lock timeout), which answers 409 but
+ * whose rate is ours, as the service functions' log reads it (`logLevel`).
+ */
+export function failedOnServer(
+  error: { status: number },
+  cause: unknown
+): boolean {
+  return error.status >= 500 || classify(cause)?.kind === "contention";
 }
 
 /** A defect, not a refusal: its message is about our code, never the caller's. */

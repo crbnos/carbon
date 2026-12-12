@@ -129,6 +129,22 @@ describe("reasonText of a database refusal", () => {
     );
   });
 
+  it("reads a DatabaseError wrapped one cause deep by its own kind", () => {
+    const wrapped = (error: unknown, options?: { write?: boolean }) =>
+      classify(
+        new Error("Failed to delete", {
+          cause: toDatabaseError(error, options)
+        })
+      )?.kind;
+    expect(
+      wrapped({
+        code: "23503",
+        details: 'Key (id)=(x) is still referenced from table "jobMaterial".'
+      })
+    ).toBe("stillUsed");
+    expect(wrapped({ code: "PGRST116" }, { write: true })).toBe("notApplied");
+  });
+
   it("says a lost connection is temporary, and leaves a defect alone", () => {
     expect(reasonOf({ code: "08006", message: "connection" })).toEqual({
       code: "unavailable",

@@ -461,8 +461,11 @@ export function classify(error: unknown): Classification | null {
       ...(column && { column })
     };
   }
+  // A DatabaseError's own fields are our text, not Postgres': read its kind.
+  const cause = causeOf(error);
+  if (DatabaseError.is(cause)) return classify(cause);
   let found: Classification | null = null;
-  for (const candidate of [error, causeOf(error)]) {
+  for (const candidate of [error, cause]) {
     if (isConnectionFailure(candidate)) {
       return { kind: "unavailable", reason: reason("unavailable") };
     }

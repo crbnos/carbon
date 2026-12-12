@@ -31,7 +31,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
-import { classify } from "@carbon/database/database-error";
+import { classify, DatabaseError } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { toJson } from "@carbon/database/json";
 import {
@@ -351,6 +351,8 @@ class RuleRefusal extends Error {}
 // A thrown Kysely/Postgres error in the { message, code } shape services
 // return. The code is the SQLSTATE (23505 for a taken revision label).
 function writeError(error: unknown): ServiceError {
+  // Whole: what `classify` reads (the constraint, the detail) is in its cause.
+  if (DatabaseError.is(error)) return error;
   const code =
     error && typeof error === "object" && "code" in error
       ? String((error as { code: unknown }).code)
