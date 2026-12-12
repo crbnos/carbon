@@ -33,22 +33,50 @@ export type Logger = Omit<LogTapeLogger, "warn">;
 // A stack frame in a dependency or in Node itself.
 const LIBRARY_FRAME = /^\s*at .*(?:[\\/]node_modules[\\/]|\(?node:)/;
 
+// What a Postgres error or a DatabaseError says beyond its message.
+const ERROR_FIELDS = ["detail", "hint", "constraint", "reason"] as const;
+
 /**
- * A test's logs as text, each error with its own frames only. LogTape's
- * console default hands values to `console` as `%o`, which in Node prints an
- * error's stack and then its hidden `[stack]` and `[message]` again; and the
- * frames of Kysely, pg and Node say nothing about the test. A test passes its
- * logs by only when it fails (`silent: "passed-only"`).
+ * An error and its causes, each as its message, the fields that explain it
+ * and the app frames not already shown.
+ */
+function describeError(error: Error): string {
+  const lines: string[] = [];
+  const shown = new Set<string>();
+  let current: unknown = error;
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    const fields = current as Error & Record<string, unknown>;
+    const code = typeof fields.code === "string" ? ` [${fields.code}]` : "";
+    lines.push(
+      `${depth ? "Caused by: " : ""}${current.name}: ${current.message}${code}`
+    );
+    for (const field of ERROR_FIELDS) {
+      if (fields[field]) lines.push(`    ${field}: ${String(fields[field])}`);
+    }
+    for (const frame of current.stack?.split("\n") ?? []) {
+      if (!frame.startsWith("    at ") || LIBRARY_FRAME.test(frame)) continue;
+      if (shown.has(frame)) continue;
+      shown.add(frame);
+      lines.push(frame);
+    }
+    current = current.cause;
+  }
+  return lines.join("\n");
+}
+
+/**
+ * A test's logs as text. LogTape's console default hands values to `console`
+ * as `%o`, which in Node prints an error's stack, its hidden `[stack]` and
+ * `[message]`, its cause twice and every empty field of a Postgres error; and
+ * the frames of Kysely, pg and Node say nothing about the test. A test shows
+ * its logs only when it fails (`silent: "passed-only"`).
  */
 export const testFormatter = getTextFormatter({
   timestamp: "time",
   format: ({ timestamp, level, category, message }) =>
     `${timestamp} ${level} ${category} ${message}`,
   value: (value, inspect) =>
-    inspect(value)
-      .split("\n")
-      .filter((line) => !LIBRARY_FRAME.test(line))
-      .join("\n")
+    value instanceof Error ? describeError(value) : inspect(value)
 });
 
 /**

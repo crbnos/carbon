@@ -15,23 +15,54 @@ const recordOf = (error: Error): LogRecord => ({
   properties: { error }
 });
 
+const SERVICE_FRAME =
+  "    at updateTracking (/repo/apps/erp/app/modules/inventory/inventory.service.ts:1643:5)";
+const CLIENT_FRAME =
+  "    at PostgresConnection.executeQuery (/repo/packages/database/src/client.ts:188:14)";
+
 describe("a test's log", () => {
-  it("shows an error once, with its own frames and none of a dependency's or Node's", () => {
-    const error = new Error("The database could not complete the request.");
-    error.stack = [
-      "Error: The database could not complete the request.",
-      "    at insertCurrency (/repo/apps/erp/app/modules/settings/settings.service.ts:1829:7)",
-      "    at InsertQueryBuilder.execute (file:///repo/node_modules/.pnpm/kysely@0.28.17/node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24)",
+  it("shows an error and its cause once: message, code, detail and app frames", () => {
+    const refusal = Object.assign(
+      new Error('new row violates check option for view "trackedEntity"'),
+      {
+        name: "error",
+        code: "44000",
+        detail: "Failing row contains (SN-1, On Hold).",
+        hint: undefined,
+        table: undefined
+      }
+    );
+    refusal.stack = [
+      'error: new row violates check option for view "trackedEntity"',
+      "    at file:///repo/node_modules/.pnpm/pg@8.16.0/node_modules/pg/lib/client.js:545:17",
+      CLIENT_FRAME,
+      SERVICE_FRAME,
+      CLIENT_FRAME,
+      SERVICE_FRAME,
       "    at processTicksAndRejections (node:internal/process/task_queues:104:5)"
+    ].join("\n");
+    const error = Object.assign(
+      new Error("The database could not complete the request.", {
+        cause: refusal
+      }),
+      { name: "DatabaseError", code: "44000", reason: null }
+    );
+    error.stack = [
+      "DatabaseError: The database could not complete the request.",
+      CLIENT_FRAME,
+      SERVICE_FRAME
     ].join("\n");
 
     const lines = testFormatter(recordOf(error)).trimEnd().split("\n");
 
     expect(lines).toEqual([
       expect.stringMatching(
-        /^\d\d:\d\d:\d\d\.\d{3} ERR carbon·api·service-fn Service function failed: Error: The database could not complete the request\.$/
+        /^\d\d:\d\d:\d\d\.\d{3} ERR carbon·api·service-fn Service function failed: DatabaseError: The database could not complete the request\. \[44000\]$/
       ),
-      "    at insertCurrency (/repo/apps/erp/app/modules/settings/settings.service.ts:1829:7)"
+      CLIENT_FRAME,
+      SERVICE_FRAME,
+      'Caused by: error: new row violates check option for view "trackedEntity" [44000]',
+      "    detail: Failing row contains (SN-1, On Hold)."
     ]);
   });
 });
