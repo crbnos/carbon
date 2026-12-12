@@ -40,7 +40,7 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 | `test` | Drive changed flows in the browser; name the flows that need a browser test | pass/fail; `tests/e2e` tests |
 | `auth` | Authenticate agent-browser against local dev | authed session (building block) |
 | `create-agents-md` | Generate/refresh a grounded AGENTS.md | `AGENTS.md` |
-| `inngest` | Inngest v3 platform reference (steps, events, flow control, errors) as Carbon runs it | knowledge (no artifact) |
+| `inngest` | Inngest v4 platform reference (steps, events, flow control, errors) as Carbon runs it | knowledge (no artifact) |
 | `rust` | Rust reference for the cargo workspace (tokio+FFI discipline, state choices, perf) | knowledge (no artifact) |
 | `carbon-docs` | Author reader-facing docs in the docs app | `docs/content/**` |
 | `changelog-entry` | Write a changelog entry and its thumbnail, then check the feed | `docs/content/changelog/*.mdx` + thumbnail |
