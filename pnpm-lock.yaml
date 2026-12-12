@@ -2909,6 +2909,9 @@ importers:
       '@carbon/config':
         specifier: workspace:*
         version: link:../config
+      '@inngest/test':
+        specifier: 1.0.0
+        version: 1.0.0(inngest@4.27.0)
       '@oxc-node/cli':
         specifier: 'catalog:'
         version: 1.0.3
@@ -5324,6 +5327,11 @@ packages:
 
   '@inngest/ai@0.1.7':
     resolution: {integrity: sha512-5xWatW441jacGf9czKEZdgAmkvoy7GS2tp7X8GSbdGeRXzjisHR6vM+q8DQbv6rqRsmQoCQ5iShh34MguELvUQ==}
+
+  '@inngest/test@1.0.0':
+    resolution: {integrity: sha512-T3K6w0o/AHk34zzYhh1lC183ziQUCTEmY+G7ZOFwR5q4vXkbmZpXzbRecuG+Om/mixJnJCjZbt43e6OMR3QAnQ==}
+    peerDependencies:
+      inngest: ^4.0.0
 
   '@internationalized/date@3.12.0':
     resolution: {integrity: sha512-/PyIMzK29jtXaGU23qTvNZxvBXRtKbNnGDFD+PY6CZw/Y8Ex8pFUzkuCJCG9aOqmShjqhS9mPqP6Dk5onQY8rQ==}
@@ -16240,6 +16248,10 @@ packages:
     resolution: {integrity: sha512-jBrmx4lYmaC9k/mgPbylxs7kBUxHtD8256up+HjLaDFfXScKJQyil+SWXSvhAtT7XHo+yTVlpB81PGmHP8oLSQ==}
     engines: {node: ^20.0.0 || >=22.0.0}
 
+  tinyspy@3.0.2:
+    resolution: {integrity: sha512-n1cw8k1k0x4pgA2+9XrOkFydTerNcJ1zWCO5Nn9scWHTD+5tp8dghT2x1uduQePZTZgd3Tupf+x9BxJjeJi77Q==}
+    engines: {node: '>=14.0.0'}
+
   tippy.js@6.3.7:
     resolution: {integrity: sha512-E1d3oP2emgJ9dRQZdf3Kkn0qJgI6ZLpyS5z6ZkY1DF3kaQaBsGZsndEpHwx+eC+tYM41HaSNvNtLx8tU57FzTQ==}
 
@@ -18345,6 +18357,12 @@ snapshots:
   '@inngest/ai@0.1.7':
     dependencies:
       '@types/node': 26.6.11
+
+  '@inngest/test@1.0.0(inngest@4.27.0)':
+    dependencies:
+      inngest: 4.27.0(@opentelemetry/core@2.12.0)(encoding@0.1.13)(express@5.2.1)(fastify@5.12.6)(react@18.3.1)(typescript@7.1.0-beta)(zod@4.6.6)
+      tinyspy: 3.0.2
+      ulid: 2.4.0
 
   '@internationalized/date@3.12.0':
     dependencies:
@@ -30598,6 +30616,8 @@ snapshots:
       picomatch: 4.0.7
 
   tinypool@2.2.0: {}
+
+  tinyspy@3.0.2: {}
 
   tippy.js@6.3.7:
     dependencies:

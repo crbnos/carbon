@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
+    "@inngest/test": "1.0.0",
     "@supabase/functions-js": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@types/pg": "8.15.6",

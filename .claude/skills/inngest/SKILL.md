@@ -107,7 +107,12 @@ Memorize: **throttle delays, rateLimit drops, debounce keeps-last; concurrency c
 
 ## Testing
 
-Handlers are tested as plain functions with fake step objects (`packages/jobs/src/inngest/**/*.test.ts`); the integration tests check what the code under test sends through `tests/helpers/inngest-receiver.ts`. `@inngest/test`'s `InngestTestEngine` runs a whole function with mocked steps; it is not installed yet (1.x needs `inngest@^4`).
+Test the business logic as plain functions first. To test what a function does with its steps, run it with `@inngest/test`'s `InngestTestEngine` (in `@carbon/jobs`): `execute()` runs it to the end, `executeStep(id)` up to one step, and `ctx.step.*` are spies that record each step once, in order (`state` is keyed by hashed ids). A helper that takes `step` is run inside a small `inngest.createFunction` in the test, as in `accounting-auth-failure.test.ts`. Two limits in 1.0.0:
+
+- It models no retries: a step's first failure ends the run, and a mocked step that throws does too. A step Inngest has given up on is a stand-in whose `run` rejects.
+- A mocked `waitForEvent` fails under inngest 4 ([inngest/inngest-js#1652](https://github.com/inngest/inngest-js/issues/1652)), so a wait is tested with a typed stand-in step, as in `onshape-sync-element.test.ts`.
+
+The integration tests check what the code under test sends through `tests/helpers/inngest-receiver.ts`.
 
 ## Local dev
 
