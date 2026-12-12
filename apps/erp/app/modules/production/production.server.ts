@@ -798,9 +798,9 @@ export const cancelJob = defineServiceFn({
  * moves to Paused first, so no new time starts on it, then every timer still
  * running on its operations ends and its time is posted. A batch's shared
  * timer keeps running, since it covers other jobs' operations too. The job's
- * operations, picks and schedule stay as they are. When the timers cannot be
- * stopped the job stays Paused and `warning` says so; a posting that is
- * skipped or fails is returned in `postingErrors`.
+ * operations, picks and schedule stay as they are. As with a cancel, when the
+ * timers cannot be stopped or their cost cannot be posted, the job stays
+ * Paused and `warning` says so.
  *
  * @mcp
  */
@@ -809,6 +809,8 @@ export const pauseJob = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { jobId }) {
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
     const paused = await service.moveJobStatus(ctx, jobId, {
       from: ["Ready", "In Progress"],
       to: "Paused",
@@ -816,36 +818,38 @@ export const pauseJob = defineServiceFn({
     });
     if (paused instanceof CarbonError) return paused;
 
-    let stopped: { id: string }[];
+    let stoppedTimers = 0;
+    let warning: string | null = null;
     try {
-      stopped = await service.endJobTimers(ctx.asSystem.pg, {
-        jobId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
+      const ended = await service.endOpenProductionEventsForJob(
+        ctx.asSystem.pg,
+        { jobId, companyId, userId }
+      );
+      stoppedTimers = ended.length;
+      // Batch timers are not ended here, so every ended event posts.
+      const unposted: string[] = [];
+      for (const event of ended) {
+        const reason = await service.postEndedEvent(ctx, event.id);
+        if (reason) unposted.push(reason);
+      }
+      if (unposted.length > 0) {
+        logger.error("Posting stopped timers failed after a pause", {
+          companyId,
+          jobId,
+          reasons: unposted
+        });
+        warning =
+          "The job is paused, but the cost of its stopped timers was not posted.";
+      }
     } catch (error) {
-      logger.error("Failed to stop the timers of a paused job", {
+      logger.error("Ending running timers failed after a pause", {
+        companyId,
         jobId,
-        companyId: ctx.company.id,
         error
       });
-      return {
-        ...paused,
-        stoppedTimers: 0,
-        postingErrors: [],
-        warning: "The job is Paused, but its running timers were not stopped"
-      };
+      warning = "The job is paused, but its running timers were not stopped.";
     }
-    const postingErrors = await service.postEndedTimerEvents(
-      ctx,
-      stopped.map((event) => event.id)
-    );
-    return {
-      ...paused,
-      stoppedTimers: stopped.length,
-      postingErrors,
-      warning: null
-    };
+    return { ...paused, stoppedTimers, warning };
   }
 });
 

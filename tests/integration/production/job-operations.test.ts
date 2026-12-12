@@ -79,11 +79,7 @@ const scheduleNotices = async (company: Company) =>
 
 describe("pausing and reopening a job", () => {
   // A pause also reports the timers it stopped: none on a fresh job.
-  const NOTHING_STOPPED = {
-    stoppedTimers: 0,
-    postingErrors: [],
-    warning: null
-  };
+  const NOTHING_STOPPED = { stoppedTimers: 0, warning: null };
   for (const [operation, from, to, stopped] of [
     ["pauseJob", "Ready", "Paused", NOTHING_STOPPED],
     ["pauseJob", "In Progress", "Paused", NOTHING_STOPPED],
@@ -113,8 +109,10 @@ describe("pausing and reopening a job", () => {
     as,
     company
   }) => {
-    const { batchId, first, second } = await createActiveBatch(company);
-    // One open timer per operation, type and operator (a unique index).
+    const { batchId, first, second, workCenterId } =
+      await createActiveBatch(company);
+    // One open timer per operation, type and operator (a unique index). A
+    // shop-floor timer runs on a work center, which its cost posting needs.
     const timer = (
       jobOperationId: string,
       row: {
@@ -125,6 +123,7 @@ describe("pausing and reopening a job", () => {
     ) => ({
       jobOperationId,
       type: "Labor" as const,
+      workCenterId,
       startTime: "2026-12-08T08:00:00.000Z",
       employeeId: USER,
       companyId: company.companyId,
@@ -156,7 +155,6 @@ describe("pausing and reopening a job", () => {
         jobId: first.jobId,
         status: "Paused",
         stoppedTimers: 1,
-        postingErrors: expect.any(Array),
         warning: null
       },
       error: null

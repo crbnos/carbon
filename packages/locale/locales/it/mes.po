@@ -2363,6 +2363,9 @@ msgstr "Nessun stock"
 msgid "No stock at this location"
 msgstr "Nessuna giacenza in questa ubicazione"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Non è possibile registrare tempi su questo ordine di produzione finché non viene ripreso."
+
 msgid "No time entries for this week"
 msgstr "Nessuna registrazione oraria per questa settimana"
 
@@ -4009,6 +4012,9 @@ msgstr "Questo ordine di produzione non ha una tariffa di fatturazione. Chiedi a
 
 msgid "This job has no operations"
 msgstr "Questo ordine di produzione non ha operazioni"
+
+msgid "This job is paused"
+msgstr "Questo ordine di produzione è in pausa"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Questa etichetta non appartiene a un'unità di questa azienda"

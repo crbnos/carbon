@@ -15968,40 +15968,13 @@ export async function getJobRunningTimers(
   return client
     .from("productionEvent")
     .select(
-      "id, type, startTime, employeeId, jobOperationBatchId, jobOperation!inner(description, jobId), workCenter(name)"
+      "id, type, startTime, employeeId, jobOperationId, jobOperationBatchId, jobOperation!inner(description, jobId), workCenter(name)"
     )
     .eq("jobOperation.jobId", args.jobId)
     .eq("companyId", args.companyId)
     .is("endTime", null)
     .order("startTime")
     .order("id");
-}
-
-/**
- * Ends the timers running on a job's operations, in one statement, and
- * returns their ids for posting. A batch's shared timer keeps running: it
- * covers other jobs' operations, and posts when the batch completes. Throws.
- */
-export async function endJobTimers(
-  db: Kysely<KyselyDatabase>,
-  args: { jobId: string; companyId: string; userId: string }
-) {
-  const now = datetime.timestamp();
-  return db
-    .updateTable("productionEvent")
-    .set({ endTime: now, updatedBy: args.userId, updatedAt: now })
-    .where("companyId", "=", args.companyId)
-    .where("endTime", "is", null)
-    .where("jobOperationBatchId", "is", null)
-    .where("jobOperationId", "in", (eb) =>
-      eb
-        .selectFrom("jobOperation")
-        .select("id")
-        .where("jobId", "=", args.jobId)
-        .where("companyId", "=", args.companyId)
-    )
-    .returning("id")
-    .execute();
 }
 
 /**

@@ -2363,6 +2363,9 @@ msgstr "재고 없음"
 msgid "No stock at this location"
 msgstr "이 사업장에 재고가 없습니다"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "재개하기 전까지는 이 작업 지시에 시간을 기록할 수 없습니다."
+
 msgid "No time entries for this week"
 msgstr "이번 주 시간 기록이 없습니다"
 
@@ -4009,6 +4012,9 @@ msgstr "이 작업 지시에는 청구 요금이 없습니다. 시간이 청구�
 
 msgid "This job has no operations"
 msgstr "이 작업 지시에는 공정이 없습니다"
+
+msgid "This job is paused"
+msgstr "이 작업 지시는 일시 중지되었습니다"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "이 라벨은 이 회사의 유닛에 속하지 않습니다"

@@ -2363,6 +2363,9 @@ msgstr "无库存"
 msgid "No stock at this location"
 msgstr "此地点没有库存"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "在恢复之前，无法在此工单上记录工时。"
+
 msgid "No time entries for this week"
 msgstr "本周无考勤记录"
 
@@ -4009,6 +4012,9 @@ msgstr "此工单没有账单费率。请要求办公室在时间被账单处理
 
 msgid "This job has no operations"
 msgstr "此工单没有工序"
+
+msgid "This job is paused"
+msgstr "此工单已暂停"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "此标签不属于本公司的任何单件"

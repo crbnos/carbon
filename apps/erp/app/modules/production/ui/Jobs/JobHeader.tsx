@@ -1517,9 +1517,15 @@ function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
       spacing={4}
     >
       <VStack spacing={0} className="min-w-0">
-        <span className="text-sm font-medium truncate">
+        {/* A new tab, so the confirmation stays open. */}
+        <a
+          href={path.to.external.mesJobOperation(timer.jobOperationId)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm font-medium truncate hover:underline"
+        >
           {timer.jobOperation?.description}
-        </span>
+        </a>
         <span className="text-xs text-muted-foreground truncate">
           {timer.type}
           {timer.workCenter?.name ? ` · ${timer.workCenter.name}` : null}

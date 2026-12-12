@@ -2363,6 +2363,9 @@ msgstr "कोई स्टॉक नहीं"
 msgid "No stock at this location"
 msgstr "इस स्थान पर कोई स्टॉक नहीं"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "जब तक इसे फिर से शुरू नहीं किया जाता, तब तक इस जॉब पर समय दर्ज नहीं किया जा सकता।"
+
 msgid "No time entries for this week"
 msgstr "इस सप्ताह के लिए कोई समय प्रविष्टि नहीं"
 
@@ -4009,6 +4012,9 @@ msgstr "इस जॉब की कोई बिलिंग दर नहीं
 
 msgid "This job has no operations"
 msgstr "इस जॉब में कोई ऑपरेशन नहीं है"
+
+msgid "This job is paused"
+msgstr "यह जॉब रोका गया है।"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "यह लेबल इस कंपनी की किसी इकाई का नहीं है"

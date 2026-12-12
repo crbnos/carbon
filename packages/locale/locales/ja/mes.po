@@ -2363,6 +2363,9 @@ msgstr "在庫なし"
 msgid "No stock at this location"
 msgstr "この拠点に在庫はありません"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "再開するまで、この製造指図に作業時間を記録することはできません。"
+
 msgid "No time entries for this week"
 msgstr "今週のタイムエントリーはありません"
 
@@ -4009,6 +4012,9 @@ msgstr "この製造指図には請求レートがありません。時間が請
 
 msgid "This job has no operations"
 msgstr "この製造指図には工程がありません"
+
+msgid "This job is paused"
+msgstr "この製造指図は一時停止中です"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "このラベルは、この会社のユニットに属していません"
