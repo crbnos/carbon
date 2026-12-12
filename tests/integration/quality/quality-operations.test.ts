@@ -13,6 +13,7 @@ import {
   USER,
   createWorkCenter
 } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -685,5 +686,99 @@ describe("a risk", () => {
       cause: { message: "refused" }
     });
     expect(await risksOf(company)).toMatchObject([{ title: risk.title }]);
+  });
+});
+
+describe("an inspection plan's model", () => {
+  const PLANS = { "quality.inspectionPlans": "all" } as const;
+  const draftPlan = async (company: Company) => {
+    const id = `${company.prefix}-plan`;
+    await seed(company, (trx) =>
+      trx
+        .insertInto("inspectionDocument")
+        .values({
+          id,
+          name: "Receipt plan",
+          partId: company.partId,
+          status: "Draft",
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    return id;
+  };
+  /** A model staged at the path minted for it. */
+  const staged = (company: Company, key: string) => {
+    const modelId = `${company.prefix}-model-${key}`;
+    return {
+      modelId,
+      path: `${company.companyId}/models/${modelId}.step`,
+      name: "bracket.step",
+      size: 2048
+    };
+  };
+  const recorded = async (company: Company, id: string) => ({
+    plan: await company.db
+      .selectFrom("inspectionDocument")
+      .select("modelUploadId")
+      .where("id", "=", id)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow(),
+    uploads: await company.db
+      .selectFrom("modelUpload")
+      .select(["id", "modelPath"])
+      .where("companyId", "=", company.companyId)
+      .execute()
+  });
+
+  test("is recorded on a Draft plan, which then refuses another", async ({
+    as,
+    company
+  }) => {
+    const id = await draftPlan(company);
+    const first = staged(company, "1");
+    const attach = (model: ReturnType<typeof staged>) =>
+      quality.attachInspectionDocumentModel(as.employee(PLANS), {
+        id,
+        ...model
+      });
+
+    expect(await attach(first)).toBeOk({ id, modelUploadId: first.modelId });
+    expect(await attach(staged(company, "2"))).toBeRefused({
+      category: "rule",
+      message: "This inspection plan already has a drawing or a model"
+    });
+    expect(await recorded(company, id)).toEqual({
+      plan: { modelUploadId: first.modelId },
+      uploads: [{ id: first.modelId, modelPath: first.path }]
+    });
+  });
+
+  test("is not recorded, nor the plan pointed at it, when its upload cannot be stored", async ({
+    as,
+    company
+  }) => {
+    const id = await draftPlan(company);
+
+    const result = await withRefusedWrites(
+      company.db,
+      "modelUpload",
+      sql`true`,
+      () =>
+        quality.attachInspectionDocumentModel(as.employee(PLANS), {
+          id,
+          ...staged(company, "1")
+        })
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to attach the model"
+    });
+    expect(await recorded(company, id)).toEqual({
+      plan: { modelUploadId: null },
+      uploads: []
+    });
   });
 });

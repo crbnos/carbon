@@ -6,7 +6,10 @@
 // the published item operations write, and refuse, read back from the rows.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import type { TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
+import { addPart, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 import { describe } from "vitest";
@@ -806,5 +809,124 @@ describe("an item's cost", () => {
     );
     expect(unitCosts.get(tool)).toBe(12);
     expect(unitCosts.get(company.partId)).toBe(10);
+  });
+});
+
+describe("renaming a service", () => {
+  const SERVICES = { "parts.services": "all" } as const;
+  const rename = (as: TwoCompanies["as"], itemId: string, name: string) =>
+    items.renameService(as.employee(SERVICES), { itemId, name });
+
+  test("changes its number and name, and refuses a name another service has", async ({
+    as,
+    company
+  }) => {
+    const repair = await seedItem(company, "REPAIR", {
+      type: "Service",
+      itemTrackingType: "Non-Inventory",
+      name: "Repair"
+    });
+    const renamed = `${company.prefix}-FIT`;
+
+    expect(await rename(as, company.serviceId, repair)).toBeRefused({
+      category: "rule",
+      message: `A service named "${repair}" already exists`
+    });
+    expect(await rename(as, company.serviceId, renamed)).toBeOk({
+      readableId: renamed
+    });
+    expect(await itemOf(company, company.serviceId)).toMatchObject({
+      readableId: renamed,
+      name: renamed
+    });
+  });
+
+  test("keeps its number when the rename cannot be written", async ({
+    as,
+    company
+  }) => {
+    const before = await itemOf(company, company.serviceId);
+    const renamed = `${company.prefix}-FIT`;
+
+    const result = await withRefusedWrites(
+      company.db,
+      "item",
+      sql`"readableId" = ${sql.lit(renamed)}`,
+      () => rename(as, company.serviceId, renamed)
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to update service name"
+    });
+    expect(await itemOf(company, company.serviceId)).toEqual(before);
+  });
+});
+
+/** The operation of a made part's method version, made in `status`. */
+async function methodOperationIn(
+  company: Company,
+  key: string,
+  status: "Draft" | "Active"
+) {
+  const made = await addPart(company, key, { make: true });
+  const makeMethodId = await setMethod(company, made, {
+    uses: [{ itemId: company.partId, quantity: 2 }],
+    operation: `${key}-WELD`,
+    status
+  });
+  const { id } = await company.db
+    .selectFrom("methodOperation")
+    .select("id")
+    .where("makeMethodId", "=", makeMethodId)
+    .executeTakeFirstOrThrow();
+  return { itemId: made, operationId: id };
+}
+
+describe("a method operation's steps", () => {
+  test("may change on a Draft version only", async ({ as, company }) => {
+    const check = (operationId: string) =>
+      items.assertMethodOperationIsDraft(as.employee(PARTS_EDIT), {
+        operationId
+      });
+    const draft = await methodOperationIn(company, "DRAFT", "Draft");
+    const active = await methodOperationIn(company, "ACTIVE", "Active");
+
+    expect(await check(draft.operationId)).toBeOk({
+      operationId: draft.operationId
+    });
+    expect(await check(active.operationId)).toBeRefused({
+      category: "rule",
+      message:
+        'Cannot modify steps on a method version with status "Active". Only Draft versions can be modified.'
+    });
+  });
+});
+
+describe("an item's buildable quantity", () => {
+  test("is counted at a location of the company, and not at another company's", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const { itemId } = await methodOperationIn(company, "FRAME", "Active");
+    const buildable = (locationId: string) =>
+      items.getBuildableQuantity(as.employee(PARTS_EDIT), {
+        itemId,
+        locationId
+      });
+
+    expect(await buildable(otherCompany.locationId)).toBeRefused({
+      category: "notFound",
+      message: "Location not found"
+    });
+    // No stock of the part it is made from.
+    expect(await buildable(company.locationId)).toBeOk({
+      itemId,
+      locationId: company.locationId,
+      quantityOnHand: 0,
+      quantityBuildable: 0,
+      hasMakeMethod: true
+    });
   });
 });

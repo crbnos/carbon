@@ -33,6 +33,7 @@ import {
   refuseShippingOpenLotStock,
   StockTransferPickRefusal
 } from "~/modules/inventory/inventory.service";
+import * as items from "~/modules/items/items.server";
 import * as quality from "~/modules/quality/quality.server";
 import {
   closeIssue,
@@ -98,7 +99,10 @@ describe("goods-in inspection hold edges", () => {
     "passed-ncr",
     "mix-j",
     "pa-held",
-    "ship"
+    "ship",
+    "track-op",
+    "assoc-a",
+    "assoc-b"
   ];
 
   test.beforeAll(async ({ db }) => {
@@ -1741,6 +1745,32 @@ describe("goods-in inspection hold edges", () => {
     ).rejects.toThrow(/already has its NCR/);
   });
 
+  // The trigger's words reach the caller of the association as a rule.
+  test("associating a lot that has its NCR with another issue is refused in the trigger's words", async () => {
+    const first = await partialLot("assoc-a");
+    const second = await partialLot("assoc-b");
+
+    const result = await quality.createIssueAssociation(stackContext(), {
+      nonConformanceId: second.issueId,
+      type: "inspections",
+      id: first.lotId
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: expect.stringContaining(
+        "already has its NCR. A receipt lot belongs to one NCR."
+      )
+    });
+    expect(
+      await f.db
+        .selectFrom("nonConformanceInspection")
+        .select("nonConformanceId")
+        .where("inspectionId", "=", first.lotId)
+        .execute()
+    ).toEqual([{ nonConformanceId: first.issueId }]);
+  });
+
   test("a Partial lot is the only lot on its NCR", async () => {
     const partial = await partialLot("link-c");
     const other = await receiveInto("mix-a");
@@ -1903,6 +1933,35 @@ describe("goods-in inspection hold edges", () => {
         .where("companyId", "=", f.companyId)
         .execute()
     ).rejects.toThrow(/held for inspection/);
+  });
+
+  test("setItemTrackingType keeps an item with an open lot, refused in the trigger's words", async () => {
+    await receiveInto("track-op");
+    const trackingType = async () =>
+      (
+        await f.db
+          .selectFrom("item")
+          .select("itemTrackingType")
+          .where("id", "=", f.partId)
+          .where("companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow()
+      ).itemTrackingType;
+    const before = await trackingType();
+
+    const result = await items.setItemTrackingType(stackContext(), {
+      ids: [f.partId],
+      itemTrackingType: "Batch"
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: expect.stringContaining("Failed to change the tracking type")
+    });
+    expect(result).toBeRefused({
+      message: expect.stringContaining("held for inspection")
+    });
+    expect(before).toBe("Inventory");
+    expect(await trackingType()).toBe("Inventory");
   });
 
   const accepted = async (key: string, unitKey = key) => {

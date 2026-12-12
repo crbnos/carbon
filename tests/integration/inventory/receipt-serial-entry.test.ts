@@ -8,7 +8,7 @@
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
-import type { Db } from "@tests/helpers/database";
+import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   backendPid,
@@ -23,6 +23,7 @@ import {
   deleteReceiptLine,
   postReceipt,
   setReceiptLineSerial,
+  setReceiptLineSerialProperties,
   splitReceiptLine,
   updateReceiptLines
 } from "~/modules/inventory/inventory.server";
@@ -1472,6 +1473,91 @@ describe("a serial's own expiration date", () => {
 
     expect(await datesOf(company, receipt)).toEqual([
       [0, "SN-1B", "2030-06-30"]
+    ]);
+  });
+});
+
+describe("a receipt line's serial properties", () => {
+  /** A batch property of the serial part, and a Draft receipt of 2 whose
+   *  boxes hold SN-1 and SN-2. */
+  async function serialLine(company: Company, ctx: ServiceContext) {
+    await createSerialPart(company);
+    const { id: propertyId } = await company.db
+      .insertInto("batchProperty")
+      .values({
+        itemId: serialItemId(company),
+        label: "Color",
+        dataType: "text",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const receipt = await draftReceipt(company, 2);
+    await fillBoxes(ctx, receipt, ["SN-1", "SN-2"]);
+    return { propertyId, receipt };
+  }
+
+  /** Each serial of the line and its value of the property, by serial. */
+  const propertyOf = async (
+    company: Company,
+    { receiptLineId }: Receipt,
+    propertyId: string
+  ) =>
+    (
+      await company.db
+        .selectFrom("trackedEntity")
+        .select([
+          "readableId",
+          sql<string | null>`attributes ->> ${propertyId}`.as("value")
+        ])
+        .where("companyId", "=", company.companyId)
+        .where(sql<boolean>`attributes ->> 'Receipt Line' = ${receiptLineId}`)
+        .orderBy("readableId")
+        .execute()
+    ).map((unit) => [unit.readableId, unit.value]);
+
+  test("are saved on every serial of the line", async ({ as, company }) => {
+    const ctx = as.system();
+    const { propertyId, receipt } = await serialLine(company, ctx);
+
+    const result = await setReceiptLineSerialProperties(ctx, {
+      ...receipt,
+      properties: { [propertyId]: "Blue" }
+    });
+
+    expect(result).toBeOk({ receiptLineId: receipt.receiptLineId });
+    expect(await propertyOf(company, receipt, propertyId)).toEqual([
+      ["SN-1", "Blue"],
+      ["SN-2", "Blue"]
+    ]);
+  });
+
+  test("a save the database refuses is refused and sets none of them", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { propertyId, receipt } = await serialLine(company, ctx);
+
+    const result = await withRefusedWrites(
+      company.db,
+      "trackedEntity",
+      sql`"attributes" ->> ${sql.lit(propertyId)} IS NOT NULL`,
+      () =>
+        setReceiptLineSerialProperties(ctx, {
+          ...receipt,
+          properties: { [propertyId]: "Blue" }
+        })
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to update tracking"
+    });
+    expect(await propertyOf(company, receipt, propertyId)).toEqual([
+      ["SN-1", null],
+      ["SN-2", null]
     ]);
   });
 });

@@ -8,12 +8,21 @@
 // one record's custom fields in record-custom-fields.test.ts.
 
 import {
+  BUILT_IN_SECTION_IDS,
+  DEFAULT_DOCUMENT_SETTINGS,
+  DEFAULT_THEME
+} from "@packages/documents/src/template";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
 } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { type Company, seed, TIME_ZONE, USER } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -430,6 +439,321 @@ describe("a printer route", () => {
     expect(await keyOf(company, client, id)).toBe("secret");
     expect(await keyOf(otherCompany, client, foreign)).toBe("their secret");
     expect(await routesOf(otherCompany)).toMatchObject([{ id: foreign }]);
+  });
+
+  test("prints a test label on a ZPL route only, and says when its printer cannot be reached", async ({
+    as,
+    company
+  }) => {
+    const testRoute = async (format: "zpl" | "pdf") => {
+      const id = `${company.prefix}-${format}`;
+      await seed(company, (trx) =>
+        trx
+          .insertInto("printerRoute")
+          .values({
+            id,
+            companyId: company.companyId,
+            name: `Test ${format}`,
+            format,
+            mediaSizeId: "label2x1",
+            // Nothing listens on port 1.
+            printerUrl: "http://127.0.0.1:1/print"
+          })
+          .execute()
+      );
+      return settings.testPrinterRoute(as.employee(PRINTING), { routeId: id });
+    };
+
+    expect(await testRoute("pdf")).toBeRefused({
+      category: "rule",
+      message:
+        "Test print is only supported for ZPL label printers with a media size configured."
+    });
+    expect(await testRoute("zpl")).toBeRefused({
+      category: "unavailable",
+      message: expect.stringContaining("Print failed:")
+    });
+  });
+});
+
+describe("a print job", () => {
+  const PRINTING = { "settings.printing": "all" } as const;
+  const job = async (company: Company, content: string | null) => {
+    const id = `${company.prefix}-job`;
+    await seed(company, (trx) =>
+      trx
+        .insertInto("printJob")
+        .values({
+          id,
+          companyId: company.companyId,
+          status: content ? "completed" : "generating",
+          contentType: content ? "zpl" : null,
+          content,
+          printerUrl: "https://pbx.example/print",
+          sourceDocument: "Receipt",
+          sourceDocumentId: `${company.prefix}-receipt`,
+          description: "Receipt labels",
+          createdBy: USER
+        })
+        .execute()
+    );
+    return id;
+  };
+  const jobsOf = (company: Company) =>
+    company.db
+      .selectFrom("printJob")
+      .select(["origin", "status", "content", "printerUrl"])
+      .where("companyId", "=", company.companyId)
+      .orderBy("createdAt")
+      .execute();
+
+  // Delivery runs in a job; a reprint that could not start it is still queued.
+  test("is queued again with its content even when its delivery cannot be started", async ({
+    as,
+    company
+  }) => {
+    const printJobId = await job(company, "^XA^FDBracket^FS^XZ");
+
+    const result = await refusingEvents({ companyId: company.companyId }, () =>
+      settings.reprintPrintJob(as.employee(PRINTING), { printJobId })
+    );
+
+    expect(result).toBeOk({ printJobId: expect.any(String) });
+    expect(await jobsOf(company)).toEqual([
+      {
+        origin: "auto",
+        status: "completed",
+        content: "^XA^FDBracket^FS^XZ",
+        printerUrl: "https://pbx.example/print"
+      },
+      {
+        origin: "reprint",
+        status: "queued",
+        content: "^XA^FDBracket^FS^XZ",
+        printerUrl: "https://pbx.example/print"
+      }
+    ]);
+  });
+
+  test("still generating is not reprinted", async ({ as, company }) => {
+    const printJobId = await job(company, null);
+
+    const result = await settings.reprintPrintJob(as.employee(PRINTING), {
+      printJobId
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: "Cannot reprint a job that is still generating"
+    });
+    expect(await jobsOf(company)).toHaveLength(1);
+  });
+});
+
+describe("the company's details", () => {
+  const COMPANY = { "settings.company": "all" } as const;
+  const address = {
+    addressLine1: "1 Main St",
+    city: "Springfield",
+    postalCode: "00000",
+    countryCode: "US",
+    timezone: TIME_ZONE
+  };
+  const stored = (company: Company) =>
+    company.db
+      .selectFrom("company")
+      .select(["name", "city", "baseCurrencyCode"])
+      .where("id", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+
+  test("save without a base currency, keeping the one the company has", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.updateCompanyDetails(as.employee(COMPANY), {
+      ...address,
+      name: "Renamed"
+    });
+
+    expect(result).toBeOk({ id: company.companyId });
+    expect(await stored(company)).toEqual({
+      name: "Renamed",
+      city: "Springfield",
+      baseCurrencyCode: "USD"
+    });
+  });
+
+  // The rows written in the old base move with it, in the same transaction.
+  test("move to a new base currency with the company's records, or not at all", async ({
+    as,
+    company
+  }) => {
+    const before = await stored(company);
+    const change = () =>
+      settings.updateCompanyDetails(as.employee(COMPANY), {
+        ...address,
+        name: "Renamed",
+        baseCurrencyCode: "CAD"
+      });
+
+    const refused = await withRefusedWrites(
+      company.db,
+      "currency",
+      sql`"code" = 'CAD'`,
+      change
+    );
+    expect(refused).toBeRefused({
+      category: "internal",
+      message: "Failed to update company"
+    });
+    expect(await stored(company)).toEqual(before);
+
+    expect(await change()).toBeOk({ id: company.companyId });
+    expect(await stored(company)).toEqual({
+      name: "Renamed",
+      city: "Springfield",
+      baseCurrencyCode: "CAD"
+    });
+  });
+});
+
+describe("a document layout", () => {
+  const TEMPLATES = { "settings.documentTemplates": "all" } as const;
+  const layout = {
+    documentType: "salesInvoice" as const,
+    blocks: [],
+    theme: { ...DEFAULT_THEME },
+    settings: { ...DEFAULT_DOCUMENT_SETTINGS },
+    headerSectionId: BUILT_IN_SECTION_IDS.header,
+    headerConfig: { showLogo: false }
+  };
+  const saved = async (company: Company) => ({
+    sections: await company.db
+      .selectFrom("documentSection")
+      .select(["id", "name", "placement", "config"])
+      .where("companyId", "=", company.companyId)
+      .execute(),
+    templates: await company.db
+      .selectFrom("documentTemplate")
+      .select(["documentType", "headerSectionId"])
+      .where("companyId", "=", company.companyId)
+      .execute()
+  });
+
+  test("forks the built-in header with its new layout, in the save of the template", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.saveDocumentTemplate(
+      as.employee(TEMPLATES),
+      layout
+    );
+
+    expect(result).toBeOk({ documentType: "salesInvoice" });
+    expect(await saved(company)).toMatchObject({
+      sections: [
+        {
+          id: BUILT_IN_SECTION_IDS.header,
+          name: "Default Header",
+          placement: "header",
+          config: { showLogo: false }
+        }
+      ],
+      templates: [
+        {
+          documentType: "salesInvoice",
+          headerSectionId: BUILT_IN_SECTION_IDS.header
+        }
+      ]
+    });
+  });
+
+  test("keeps the header's layout unsaved when the template cannot be saved", async ({
+    as,
+    company
+  }) => {
+    const result = await withRefusedWrites(
+      company.db,
+      "documentTemplate",
+      sql`true`,
+      () => settings.saveDocumentTemplate(as.employee(TEMPLATES), layout)
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to save document layout"
+    });
+    expect(await saved(company)).toEqual({ sections: [], templates: [] });
+  });
+});
+
+describe("a workflow integration's account", () => {
+  const INTEGRATIONS = { "settings.integrations": "all" } as const;
+  const account = async (company: Company) => {
+    const id = `${company.prefix}-account`;
+    await seed(company, (trx) =>
+      trx
+        .insertInto("integrationConnection")
+        .values({
+          id,
+          companyId: company.companyId,
+          pieceName: "slack",
+          name: "Acme workspace",
+          createdBy: USER
+        })
+        .execute()
+    );
+    return id;
+  };
+  const statusOf = async (company: Company, id: string) =>
+    (
+      await company.db
+        .selectFrom("integrationConnection")
+        .select("status")
+        .where("id", "=", id)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).status;
+
+  test("is revoked when disconnected; another company's is not found", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const ours = await account(company);
+    const theirs = await account(otherCompany);
+    const disconnect = (id: string) =>
+      settings.disconnectIntegrationConnection(as.employee(INTEGRATIONS), {
+        id
+      });
+
+    expect(await disconnect(ours)).toBeOk({ id: ours });
+    expect(await disconnect(theirs)).toBeRefused({
+      category: "notFound",
+      message: "Connection not found"
+    });
+    expect(await statusOf(company, ours)).toBe("Revoked");
+    expect(await statusOf(otherCompany, theirs)).toBe("Active");
+  });
+
+  test("stays connected when its token cannot be dropped", async ({
+    as,
+    company
+  }) => {
+    const id = await account(company);
+
+    const result = await settings.disconnectIntegrationConnection(
+      as.employee(INTEGRATIONS, {
+        system: clientRefusingWritesTo("rpc/revoke_connections")
+      }),
+      { id }
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to disconnect"
+    });
+    expect(await statusOf(company, id)).toBe("Active");
   });
 });
 
