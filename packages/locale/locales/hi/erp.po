@@ -81,7 +81,7 @@ msgstr "{0, plural, =0 {इसकी प्रक्रिया को यो�
 
 #. placeholder {0}: firstRows?.length ?? 0
 msgid "{0, plural, one {(# row)} other {(# rows)}}"
-msgstr ""
+msgstr "{0, plural, one {(# पंक्ति)} other {(# पंक्तियाँ)}}"
 
 #. placeholder {0}: pending.approvalRules
 msgid "{0, plural, one {# approval rule} other {# approval rules}}"
@@ -869,7 +869,7 @@ msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} का पोस्ट किया गया इतिहास है, इसलिए इसे हटाया नहीं जा सकता।"
 
 msgid "{already} already entered + {added} new = {toReceive} to receive"
-msgstr ""
+msgstr "{already} पहले से दर्ज + {added} नई = {toReceive} प्राप्त करने के लिए"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} पार्ट्स छोड़ा गया — उनके पास पहले से खुला जॉब हैं"
@@ -1096,7 +1096,7 @@ msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
 
 msgid "{empty, plural, one {# box still to fill before posting} other {# boxes still to fill before posting}}"
-msgstr ""
+msgstr "{empty, plural, one {पोस्ट करने से पहले # खाना अभी भरना बाकी है} other {पोस्ट करने से पहले # खाने अभी भरने बाकी हैं}}"
 
 msgid "{errors, plural, one {# row needs fixing} other {# rows need fixing}}"
 msgstr "{errors, plural, one {# पंक्ति को ठीक करने की आवश्यकता है} other {# पंक्तियों को ठीक करने की आवश्यकता है}}"
@@ -1172,19 +1172,19 @@ msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} सम्मिलित किया गया, {updated} अपडेट किया गया, {0} को ठीक करने की आवश्यकता है, {1} छोड़ा गया।"
 
 msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr ""
+msgstr "{issueCount, plural, one {फ़ाइल में # समस्या है। फ़ाइल सुधारकर उसे बदलें: जब तक हर पंक्ति सही न हो, कुछ भी लागू नहीं होगा।} other {फ़ाइल में # समस्याएँ हैं। फ़ाइल सुधारकर उसे बदलें: जब तक हर पंक्ति सही न हो, कुछ भी लागू नहीं होगा।}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# परिवर्तन} other {# परिवर्तन}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
-msgstr ""
+msgstr "{itemReadableId}: पंक्ति के गुण सहेजने के लिए एक सीरियल नंबर दर्ज करें, या उन्हें साफ़ करें।"
 
 msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
-msgstr ""
+msgstr "{itemReadableId}: पंक्ति के गुण अभी सहेजे नहीं गए हैं। थोड़ी देर बाद फिर कोशिश करें।"
 
 msgid "{itemReadableId}: the properties did not save. {reason}"
-msgstr ""
+msgstr "{itemReadableId}: गुण सहेजे नहीं जा सके। {reason}"
 
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} {elementName} की लक्ष्य तारीख के बाद समाप्त होता है"
@@ -1238,7 +1238,7 @@ msgid "{mappedCount} of {totalCount} mapped"
 msgstr "{totalCount} में से {mappedCount} मैप किए गए"
 
 msgid "{matched, plural, one {# serial in the file is already on this receipt} other {# serials in the file are already on this receipt}}"
-msgstr ""
+msgstr "{matched, plural, one {फ़ाइल में मौजूद # सीरियल इस प्राप्ति पर पहले से है} other {फ़ाइल में मौजूद # सीरियल इस प्राप्ति पर पहले से हैं}}"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB सीमा"
@@ -1487,7 +1487,7 @@ msgid "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgstr "{statusTotal, plural, one {कुल # गैर-अनुरूपता} other {कुल # गैर-अनुरूपताएँ}}"
 
 msgid "{stayOpen} will stay open"
-msgstr ""
+msgstr "{stayOpen} खुला रहेगा"
 
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# आपूर्तिकर्ता के पास कर प्रतिशत है और कोई कर कोड नहीं है। इसे चुनें और कर कोड असाइन करें चुनें।} other {# आपूर्तिकर्ताओं के पास कर प्रतिशत है और कोई कर कोड नहीं है। उन्हें चुनें और कर कोड असाइन करें चुनें।}}"
@@ -1499,7 +1499,7 @@ msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# महीना} other {# महीने}}"
 
 msgid "{toReceive} to receive"
-msgstr ""
+msgstr "{toReceive} प्राप्त करने के लिए"
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {# मान जोड़ा गया।} other {# मान जोड़े गए।}}"
@@ -1637,7 +1637,7 @@ msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 ध्यान दें: {0} को आपका खाता erp.try.carbon.ms पर स्थानांतरित कर दिया जाएगा"
 
 msgid "0 applied"
-msgstr ""
+msgstr "0 लागू"
 
 msgid "0 operations"
 msgstr "0 ऑपरेशन"
@@ -3451,7 +3451,7 @@ msgid "Add Event"
 msgstr "ईवेंट जोड़ें"
 
 msgid "Add expiration date"
-msgstr ""
+msgstr "समाप्ति तिथि जोड़ें"
 
 msgid "Add filter"
 msgstr "फ़िल्टर जोड़ें"
@@ -4136,7 +4136,7 @@ msgid "Also notify"
 msgstr "साथ ही सूचित करें"
 
 msgid "Also on this receipt, posting with it"
-msgstr ""
+msgstr "इसी प्राप्ति पर भी, इसके साथ पोस्ट करें"
 
 msgid "Always"
 msgstr "हमेशा"
@@ -4700,7 +4700,7 @@ msgid "Apply to {0}"
 msgstr "{0} को लागू करें"
 
 msgid "Apply to draft"
-msgstr ""
+msgstr "ड्राफ्ट पर लागू करें"
 
 msgid "Apply to invoice"
 msgstr "चालान पर लागू करें"
@@ -7082,6 +7082,9 @@ msgstr "Carbon खुली जर्नल पोस्ट करता है,
 msgid "Carbon starts every company on its default chart. Import your own chart now, before the trial balance, which matches accounts by number. The import needs two files: your chart, and the default accounts template filled with your account numbers. To keep Carbon's chart, continue."
 msgstr "Carbon हर कंपनी को अपने डिफ़ॉल्ट चार्ट पर शुरू करता है। अपना चार्ट अभी आयात करें, ट्रायल बैलेंस से पहले, जो खातों को संख्या से मेल खाता है। आयात के लिए दो फ़ाइलों की आवश्यकता है: आपका चार्ट, और डिफ़ॉल्ट खातों का टेम्पलेट आपकी खाता संख्याओं से भरा हुआ। Carbon के चार्ट को रखने के लिए, जारी रखें।"
 
+msgid "Carbon takes the invoice off the day it is posted on and books it on the new day. The invoice keeps its number, payments and due date. Both accounting periods must be open."
+msgstr "Carbon चालान को जिस दिन पोस्ट हुआ था उस दिन से हटाकर नए दिन पर दर्ज करता है। चालान अपना नंबर, भुगतान और नियत तिथि बनाए रखता है। दोनों लेखा अवधियाँ खुली होनी चाहिए।"
+
 msgid "Carbon value"
 msgstr "Carbon मान"
 
@@ -7269,6 +7272,9 @@ msgstr "स्वामी बदलें"
 msgid "Change parent"
 msgstr "पैरेंट बदलें"
 
+msgid "Change Posting Date"
+msgstr "पोस्टिंग तिथि बदलें"
+
 msgid "Change priority"
 msgstr "प्राथमिकता बदलें"
 
@@ -7334,10 +7340,10 @@ msgid "Changes"
 msgstr "परिवर्तन"
 
 msgid "Changes to the receipt are still saving."
-msgstr ""
+msgstr "प्राप्ति में किए गए बदलाव अभी सहेजे जा रहे हैं।"
 
 msgid "Changing received quantities needs Edit on receipts"
-msgstr ""
+msgstr "प्राप्त मात्रा बदलने के लिए प्राप्तियों पर संपादित करने की अनुमति चाहिए"
 
 msgid "Changing the base currency converts no amounts"
 msgstr "आधार मुद्रा बदलने से कोई राशि परिवर्तित नहीं होती"
@@ -7543,7 +7549,7 @@ msgid "Choose a batchable process to see the operations that can run together."
 msgstr "एक साथ चल सकने वाले ऑपरेशन देखने के लिए एक बैच योग्य प्रक्रिया चुनें।"
 
 msgid "Choose a column"
-msgstr ""
+msgstr "कॉलम चुनें"
 
 msgid "Choose a CSV file"
 msgstr "CSV फ़ाइल चुनें"
@@ -13214,7 +13220,7 @@ msgid "Enter what it cost to make. The value is booked to the asset from the acc
 msgstr "इसे बनाने में जो लागत आई उसे दर्ज करें। यह मान परिसंपत्ति को उस खाते से बुक किया जाता है जहाँ से खर्च किया गया था: एक पिछले वर्ष के लिए प्रतिधारित आय, या इस वर्ष का श्रम या सामग्री व्यय।"
 
 msgid "Entered"
-msgstr ""
+msgstr "दर्ज किया गया"
 
 msgid "Entered At Receipt"
 msgstr "रसीद पर दर्ज"
@@ -13778,16 +13784,16 @@ msgid "Expiration Date"
 msgstr "समाप्ति तिथि"
 
 msgid "Expiration Date (optional)"
-msgstr ""
+msgstr "समाप्ति तिथि (वैकल्पिक)"
 
 msgid "Expiration date for new serials"
-msgstr ""
+msgstr "नए सीरियल के लिए समाप्ति तिथि"
 
 msgid "Expiration date for new serials of {itemReadableId}"
-msgstr ""
+msgstr "{itemReadableId} के नए सीरियल के लिए समाप्ति तिथि"
 
 msgid "Expiration date of serial {position} for {itemReadableId}"
-msgstr ""
+msgstr "{itemReadableId} के सीरियल {position} की समाप्ति तिथि"
 
 msgid "Expired"
 msgstr "समाप्त"
@@ -13817,7 +13823,7 @@ msgid "Expires {0}"
 msgstr "{0} को समाप्त होगा"
 
 msgid "Expires {shownDate}"
-msgstr ""
+msgstr "{shownDate} को समाप्त होगा"
 
 msgid "Expires <0/>"
 msgstr "समाप्त होता है <0/>"
@@ -14127,7 +14133,7 @@ msgid "Failed to load supplier returns"
 msgstr "आपूर्तिकर्ता रिटर्न लोड करने में विफल"
 
 msgid "Failed to load the receipt's serial and batch numbers. Try again."
-msgstr ""
+msgstr "प्राप्ति के सीरियल और बैच नंबर लोड नहीं हो सके। फिर कोशिश करें।"
 
 msgid "Failed to load the supplier part"
 msgstr "आपूर्तिकर्ता भाग लोड करने में विफल"
@@ -14220,7 +14226,7 @@ msgid "Failed to save the earned value"
 msgstr "अर्जित मूल्य सहेजने में विफल"
 
 msgid "Failed to save the serial number"
-msgstr ""
+msgstr "सीरियल नंबर सहेजने में विफल"
 
 msgid "Failed to save tools"
 msgstr "उपकरणों को सहेजने में विफल"
@@ -14388,7 +14394,7 @@ msgid "FIFO"
 msgstr "FIFO"
 
 msgid "File"
-msgstr ""
+msgstr "फ़ाइल"
 
 msgid "File deleted successfully"
 msgstr "फ़ाइल सफलतापूर्वक हटा दी गई"
@@ -14519,7 +14525,7 @@ msgid "Finish onboarding"
 msgstr "ऑनबोर्डिंग समाप्त करें"
 
 msgid "Finish the receipt's changes first"
-msgstr ""
+msgstr "पहले प्राप्ति के बदलाव पूरे करें"
 
 msgid "Finish To"
 msgstr "समाप्त करने के लिए"
@@ -14640,7 +14646,7 @@ msgstr "अचल संपत्ति (लागत पर)"
 
 #. placeholder {0}: other.serialNumber
 msgid "Fixed asset {0}"
-msgstr ""
+msgstr "अचल संपत्ति {0}"
 
 msgid "Fixed asset class"
 msgstr "परिसंपत्ति वर्ग"
@@ -16107,7 +16113,7 @@ msgid "Import results"
 msgstr "आयात परिणाम"
 
 msgid "Import serial numbers"
-msgstr ""
+msgstr "सीरियल नंबर आयात करें"
 
 msgid "Import WBS"
 msgstr "WBS आयात करें"
@@ -16157,7 +16163,7 @@ msgid "In DCAA timekeeping, only the project's members can charge time to it"
 msgstr "DCAA समय प्रबंधन में, केवल परियोजना के सदस्य ही इसे समय दे सकते हैं"
 
 msgid "In file, already entered"
-msgstr ""
+msgstr "फ़ाइल में, पहले से दर्ज"
 
 msgid "In Maintenance"
 msgstr "रखरखाव में"
@@ -19620,7 +19626,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "अधिक रिकॉर्ड प्रतीक्षा कर रहे हैं। जारी रखने के लिए फिर से पुश करें।"
 
 msgid "More than one column fits. Choose one."
-msgstr ""
+msgstr "एक से अधिक कॉलम मेल खाते हैं। एक चुनें।"
 
 msgid "Morning, {name}."
 msgstr "सुबह, {name}।"
@@ -22059,7 +22065,7 @@ msgid "Nothing to review"
 msgstr "समीक्षा करने के लिए कुछ भी नहीं"
 
 msgid "Nothing was applied. Review the updated proposal and apply again."
-msgstr ""
+msgstr "कुछ भी लागू नहीं हुआ। अद्यतन प्रस्ताव देखें और फिर से लागू करें।"
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "कुछ भी आयात नहीं किया गया। ये लाइनें ठीक करें:"
@@ -24449,6 +24455,9 @@ msgstr "पोस्टिंग तारीख"
 msgid "Posting Date"
 msgstr "पोस्टिंग तारीख"
 
+msgid "Posting date changed"
+msgstr "पोस्टिंग तिथि बदली गई"
+
 msgid "Posting refunds the advances held for this document."
 msgstr "पोस्टिंग पर इस दस्तावेज़ के लिए रखे गए अग्रिम वापस किए जाते हैं।"
 
@@ -25836,7 +25845,7 @@ msgid "Reactivation"
 msgstr "पुनः सक्रियण"
 
 msgid "Read the receipt again"
-msgstr ""
+msgstr "प्राप्ति का डेटा फिर से लोड करें"
 
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "इसे पूरी तरह पढ़ें — Carbon आपके सेटअप के लिए क्या करेगा और क्या नहीं करेगा। जब यह सही लगे, तो नीचे सहमत के रूप में चिह्नित करें।"
@@ -26052,7 +26061,7 @@ msgid "Received lines from this supplier with quantity remaining to return"
 msgstr "इस आपूर्तिकर्ता से प्राप्त लाइनें जिनमें रिटर्न करने के लिए मात्रा बाकी है"
 
 msgid "Received on the draft: {current} now, {toReceive} after applying"
-msgstr ""
+msgstr "ड्राफ्ट पर प्राप्त: अभी {current}, लागू करने के बाद {toReceive}"
 
 msgid "Received parts that need inspection go to the inspection storage unit. Rejected stock moves to the rejected storage unit. To keep their stock out of planning, make them non-nettable in their own settings."
 msgstr "निरीक्षण की आवश्यकता वाले प्राप्त पुर्ज़े निरीक्षण भंडारण इकाई में जाते हैं। अस्वीकृत स्टॉक अस्वीकृत भंडारण इकाई में जाता है। उनके स्टॉक को योजना से बाहर रखने के लिए, उन्हें उनकी अपनी सेटिंग्स में MRP से बाहर करें।"
@@ -26520,7 +26529,7 @@ msgid "Releasing the batch releases its jobs, and each one must be ready for the
 msgstr "बैच जारी करने से इसकी जॉब्स जारी हो जाती हैं, और प्रत्येक को शॉप फ्लोर के लिए तैयार होना चाहिए।"
 
 msgid "Reload the page"
-msgstr ""
+msgstr "पेज फिर से लोड करें"
 
 msgid "Reload the page to try again."
 msgstr "फिर से कोशिश करने के लिए पृष्ठ पुनः लोड करें।"
@@ -26954,7 +26963,7 @@ msgid "Replace existing pricing with source values"
 msgstr "मौजूदा मूल्य निर्धारण को स्रोत मानों से बदलें"
 
 msgid "Replace file"
-msgstr ""
+msgstr "फ़ाइल बदलें"
 
 msgid "Replace PDF"
 msgstr "PDF को बदलें"
@@ -29306,7 +29315,7 @@ msgid "Serial"
 msgstr "सीरीज़"
 
 msgid "Serial {position} of {itemReadableId}: {reason}"
-msgstr ""
+msgstr "{itemReadableId} का सीरियल {position}: {reason}"
 
 msgid "Serial / Batch"
 msgstr "सीरियल / बैच"
@@ -29355,7 +29364,7 @@ msgid "Serial Numbers"
 msgstr "सीरियल नंबर"
 
 msgid "Serial numbers applied to the receipt."
-msgstr ""
+msgstr "इस प्राप्ति पर सीरियल नंबर लागू किए गए।"
 
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "जब एक इकाई का उत्पादन किया जाता है तो सीरियल नंबर तैयार किए जाते हैं"
@@ -29404,7 +29413,7 @@ msgstr "इस आपूर्तिकर्ता से प्राप्त
 
 #. placeholder {0}: line.partNumber
 msgid "Serials for {0}"
-msgstr ""
+msgstr "{0} के लिए सीरियल नंबर"
 
 msgid "Series"
 msgstr "श्रृंखला"
@@ -32488,7 +32497,7 @@ msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed 
 msgstr "अचल संपत्तियाँ बनाने वाली परियोजना का लागत व्यवहार, जो अचल संपत्ति के रूप में दिखाया जाता है। इसके प्रभार निर्माणाधीन संपत्तियों में पोस्ट होते हैं, परियोजना के लिए एक और प्रत्येक अंतिम संपत्ति तत्व के लिए एक, जब तक उपयोग में न लाया जाए।"
 
 msgid "The CSV file has no rows."
-msgstr ""
+msgstr "CSV फ़ाइल में कोई पंक्ति नहीं है।"
 
 msgid "The CSV file is empty."
 msgstr "CSV फ़ाइल खाली है।"
@@ -33382,16 +33391,16 @@ msgid "The reasons you record when you decline an RFQ"
 msgstr "वह कारण जो आप RFQ को अस्वीकार करते समय दर्ज करते हैं"
 
 msgid "The receipt changed"
-msgstr ""
+msgstr "प्राप्ति बदल गई"
 
 msgid "The receipt has not shown them yet. Read it again before making other changes."
-msgstr ""
+msgstr "प्राप्ति में वे अभी तक नहीं दिखे हैं। अन्य बदलाव करने से पहले इसे फिर से लोड करें।"
 
 msgid "The receipt was not voided"
 msgstr "प्राप्ति अमान्य नहीं की गई"
 
 msgid "The received quantity of {itemName} did not save. {reason}"
-msgstr ""
+msgstr "{itemName} की प्राप्त मात्रा सहेजी नहीं गई। {reason}"
 
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "रिकॉर्ड जिस पर एक वर्कफ़्लो सूचना इंगित करती है, एक आईडी प्लस इसकी तरह के रूप में नामित; इसे खाली छोड़ दें और सूचना वर्कफ़्लो रन को स्वयं जोड़ती है।"
@@ -33479,10 +33488,10 @@ msgid "the selected class"
 msgstr "चयनित कक्षा"
 
 msgid "The serial numbers were already on the receipt."
-msgstr ""
+msgstr "सीरियल नंबर पहले से ही प्राप्ति पर थे।"
 
 msgid "The serial numbers were applied"
-msgstr ""
+msgstr "सीरियल नंबर लागू किए गए"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "रसीद पोस्ट होने पर सेवा जॉब खुलता है।"
@@ -33584,7 +33593,7 @@ msgid "The storage service didn't respond in time. Please try again."
 msgstr "स्टोरेज सेवा समय पर प्रतिक्रिया नहीं दे सकी। कृपया पुनः प्रयास करें।"
 
 msgid "The storage unit of {itemName} did not save. {reason}"
-msgstr ""
+msgstr "{itemName} की भंडारण इकाई सहेजी नहीं गई। {reason}"
 
 msgid "The substances your materials are made of"
 msgstr "आपकी सामग्री किन पदार्थों से बनी है"
