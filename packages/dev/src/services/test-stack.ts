@@ -329,8 +329,9 @@ export type StackServices = "integration" | "e2e";
 
 export type TestStack = {
   addresses: StackAddresses;
-  /** The Postgres container, for `psql` in it. */
-  postgresContainer: string;
+  /** The SQL test files' own Postgres (`"integration"` only): its container,
+   *  for `psql` in it, and its port on this machine. */
+  sqlPostgres?: { container: string; port: number };
   jwt: JwtCreds;
   /** The ERP and MES ports the stack was set up for (`"e2e"` only). */
   appPorts?: { erp: number; mes: number; flagsOffErp: number };
@@ -512,13 +513,6 @@ async function startOn(
           ]
         : []
     );
-    // The SQL tests run psql in this container and read repository files,
-    // so the checkout is there, read-only, at /repo.
-    if (!fresh) {
-      container = container.withBindMounts([
-        { source: root, target: "/repo", mode: "ro" }
-      ]);
-    }
     const c = await container.start();
     started.push(c);
     await waitForPostgres(db);
@@ -604,8 +598,28 @@ async function startOn(
   }
 
   const start = performance.now();
-  const postgresContainer = (await startPostgres(snapshot, false)).getId();
+  await startPostgres(snapshot, false);
   log(`Postgres started from the snapshot image in ${seconds(start)}`);
+
+  // The SQL test files get a Postgres of their own, from the same snapshot:
+  // they change what the migrations made inside transactions, and in the
+  // tests' database those locks would hold up every test running beside them.
+  // It takes none of the compose aliases, so "postgres" and "db" stay the
+  // tests' database. psql runs in it from the checkout, read-only at /repo,
+  // as some files read repository files.
+  const sqlPostgres = browser
+    ? undefined
+    : (async () => {
+        const alone = { ...postgres, networks: undefined };
+        const c = await containerOf("sql-postgres", alone, where, snapshot)
+          .withExposedPorts(5432)
+          .withBindMounts([{ source: root, target: "/repo", mode: "ro" }])
+          .start();
+        started.push(c);
+        const port = c.getMappedPort(5432);
+        await waitForPostgres({ port, database: "postgres" });
+        return { container: c.getId(), port };
+      })();
 
   const run = async (
     name: string,
@@ -627,6 +641,7 @@ async function startOn(
     // the server's client retries a read 1.5 s before it fails.
     run("imgproxy", shared),
     run("storage", dev),
+    ...(sqlPostgres ? [sqlPostgres] : []),
     ...(browser
       ? [
           run("gotrue", dev),
@@ -659,7 +674,7 @@ async function startOn(
       ...(browser ? { inngestPort, smtpPort, mailPort } : {})
     },
     jwt,
-    postgresContainer,
+    ...(sqlPostgres ? { sqlPostgres: await sqlPostgres } : {}),
     ...(flagsOffErp ? { appPorts: { erp, mes, flagsOffErp } } : {}),
     stop
   };

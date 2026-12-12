@@ -39,6 +39,8 @@ const ALONE = [
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"
 ];
+// What Postgres decides alone: the .sql files, run with psql.
+const SQL_FILES = "integration/sql/sql.test.ts";
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,
 // which CI boots too. Without a stack the stubs below stand.
@@ -112,6 +114,9 @@ const filesEveryTestDependsOn = [
   // The schema the tests run against: migrations, RLS, RPCs, seed data and
   // the generated types.
   "packages/database/**",
+  // The SQL test files, which integration/sql/sql.test.ts runs with psql
+  // and does not import.
+  "tests/integration/sql/**",
   // crbn, which builds and starts that database, and this config's Vite plugin.
   "packages/dev/**",
   // The tsconfig bases the packages extend (`**/tsconfig*.json` below).
@@ -132,6 +137,8 @@ const filesEveryTestDependsOn = [
  * Vitest's own order, with the files of one environment next to each other. A
  * worker whose next file wants another environment ends, and the one that
  * replaces it loads the app again: 53 workers in a run instead of 17.
+ * The SQL files go first: one worker runs them for about 13 s, and started
+ * last (Vitest goes by file size without past times) they ended the run.
  */
 class ByEnvironment extends BaseSequencer {
   override async sort(files: TestSpecification[]) {
@@ -140,7 +147,12 @@ class ByEnvironment extends BaseSequencer {
         readFileSync(moduleId, "utf8")
       )?.[1] ?? "";
     const sorted = await super.sort(files);
-    return [...Map.groupBy(sorted, environment).values()].flat();
+    const sqlFirst = sorted.toSorted(
+      (a, b) =>
+        Number(b.moduleId.endsWith(SQL_FILES)) -
+        Number(a.moduleId.endsWith(SQL_FILES))
+    );
+    return [...Map.groupBy(sqlFirst, environment).values()].flat();
   }
 }
 
@@ -168,7 +180,7 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["integration/**/*.test.ts"],
-          exclude: [...configDefaults.exclude, ...ALONE],
+          exclude: [...configDefaults.exclude, ...ALONE, SQL_FILES],
           ...database,
           setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: DATABASE_WORKERS,
@@ -184,6 +196,21 @@ export default defineConfig({
           setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: 1,
           sequence: { groupOrder: 2 }
+        }
+      },
+      {
+        test: {
+          name: "integration sql",
+          include: [SQL_FILES],
+          // Beside the rest: they run in a Postgres of their own
+          // (CARBON_TEST_SQL_POSTGRES), so their locks hold up none of the
+          // other tests. One test file, so one worker, and its files run one
+          // at a time, as they would hold up each other. Vitest wants the
+          // same maxWorkers for the projects of one group.
+          maxWorkers: DATABASE_WORKERS,
+          // As their own statement_timeout.
+          testTimeout: 120_000,
+          sequence: { groupOrder: 1 }
         }
       }
     ],
