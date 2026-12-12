@@ -4808,9 +4808,10 @@ export async function returnPickedRemaindersForOperation(
 }
 
 /**
- * Ends a cancelled job's running timers, as End shift ends an operator's: a
- * cancelled job must not keep a machine busy. A batch timer is left running:
- * it is shared with the batch's other jobs. Returns the ended ids.
+ * Ends a cancelled or paused job's running timers, as End shift ends an
+ * operator's: a cancelled job must not keep a machine busy, and a paused job
+ * takes no new time. A batch timer is left running: it is shared with the
+ * batch's other jobs. Returns the ended ids.
  */
 export async function endOpenProductionEventsForJob(
   db: Kysely<KyselyDatabase>,

@@ -217,6 +217,76 @@ describe("pausing and reopening a job", () => {
     expect(stillRunning).toEqual([{ id: running.id }]);
   });
 
+  // A pause that can never happen is refused for that, not asked to confirm.
+  test("a pause of a job that cannot be paused is refused for its status, even with a running timer", async ({
+    as,
+    company
+  }) => {
+    const { jobId, operationId } = await job(company, { status: "Draft" });
+    const workCenterId = await createWorkCenter(company);
+    await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+
+    const result = await production.pauseJob(as.employee(JOBS), { jobId });
+
+    expect(result.error?.message).toBe(
+      "Only a Ready or In Progress job can be paused"
+    );
+  });
+
+  // A paused job is on hold in the office too: no time may start running on
+  // it. A correction with an end time is still allowed.
+  test("on a paused job, a time entry left running is refused, and one with an end time is saved", async ({
+    as,
+    company
+  }) => {
+    const { operationId } = await job(company, { status: "Paused" });
+    const workCenterId = await createWorkCenter(company);
+    const entry = {
+      jobOperationId: operationId,
+      type: "Labor" as const,
+      workCenterId,
+      employeeId: USER,
+      startTime: "2026-12-08T08:00:00.000Z"
+    };
+
+    const running = await production.createProductionEvent(
+      as.employee(JOBS),
+      entry
+    );
+    const closed = await production.createProductionEvent(as.employee(JOBS), {
+      ...entry,
+      endTime: "2026-12-08T09:00:00.000Z"
+    });
+    const reopened = await production.updateProductionEvent(as.employee(JOBS), {
+      ...entry,
+      id: closed.data?.id ?? ""
+    });
+
+    expect(running.error?.category).toBe("rule");
+    expect(closed.error).toBeNull();
+    expect(reopened.error?.category).toBe("rule");
+    const stillOpen = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("jobOperationId", "=", operationId)
+      .where("endTime", "is", null)
+      .execute();
+    expect(stillOpen).toEqual([]);
+  });
+
   for (const [operation, status] of [
     ["pauseJob", "Draft"],
     ["resumeJob", "Draft"],

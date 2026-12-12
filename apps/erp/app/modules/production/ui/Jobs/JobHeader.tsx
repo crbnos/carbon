@@ -1511,6 +1511,13 @@ function JobPauseModal({
 }
 
 function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
+  const { t } = useLingui();
+  const typeLabel =
+    timer.type === "Setup"
+      ? t`Setup`
+      : timer.type === "Machine"
+        ? t`Machine`
+        : t`Labor`;
   return (
     <HStack
       className="w-full justify-between rounded-md border border-border px-3 py-2"
@@ -1527,7 +1534,7 @@ function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
           {timer.jobOperation?.description}
         </a>
         <span className="text-xs text-muted-foreground truncate">
-          {timer.type}
+          {typeLabel}
           {timer.workCenter?.name ? ` · ${timer.workCenter.name}` : null}
           {" · "}
           <DateTime value={timer.startTime} />

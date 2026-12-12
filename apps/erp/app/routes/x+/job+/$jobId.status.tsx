@@ -43,15 +43,21 @@ export async function action(args: ActionFunctionArgs) {
       );
     }
     case "Paused": {
-      // A pause stops the job's running timers: list them first, so the
-      // person pausing sees whose work stops, then pause on confirm.
+      // pauseJob refuses an unconfirmed pause that would stop timers. Then
+      // list them, so the person sees whose work stops and confirms.
       const stopRunningTimers = input.data.stopRunningTimers === "true";
-      if (!stopRunningTimers) {
+      const result = await api.production.pauseJob({
+        jobId,
+        stopRunningTimers
+      });
+      if (!stopRunningTimers && result.error?.category === "rule") {
         const timers = await api.production.getJobRunningTimers({ jobId });
         if (timers.error) return timers;
-        if (timers.data.length > 0) return { runningTimers: timers.data };
+        if (timers.data.some((timer) => !timer.jobOperationBatchId)) {
+          return { runningTimers: timers.data };
+        }
       }
-      return api.production.pauseJob({ jobId, stopRunningTimers });
+      return result;
     }
     case "Ready":
       return api.production.resumeJob({ jobId });

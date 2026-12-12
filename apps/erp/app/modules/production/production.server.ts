@@ -15,6 +15,7 @@ import {
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
+import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -818,7 +819,26 @@ export const pauseJob = defineServiceFn({
   async run(ctx, { jobId, stopRunningTimers }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+    const from = [
+      "Ready",
+      "In Progress"
+    ] as const satisfies readonly JobStatus[];
+    const refusal = "Only a Ready or In Progress job can be paused";
     if (!stopRunningTimers) {
+      // Ask about running timers only for a job the pause can move.
+      const job = await ctx.asCaller.supabase
+        .from("job")
+        .select("status")
+        .eq("id", jobId)
+        .eq("companyId", companyId)
+        .maybeSingle();
+      if (job.error) {
+        return ctx.error("internal", "Failed to read the job", job.error);
+      }
+      if (!job.data) return ctx.error("notFound", "Job not found");
+      if (!(from as readonly string[]).includes(job.data.status)) {
+        return ctx.error("rule", refusal);
+      }
       const running = await service.getJobRunningTimers(ctx.asCaller.supabase, {
         jobId,
         companyId
@@ -838,9 +858,9 @@ export const pauseJob = defineServiceFn({
       }
     }
     const paused = await service.moveJobStatus(ctx, jobId, {
-      from: ["Ready", "In Progress"],
+      from,
       to: "Paused",
-      refusal: "Only a Ready or In Progress job can be paused"
+      refusal
     });
     if (paused instanceof CarbonError) return paused;
 
@@ -1669,7 +1689,8 @@ export const moveScheduleJob = defineServiceFn({
  *
  * @remarks
  * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). An event sent with an `endTime` is posted to the GL right away
+ * Cancelled), and an event left running (no `endTime`) is refused on a Paused
+ * job. An event sent with an `endTime` is posted to the GL right away
  * (`post-production-event`); when that is skipped or fails the event is still
  * saved and the reason is returned as `postingError`. On a work center set to
  * one job at a time, an entry that leaves Machine time open is refused while
@@ -1698,6 +1719,11 @@ export const createProductionEvent = defineServiceFn({
     if (!operation.data) return ctx.error("notFound", "Operation not found");
     if (isJobLocked(operation.data.job?.status)) {
       return ctx.error("rule", JOB_LOCKED_MESSAGE);
+    }
+    // A paused job is on hold: a correction with an end time is allowed, but
+    // no time may start running on it.
+    if (operation.data.job?.status === "Paused" && !event.endTime) {
+      return ctx.error("rule", JOB_PAUSED_REFUSAL);
     }
 
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
@@ -1744,7 +1770,8 @@ export const createProductionEvent = defineServiceFn({
  * when that is skipped or fails the update still stands and the reason is
  * returned as `postingError`. On a work center set to one job at a time, an
  * entry that leaves Machine time open is refused while another job's machine
- * time runs there; a closed entry is always allowed.
+ * time runs there; a closed entry is always allowed. An event left running (no
+ * `endTime`) is refused on a Paused job.
  *
  * @mcp
  */
@@ -1753,6 +1780,27 @@ export const updateProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
+    // A paused job is on hold: clearing an event's end time would start its
+    // time running again.
+    if (!event.endTime) {
+      const operation = await ctx.asCaller.supabase
+        .from("jobOperation")
+        .select("job(status)")
+        .eq("id", event.jobOperationId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (operation.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read the operation",
+          operation.error
+        );
+      }
+      if (operation.data?.job?.status === "Paused") {
+        return ctx.error("rule", JOB_PAUSED_REFUSAL);
+      }
+    }
+
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
       const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
         companyId: ctx.company.id,
