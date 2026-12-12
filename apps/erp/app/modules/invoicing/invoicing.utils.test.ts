@@ -617,6 +617,22 @@ describe("salesInvoiceState", () => {
     ).toEqual({ state: "Needs Review", sendState: null, canSend: false });
   });
 
+  it("a post left Pending is Pending, not Draft, and cannot be sent", () => {
+    expect(decide(invoice({ status: "Pending", postingDate: null }))).toEqual({
+      state: "Pending",
+      sendState: null,
+      canSend: false
+    });
+  });
+
+  it("a send that failed with no message is Not sent and can be sent", () => {
+    expect(decide(invoice({ sendError: "" }))).toEqual({
+      state: "Not sent",
+      sendState: "Not sent",
+      canSend: true
+    });
+  });
+
   it("a voided invoice is Voided, even when it was sent", () => {
     expect(decide(invoice({ status: "Voided", sentAt: SENT_AT }))).toEqual({
       state: "Voided",

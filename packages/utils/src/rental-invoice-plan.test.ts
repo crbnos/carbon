@@ -14,7 +14,8 @@ import {
   type RentalPlanPeriod,
   rentalHoldRebill,
   rentalInvoiceTotals,
-  rentLineDescription
+  rentLineDescription,
+  rentLinePeriodText
 } from "./rental-invoice-plan";
 
 const line = (
@@ -142,6 +143,17 @@ describe("rentLineDescription", () => {
       })
     ).toBe(
       "Oct 7, 2026 – Oct 31, 2026 · 25 days · 4 × Week rate — Reaction Wheel 0.010 Nm RW-SN-T2"
+    );
+  });
+
+  it("its period alone is the description without the unit", () => {
+    const description = rentLineDescription({
+      ...descriptionPeriod,
+      assetName: "Skid Steer — Tracked",
+      serialNumber: "SN-1001"
+    });
+    expect(rentLinePeriodText(description)).toBe(
+      "Oct 7, 2026 – Oct 31, 2026 · 25 days · 4 × Week rate"
     );
   });
 

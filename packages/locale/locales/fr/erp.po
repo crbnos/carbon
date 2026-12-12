@@ -6212,9 +6212,6 @@ msgstr "Facturé"
 msgid "Billed Externally"
 msgstr "Facturé en externe"
 
-msgid "Billed On"
-msgstr "Facturé le"
-
 msgid "Billed through"
 msgstr "Facturé jusqu'au"
 

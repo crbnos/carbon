@@ -9,6 +9,7 @@ import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
+  endSendQueue,
   postSalesInvoiceUnattended,
   sendPostedInvoiceViaStripe
 } from "../../../invoicing/automate-invoice";
@@ -30,7 +31,7 @@ export const invoiceAutomateFunction = inngest.createFunction(
   },
   { event: "carbon/invoice.automate" },
   async ({ event, step, logger }) => {
-    const { companyId, invoiceId } = event.data;
+    const { companyId, invoiceId, queuedAt } = event.data;
     const client = getCarbonServiceRole();
 
     const configured =
@@ -63,31 +64,44 @@ export const invoiceAutomateFunction = inngest.createFunction(
         attachPostedInvoicePdf({ client, companyId, invoiceId })
       );
     }
-    if (posted.outcome === "posted" && mode === "Post and Send via Stripe") {
-      const sent = await step.run("stripe", () =>
-        sendPostedInvoiceViaStripe({
+    const send = async () => {
+      if (posted.outcome === "posted" && mode === "Post and Send via Stripe") {
+        const sent = await step.run("stripe", () =>
+          sendPostedInvoiceViaStripe({
+            client,
+            db: getJobDatabaseClient(),
+            companyId,
+            invoiceId,
+            queuedAt
+          })
+        );
+        return { mode, posted, sent };
+      }
+      if (posted.outcome !== "posted" || mode !== "Post and Email") {
+        logger.info("Invoice automation finished", { invoiceId, ...posted });
+        return { mode, posted };
+      }
+      const emailed = await step.run("email", () =>
+        emailPostedInvoice({
           client,
           db: getJobDatabaseClient(),
           companyId,
-          invoiceId
+          invoiceId,
+          locale: event.data.locale,
+          senderUserId: event.data.senderUserId,
+          queuedAt
         })
       );
-      return { mode, posted, sent };
+      return { mode, posted, emailed };
+    };
+    const result = await send();
+    // A person's Send ends its own queue whatever happened, or a run that sent
+    // nothing (a zero invoice, one not posted) reads "Sending…" until it times out.
+    if (queuedAt) {
+      await step.run("end-send-queue", () =>
+        endSendQueue({ client, companyId, invoiceId, queuedAt })
+      );
     }
-    if (posted.outcome !== "posted" || mode !== "Post and Email") {
-      logger.info("Invoice automation finished", { invoiceId, ...posted });
-      return { mode, posted };
-    }
-
-    const emailed = await step.run("email", () =>
-      emailPostedInvoice({
-        client,
-        db: getJobDatabaseClient(),
-        companyId,
-        invoiceId,
-        locale: event.data.locale
-      })
-    );
-    return { mode, posted, emailed };
+    return result;
   }
 );

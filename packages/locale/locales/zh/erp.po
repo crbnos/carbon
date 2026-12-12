@@ -6212,9 +6212,6 @@ msgstr "已计费"
 msgid "Billed Externally"
 msgstr "已外部计费"
 
-msgid "Billed On"
-msgstr "开票日期"
-
 msgid "Billed through"
 msgstr "已计费至"
 

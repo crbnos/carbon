@@ -595,7 +595,7 @@ const SalesInvoiceHeader = () => {
 
       <SalesInvoicePostModal
         invoiceId={invoiceId}
-        customerId={salesInvoice.invoiceCustomerId}
+        customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
         dateIssued={salesInvoice.dateIssued}
         paymentTerm={routeData.paymentTerm}
@@ -611,7 +611,7 @@ const SalesInvoiceHeader = () => {
         open={sendDisclosure.isOpen}
         onClose={sendDisclosure.onClose}
         invoiceId={invoiceId}
-        customerId={salesInvoice.invoiceCustomerId}
+        customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
         defaultCc={routeData?.defaultCc ?? []}
       />

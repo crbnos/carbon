@@ -6212,9 +6212,6 @@ msgstr "Billed"
 msgid "Billed Externally"
 msgstr "Billed Externally"
 
-msgid "Billed On"
-msgstr "Billed On"
-
 msgid "Billed through"
 msgstr "Billed through"
 

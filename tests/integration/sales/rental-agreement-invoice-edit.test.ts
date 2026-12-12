@@ -117,7 +117,7 @@ test("the sample invoice has one rent line per unit, keyed by the unit, with its
   });
 });
 
-test("the daily run drafts an invoice whose Unit A rent line prints the agreement's wording with its period below, and Unit B prints Carbon's text", async ({
+test("the daily run drafts an invoice whose Unit A rent line prints the agreement's wording with its period (not the unit again) below, and Unit B prints Carbon's text", async ({
   db
 }) => {
   const f = await createRental(db, { units: 2 });
@@ -133,8 +133,7 @@ test("the daily run drafts an invoice whose Unit A rent line prints the agreemen
       rows: {
         [`line:${unitA!.id}`]: {
           "line.description": WORDING,
-          "line.details":
-            "Oct 1, 2026 – Oct 31, 2026 · 31 days — Scissor lift 1 SN-1"
+          "line.details": "Oct 1, 2026 – Oct 31, 2026 · 31 days"
         }
       }
     }
@@ -164,9 +163,9 @@ test("an early invoice of 3 periods puts the wording on each of Unit A's rent li
   expect(lines).toHaveLength(3);
 
   const periods = [
-    "Oct 1, 2026 – Oct 31, 2026 · 31 days — Scissor lift 1 SN-1",
-    "Nov 1, 2026 – Nov 30, 2026 · 30 days — Scissor lift 1 SN-1",
-    "Dec 1, 2026 – Dec 31, 2026 · 31 days — Scissor lift 1 SN-1"
+    "Oct 1, 2026 – Oct 31, 2026 · 31 days",
+    "Nov 1, 2026 – Nov 30, 2026 · 30 days",
+    "Dec 1, 2026 – Dec 31, 2026 · 31 days"
   ];
   expect(await invoiceEditOf(f, drafted.invoiceId!)).toEqual({
     valueEdits: {

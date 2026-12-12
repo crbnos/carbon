@@ -57,6 +57,7 @@ export const INVOICE_SEND_NO_EMAIL = "The invoice contact has no email";
 export const INVOICE_SEND_NOT_CONFIGURED = "Email sending is not configured";
 export const INVOICE_SEND_NO_STRIPE = "No Stripe customer is linked";
 export const INVOICE_SEND_STRIPE_NOT_CONNECTED = "Stripe is not connected";
+export const INVOICE_SEND_FAILED = "The email did not go out";
 export const INVOICE_POST_INTERRUPTED =
   "Posting was interrupted — the invoice is still Pending";
 
@@ -314,7 +315,8 @@ export async function postSalesInvoiceUnattended(args: {
 
   // Not posted. The server function resets a failed post to Draft itself; put
   // back a claim it left Pending too, and say why on the invoice.
-  const reason = postError ?? observed.error?.message ?? "Posting failed";
+  // `||`: a refused connection throws an AggregateError with an empty message.
+  const reason = postError || observed.error?.message || "Posting failed";
   logger.error("Unattended posting failed", { companyId, invoiceId, reason });
   const released = await client
     .from("salesInvoice")
@@ -373,6 +375,43 @@ function storageFileName(fileName: string) {
 export const invoiceSentStampFailed = (sentTo: string, error: string) =>
   `Sent to ${sentTo}, but recording the send failed: ${error}`;
 
+/** What a failed send says on the invoice, never empty: an empty send error
+ *  reads as no error, so the invoice would show neither "Not sent" nor Send.
+ *  A refused connection is an AggregateError whose own message is empty: one
+ *  inner error per address tried says why. */
+export function sendErrorText(error: unknown): string {
+  const message =
+    error instanceof AggregateError && !error.message
+      ? error.errors.map(sendErrorText).join("; ")
+      : error instanceof Error
+        ? error.message
+        : String(error ?? "");
+  return message.trim() || INVOICE_SEND_FAILED;
+}
+
+/** Ends a person's queued send that its run left open; a newer queue stays. */
+export async function endSendQueue(args: {
+  client: Client;
+  companyId: string;
+  invoiceId: string;
+  queuedAt: string;
+}) {
+  const { client, companyId, invoiceId, queuedAt } = args;
+  const ended = await client
+    .from("salesInvoice")
+    .update({ sendQueuedAt: null })
+    .eq("id", invoiceId)
+    .eq("companyId", companyId)
+    .eq("sendQueuedAt", queuedAt);
+  if (ended.error) {
+    logger.error("Failed to end an invoice send queue", {
+      companyId,
+      invoiceId,
+      error: ended.error
+    });
+  }
+}
+
 async function stampSendError(
   client: Client,
   companyId: string,
@@ -381,6 +420,7 @@ async function stampSendError(
   /** The queue this send ends: a newer one, queued since, owns the invoice's state. */
   queuedAt?: string
 ): Promise<EmailOutcome> {
+  sendError = sendErrorText(sendError);
   let update = client
     .from("salesInvoice")
     .update({ sendError, sendQueuedAt: null })
@@ -877,7 +917,7 @@ async function emailLockedInvoice(args: {
       data: null,
       error: error instanceof Error ? error : new Error(String(error))
     }));
-    if (sent.error) return fail(sent.error.message);
+    if (sent.error) return fail(sendErrorText(sent.error));
     // No transport: nothing left the building, so it is not "sent".
     if (!sent.data) return fail(INVOICE_SEND_NOT_CONFIGURED);
 
@@ -910,7 +950,7 @@ async function emailLockedInvoice(args: {
       invoiceId,
       error
     });
-    return fail(error instanceof Error ? error.message : String(error));
+    return fail(sendErrorText(error));
   }
 }
 
@@ -931,6 +971,8 @@ export async function sendPostedInvoiceViaStripe(args: {
   db: Kysely<KyselyDatabase>;
   companyId: string;
   invoiceId: string;
+  /** A person's Send: the queue this send ends. */
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   return waitForSalesInvoiceSendLock(args.db, args, () =>
     sendLockedInvoiceViaStripe(args)
@@ -944,8 +986,11 @@ async function sendLockedInvoiceViaStripe(args: {
   db: Kysely<KyselyDatabase>;
   companyId: string;
   invoiceId: string;
+  queuedAt?: string;
 }): Promise<EmailOutcome> {
   const { client, db, companyId, invoiceId } = args;
+  const fail = (sendError: string) =>
+    stampSendError(client, companyId, invoiceId, sendError, args.queuedAt);
 
   // The view, for its `totalAmount`; `baseStatus` is the stored status.
   const invoice = await client
@@ -968,7 +1013,8 @@ async function sendLockedInvoiceViaStripe(args: {
       .update({
         sentAt: datetime.timestamp(),
         sentTo: "Stripe",
-        sendError: null
+        sendError: null,
+        sendQueuedAt: null
       })
       .eq("id", invoiceId)
       .eq("companyId", companyId);
@@ -980,12 +1026,7 @@ async function sendLockedInvoiceViaStripe(args: {
         invoiceId,
         error: stamped.error
       });
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        invoiceSentStampFailed("Stripe", stamped.error.message)
-      );
+      return fail(invoiceSentStampFailed("Stripe", stamped.error.message));
     }
     return { emailed: true, sentTo: "Stripe" } as const;
   };
@@ -1006,12 +1047,7 @@ async function sendLockedInvoiceViaStripe(args: {
 
     const stripeAccountId = await getStripeConnectAccountId(client, companyId);
     if (!stripeAccountId) {
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        INVOICE_SEND_STRIPE_NOT_CONNECTED
-      );
+      return fail(INVOICE_SEND_STRIPE_NOT_CONNECTED);
     }
 
     // The view types every column nullable; the table's `customerId` is not.
@@ -1021,12 +1057,7 @@ async function sendLockedInvoiceViaStripe(args: {
       ? await getLinkedStripeCustomerId(client, companyId, billingCustomerId)
       : null;
     if (!stripeCustomerId) {
-      return stampSendError(
-        client,
-        companyId,
-        invoiceId,
-        INVOICE_SEND_NO_STRIPE
-      );
+      return fail(INVOICE_SEND_NO_STRIPE);
     }
 
     await sendPostedSalesInvoiceViaStripe({
@@ -1052,11 +1083,6 @@ async function sendLockedInvoiceViaStripe(args: {
       invoiceId,
       error
     });
-    return stampSendError(
-      client,
-      companyId,
-      invoiceId,
-      error instanceof Error ? error.message : String(error)
-    );
+    return fail(sendErrorText(error));
   }
 }

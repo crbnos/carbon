@@ -6212,9 +6212,6 @@ msgstr "Faturalandırılmış"
 msgid "Billed Externally"
 msgstr "Harici Olarak Faturalandırıldı"
 
-msgid "Billed On"
-msgstr "Faturalandığı Tarih"
-
 msgid "Billed through"
 msgstr "Faturalandığı tarih"
 

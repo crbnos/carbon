@@ -94,7 +94,7 @@ A posted sales invoice goes to the customer when you post it with **"Send Via"**
 
 | Badge | Meaning |
 | --- | --- |
-| **"Sending…"** | The email is queued. It stays until the mail server accepts or refuses it, for at most 15 minutes. |
+| **"Sending…"** | The send is queued. It stays until the mail server or Stripe accepts or refuses it, for at most 15 minutes. |
 | **"Emailed"** | The mail server accepted it. Point at the badge for the recipients and the date. |
 | **"Sent via Stripe"** | Stripe emailed it with a payment link. |
 | **"Not sent"** | The send failed, or nothing finished it within 15 minutes. Point at the badge for the reason, for example "The invoice contact has no email". |
@@ -121,7 +121,7 @@ Change the **"CC"** list, then choose **"Send"**. The CC you choose replaces the
 
 The email is a short card: the invoice number, a line saying the invoice is attached, and the invoice's **Invoice**, **Invoice Date**, **Due Date**, **Payment Terms**, **Subtotal**, **Tax** and **Total**. **Discount**, **Add-ons** and **Shipping** rows show only when the PDF prints them.
 
-Each value is the one the PDF prints, after the invoice's document edits, and the PDF is attached. Both are formatted in the language of the person who posted or sent the invoice; an invoice sent by its contract or rental agreement on its own uses English (US). The email comes from the company's name. Replies go to the receivables email; without one, to the salesperson (or creator) of the contract or rental agreement that drafted the invoice; without either, to the person who posted or sent it. That person also gets a blind copy.
+Each value is the one the PDF prints, after the invoice's document edits, and the PDF is attached. Both are formatted in the language of the person who posted or sent the invoice; an invoice sent by its contract or rental agreement on its own uses English (US). The email comes from the company's name. Replies go to the receivables email; without one, to the salesperson (or creator) of the contract or rental agreement that drafted the invoice; without either, to the person who posted or sent it. The person who posts or sends it always gets a blind copy, unless they are already a recipient.
 
 <Screenshot label="Sales invoice header of a posted invoice showing the Emailed badge, with the Send invoice dialog open on another invoice" />
 

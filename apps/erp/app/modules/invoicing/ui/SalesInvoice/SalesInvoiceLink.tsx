@@ -24,7 +24,8 @@ export default function SalesInvoiceLink({
   const { t } = useLingui();
   const state = salesInvoiceState(invoice);
   return (
-    <HStack spacing={2}>
+    // Wraps in a narrow table rather than pushing the badge off-screen.
+    <HStack spacing={2} className="flex-wrap">
       <Hyperlink to={path.to.salesInvoiceDetails(invoice.id)}>
         {invoice.invoiceId ?? t`Invoice`}
       </Hyperlink>

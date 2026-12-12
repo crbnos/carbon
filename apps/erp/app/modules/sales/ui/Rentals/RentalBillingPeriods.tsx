@@ -97,10 +97,7 @@ const RentalBillingPeriods = ({
                   <Trans>Due</Trans>
                 </Th>
                 <Th>
-                  <Trans>Status</Trans>
-                </Th>
-                <Th>
-                  <Trans>Billed On</Trans>
+                  <Trans>Invoice</Trans>
                 </Th>
               </Tr>
             </Thead>
@@ -137,9 +134,8 @@ const RentalBillingPeriods = ({
                     <Td>
                       <DateTime value={period.dueOn} variant="date" />
                     </Td>
-                    <Td>
-                      <RentalStatus status={period.status} />
-                    </Td>
+                    {/* The invoice's own state, not the period's "Invoiced",
+                        which says only that a draft exists. */}
                     <Td>
                       {invoice ? (
                         <SalesInvoiceLink invoice={invoice} />
@@ -156,7 +152,7 @@ const RentalBillingPeriods = ({
                           )}
                         </HStack>
                       ) : (
-                        "—"
+                        <RentalStatus status={period.status} />
                       )}
                     </Td>
                   </Tr>

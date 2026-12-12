@@ -21,6 +21,7 @@ import {
   INVOICE_SEND_STRIPE_NOT_CONNECTED,
   invoiceSentStampFailed,
   postSalesInvoiceUnattended,
+  endSendQueue,
   sendPostedInvoiceViaStripe
 } from "@packages/jobs/src/invoicing/automate-invoice";
 import { resolveInvoiceAutomation } from "@packages/lib/src/invoice-automation.server";
@@ -1037,12 +1038,18 @@ test("an email whose sent stamp failed is a send error in Needs Review, not a cl
 // Stripe
 // ---------------------------------------------------------------------------
 
-const viaStripe = (t: TwoCompanies, f: Company = t.company, db = f.db) =>
+const viaStripe = (
+  t: TwoCompanies,
+  f: Company = t.company,
+  db = f.db,
+  queuedAt?: string
+) =>
   sendPostedInvoiceViaStripe({
     client: jobClient().client,
     db,
     companyId: t.company.companyId,
-    invoiceId: invoiceId(f)
+    invoiceId: invoiceId(f),
+    queuedAt
   });
 
 /** A job's pool: the send lock holds one connection while the Stripe invoice
@@ -1273,6 +1280,52 @@ test("what Stripe refuses is said on the invoice", async ({
     "No such customer: cus_ours"
   );
   expect(await stripeLinksOf(company)).toEqual([]);
+});
+
+test("a Stripe send's failure ends only its own queue, not a newer Send's", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await change(company, "salesInvoice", invoiceId(company), {
+    sendQueuedAt: "2026-12-10T09:00:00Z"
+  });
+
+  await viaStripe(companies, company, company.db, "2026-12-10T08:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: null,
+    sendQueuedAt: expect.anything()
+  });
+
+  await viaStripe(companies, company, company.db, "2026-12-10T09:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: INVOICE_SEND_NO_STRIPE,
+    sendQueuedAt: null
+  });
+});
+
+test("a person's Send that sent nothing ends its own queue, not a newer Send's", async ({
+  company
+}) => {
+  await posted(company);
+  await change(company, "salesInvoice", invoiceId(company), {
+    sendQueuedAt: "2026-12-10T09:00:00Z"
+  });
+  const end = (queuedAt: string) =>
+    endSendQueue({
+      client: jobClient().client,
+      companyId: company.companyId,
+      invoiceId: invoiceId(company),
+      queuedAt
+    });
+
+  await end("2026-12-10T08:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({
+    sendQueuedAt: expect.anything()
+  });
+  await end("2026-12-10T09:00:00Z");
+  expect(await invoiceOf(company)).toMatchObject({ sendQueuedAt: null });
 });
 
 test("another company's invoice is not sent through Stripe", async ({

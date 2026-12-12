@@ -39,7 +39,6 @@ import {
   resolveSalesOrderShipTo
 } from "@carbon/ee/rules.server";
 import { storage } from "@carbon/files";
-import { trigger } from "@carbon/jobs";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -690,21 +689,19 @@ export const sendSalesInvoice = defineServiceFn({
       return { invoiceId };
     }
 
-    try {
-      // A person's failed Stripe send retries through Stripe; otherwise the
-      // recurring source's mode decides.
-      await trigger("invoice-automate", {
+    // A person's failed Stripe send retries through Stripe; otherwise the
+    // recurring source's mode decides.
+    const warning = await service.queueSalesInvoiceResend(
+      ctx.asSystem.supabase,
+      {
         companyId,
         invoiceId,
-        resend: true,
         locale,
-        ...(invoice.data.sendVia === "Stripe"
-          ? { mode: "Post and Send via Stripe" as const }
-          : {})
-      });
-    } catch (err) {
-      return ctx.error("internal", "Failed to send invoice", err);
-    }
+        senderUserId: ctx.auditUserId,
+        viaStripe: invoice.data.sendVia === "Stripe"
+      }
+    );
+    if (warning) return ctx.error("rule", warning);
     return { invoiceId };
   }
 });

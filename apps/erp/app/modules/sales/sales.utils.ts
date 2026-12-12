@@ -20,6 +20,7 @@ import {
   leasePaymentTerms,
   rentalTermMonths
 } from "@carbon/utils/lessor-lease";
+import { rentLinePeriodText } from "@carbon/utils/rental-invoice-plan";
 import type {
   DefaultRentalRates,
   RateUnit,
@@ -1455,7 +1456,8 @@ export type RentalInvoiceEditLine = {
 /**
  * The agreement edit's values as one drafted invoice prints them: each rent
  * line of a unit with a saved row gets every value of that row. Changed wording
- * prints the line's period below it, unless the row sets its own Line Details.
+ * prints the line's period (not its unit) below it, unless the row sets its own
+ * Line Details.
  * The values the edit type locks, the invoice's dates among them, are dropped.
  */
 export function rentalInvoiceValueEdits(
@@ -1472,9 +1474,12 @@ export function rentalInvoiceValueEdits(
     if (line.rentalLineType !== "Rent") continue;
     const saved = edits?.rows?.[`line:${line.rentalAgreementLineId}`];
     if (!saved) continue;
+    // The wording names the unit, so its details are the period alone.
     const period =
-      "line.description" in saved && !("line.details" in saved)
-        ? line.description
+      "line.description" in saved &&
+      !("line.details" in saved) &&
+      line.description
+        ? rentLinePeriodText(line.description)
         : null;
     rows[`line:${line.id}`] = allowed(
       period ? { ...saved, "line.details": period } : saved

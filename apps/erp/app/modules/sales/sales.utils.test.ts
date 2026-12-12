@@ -1137,6 +1137,8 @@ describe("rentalInvoiceValueEdits", () => {
   const DEC =
     "Dec 1, 2026 – Dec 31, 2026 · 31 days · Month rate — Unit A SN-1001";
   const WORDING = { "line.description": "Monthly rental, includes servicing" };
+  const NOV_PERIOD = "Nov 1, 2026 – Nov 30, 2026 · 30 days · Month rate";
+  const DEC_PERIOD = "Dec 1, 2026 – Dec 31, 2026 · 31 days · Month rate";
 
   const line = (
     overrides: Partial<RentalInvoiceEditLine> = {}
@@ -1149,7 +1151,7 @@ describe("rentalInvoiceValueEdits", () => {
   });
 
   // The agreement keys its wording by unit; each invoice prints it on every rent line of that unit.
-  it("puts Unit A's wording on each of its rent lines, with each line's own period below", () => {
+  it("puts Unit A's wording on each of its rent lines, with each line's own period below and the unit not repeated", () => {
     expect(
       rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
         line({ id: "inv-line-1", description: NOV }),
@@ -1157,8 +1159,8 @@ describe("rentalInvoiceValueEdits", () => {
       ])
     ).toEqual({
       rows: {
-        "line:inv-line-1": { ...WORDING, "line.details": NOV },
-        "line:inv-line-2": { ...WORDING, "line.details": DEC }
+        "line:inv-line-1": { ...WORDING, "line.details": NOV_PERIOD },
+        "line:inv-line-2": { ...WORDING, "line.details": DEC_PERIOD }
       }
     });
   });
@@ -1169,7 +1171,7 @@ describe("rentalInvoiceValueEdits", () => {
     expect(
       rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
     ).toEqual({
-      rows: { "line:inv-line-1": { ...saved, "line.details": NOV } }
+      rows: { "line:inv-line-1": { ...saved, "line.details": NOV_PERIOD } }
     });
   });
 

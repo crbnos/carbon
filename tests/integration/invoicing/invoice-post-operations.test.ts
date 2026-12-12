@@ -462,8 +462,8 @@ test("an invoice already emailed is refused a second send", async ({
 });
 
 // Send with no contact is a Stripe source's Send: invoice automation retries
-// the way the source sends, so the invoice is not queued for an email here.
-test("a send with no contact retries through invoice automation, in the person's locale", async ({
+// the way the source sends, and ends the queue as the email job does.
+test("a send with no contact reads Sending and retries through invoice automation, from the person, in their locale", async ({
   client,
   company
 }) => {
@@ -490,12 +490,15 @@ test("a send with no contact retries through invoice automation, in the person's
       companyId: company.companyId,
       invoiceId,
       resend: true,
-      locale: "de-DE"
+      locale: "de-DE",
+      senderUserId: USER,
+      queuedAt: expect.any(String)
     }
   ]);
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     sentAt: null,
-    sendQueuedAt: null
+    sendError: null,
+    sendQueuedAt: expect.anything()
   });
 });
 
@@ -535,6 +538,8 @@ test("a send with no contact after a person's failed Stripe send retries through
       invoiceId,
       resend: true,
       locale: "en-US",
+      senderUserId: USER,
+      queuedAt: expect.any(String),
       mode: "Post and Send via Stripe"
     }
   ]);

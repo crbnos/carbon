@@ -1198,6 +1198,10 @@ export type Events = {
       resend?: boolean;
       /** The person's locale for an emailed resend; absent = en-US. */
       locale?: string;
+      /** A person's resend: who sent it (Reply-To of last resort, and a copy). */
+      senderUserId?: string;
+      /** A person's resend: the `sendQueuedAt` it ends. */
+      queuedAt?: string;
     };
   };
 

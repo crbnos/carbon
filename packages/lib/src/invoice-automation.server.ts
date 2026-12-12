@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { async } from "@carbon/utils/async";
 import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -52,11 +53,11 @@ export async function resolveInvoiceAutomation(
   companyId: string,
   invoiceId: string
 ): Promise<InvoiceAutomation | null> {
-  const customerContractId = await getInvoiceContractId(
-    client,
-    companyId,
-    invoiceId
-  );
+  // Both at once: the invoice page asks on every load of a sendable invoice.
+  const [customerContractId, rentalAgreementId] = await async.all([
+    () => getInvoiceContractId(client, companyId, invoiceId),
+    () => getInvoiceRentalAgreementId(client, companyId, invoiceId)
+  ]);
   if (customerContractId) {
     const contract = await client
       .from("customerContracts")
@@ -68,11 +69,6 @@ export async function resolveInvoiceAutomation(
     return contract.data?.effectiveInvoiceAutomation ?? null;
   }
 
-  const rentalAgreementId = await getInvoiceRentalAgreementId(
-    client,
-    companyId,
-    invoiceId
-  );
   if (!rentalAgreementId) return null;
 
   const agreement = await client

@@ -6212,9 +6212,6 @@ msgstr "बिल किया गया"
 msgid "Billed Externally"
 msgstr "बाहरी रूप से चालान किया गया"
 
-msgid "Billed On"
-msgstr "चालान दिनांक"
-
 msgid "Billed through"
 msgstr "बिल किया गया"
 

@@ -6212,9 +6212,6 @@ msgstr "청구됨"
 msgid "Billed Externally"
 msgstr "외부 송장 발행"
 
-msgid "Billed On"
-msgstr "청구 날짜"
-
 msgid "Billed through"
 msgstr "청구 완료일"
 

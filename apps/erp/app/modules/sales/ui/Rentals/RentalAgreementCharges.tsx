@@ -141,7 +141,7 @@ const RentalAgreementCharges = ({
                           "—"}
                       </Td>
                       <Td>
-                        <HStack spacing={2}>
+                        <HStack spacing={2} className="flex-wrap">
                           <span>{charge.description}</span>
                           {charge.invoiceSeparately && (
                             <Badge variant="secondary">

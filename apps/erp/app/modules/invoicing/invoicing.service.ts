@@ -7157,39 +7157,78 @@ export async function queueSalesInvoiceEmail(
     senderUserId: string;
   }
 ): Promise<string | null> {
-  const { companyId, invoiceId, customerContactId, cc, locale, senderUserId } =
-    args;
+  return queueSalesInvoiceSend(
+    client,
+    { ...args, sendVia: "Email" },
+    (queuedAt) => trigger("sales-invoice-email", { ...args, queuedAt })
+  );
+}
+
+/**
+ * A person's Send with no contact chosen: invoice automation sends the posted
+ * invoice again, through Stripe when that is how it is sent, else by email.
+ */
+export async function queueSalesInvoiceResend(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    invoiceId: string;
+    locale: string;
+    senderUserId: string;
+    viaStripe: boolean;
+  }
+): Promise<string | null> {
+  const { viaStripe, ...event } = args;
+  return queueSalesInvoiceSend(client, args, (queuedAt) =>
+    trigger("invoice-automate", {
+      ...event,
+      resend: true,
+      queuedAt,
+      ...(viaStripe ? { mode: "Post and Send via Stripe" as const } : {})
+    })
+  );
+}
+
+/**
+ * Stamps a person's send as queued ("Sending…") and starts the job that ends
+ * it; null once started, else the warning.
+ */
+async function queueSalesInvoiceSend(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    invoiceId: string;
+    /** Absent: the job decides, and stamps it. */
+    sendVia?: "Email";
+  },
+  start: (queuedAt: string) => Promise<unknown>
+): Promise<string | null> {
+  const { companyId, invoiceId, sendVia } = args;
+  const failed =
+    sendVia === "Email" ? "Failed to send email" : "Failed to send invoice";
   // The job ends only this queue: a later Send stamps a newer one.
   const queuedAt = datetime.timestamp();
   const queued = await client
     .from("salesInvoice")
-    .update({ sendQueuedAt: queuedAt, sendError: null, sendVia: "Email" })
+    .update({ sendQueuedAt: queuedAt, sendError: null, sendVia })
     .eq("id", invoiceId)
     .eq("companyId", companyId)
     .is("sentAt", null)
     .select("id");
   if (queued.error) {
-    logger.error("Failed to queue the sales invoice email", {
+    logger.error("Failed to queue the sales invoice send", {
       companyId,
       invoiceId,
       error: queued.error
     });
-    return "Failed to send email";
+    return failed;
   }
   if (queued.data.length === 0) return "This invoice has already been sent";
 
   try {
-    await trigger("sales-invoice-email", {
-      companyId,
-      invoiceId,
-      customerContactId,
-      cc,
-      locale,
-      senderUserId,
-      queuedAt
-    });
+    await start(queuedAt);
   } catch (err) {
-    logger.error("Failed to start the sales invoice email", {
+    logger.error("Failed to start the sales invoice send", {
       companyId,
       invoiceId,
       error: err
@@ -7197,18 +7236,18 @@ export async function queueSalesInvoiceEmail(
     // Nothing will end the queue: say so, or it reads "Sending…" forever.
     const released = await client
       .from("salesInvoice")
-      .update({ sendQueuedAt: null, sendError: "Failed to send email" })
+      .update({ sendQueuedAt: null, sendError: failed })
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .eq("sendQueuedAt", queuedAt);
     if (released.error) {
-      logger.error("Failed to record a failed sales invoice email", {
+      logger.error("Failed to record a failed sales invoice send", {
         companyId,
         invoiceId,
         error: released.error
       });
     }
-    return "Failed to send email";
+    return failed;
   }
   return null;
 }

@@ -22,6 +22,12 @@ export default function SalesInvoiceStateBadge({
           <Trans>Draft</Trans>
         </Status>
       );
+    case "Pending":
+      return (
+        <Status color="yellow" tooltip={tooltip}>
+          <Trans>Pending</Trans>
+        </Status>
+      );
     case "Needs Review":
       return (
         <Status color="orange" tooltip={tooltip}>
@@ -53,9 +59,9 @@ export default function SalesInvoiceStateBadge({
         </Status>
       );
     case "Not sent":
-      // A send that timed out recorded no error of its own.
+      // A send that timed out, or failed with no message, has no error to show.
       return (
-        <Status color="red" tooltip={tooltip ?? t`The email did not go out`}>
+        <Status color="red" tooltip={tooltip || t`The email did not go out`}>
           <Trans>Not sent</Trans>
         </Status>
       );

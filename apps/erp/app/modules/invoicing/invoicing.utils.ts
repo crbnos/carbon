@@ -679,12 +679,14 @@ export function salesInvoiceSendState(
       ? "Not sent"
       : "Sending";
   }
-  if (invoice.sendError) return "Not sent";
+  // As the view's needsReview reads it: an empty error is still an error.
+  if (invoice.sendError !== null) return "Not sent";
   return "Unsent";
 }
 
 export type SalesInvoiceState =
   | "Draft"
+  | "Pending"
   | "Needs Review"
   | "Posted"
   | "Voided"
@@ -698,6 +700,8 @@ export function salesInvoiceState(
   if (invoice.status === "Voided") return "Voided";
   const sendState = salesInvoiceSendState(invoice, asOf);
   if (sendState === null) {
+    // A post that crashed can leave its claim Pending until automation puts it back.
+    if (invoice.status === "Pending") return "Pending";
     return invoice.status === "Draft" && invoice.automationHoldReason
       ? "Needs Review"
       : "Draft";

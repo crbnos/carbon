@@ -191,7 +191,16 @@ export function rentLineDescription(period: {
       : period.cycle !== "28 Days" && period.rateUnitApplied === "Month"
         ? " · Month rate"
         : ` · ${wholeRateUnits(period.days, period.rateUnitApplied)} × ${period.rateUnitApplied} rate`;
-  return `${formatDate(period.periodStart)} – ${formatDate(period.periodEnd)} · ${period.days} days${tier}${unit ? ` — ${unit}` : ""}`;
+  return `${formatDate(period.periodStart)} – ${formatDate(period.periodEnd)} · ${period.days} days${tier}${unit ? `${RENT_LINE_UNIT_SEPARATOR}${unit}` : ""}`;
+}
+
+/** Between a rent line's period and its unit. The period never holds it. */
+const RENT_LINE_UNIT_SEPARATOR = " — ";
+
+/** A rent line's description without its unit: "Oct 1, 2026 – Oct 28, 2026 ·
+ *  28 days · 1 × Month rate". For a line whose unit is named by other words. */
+export function rentLinePeriodText(description: string): string {
+  return description.split(RENT_LINE_UNIT_SEPARATOR)[0] ?? description;
 }
 
 /**
