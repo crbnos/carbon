@@ -40,7 +40,6 @@ import {
   renderSalesReturnOrderPdf
 } from "~/modules/sales/sales.pdf";
 import { getRentalAgreementSampleInvoiceLines } from "~/modules/sales/sales.service";
-import { rentalAgreementInvoiceEdit } from "~/modules/sales/sales.utils";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import {
@@ -299,16 +298,7 @@ export async function renderDocumentWithEdit(
               .today(await getCompanyTimeZone(client, companyId))
               .toString(),
           lines,
-          // Each sample line is its unit, so the unit's row keys map onto themselves.
-          edit: rentalAgreementInvoiceEdit(
-            edit,
-            lines.map((line) => ({
-              id: line.id,
-              rentalAgreementLineId: line.id,
-              rentalLineType: "Rent",
-              description: line.description
-            }))
-          ),
+          agreementEdit: edit,
           valueCollector
         })
       );

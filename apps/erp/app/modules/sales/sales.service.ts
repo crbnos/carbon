@@ -17413,6 +17413,9 @@ export async function getRentalAgreementSampleInvoiceLines(
   asOf: string | null;
   lines: {
     id: string;
+    /** The unit's own id: each sample line is its unit's rent line. */
+    rentalAgreementLineId: string;
+    rentalLineType: "Rent";
     description: string;
     unitPrice: number;
     taxPercent: number;
@@ -17459,6 +17462,8 @@ export async function getRentalAgreementSampleInvoiceLines(
     const period = nextPeriod.get(unit.id);
     return {
       id: unit.id,
+      rentalAgreementLineId: unit.id,
+      rentalLineType: "Rent" as const,
       description: period
         ? rentLineDescription({ ...period, cycle: agreement.billingCycle })
         : (unit.assetName ?? unit.serialNumber ?? ""),

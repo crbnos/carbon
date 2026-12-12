@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { markSalesInvoiceSendFailed } from "@carbon/database/sales-invoice-send";
 import { getJobDatabaseClient } from "../../../db";
 import { emailPostedInvoice } from "../../../invoicing/automate-invoice";
 import { inngest } from "../../client";
@@ -10,7 +11,7 @@ import { inngest } from "../../client";
 /**
  * Emails a posted invoice to the contact and CC a person chose (Post with
  * Email, or the invoice's Send). Stamps sent only after the mail server
- * accepts. The post already filed the PDF, so this files none.
+ * accepts. It files the PDF only when none is filed.
  */
 export const salesInvoiceEmailFunction = inngest.createFunction(
   {
@@ -21,14 +22,11 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
       const { companyId, invoiceId, queuedAt } = event.data.event.data;
       // Every retry failed before a stamp: say so, or it reads "Sending…"
       // forever. Only for this send's queue: a later Send owns a newer one.
-      let update = getCarbonServiceRole()
-        .from("salesInvoice")
-        .update({ sendError: "Failed to send email", sendQueuedAt: null })
-        .eq("id", invoiceId)
-        .eq("companyId", companyId)
-        .is("sentAt", null);
-      if (queuedAt) update = update.eq("sendQueuedAt", queuedAt);
-      const { error } = await update;
+      const error = await markSalesInvoiceSendFailed(
+        getCarbonServiceRole(),
+        { companyId, invoiceId },
+        { sendError: "Failed to send email", queuedAt }
+      );
       if (error) {
         logger.error("Failed to record a failed invoice email", {
           companyId,
@@ -56,7 +54,6 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
         companyId,
         invoiceId,
         recipient: { customerContactId, cc },
-        file: false,
         locale,
         senderUserId,
         queuedAt

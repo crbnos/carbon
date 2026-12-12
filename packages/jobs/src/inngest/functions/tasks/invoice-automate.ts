@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { endSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
 import { resolveInvoiceAutomation } from "@carbon/lib/invoice-automation.server";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
-  endSendQueue,
   postSalesInvoiceUnattended,
   sendPostedInvoiceViaStripe
 } from "../../../invoicing/automate-invoice";
@@ -98,9 +98,20 @@ export const invoiceAutomateFunction = inngest.createFunction(
     // A person's Send ends its own queue whatever happened, or a run that sent
     // nothing (a zero invoice, one not posted) reads "Sending…" until it times out.
     if (queuedAt) {
-      await step.run("end-send-queue", () =>
-        endSendQueue({ client, companyId, invoiceId, queuedAt })
-      );
+      await step.run("end-send-queue", async () => {
+        const error = await endSalesInvoiceSendQueue(
+          client,
+          { companyId, invoiceId },
+          queuedAt
+        );
+        if (error) {
+          logger.error("Failed to end an invoice send queue", {
+            companyId,
+            invoiceId,
+            error
+          });
+        }
+      });
     }
     return result;
   }

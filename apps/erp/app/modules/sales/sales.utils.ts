@@ -9,8 +9,8 @@ import { equals, round } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
 import {
   type DocumentEdit,
-  editLockedTokens,
-  type ValueEdits
+  type ValueEdits,
+  withoutLockedValueEdits
 } from "@carbon/documents/template";
 import { getFileExtension } from "@carbon/files";
 import type { LeasePaymentTerms, Timing } from "@carbon/utils/lessor-lease";
@@ -1464,11 +1464,6 @@ export function rentalInvoiceValueEdits(
   edits: ValueEdits | undefined,
   lines: RentalInvoiceEditLine[]
 ): ValueEdits {
-  const locked = editLockedTokens("rentalAgreementInvoice");
-  const allowed = (values: Record<string, string>) =>
-    Object.fromEntries(
-      Object.entries(values).filter(([token]) => !locked.has(token))
-    );
   const rows: Record<string, Record<string, string>> = {};
   for (const line of lines) {
     if (line.rentalLineType !== "Rent") continue;
@@ -1481,11 +1476,14 @@ export function rentalInvoiceValueEdits(
       line.description
         ? rentLinePeriodText(line.description)
         : null;
-    rows[`line:${line.id}`] = allowed(
-      period ? { ...saved, "line.details": period } : saved
-    );
+    rows[`line:${line.id}`] = period
+      ? { ...saved, "line.details": period }
+      : saved;
   }
-  return { document: edits?.document && allowed(edits.document), rows };
+  return withoutLockedValueEdits("rentalAgreementInvoice", {
+    document: edits?.document,
+    rows
+  });
 }
 
 /** An agreement's invoice edit as one invoice with these lines prints it. */

@@ -627,6 +627,10 @@ export function daysPastDue(asOfDate: string, dateDue: string | null) {
 }
 
 /** The columns that say whether an invoice went out. */
+/** The columns an invoice's state is read from: select them with this. */
+export const SALES_INVOICE_SEND_COLUMNS =
+  "status, postingDate, automationHoldReason, sentAt, sentTo, sendError, sendQueuedAt, sendVia" as const;
+
 export type SalesInvoiceSendFields = {
   status: string | null;
   postingDate: string | null;
@@ -635,6 +639,7 @@ export type SalesInvoiceSendFields = {
   sentTo: string | null;
   sendError: string | null;
   sendQueuedAt: string | null;
+  sendVia: string | null;
 };
 
 export type SalesInvoiceSendState =
@@ -663,9 +668,8 @@ export function salesInvoiceSendState(
   if (invoice.status === "Voided") return null;
   // Posted, as the header reads it: the post stamps a posting date.
   if (invoice.postingDate === null) return null;
-  // A Stripe send stamps `sentTo: "Stripe"`: Stripe emailed it, not Carbon.
   if (invoice.sentAt) {
-    return invoice.sentTo === "Stripe" ? "Sent via Stripe" : "Emailed";
+    return invoice.sendVia === "Stripe" ? "Sent via Stripe" : "Emailed";
   }
   // A queued send clears the last error, so an error beside a queue is older.
   // A queue nothing ended in time (the job never ran, or its failure write
@@ -707,6 +711,23 @@ export function salesInvoiceState(
       : "Draft";
   }
   return sendState === "Unsent" ? "Posted" : sendState;
+}
+
+/**
+ * The state a badge beside the invoice's own status adds at `asOf`, or null
+ * when the status already says it (Draft, Pending, a plain post, Voided).
+ */
+export function salesInvoiceStateBesideStatus(
+  invoice: SalesInvoiceSendFields,
+  asOf?: string
+): SalesInvoiceState | null {
+  const state = salesInvoiceState(invoice, asOf);
+  return state === "Draft" ||
+    state === "Pending" ||
+    state === "Posted" ||
+    state === "Voided"
+    ? null
+    : state;
 }
 
 /** A posted invoice not yet emailed and not sending can be sent. */

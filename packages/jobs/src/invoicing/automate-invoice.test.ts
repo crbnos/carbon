@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { SALES_INVOICE_SEND_FAILED } from "@carbon/database/sales-invoice-send";
 import { describe, expect, it } from "vitest";
 import {
-  INVOICE_SEND_FAILED,
   invoiceEmailCc,
   isPostedSalesInvoice,
   sendErrorText
@@ -103,6 +103,6 @@ describe("sendErrorText", () => {
     ["an empty text", "  "],
     ["nothing", undefined]
   ])("is never empty: %s reads as the email not going out", (_, error) => {
-    expect(sendErrorText(error)).toBe(INVOICE_SEND_FAILED);
+    expect(sendErrorText(error)).toBe(SALES_INVOICE_SEND_FAILED);
   });
 });

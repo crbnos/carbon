@@ -63,7 +63,12 @@ import {
   getSalesReturnOrderLines,
   getSalesTerms
 } from "./sales.service";
-import { getQuoteLinePricesByQuoteId, getQuoteLines } from "./sales.utils";
+import {
+  getQuoteLinePricesByQuoteId,
+  getQuoteLines,
+  type RentalInvoiceEditLine,
+  rentalAgreementInvoiceEdit
+} from "./sales.utils";
 
 // The sales documents as PDFs, read with the caller's client. The file
 // routes serve them; the operations that issue a document (quote finalize,
@@ -669,14 +674,14 @@ export async function renderRentalInvoicePreviewPdf(
     locale: string;
     rentalAgreementId: string;
     asOf: string;
-    lines: {
-      id: string;
+    lines: (RentalInvoiceEditLine & {
       description: string;
       unitPrice: number;
       taxPercent: number;
       taxCodeId: string | null;
-    }[];
-    edit: DocumentEdit | null;
+    })[];
+    /** The agreement's saved invoice edit: printed as each invoice it drafts copies it. */
+    agreementEdit: DocumentEdit | null;
     valueCollector?: ValueCollector;
   }
 ): Promise<{ body: Uint8Array; fileName: string }> {
@@ -711,7 +716,7 @@ export async function renderRentalInvoicePreviewPdf(
     companyId,
     companyGroupId,
     locale,
-    edit: args.edit,
+    edit: rentalAgreementInvoiceEdit(args.agreementEdit, lines),
     invoice: {
       invoiceId: "Preview",
       customerId: agreement.data.customerId!,

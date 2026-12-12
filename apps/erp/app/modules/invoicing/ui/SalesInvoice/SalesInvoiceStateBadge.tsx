@@ -3,18 +3,37 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SalesInvoiceState } from "~/modules/invoicing/invoicing.utils";
+import type {
+  SalesInvoiceSendFields,
+  SalesInvoiceState
+} from "~/modules/invoicing/invoicing.utils";
 
-/** An invoice's state (`salesInvoiceState`) as one colored badge. */
+/**
+ * An invoice's state (`salesInvoiceState`, or `salesInvoiceStateBesideStatus`)
+ * as one colored badge, with what the state needs said on hover: why it is
+ * held or not sent, and who got it when.
+ */
 export default function SalesInvoiceStateBadge({
   state,
-  tooltip
+  invoice
 }: {
   state: SalesInvoiceState;
-  tooltip?: string | null;
+  invoice: SalesInvoiceSendFields;
 }) {
   const { t } = useLingui();
+  // Named as the header named them, so the translations carry over.
+  const sentTo = invoice.sentTo ?? "";
+  const sentDate = invoice.sentAt ? formatDate(invoice.sentAt) : null;
+  const tooltip =
+    state === "Needs Review"
+      ? invoice.automationHoldReason
+      : state === "Emailed" && sentDate
+        ? t`To ${sentTo} on ${sentDate}`
+        : state === "Sent via Stripe" && sentDate
+          ? t`On ${sentDate}`
+          : null;
   switch (state) {
     case "Draft":
       return (
@@ -61,7 +80,10 @@ export default function SalesInvoiceStateBadge({
     case "Not sent":
       // A send that timed out, or failed with no message, has no error to show.
       return (
-        <Status color="red" tooltip={tooltip || t`The email did not go out`}>
+        <Status
+          color="red"
+          tooltip={invoice.sendError || t`The email did not go out`}
+        >
           <Trans>Not sent</Trans>
         </Status>
       );

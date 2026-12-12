@@ -160,12 +160,9 @@ describe("an agreement's invoice edit", () => {
   it("refuses a saved Issue Date or Due Date", () => {
     const template = resolveTemplate("salesInvoice", null);
     expect(
-      validateDocumentEdit(
-        "salesInvoice",
-        template,
-        dates,
-        editLockedTokens("rentalAgreementInvoice")
-      ).map((p) => [p.code, p.field])
+      validateDocumentEdit("rentalAgreementInvoice", template, dates).map(
+        (p) => [p.code, p.field]
+      )
     ).toEqual([
       ["valueLocked", "invoice.dateIssued"],
       ["valueLocked", "invoice.dateDue"]

@@ -27,6 +27,7 @@ cd packages/lib && pnpm exec vitest list
 - Who holds a work center's machine time: `src/production/occupancy.ts`; the one-job guard is `startMachineProductionEvent` (`src/production/event-writes.ts`).
 - Tracked materials before output, for the MES and the ERP's `completeOperation`: the read is `getRequiredScanShortfall` in `src/production/required-scans-read.ts`, the rule `unissuedTrackedMaterials` in `src/production/required-scans.ts`.
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
+- How a drafted invoice is posted and sent (its contract's or rental agreement's mode), and whether a person's Send goes through Stripe: `resolveInvoiceAutomation` and `salesInvoiceSendsViaStripe` in `src/invoice-automation.server.ts`, shared by the ERP and the jobs.
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 

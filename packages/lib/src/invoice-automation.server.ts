@@ -80,3 +80,20 @@ export async function resolveInvoiceAutomation(
   if (agreement.error) throw new Error(agreement.error.message);
   return agreement.data?.effectiveInvoiceAutomation ?? null;
 }
+
+/**
+ * Whether a person's Send of this posted invoice goes through Stripe: its own
+ * post was sent via Stripe, or its contract or rental agreement sends that way.
+ * Everything else is emailed.
+ */
+export async function salesInvoiceSendsViaStripe(
+  client: Client,
+  companyId: string,
+  invoice: { id: string; sendVia: string | null }
+): Promise<boolean> {
+  if (invoice.sendVia === "Stripe") return true;
+  return (
+    (await resolveInvoiceAutomation(client, companyId, invoice.id)) ===
+    "Post and Send via Stripe"
+  );
+}

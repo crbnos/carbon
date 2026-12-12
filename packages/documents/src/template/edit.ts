@@ -14,7 +14,12 @@ import type {
   DocumentTemplateType,
   HeaderParts
 } from "./schema";
-import { blockSchema, headerPartsSchema, valueEditsSchema } from "./schema";
+import {
+  blockSchema,
+  headerPartsSchema,
+  type ValueEdits,
+  valueEditsSchema
+} from "./schema";
 import { getTextEntries } from "./texts";
 import type { TextEntry } from "./texts/types";
 import { type TextProblem, validateTemplateText } from "./texts/validate";
@@ -412,12 +417,13 @@ export function isEmptyDocumentEdit(edit: DocumentEdit): boolean {
  * this document cannot fix it, and it must not stop the document's save.
  */
 export function validateDocumentEdit(
-  documentType: DocumentTemplateType,
+  editType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
-  edit: DocumentEdit,
-  /** The values this edit cannot change (`editLockedTokens`); the template's by default. */
-  locked?: ReadonlySet<string>
+  edit: DocumentEdit
 ): TextProblem[] {
+  // Both from the edit type, so no caller can check an edit without its locks.
+  const documentType = documentEditTemplateType(editType);
+  const locked = editLockedTokens(editType);
   const printed = applyDocumentEdit(template, edit);
   return [
     ...layoutProblems(documentType, template, edit),
@@ -501,7 +507,7 @@ function editTextProblems(
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit,
   printed: Pick<DocumentTemplate, "blocks" | "settings">,
-  locked: ReadonlySet<string> | undefined
+  locked: ReadonlySet<string>
 ): TextProblem[] {
   return validateTemplateText({
     documentType,
@@ -579,12 +585,9 @@ export async function editToPrint(args: {
   const template = await args.readTemplate();
   const templateType = documentEditTemplateType(documentType);
   const edit = diffDocumentEdit(templateType, template, draft);
-  const problems = validateDocumentEdit(
-    templateType,
-    template,
-    edit,
-    editLockedTokens(documentType)
-  ).filter((problem) => isDownload || isFigureProblem(problem));
+  const problems = validateDocumentEdit(documentType, template, edit).filter(
+    (problem) => isDownload || isFigureProblem(problem)
+  );
   return problems.length > 0
     ? { refused: problems.map((problem) => problem.message).join("\n") }
     : {
@@ -606,23 +609,32 @@ export function withoutLockedValues(
 ): DocumentEdit {
   const valueEdits = edit.settings.valueEdits;
   if (!valueEdits) return edit;
-  const locked = editLockedTokens(documentType);
-  const allowed = (values: Record<string, string> = {}) =>
-    Object.fromEntries(
-      Object.entries(values).filter(([token]) => !locked.has(token))
-    );
   return {
     ...edit,
     settings: {
       ...edit.settings,
-      valueEdits: {
-        document: allowed(valueEdits.document),
-        rows: Object.fromEntries(
-          Object.entries(valueEdits.rows ?? {})
-            .map(([key, values]) => [key, allowed(values)] as const)
-            .filter(([, values]) => Object.keys(values).length > 0)
-        )
-      }
+      valueEdits: withoutLockedValueEdits(documentType, valueEdits)
     }
+  };
+}
+
+/** Value edits without any value an edit of this type may not change; a row
+ *  left with none is dropped. */
+export function withoutLockedValueEdits(
+  documentType: DocumentEditType,
+  valueEdits: ValueEdits
+): ValueEdits {
+  const locked = editLockedTokens(documentType);
+  const allowed = (values: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(values).filter(([token]) => !locked.has(token))
+    );
+  return {
+    document: valueEdits.document && allowed(valueEdits.document),
+    rows: Object.fromEntries(
+      Object.entries(valueEdits.rows ?? {})
+        .map(([key, values]) => [key, allowed(values)] as const)
+        .filter(([, values]) => Object.keys(values).length > 0)
+    )
   };
 }

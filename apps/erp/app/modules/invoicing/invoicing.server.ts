@@ -39,6 +39,7 @@ import {
   resolveSalesOrderShipTo
 } from "@carbon/ee/rules.server";
 import { storage } from "@carbon/files";
+import { salesInvoiceSendsViaStripe } from "@carbon/lib/invoice-automation.server";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -607,13 +608,12 @@ export const voidSalesInvoice = defineServiceFn({
  *
  * @remarks
  * Refused for an invoice that is not posted, is voided, or was already sent.
- * With `customerContact`, emails the invoice to that contact and `cc`: the
- * invoice reads "Sending…" until the mail server accepts or refuses it.
- * Without it, queues invoice automation with `resend`: it sends through
- * Stripe when the invoice's recurring source sends via Stripe, otherwise by
- * email to the invoice's contact.
+ * The invoice reads "Sending…" until the send ends. An invoice whose own post
+ * was sent via Stripe, or whose contract or rental agreement sends via Stripe,
+ * goes through Stripe again and takes no contact. Any other invoice is
+ * emailed to `customerContact` (else the invoice's contact) and `cc`.
  *
- * @param customerContact - The customer contact to email. It must have an email address.
+ * @param customerContact - The customer contact to email, else the invoice's contact. It must have an email address.
  * @param cc - Who else gets a copy, instead of the default CC.
  * @param locale - Formats the emailed PDF and email, as Post's does.
  *
@@ -633,7 +633,7 @@ export const sendSalesInvoice = defineServiceFn({
     const invoice = await ctx.asCaller.supabase
       .from("salesInvoice")
       .select(
-        "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId"
+        "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
       )
       .eq("id", invoiceId)
       .eq("companyId", companyId)
@@ -655,12 +655,42 @@ export const sendSalesInvoice = defineServiceFn({
       return ctx.error("rule", "This invoice has already been sent");
     }
 
-    if (customerContact) {
+    const viaStripe = await salesInvoiceSendsViaStripe(
+      ctx.asSystem.supabase,
+      companyId,
+      invoice.data
+    ).catch((cause: unknown) => ({ cause }));
+    if (typeof viaStripe === "object") {
+      return ctx.error(
+        "internal",
+        "Failed to read how the invoice is sent",
+        viaStripe.cause
+      );
+    }
+
+    const sender = {
+      companyId,
+      invoiceId,
+      locale,
+      senderUserId: ctx.auditUserId
+    };
+    let started: service.SalesInvoiceSendStart;
+    if (viaStripe) {
+      started = await service.queueSalesInvoiceStripeSend(
+        ctx.asSystem.supabase,
+        sender
+      );
+    } else {
+      const customerContactId =
+        customerContact ?? invoice.data.invoiceCustomerContactId;
+      if (!customerContactId) {
+        return ctx.error("rule", "Choose a contact to email the invoice to");
+      }
       const refusal = await service.invoiceContactRefusal(
         ctx.asSystem.supabase,
         {
           companyId,
-          customerContactId: customerContact,
+          customerContactId,
           invoiceCustomerId:
             invoice.data.invoiceCustomerId ?? invoice.data.customerId
         }
@@ -674,35 +704,18 @@ export const sendSalesInvoice = defineServiceFn({
       if (refusal === "noEmail") {
         return ctx.error("rule", "The contact has no email address");
       }
-      const warning = await service.queueSalesInvoiceEmail(
-        ctx.asSystem.supabase,
-        {
-          companyId,
-          invoiceId,
-          customerContactId: customerContact,
-          cc: cc ?? [],
-          locale,
-          senderUserId: ctx.auditUserId
-        }
-      );
-      if (warning) return ctx.error("rule", warning);
-      return { invoiceId };
+      started = await service.queueSalesInvoiceEmail(ctx.asSystem.supabase, {
+        ...sender,
+        customerContactId,
+        cc: cc ?? []
+      });
     }
 
-    // A person's failed Stripe send retries through Stripe; otherwise the
-    // recurring source's mode decides.
-    const warning = await service.queueSalesInvoiceResend(
-      ctx.asSystem.supabase,
-      {
-        companyId,
-        invoiceId,
-        locale,
-        senderUserId: ctx.auditUserId,
-        viaStripe: invoice.data.sendVia === "Stripe"
-      }
-    );
-    if (warning) return ctx.error("rule", warning);
-    return { invoiceId };
+    if (started.started) return { invoiceId };
+    if ("refused" in started) {
+      return ctx.error("rule", "This invoice has already been sent");
+    }
+    return ctx.error("internal", started.failed, started.cause);
   }
 });
 /**

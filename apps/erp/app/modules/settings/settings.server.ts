@@ -22,7 +22,6 @@ import {
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
-  editLockedTokens,
   sectionConfigSchema,
   themeSchema,
   unknownVariables,
@@ -2285,12 +2284,7 @@ export const saveDocumentEdit = defineServiceFn({
       blocks: input.blocks as DocumentBlock[],
       settings: input.settings as DocumentSettings
     });
-    const problems = validateDocumentEdit(
-      templateType,
-      template,
-      edit,
-      editLockedTokens(documentType)
-    );
+    const problems = validateDocumentEdit(documentType, template, edit);
     if (problems.length > 0) {
       return ctx.error(
         "validation",

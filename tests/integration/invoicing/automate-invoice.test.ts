@@ -12,6 +12,7 @@ import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { endSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -21,7 +22,6 @@ import {
   INVOICE_SEND_STRIPE_NOT_CONNECTED,
   invoiceSentStampFailed,
   postSalesInvoiceUnattended,
-  endSendQueue,
   sendPostedInvoiceViaStripe
 } from "@packages/jobs/src/invoicing/automate-invoice";
 import { resolveInvoiceAutomation } from "@packages/lib/src/invoice-automation.server";
@@ -262,7 +262,8 @@ const invoiceOf = (company: Company) =>
       "sentAt",
       "sentTo",
       "sendError",
-      "sendQueuedAt"
+      "sendQueuedAt",
+      "sendVia"
     ])
     .where("id", "=", invoiceId(company))
     .executeTakeFirstOrThrow();
@@ -735,12 +736,10 @@ const email = (
   db = f.db,
   {
     recipient,
-    file,
     senderUserId,
     queuedAt
   }: {
     recipient?: { customerContactId: string; cc: string[] };
-    file?: boolean;
     senderUserId?: string;
     queuedAt?: string;
   } = {}
@@ -751,7 +750,6 @@ const email = (
     companyId: t.company.companyId,
     invoiceId: invoiceId(f),
     recipient,
-    file,
     senderUserId,
     queuedAt
   });
@@ -929,8 +927,7 @@ test("an email to a chosen contact and CC goes to both, files no other PDF, and 
     recipient: {
       customerContactId: `${f.prefix}-chosen-customer-contact`,
       cc: ["cc@buyer.com"]
-    },
-    file: false
+    }
   });
 
   expect(smtp.received.map(({ to }) => to)).toEqual([
@@ -950,7 +947,7 @@ test("a person's send of an invoice whose post filed no PDF files it", async ({
   company: f
 }) => {
   await posted(f);
-  await email(companies, jobClient(), f, f.db, { file: false });
+  await email(companies);
   expect(smtp.received).toHaveLength(1);
   expect(await documentsOf(f)).toMatchObject([
     { sourceDocument: "Sales Invoice", sourceDocumentId: invoiceId(f) }
@@ -1129,6 +1126,7 @@ test("a posted invoice goes through our Stripe account to its customer, and is s
   expect(await invoiceOf(f)).toMatchObject({
     sentAt: expect.anything(),
     sentTo: "Stripe",
+    sendVia: "Stripe",
     sendError: null
   });
   expect(await stripeLinksOf(f)).toEqual([{ externalId: "in_1" }]);
@@ -1313,12 +1311,11 @@ test("a person's Send that sent nothing ends its own queue, not a newer Send's",
     sendQueuedAt: "2026-12-10T09:00:00Z"
   });
   const end = (queuedAt: string) =>
-    endSendQueue({
-      client: jobClient().client,
-      companyId: company.companyId,
-      invoiceId: invoiceId(company),
+    endSalesInvoiceSendQueue(
+      jobClient().client,
+      { companyId: company.companyId, invoiceId: invoiceId(company) },
       queuedAt
-    });
+    );
 
   await end("2026-12-10T08:00:00Z");
   expect(await invoiceOf(company)).toMatchObject({

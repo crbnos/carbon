@@ -29,16 +29,7 @@ export default function SalesInvoiceLink({
       <Hyperlink to={path.to.salesInvoiceDetails(invoice.id)}>
         {invoice.invoiceId ?? t`Invoice`}
       </Hyperlink>
-      <SalesInvoiceStateBadge
-        state={state}
-        tooltip={
-          state === "Needs Review"
-            ? invoice.automationHoldReason
-            : state === "Not sent"
-              ? invoice.sendError
-              : null
-        }
-      />
+      <SalesInvoiceStateBadge state={state} invoice={invoice} />
     </HStack>
   );
 }

@@ -99,6 +99,8 @@ test("the sample invoice has one rent line per unit, keyed by the unit, with its
     lines: [
       {
         id: f.lineIds[0],
+        rentalAgreementLineId: f.lineIds[0],
+        rentalLineType: "Rent",
         description:
           "Oct 1, 2026 – Oct 31, 2026 · 31 days — Scissor lift 1 SN-1",
         unitPrice: 300,
@@ -107,6 +109,8 @@ test("the sample invoice has one rent line per unit, keyed by the unit, with its
       },
       {
         id: f.lineIds[1],
+        rentalAgreementLineId: f.lineIds[1],
+        rentalLineType: "Rent",
         description:
           "Oct 1, 2026 – Oct 31, 2026 · 31 days — Scissor lift 2 SN-2",
         unitPrice: 300,

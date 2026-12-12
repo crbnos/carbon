@@ -9,7 +9,6 @@ import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderRentalInvoicePreviewPdf } from "~/modules/sales/sales.pdf";
 import { getRentalNextInvoice } from "~/modules/sales/sales.service";
-import { rentalAgreementInvoiceEdit } from "~/modules/sales/sales.utils";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 
@@ -55,12 +54,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     id: `preview-${index + 1}`
   }));
 
-  const saved = await getDocumentEdit(client, {
+  const agreementEdit = await getDocumentEdit(client, {
     companyId,
     documentType: "rentalAgreementInvoice",
     documentId: id
   });
-  const edit = rentalAgreementInvoiceEdit(saved, lines);
 
   const { locale } = getPreferenceHeaders(request);
   const { body, fileName } = await renderRentalInvoicePreviewPdf(client, {
@@ -70,7 +68,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     rentalAgreementId: id,
     asOf: next.asOf,
     lines,
-    edit
+    agreementEdit
   });
 
   return new Response(new Uint8Array(body), {

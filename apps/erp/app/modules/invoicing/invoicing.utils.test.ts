@@ -14,7 +14,8 @@ import {
   salesInvoiceLineAmounts,
   salesInvoicePostChecks,
   salesInvoiceSendState,
-  salesInvoiceState
+  salesInvoiceState,
+  salesInvoiceStateBesideStatus
 } from "./invoicing.utils";
 
 const line = (
@@ -585,6 +586,7 @@ describe("salesInvoiceState", () => {
     sentTo: null,
     sendError: null,
     sendQueuedAt: null,
+    sendVia: null,
     ...overrides
   });
   const SENT_AT = "2026-12-02T09:00:00Z";
@@ -685,8 +687,31 @@ describe("salesInvoiceState", () => {
     });
   });
 
+  it.each([
+    ["a Draft", { status: "Draft", postingDate: null }, null],
+    ["a post left Pending", { status: "Pending", postingDate: null }, null],
+    ["a plain post", {}, null],
+    ["a voided invoice", { status: "Voided" }, null],
+    [
+      "a held Draft",
+      { status: "Draft", postingDate: null, automationHoldReason: "Held" },
+      "Needs Review"
+    ],
+    ["a queued send", { sendQueuedAt: QUEUED_AT }, "Sending"],
+    ["a failed send", { sendError: "550" }, "Not sent"]
+  ] as const)(
+    "beside its status, %s adds only what the status does not say",
+    (_, fields, beside) => {
+      expect(salesInvoiceStateBesideStatus(invoice(fields), AS_OF)).toBe(
+        beside
+      );
+    }
+  );
+
   it("a send stamped Stripe is Sent via Stripe", () => {
-    expect(decide(invoice({ sentAt: SENT_AT, sentTo: "Stripe" }))).toEqual({
+    expect(
+      decide(invoice({ sentAt: SENT_AT, sentTo: "Stripe", sendVia: "Stripe" }))
+    ).toEqual({
       state: "Sent via Stripe",
       sendState: "Sent via Stripe",
       canSend: false

@@ -6,6 +6,7 @@ import type {
   CollectedValues,
   DocumentBlock
 } from "@carbon/documents/template";
+import { editLockedTokens } from "@carbon/documents/template";
 import { describe, expect, it } from "vitest";
 import { valueTargets } from "./valueTargets";
 
@@ -39,7 +40,13 @@ const collected: CollectedValues = {
     }
   ]
 };
-const targets = valueTargets("purchaseOrder", blocks, {}, collected);
+const targets = valueTargets(
+  "purchaseOrder",
+  blocks,
+  {},
+  collected,
+  editLockedTokens("purchaseOrder")
+);
 
 describe("valueTargets", () => {
   it("lists changeable values per row, not amounts or quantities", () => {
@@ -62,7 +69,8 @@ describe("the same value printed twice in one panel", () => {
       [{ id: "header", type: "header", visible: true }],
       // The title prints in the header; the footer's words print after the blocks.
       { text: { title: "{issue.name}", issueNumber: "{issue.name}" } },
-      { document: { "issue.name": "Scratched" }, rows: [] }
+      { document: { "issue.name": "Scratched" }, rows: [] },
+      editLockedTokens("issue")
     );
     expect(targets.filter((t) => t.token === "issue.name")).toHaveLength(1);
   });

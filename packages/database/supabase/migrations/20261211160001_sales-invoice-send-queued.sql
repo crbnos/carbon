@@ -1,8 +1,9 @@
 -- When a person or a run starts an invoice email, the invoice shows "Sending…"
 -- until the mail server accepts or refuses it. The invoice email job clears
 -- sendQueuedAt when the send ends, either way (sentAt or sendError).
--- sendVia is how a person last sent the invoice (Post's Send Via, or Send), so
--- Send retries a failed Stripe send through Stripe.
+-- sendVia is how the invoice was last sent (Post's Send Via, Send, or its
+-- source's automation): "Sent via Stripe" reads it, and Send retries a failed
+-- Stripe send through Stripe.
 SET lock_timeout = '5s';
 
 ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendQueuedAt" TIMESTAMPTZ;
@@ -10,6 +11,12 @@ ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendVia" TEXT
   CHECK ("sendVia" IN ('Email', 'Stripe'));
 
 RESET lock_timeout;
+
+-- Before "sendVia", a Stripe send was marked only by "sentTo" = 'Stripe'. The
+-- send state reads "sendVia" alone.
+UPDATE "salesInvoice"
+SET "sendVia" = 'Stripe'
+WHERE "sentTo" = 'Stripe' AND "sendVia" IS NULL;
 
 -- Forked from 20261202123103_invoice-overdue-on-the-company-day.sql, the newest
 -- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt"

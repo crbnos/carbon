@@ -22,7 +22,6 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import type { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
-import { formatDate } from "@carbon/utils/date";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -62,7 +61,7 @@ import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
 import {
   canSendSalesInvoice,
-  salesInvoiceSendState
+  salesInvoiceStateBesideStatus
 } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { getPayInvoiceHref } from "~/modules/invoicing/ui/Payment/PaymentForm";
@@ -168,11 +167,10 @@ const SalesInvoiceHeader = () => {
   // Invoice automation outcome: a held draft waits for review; a posted
   // invoice was either sent (emailed or via Stripe), is sending, failed to
   // send, or was never sent (the last two can be sent from here).
-  const holdReason =
-    salesInvoice.status === "Draft" ? salesInvoice.automationHoldReason : null;
-  const sentTo = salesInvoice.sentTo ?? "";
-  const sentDate = formatDate(salesInvoice.sentAt);
-  const sendState = salesInvoiceSendState(salesInvoice, routeData.asOf);
+  const besideStatus = salesInvoiceStateBesideStatus(
+    salesInvoice,
+    routeData.asOf
+  );
   // A Stripe source's Send retries through Stripe, with no dialog; anything
   // else is emailed to the contact the dialog picks.
   const sendsViaStripe = routeData.sendsViaStripe;
@@ -356,24 +354,8 @@ const SalesInvoiceHeader = () => {
   const statusBadges = (
     <>
       <SalesInvoiceStatus status={salesInvoice.status} />
-      {holdReason && (
-        <Status color="orange" tooltip={holdReason}>
-          <Trans>Needs Review</Trans>
-        </Status>
-      )}
-      {sendState && sendState !== "Unsent" && (
-        <SalesInvoiceStateBadge
-          state={sendState}
-          tooltip={
-            sendState === "Emailed"
-              ? t`To ${sentTo} on ${sentDate}`
-              : sendState === "Sent via Stripe"
-                ? t`On ${sentDate}`
-                : sendState === "Not sent"
-                  ? salesInvoice.sendError
-                  : null
-          }
-        />
+      {besideStatus && (
+        <SalesInvoiceStateBadge state={besideStatus} invoice={salesInvoice} />
       )}
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a

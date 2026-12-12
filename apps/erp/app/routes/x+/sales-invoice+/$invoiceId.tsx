@@ -9,7 +9,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { createMappingService } from "@carbon/ee/accounting";
 import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
-import { resolveInvoiceAutomation } from "@carbon/lib/invoice-automation.server";
+import { salesInvoiceSendsViaStripe } from "@carbon/lib/invoice-automation.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
@@ -165,19 +165,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // The send state is judged at the server's time, so the browser's clock
   // cannot offer Send early or hide it late.
   const asOf = datetime.timestamp();
-  // Send retries a person's failed Stripe send through Stripe, as it does for
-  // a recurring source that sends via Stripe; anything else opens the email
-  // dialog.
-  let sendsViaStripe = salesInvoice.data?.sendVia === "Stripe";
-  if (
-    !sendsViaStripe &&
-    salesInvoice.data &&
-    canSendSalesInvoice(salesInvoice.data, asOf)
-  ) {
+  // Send goes through Stripe the way this invoice is sent; anything else
+  // opens the email dialog.
+  let sendsViaStripe = false;
+  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data, asOf)) {
     try {
-      sendsViaStripe =
-        (await resolveInvoiceAutomation(serviceRole, companyId, invoiceId)) ===
-        "Post and Send via Stripe";
+      sendsViaStripe = await salesInvoiceSendsViaStripe(
+        serviceRole,
+        companyId,
+        salesInvoice.data
+      );
     } catch (err) {
       logger.error("Failed to read the invoice's send mode", {
         companyId,

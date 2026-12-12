@@ -13,7 +13,13 @@ import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { salesInvoiceStatus } from "@carbon/database/lifecycle";
-import { waitForSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
+import {
+  markSalesInvoiceSendFailed,
+  markSalesInvoiceSent,
+  SALES_INVOICE_SEND_FAILED,
+  type SalesInvoiceSendVia,
+  waitForSalesInvoiceSendLock
+} from "@carbon/database/sales-invoice-send";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
 import {
@@ -57,7 +63,6 @@ export const INVOICE_SEND_NO_EMAIL = "The invoice contact has no email";
 export const INVOICE_SEND_NOT_CONFIGURED = "Email sending is not configured";
 export const INVOICE_SEND_NO_STRIPE = "No Stripe customer is linked";
 export const INVOICE_SEND_STRIPE_NOT_CONNECTED = "Stripe is not connected";
-export const INVOICE_SEND_FAILED = "The email did not go out";
 export const INVOICE_POST_INTERRUPTED =
   "Posting was interrupted — the invoice is still Pending";
 
@@ -386,30 +391,7 @@ export function sendErrorText(error: unknown): string {
       : error instanceof Error
         ? error.message
         : String(error ?? "");
-  return message.trim() || INVOICE_SEND_FAILED;
-}
-
-/** Ends a person's queued send that its run left open; a newer queue stays. */
-export async function endSendQueue(args: {
-  client: Client;
-  companyId: string;
-  invoiceId: string;
-  queuedAt: string;
-}) {
-  const { client, companyId, invoiceId, queuedAt } = args;
-  const ended = await client
-    .from("salesInvoice")
-    .update({ sendQueuedAt: null })
-    .eq("id", invoiceId)
-    .eq("companyId", companyId)
-    .eq("sendQueuedAt", queuedAt);
-  if (ended.error) {
-    logger.error("Failed to end an invoice send queue", {
-      companyId,
-      invoiceId,
-      error: ended.error
-    });
-  }
+  return message.trim() || SALES_INVOICE_SEND_FAILED;
 }
 
 async function stampSendError(
@@ -421,21 +403,50 @@ async function stampSendError(
   queuedAt?: string
 ): Promise<EmailOutcome> {
   sendError = sendErrorText(sendError);
-  let update = client
-    .from("salesInvoice")
-    .update({ sendError, sendQueuedAt: null })
-    .eq("id", invoiceId)
-    .eq("companyId", companyId);
-  if (queuedAt) update = update.eq("sendQueuedAt", queuedAt);
-  const stamped = await update;
-  if (stamped.error) {
+  const error = await markSalesInvoiceSendFailed(
+    client,
+    { companyId, invoiceId },
+    { sendError, queuedAt }
+  );
+  if (error) {
     logger.error("Failed to record an invoice send error", {
       companyId,
       invoiceId,
-      error: stamped.error
+      error
     });
   }
   return { emailed: false, sendError };
+}
+
+/** Records a send that went out. A failed stamp is a send error, not a clean
+ *  send: without `sentAt` the invoice reads as unsent and a Send would send it
+ *  again, so it must show in Needs Review. */
+async function stampSent(
+  client: Client,
+  companyId: string,
+  invoiceId: string,
+  sent: { sentTo: string; sendVia: SalesInvoiceSendVia },
+  queuedAt?: string
+): Promise<EmailOutcome> {
+  const error = await markSalesInvoiceSent(
+    client,
+    { companyId, invoiceId },
+    { ...sent, sentAt: datetime.timestamp() }
+  );
+  if (!error) return { emailed: true, sentTo: sent.sentTo };
+  logger.error("Invoice sent but the sent stamp failed", {
+    companyId,
+    invoiceId,
+    sendVia: sent.sendVia,
+    error
+  });
+  return stampSendError(
+    client,
+    companyId,
+    invoiceId,
+    invoiceSentStampFailed(sent.sentTo, error.message),
+    queuedAt
+  );
 }
 
 /** The recurring source's owner — the contract's or agreement's salesperson,
@@ -748,8 +759,6 @@ export async function attachPostedInvoicePdf(args: {
  *
  * @param args.recipient - The contact and CC a person chose. The CC replaces
  *   the default CC and the receivables mailbox.
- * @param args.file - False when the invoice's post already filed its PDF:
- *   the PDF is rendered for the attachment only, unless none is filed.
  * @param args.senderUserId - The person who posted or sent it.
  * @param args.queuedAt - The `sendQueuedAt` this send ends; a failure leaves
  *   a newer queue alone.
@@ -763,8 +772,6 @@ export async function emailPostedInvoice(args: {
   invoiceId: string;
   /** The person's choice; absent = the invoice's stored contact and the default CC. */
   recipient?: { customerContactId: string; cc: string[] };
-  /** False when the invoice's post already filed its PDF. Default true. */
-  file?: boolean;
   locale?: string;
   senderUserId?: string;
   queuedAt?: string;
@@ -780,7 +787,6 @@ async function emailLockedInvoice(args: {
   companyId: string;
   invoiceId: string;
   recipient?: { customerContactId: string; cc: string[] };
-  file?: boolean;
   locale?: string;
   senderUserId?: string;
   queuedAt?: string;
@@ -838,33 +844,30 @@ async function emailLockedInvoice(args: {
         args.senderUserId
           ? getSenderEmail(client, companyId, invoiceId, args.senderUserId)
           : null,
-        args.file === false
-          ? hasFiledInvoicePdf(client, companyId, invoiceId)
-          : true
+        hasFiledInvoicePdf(client, companyId, invoiceId)
       ]);
     if (company.error) throw new Error(company.error.message);
     if (!company.data.companyGroupId) {
       throw new Error("The company has no company group");
     }
 
-    // Filed by the post, unless its filing failed: then this send files it.
-    const { document, pdf } =
-      args.file === false && filed
-        ? await renderInvoicePdf({
-            client,
-            companyId,
-            companyGroupId: company.data.companyGroupId,
-            invoiceId,
-            locale
-          })
-        : await fileInvoicePdf({
-            client,
-            companyId,
-            companyGroupId: company.data.companyGroupId,
-            invoiceId,
-            opportunityId: invoice.data.opportunityId,
-            locale
-          });
+    // Filed once, by the post or an earlier run: an unfiled one is filed here.
+    const { document, pdf } = filed
+      ? await renderInvoicePdf({
+          client,
+          companyId,
+          companyGroupId: company.data.companyGroupId,
+          invoiceId,
+          locale
+        })
+      : await fileInvoicePdf({
+          client,
+          companyId,
+          companyGroupId: company.data.companyGroupId,
+          invoiceId,
+          opportunityId: invoice.data.opportunityId,
+          locale
+        });
 
     const receivablesEmail = settings.data?.accountsReceivableEmail || null;
     const replyTo = receivablesEmail ?? ownerEmail ?? senderEmail ?? undefined;
@@ -921,29 +924,13 @@ async function emailLockedInvoice(args: {
     // No transport: nothing left the building, so it is not "sent".
     if (!sent.data) return fail(INVOICE_SEND_NOT_CONFIGURED);
 
-    const sentTo = [recipient.email, ...cc].join(", ");
-    const stamped = await client
-      .from("salesInvoice")
-      .update({
-        sentAt: datetime.timestamp(),
-        sentTo,
-        sendError: null,
-        sendQueuedAt: null
-      })
-      .eq("id", invoiceId)
-      .eq("companyId", companyId);
-    if (stamped.error) {
-      // The email went out, but without `sentAt` the invoice reads as unsent
-      // and a Send would email it again: say so on the invoice (it shows in
-      // Needs Review) instead of reporting a clean send.
-      logger.error("Invoice emailed but the sent stamp failed", {
-        companyId,
-        invoiceId,
-        error: stamped.error
-      });
-      return fail(invoiceSentStampFailed(sentTo, stamped.error.message));
-    }
-    return { emailed: true, sentTo };
+    return stampSent(
+      client,
+      companyId,
+      invoiceId,
+      { sentTo: [recipient.email, ...cc].join(", "), sendVia: "Email" },
+      args.queuedAt
+    );
   } catch (error) {
     logger.error("Emailing a posted invoice failed", {
       companyId,
@@ -991,6 +978,14 @@ async function sendLockedInvoiceViaStripe(args: {
   const { client, db, companyId, invoiceId } = args;
   const fail = (sendError: string) =>
     stampSendError(client, companyId, invoiceId, sendError, args.queuedAt);
+  const sentViaStripe = () =>
+    stampSent(
+      client,
+      companyId,
+      invoiceId,
+      { sentTo: "Stripe", sendVia: "Stripe" },
+      args.queuedAt
+    );
 
   // The view, for its `totalAmount`; `baseStatus` is the stored status.
   const invoice = await client
@@ -1007,30 +1002,6 @@ async function sendLockedInvoiceViaStripe(args: {
   // with no send error — the digest counts it as posted.
   if ((invoice.data.totalAmount ?? 0) <= 0) return { emailed: false };
 
-  const stampSent = async () => {
-    const stamped = await client
-      .from("salesInvoice")
-      .update({
-        sentAt: datetime.timestamp(),
-        sentTo: "Stripe",
-        sendError: null,
-        sendQueuedAt: null
-      })
-      .eq("id", invoiceId)
-      .eq("companyId", companyId);
-    if (stamped.error) {
-      // A Send retry is safe here — the linked Stripe invoice stops a second
-      // send — but the invoice must not read as cleanly sent.
-      logger.error("Invoice sent via Stripe but the sent stamp failed", {
-        companyId,
-        invoiceId,
-        error: stamped.error
-      });
-      return fail(invoiceSentStampFailed("Stripe", stamped.error.message));
-    }
-    return { emailed: true, sentTo: "Stripe" } as const;
-  };
-
   try {
     // A Stripe invoice already linked means an earlier attempt sent it and
     // only the stamp was lost: a second send would bill the customer twice.
@@ -1043,7 +1014,7 @@ async function sendLockedInvoiceViaStripe(args: {
       .eq("companyId", companyId)
       .maybeSingle();
     if (linked.error) throw new Error(linked.error.message);
-    if (linked.data?.externalId) return stampSent();
+    if (linked.data?.externalId) return sentViaStripe();
 
     const stripeAccountId = await getStripeConnectAccountId(client, companyId);
     if (!stripeAccountId) {
@@ -1076,7 +1047,7 @@ async function sendLockedInvoiceViaStripe(args: {
           { metadata }
         )
     });
-    return stampSent();
+    return sentViaStripe();
   } catch (error) {
     logger.error("Sending a posted invoice via Stripe failed", {
       companyId,
