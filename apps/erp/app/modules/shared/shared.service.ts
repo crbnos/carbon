@@ -95,9 +95,9 @@ import { TEMPLATE_ASSET_PREFIX } from "@carbon/database/dataset-assets";
 import type { AutomaticJournalStatus } from "@carbon/database/journal-posting-status";
 import {
   assertPostingStatusUnchanged,
-  journalPostingStatus,
   type OptionalDefaultRole,
   readAccountingCutoverDate,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
@@ -5741,57 +5741,32 @@ export async function importStockQuantities(
   // 3. accounting context — resolved BEFORE the transaction, as
   // post-inventory-adjustment / post-inventory-count do (REST hops
   // mid-transaction park the size-1 pool in idle-in-transaction).
-  const today = datetime
-    .today(await resolveCompanyTimeZone(db, companyId))
-    .toString();
-  const nowIso = datetime.timestamp();
-
   // The journal is Provisional before the company's accounting cutover and
   // Posted after it. Read here to decide whether to resolve a period, and
   // again inside the transaction. A Provisional journal has no period.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
+  // Journal lines get the group's Item / ItemPostingGroup / Location tags.
+  const { timeZone, postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
+  const today = datetime.today(timeZone).toString();
+  const nowIso = datetime.timestamp();
   const accountingPeriodId =
     postingStatus === "Posted"
       ? await getCurrentAccountingPeriod(companyId, db, today)
       : null;
-
-  // Active dimensions for the company group — journal lines get Item /
-  // ItemPostingGroup / Location tags.
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const dimensions = await many(
-    db,
-    "dimension",
-    {
-      companyGroupId: companyRecord.data.companyGroupId!,
-      active: true,
-      entityType: ["Item", "ItemPostingGroup", "Location"]
-    },
-    { columns: ["id", "entityType"] }
-  );
-  // Fail closed: journal lines must not silently lose dimension tags.
-  if (dimensions.error) throw new Error("Failed to fetch dimensions");
-  for (const dim of dimensions.data ?? []) {
-    if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
 
   const accounting = {
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
       inventoryAdjustmentVarianceAccount:
-        accountDefaults.data.inventoryAdjustmentVarianceAccount
+        accountDefaults.inventoryAdjustmentVarianceAccount
     },
     description: "Inventory Adjustment — CSV import",
     userId,

@@ -66,6 +66,7 @@ import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
   journalPostingStatus,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
@@ -12679,32 +12680,18 @@ async function loadAccounting(
   input: z.output<typeof recostSerialUnitInput>,
   postingStatus: AutomaticJournalStatus
 ) {
-  const [defaults, offsetAccount, company] = await inOrder([
-    () => getDefaultPostingGroup(db, companyId),
-    () => getOffsetAccount(db, companyId, input.offsetAccountId),
-    () =>
-      db
-        .selectFrom("company")
-        .select("companyGroupId")
-        .where("id", "=", companyId)
-        .executeTakeFirst()
+  const context = await readPostingContext(db, companyId, [
+    "Item",
+    "ItemPostingGroup",
+    "Location"
   ]);
-  if (defaults.error || !defaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-  if (!company) throw new Error("Failed to fetch company");
-  // Fail closed: journal lines must not silently lose dimension tags.
-  const dimensionRows = await db
-    .selectFrom("dimension")
-    .select(["id", "entityType"])
-    .where("companyGroupId", "=", company.companyGroupId)
-    .where("active", "=", true)
-    .where("entityType", "in", ["Item", "ItemPostingGroup", "Location"])
-    .execute();
+  const offsetAccount = await getOffsetAccount(
+    db,
+    companyId,
+    input.offsetAccountId
+  );
   const dimensions: Record<string, string> = {};
-  for (const row of dimensionRows) {
-    if (row.entityType) dimensions[row.entityType] = row.id;
-  }
+  for (const row of context.dimensions) dimensions[row.entityType] = row.id;
   // A Provisional journal has no accounting period.
   const accountingPeriodId =
     postingStatus === "Posted"
@@ -12713,8 +12700,8 @@ async function loadAccounting(
   return {
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: defaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: defaults.data.finishedGoodsAccount
+      rawMaterialsAccount: context.accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: context.accountDefaults.finishedGoodsAccount
     },
     offsetAccount,
     dimensions
@@ -13119,51 +13106,30 @@ export async function postInventoryCount(
   // before the company's accounting cutover, Posted after it. Resolve the
   // status + period BEFORE the transaction (REST hops mid-transaction park
   // the size-1 pool in idle-in-transaction); the status is read again inside.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
+  // Journal lines get the group's Item / ItemPostingGroup / Location tags
+  // (post-shipment precedent).
+  const { postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
   // A Provisional journal has no accounting period.
   const accountingPeriodId =
     postingStatus === "Posted"
       ? await getCurrentAccountingPeriod(companyId, db, today)
       : null;
-
-  // Active dimensions for the company group (post-shipment precedent) —
-  // journal lines get Item / ItemPostingGroup / Location tags.
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const dimensions = await many(
-    db,
-    "dimension",
-    {
-      companyGroupId: companyRecord.data.companyGroupId!,
-      active: true,
-      entityType: ["Item", "ItemPostingGroup", "Location"]
-    },
-    { columns: ["id", "entityType"] }
-  );
-  // Fail closed: journal lines must not silently lose dimension tags.
-  if (dimensions.error) throw new Error("Failed to fetch dimensions");
-  for (const dim of dimensions.data ?? []) {
-    if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
 
   const accounting = {
     postingStatus,
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
       inventoryAdjustmentVarianceAccount:
-        accountDefaults.data.inventoryAdjustmentVarianceAccount
+        accountDefaults.inventoryAdjustmentVarianceAccount
     },
     description: comment,
     userId,
@@ -15268,37 +15234,14 @@ export async function postStockMovementCorrection(
   // A correction that carries value posts a journal: Provisional before the
   // company's accounting cutover, Posted after it. Read here to decide
   // whether to resolve a period, and again inside the transaction.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
+  const { postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const companyGroupId = companyRecord.data.companyGroupId;
-  if (companyGroupId) {
-    const dimensions = await many(
-      db,
-      "dimension",
-      {
-        companyGroupId,
-        active: true,
-        entityType: ["Item", "ItemPostingGroup", "Location"]
-      },
-      { columns: ["id", "entityType"] }
-    );
-    if (dimensions.error) throw new Error("Failed to fetch dimensions");
-    for (const dim of dimensions.data ?? []) {
-      if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-    }
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
 
   // Resolve the accounting period BEFORE opening the Kysely transaction —
   // the REST client mid-transaction parks the (size 1) pool. The period is
@@ -15322,10 +15265,10 @@ export async function postStockMovementCorrection(
     postingStatus,
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
       inventoryAdjustmentVarianceAccount:
-        accountDefaults.data.inventoryAdjustmentVarianceAccount
+        accountDefaults.inventoryAdjustmentVarianceAccount
     },
     description: `Stock Movement Correction — ${resolvedComment}`,
     userId,
@@ -21722,41 +21665,26 @@ async function returnWriteOffAccounting(
     userId: string;
   }
 ): Promise<NonNullable<BookAdjustmentArgs["accounting"]>> {
-  const [accountDefaults, company] = await Promise.all([
-    getDefaultPostingGroup(db, companyId),
-    single(db, "company", { id: companyId }, { columns: ["companyGroupId"] })
-  ]);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
   // The Item / ItemPostingGroup / Location tags every adjustment carries.
+  const context = await readPostingContext(db, companyId, [
+    "Item",
+    "ItemPostingGroup",
+    "Location"
+  ]);
+  const { accountDefaults } = context;
   const dimensions: Record<string, string> = {};
-  if (company.data?.companyGroupId) {
-    const active = await many(
-      db,
-      "dimension",
-      {
-        companyGroupId: company.data.companyGroupId,
-        active: true,
-        entityType: ["Item", "ItemPostingGroup", "Location"]
-      },
-      { columns: ["id", "entityType"] }
-    );
-    for (const dim of active.data ?? []) {
-      if (dim.entityType) dimensions[dim.entityType] = dim.id;
-    }
-  }
+  for (const dim of context.dimensions) dimensions[dim.entityType] = dim.id;
   return {
     postingStatus: args.postingStatus,
     accountingPeriodId: args.accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
       inventoryAdjustmentVarianceAccount:
-        accountDefaults.data.inventoryAdjustmentVarianceAccount
+        accountDefaults.inventoryAdjustmentVarianceAccount
     },
     offsetAccount: resolveDefaultAccount(
-      accountDefaults.data,
+      accountDefaults,
       "scrapAccount",
       args.postingStatus
     ).accountId,
@@ -22124,55 +22052,23 @@ export async function postShipment(
             });
             if (customer.error) throw new Error("Failed to fetch customer");
 
-            const companyRecord = await single(
-              db,
-              "company",
-              { id: companyId },
-              { columns: ["companyGroupId"] }
-            );
-            if (companyRecord.error) throw new Error("Failed to fetch company");
-            const companyGroupId = companyRecord.data.companyGroupId;
-
             // Every shipment posts its journal: Provisional before the
             // company's accounting cutover, Posted after it. Read here to
             // decide whether to resolve a period, and again inside the
             // transaction.
-            const postingStatus = await journalPostingStatus(db, companyId);
-
-            const accountDefaults = await getDefaultPostingGroup(db, companyId);
-            if (accountDefaults.error || !accountDefaults.data) {
-              throw new Error("Error getting account defaults");
-            }
-
-            // Guarded like the return-shipment branches: a company with no
-            // group has no dimensions to read.
-            const dimensions = companyGroupId
-              ? await many(
-                  db,
-                  "dimension",
-                  {
-                    companyGroupId,
-                    active: true,
-                    entityType: [
-                      "Customer",
-                      "CustomerType",
-                      "Item",
-                      "ItemPostingGroup",
-                      "Location",
-                      "CostCenter",
-                      "FixedAssetClass"
-                    ]
-                  },
-                  { columns: ["id", "entityType"] }
-                )
-              : null;
-
-            const dimensionMap = new Map<string, string>();
-            if (dimensions?.data) {
-              for (const dim of dimensions.data) {
-                if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-              }
-            }
+            const { postingStatus, accountDefaults, dimensions } =
+              await readPostingContext(db, companyId, [
+                "Customer",
+                "CustomerType",
+                "Item",
+                "ItemPostingGroup",
+                "Location",
+                "CostCenter",
+                "FixedAssetClass"
+              ]);
+            const dimensionMap = new Map<string, string>(
+              dimensions.map((dim) => [dim.entityType, dim.id])
+            );
 
             const itemLedgerInserts: ItemLedgerInsert[] = [];
 
@@ -22198,7 +22094,7 @@ export async function postShipment(
             const warrantyExpenseAccount =
               warrantyReturnLineIds.size > 0
                 ? serviceCoverageAccount(
-                    accountDefaults.data,
+                    accountDefaults,
                     "Warranty",
                     postingStatus
                   )
@@ -23113,7 +23009,7 @@ export async function postShipment(
                 externalDocumentId: salesOrder.data.customerReference,
                 customerId: salesOrder.data.customerId,
                 customerTypeId: customer.data.customerTypeId ?? null,
-                defaults: accountDefaults.data,
+                defaults: accountDefaults,
                 lines: journalShipmentLines,
                 relievedCostByItem,
                 fixedAssetSales
@@ -23748,53 +23644,25 @@ export async function postShipment(
             // company's accounting cutover, Posted after it. Read here to
             // decide whether to resolve a period, and again inside the
             // transaction.
-            const postingStatus = await journalPostingStatus(db, companyId);
-
-            const accountDefaults = await getDefaultPostingGroup(db, companyId);
-            if (accountDefaults.error || !accountDefaults.data) {
-              throw new Error("Error getting account defaults");
-            }
-
             // GL dimensions for the return shipment journal (item, item group,
             // customer, customer type, location).
-            const [company, customer] = await inOrder([
-              () =>
-                single(
-                  db,
-                  "company",
-                  { id: companyId },
-                  { columns: ["companyGroupId"] }
-                ),
-              () =>
-                single(
-                  db,
-                  "customer",
-                  { id: salesReturnOrder.data.customerId, companyId },
-                  { columns: ["id", "customerTypeId"] }
-                )
-            ]);
-            const dimensions = company?.data?.companyGroupId
-              ? await many(
-                  db,
-                  "dimension",
-                  {
-                    companyGroupId: company.data.companyGroupId,
-                    active: true,
-                    entityType: [
-                      "CustomerType",
-                      "Customer",
-                      "ItemPostingGroup",
-                      "Item",
-                      "Location"
-                    ]
-                  },
-                  { columns: ["id", "entityType"] }
-                )
-              : null;
-            const dimensionMap = new Map<string, string>();
-            for (const dim of dimensions?.data ?? []) {
-              if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-            }
+            const { postingStatus, accountDefaults, dimensions } =
+              await readPostingContext(db, companyId, [
+                "CustomerType",
+                "Customer",
+                "ItemPostingGroup",
+                "Item",
+                "Location"
+              ]);
+            const customer = await single(
+              db,
+              "customer",
+              { id: salesReturnOrder.data.customerId, companyId },
+              { columns: ["id", "customerTypeId"] }
+            );
+            const dimensionMap = new Map<string, string>(
+              dimensions.map((dim) => [dim.entityType, dim.id])
+            );
             const customerTypeId = customer?.data?.customerTypeId ?? null;
 
             const itemLedgerInserts: ItemLedgerInsert[] = [];
@@ -24006,7 +23874,7 @@ export async function postShipment(
                 locationId: shipmentHeader.locationId,
                 partyId: salesReturnOrder.data.customerId,
                 partyTypeId: customerTypeId,
-                defaults: accountDefaults.data,
+                defaults: accountDefaults,
                 items: returnedItems
               });
               if (journal.lines.length > 0) {
@@ -24191,57 +24059,30 @@ export async function postShipment(
             // company's accounting cutover, Posted after it. Read here to
             // decide whether to resolve a period, and again inside the
             // transaction.
-            const postingStatus = await journalPostingStatus(db, companyId);
+            // GL dimensions for the return shipment journal (item, item group,
+            // supplier, supplier type, location).
+            const { postingStatus, accountDefaults, dimensions } =
+              await readPostingContext(db, companyId, [
+                "SupplierType",
+                "Supplier",
+                "ItemPostingGroup",
+                "Item",
+                "Location"
+              ]);
 
             const returnLineById = new Map(
               (purchaseReturnOrderLines.data ?? []).map((l) => [l.id, l])
             );
 
-            const accountDefaults = await getDefaultPostingGroup(db, companyId);
-            if (accountDefaults.error || !accountDefaults.data) {
-              throw new Error("Error getting account defaults");
-            }
-
-            // GL dimensions for the return shipment journal (item, item group,
-            // supplier, supplier type, location).
-            const [company, supplier] = await inOrder([
-              () =>
-                single(
-                  db,
-                  "company",
-                  { id: companyId },
-                  { columns: ["companyGroupId"] }
-                ),
-              () =>
-                single(
-                  db,
-                  "supplier",
-                  { id: purchaseReturnOrder.data.supplierId, companyId },
-                  { columns: ["id", "supplierTypeId"] }
-                )
-            ]);
-            const dimensions = company?.data?.companyGroupId
-              ? await many(
-                  db,
-                  "dimension",
-                  {
-                    companyGroupId: company.data.companyGroupId,
-                    active: true,
-                    entityType: [
-                      "SupplierType",
-                      "Supplier",
-                      "ItemPostingGroup",
-                      "Item",
-                      "Location"
-                    ]
-                  },
-                  { columns: ["id", "entityType"] }
-                )
-              : null;
-            const dimensionMap = new Map<string, string>();
-            for (const dim of dimensions?.data ?? []) {
-              if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-            }
+            const supplier = await single(
+              db,
+              "supplier",
+              { id: purchaseReturnOrder.data.supplierId, companyId },
+              { columns: ["id", "supplierTypeId"] }
+            );
+            const dimensionMap = new Map<string, string>(
+              dimensions.map((dim) => [dim.entityType, dim.id])
+            );
             const supplierTypeId = supplier?.data?.supplierTypeId ?? null;
 
             const itemLedgerInserts: ItemLedgerInsert[] = [];
@@ -24748,7 +24589,7 @@ export async function postShipment(
                 locationId: shipmentHeader.locationId,
                 partyId: purchaseReturnOrder.data.supplierId,
                 partyTypeId: supplierTypeId,
-                defaults: accountDefaults.data,
+                defaults: accountDefaults,
                 items: returnedItems
               });
               if (journal.lines.length > 0) {
@@ -27185,45 +27026,19 @@ async function planInventoryAdjustment(
 
   // Every adjustment that carries value posts a journal: Provisional before
   // the company's accounting cutover, Posted after it. Read here to decide
-  // whether to resolve a period, and again inside the transaction.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
-  // Active dimensions for the company group (post-shipment precedent) —
-  // journal lines get Item / ItemPostingGroup / Location tags.
+  // whether to resolve a period, and again inside the transaction. Journal
+  // lines get the group's dimension tags (post-shipment precedent).
+  const { postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location",
+      "ScrapReason",
+      "WorkCenter",
+      "Employee"
+    ]);
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const dimensions = await many(
-    db,
-    "dimension",
-    {
-      companyGroupId: companyRecord.data.companyGroupId!,
-      active: true,
-      entityType: [
-        "Item",
-        "ItemPostingGroup",
-        "Location",
-        "ScrapReason",
-        "WorkCenter",
-        "Employee"
-      ]
-    },
-    { columns: ["id", "entityType"] }
-  );
-  // Fail closed: journal lines must not silently lose dimension tags.
-  if (dimensions.error) throw new Error("Failed to fetch dimensions");
-  for (const dim of dimensions.data ?? []) {
-    if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
   // Resolved before the posting transaction opens: given `db`, it runs and
   // commits its own short transaction. A Provisional journal has no period.
   const accountingPeriodId =
@@ -27234,10 +27049,10 @@ async function planInventoryAdjustment(
     postingStatus,
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
       inventoryAdjustmentVarianceAccount:
-        accountDefaults.data.inventoryAdjustmentVarianceAccount
+        accountDefaults.inventoryAdjustmentVarianceAccount
     },
     description: comment?.trim()
       ? `Inventory Adjustment — ${comment.trim()}`
@@ -27392,7 +27207,7 @@ async function planInventoryAdjustment(
   // account.
   const scrapAccountingFor = (description: string) => {
     const scrapAccountId = resolveDefaultAccount(
-      accountDefaults.data,
+      accountDefaults,
       "scrapAccount",
       postingStatus
     ).accountId;
@@ -32132,44 +31947,15 @@ async function loadConsumeAccountingContext(
   db: Kysely<KyselyDatabase>,
   companyId: string
 ) {
-  const companyRecord = await single(
+  const { accountDefaults, dimensions } = await readPostingContext(
     db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
+    companyId,
+    ["ItemPostingGroup", "Item", "Location", "Project", "ProjectElement"]
   );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
-  const dimensions = await many(
-    db,
-    "dimension",
-    {
-      companyGroupId: companyRecord.data.companyGroupId!,
-      active: true,
-      entityType: [
-        "ItemPostingGroup",
-        "Item",
-        "Location",
-        "Project",
-        "ProjectElement"
-      ]
-    },
-    { columns: ["id", "entityType"] }
+  const dimensionMap = new Map<string, string>(
+    dimensions.map((dim) => [dim.entityType, dim.id])
   );
-
-  const dimensionMap = new Map<string, string>();
-  if (dimensions.data) {
-    for (const dim of dimensions.data) {
-      if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-    }
-  }
-
-  return { accountDefaults: accountDefaults.data, dimensionMap };
+  return { accountDefaults, dimensionMap };
 }
 
 type ConsumeAccountDefaults = Awaited<
@@ -34316,48 +34102,26 @@ async function loadScrapAccountingContext(
   db: Kysely<KyselyDatabase>,
   companyId: string
 ) {
-  const [company, postingStatus, accountDefaults, timeZone] = await Promise.all(
-    [
-      single(db, "company", { id: companyId }, { columns: ["companyGroupId"] }),
-      // Provisional before the company's accounting cutover, Posted after it.
-      journalPostingStatus(db, companyId),
-      getDefaultPostingGroup(db, companyId),
-      getCompanyTimeZone(db, companyId)
-    ]
+  // Provisional before the company's accounting cutover, Posted after it.
+  const { postingStatus, accountDefaults, dimensions, timeZone } =
+    await readPostingContext(db, companyId, [
+      "ItemPostingGroup",
+      "Item",
+      "Location",
+      "ScrapReason",
+      "WorkCenter",
+      "Employee",
+      "Project",
+      "ProjectElement"
+    ]);
+  const dimensionMap = new Map<string, string>(
+    dimensions.map((dim) => [dim.entityType, dim.id])
   );
-  if (company.error) throw new Error("Failed to fetch company");
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
-  const dimensions = await many(
-    db,
-    "dimension",
-    {
-      companyGroupId: company.data.companyGroupId!,
-      active: true,
-      entityType: [
-        "ItemPostingGroup",
-        "Item",
-        "Location",
-        "ScrapReason",
-        "WorkCenter",
-        "Employee",
-        "Project",
-        "ProjectElement"
-      ]
-    },
-    { columns: ["id", "entityType"] }
-  );
-  const dimensionMap = new Map<string, string>();
-  for (const dim of dimensions.data ?? []) {
-    if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-  }
 
   const today = datetime.today(timeZone).toString();
   return {
     postingStatus,
-    accountDefaults: accountDefaults.data,
+    accountDefaults,
     dimensionMap,
     today,
     // A Provisional journal has no accounting period.
@@ -34367,7 +34131,7 @@ async function loadScrapAccountingContext(
         : null,
     // An empty scrapAccount falls back to the variance account.
     scrapAccountId: resolveDefaultAccount(
-      accountDefaults.data,
+      accountDefaults,
       "scrapAccount",
       postingStatus
     ).accountId
@@ -36000,95 +35764,67 @@ export async function issueMaterial(
         throw new NotFoundError("Job operation not found");
       }
 
-      const [makeMethodRes, jobRes, trackedEntitiesRes, companyRecordScrapOp] =
-        await inOrder([
-          () =>
-            single(
-              db,
-              "jobMakeMethod",
-              { id: operation.jobMakeMethodId, companyId },
-              {
-                columns: [
-                  "id",
-                  "itemId",
-                  "requiresSerialTracking",
-                  "requiresBatchTracking",
-                  "parentMaterialId"
-                ]
-              }
-            ),
-          () =>
-            single(
-              db,
-              "job",
-              { id: operation.jobId, companyId },
-              { columns: ["id", "jobId", "locationId"] }
-            ),
-          () =>
-            many(
-              db,
-              "trackedEntity",
-              {
-                attributes: contains({
-                  "Job Make Method": operation.jobMakeMethodId
-                }),
-                companyId
-              },
-              { columns: ["id"] }
-            ),
-          () =>
-            single(
-              db,
-              "company",
-              { id: companyId },
-              { columns: ["companyGroupId"] }
-            )
-        ]);
+      const [makeMethodRes, jobRes, trackedEntitiesRes] = await inOrder([
+        () =>
+          single(
+            db,
+            "jobMakeMethod",
+            { id: operation.jobMakeMethodId, companyId },
+            {
+              columns: [
+                "id",
+                "itemId",
+                "requiresSerialTracking",
+                "requiresBatchTracking",
+                "parentMaterialId"
+              ]
+            }
+          ),
+        () =>
+          single(
+            db,
+            "job",
+            { id: operation.jobId, companyId },
+            { columns: ["id", "jobId", "locationId"] }
+          ),
+        () =>
+          many(
+            db,
+            "trackedEntity",
+            {
+              attributes: contains({
+                "Job Make Method": operation.jobMakeMethodId
+              }),
+              companyId
+            },
+            { columns: ["id"] }
+          )
+      ]);
       if (makeMethodRes.error || !makeMethodRes.data) {
         throw new NotFoundError("Job make method not found");
       }
       if (jobRes.error || !jobRes.data)
         throw new NotFoundError("Job not found");
-      if (companyRecordScrapOp.error) {
-        throw new Error("Failed to fetch company");
-      }
       const makeMethod = makeMethodRes.data;
       const job = jobRes.data;
       const existingEntityCount = trackedEntitiesRes.data?.length ?? 0;
 
-      const accountDefaultsScrapOp = await getDefaultPostingGroup(
-        db,
-        companyId
+      const {
+        accountDefaults: accountDefaultsScrapOp,
+        dimensions: dimensionsScrapOp
+      } = await readPostingContext(db, companyId, [
+        "ItemPostingGroup",
+        "Item",
+        "Location",
+        "ScrapReason",
+        "WorkCenter",
+        "Employee",
+        "Project",
+        "ProjectElement"
+      ]);
+      const dimensionMapScrapOp = new Map<string, string>(
+        dimensionsScrapOp.map((dim) => [dim.entityType, dim.id])
       );
-      if (accountDefaultsScrapOp.error || !accountDefaultsScrapOp.data) {
-        throw new Error("Error getting account defaults");
-      }
-
-      const dimensionsScrapOp = await many(
-        db,
-        "dimension",
-        {
-          companyGroupId: companyRecordScrapOp.data.companyGroupId!,
-          active: true,
-          entityType: [
-            "ItemPostingGroup",
-            "Item",
-            "Location",
-            "ScrapReason",
-            "WorkCenter",
-            "Employee",
-            "Project",
-            "ProjectElement"
-          ]
-        },
-        { columns: ["id", "entityType"] }
-      );
-      const dimensionMapScrapOp = new Map<string, string>();
-      if (dimensionsScrapOp.data) {
-        for (const dim of dimensionsScrapOp.data) {
-          if (dim.entityType) dimensionMapScrapOp.set(dim.entityType, dim.id);
-        }
-      }
 
       const isSerial = makeMethod.requiresSerialTracking === true;
       if (isSerial && !scrapEntityId) {
@@ -36169,7 +35905,7 @@ export async function issueMaterial(
           companyId,
           userId,
           postingStatus,
-          accountDefaults: accountDefaultsScrapOp.data,
+          accountDefaults: accountDefaultsScrapOp,
           dimensionMap: dimensionMapScrapOp,
           db
         });
@@ -36432,7 +36168,7 @@ export async function issueMaterial(
 
           // An empty scrapAccount falls back to the variance account.
           const scrapAccountId = resolveDefaultAccount(
-            accountDefaultsScrapOp.data,
+            accountDefaultsScrapOp,
             "scrapAccount",
             postingStatus
           ).accountId;
@@ -36456,7 +36192,7 @@ export async function issueMaterial(
                 journalId: journalResult.id,
                 accountId:
                   scrapProjectCharge?.accountId ??
-                  accountDefaultsScrapOp.data.workInProgressAccount,
+                  accountDefaultsScrapOp.workInProgressAccount,
                 description:
                   scrapProjectCharge && !scrapProjectCharge.keepsWip
                     ? "Project Material"

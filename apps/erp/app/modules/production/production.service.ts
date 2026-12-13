@@ -62,6 +62,7 @@ import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
   MissingAccountDefaultError,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson, toJsonColumns } from "@carbon/database/json";
@@ -260,7 +261,6 @@ import {
   attributesContain,
   chunked,
   getCurrentAccountingPeriod,
-  getDefaultPostingGroup,
   getLocationTimeZone,
   getOrCreatePeriods,
   getStorageUnitId,
@@ -16873,23 +16873,13 @@ export async function closeJob(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
-  const today = datetime
-    .today(await getCompanyTimeZone(db, companyId))
-    .toString();
-
-  const companyRecord = await single(
+  // The status is read again inside the transaction, where FOR SHARE holds.
+  const { timeZone, accountDefaults, dimensions } = await readPostingContext(
     db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
+    companyId,
+    ["ItemPostingGroup", "Item", "Location"]
   );
-
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults?.error || !accountDefaults?.data) {
-    throw new Error("Error getting account defaults");
-  }
+  const today = datetime.today(timeZone).toString();
 
   await db.transaction().execute(async (trx) => {
     // Provisional before the company's accounting cutover, Posted after it.
@@ -16920,22 +16910,11 @@ export async function closeJob(
 
     if (Math.abs(remainingWip) < 0.01) return;
 
-    // Resolve the item dimensions so the WIP variance lines are attributable
-    // to the finished good (mirrors the WIP lines posted during completion).
-    const companyGroupId = companyRecord.data.companyGroupId;
-    const dimensionMap = new Map<string, string>();
-    if (companyGroupId) {
-      const dimensions = await trx
-        .selectFrom("dimension")
-        .select(["id", "entityType"])
-        .where("companyGroupId", "=", companyGroupId)
-        .where("active", "=", true)
-        .where("entityType", "in", ["ItemPostingGroup", "Item", "Location"])
-        .execute();
-      for (const dim of dimensions) {
-        if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-      }
-    }
+    // The item dimensions make the WIP variance lines attributable to the
+    // finished good (mirrors the WIP lines posted during completion).
+    const dimensionMap = new Map<string, string>(
+      dimensions.map((dim) => [dim.entityType, dim.id])
+    );
 
     const finishedItemCost = job.itemId
       ? await trx
@@ -16950,7 +16929,7 @@ export async function closeJob(
 
     const journalLineInserts = [
       {
-        accountId: accountDefaults.data!.materialVarianceAccount,
+        accountId: accountDefaults.materialVarianceAccount,
         description: "Production Variance",
         // Signed: a positive residual debits variance / credits WIP; a
         // negative (over-credited) residual reverses — always zeroing WIP.
@@ -16963,7 +16942,7 @@ export async function closeJob(
         companyId
       },
       {
-        accountId: accountDefaults.data!.workInProgressAccount,
+        accountId: accountDefaults.workInProgressAccount,
         description: "WIP Account",
         amount: round(credit("asset", remainingWip)),
         quantity: 0,
@@ -27874,67 +27853,29 @@ export async function postProductionEvent(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
-  const timeZone = await getCompanyTimeZone(db, companyId);
-  const today = datetime.today(timeZone).toString();
-
-  const companyRecord = await single(
+  // `jobOperation!inner`: only an event that belongs to an operation.
+  const productionEvent = await maybeSingle<
+    "productionEvent",
+    rows.Tables["productionEvent"]["Row"] & {
+      jobOperation: Pick<
+        rows.Tables["jobOperation"]["Row"],
+        "jobId" | "processId"
+      > | null;
+    }
+  >(
     db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
+    "productionEvent",
+    { id: productionEventId, companyId, jobOperationId: notNull },
+    {
+      embed: {
+        jobOperation: {
+          table: "jobOperation",
+          via: "jobOperationId",
+          columns: ["jobId", "processId"]
+        }
+      }
+    }
   );
-
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-
-  const [productionEvent, accountDefaults, dimensions] = await inOrder([
-    () =>
-      // `jobOperation!inner`: only an event that belongs to an operation.
-      maybeSingle<
-        "productionEvent",
-        rows.Tables["productionEvent"]["Row"] & {
-          jobOperation: Pick<
-            rows.Tables["jobOperation"]["Row"],
-            "jobId" | "processId"
-          > | null;
-        }
-      >(
-        db,
-        "productionEvent",
-        { id: productionEventId, companyId, jobOperationId: notNull },
-        {
-          embed: {
-            jobOperation: {
-              table: "jobOperation",
-              via: "jobOperationId",
-              columns: ["jobId", "processId"]
-            }
-          }
-        }
-      ),
-    () => getDefaultPostingGroup(db, companyId),
-    () =>
-      companyRecord.data.companyGroupId
-        ? many(
-            db,
-            "dimension",
-            {
-              companyGroupId: companyRecord.data.companyGroupId,
-              active: true,
-              entityType: [
-                "ItemPostingGroup",
-                "Item",
-                "Location",
-                "Employee",
-                "WorkCenter",
-                "Process",
-                "Project",
-                "ProjectElement"
-              ]
-            },
-            { columns: ["id", "entityType"] }
-          )
-        : Promise.resolve({ data: null, error: null })
-  ]);
 
   if (productionEvent.error)
     throw new Error("Failed to fetch production event");
@@ -27942,21 +27883,26 @@ export async function postProductionEvent(
   if (!productionEvent.data) {
     throw new NotFoundError("Production event not found");
   }
-  if (accountDefaults?.error || !accountDefaults?.data) {
-    throw new Error("Error getting account defaults");
-  }
 
   // Every event with a cost posts a journal: Provisional before the
   // company's accounting cutover, Posted after it. Read here to decide
   // whether to resolve a period, and again inside the transaction.
-  const postingStatus = await journalPostingStatus(db, companyId);
+  const { timeZone, postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "ItemPostingGroup",
+      "Item",
+      "Location",
+      "Employee",
+      "WorkCenter",
+      "Process",
+      "Project",
+      "ProjectElement"
+    ]);
+  const today = datetime.today(timeZone).toString();
 
   // After the cutover an empty absorption account refuses the posting, as
   // it always has. Before it, the line becomes a stand-in (see below).
-  if (
-    postingStatus === "Posted" &&
-    !accountDefaults.data.laborAbsorptionAccount
-  ) {
+  if (postingStatus === "Posted" && !accountDefaults.laborAbsorptionAccount) {
     throw new MissingAccountDefaultError("laborAbsorptionAccount");
   }
 
@@ -27983,7 +27929,7 @@ export async function postProductionEvent(
   // A consume-to-project job charges its project account instead of WIP.
   const projectCharge = await loadJobProjectCharge(db, companyId, jobId);
   const costAccount =
-    projectCharge?.accountId ?? accountDefaults.data.workInProgressAccount;
+    projectCharge?.accountId ?? accountDefaults.workInProgressAccount;
 
   // Shop labor on a project is priced by the employee's labor category
   // (D37), and under DCAA it is the employee's certified time (D38). Read
@@ -28061,7 +28007,7 @@ export async function postProductionEvent(
     if (
       postingStatus === "Posted" &&
       overheadCost > 0 &&
-      !accountDefaults.data.overheadAbsorptionAccount
+      !accountDefaults.overheadAbsorptionAccount
     ) {
       throw new MissingAccountDefaultError("overheadAbsorptionAccount");
     }
@@ -28165,12 +28111,9 @@ export async function postProductionEvent(
     return { success: true } as PostProductionEventResult;
   }
 
-  const dimensionMap = new Map<string, string>();
-  if (dimensions?.data) {
-    for (const dim of dimensions.data) {
-      if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-    }
-  }
+  const dimensionMap = new Map<string, string>(
+    dimensions.map((dim) => [dim.entityType, dim.id])
+  );
 
   const job = await single(
     db,
@@ -28197,7 +28140,7 @@ export async function postProductionEvent(
   const laborAbsorption =
     !reverse && cost > 0
       ? resolveDefaultAccount(
-          accountDefaults.data,
+          accountDefaults,
           "laborAbsorptionAccount",
           postingStatus
         )
@@ -28205,7 +28148,7 @@ export async function postProductionEvent(
   const overheadAbsorption =
     !reverse && overheadCost > 0
       ? resolveDefaultAccount(
-          accountDefaults.data,
+          accountDefaults,
           "overheadAbsorptionAccount",
           postingStatus
         )

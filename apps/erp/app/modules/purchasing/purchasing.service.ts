@@ -39,7 +39,8 @@ import { classify } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   journalPostingStatus,
-  readAccountingCutoverDate
+  readAccountingCutoverDate,
+  readPostingContext
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import type { AccountClass } from "@carbon/database/ledger";
@@ -233,7 +234,6 @@ import {
   cutLeasePaymentRows,
   fromServerFn,
   getCurrentAccountingPeriod,
-  getDefaultPostingGroup,
   getSupplierPartPriceConverter,
   insertNegatedJournal,
   invokePosting,
@@ -9995,31 +9995,15 @@ export async function resolveForceDeleteReversalAccounting(
   db: Kysely<KyselyDatabase>,
   { companyId, userId }: { companyId: string; userId: string }
 ): Promise<ForceDeleteReversalAccounting> {
-  const today = datetime
-    .today(await getCompanyTimeZone(db, companyId))
-    .toString();
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const cutoverDate = await readAccountingCutoverDate(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-  const company = await db
-    .selectFrom("company")
-    .select("companyGroupId")
-    .where("id", "=", companyId)
-    .executeTakeFirstOrThrow();
-  const dimensions = await db
-    .selectFrom("dimension")
-    .select(["id", "entityType"])
-    .where("companyGroupId", "=", company.companyGroupId as string)
-    .where("active", "=", true)
-    .where("entityType", "in", ["Item", "ItemPostingGroup", "Location"])
-    .execute();
+  const { timeZone, cutoverDate, postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
+  const today = datetime.today(timeZone).toString();
   const dimensionMap: Record<string, string> = {};
-  for (const dim of dimensions) {
-    if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
   const accountingPeriodId =
     postingStatus === "Posted"
       ? await getCurrentAccountingPeriod(companyId, db, today)
@@ -10028,15 +10012,15 @@ export async function resolveForceDeleteReversalAccounting(
     today,
     cutoverDate: cutoverDate ? String(cutoverDate) : null,
     goodsReceivedNotInvoicedAccount:
-      accountDefaults.data.goodsReceivedNotInvoicedAccount,
+      accountDefaults.goodsReceivedNotInvoicedAccount,
     accounting: {
       postingStatus,
       accountingPeriodId,
       accountDefaults: {
-        rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-        finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+        rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+        finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
         inventoryAdjustmentVarianceAccount:
-          accountDefaults.data.inventoryAdjustmentVarianceAccount
+          accountDefaults.inventoryAdjustmentVarianceAccount
       },
       userId,
       dimensions: dimensionMap

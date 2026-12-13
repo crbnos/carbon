@@ -104,6 +104,7 @@ import {
   OPTIONAL_DEFAULT_ROLES,
   type OptionalDefaultRole,
   readAccountingCutoverDate,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
@@ -300,7 +301,6 @@ import {
   getCurrentAccountingPeriod as ensureCurrentAccountingPeriod,
   fromServerFn,
   getAccountingPeriodForDate,
-  getDefaultPostingGroup,
   getOffsetAccount,
   invokePosting,
   loadContractPositions,
@@ -13941,30 +13941,14 @@ async function loadAccounting(
   companyId: string,
   postingDate: string
 ): Promise<AccountingContext> {
-  const postingStatus = await journalPostingStatus(db, companyId);
-
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
-  const company = await db
-    .selectFrom("company")
-    .select("companyGroupId")
-    .where("id", "=", companyId)
-    .executeTakeFirst();
-  if (!company) throw new Error("Failed to fetch company");
-  // Fail closed: journal lines must not silently lose dimension tags (a
-  // failed read throws).
-  const dimensionRows = await db
-    .selectFrom("dimension")
-    .select(["id", "entityType"])
-    .where("companyGroupId", "=", company.companyGroupId)
-    .where("active", "=", true)
-    .where("entityType", "in", ["Item", "Location", "FixedAssetClass"])
-    .execute();
+  const context = await readPostingContext(db, companyId, [
+    "Item",
+    "Location",
+    "FixedAssetClass"
+  ]);
+  const { postingStatus, accountDefaults } = context;
   const dimensions: Record<string, string> = {};
-  for (const dimension of dimensionRows) {
+  for (const dimension of context.dimensions) {
     dimensions[dimension.entityType] = dimension.id;
   }
 
@@ -13979,9 +13963,9 @@ async function loadAccounting(
     postingStatus,
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
-      workInProgressAccount: accountDefaults.data.workInProgressAccount
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
+      workInProgressAccount: accountDefaults.workInProgressAccount
     },
     dimensions
   };

@@ -8,7 +8,9 @@
 // ./accounting-posting, which client bundles import.
 
 import type { Kysely, Transaction } from "kysely";
+import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import type { KyselyDatabase } from "./client";
+import type { Database } from "./types";
 
 export type AutomaticJournalStatus = "Provisional" | "Posted";
 
@@ -47,6 +49,58 @@ export async function readAccountingCutoverDate(
     .executeTakeFirst();
   if (!settings) throw new Error("Company settings not found");
   return settings.accountingCutoverDate;
+}
+
+type DimensionType = Database["public"]["Enums"]["dimensionEntityType"];
+
+/**
+ * What a posting reads of its company before its transaction, in one
+ * statement where each was a round trip: the time zone, the cutover and the
+ * posting status it gives (FOR SHARE, as `journalPostingStatus` reads it), the
+ * group, the account defaults, and the group's active dimensions of
+ * `dimensionTypes`.
+ */
+export async function readPostingContext(
+  db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  companyId: string,
+  dimensionTypes: readonly [DimensionType, ...DimensionType[]]
+) {
+  const row = await db
+    .selectFrom("companySettings")
+    .innerJoin("company", "company.id", "companySettings.id")
+    .select((eb) => [
+      "companySettings.accountingCutoverDate",
+      "company.timezone",
+      "company.companyGroupId",
+      jsonObjectFrom(
+        eb
+          .selectFrom("accountDefault")
+          .selectAll("accountDefault")
+          .whereRef("accountDefault.companyId", "=", "company.id")
+      ).as("accountDefaults"),
+      jsonArrayFrom(
+        eb
+          .selectFrom("dimension")
+          .select(["dimension.id", "dimension.entityType"])
+          .whereRef("dimension.companyGroupId", "=", "company.companyGroupId")
+          .where("dimension.active", "=", true)
+          .where("dimension.entityType", "in", dimensionTypes)
+      ).as("dimensions")
+    ])
+    .where("companySettings.id", "=", companyId)
+    .forShare("companySettings")
+    .executeTakeFirst();
+  if (!row) throw new Error("Company settings not found");
+  if (!row.accountDefaults) throw new Error("Error getting account defaults");
+  // A company with no group has no dimensions: its lines post untagged.
+  return {
+    timeZone: row.timezone ?? "UTC",
+    cutoverDate: row.accountingCutoverDate,
+    postingStatus: postingStatusFor(row.accountingCutoverDate),
+    companyGroupId: row.companyGroupId,
+    accountDefaults: row.accountDefaults,
+    dimensions: row.dimensions
+  };
 }
 
 /** A posting read one status before its transaction and another inside it. */
