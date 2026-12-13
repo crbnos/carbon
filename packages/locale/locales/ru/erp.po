@@ -7103,6 +7103,9 @@ msgstr "Номер детали Carbon, затем номер детали по�
 msgid "Carbon Posted"
 msgstr "Carbon проведен"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon проводит демо-данные {integrationName} в главной книге этой организации, и они там останутся. Подключайте песочницу только к тестовой организации."
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon проводит каждый документ, датированный в этот день или позже. Выберите первый день текущего периода или одного из 3 периодов перед ним."
 
@@ -7720,11 +7723,11 @@ msgstr "Выберите свой стиль"
 msgid "Chosen"
 msgstr "Выбрано"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Выбирается при подключении и фиксируется для этой установки. Как только документы синхронизируются, среда фиксируется для этой организации."
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Выбрано при подключении и зафиксировано для этой установки. Чтобы изменить это, удалите и переподключитесь в другом режиме."
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "Выбираются при подключении и фиксируются для этой установки. Чтобы изменить их, удалите установку и подключитесь заново."
 
 msgid "Chosen while the project is Draft"
 msgstr "Выбран, пока проект находится в черновике"
@@ -7897,6 +7900,9 @@ msgstr "Закрыть отчеты"
 
 msgid "Close Status"
 msgstr "Статус закрытия"
+
+msgid "Close the dialog and connect again."
+msgstr "Закройте диалог и подключитесь снова."
 
 msgid "Closed"
 msgstr "Закрыто"
@@ -8478,6 +8484,9 @@ msgstr "Подтвердить сопоставление"
 msgid "Confirm Skip"
 msgstr "Подтвердить пропуск"
 
+msgid "Confirm this is a test company"
+msgstr "Подтвердите, что это тестовая организация"
+
 msgid "Confirm version {version}"
 msgstr "Подтвердить версию {version}"
 
@@ -8535,6 +8544,9 @@ msgstr "Подключить Linear issue"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Подключите устройства мониторинга станков к рабочим центрам, чтобы машинное время записывалось против загруженной операции."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Подключите Ramp в этой среде или используйте для этого другую организацию."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Сначала подключите Slack в разделе Настройки → Интеграции."
 
@@ -8549,6 +8561,9 @@ msgstr "Подключить внешние инструменты, которы
 
 msgid "Connect this integration first"
 msgstr "Сначала подключите эту интеграцию"
+
+msgid "Connect this integration from Install"
+msgstr "Подключите эту интеграцию в разделе «Установка»"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Подключите вашего поставщика удостоверений, вставив либо URL его метаданных, либо его необработанный XML-файл метаданных — ровно один из двух."
@@ -9427,6 +9442,9 @@ msgstr "Не удалось загрузить целевые значения �
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Не удалось загрузить налоговые ставки поставщика — проверьте соединение и перезагрузите."
+
+msgid "Couldn't read the connect form"
+msgstr "Не удалось прочитать форму подключения"
 
 msgid "Couldn't read your Ramp app"
 msgstr "Не удалось прочитать ваше приложение Ramp"
@@ -14741,8 +14759,8 @@ msgstr "Есть основные средства"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Отклонение амортизации постоянных затрат при отличии размера серии от стандартного"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "Фиксируется для этой установки. Чтобы изменить среду или приложение, удалите установку и подключитесь заново."
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Фиксируется для этой установки. Как только документы синхронизируются, среда фиксируется для этой организации."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Зафиксирован после размещения или закрытия учетных периодов. Удалите все открытые периоды, чтобы его изменить."
@@ -21949,6 +21967,9 @@ msgstr "Недостаточно данных единицы"
 msgid "Not feasible"
 msgstr "Невозможно выполнить"
 
+msgid "Not for a company with real books"
+msgstr "Не для организации с реальным учётом"
+
 msgid "Not funded"
 msgstr "Не финансировано"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp подключён к другой среде"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp отклонил авторизацию"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Данные песочницы Ramp проводятся в главной книге этой организации. Подключайте песочницу только к тестовой организации."
 
 msgid "Ran at the time"
 msgstr "Работало в это время"
@@ -34073,6 +34097,9 @@ msgstr "Это извещение об изменении закрыто, поэ
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "Это извещение об изменении ожидает утверждения. Его изменения заблокированы, пока оно не будет утверждено или отклонено."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "Эта организация уже синхронизировалась с другой средой Ramp"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Данные этой Организации заменяются содержимым этой резервной копии. Данные сегодня сохраняются первыми, поэтому вы можете вернуться."
 
@@ -34206,6 +34233,9 @@ msgstr "Это проверка «годен / не годен». Нажмите
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "Это купленный элемент — у него нет BoM/BoP; могут изменяться только его атрибуты и документы."
+
+msgid "This is a test company"
+msgstr "Это тестовая организация"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "Это уникальный идентификатор для вебхука"

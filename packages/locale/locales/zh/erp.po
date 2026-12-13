@@ -7103,6 +7103,9 @@ msgstr "Carbon 零件号，然后是供应商零件号"
 msgid "Carbon Posted"
 msgstr "Carbon已过账"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon 会将 {integrationName} 的演示数据过账到本公司的总账，且数据会保留在其中。请仅将沙盒环境连接到测试公司。"
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon过账所有日期在此日期或之后的文档。选择当前期间或其前3个期间之一的第一天。"
 
@@ -7720,11 +7723,11 @@ msgstr "选择您的风格"
 msgid "Chosen"
 msgstr "已选择"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "连接时选择，并在此次安装中固定。文档开始同步后，该公司的环境即固定不变。"
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "在连接时选择并为此安装固定。要更改它，请卸载并以不同模式重新连接。"
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "连接时选定，并在本次安装中固定。如需更改，请卸载后重新连接。"
 
 msgid "Chosen while the project is Draft"
 msgstr "在项目为草稿时选择"
@@ -7897,6 +7900,9 @@ msgstr "关闭报告"
 
 msgid "Close Status"
 msgstr "关闭状态"
+
+msgid "Close the dialog and connect again."
+msgstr "关闭对话框，然后重新连接。"
 
 msgid "Closed"
 msgstr "已关闭"
@@ -8478,6 +8484,9 @@ msgstr "确认映射"
 msgid "Confirm Skip"
 msgstr "确认跳过"
 
+msgid "Confirm this is a test company"
+msgstr "确认这是测试公司"
+
 msgid "Confirm version {version}"
 msgstr "确认版本 {version}"
 
@@ -8535,6 +8544,9 @@ msgstr "连接 Linear 问题"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "将机器监测设备连接到工作中心，以便将机器工时记录到已加载的工序。"
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "请在该环境中连接 Ramp，或为此项使用其他公司。"
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "先在设置 → 集成中连接 Slack。"
 
@@ -8549,6 +8561,9 @@ msgstr "连接您的公司已在使用的外部工具"
 
 msgid "Connect this integration first"
 msgstr "请先连接此集成"
+
+msgid "Connect this integration from Install"
+msgstr "请从“安装”页面连接此集成"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "通过粘贴身份提供商的元数据 URL 或原始元数据 XML(两者中恰好一个)来连接您的身份提供商。"
@@ -9427,6 +9442,9 @@ msgstr "无法加载提供商的维度目标 — 检查连接并重新加载。"
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "无法加载提供商的税率——检查连接并重新加载。"
+
+msgid "Couldn't read the connect form"
+msgstr "无法读取连接表单"
 
 msgid "Couldn't read your Ramp app"
 msgstr "无法读取您的 Ramp 应用"
@@ -14741,8 +14759,8 @@ msgstr "存在固定资产"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "当批量与标准不符时的固定成本摊销差异"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "在本次安装中固定。如需更改环境或应用，请卸载后重新连接。"
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "在此次安装中固定。文档开始同步后，该公司的环境即固定不变。"
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "一旦会计期间已过账或已关闭即被固定。删除所有未结期间以更改它。"
@@ -21949,6 +21967,9 @@ msgstr "单位数据不足"
 msgid "Not feasible"
 msgstr "不可行"
 
+msgid "Not for a company with real books"
+msgstr "不适用于有真实账目的公司"
+
 msgid "Not funded"
 msgstr "未拨款"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp 已连接到另一个环境"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp 拒绝了授权"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp 沙盒数据会过账到本公司的总账。请仅将沙盒环境连接到测试公司。"
 
 msgid "Ran at the time"
 msgstr "当时在运行"
@@ -34073,6 +34097,9 @@ msgstr "此变更通知已关闭，因此其更改为只读。"
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "此变更通知待审批。其变更已锁定，直到被审批或拒绝。"
 
+msgid "This company already synced with another Ramp environment"
+msgstr "本公司已与另一个 Ramp 环境同步"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "此公司的数据将替换为此备份的内容。首先保存今天的数据，以便您可以恢复。"
 
@@ -34206,6 +34233,9 @@ msgstr "这是合格 / 不合格检查。请按 P 或 F。"
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "这是一个采购项目 — 它没有BoM/BoP；只有其属性和文档可以更改。"
+
+msgid "This is a test company"
+msgstr "这是测试公司"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "这是webhook的唯一标识符"

@@ -7103,6 +7103,9 @@ msgstr "Önce Carbon parça numarası, sonra tedarikçi parça numarası"
 msgid "Carbon Posted"
 msgstr "Carbon Kaydedildi"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon, {integrationName} entegrasyonunun demo verilerini bu şirketin defterine muhasebeleştirir ve veriler orada kalır. Sandbox'ı yalnızca bir test şirketine bağlayın."
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon bu günün tarihli veya sonrasındaki her belgeyi muhasebeleştirir. Mevcut dönemin ilk gününü veya önceki 3 dönemden birinin ilk gününü seçin."
 
@@ -7720,11 +7723,11 @@ msgstr "Stilini seçin"
 msgid "Chosen"
 msgstr "Seçilen"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Bağlantı kurduğunuzda seçilir ve bu kurulum için sabitlenir. Belgeler senkronize edildikten sonra ortam bu şirket için sabitlenir."
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Bağlandığınızda seçildi ve bu kurulum için sabitlendi. Değiştirmek için kaldırın ve farklı bir modda yeniden bağlanın."
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "Bağlanma sırasında seçildi ve bu kurulum için sabitlendi. Değiştirmek için kaldırıp yeniden bağlanın."
 
 msgid "Chosen while the project is Draft"
 msgstr "Proje Taslak iken seçildi"
@@ -7897,6 +7900,9 @@ msgstr "Raporları Kapat"
 
 msgid "Close Status"
 msgstr "Kapanış Durumu"
+
+msgid "Close the dialog and connect again."
+msgstr "Pencereyi kapatın ve yeniden bağlanın."
 
 msgid "Closed"
 msgstr "Kapalı"
@@ -8478,6 +8484,9 @@ msgstr "Eşleştirmeyi Onayla"
 msgid "Confirm Skip"
 msgstr "Atlamayı Onayla"
 
+msgid "Confirm this is a test company"
+msgstr "Bunun bir test şirketi olduğunu onaylayın"
+
 msgid "Confirm version {version}"
 msgstr "{version} sürümünü teyit et"
 
@@ -8535,6 +8544,9 @@ msgstr "Linear sorununu bağla"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Makine izleme cihazlarını iş merkezlerine bağlayın, böylece makine süresi yüklü operasyona karşı kaydedilsin."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Ramp'i o ortamda bağlayın veya bu iş için başka bir şirket kullanın."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Önce Ayarlar → Entegrasyonlar altında Slack'i bağlayın."
 
@@ -8549,6 +8561,9 @@ msgstr "Şirketinizin zaten kullandığı dış araçları bağlayın"
 
 msgid "Connect this integration first"
 msgstr "Önce bu entegrasyonu bağlayın"
+
+msgid "Connect this integration from Install"
+msgstr "Bu entegrasyonu Install bölümünden bağlayın"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Kimlik sağlayıcınızı, meta veri URL'sini veya ham meta veri XML'sini yapıştırarak bağlayın — ikisinden tam olarak birini yapıştırın."
@@ -9427,6 +9442,9 @@ msgstr "Sağlayıcının boyut hedefleri yüklenemedi — bağlantıyı kontrol 
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Sağlayıcının vergi oranları yüklenemedi — bağlantıyı kontrol edin ve yeniden yükleyin."
+
+msgid "Couldn't read the connect form"
+msgstr "Bağlantı formu okunamadı"
 
 msgid "Couldn't read your Ramp app"
 msgstr "Ramp uygulamanız okunamadı"
@@ -14741,8 +14759,8 @@ msgstr "Sabit kıymetler mevcut"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Sabit maliyet amortisman sapması parti boyutu standarttan farklı olduğunda"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "Bu kurulum için sabitlendi. Ortamı veya uygulamayı değiştirmek için kaldırıp yeniden bağlanın."
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Bu kurulum için sabitlenmiştir. Belgeler senkronize edildikten sonra ortam bu şirket için sabitlenir."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Muhasebe dönemleri bir kez nakliye yapıldığında veya kapatıldığında sabitlenir. Değiştirmek için tüm açık dönemleri silin."
@@ -21949,6 +21967,9 @@ msgstr "Yetersiz adet verisi"
 msgid "Not feasible"
 msgstr "Gerçekleştirilemez"
 
+msgid "Not for a company with real books"
+msgstr "Gerçek defteri olan bir şirket için değil"
+
 msgid "Not funded"
 msgstr "Finanse edilmedi"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp başka bir ortama bağlı"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp yetkilendirmeyi reddetti"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp sandbox verileri bu şirketin defterine muhasebeleştirilir. Sandbox'ı yalnızca bir test şirketine bağlayın."
 
 msgid "Ran at the time"
 msgstr "O sırada çalıştı"
@@ -34073,6 +34097,9 @@ msgstr "Bu değişiklik bildirimi kapalı olduğundan, değişiklikleri salt oku
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "Bu değişiklik bildirimi onay beklemektedir. Değişiklikleri onaylanana veya reddedilene kadar kilitlidir."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "Bu şirket zaten başka bir Ramp ortamıyla senkronize edildi"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Bu şirketin verileri bu yedeklemenin içeriği ile değiştirilir. Bugünün verileri önce kaydedilir, bu nedenle geri alabilirsiniz."
 
@@ -34206,6 +34233,9 @@ msgstr "Bu bir geçti / kaldı kontrolüdür. P veya F tuşuna basın."
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "Bu satın alınan bir üründür — BoM/BoP'si yoktur; yalnızca öznitelikleri ve belgeleri değişebilir."
+
+msgid "This is a test company"
+msgstr "Bu bir test şirketidir"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "Bu, webhook için benzersiz bir tanımlayıcıdır"

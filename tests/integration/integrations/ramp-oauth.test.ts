@@ -6,6 +6,7 @@
 
 // The Ramp connect start and OAuth callback, end to end but for Ramp's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
+import { discardAbandonedPendingOAuthApps } from "@carbon/ee/integrations/pending-app";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import { type Company, USER } from "@tests/helpers/company";
@@ -15,6 +16,7 @@ import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test as base } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterEach, beforeEach, vi } from "vitest";
+import { startIntegrationConnect } from "~/modules/settings/settings.service";
 import {
   action as connectAction,
   loader as connectLoader
@@ -344,7 +346,12 @@ async function loseVaultEntry(company: Company) {
 }
 
 const ownApp = { clientId: "own-app", clientSecret: "own-app-secret" };
-const sandboxOwnApp = { environment: "sandbox", app: "own", ...ownApp };
+const sandboxOwnApp = {
+  environment: "sandbox",
+  app: "own",
+  ...ownApp,
+  testCompany: "on"
+};
 
 /** The cookie's text and its base64 payload, where a leaked secret would be. */
 const cookieText = (cookie: string) => {
@@ -389,9 +396,9 @@ test("refuses a connect step that names no usable environment or app", async ({
     (await startConnect(form)).location.searchParams.get("error");
 
   // The deployment's app is registered in production only.
-  expect(await refusal({ environment: "sandbox", app: "carbon" })).toBe(
-    "invalid-app"
-  );
+  expect(
+    await refusal({ environment: "sandbox", app: "carbon", testCompany: "on" })
+  ).toBe("invalid-app");
   expect(await refusal({ ...sandboxOwnApp, clientSecret: "" })).toBe(
     "app-required"
   );
@@ -405,6 +412,9 @@ test("refuses a connect step that names no usable environment or app", async ({
   expect(await refusal({ ...sandboxOwnApp, clientId: "a".repeat(257) })).toBe(
     "app-required"
   );
+  // The sandbox's demo data posts to the company's books.
+  const { testCompany: _confirmed, ...unconfirmed } = sandboxOwnApp;
+  expect(await refusal(unconfirmed)).toBe("test-company-required");
   expect(await stored(company)).toBeUndefined();
 });
 
@@ -423,7 +433,7 @@ test("starts a connect with a connect step only from its form", async ({
 
   expect(
     new URL(response.headers.get("Location")!).searchParams.get("error")
-  ).toBe("invalid-environment");
+  ).toBe("install-required");
   expect(response.headers.get("Set-Cookie")).toBeNull();
   expect(await stored(company)).toBeUndefined();
 });
@@ -468,6 +478,61 @@ test("sends nobody to consent when the own app could not be staged", async ({
   expect(location.searchParams.get("error")).toBe("connect-failed");
   expect(cookie).toBe("");
   expect(await stored(company)).toBeUndefined();
+});
+
+test("removes the staged app when the connect cannot issue its state", async ({
+  company,
+  session
+}) => {
+  const started = await startIntegrationConnect(
+    company.db,
+    getTestServiceRoleClient(),
+    {
+      client: getTestServiceRoleClient(),
+      companyId: company.companyId,
+      userId: session.userId,
+      email: "connect@example.com"
+    },
+    {
+      integrationId: "ramp",
+      mode: "provider",
+      step: { ...sandboxOwnApp, testCompany: true }
+    },
+    () => Promise.reject(new Error("no session secret"))
+  );
+
+  expect(started).toEqual({
+    refused: { integrationId: "ramp", error: "connect-failed" }
+  });
+  expect((await stored(company))!.metadata).not.toHaveProperty("pendingApp");
+});
+
+// A connect abandoned at Ramp's consent never comes back to remove its app.
+test("discards a staged app once its connect's state has expired", async ({
+  company,
+  startConnect
+}) => {
+  await startConnect(sandboxOwnApp);
+  await discardAbandonedPendingOAuthApps(company.db, 60 * 60);
+  expect((await stored(company))!.metadata.pendingApp).toMatchObject({
+    clientId: "own-app"
+  });
+
+  const aged = await getTestServiceRoleClient().rpc(
+    "upsert_company_integration_patch",
+    {
+      p_company_id: company.companyId,
+      p_integration_id: "ramp",
+      p_metadata_patch: { "pendingApp.stagedAt": "2026-01-01T00:00:00Z" },
+      p_secret_patch: {}
+    }
+  );
+  if (aged.error) throw aged.error;
+  await discardAbandonedPendingOAuthApps(company.db, 60 * 60);
+
+  const row = await stored(company);
+  expect(row!.metadata).not.toHaveProperty("pendingApp");
+  expect(JSON.stringify(row!.metadata)).not.toContain(ownApp.clientSecret);
 });
 
 test("connects through the own app at the sandbox and drops its pending entry", async ({
@@ -578,29 +643,32 @@ test("leaves the live connection untouched when the code exchange fails", async 
   );
 });
 
-/** Links of what Carbon sent to Ramp, or set up there: ids of one environment. */
-const OUTBOUND_LINKS = [
+/** Links of the setup Carbon pushed to Ramp: a move pushes them again. */
+const SETUP_LINKS = [
   "account",
   "costCenter",
   "costCenterField",
-  "paymentRequest",
   "project",
   "projectField",
-  "purchaseOrder",
   "vendor"
 ];
-/** Links of what Carbon imported: they guard against importing it twice. */
-const IMPORTED_LINKS = [
+/** Links of documents: what Carbon sent to Ramp, and what it imported. */
+const DOCUMENT_LINKS = [
   "bill",
   "cardBillPayment",
   "charge",
   "merchant",
   "payment",
+  "paymentRequest",
+  "purchaseOrder",
   "reimbursement"
 ];
 
-/** Ramp-side ids of a connected company, and the links of what it imported. */
-async function seedRampState(company: Company) {
+/**
+ * Ramp-side ids of a connected company, its links, a warning each way and a
+ * push still to send. `documents`: whether documents synced.
+ */
+async function seedRampState(company: Company, { documents = true } = {}) {
   const { companyId } = company;
   const patched = await getTestServiceRoleClient().rpc(
     "upsert_company_integration_patch",
@@ -620,28 +688,38 @@ async function seedRampState(company: Company) {
   await company.db
     .insertInto("externalIntegrationMapping")
     .values(
-      [...OUTBOUND_LINKS, ...IMPORTED_LINKS].map((entityType) => ({
-        entityType,
-        entityId: testId(),
-        integration: "ramp",
-        externalId: testId(),
-        companyId
-      }))
+      [...SETUP_LINKS, ...(documents ? DOCUMENT_LINKS : [])].map(
+        (entityType) => ({
+          entityType,
+          entityId: testId(),
+          integration: "ramp",
+          externalId: testId(),
+          companyId
+        })
+      )
     )
     .execute();
   await company.db
     .insertInto("accountingSyncOperation")
-    .values({
-      companyId,
-      integration: "ramp",
-      entityType: "charge",
-      entityId: testId(),
-      direction: "pull-from-accounting",
-      trigger: "webhook",
-      status: "Warning",
-      idempotencyKey: testId(),
-      createdBy: USER
-    })
+    .values(
+      (
+        [
+          ["charge", "pull-from-accounting", "Warning"],
+          ["paymentRequest", "push-to-accounting", "Warning"],
+          ["vendor", "push-to-accounting", "Pending"]
+        ] as const
+      ).map(([entityType, direction, status]) => ({
+        companyId,
+        integration: "ramp",
+        entityType,
+        entityId: testId(),
+        direction,
+        trigger: "webhook" as const,
+        status,
+        idempotencyKey: testId(),
+        createdBy: USER
+      }))
+    )
     .execute();
 }
 
@@ -656,7 +734,7 @@ async function rampState(company: Company) {
       .execute(),
     company.db
       .selectFrom("accountingSyncOperation")
-      .select("id")
+      .select(["direction", "status"])
       .where("companyId", "=", company.companyId)
       .where("integration", "=", "ramp")
       .execute()
@@ -668,20 +746,27 @@ async function rampState(company: Company) {
     entityId: metadata.entityId,
     cursors: metadata.cursors,
     mappings: mappings.map((m) => m.entityType).sort(),
-    inbox: inbox.length
+    inbox: inbox.map((row) => `${row.direction} ${row.status}`).sort()
   };
 }
 
-// Ramp ids from one environment do not exist in the other. Links of what
-// Carbon imported stay: they guard against importing it twice.
-test("clears the old environment's ids when an uninstalled connection moves to the sandbox", async ({
+/** The inbox `seedRampState` leaves. */
+const SEEDED_INBOX = [
+  "pull-from-accounting Warning",
+  "push-to-accounting Pending",
+  "push-to-accounting Warning"
+];
+
+// Ramp ids from one environment do not exist in the other. A push still to
+// send stays: it is Carbon's work, for whichever environment it reaches.
+test("clears the old environment's ids when an uninstalled connection with nothing synced moves to the sandbox", async ({
   company,
   startConnect,
   callback,
   uninstall
 }) => {
   await callback();
-  await seedRampState(company);
+  await seedRampState(company, { documents: false });
   await uninstall();
 
   await callback({ started: await startConnect(sandboxOwnApp) });
@@ -692,8 +777,8 @@ test("clears the old environment's ids when an uninstalled connection moves to t
     webhookSecret: "webhook-secret",
     entityId: undefined,
     cursors: undefined,
-    mappings: [...IMPORTED_LINKS].sort(),
-    inbox: 0
+    mappings: [],
+    inbox: ["push-to-accounting Pending"]
   });
 });
 
@@ -703,9 +788,41 @@ const seededRampState = {
   webhookSecret: "old-webhook-secret",
   entityId: "entity-old",
   cursors: { repaymentsRepaidAt: "2026-09-01T00:00:00Z" },
-  mappings: [...OUTBOUND_LINKS, ...IMPORTED_LINKS].sort(),
-  inbox: 1
+  mappings: [...SETUP_LINKS, ...DOCUMENT_LINKS].sort(),
+  inbox: SEEDED_INBOX
 };
+
+// A move would leave one environment's documents in the books beside the
+// other's, and strand what Carbon sent there.
+test("keeps a company in its environment once documents synced, even after an uninstall", async ({
+  company,
+  startConnect,
+  callback,
+  uninstall
+}) => {
+  await callback();
+  await uninstall();
+  const startedBeforeTheSync = await startConnect(sandboxOwnApp);
+  await seedRampState(company);
+  calls = [];
+
+  const refusedBeforeConsent = await startConnect(sandboxOwnApp);
+  expect(refusedBeforeConsent.location.searchParams.get("error")).toBe(
+    "environment-synced"
+  );
+  expect(refusedBeforeConsent.cookie).toBe("");
+  expect(calls).toEqual([]);
+
+  expect((await callback({ started: startedBeforeTheSync })).location).toBe(
+    `${INTEGRATIONS}?integration=ramp&error=environment-synced`
+  );
+  expect(await rampState(company)).toEqual(seededRampState);
+  const row = await stored(company);
+  expect(row!.metadata.credentials).toMatchObject({
+    environment: "production"
+  });
+  expect(row!.metadata).not.toHaveProperty("pendingApp");
+});
 
 test("keeps every id when the connection is renewed in the same environment", async ({
   company,
@@ -828,7 +945,7 @@ test("keeps the old environment's ids when the move's save fails", async ({
   uninstall
 }) => {
   await callback({ started: await startConnect(sandboxOwnApp) });
-  await seedRampState(company);
+  await seedRampState(company, { documents: false });
   await uninstall();
   const before = await rampState(company);
   await loseVaultEntry(company);
@@ -865,7 +982,7 @@ test("serializes two connects that finish at once in different environments", as
   connect
 }) => {
   await callback();
-  await seedRampState(company);
+  await seedRampState(company, { documents: false });
   await uninstall();
   const sandbox = await startConnect(sandboxOwnApp);
   const production = await startConnect({
@@ -904,9 +1021,7 @@ test("serializes two connects that finish at once in different environments", as
   expect((await stored(company))!.metadata.credentials).toMatchObject({
     environment: "sandbox"
   });
-  expect((await rampState(company)).mappings).toEqual(
-    [...IMPORTED_LINKS].sort()
-  );
+  expect((await rampState(company)).mappings).toEqual([]);
 });
 
 /** How many connections wait on a lock `blocker` holds. */

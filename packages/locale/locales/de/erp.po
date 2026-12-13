@@ -7103,6 +7103,9 @@ msgstr "Carbon-Teilenummer, dann Lieferantenteilenummer"
 msgid "Carbon Posted"
 msgstr "Carbon gebucht"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon bucht die Demodaten von {integrationName} im Hauptbuch dieses Unternehmens, und sie bleiben dort. Verbinden Sie die Sandbox nur mit einem Testunternehmen."
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon bucht jedes Dokument, das an diesem Tag oder später datiert ist. Wählen Sie den ersten Tag der aktuellen Periode oder einer der 3 Perioden davor."
 
@@ -7720,11 +7723,11 @@ msgstr "Wählen Sie Ihren Stil"
 msgid "Chosen"
 msgstr "Ausgewählt"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Bei der Verbindung gewählt und für diese Installation festgelegt. Sobald Dokumente synchronisiert sind, ist die Umgebung für dieses Unternehmen festgelegt."
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Gewählt bei der Verbindung und für diese Installation festgelegt. Um dies zu ändern, deinstallieren Sie und verbinden Sie sich erneut in einem anderen Modus."
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "Bei der Verbindung ausgewählt und für diese Installation festgelegt. Zum Ändern deinstallieren und erneut verbinden."
 
 msgid "Chosen while the project is Draft"
 msgstr "Ausgewählt, während das Projekt im Entwurf ist"
@@ -7897,6 +7900,9 @@ msgstr "Berichte schließen"
 
 msgid "Close Status"
 msgstr "Schließstatus"
+
+msgid "Close the dialog and connect again."
+msgstr "Schließen Sie den Dialog und verbinden Sie sich erneut."
 
 msgid "Closed"
 msgstr "Geschlossen"
@@ -8478,6 +8484,9 @@ msgstr "Zuordnung bestätigen"
 msgid "Confirm Skip"
 msgstr "Überspringen bestätigen"
 
+msgid "Confirm this is a test company"
+msgstr "Bestätigen Sie, dass dies ein Testunternehmen ist"
+
 msgid "Confirm version {version}"
 msgstr "Version {version} bestätigen"
 
@@ -8535,6 +8544,9 @@ msgstr "Linear-Problem verbinden"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Verbinden Sie Maschinenüberwachungsgeräte mit Arbeitsplätzen, damit die Maschinenzeit für den geladenen Arbeitsgang aufgezeichnet wird."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Verbinden Sie Ramp in dieser Umgebung oder verwenden Sie ein anderes Unternehmen."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Verbinden Sie Slack zuerst unter Einstellungen → Integrationen."
 
@@ -8549,6 +8561,9 @@ msgstr "Verbinden Sie die externen Tools, die Ihr Unternehmen bereits nutzt"
 
 msgid "Connect this integration first"
 msgstr "Verbinden Sie diese Integration zuerst"
+
+msgid "Connect this integration from Install"
+msgstr "Verbinden Sie diese Integration über Installieren"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Verbinden Sie Ihren Identitätsanbieter, indem Sie entweder seine Metadaten-URL oder sein Rohmetadaten-XML einfügen — genau eins von beiden."
@@ -9427,6 +9442,9 @@ msgstr "Die Dimensionsziele des Providers konnten nicht geladen werden — über
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Die Steuersätze des Anbieters konnten nicht geladen werden — überprüfen Sie die Verbindung und laden Sie neu."
+
+msgid "Couldn't read the connect form"
+msgstr "Das Verbindungsformular konnte nicht gelesen werden"
 
 msgid "Couldn't read your Ramp app"
 msgstr "Ihre Ramp-App konnte nicht gelesen werden"
@@ -14741,8 +14759,8 @@ msgstr "Anlagegüter sind vorhanden"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Abweichung der Rüstkostenumlage, wenn die Losgröße vom Sollwert abweicht"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "Für diese Installation festgelegt. Zum Ändern von Umgebung oder App deinstallieren und erneut verbinden."
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Für diese Installation festgelegt. Sobald Dokumente synchronisiert sind, ist die Umgebung für dieses Unternehmen festgelegt."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Festgelegt, sobald Buchungsperioden gebucht oder abgeschlossen wurden. Löschen Sie alle offenen Perioden, um dies zu ändern."
@@ -21949,6 +21967,9 @@ msgstr "Nicht genug Einheitendaten"
 msgid "Not feasible"
 msgstr "Nicht machbar"
 
+msgid "Not for a company with real books"
+msgstr "Nicht für ein Unternehmen mit echter Buchhaltung"
+
 msgid "Not funded"
 msgstr "Nicht finanziert"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp ist mit einer anderen Umgebung verbunden"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp hat die Autorisierung abgelehnt"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp-Sandbox-Daten werden im Hauptbuch dieses Unternehmens gebucht. Verbinden Sie die Sandbox nur mit einem Testunternehmen."
 
 msgid "Ran at the time"
 msgstr "Lief zu dieser Zeit"
@@ -34073,6 +34097,9 @@ msgstr "Diese Änderungsmitteilung ist geschlossen, daher sind ihre Änderungen 
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "Diese Änderungsmitteilung wartet auf Genehmigung. Ihre Änderungen sind gesperrt, bis sie genehmigt oder abgelehnt wird."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "Dieses Unternehmen wurde bereits mit einer anderen Ramp-Umgebung synchronisiert"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Die Daten dieses Unternehmens werden durch den Inhalt dieser Sicherung ersetzt. Die heutigen Daten werden zuerst gespeichert, damit Sie rückgängig machen können."
 
@@ -34206,6 +34233,9 @@ msgstr "Dies ist eine Gut/Schlecht-Prüfung. Drücken Sie P oder F."
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "Dies ist ein gekauftes Element – es hat keine Stückliste/Arbeitspläne; nur seine Attribute und Dokumente können sich ändern."
+
+msgid "This is a test company"
+msgstr "Dies ist ein Testunternehmen"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "Dies ist eine eindeutige Kennung für den Webhook"

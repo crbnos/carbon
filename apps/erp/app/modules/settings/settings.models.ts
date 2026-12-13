@@ -71,7 +71,8 @@ export const integrationConnectValidator = zfd.formData({
   environment: zfd.text(z.string().optional()),
   app: zfd.text(z.string().optional()),
   clientId: zfd.text(z.string().optional()),
-  clientSecret: zfd.text(z.string().optional())
+  clientSecret: zfd.text(z.string().optional()),
+  testCompany: zfd.checkbox()
 });
 
 export const apiKeyValidator = z.object({

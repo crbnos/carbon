@@ -7103,6 +7103,9 @@ msgstr "Carbon part number, then supplier part number"
 msgid "Carbon Posted"
 msgstr "Carbon Posted"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 
@@ -7720,11 +7723,11 @@ msgstr "Choose your style"
 msgid "Chosen"
 msgstr "Chosen"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
 
 msgid "Chosen while the project is Draft"
 msgstr "Chosen while the project is Draft"
@@ -7897,6 +7900,9 @@ msgstr "Close Reports"
 
 msgid "Close Status"
 msgstr "Close Status"
+
+msgid "Close the dialog and connect again."
+msgstr "Close the dialog and connect again."
 
 msgid "Closed"
 msgstr "Closed"
@@ -8478,6 +8484,9 @@ msgstr "Confirm Mapping"
 msgid "Confirm Skip"
 msgstr "Confirm Skip"
 
+msgid "Confirm this is a test company"
+msgstr "Confirm this is a test company"
+
 msgid "Confirm version {version}"
 msgstr "Confirm version {version}"
 
@@ -8535,6 +8544,9 @@ msgstr "Connect Linear issue"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Connect Ramp in that environment, or use another company for this one."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Connect Slack under Settings → Integrations first."
 
@@ -8549,6 +8561,9 @@ msgstr "Connect the outside tools your company already runs on"
 
 msgid "Connect this integration first"
 msgstr "Connect this integration first"
+
+msgid "Connect this integration from Install"
+msgstr "Connect this integration from Install"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
@@ -9427,6 +9442,9 @@ msgstr "Couldn't load the provider's dimension targets — check the connection 
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Couldn't load the provider's tax rates — check the connection and reload."
+
+msgid "Couldn't read the connect form"
+msgstr "Couldn't read the connect form"
 
 msgid "Couldn't read your Ramp app"
 msgstr "Couldn't read your Ramp app"
@@ -14741,8 +14759,8 @@ msgstr "Fixed assets exist"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Fixed cost amortization variance when batch size differs from standard"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "Fixed for this install. To change the environment or app, uninstall and reconnect."
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Fixed for this install. Once documents sync, the environment is fixed for this company."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
@@ -21949,6 +21967,9 @@ msgstr "Not enough unit data"
 msgid "Not feasible"
 msgstr "Not feasible"
 
+msgid "Not for a company with real books"
+msgstr "Not for a company with real books"
+
 msgid "Not funded"
 msgstr "Not funded"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp is connected to another environment"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp rejected the authorization"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
 
 msgid "Ran at the time"
 msgstr "Ran at the time"
@@ -34073,6 +34097,9 @@ msgstr "This change notice is closed, so its changes are read-only."
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "This company already synced with another Ramp environment"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 
@@ -34206,6 +34233,9 @@ msgstr "This is a pass / fail check. Press P or F."
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
+
+msgid "This is a test company"
+msgstr "This is a test company"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "This is a unique identifier for the webhook"

@@ -8,7 +8,9 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
 import {
   getPath,
   patchIntegrationState,
@@ -64,7 +66,8 @@ export async function stagePendingOAuthApp(
     metadata: {
       [`${PENDING_APP}.id`]: app.id,
       [`${PENDING_APP}.environment`]: app.environment,
-      [`${PENDING_APP}.clientId`]: app.clientId
+      [`${PENDING_APP}.clientId`]: app.clientId,
+      [`${PENDING_APP}.stagedAt`]: datetime.timestamp()
     },
     secrets: { [PENDING_APP_SECRET]: app.clientSecret },
     updatedBy
@@ -91,6 +94,9 @@ export async function readPendingOAuthApp(
   if (error) throw error;
   if (!data?.secretRef) return null;
 
+  // The vault holds one encrypted bag per integration row
+  // (`get_integration_secret`), so the staged secret cannot be read alone: the
+  // row's live tokens are decrypted with it and go no further than here.
   const resolved = await resolveIntegrationSecrets(
     serviceRole,
     companyId,
@@ -133,14 +139,16 @@ export function matchPendingOAuthApp(
  * secret does not wait in the vault for the next connect. Only when it is
  * still the app `id` names: a later connect's app stays. Under the patch's
  * lock, so that connect cannot stage in between the read and the removal.
+ *
+ * @returns Whether it was removed.
  */
 export async function discardPendingOAuthApp(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   integrationId: string,
   id: string
-): Promise<void> {
-  await withTransaction(db, async (trx) => {
+): Promise<boolean> {
+  return withTransaction(db, async (trx) => {
     await lockIntegrationState(trx, companyId, integrationId);
     const row = await trx
       .selectFrom("companyIntegration")
@@ -148,10 +156,49 @@ export async function discardPendingOAuthApp(
       .where("id", "=", integrationId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (getPath(row?.metadata, `${PENDING_APP}.id`) !== id) return;
+    if (getPath(row?.metadata, `${PENDING_APP}.id`) !== id) return false;
     await patchIntegrationStateIn(trx, companyId, integrationId, {
       removeMetadata: PENDING_APP_REMOVAL.removeMetadata,
       removeSecrets: PENDING_APP_REMOVAL.removeSecrets
     });
+    return true;
   });
+}
+
+/**
+ * Remove every staged app older than `maxAgeSeconds`, the life of the state
+ * its connect issued: no callback can use it any more. A connect abandoned at
+ * the provider's consent never comes back to remove its own. Each goes through
+ * `discardPendingOAuthApp`, so an app a connect staged since the read stays.
+ *
+ * @returns How many were removed.
+ */
+export async function discardAbandonedPendingOAuthApps(
+  db: Kysely<KyselyDatabase>,
+  maxAgeSeconds: number
+): Promise<number> {
+  const abandoned = await db
+    .selectFrom("companyIntegration")
+    .select([
+      "companyId",
+      "id",
+      sql<string | null>`"metadata"->'pendingApp'->>'id'`.as("pendingAppId")
+    ])
+    .where(sql<boolean>`"metadata"->'pendingApp' IS NOT NULL`)
+    .where(
+      sql<boolean>`COALESCE(("metadata"->'pendingApp'->>'stagedAt')::timestamptz, '-infinity') < now() - make_interval(secs => ${maxAgeSeconds})`
+    )
+    .execute();
+
+  let removed = 0;
+  // One at a time: each takes its own row's patch lock and vault write.
+  for (const row of abandoned) {
+    if (!row.pendingAppId) continue;
+    if (
+      await discardPendingOAuthApp(db, row.companyId, row.id, row.pendingAppId)
+    ) {
+      removed += 1;
+    }
+  }
+  return removed;
 }

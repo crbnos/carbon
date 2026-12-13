@@ -292,9 +292,13 @@ export function planRampCallbackApp(
 ):
   | { error: "invalid-environment" | "app-missing" }
   | { environment: RampEnvironment; ownApp?: RampOAuthApp } {
-  // A state issued before the connect step existed names none: production.
-  const environment = state.environment ?? "production";
-  if (!isRampEnvironment(environment)) return { error: "invalid-environment" };
+  if (
+    state.environment !== undefined &&
+    !isRampEnvironment(state.environment)
+  ) {
+    return { error: "invalid-environment" };
+  }
+  const environment = rampEnvironmentOf(state.environment);
 
   if (!state.clientId) {
     return environment === RAMP_CARBON_APP_ENVIRONMENT

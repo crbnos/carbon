@@ -106,7 +106,11 @@ describe("planIntegrationConnectApp", () => {
   const step = {
     environments: [
       { id: "production", authUrl: "https://app.provider.example/authorize" },
-      { id: "sandbox", authUrl: "https://demo.provider.example/authorize" }
+      {
+        id: "sandbox",
+        authUrl: "https://demo.provider.example/authorize",
+        testData: true
+      }
     ],
     carbonAppEnvironment: "production"
   };
@@ -120,6 +124,7 @@ describe("planIntegrationConnectApp", () => {
       app: "own",
       clientId: " own-app ",
       clientSecret: "own-secret",
+      testCompany: true,
       ...overrides
     });
 
@@ -191,12 +196,44 @@ describe("planIntegrationConnectApp", () => {
     ).toEqual({ error: "environment-locked" });
   });
 
+  // Its documents would sit in the books beside the other environment's.
+  it("refuses to move a company whose documents synced", () => {
+    expect(
+      plan({
+        installed: { active: false, environment: "production", synced: true }
+      })
+    ).toEqual({ error: "environment-synced" });
+  });
+
   it.each([
     ["an uninstalled one", { active: false, environment: "production" }],
-    ["a live install there", { active: true, environment: "sandbox" }],
+    [
+      "an uninstalled one with nothing synced",
+      { active: false, environment: "production", synced: false }
+    ],
+    [
+      "a live install there that synced",
+      { active: true, environment: "sandbox", synced: true }
+    ],
     ["no install", undefined]
   ])("connects in the sandbox with %s", (_label, installed) => {
     expect(plan({ installed })).toMatchObject({ environment: "sandbox" });
+  });
+
+  // The provider's demo data posts to the company's books like real data.
+  it.each([false, undefined])(
+    "refuses the sandbox when the company is not confirmed a test company (%j)",
+    (testCompany) => {
+      expect(plan({ testCompany })).toEqual({
+        error: "test-company-required"
+      });
+    }
+  );
+
+  it("connects production without the confirmation", () => {
+    expect(
+      plan({ environment: "production", app: "carbon", testCompany: false })
+    ).toMatchObject({ environment: "production" });
   });
 });
 

@@ -7103,6 +7103,9 @@ msgstr "Carbon पार्ट नंबर, फिर आपूर्तिक�
 msgid "Carbon Posted"
 msgstr "Carbon पोस्ट किया गया"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon, {integrationName} का डेमो डेटा इस कंपनी की खाता-बही में पोस्ट करता है, और वह वहीं रहता है। सैंडबॉक्स को केवल परीक्षण कंपनी से कनेक्ट करें।"
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon इस दिन पर या उसके बाद की तारीख वाले प्रत्येक दस्तावेज़ को पोस्ट करता है। वर्तमान अवधि के पहले दिन या इससे पहले की 3 अवधियों में से एक को चुनें।"
 
@@ -7720,11 +7723,11 @@ msgstr "अपनी शैली चुनें"
 msgid "Chosen"
 msgstr "चुना गया"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "कनेक्ट करते समय चुना गया और इस इंस्टॉल के लिए तय। दस्तावेज़ सिंक होने के बाद, यह परिवेश इस कंपनी के लिए तय हो जाता है।"
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "जब आप कनेक्ट किए थे तब चुना गया था और इस इंस्टॉल के लिए तय किया गया है। इसे बदलने के लिए, अनइंस्टॉल करें और एक अलग मोड में फिर से कनेक्ट करें।"
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "कनेक्ट करते समय चुना गया और इस इंस्टॉल के लिए तय। इन्हें बदलने के लिए अनइंस्टॉल करें और फिर से कनेक्ट करें।"
 
 msgid "Chosen while the project is Draft"
 msgstr "प्रकल्प ड्राफ्ट में होने के दौरान चुना गया"
@@ -7897,6 +7900,9 @@ msgstr "रिपोर्ट बंद करें"
 
 msgid "Close Status"
 msgstr "स्थिति बंद करें"
+
+msgid "Close the dialog and connect again."
+msgstr "संवाद बंद करें और फिर से कनेक्ट करें।"
 
 msgid "Closed"
 msgstr "बंद"
@@ -8478,6 +8484,9 @@ msgstr "मैपिंग की पुष्टि करें"
 msgid "Confirm Skip"
 msgstr "छोड़ने की पुष्टि करें"
 
+msgid "Confirm this is a test company"
+msgstr "पुष्टि करें कि यह एक परीक्षण कंपनी है"
+
 msgid "Confirm version {version}"
 msgstr "संस्करण {version} की पुष्टि करें"
 
@@ -8535,6 +8544,9 @@ msgstr "Linear समस्या से कनेक्ट करें"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "मशीन मॉनिटरिंग डिवाइस को वर्क सेंटर से कनेक्ट करें ताकि मशीन समय लोड किए गए ऑपरेशन के विरुद्ध रिकॉर्ड किया जाए।"
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "उस परिवेश में Ramp कनेक्ट करें, या इसके लिए कोई दूसरी कंपनी उपयोग करें।"
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "पहले सेटिंग्स → एकीकरण के तहत Slack कनेक्ट करें।"
 
@@ -8549,6 +8561,9 @@ msgstr "उन बाहरी उपकरणों को कनेक्ट �
 
 msgid "Connect this integration first"
 msgstr "पहले इस एकीकरण को कनेक्ट करें"
+
+msgid "Connect this integration from Install"
+msgstr "इंस्टॉल से यह एकीकरण कनेक्ट करें"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "अपने आइडेंटिटी प्रदाता को जोड़ें इसके मेटाडेटा URL या इसके कच्चे मेटाडेटा XML को पेस्ट करके — इन दोनों में से केवल एक।"
@@ -9427,6 +9442,9 @@ msgstr "प्रदाता के आयाम लक्ष्य लोड �
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "प्रदाता की कर दरें लोड नहीं हो सकीं — कनेक्शन की जांच करें और पुनः लोड करें।"
+
+msgid "Couldn't read the connect form"
+msgstr "कनेक्ट फ़ॉर्म पढ़ा नहीं जा सका"
 
 msgid "Couldn't read your Ramp app"
 msgstr "आपका Ramp ऐप पढ़ा नहीं जा सका"
@@ -14741,8 +14759,8 @@ msgstr "अचल संपत्तियाँ मौजूद हैं"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "निर्धारित लागत परिशोधन विचलन जब बैच आकार सामान्य से भिन्न हो"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "इस इंस्टॉल के लिए तय। परिवेश या ऐप बदलने के लिए अनइंस्टॉल करें और फिर से कनेक्ट करें।"
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "इस इंस्टॉल के लिए तय। दस्तावेज़ सिंक होने के बाद, यह परिवेश इस कंपनी के लिए तय हो जाता है।"
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "एक बार लेखा अवधियों को पोस्ट किया जाने या बंद किए जाने के बाद निर्धारित। इसे बदलने के लिए सभी खुली अवधियों को हटाएँ।"
@@ -21949,6 +21967,9 @@ msgstr "पर्याप्त यूनिट डेटा नहीं"
 msgid "Not feasible"
 msgstr "संभव नहीं"
 
+msgid "Not for a company with real books"
+msgstr "असली खाता-बही वाली कंपनी के लिए नहीं"
+
 msgid "Not funded"
 msgstr "वित्त पोषित नहीं"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp किसी दूसरे परिवेश से कनेक
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp ने प्राधिकरण अस्वीकार कर दिया"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp सैंडबॉक्स का डेटा इस कंपनी की खाता-बही में पोस्ट होता है। सैंडबॉक्स को केवल परीक्षण कंपनी से कनेक्ट करें।"
 
 msgid "Ran at the time"
 msgstr "उस समय चल रहा था"
@@ -34073,6 +34097,9 @@ msgstr "यह परिवर्तन सूचना बंद है, इस
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "यह परिवर्तन सूचना अनुमोदन की प्रतीक्षा कर रही है। इसके परिवर्तन लॉक हैं जब तक इसे अनुमोदित या अस्वीकार नहीं किया जाता।"
 
+msgid "This company already synced with another Ramp environment"
+msgstr "यह कंपनी पहले ही किसी दूसरे Ramp परिवेश के साथ सिंक हो चुकी है"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "इस कंपनी का डेटा इस बैकअप की सामग्री के साथ प्रतिस्थापित किया जाता है। आज का डेटा पहले सहेजा जाता है, इसलिए आप पूर्ववत कर सकते हैं।"
 
@@ -34206,6 +34233,9 @@ msgstr "यह पास / फ़ेल जाँच है। P या F दब
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "यह एक खरीदा गया आइटम है — इसके पास कोई BoM/BoP नहीं है; केवल इसकी विशेषताओं और दस्तावेजों को बदला जा सकता है।"
+
+msgid "This is a test company"
+msgstr "यह एक परीक्षण कंपनी है"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "यह वेबहुक के लिए एक अद्वितीय पहचानकर्ता है"

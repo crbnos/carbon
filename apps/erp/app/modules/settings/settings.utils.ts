@@ -600,6 +600,14 @@ export const integrationErrors = {
       title: msg`Ramp is connected to another environment`,
       description: msg`Uninstall Ramp, then connect it in the environment you want.`
     },
+    "environment-synced": {
+      title: msg`This company already synced with another Ramp environment`,
+      description: msg`Connect Ramp in that environment, or use another company for this one.`
+    },
+    "test-company-required": {
+      title: msg`Confirm this is a test company`,
+      description: msg`Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company.`
+    },
     "invalid-app": {
       title: msg`Carbon's Ramp app isn't available here`,
       description: msg`It connects to Ramp production only. Use your own Ramp app.`
@@ -806,6 +814,15 @@ const sharedErrors = {
   "connect-required": {
     title: msg`Connect this integration first`,
     description: msg`Press Install on its card to connect it.`
+  },
+  // A link started a connect whose choices are posted from Install.
+  "install-required": {
+    title: msg`Connect this integration from Install`,
+    description: msg`Press Install on its card to connect it.`
+  },
+  "invalid-request": {
+    title: msg`Couldn't read the connect form`,
+    description: msg`Close the dialog and connect again.`
   }
 } satisfies Record<string, IntegrationErrorMessage>;
 

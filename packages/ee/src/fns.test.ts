@@ -46,7 +46,8 @@ describe("Whether an OAuth integration is offered", () => {
               authUrl: "https://app.provider.example/authorize"
             }
           ],
-          carbonAppEnvironment: "production"
+          carbonAppEnvironment: "production",
+          setupEntityTypes: []
         }
       }).active
     ).toBe(true);

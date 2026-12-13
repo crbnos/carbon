@@ -1054,8 +1054,8 @@ export function IntegrationForm({
           <p className="text-xs text-muted-foreground">
             {connectTarget ? (
               <Trans>
-                Chosen when you connected and fixed for this install. To change
-                them, uninstall and reconnect.
+                Chosen when you connected and fixed for this install. Once
+                documents sync, the environment is fixed for this company.
               </Trans>
             ) : (
               <Trans>

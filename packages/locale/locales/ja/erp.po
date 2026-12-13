@@ -7103,6 +7103,9 @@ msgstr "Carbonの部品番号、次に仕入先の部品番号"
 msgid "Carbon Posted"
 msgstr "カーボン転記済み"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon は {integrationName} のデモデータをこの会社の元帳に転記し、そのデータは残ります。サンドボックスはテスト用の会社にのみ接続してください。"
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbonはこの日付以降のすべての文書を転記します。現在の期間または前の3つの期間のいずれかの最初の日を選択してください。"
 
@@ -7720,11 +7723,11 @@ msgstr "あなたのスタイルを選択"
 msgid "Chosen"
 msgstr "選択済み"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "接続時に選択され、このインストールで固定されます。ドキュメントが同期されると、この会社では環境が固定されます。"
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "接続時に選択され、このインストール用に固定されています。変更するには、アンインストールして別のモードで再接続してください。"
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "接続時に選択され、このインストールでは固定されています。変更するには、アンインストールしてから再接続してください。"
 
 msgid "Chosen while the project is Draft"
 msgstr "プロジェクトが下書き中に選択"
@@ -7897,6 +7900,9 @@ msgstr "レポートを閉じる"
 
 msgid "Close Status"
 msgstr "閉鎖ステータス"
+
+msgid "Close the dialog and connect again."
+msgstr "ダイアログを閉じて、もう一度接続してください。"
 
 msgid "Closed"
 msgstr "クローズ"
@@ -8478,6 +8484,9 @@ msgstr "マッピングを確認"
 msgid "Confirm Skip"
 msgstr "スキップを確認"
 
+msgid "Confirm this is a test company"
+msgstr "テスト用の会社であることを確認"
+
 msgid "Confirm version {version}"
 msgstr "バージョン {version} を確定"
 
@@ -8535,6 +8544,9 @@ msgstr "Linear イシューを接続"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "機械監視デバイスを作業区に接続して、読み込まれた工程に対して機械時間を記録します。"
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "その環境で Ramp に接続するか、この会社には別の会社を使用してください。"
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "まず設定→連携の下でSlackに接続します。"
 
@@ -8549,6 +8561,9 @@ msgstr "会社がすでに実行している外部ツールに接続"
 
 msgid "Connect this integration first"
 msgstr "先にこの連携を接続してください"
+
+msgid "Connect this integration from Install"
+msgstr "インストールから、この連携に接続"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "IDプロバイダーのメタデータURLまたは生のメタデータXMLを貼り付けて接続します。どちらか一つだけを入力してください。"
@@ -9427,6 +9442,9 @@ msgstr "プロバイダーのディメンションターゲットを読み込め
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "プロバイダーの税率を読み込めませんでした。接続を確認してリロードしてください。"
+
+msgid "Couldn't read the connect form"
+msgstr "接続フォームを読み込めませんでした"
 
 msgid "Couldn't read your Ramp app"
 msgstr "Ramp アプリを読み取れませんでした"
@@ -14741,8 +14759,8 @@ msgstr "固定資産が存在する"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "バッチサイズが標準と異なる場合の固定原価配賦差異"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "このインストールでは固定されています。環境またはアプリを変更するには、アンインストールしてから再接続してください。"
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "このインストールで固定されます。ドキュメントが同期されると、この会社では環境が固定されます。"
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "会計期間に転記またはクローズされた後は固定されます。変更するにはすべてのオープン期間を削除してください。"
@@ -21949,6 +21967,9 @@ msgstr "個データが不足しています"
 msgid "Not feasible"
 msgstr "実現不可能"
 
+msgid "Not for a company with real books"
+msgstr "実際の帳簿を持つ会社には使用しないでください"
+
 msgid "Not funded"
 msgstr "未資金化"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp は別の環境に接続されています"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp が認可を拒否しました"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp サンドボックスのデータはこの会社の元帳に転記されます。サンドボックスはテスト用の会社にのみ接続してください。"
 
 msgid "Ran at the time"
 msgstr "その時間に稼働"
@@ -34073,6 +34097,9 @@ msgstr "この変更通知は閉じられているため、変更は読み取り
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "この変更通知は承認を待機中です。その変更は承認されるか却下されるまでロック中です。"
 
+msgid "This company already synced with another Ramp environment"
+msgstr "この会社は、すでに別の Ramp 環境と同期されています"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "この会社のデータはこのバックアップの内容に置き換えられます。今日のデータが最初に保存されるため、元に戻すことができます。"
 
@@ -34206,6 +34233,9 @@ msgstr "これは合否判定の項目です。P または F を押してくだ�
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "これは購買品目です。BOM/BoPはありません。属性とドキュメントのみが変更できます。"
+
+msgid "This is a test company"
+msgstr "これはテスト用の会社です"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "これはWebhookの一意識別子です"

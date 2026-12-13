@@ -7103,6 +7103,9 @@ msgstr "Carbon 품번, 다음에 공급업체 품번"
 msgid "Carbon Posted"
 msgstr "Carbon 게시됨"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon이 {integrationName}의 데모 데이터를 이 회사의 원장에 전기하며, 해당 데이터는 그대로 남습니다. 샌드박스는 테스트용 회사에만 연결하세요."
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon는 이 날짜 이후의 모든 문서를 전기합니다. 현재 기간 또는 그 이전 3개 기간 중 하나의 첫 번째 날을 선택하세요."
 
@@ -7720,11 +7723,11 @@ msgstr "스타일을 선택하세요"
 msgid "Chosen"
 msgstr "선택됨"
 
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "연결할 때 선택하며 이 설치에 고정됩니다. 문서 동기화가 시작되면 이 회사의 환경도 고정됩니다."
+
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "연결할 때 선택되었으며 이 설치에 대해 고정되어 있습니다. 변경하려면 제거한 후 다른 모드로 다시 연결하세요."
-
-msgid "Chosen when you connected and fixed for this install. To change them, uninstall and reconnect."
-msgstr "연결할 때 선택했으며 이 설치에 고정됩니다. 변경하려면 제거한 후 다시 연결하세요."
 
 msgid "Chosen while the project is Draft"
 msgstr "프로젝트가 초안일 때 선택됨"
@@ -7897,6 +7900,9 @@ msgstr "보고서 닫기"
 
 msgid "Close Status"
 msgstr "종료 상태"
+
+msgid "Close the dialog and connect again."
+msgstr "대화상자를 닫고 다시 연결하세요."
 
 msgid "Closed"
 msgstr "종료됨"
@@ -8478,6 +8484,9 @@ msgstr "매핑 확인"
 msgid "Confirm Skip"
 msgstr "건너뛰기 확인"
 
+msgid "Confirm this is a test company"
+msgstr "테스트용 회사인지 확인하세요"
+
 msgid "Confirm version {version}"
 msgstr "버전 {version} 확정"
 
@@ -8535,6 +8544,9 @@ msgstr "Linear 이슈 연결"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "기계 모니터링 기기를 작업장에 연결하여 로드된 공정에 대해 기계 시간을 기록하세요."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "해당 환경에서 Ramp를 연결하거나, 이 작업에는 다른 회사를 사용하세요."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "설정 → 연동에서 먼저 Slack을 연결합니다."
 
@@ -8549,6 +8561,9 @@ msgstr "회사에서 이미 사용 중인 외부 도구 연결"
 
 msgid "Connect this integration first"
 msgstr "먼저 이 연동을 연결하세요"
+
+msgid "Connect this integration from Install"
+msgstr "설치에서 이 연동을 연결하세요"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "메타데이터 URL 또는 원본 메타데이터 XML 중 정확히 하나를 붙여넣어 자격 증명 공급자를 연결합니다."
@@ -9427,6 +9442,9 @@ msgstr "제공자의 차원 대상을 로드할 수 없습니다 — 연결을 �
 
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "제공자의 세금 요율을 로드할 수 없습니다. 연결을 확인하고 다시 로드하세요."
+
+msgid "Couldn't read the connect form"
+msgstr "연결 양식을 읽을 수 없습니다"
 
 msgid "Couldn't read your Ramp app"
 msgstr "Ramp 앱을 읽을 수 없습니다"
@@ -14741,8 +14759,8 @@ msgstr "고정자산이 있음"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "배치 크기가 표준과 다를 때 고정 원가 상각 차이"
 
-msgid "Fixed for this install. To change the environment or app, uninstall and reconnect."
-msgstr "이 설치에 고정되어 있습니다. 환경 또는 앱을 변경하려면 제거한 후 다시 연결하세요."
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "이 설치에 고정됩니다. 문서가 동기화되면 이 회사의 환경도 고정됩니다."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "회계 기간이 게시되거나 종료되면 고정됩니다. 변경하려면 모든 공개 기간을 삭제하십시오."
@@ -21949,6 +21967,9 @@ msgstr "개에 대한 데이터가 부족합니다."
 msgid "Not feasible"
 msgstr "불가능"
 
+msgid "Not for a company with real books"
+msgstr "실제 장부가 있는 회사에는 사용하지 마세요"
+
 msgid "Not funded"
 msgstr "자금 미지원"
 
@@ -25850,6 +25871,9 @@ msgstr "Ramp가 다른 환경에 연결되어 있습니다"
 
 msgid "Ramp rejected the authorization"
 msgstr "Ramp에서 인증을 거부했습니다"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp 샌드박스 데이터가 이 회사의 원장에 전기됩니다. 샌드박스는 테스트용 회사에만 연결하세요."
 
 msgid "Ran at the time"
 msgstr "해당 시간에 실행됨"
@@ -34073,6 +34097,9 @@ msgstr "이 변경 통지는 마감되었으므로 변경 사항은 읽기 전�
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "이 변경 통지는 승인을 기다리고 있습니다. 승인 또는 거부될 때까지 변경 사항이 잠깁니다."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "이 회사는 이미 다른 Ramp 환경과 동기화되었습니다"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "이 회사의 데이터는 이 백업의 내용으로 바뀝니다. 오늘의 데이터가 먼저 저장되므로 되돌릴 수 있습니다."
 
@@ -34206,6 +34233,9 @@ msgstr "합격 / 불합격 검사입니다. P 또는 F를 누르세요."
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "이것은 구매 항목입니다 — BoM/BoP가 없습니다. 해당 속성과 문서만 변경할 수 있습니다."
+
+msgid "This is a test company"
+msgstr "테스트용 회사입니다"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "웹훅의 고유 식별자입니다"

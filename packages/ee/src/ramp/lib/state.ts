@@ -21,6 +21,7 @@ import {
 } from "../../integrations/state-transaction";
 import {
   planRampEnvironmentMove,
+  RAMP_SETUP_ENTITY_TYPES,
   type RampEnvironment,
   rampEnvironmentOf,
   storedRampEnvironment
@@ -108,17 +109,44 @@ export type RampOAuthConnection = {
   accountingConnectionProvider?: string;
 };
 
-/** Refused: the live install is in another environment (`planRampEnvironmentMove`). */
+/**
+ * Refused: the company is held in another environment
+ * (`planRampEnvironmentMove`). `locked`: the install is live there. `synced`:
+ * documents synced there.
+ */
 export class RampEnvironmentLockedError extends Error {
   readonly environment: RampEnvironment;
+  readonly reason: "locked" | "synced";
 
-  constructor(environment: RampEnvironment) {
+  constructor(environment: RampEnvironment, reason: "locked" | "synced") {
     super(
-      `Ramp is connected to ${environment}; uninstall it to connect another environment`
+      reason === "locked"
+        ? `Ramp is connected to ${environment}; uninstall it to connect another environment`
+        : `Documents synced with Ramp ${environment}; the company stays in that environment`
     );
     this.name = "RampEnvironmentLockedError";
     this.environment = environment;
+    this.reason = reason;
   }
+}
+
+/**
+ * Whether a document synced with Ramp for the company: any Ramp mapping that
+ * is not setup (`RAMP_SETUP_ENTITY_TYPES`).
+ */
+export async function hasRampSyncedDocuments(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string
+): Promise<boolean> {
+  const row = await db
+    .selectFrom("externalIntegrationMapping")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", RAMP)
+    .where("entityType", "not in", [...RAMP_SETUP_ENTITY_TYPES])
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 /**
@@ -129,9 +157,10 @@ export class RampEnvironmentLockedError extends Error {
  * the save and the clean-up commit together or not at all. Under the row's
  * patch lock, so a concurrent connect sees this one's environment.
  *
- * @throws RampEnvironmentLockedError when an active install is in another
- * environment; the database error otherwise, the one-active-per-role
- * trigger's unique violation included. Nothing is changed either way.
+ * @throws RampEnvironmentLockedError when the install is live in another
+ * environment, or documents synced there; the database error otherwise, the
+ * one-active-per-role trigger's unique violation included. Nothing is changed
+ * either way.
  */
 export async function saveRampOAuthConnection(
   db: Kysely<KyselyDatabase>,
@@ -147,17 +176,19 @@ export async function saveRampOAuthConnection(
       .where("id", "=", RAMP)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
+    const storedEnvironment = storedRampEnvironment(stored?.metadata);
     const move = planRampEnvironmentMove(
       stored && {
         active: stored.active === true,
-        environment: storedRampEnvironment(stored.metadata)
+        environment: storedEnvironment,
+        synced:
+          storedEnvironment !== environment &&
+          (await hasRampSyncedDocuments(trx, companyId))
       },
       environment
     );
-    if (move === "locked") {
-      throw new RampEnvironmentLockedError(
-        storedRampEnvironment(stored?.metadata)
-      );
+    if (move === "locked" || move === "synced") {
+      throw new RampEnvironmentLockedError(storedEnvironment, move);
     }
     if (move === "moved") await deleteRampEnvironmentRows(trx, companyId);
     await patchIntegrationStateIn(
@@ -301,13 +332,8 @@ export async function patchRampCursor(
  * What names one Ramp environment's objects. Ids from one environment do not
  * exist in the other, so a connect that moves the company to the other
  * environment removes these (`saveRampOAuthConnection`). A reconnect in the
- * same environment keeps them.
- *
- * Kept on a switch: the mappings of what Carbon imported (`charge`,
- * `cardBillPayment`, `bill`, `reimbursement`, `payment`, `merchant`). Ramp ids
- * never repeat across environments, so they cannot match the new one, and they
- * are the only guard against importing the same item twice if the company
- * switches back. Carbon's own documents are never touched.
+ * same environment keeps them. A move happens only before any document
+ * synced, so the only links left are setup's (`RAMP_SETUP_ENTITY_TYPES`).
  */
 const RAMP_ENVIRONMENT_STATE = {
   metadata: [
@@ -320,41 +346,32 @@ const RAMP_ENVIRONMENT_STATE = {
     "accountingConnectionProvider",
     "grantedScopes"
   ],
-  secrets: ["webhookSecret"],
-  /**
-   * Outbound and master-data links. Left in place they would stop the push
-   * (the chart of accounts looks already pushed) or send ids the new
-   * environment refuses. Each is re-found or re-created there.
-   */
-  mappingEntityTypes: [
-    "vendor",
-    "purchaseOrder",
-    "paymentRequest",
-    "account",
-    "costCenter",
-    "project",
-    "costCenterField",
-    "projectField"
-  ]
+  secrets: ["webhookSecret"]
 } as const;
 
 /**
- * Delete the rows that name the old environment's objects: the mappings in
- * `RAMP_ENVIRONMENT_STATE` and every inbound Sync Activity row, whatever its
- * status, since each names a Ramp item that can never sync in the new one.
+ * Delete the rows that name the old environment's objects: setup's links,
+ * which the new environment's install pushes again, and the Sync Activity
+ * warnings, inbound and outbound, since each names an item or a draft of the
+ * old environment. A pending push stays: it is Carbon's work still to send.
  */
 async function deleteRampEnvironmentRows(trx: KyselyTx, companyId: string) {
   await trx
     .deleteFrom("externalIntegrationMapping")
     .where("companyId", "=", companyId)
     .where("integration", "=", RAMP)
-    .where("entityType", "in", [...RAMP_ENVIRONMENT_STATE.mappingEntityTypes])
+    .where("entityType", "in", [...RAMP_SETUP_ENTITY_TYPES])
     .execute();
   await trx
     .deleteFrom("accountingSyncOperation")
     .where("companyId", "=", companyId)
     .where("integration", "=", RAMP)
-    .where("direction", "=", "pull-from-accounting")
+    .where((eb) =>
+      eb.or([
+        eb("direction", "=", "pull-from-accounting"),
+        eb("status", "=", "Warning")
+      ])
+    )
     .execute();
 }
 

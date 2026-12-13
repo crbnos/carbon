@@ -7,11 +7,13 @@ import { createCookieSessionStorage } from "react-router";
 import { CarbonEdition, DOMAIN, SESSION_SECRET } from "../config/env";
 import { authCookieName, getCookieDomain } from "../utils/cookie";
 
-// Long enough to outlive an integrations page left open for a while: the state
-// is issued when the page loads, not when Connect is clicked. It is single-use
-// and bound to integration + user + company, so the lifetime is not what
-// protects it.
-const OAUTH_STATE_MAX_AGE_SECONDS = 60 * 60;
+/**
+ * How long an issued state can still be consumed. Long enough to outlive an
+ * integrations page left open for a while: the state is issued when the page
+ * loads, not when Connect is clicked. It is single-use and bound to
+ * integration + user + company, so the lifetime is not what protects it.
+ */
+export const OAUTH_STATE_MAX_AGE_SECONDS = 60 * 60;
 // A still-valid state with at least this much life left is handed out again
 // instead of being replaced, so two tabs of the integrations page (or a page
 // revalidation) do not invalidate each other's Connect links.

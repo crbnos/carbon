@@ -340,8 +340,13 @@ describe("rampHealthcheck", () => {
       expect(
         await check(client, theirs, "Rillet", { syncMode: "push-only" })
       ).toBe(true);
+      // Ramp refuses a token it no longer knows: the fix is a reconnect.
       businesses.delete(tokenOf(theirs));
-      expect(await rampHealthcheck(theirs.companyId, {})).toBe(false);
+      expect(await rampHealthcheck(theirs.companyId, {})).toEqual({
+        healthy: false,
+        reason:
+          "Ramp refused Carbon's access. Uninstall Ramp and connect it again."
+      });
     }));
 
   test("names the scopes a reconnect must grant, and does not judge an install with none recorded", ({
@@ -354,7 +359,7 @@ describe("rampHealthcheck", () => {
       });
       expect(await check(client, ours, "Carbon")).toBe(true);
       const grant = (grantedScopes: string[]) =>
-        patchRampOAuthCredentials(client, ours.companyId, {
+        saveRampOAuthConnection(ours.db, ours.companyId, {
           credentials: {
             type: "oauth2",
             accessToken: tokenOf(ours),

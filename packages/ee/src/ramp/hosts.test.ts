@@ -55,17 +55,25 @@ describe("the environment stored in raw Ramp metadata", () => {
 });
 
 describe("what a grant in another environment does to the stored connection", () => {
+  const stored = (
+    environment: "production" | "sandbox",
+    state: { active?: boolean; synced?: boolean } = {}
+  ) => ({ environment, active: false, synced: false, ...state });
+
   it.each([
     // [stored, next, outcome]
     [undefined, "production", "unchanged"],
     [undefined, "sandbox", "moved"],
-    [{ active: true, environment: "production" }, "production", "unchanged"],
-    [{ active: true, environment: "sandbox" }, "sandbox", "unchanged"],
+    [stored("production", { active: true }), "production", "unchanged"],
+    [stored("sandbox", { active: true, synced: true }), "sandbox", "unchanged"],
     // Only an uninstall removes Carbon's connection and webhook at Ramp.
-    [{ active: true, environment: "production" }, "sandbox", "locked"],
-    [{ active: true, environment: "sandbox" }, "production", "locked"],
-    [{ active: false, environment: "production" }, "sandbox", "moved"],
-    [{ active: false, environment: "sandbox" }, "production", "moved"]
+    [stored("production", { active: true }), "sandbox", "locked"],
+    [stored("sandbox", { active: true }), "production", "locked"],
+    // Synced documents would sit in the books beside the other environment's.
+    [stored("production", { synced: true }), "sandbox", "synced"],
+    [stored("sandbox", { synced: true }), "production", "synced"],
+    [stored("production"), "sandbox", "moved"],
+    [stored("sandbox"), "production", "moved"]
   ] as const)("stored %j, granted in %s: %s", (stored, next, outcome) => {
     expect(planRampEnvironmentMove(stored, next)).toBe(outcome);
   });

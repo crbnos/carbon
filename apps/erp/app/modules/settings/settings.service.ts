@@ -14,13 +14,18 @@ import type {
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
+  getAppUrl,
   SUPABASE_INTERNAL_URL,
   SUPABASE_URL,
   VERCEL_URL
 } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
-import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import {
+  consumeOAuthState,
+  type OAuthStateExtras,
+  type OAuthStatePayload
+} from "@carbon/auth/oauth-state.server";
 import type { Database, Json, WeekStartDay } from "@carbon/database";
 import {
   activeJobStatuses,
@@ -125,6 +130,9 @@ import {
   type IntegrationID,
   getIntegrationConfigById,
   getIntegrationIdsByRole,
+  type OAuthConfig,
+  type OAuthConnectStep,
+  type OAuthConnectTarget,
   picksCredentialFreeEmail,
   resolveIntegrationSecrets,
   splitSecrets
@@ -160,6 +168,10 @@ import {
   needsReconnect,
   readConnections
 } from "@carbon/ee/integrations/connections";
+import {
+  discardPendingOAuthApp,
+  stagePendingOAuthApp
+} from "@carbon/ee/integrations/pending-app";
 import type { OeeDevice } from "@carbon/ee/oee";
 import { getOeeProvider } from "@carbon/ee/oee.server";
 import type {
@@ -11393,6 +11405,8 @@ export type IntegrationConnectAppRequest = {
   app?: string;
   clientId?: string;
   clientSecret?: string;
+  /** The person confirmed the company is a test company. */
+  testCompany?: boolean;
 };
 
 /**
@@ -11403,18 +11417,28 @@ export type IntegrationConnectAppRequest = {
 export function planIntegrationConnectApp(
   args: {
     step: {
-      environments: readonly { id: string; authUrl: string }[];
+      environments: readonly {
+        id: string;
+        authUrl: string;
+        testData?: boolean;
+      }[];
       carbonAppEnvironment: string;
     };
     /** The deployment's app, empty when it has none. */
     carbonClientId: string;
-    installed?: { active: boolean; environment: string };
+    /**
+     * The company's install. `synced`: documents synced in its environment,
+     * read only when the connect names another.
+     */
+    installed?: { active: boolean; environment: string; synced?: boolean };
   } & IntegrationConnectAppRequest
 ):
   | {
       error:
         | "invalid-environment"
         | "environment-locked"
+        | "environment-synced"
+        | "test-company-required"
         | "invalid-app"
         | "app-required";
     }
@@ -11427,10 +11451,17 @@ export function planIntegrationConnectApp(
     (e) => e.id === args.environment
   );
   if (!environment) return { error: "invalid-environment" };
-  // A live install moves to another environment only through an uninstall,
-  // which takes its connection down at the provider first.
-  if (args.installed?.active && args.installed.environment !== environment.id) {
-    return { error: "environment-locked" };
+  if (args.installed && args.installed.environment !== environment.id) {
+    // A live install moves to another environment only through an uninstall,
+    // which takes its connection down at the provider first.
+    if (args.installed.active) return { error: "environment-locked" };
+    // After documents synced, a move would leave one environment's data in
+    // the books beside the other's.
+    if (args.installed.synced) return { error: "environment-synced" };
+  }
+  // Demo data posts to the company's books like real data.
+  if (environment.testData && !args.testCompany) {
+    return { error: "test-company-required" };
   }
 
   if (args.app === "carbon") {
@@ -11467,6 +11498,248 @@ export function planIntegrationConnectApp(
     authorize: { authUrl: environment.authUrl, clientId },
     ownApp: { clientId, clientSecret }
   };
+}
+
+/** Why a connect is refused before consent: a code the integrations page explains. */
+export type IntegrationConnectRefusal = {
+  integrationId?: string;
+  error: string;
+  conflictsWith?: string;
+};
+
+/**
+ * Start an OAuth connect: everything checked before consent, the company's
+ * own app staged in the vault when the connect step names one, the signed
+ * state issued, and the provider's consent URL built.
+ *
+ * `step` is the connect step's posted choice. Without it the connect starts
+ * from a link, which an integration with a connect step refuses: its choice
+ * may carry a client secret.
+ *
+ * A staged app the connect then cannot use is removed before the refusal.
+ *
+ * @param issueState - Signs the state and sets its cookie, keeping the other
+ * integrations' pending states in the request's cookie.
+ */
+export async function startIntegrationConnect(
+  db: Kysely<KyselyDatabase>,
+  serviceRole: SupabaseClient<Database>,
+  caller: {
+    client: SupabaseClient<Database>;
+    companyId: string;
+    userId: string;
+    email: string;
+  },
+  request: {
+    integrationId: string | undefined;
+    mode: string | undefined;
+    step?: IntegrationConnectAppRequest;
+  },
+  issueState: (
+    payload: OAuthStatePayload & OAuthStateExtras
+  ) => Promise<{ state: string; cookie: string }>
+): Promise<
+  | { refused: IntegrationConnectRefusal }
+  | { authorizeUrl: string; cookie: string }
+> {
+  const { companyId, userId } = caller;
+  const integration = availableIntegrations.find(
+    (i) => i.id === request.integrationId
+  );
+  if (!integration) return { refused: { error: "not-found" } };
+  const integrationId = integration.id;
+  const refused = (error: string, conflictsWith?: string) => ({
+    refused: { integrationId, error, conflictsWith }
+  });
+
+  const oauth: OAuthConfig | undefined =
+    "oauth" in integration ? integration.oauth : undefined;
+  if (!oauth) return refused("not-oauth");
+
+  if (
+    await isIntegrationInstallWithheld(caller.client, {
+      companyId,
+      integrationId,
+      email: caller.email,
+      userId
+    })
+  ) {
+    return refused("coming-soon");
+  }
+
+  const { connectStep, resolveConnectTarget, providerRole, modes } =
+    integration as {
+      connectStep?: OAuthConnectStep;
+      resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
+      providerRole?: IntegrationRole;
+      modes?: Array<{ id: string; scopes: readonly string[] }>;
+    };
+
+  // The active rows, for the role slot, and this integration's own row, for
+  // its install, in one read. A failed read must not pass as a free slot.
+  let rows: { id: string; active: boolean | null; metadata: unknown }[];
+  try {
+    rows = await db
+      .selectFrom("companyIntegration")
+      .select(["id", "active", "metadata"])
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([eb("active", "=", true), eb("id", "=", integrationId)])
+      )
+      .execute();
+  } catch (error) {
+    integrationInstallLogger.error(
+      "Failed to read the company's integrations before a connect",
+      { companyId, integrationId, error }
+    );
+    return refused("connect-failed");
+  }
+
+  // Refuse before consent when the role slot is taken. The database enforces
+  // it too (`companyIntegration_single_active_role`), but refusing AFTER the
+  // customer authorized at the provider leaves a live grant and no install.
+  const plan = planIntegrationConnect({
+    integrationId,
+    scopes: oauth.scopes,
+    modes: modes ?? [],
+    requestedMode: request.mode ?? null,
+    roleIds: takesRoleSlot(providerRole)
+      ? getIntegrationIdsByRole(providerRole)
+      : [],
+    activeIds: rows.filter((row) => row.active).map((row) => row.id)
+  });
+  if ("error" in plan) return refused(plan.error, plan.conflictsWith);
+
+  const hasStep = !!(connectStep && resolveConnectTarget);
+  if (hasStep !== !!request.step) {
+    return refused(hasStep ? "install-required" : "not-oauth");
+  }
+
+  let app:
+    | Exclude<ReturnType<typeof planIntegrationConnectApp>, { error: string }>
+    | undefined;
+  if (connectStep && resolveConnectTarget && request.step) {
+    const row = rows.find((r) => r.id === integrationId);
+    const installedEnvironment = row
+      ? resolveConnectTarget(row.metadata).environment
+      : undefined;
+    let synced = false;
+    if (
+      row &&
+      !row.active &&
+      request.step.environment !== installedEnvironment
+    ) {
+      try {
+        synced = await hasSyncedDocuments(
+          db,
+          companyId,
+          integrationId,
+          connectStep.setupEntityTypes
+        );
+      } catch (error) {
+        integrationInstallLogger.error(
+          "Failed to read what synced before a connect",
+          { companyId, integrationId, error }
+        );
+        return refused("connect-failed");
+      }
+    }
+    const planned = planIntegrationConnectApp({
+      step: connectStep,
+      carbonClientId: oauth.clientId,
+      installed:
+        row && installedEnvironment
+          ? {
+              active: row.active === true,
+              environment: installedEnvironment,
+              synced
+            }
+          : undefined,
+      ...request.step
+    });
+    if ("error" in planned) return refused(planned.error);
+    app = planned;
+  }
+
+  let pendingAppId: string | undefined;
+  if (app?.ownApp) {
+    pendingAppId = crypto.randomUUID();
+    try {
+      await stagePendingOAuthApp(
+        serviceRole,
+        companyId,
+        integrationId,
+        { id: pendingAppId, environment: app.environment, ...app.ownApp },
+        userId
+      );
+    } catch (error) {
+      integrationInstallLogger.error(
+        "Failed to stage the company's OAuth app before consent",
+        { companyId, integrationId, error }
+      );
+      return refused("connect-failed");
+    }
+  }
+
+  try {
+    const { state, cookie } = await issueState({
+      integrationId,
+      userId,
+      companyId,
+      mode: plan.mode,
+      environment: app?.environment,
+      clientId: app?.ownApp?.clientId,
+      pendingAppId
+    });
+    const authorizeUrl = buildIntegrationOAuthUrl(
+      { ...oauth, ...app?.authorize, scopes: [...plan.scopes] },
+      state,
+      getAppUrl()
+    );
+    if (authorizeUrl) return { authorizeUrl, cookie };
+    integrationInstallLogger.error("No consent URL for a connect", {
+      companyId,
+      integrationId
+    });
+  } catch (error) {
+    integrationInstallLogger.error("Failed to issue a connect's state", {
+      companyId,
+      integrationId,
+      error
+    });
+  }
+  if (pendingAppId) {
+    try {
+      await discardPendingOAuthApp(db, companyId, integrationId, pendingAppId);
+    } catch (error) {
+      integrationInstallLogger.error(
+        "Could not discard the OAuth app of a connect that did not start",
+        { companyId, integrationId, error }
+      );
+    }
+  }
+  return refused("connect-failed");
+}
+
+/**
+ * Whether a document synced with the integration for the company: any of its
+ * mappings that is not setup (`setupEntityTypes`).
+ */
+async function hasSyncedDocuments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  integrationId: string,
+  setupEntityTypes: readonly string[]
+): Promise<boolean> {
+  let query = db
+    .selectFrom("externalIntegrationMapping")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", integrationId);
+  if (setupEntityTypes.length > 0) {
+    query = query.where("entityType", "not in", [...setupEntityTypes]);
+  }
+  return (await query.limit(1).executeTakeFirst()) !== undefined;
 }
 
 export type XeroConnection = {

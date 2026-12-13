@@ -11,6 +11,7 @@ import { getPath } from "../integrations/secrets";
 import { WebhookUrl } from "../integrations/webhook-url";
 import {
   RAMP_CARBON_APP_ENVIRONMENT,
+  RAMP_SETUP_ENTITY_TYPES,
   rampHosts,
   storedRampEnvironment
 } from "./hosts";
@@ -110,7 +111,8 @@ export const Ramp = defineIntegration({
     tokenUrl: `${PRODUCTION.apiHost}/developer/v1/token`
   },
   // Sandbox and production need separate Ramp apps, and the deployment's app is
-  // registered in production. Fixed for the install, like the mode.
+  // registered in production. The app is fixed for the install; the
+  // environment for the company once documents sync.
   connectStep: {
     environments: [
       {
@@ -118,9 +120,15 @@ export const Ramp = defineIntegration({
         label: "Production",
         authUrl: PRODUCTION.authorizeUrl
       },
-      { id: "sandbox", label: "Sandbox", authUrl: SANDBOX.authorizeUrl }
+      {
+        id: "sandbox",
+        label: "Sandbox",
+        authUrl: SANDBOX.authorizeUrl,
+        testData: true
+      }
     ],
-    carbonAppEnvironment: RAMP_CARBON_APP_ENVIRONMENT
+    carbonAppEnvironment: RAMP_CARBON_APP_ENVIRONMENT,
+    setupEntityTypes: RAMP_SETUP_ENTITY_TYPES
   },
   resolveConnectTarget: resolveRampConnectTarget,
   /**

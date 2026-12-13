@@ -5,7 +5,11 @@
 import { getAppUrl } from "@carbon/auth";
 import type { OAuthConnectStep } from "@carbon/ee";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Button,
+  Checkbox,
   ChoiceCardGroup,
   Copy,
   cn,
@@ -29,7 +33,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
-import { LuCheck } from "react-icons/lu";
+import { LuCheck, LuTriangleAlert } from "react-icons/lu";
 import {
   connectEnvironmentLabel,
   OWN_APP_FIELD_MAX_LENGTH
@@ -250,14 +254,19 @@ function ConnectAppStep({
   const [appChoice, setAppChoice] = useState<AppChoice>("carbon");
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
+  const [testCompany, setTestCompany] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fieldId = useId();
 
   const offersCarbonApp =
     hasCarbonApp && environment === step.carbonAppEnvironment;
   const app: AppChoice = offersCarbonApp ? appChoice : "own";
+  const needsTestCompany = !!step.environments.find(
+    (option) => option.id === environment
+  )?.testData;
   const canConnect =
     !!environment &&
+    (!needsTestCompany || testCompany) &&
     (app === "carbon" ||
       (clientId.trim().length > 0 && clientSecret.trim().length > 0));
   const redirectUrl = `${getAppUrl()}${redirectUri}`;
@@ -273,14 +282,17 @@ function ConnectAppStep({
       {mode && <input type="hidden" name="mode" value={mode} />}
       <input type="hidden" name="environment" value={environment ?? ""} />
       <input type="hidden" name="app" value={app} />
+      {needsTestCompany && testCompany && (
+        <input type="hidden" name="testCompany" value="on" />
+      )}
       <ModalHeader>
         <ModalTitle>
           <Trans>Connect {integrationName}</Trans>
         </ModalTitle>
         <ModalDescription>
           <Trans>
-            Fixed for this install. To change the environment or app, uninstall
-            and reconnect.
+            Fixed for this install. Once documents sync, the environment is
+            fixed for this company.
           </Trans>
         </ModalDescription>
       </ModalHeader>
@@ -297,6 +309,41 @@ function ConnectAppStep({
             direction="row"
             autoFocus
           />
+          {needsTestCompany && (
+            <VStack spacing={3}>
+              <Alert variant="destructive">
+                <LuTriangleAlert />
+                <AlertTitle>
+                  <Trans>Not for a company with real books</Trans>
+                </AlertTitle>
+                <AlertDescription>
+                  <Trans>
+                    Carbon posts {integrationName}'s demo data to this company's
+                    ledger, and it stays there. Connect the sandbox only to a
+                    test company.
+                  </Trans>
+                </AlertDescription>
+              </Alert>
+              <div
+                className="flex items-center gap-2"
+                data-testid={getTestId("field", "testCompany")}
+              >
+                <Checkbox
+                  id={`${fieldId}-test-company`}
+                  isChecked={testCompany}
+                  onCheckedChange={(checked) =>
+                    setTestCompany(checked === true)
+                  }
+                />
+                <label
+                  htmlFor={`${fieldId}-test-company`}
+                  className="text-sm font-medium"
+                >
+                  <Trans>This is a test company</Trans>
+                </label>
+              </div>
+            </VStack>
+          )}
           {offersCarbonApp && (
             <ChoiceCardGroup<AppChoice>
               label={t`App`}

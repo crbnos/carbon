@@ -33,13 +33,29 @@ const RAMP_HOSTS: Record<RampEnvironment, RampHosts> = {
 /** The one environment the deployment's own Ramp app is registered in. */
 export const RAMP_CARBON_APP_ENVIRONMENT: RampEnvironment = "production";
 
+/**
+ * Ramp mappings that link setup Carbon pushed (the chart of accounts, vendors,
+ * accounting fields). A connect in the other environment pushes them again,
+ * so they are cleared when the company moves. Any other Ramp mapping is a
+ * document that synced: a Ramp item imported, or a purchase order or payment
+ * request sent.
+ */
+export const RAMP_SETUP_ENTITY_TYPES = [
+  "vendor",
+  "account",
+  "costCenter",
+  "project",
+  "costCenterField",
+  "projectField"
+] as const;
+
 export function isRampEnvironment(value: unknown): value is RampEnvironment {
   return RAMP_ENVIRONMENTS.includes(value as RampEnvironment);
 }
 
 /**
- * The environment of a connection. A connection stored before the choice
- * existed names none, and was made in production.
+ * The environment of a connection or a signed state. One stored or issued
+ * before the choice existed names none, and was made in production.
  */
 export function rampEnvironmentOf(
   environment: RampEnvironment | undefined
@@ -60,23 +76,31 @@ export function storedRampEnvironment(metadata: unknown): RampEnvironment {
     credentials && typeof credentials === "object"
       ? (credentials as { environment?: unknown }).environment
       : undefined;
-  return isRampEnvironment(environment) ? environment : "production";
+  return rampEnvironmentOf(
+    isRampEnvironment(environment) ? environment : undefined
+  );
 }
 
 /**
  * What a new grant in `next` does to the company's stored connection: keep
- * its environment's ids, move to the other environment (its ids are cleared),
- * or refuse. A live install moves only after an uninstall, which takes down
- * Carbon's accounting connection and webhook at Ramp; a connect would just
- * forget them and leave them live there.
+ * its environment's ids, move to the other environment (its setup ids are
+ * cleared), or refuse.
+ *
+ * - `locked`: the install is live. Only an uninstall takes down Carbon's
+ *   accounting connection and webhook at Ramp; a connect would forget them.
+ * - `synced`: documents synced in the stored environment. Moving would leave
+ *   one environment's data in the books beside the other's, and strand what
+ *   Carbon sent there.
  */
 export function planRampEnvironmentMove(
-  stored: { active: boolean; environment: RampEnvironment } | undefined,
+  stored:
+    | { active: boolean; environment: RampEnvironment; synced: boolean }
+    | undefined,
   next: RampEnvironment
-): "unchanged" | "moved" | "locked" {
-  const current = stored?.environment ?? "production";
-  if (current === next) return "unchanged";
-  return stored?.active ? "locked" : "moved";
+): "unchanged" | "moved" | "locked" | "synced" {
+  if (rampEnvironmentOf(stored?.environment) === next) return "unchanged";
+  if (stored?.active) return "locked";
+  return stored?.synced ? "synced" : "moved";
 }
 
 /** The Ramp hosts of a connection's environment. */

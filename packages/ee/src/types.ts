@@ -333,6 +333,12 @@ export type OAuthEnvironment = {
   label: string;
   /** The consent URL of this environment. */
   authUrl: string;
+  /**
+   * The provider's test environment, filled with its demo data. What the
+   * integration pulls from it posts to the company's books like real data, so
+   * a connect here needs the person to confirm the company is a test company.
+   */
+  testData?: boolean;
 };
 
 export type OAuthConnectStep = {
@@ -344,6 +350,13 @@ export type OAuthConnectStep = {
    * every deployment without one, connects through the company's own app.
    */
   carbonAppEnvironment: string;
+  /**
+   * The `externalIntegrationMapping` entity types that only link setup, such
+   * as accounts and vendors, which a connect in another environment creates
+   * again. A mapping of any other type is a document that synced, and keeps
+   * the company in the environment it synced with.
+   */
+  setupEntityTypes: readonly string[];
 };
 
 export type OAuthConnectTarget = {
