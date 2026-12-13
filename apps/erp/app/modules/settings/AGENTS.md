@@ -34,7 +34,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
-- Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
+- Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`). Every backup route takes `requireBackupAccess`: Settings → Backups and the plan; `allowLapsed` lets a lapsed company finish a restore (keep, dismiss, revert).
 
 ## Domain terms
 

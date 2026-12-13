@@ -2,9 +2,37 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+  sql
+} from "kysely";
 import { describe, expect, it } from "vitest";
-import type { ColumnInfo, ForeignKey, TableInfo } from "./schema";
-import { formatScopeViolations, scopeEdges, totalExcludedRows } from "./scope";
+import type { JobDatabase } from "../db";
+import type { ColumnInfo, ForeignKey, TableInfo } from "./catalog";
+import {
+  anyOf,
+  buildScopeFilter,
+  formatScopeViolations,
+  referenceEdges,
+  scopeEdges
+} from "./scope";
+
+// ── Compile-only Kysely (no connection) ─────────────────────────────────────
+// The builders here are pure query shape, so the tests pin the SQL text a
+// `skipCorrupted` export / purge runs — a wrong predicate would either leak the
+// rows the guard refused on, or drop rows that were never in violation.
+const db = new Kysely<never>({
+  dialect: {
+    createAdapter: () => new PostgresAdapter(),
+    createDriver: () => new DummyDriver(),
+    createIntrospector: (i) => new PostgresIntrospector(i),
+    createQueryCompiler: () => new PostgresQueryCompiler()
+  }
+}) as unknown as JobDatabase;
 
 function col(name: string, opts: { nullable?: boolean } = {}): ColumnInfo {
   return {
@@ -110,14 +138,68 @@ describe("formatScopeViolations / ExportScopeViolationError", () => {
   });
 });
 
-describe("totalExcludedRows", () => {
-  it("is the rows of every table", () => {
+describe("intercompany transactions", () => {
+  const journalLine = table("journalLine", [col("id"), col("companyId")]);
+  const ict = {
+    ...table(
+      "intercompanyTransaction",
+      [
+        col("id"),
+        col("companyGroupId"),
+        col("sourceCompanyId"),
+        col("targetCompanyId"),
+        col("sourceJournalLineId")
+      ],
+      [fk("sourceJournalLineId", "journalLine")]
+    ),
+    scope: { kind: "direct", column: "companyGroupId" },
+    scopeColumn: "companyGroupId"
+  } as TableInfo;
+  const names = new Map([journalLine, ict].map((t) => [t.name, t]));
+
+  it("scopes a company to the transactions it is a party to", () => {
+    const { sql: text, parameters } = sql`SELECT 1 WHERE ${buildScopeFilter(
+      ict,
+      names,
+      "C",
+      "G"
+    )}`.compile(db);
+    expect(text).toContain(
+      `"companyGroupId" = $1 AND $2 IN ("sourceCompanyId", "targetCompanyId")`
+    );
+    expect(parameters).toEqual(["G", "C"]);
+  });
+
+  it("never treats the counterparty's journal line as escaping scope", () => {
+    expect(scopeEdges(ict, new Set(names.keys()), names)).toEqual([]);
+    expect(referenceEdges(ict, names)).toEqual([]);
+  });
+});
+
+describe("referenceEdges", () => {
+  it("checks nullable refs too, and never retained or global ones", () => {
+    const edges = referenceEdges(pickMethod, byName);
+    // defaultStorageUnitId targets a table outside this catalog (global).
+    expect(edges.map((e) => `${e.column}→${e.parent.name}`)).toEqual([
+      "itemId→item"
+    ]);
+    const withStorage = new Map(byName).set(
+      "storageUnit",
+      table("storageUnit", [col("id"), col("companyId")])
+    );
     expect(
-      totalExcludedRows([
-        { table: "pickMethod", rows: 1 },
-        { table: "jobOperationDependency", rows: 3 }
-      ])
-    ).toBe(4);
-    expect(totalExcludedRows([])).toBe(0);
+      referenceEdges(pickMethod, withStorage).map((e) => e.column)
+    ).toEqual(["itemId", "defaultStorageUnitId"]);
+  });
+});
+
+describe("anyOf", () => {
+  it("binds one array, cast to the id column's type", () => {
+    const ids = Array.from({ length: 70_000 }, (_, i) => `id${i}`);
+    const compiled = sql`SELECT 1 WHERE ${anyOf("id", ids, "uuid")}`.compile(
+      db
+    );
+    expect(compiled.sql).toBe(`SELECT 1 WHERE "id" = ANY($1::uuid[])`);
+    expect(compiled.parameters).toHaveLength(1);
   });
 });

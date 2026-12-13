@@ -9,23 +9,24 @@ import {
   useRevalidator as useRouterRevalidator
 } from "react-router";
 
-/** A navigation runs, or a fetcher is posting. */
-const isSaving = ({ navigation, fetchers }: DataRouter["state"]) =>
+/** A navigation runs, a fetcher is posting, or a revalidation still loads. */
+const isBusy = ({ navigation, fetchers, revalidation }: DataRouter["state"]) =>
   navigation.state !== "idle" ||
+  revalidation !== "idle" ||
   [...fetchers.values()].some((fetcher) => fetcher.state === "submitting");
 
-// Routers that already hold a revalidation: more calls during one save run once.
+// Routers that already hold a revalidation: more calls while busy run once.
 const holding = new WeakSet<DataRouter>();
 
 /**
- * Revalidates when the router stops saving. The router holds the call, not a
+ * Revalidates when the router is idle. The router holds the call, not a
  * component: the one that asked (a modal, a row menu) is often gone by then.
  */
-function revalidateAfterSave(router: DataRouter) {
+function revalidateWhenIdle(router: DataRouter) {
   if (holding.has(router)) return;
   holding.add(router);
   const unsubscribe = router.subscribe((state) => {
-    if (isSaving(state)) return;
+    if (isBusy(state)) return;
     unsubscribe();
     holding.delete(router);
     // Not in the subscriber: React Router notifies before it finishes the
@@ -45,17 +46,20 @@ function revalidateAfterSave(router: DataRouter) {
  *   without the submission, so the page loads twice and anything that reads
  *   "this follows a save" from the navigation no longer sees it.
  *
- * A call made while a fetcher is submitting or a navigation is in flight is
- * held and runs once the router stops saving. The promise of a held call
- * resolves at once, before that reload: awaiting it does not wait for the data.
+ * A call made while a fetcher is submitting, a navigation is in flight or a
+ * revalidation is still loading is held and runs once the router is idle. A
+ * new revalidation cancels the one in flight, so a poll faster than a slow
+ * loader would otherwise cancel every load and never show new data. The
+ * promise of a held call resolves at once, before that reload: awaiting it
+ * does not wait for the data.
  */
 export function useRevalidator() {
   const revalidator = useRouterRevalidator();
   const router = useContext(UNSAFE_DataRouterContext)?.router;
 
   const revalidate = useCallback(async () => {
-    if (router && isSaving(router.state)) {
-      revalidateAfterSave(router);
+    if (router && isBusy(router.state)) {
+      revalidateWhenIdle(router);
       return;
     }
     await revalidator.revalidate();

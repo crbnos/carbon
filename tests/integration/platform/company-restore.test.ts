@@ -8,22 +8,26 @@
 import { CHANGE_LOGGED_TABLES } from "@carbon/database/realtime-tables";
 import { rebuildDerivedGroups } from "@carbon/jobs/backups";
 import {
-  buildScopeFilter,
   type Catalog,
-  findExportScopeViolationsDetailed,
   getCompanyTableCatalog,
-  IN_PLACE_SKIPPED_TABLES,
+  selectExportableTables,
+  type TableInfo
+} from "@packages/jobs/src/backups/catalog";
+import { writeCompanyBackup } from "@packages/jobs/src/backups/dump";
+import { wipeAndLoad } from "@packages/jobs/src/backups/load";
+import {
+  isLeftAlone,
   isUserScopedIdentityTable,
   READABLE_ID_TABLES,
-  readBackup,
-  selectExportableTables,
-  selectWipeableTables,
-  type TableInfo,
-  writeBackupManifest
-} from "@packages/jobs/src/inngest/functions/tasks/company-backup";
-import { loadSubstrateIds } from "@packages/jobs/src/inngest/functions/tasks/company-backup.transforms";
-import { buildCompanyBackup } from "@packages/jobs/src/inngest/functions/tasks/company-export";
-import { wipeAndLoad } from "@packages/jobs/src/inngest/functions/tasks/company-restore";
+  selectWipeableTables
+} from "@packages/jobs/src/backups/policy";
+import { loadSubstrateIds, scanBackup } from "@packages/jobs/src/backups/remap";
+import {
+  buildScopeFilter,
+  findExportScopeViolations
+} from "@packages/jobs/src/backups/scope";
+import { readBackup } from "@packages/jobs/src/backups/storage";
+import { getJobDatabaseClient } from "@packages/jobs/src/db";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import {
   payInvoice,
@@ -36,7 +40,7 @@ import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
 
-type Client = Parameters<typeof buildCompanyBackup>[0];
+type Client = Parameters<typeof writeCompanyBackup>[0];
 
 /** Storage's objects, by bucket and path. */
 const objects = new Map<string, ArrayBuffer>();
@@ -121,13 +125,14 @@ async function contentsOf(
   );
 }
 
+// Over the jobs' pool, as the export job runs: the dump holds its snapshot on
+// one connection while it reads the tables on others.
 async function backUp(f: Company, client: Client) {
-  const { name, manifest } = await buildCompanyBackup(client, f.db, {
+  const { name } = await writeCompanyBackup(client, getJobDatabaseClient(), {
     companyId: f.companyId,
     userId: USER,
     includeStorage: "none"
   });
-  await writeBackupManifest(client, f.companyId, name, manifest);
   return readBackup(client, f.companyId, name);
 }
 
@@ -138,19 +143,20 @@ const restoreOwn = (
 ) =>
   wipeAndLoad(f.db, catalog, backup, {
     companyId: f.companyId,
-    userId: USER,
-    remap: false,
+    remap: null,
     includeGroup: true,
     targetGroupId: f.groupId
   });
 
-/** Says what a restore tells the app's open lists. */
-const CHANGE_LOG = "tableChange";
+/** What a load writes itself instead of restoring: what it tells the app's
+ *  open lists, and the search index it rebuilds (which a test company, with
+ *  its search triggers off, starts without). */
+const WRITTEN_BY_THE_LOAD = new Set(["tableChange", "searchIndexRegistry"]);
 
 /** The tables a restore replaces. */
 const restorable = (catalog: Catalog) =>
   selectWipeableTables(catalog, { includeGroup: true }).filter(
-    ({ name }) => name !== CHANGE_LOG
+    ({ name }) => !WRITTEN_BY_THE_LOAD.has(name)
   );
 
 test("a restore puts back exactly the company's rows, and leaves its people's access and every other company alone", async ({
@@ -217,8 +223,8 @@ test("a restore puts back exactly the company's rows, and leaves its people's ac
       })
       .execute();
   });
-  const kept = catalog.tables.filter(({ name }) =>
-    IN_PLACE_SKIPPED_TABLES.has(name)
+  const kept = catalog.tables.filter(
+    ({ name }) => isLeftAlone(name) && !WRITTEN_BY_THE_LOAD.has(name)
   );
   const access = await contentsOf(company, catalog, kept);
   const others = await contentsOf(otherCompany, catalog);
@@ -326,13 +332,16 @@ async function restoreForeign(
   const catalog = await getCompanyTableCatalog(db);
   const backup = await backUp(source, client);
   const before = await contentsOf(source, catalog);
+  const scan = await scanBackup(catalog, backup, { allIds: true });
   await wipeAndLoad(db, catalog, backup, {
     companyId: target.companyId,
-    userId: USER,
-    remap: true,
+    remap: {
+      userId: USER,
+      substrateIds: await loadSubstrateIds(db, catalog, scan),
+      scan
+    },
     includeGroup: true,
-    targetGroupId: target.groupId,
-    substrateIds: await loadSubstrateIds(db, catalog, backup.data)
+    targetGroupId: target.groupId
   });
   return { catalog, before };
 }
@@ -354,7 +363,7 @@ test("another company's backup comes in under the company's own scope, with its 
   expect(await counts(target)).toEqual(await counts(source));
   expect(await contentsOf(source, catalog)).toEqual(before);
 
-  const { violations } = await findExportScopeViolationsDetailed(
+  const { violations } = await findExportScopeViolations(
     db,
     selectExportableTables(catalog).exportable,
     tablesOf(catalog),

@@ -61,7 +61,7 @@ The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).
 
 - @carbon/stripe — the Stripe client, the webhook handler and the sync.
 - @carbon/auth — `getCompanyPlanId` (also read by the API-key gate in `requirePermissions`), the owner checks.
-- settings — the Billing page, `transferCompanyOwnership`, and `canManageBackups` (staff, or the `BACKUPS` feature).
+- settings — the Billing page, `transferCompanyOwnership`, and `requireBackupAccess`, which every backup route takes: `canManageBackups` (local dev, staff, or the `BACKUPS` feature). Demo Data is not gated by plan.
 - MCP — the `MCP` feature gates `POST /api/mcp` with `companyHasFeature`.
 - backups — the purge wipes tables in replica mode, as a restore does; without that permission (`canSetReplicationRole`) it falls back to a plain cascade, which fails for a company that ever posted.
 

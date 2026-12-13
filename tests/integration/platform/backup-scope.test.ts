@@ -4,11 +4,11 @@
 
 // Which rows a backup leaves out, and which a purge deletes for good. The SQL
 // runs on tables of the test's own, on its own connection.
-import type { TableInfo } from "@packages/jobs/src/backups/schema";
+import type { TableInfo } from "@packages/jobs/src/backups/catalog";
 import {
   computeScopeExclusions,
   deleteDanglingRows,
-  findExportScopeViolationsDetailed,
+  findExportScopeViolations,
   purgeScopeViolations
 } from "@packages/jobs/src/backups/scope";
 import { type Connect, type Db } from "@tests/helpers/database";
@@ -169,7 +169,7 @@ test("the guard counts each escaping reference, and each row once", ({
   connect
 }) =>
   withTables(connect, CORRUPT, async (db) => {
-    const { violations, rowsByTable } = await findExportScopeViolationsDetailed(
+    const { violations, rowsByTable } = await findExportScopeViolations(
       db,
       ...args
     );

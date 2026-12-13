@@ -67,7 +67,7 @@ Each entry says what is held outside, how to change it, and what checks it. "Not
 
 ### Backups
 
-- Held outside: the backup format, `BACKUP_VERSION` in `packages/jobs/src/backups/schema.ts`. A backup of another version is reported as no longer supported.
+- Held outside: the backup format, `BACKUP_VERSION` in `packages/jobs/src/backups/format.ts`. A backup of another version is reported as no longer supported.
 - To change: see `packages/jobs/src/backups/AGENTS.md`.
 - Checked: `pnpm db:check:backups`, with the limits under Database schema.
 

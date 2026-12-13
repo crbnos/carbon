@@ -89,7 +89,7 @@ Self-hosted instances get the same bookkeeping from `supabase db push` alone,
 with no control-plane table to replicate.
 
 `scriptRun` is deliberately not tenant-scoped — it has no `companyId` or
-`companyGroupId` — so `selectWipeableTables` in `company-backup.ts` cannot
+`companyGroupId` — so `selectWipeableTables` in `packages/jobs/src/backups/policy.ts` cannot
 select it and a company restore can never erase the ledger and cause a re-run.
 
 Note this is separate from the database **seed** (`packages/database/src/seed.ts`),

@@ -4,15 +4,13 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { chunkArray } from "@carbon/utils/arrays";
+import { getCompanyTableCatalog } from "@packages/jobs/src/backups/catalog";
+import { canSetReplicationRole } from "@packages/jobs/src/backups/load";
 import {
   dropCompanyTables,
   dropOrphanCompanyTables,
   purgeCompany
 } from "@packages/jobs/src/inngest/functions/scheduled/purge-company";
-import {
-  canSetReplicationRole,
-  getCompanyTableCatalog
-} from "@packages/jobs/src/inngest/functions/tasks/company-backup";
 import {
   createCompany,
   type Company,

@@ -7,13 +7,12 @@
 // drops the copy a revert would have used. Storage is faked: a map of its
 // objects that lists, reads, writes and removes them as Storage's API does.
 
+import { writeCompanyBackup } from "@packages/jobs/src/backups/dump";
+import { backupDir } from "@packages/jobs/src/backups/format";
+import { RESTORE_INTEGRATION } from "@packages/jobs/src/backups/runs";
+import { getJobDatabaseClient } from "@packages/jobs/src/db";
 import {
-  backupDir,
-  RESTORE_INTEGRATION,
-  writeBackupManifest
-} from "@packages/jobs/src/inngest/functions/tasks/company-backup";
-import { buildCompanyBackup } from "@packages/jobs/src/inngest/functions/tasks/company-export";
-import {
+  claimCompanyRestore,
   keepCompanyRestore,
   restoreCompanyFromBackup,
   revertCompanyRestore
@@ -101,34 +100,33 @@ const rename = ({ db, companyId, customerId }: Company, name: string) =>
     .where("companyId", "=", companyId)
     .execute();
 
-/** A backup of the company as it is now; its name. */
+/** A backup of the company as it is now; its name. Over the jobs' pool, as
+ *  the export job runs: the dump holds its snapshot on one connection while it
+ *  reads the tables on others. */
 async function backUp(
   f: Company,
-  client: Parameters<typeof buildCompanyBackup>[0]
+  client: Parameters<typeof writeCompanyBackup>[0]
 ) {
-  const { name, manifest } = await buildCompanyBackup(client, f.db, {
+  const { name } = await writeCompanyBackup(client, getJobDatabaseClient(), {
     companyId: f.companyId,
     userId: USER,
     includeStorage: "none"
   });
-  await writeBackupManifest(client, f.companyId, name, manifest);
   return name;
 }
 
 /** Restores `backup` into the company, as the restore job does. */
 async function restore(f: Company, backup: string) {
-  const restoreRunId = crypto.randomUUID();
-  const result = await restoreCompanyFromBackup(
-    {
-      companyId: f.companyId,
-      userId: USER,
-      filePath: backup,
-      restoreRunId,
-      label: backup,
-      includeStorage: "none"
-    },
-    logger
-  );
+  const run = {
+    companyId: f.companyId,
+    userId: USER,
+    filePath: backup,
+    restoreRunId: crypto.randomUUID(),
+    includeStorage: "none" as const
+  };
+  await claimCompanyRestore(run);
+  const result = await restoreCompanyFromBackup(run, logger);
+  const { restoreRunId } = run;
   if (!("snapshotPath" in result)) throw new Error("the restore was skipped");
   if (!result.snapshotPath) throw new Error("the restore kept no snapshot");
   return { restoreRunId, snapshot: result.snapshotPath };
