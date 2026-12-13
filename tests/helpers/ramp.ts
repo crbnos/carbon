@@ -24,7 +24,7 @@ import {
 import type { RampSyncContext } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { postings } from "~/modules/postings.server";
-import { createCompany, seed, USER } from "./company";
+import { createCompany, seedBatch, USER } from "./company";
 import type { Db } from "./database";
 
 /** The postings whose next outcome is lost after they ran: the caller cannot
@@ -139,7 +139,7 @@ const CREDENTIALS = {
 export async function createRampCompany(db: Db) {
   const f = await createCompany(db);
   const { companyId, groupId } = f;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("sequence")
       .values(
@@ -178,7 +178,7 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
   registerPostings(ambiguousPostings);
   const f = await createRampCompany(db);
   const { companyId, groupId } = f;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("companyIntegration")
       .values({

@@ -25,7 +25,7 @@ import {
   locationOf,
   newCompany,
   USER,
-  seed
+  seedBatch
 } from "./company";
 import type { Db } from "./database";
 import { systemServiceOf } from "./handles";
@@ -52,7 +52,7 @@ export async function createBillingCompany(db: Db) {
   const locationId = `${prefix}-location`;
   const laborCategoryId = `${prefix}-engineer-ii`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       // Revenue recognition runs need an accounting cutover.
@@ -256,7 +256,7 @@ export async function createBillingCompany(db: Db) {
     const contractId = `${companyId}-${input.key}`;
     const lineId = `${contractId}-line`;
     const billingMethod = input.billingMethod ?? "Time & Materials";
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await trx
         .insertInto("customerContract")
         .values({
@@ -314,7 +314,7 @@ export async function createBillingCompany(db: Db) {
     { quantity, unitCost }: { quantity: number; unitCost: number }
   ) => {
     const stockedItemId = `${prefix}-item-${key}`;
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await trx
         .insertInto("item")
         .values({

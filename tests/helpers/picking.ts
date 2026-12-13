@@ -4,14 +4,14 @@
 
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, createJob, seed, unwrap, USER } from "./company";
+import { type Company, createJob, seedBatch, unwrap, USER } from "./company";
 import { testId } from "./database";
 import { handlesOf } from "./handles";
 
 /** A bin at the company's location. */
 export async function createBin(f: Company, name: string): Promise<string> {
   const id = `${f.prefix}-${name}`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("storageUnit")
       .values({
@@ -49,7 +49,7 @@ export async function createPickingList(
 ) {
   const pickingListId = `${job.jobId}-pick`;
   const lineIds = quantities.map((_, index) => `${pickingListId}-${index}`);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("pickingList")
       .values({
@@ -92,7 +92,7 @@ export async function createTrackedMaterialJob(
   tracking: "Batch" | "Serial",
   { quantity = 1, material }: { quantity?: number; material: number }
 ) {
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("item")
       .set({ itemTrackingType: tracking })
@@ -101,7 +101,7 @@ export async function createTrackedMaterialJob(
       .execute()
   );
   const job = await createJob(f, "1", quantity);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready" })
@@ -166,7 +166,7 @@ export async function issueLot(
   quantity: number
 ) {
   const unitId = testId();
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("trackedEntity")
       .values({
