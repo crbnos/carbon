@@ -7,7 +7,7 @@
 // suggestion.
 
 import { NotificationEvent } from "@packages/notifications/src";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import {
   receivedEvents,
   refusingEvents
@@ -18,7 +18,7 @@ import { createSuggestion } from "~/modules/resources/resources.server";
 /** The company's suggestion group: who is told of a new suggestion. */
 async function notifyGroup(company: Company) {
   const groupId = `${company.prefix}-suggestion-group`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("company")
       .set({ suggestionNotificationGroup: [groupId] })

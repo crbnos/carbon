@@ -12,7 +12,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createCompany, seed, USER } from "@tests/helpers/company";
+import { createCompany, USER, seedBatch } from "@tests/helpers/company";
 import {
   type Db,
   type Connect,
@@ -36,7 +36,7 @@ async function createInvoice(db: Db, keys: string[]) {
   const shipToId = `${f.prefix}-ship-to`;
   const termId = `${f.prefix}-net-10`;
   const invoiceIds = keys.map((key) => `${f.prefix}-invoice-${key}`);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("customer")
       .values({
@@ -209,7 +209,7 @@ async function blockedBy(holder: Kysely<KyselyDatabase>, done: () => boolean) {
 async function purchaseInvoiceFixture(f: InvoiceFixture) {
   const purchaseInvoiceId = `${f.prefix}-purchase-invoice`;
   const otherSupplierId = `${f.prefix}-supplier-2`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("supplier")
       .values({
@@ -318,7 +318,7 @@ test("a new customer clears the ship-to of each invoice whose customer changes a
 }) => {
   const f = await createInvoice(db, ["1", "2"]);
   const [changing, unchanged] = f.invoiceIds as [string, string];
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("salesInvoice")
       .set({ customerId: f.otherCustomerId })

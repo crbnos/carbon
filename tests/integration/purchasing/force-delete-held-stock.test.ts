@@ -12,10 +12,10 @@
 import type { TwoCompanies } from "@tests/helpers/callers";
 import {
   type Company,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
@@ -83,7 +83,7 @@ async function admins(company: Company) {
  *  adjusts its stock out. */
 async function receiptBeforeCutover(company: Company) {
   const bin = `${company.prefix}-bin`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("storageUnit")
       .values({
@@ -96,7 +96,7 @@ async function receiptBeforeCutover(company: Company) {
       .execute()
   );
   const receiptId = await draftReceiptFromPurchaseOrder(company, "fd");
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("receiptLine")
       .set({ storageUnitId: bin })
@@ -137,7 +137,7 @@ async function receiptBeforeCutover(company: Company) {
 
 /** An open inspection lot of another receipt, holding 10 parts in `bin`. */
 async function holdForInspection(company: Company, bin: string) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const other = await trx
       .insertInto("receipt")
       .values({

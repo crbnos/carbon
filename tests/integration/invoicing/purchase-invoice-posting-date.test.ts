@@ -5,10 +5,10 @@
 import { parseDate } from "@internationalized/date";
 import {
   type Company,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   type Connect,
@@ -62,7 +62,7 @@ async function draftExpenseInvoice(
 
 /** Turns the invoice's line into one that receives a part into stock. */
 const receiveStock = (company: Company, invoiceId: string) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -211,7 +211,7 @@ test("a locked period refuses the date before claiming the draft", async ({
   as
 }) => {
   const { invoiceId, periodId } = await draftExpenseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")
       .set({ closeStatus: "Locked" })
@@ -347,7 +347,7 @@ async function billOrderLine(
     .select(["id", "purchaseOrderId"])
     .where("companyId", "=", companyId)
     .executeTakeFirstOrThrow();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -384,7 +384,7 @@ async function draftReceivedInvoice(
   const { invoiceId, periodId } = await draftExpenseInvoice(company);
   const receiptId = await receiveFromPurchaseOrder(company);
   if (receivedOn !== company.today) {
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .updateTable("receipt")
         .set({ postingDate: receivedOn })
@@ -718,7 +718,7 @@ test("a move is refused for the day the invoice is already on, a date before the
   await receiveStock(company, invoiceId);
   await refused(caller, issued, /receives stock posts today/);
   // The period is checked before the lines.
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")
       .set({ closeStatus: "Locked" })
@@ -732,7 +732,7 @@ test("a move is refused for the day the invoice is already on, a date before the
 /** Pays 30 of the invoice's 60 with a disbursement posted on `date`. */
 async function payPart(company: Company, invoiceId: string, date: string) {
   const paymentId = `${company.prefix}-disbursement`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -829,7 +829,7 @@ test("a line of a moved invoice still changes account, on the day the invoice mo
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const to = `${company.prefix}-moved-to`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({
@@ -863,7 +863,7 @@ const setPeriod = (
   date: string,
   closeStatus: "Open" | "Locked" | "Closed"
 ) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")
       .set({ closeStatus })

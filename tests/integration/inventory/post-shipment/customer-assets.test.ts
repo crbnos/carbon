@@ -4,7 +4,7 @@
 
 import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
-import { locationOf, seed } from "@tests/helpers/company";
+import { locationOf, seed, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   type ProjectCompany,
@@ -295,7 +295,7 @@ test("shipping a serial that is already an asset moves it to the new sale and re
   const company = await createProjectCompany(db);
   const s = await serialShipment(company);
   const previousCustomer = `${company.prefix}-previous-customer`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("customer")
       .values({

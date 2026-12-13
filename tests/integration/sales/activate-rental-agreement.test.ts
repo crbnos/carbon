@@ -7,7 +7,13 @@
 // takes the unit off the register. Cancelling frees the units again.
 
 import { endOfMonth, parseDate } from "@internationalized/date";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  USER,
+  unwrap,
+  seedBatch
+} from "@tests/helpers/company";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -488,7 +494,7 @@ test.for(["On Rent", "invoiced"] as const)(
     const id = await f.agreement();
     unwrap(await f.addUnit(id, await f.unit("FA-1"), 1500));
     unwrap(await activateRentalAgreement(f.ctx, { id }));
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       if (state === "On Rent") {
         await trx
           .updateTable("rentalAgreementLine")

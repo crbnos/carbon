@@ -7,7 +7,13 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  unwrap,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { addPart, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
@@ -30,7 +36,7 @@ async function seedItem(
   row: Partial<ItemRow> = {}
 ) {
   const id = `${company.prefix}-${key}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("item")
       .values({
@@ -66,7 +72,7 @@ const costsOf = (company: Company) =>
 
 async function seedPostingGroup(company: Company) {
   const id = `${company.prefix}-ipg`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("itemPostingGroup")
       .values({
@@ -86,7 +92,7 @@ describe("setting an item's group", () => {
     company
   }) => {
     const group = await seedPostingGroup(company);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("itemCost")
         .where("itemId", "=", company.assemblyId)
@@ -131,7 +137,7 @@ describe("activating an item", () => {
     company
   }) => {
     const notice = `${company.prefix}-ECO`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("changeOrder")
         .values({
@@ -596,7 +602,7 @@ describe("an item's planning", () => {
       .executeTakeFirst();
 
   async function withPlanningRow(company: Company) {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("itemPlanning")
         .values({
@@ -652,7 +658,7 @@ describe("an item's planning", () => {
   }) => {
     const planning = await withPlanningRow(company);
     const person = `${company.prefix}-person`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
         .insertInto("user")
@@ -692,7 +698,7 @@ describe("an item's planning", () => {
     expect(await assign()).toBeRefused({ category: "rule" });
     expect((await planningOf(company))?.responsibleEmployee).toBeNull();
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("employee")
         .set({ active: true })
@@ -709,7 +715,7 @@ describe("an item's planning", () => {
     company
   }) => {
     await withPlanningRow(company);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("location")
         .set({ planningTimeFenceDays: 3 })
@@ -911,7 +917,7 @@ describe("an item's buildable quantity", () => {
   }) => {
     const { itemId } = await methodOperationIn(company, "FRAME", "Active");
     // The part is stocked in the unit the method uses, so it can be counted.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("item")
         .set({ unitOfMeasureCode: "EA" })

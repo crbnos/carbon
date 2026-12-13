@@ -7,7 +7,7 @@
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
@@ -57,7 +57,7 @@ async function salesInvoice(
   } = {}
 ) {
   const invoiceId = `${company.prefix}-sales-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -116,7 +116,7 @@ async function purchaseInvoice(
   status: "Draft" | "Open" = "Draft"
 ) {
   const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -206,7 +206,7 @@ test("an Email post whose contact has no email is refused before anything posts"
   const invoiceId = await salesInvoice(company, "1");
   // A real contact of the invoice's customer, saved with a name only.
   const customerContactId = `${company.prefix}-contact-no-email`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const contact = await trx
       .insertInto("contact")
       .values({
@@ -273,7 +273,7 @@ test("a purchase invoice whose post fails goes back to Draft with the posting's 
   company
 }) => {
   const groupAccountId = `${company.prefix}-group-account`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({
@@ -361,7 +361,7 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
 /** A second supplier for the company. */
 async function otherSupplier(company: Company) {
   const id = `${company.prefix}-other-supplier`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("supplier")
       .values({
@@ -468,7 +468,7 @@ test("the purchase void operation refuses a settled invoice before the posting r
   const invoiceId = await postSuppliesInvoice(company);
   // A posted disbursement that only writes the invoice off.
   const paymentId = `${company.prefix}-disbursement`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({

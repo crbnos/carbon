@@ -6,7 +6,7 @@
 // its place, from the day the successor may be used.
 
 import type { Database } from "@carbon/database";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { addPart, jobMethodsOf, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { createJob } from "~/modules/production/production.server";
@@ -28,7 +28,7 @@ function supersede(
     factor?: number;
   }
 ) {
-  return seed(company, (trx) =>
+  return seedBatch(company, (trx) =>
     trx
       .insertInto("itemSupersession")
       .values({
@@ -51,7 +51,7 @@ function stock(
   quantity: number,
   locationId = company.locationId
 ) {
-  return seed(company, (trx) =>
+  return seedBatch(company, (trx) =>
     trx
       .insertInto("itemLedger")
       .values({

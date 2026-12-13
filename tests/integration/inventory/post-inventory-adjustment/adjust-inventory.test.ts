@@ -9,8 +9,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -34,7 +34,7 @@ test("an increase of a batch item with only a batch number starts a lot with tha
   db
 }) => {
   const itemId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -149,7 +149,7 @@ describe("an adjustment read against its item", () => {
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     scrapReasonId = `${f.prefix}-damaged`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values(
@@ -190,7 +190,7 @@ describe("an adjustment read against its item", () => {
     itemTrackingType: "Inventory" | "Batch" | "Serial"
   ) {
     const id = `${f.prefix}-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -224,7 +224,7 @@ describe("an adjustment read against its item", () => {
     quantity: number
   ) {
     const id = `${itemId}-lot`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values({

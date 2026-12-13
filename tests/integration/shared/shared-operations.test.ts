@@ -6,7 +6,12 @@
 // rows. No Slack, Stripe, Jira or Linear is reachable here: each operation is
 // seen as it is without one.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import {
   receivedEvents,
   refusingEvents
@@ -101,7 +106,7 @@ describe("an issue from Slack", () => {
     company
   }) => {
     // An Active connection with no token in the vault.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("integrationConnection")
         .values({
@@ -155,7 +160,7 @@ describe("unlinking an issue's action task", () => {
   // One action id in both companies: the unlink must stay in its own.
   const taskOf = (company: Company) => `${company.prefix}-task`;
   const linkBoth = async (company: Company, actionId: string) => {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("externalIntegrationMapping")
         .values(

@@ -11,8 +11,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -41,7 +41,7 @@ async function readyJob(
   operationQuantity: number
 ) {
   const job = await createJob(company, key);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready", quantity: operationQuantity })
@@ -128,7 +128,7 @@ describe("completeOperation", () => {
   }) => {
     const f = await createCompany(db);
     const job = await readyJob(f, "1", 1);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("jobMakeMethod")
         .set({ requiresSerialTracking: true })
@@ -151,7 +151,7 @@ describe("completeOperation", () => {
   test("refuses a locked job before recording anything", async ({ db }) => {
     const f = await createCompany(db);
     const job = await readyJob(f, "1", 1);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ status: "Closed" })
@@ -172,7 +172,7 @@ describe("completeOperation", () => {
    *  company's required-scan setting as given. */
   async function unscannedBatchMaterialJob(f: Company, required: boolean) {
     const job = await readyJob(f, "1", 2);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("companySettings")
         .set({ requireTrackedMaterialsIssued: required })

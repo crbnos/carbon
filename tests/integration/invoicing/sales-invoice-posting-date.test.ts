@@ -6,10 +6,10 @@ import { parseDate } from "@internationalized/date";
 import { keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
-  seed,
   stampCutover,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -45,7 +45,7 @@ async function draftOrderInvoice(
   });
   const salesOrderId = `${prefix}-so`;
   const paymentTermId = `${prefix}-term`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({
@@ -405,7 +405,7 @@ test("the date preview and post refuse a service line with deferred revenue befo
   as
 }) => {
   const { invoiceId } = await draftOrderInvoice(company, as.system());
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -463,7 +463,7 @@ test("a locked current period refuses an explicit today before claiming the invo
   as
 }) => {
   const { invoiceId } = await draftOrderInvoice(company, as.system());
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("accountingPeriod")
       .values({

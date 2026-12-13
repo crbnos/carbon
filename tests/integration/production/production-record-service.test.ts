@@ -9,9 +9,9 @@ import type { callersOf } from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -35,7 +35,7 @@ const setJob = (
   jobId: string,
   values: { status?: JobStatus; quantity?: number }
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set(values)
@@ -178,7 +178,7 @@ test("Confirm accepts a version when only the item's name changed since the revi
 }) => {
   const jobId = await jobIn(f, "renamed");
   await review(as, jobId);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("item")
       .set({ name: "Renamed assembly" })

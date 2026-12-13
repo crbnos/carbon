@@ -5,7 +5,7 @@
 // What an outside processing order refuses: a receipt for a Closed job, a
 // close while it is still to receive, and a job whose cost is its project's.
 
-import { createJob, seed, USER } from "@tests/helpers/company";
+import { createJob, USER, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   assetUnderConstruction,
@@ -29,7 +29,7 @@ test("a closed job refuses an outside processing receipt", async ({
 }) => {
   const order = await outsideProcessingOrder(company);
   await completeJob(company, order.jobId);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Closed" })
@@ -86,7 +86,7 @@ test("a job that consumes to its project cannot be attached to an asset under co
 }) => {
   const order = await outsideProcessingOrder(company, { thenInHouse: true });
   const assetId = await assetUnderConstruction(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const project = await trx
       .insertInto("project")
       .values({

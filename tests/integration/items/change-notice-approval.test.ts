@@ -7,7 +7,7 @@
 //
 import { NotificationEvent } from "@packages/notifications/src";
 import type { TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   receivedEvents,
   refusingEvents
@@ -22,7 +22,7 @@ async function gatedNotice(
   status: "Engineering Complete" | "Implementation"
 ) {
   const id = `${company.prefix}-ECO`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("approvalRule")
       .values({
@@ -108,7 +108,7 @@ describe("a change notice's approval decision", () => {
   async function submitted(company: Company, as: TwoCompanies["as"]) {
     const notice = await gatedNotice(company, "Engineering Complete");
     const engineer = `${company.prefix}-engineer`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("user")
         .values({

@@ -5,7 +5,7 @@
 // Order, on the purchasing plan: the planner's suggested orders become planned
 // purchase orders, and what each of them answers leaves the plan.
 
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import {
   type PlanningWeek,
   seedPlannedOrder,
@@ -27,7 +27,7 @@ async function boughtPart(
   { minimumOrderQuantity = 1, conversionFactor = 1 } = {}
 ) {
   const own = { companyId: company.companyId, createdBy: USER };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({
@@ -351,7 +351,7 @@ test("a part whose purchasing is blocked is not ordered", async ({
   await boughtPart(company);
   const { first } = await planningWeeks(company);
   const suggestion = await suggested(company, "first", first);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemReplenishment")
       .set({ purchasingBlocked: true })

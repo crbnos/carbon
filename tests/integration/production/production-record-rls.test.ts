@@ -10,9 +10,9 @@ import {
   type Company,
   createCompany,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { employeeSession } from "@tests/helpers/session";
@@ -31,7 +31,7 @@ describe("production record row-level security", () => {
     f = await createCompany(db);
     other = await createCompany(db);
     ({ jobId } = await createJob(f, "rls"));
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ status: "Completed" })

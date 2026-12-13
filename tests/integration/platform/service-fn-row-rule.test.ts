@@ -8,7 +8,7 @@ import { rowRule } from "@carbon/api/permissions";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import type { Insertable } from "kysely";
 import { z } from "zod";
@@ -44,7 +44,7 @@ const toolEditor = (t: TwoCompanies) =>
 
 async function item(company: Company, type: ItemType): Promise<string> {
   const id = `${company.prefix}-a-${type.toLowerCase()}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("item")
       .values({
@@ -65,7 +65,7 @@ async function item(company: Company, type: ItemType): Promise<string> {
 /** `f`'s supplier part of `itemId`, which the database lets name any item. */
 async function supplierPart(company: Company, itemId: string): Promise<string> {
   const id = `${company.prefix}-sp-${itemId}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("supplierPart")
       .values({

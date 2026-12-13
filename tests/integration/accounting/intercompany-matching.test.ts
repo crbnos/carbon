@@ -5,7 +5,12 @@
 // Matching pairs the seller's and the buyer's side of one intercompany trade.
 // Each side then names the other's journal line, which eliminations read.
 
-import { insertCompany, newCompany, seed, USER } from "@tests/helpers/company";
+import {
+  insertCompany,
+  newCompany,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { type Db, withoutTriggers } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
@@ -18,7 +23,7 @@ async function createGroup(db: Db) {
   const seller = newCompany<"control">();
   const buyer = newCompany<"control">();
   const { groupId } = seller;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     for (const company of [seller, buyer]) {
       await insertCompany(trx, company, {
         accounts: { control: "Asset" },
@@ -68,7 +73,7 @@ async function record(
   const source = group[side];
   const target = group[side === "seller" ? "buyer" : "seller"];
   const journalLineId = `${source.prefix}-${key}`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     const journal = await trx
       .insertInto("journal")
       .values({

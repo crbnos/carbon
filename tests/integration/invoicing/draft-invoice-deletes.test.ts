@@ -6,7 +6,7 @@
 // its own invoice, and an invoice a payment is applied to stays: deleting it
 // would leave the payment applied to nothing.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   draftServiceInvoice,
   draftSuppliesInvoice
@@ -58,7 +58,7 @@ async function applyDraftPayment(
 ) {
   const paymentId = `${company.prefix}-payment`;
   const sales = "targetSalesInvoiceId" in target;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({

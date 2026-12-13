@@ -6,12 +6,12 @@
 // minted: the save makes the rows exactly that list and never touches
 // another plan's row.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { replaceInspectionDocumentParameters } from "~/modules/quality/quality.service";
 
 async function plan(company: Company, id: string) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("inspectionDocument")
       .values({

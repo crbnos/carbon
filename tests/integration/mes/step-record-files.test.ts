@@ -11,7 +11,7 @@ import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { now } from "@internationalized/date";
 import { deleteAttributeRecord } from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
@@ -29,7 +29,7 @@ const PHOTO_CAPTURES = {
 async function inspectionStep(client: Client, company: Company) {
   const floor = await mesFloor(company, { later: false });
   const stepId = `${company.prefix}-inspection`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("jobOperationStep")
       .values({
@@ -332,7 +332,7 @@ test("a photo of a view the engineer later removed stays with the record on a re
   await step.record([step.file("front", "a"), step.file("side", "b")]);
 
   // The engineer drops "Side" from the step after the unit was recorded.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("jobOperationStep")
       .set({

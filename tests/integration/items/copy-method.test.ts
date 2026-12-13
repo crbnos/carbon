@@ -5,7 +5,7 @@
 // Get Method: one method's bill of materials and process are replaced by
 // another's, as much of them as its flags say.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { copyMethod } from "~/modules/items/items.server";
 
@@ -35,7 +35,7 @@ async function twoMethods(company: Company) {
   const housingId = `${prefix}-housing`;
   const toolId = `${prefix}-tool`;
   const processId = `${prefix}-process`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values([
@@ -342,7 +342,7 @@ async function releaseHousing(
   { housingId }: Methods,
   releaseControl: "enforce" | "warn" | "off"
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ revisionStatus: "Production" })
@@ -403,7 +403,7 @@ test("a draft keeps its method once its change notice is being implemented, what
 }) => {
   const methods = await twoMethods(company);
   const { sourceId, targetId } = methods;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const notice = await trx
       .insertInto("changeOrder")
       .values({

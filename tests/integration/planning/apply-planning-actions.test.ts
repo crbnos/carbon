@@ -6,7 +6,12 @@
 // and each action needs the page of what it changes (a job, a PO line, a
 // planned order). Planning edits only this location's Draft or Planned jobs.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import {
   seedPlannedOrder,
@@ -35,7 +40,7 @@ type JobStatus = "Draft" | "Planned" | "Ready" | "In Progress";
 
 async function job(company: Company, status: JobStatus, key = "1") {
   const { jobId, materialId } = await createJob(company, key, 4);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status, dueDate: "2297-03-08", deadlineType: "Soft Deadline" })
@@ -70,7 +75,7 @@ const test = base.extend("week", async ({ company }) => {
 /** A Draft order for 5 of the fixture's part. */
 async function purchaseOrderLine(company: Company) {
   const id = `${company.prefix}-pol`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -532,7 +537,7 @@ describe("planning's own edit of a job", () => {
     company
   }) => {
     const { jobId } = await job(company, "Draft");
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("salesOrder")
         .values({

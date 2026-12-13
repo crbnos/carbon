@@ -62,8 +62,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Start a company of your own from `insertCompany` (`tests/helpers/company.ts`).
 - Name every row with `testId()` or a company's `prefix`. The run's teardown (`tests/helpers/setup.ts`) removes the run's rows. Put back what a later test in the file needs (a shared fixture's setting).
 - Keep `tests/helpers/test.ts` and what it imports free of services, or `--changed` runs every integration test.
-- Put setup that must skip the interceptors in `seed(company, (trx) => …)`. Reach a state through the real operations where you can.
-- A builder in `tests/helpers` writes its rows with `seedBatch`: one round trip for all of them. Its writes run when it commits or reads, so a test that holds a write's locks or expects its error uses `seed`.
+- Put setup that must skip the interceptors in `seedBatch(company, (trx) => …)`: one round trip for its rows, as its writes run when it reads or commits. Use `seed`, whose writes run when awaited, when the callback holds a write's locks, expects its error, or waits on anything but its own statements. Reach a state through the real operations where you can.
 - Call the real operation (`postReceipt`, the RPC, an insert as a role) and assert the business outcome (ledger rows, balances, what the role may see).
 - Build every row a test needs, users and permissions too. CI migrates an empty database with no seed data.
 - To fail a write part-way through an operation, use `withRefusedWrites` (`tests/helpers/database.ts`).

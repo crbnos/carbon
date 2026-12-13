@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
 import { sql, type Transaction } from "kysely";
@@ -44,7 +44,7 @@ async function changeOrder(
   status: "Draft" | "Implementation" | "Done"
 ) {
   const id = `${company.prefix}-${status}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("changeOrder")
       .values({
@@ -66,7 +66,7 @@ const ownItem = (
   itemId: string,
   changeOrderId: string | null
 ) =>
-  seed(company, async (trx) => {
+  seedBatch(company, async (trx) => {
     // The order may be another company's, which no write would save.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
@@ -116,7 +116,7 @@ twoCompanies(
     expect(await issue(f.partId)).toContain(open);
     expect(await issue(f.assemblyId)).toBeNull();
     // `active` is not this guard's to judge.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("item")
         .set({ active: false })
@@ -132,7 +132,7 @@ twoCompanies(
   async (client, f) => {
     const open = await changeOrder(f, "Draft");
     const ids = Array.from({ length: 1200 }, (_, n) => `${f.prefix}-many-${n}`);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await sql`INSERT INTO "item" ("id", "readableId", "name", "type", "itemTrackingType", "replenishmentSystem", "companyId", "createdBy")
         SELECT id, id, id, 'Part', 'Inventory', 'Buy', ${f.companyId}, ${USER} FROM unnest(${ids}::text[]) AS id`.execute(
@@ -167,7 +167,7 @@ twoCompanies(
       { ...at, itemId: f.assemblyId },
       { ...at, companyId: other.companyId }
     ];
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       const by = { createdBy: USER, updatedBy: USER };
       for (const [index, place] of places.entries()) {

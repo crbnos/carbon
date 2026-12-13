@@ -17,7 +17,13 @@ import {
   keyCaller,
   type TwoCompanies
 } from "@tests/helpers/callers";
-import { type Company, seed, TIME_ZONE, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  TIME_ZONE,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import {
   receivedEvents,
@@ -132,7 +138,7 @@ describe("a settings page", () => {
     as,
     company
   }) => {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("companySettings")
         .where("id", "=", company.companyId)
@@ -273,7 +279,7 @@ describe("a printer route", () => {
     apiKey: string
   ) => {
     const id = `${company.prefix}-route`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("printerRoute")
         .values({
@@ -447,7 +453,7 @@ describe("a printer route", () => {
   }) => {
     const testRoute = async (format: "zpl" | "pdf") => {
       const id = `${company.prefix}-${format}`;
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("printerRoute")
           .values({
@@ -480,7 +486,7 @@ describe("a print job", () => {
   const PRINTING = { "settings.printing": "all" } as const;
   const job = async (company: Company, content: string | null) => {
     const id = `${company.prefix}-job`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("printJob")
         .values({
@@ -691,7 +697,7 @@ describe("a workflow integration's account", () => {
   const INTEGRATIONS = { "settings.integrations": "all" } as const;
   const account = async (company: Company) => {
     const id = `${company.prefix}-account`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("integrationConnection")
         .values({
@@ -760,7 +766,7 @@ describe("a workflow integration's account", () => {
 describe("managing the companies of a group", () => {
   test("is refused to a user outside Carbon", async ({ as, company }) => {
     const userId = `${company.prefix}-outsider`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("user")
         .values({
@@ -800,7 +806,7 @@ describe("managing the companies of a group", () => {
 describe("an accounting integration", () => {
   const INTEGRATIONS = { "settings.integrations": "all" } as const;
   const connect = (company: Company, stored: Record<string, unknown>) =>
-    seed(company, (trx) =>
+    seedBatch(company, (trx) =>
       trx
         .insertInto("companyIntegration")
         .values({
@@ -897,7 +903,7 @@ describe("an accounting integration", () => {
       status: "Failed" | "Completed" | "In Flight"
     ) => {
       const id = `${company.prefix}-op-${key}`;
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("accountingSyncOperation")
           .values({
@@ -976,7 +982,7 @@ describe("a record's custom fields", () => {
     );
   /** The part number P-1, which each company has. */
   const part = (company: Company) =>
-    seed(company, (trx) =>
+    seedBatch(company, (trx) =>
       trx
         .insertInto("part")
         .values({
@@ -1118,7 +1124,7 @@ describe("a custom field definition", () => {
   const FIELDS = { "settings.customFields": "all" } as const;
   const definition = async (company: Company) => {
     const id = `${company.prefix}-field`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("customField")
         .values({

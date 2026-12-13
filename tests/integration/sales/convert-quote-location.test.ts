@@ -7,7 +7,7 @@
 // shipment: the company's first location.
 //
 import { parseDate } from "@internationalized/date";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   convertDocument,
@@ -22,7 +22,7 @@ async function convertQuote(
 ) {
   const quoteId = `${company.prefix}-quote`;
   const quoteLineId = `${company.prefix}-quote-line`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({
@@ -129,7 +129,7 @@ test("a quote line with no default bin converts to the bin that holds its stock"
   db
 }) => {
   const shelf = `${company.prefix}-shelf`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("storageUnit")
       .values({
@@ -171,7 +171,7 @@ test("a converted line keeps its tax code and takes the code's rate on the new d
   // 17.5% until yesterday, 20% from today: the quote was rated at 17.5%.
   const yesterday = parseDate(company.today).subtract({ days: 1 }).toString();
   const taxCodeId = `${company.prefix}-vat`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("taxCode")
       .values({

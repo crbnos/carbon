@@ -10,8 +10,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -76,7 +76,7 @@ describe("updateJobBatchNumber", () => {
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
     const id = `${f.prefix}-unit-${key}`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({
@@ -145,7 +145,7 @@ describe("updateJobBatchNumber", () => {
 
   test("refuses a unit of a completed job", async () => {
     const unit = await unitOf(otherJobId, "locked", "SN-4");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ status: "Completed" })

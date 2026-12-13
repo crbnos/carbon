@@ -6,7 +6,7 @@
 // supplier answers a quote through its share link: the ids come from the
 // link's visitor, and every write runs as the system.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import {
@@ -26,7 +26,7 @@ async function supplierQuote(company: Company, key: string) {
   const id = `${company.prefix}-sq-${key}`;
   const lineId = `${company.prefix}-sql-${key}`;
   const { id: supplierInteractionId } = await interaction(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("supplierQuote")
       .values({
@@ -133,7 +133,7 @@ describe("reopening a purchase order", () => {
   ) {
     const id = `${company.prefix}-po`;
     const { id: supplierInteractionId } = await interaction(company);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("purchaseOrder")
         .values({

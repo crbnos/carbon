@@ -9,7 +9,7 @@
 
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import type { TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -22,7 +22,7 @@ const OPERATORS = { "users.operators": "all" } as const;
  *  employees join, as a company's seed makes them. */
 async function operatorType(company: Company) {
   const id = `${company.prefix}-operators`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     // No triggers: the type's interceptor wants the groups a company's seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx

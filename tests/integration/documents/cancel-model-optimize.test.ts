@@ -8,7 +8,7 @@
 // the viewer settles. The assembler's job is cancelled best effort: nothing
 // listens at the assembler URL above, and the cancel still stands.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { cancelModelOptimize } from "~/modules/documents/documents.server";
 
@@ -16,7 +16,7 @@ type OptimizeStatus = "Processing" | "Success";
 
 /** A model whose optimisation is `status`. */
 const addModel = (company: Company, optimizeStatus: OptimizeStatus) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .insertInto("modelUpload")
       .values({

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -11,7 +11,7 @@ import { updateShift } from "~/modules/people/people.server";
 
 async function shift(company: Company) {
   const id = `${company.prefix}-shift`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("shift")
       .values({

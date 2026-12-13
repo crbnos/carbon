@@ -6,7 +6,7 @@
 // with ids from the caller's body, so each must refuse another company's rows.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -30,7 +30,7 @@ async function createRfq(db: Db) {
   const own = company("own");
   const other = company("other");
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     for (const c of [own, other]) {
       await sql`
         INSERT INTO "companyGroup" (id, name, "createdBy") VALUES (${c.groupId}, ${c.id}, 'system')

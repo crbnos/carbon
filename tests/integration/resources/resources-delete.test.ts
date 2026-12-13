@@ -8,7 +8,7 @@
 // lands while the delete runs.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { insertCompany, seed } from "@tests/helpers/company";
+import { insertCompany, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -41,7 +41,7 @@ const ctx = () =>
 /** A process with an ability, as `requiresAbility` creates it. */
 async function processWithAbility(name: string) {
   const processId = `${prefix}-${name}`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("process")
       .values({
@@ -75,7 +75,7 @@ const exists = async (
 test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
   db = connection;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId,

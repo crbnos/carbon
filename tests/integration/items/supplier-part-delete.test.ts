@@ -5,7 +5,7 @@
 // A price break belongs to its supplier part, and goes with it.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { insertCompany, seed, USER } from "@tests/helpers/company";
+import { insertCompany, USER, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -19,7 +19,7 @@ async function createSupplierParts(db: Db) {
   const item = `${p}-item`;
   const suppliers = [`${p}-supplier-a`, `${p}-supplier-b`] as const;
 
-  const [first, second] = await seed({ db }, async (trx) => {
+  const [first, second] = await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, { prefix: p, companyId, groupId: `${p}-group` });
     await trx
       .insertInto("unitOfMeasure")

@@ -7,7 +7,7 @@
 // item's receipt assignment to it.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -31,7 +31,7 @@ const WORK_INSTRUCTION = {
 
 async function activePlan(company: Company) {
   const id = `${company.prefix}-plan`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inspectionDocument")
       .values({
@@ -100,7 +100,7 @@ async function activePlan(company: Company) {
 /** A lot inspected against `planId`, with one reading of its characteristic. */
 async function inspectedLot(company: Company, planId: string) {
   const lotId = `${company.prefix}-lot`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inspection")
       .values({
@@ -258,7 +258,7 @@ test("a new version keeps the order of the characteristics it copies", async ({
     ["2", "2026-01-05 08:00:00.000003+00"],
     ["Angle", "2026-01-05 08:00:00.000004+00"]
   ] as const;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inspectionDocument")
       .values({

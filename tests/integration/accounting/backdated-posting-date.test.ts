@@ -17,10 +17,10 @@ import {
 } from "@tests/helpers/accounting-activation";
 import {
   type Company,
-  seed,
   stampCutover,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   draftCreditMemo,
@@ -255,7 +255,7 @@ test("a backdated sales invoice takes the tax components of the date it is issue
   company
 }) => {
   const code = `${company.prefix}-tax`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ taxReceivedAccount: company.account("grni") })
@@ -289,7 +289,7 @@ test("a backdated sales invoice takes the tax components of the date it is issue
       .execute();
   });
   const id = await draftServiceInvoice(company, { dateIssued: "2026-11-30" });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({ taxCodeId: code, taxPercent: 0.1 })
@@ -434,7 +434,7 @@ test("a payment dated after a backdated invoice settles it", async ({
   const invoiceId = await drafts.salesInvoice(company);
   unwrap(await postings.salesInvoice(company, invoiceId, POSTED));
   const paymentId = `${company.prefix}-payment`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -607,7 +607,7 @@ test("a payment before the cutover, voided and then opened at it, leaves its inv
   const invoiceId = await draftServiceInvoice(company, DATES);
   unwrap(await postings.salesInvoice(company, invoiceId, date));
   const paymentId = await pay(company, { id: "pay-1", invoiceId, amount: 40 });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("payment")
       .set({ paymentDate: date, postingDate: date })
@@ -733,7 +733,7 @@ async function dateStockInvoice(
   table: "salesInvoice" | "purchaseInvoice",
   id: string
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable(table)
       .set({ postingDate: company.beforeCutover })
@@ -759,7 +759,7 @@ async function dateStockInvoice(
 test("a backdated sales invoice cannot move stock", async ({ company }) => {
   await stockPart(company, 7);
   const id = await drafts.salesInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -798,7 +798,7 @@ test("a backdated sales invoice cannot relieve the cost of a made item", async (
 }) => {
   await stockPart(company, 7);
   const id = await drafts.salesInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -816,7 +816,7 @@ test("a backdated sales invoice cannot relieve the cost of a made item", async (
 
 test("a backdated purchase invoice cannot move stock", async ({ company }) => {
   const id = await drafts.purchaseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -866,7 +866,7 @@ test("a purchase invoice that only adjusted the cost of a receipt voids today", 
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const id = await drafts.purchaseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -909,7 +909,7 @@ test("a backdated invoice cannot bill an order line", async ({ company }) => {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const sales = await drafts.salesInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -928,7 +928,7 @@ test("a backdated invoice cannot bill an order line", async ({ company }) => {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const purchase = await drafts.purchaseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -962,7 +962,7 @@ test("a backdated purchase invoice cannot acquire a fixed asset", async ({
   const id = await drafts.purchaseInvoice(company);
   const assetId = `${company.prefix}-asset`;
   const accountId = company.account("filler");
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("fixedAssetClass")
       .values({
@@ -1014,7 +1014,7 @@ test("a backdated sales invoice cannot dispose of a fixed asset", async ({
   const id = await drafts.salesInvoice(company);
   const assetId = `${company.prefix}-asset`;
   const accountId = company.account("filler");
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("fixedAssetClass")
       .values({
@@ -1083,7 +1083,7 @@ test("a backdated purchase invoice cannot build a Capitalize project's asset", a
       }
     ]
   });
-  await seed(project, (trx) =>
+  await seedBatch(project, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: null })
@@ -1109,7 +1109,7 @@ test("a backdated sales invoice cannot bill a service job", async ({
   company
 }) => {
   const id = await drafts.salesInvoice(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const job = await trx
       .insertInto("serviceJob")
       .values({
@@ -1139,7 +1139,7 @@ test("a backdated sales invoice cannot bill a service job", async ({
 test("a backdated memo cannot credit a return order", async ({ company }) => {
   const id = await drafts.memo(company);
   const salesReturnOrderId = `${company.prefix}-return`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
@@ -1168,7 +1168,7 @@ test("a backdated memo cannot credit a return order", async ({ company }) => {
 
 test("a backdated purchase invoice cannot bill a lease", async ({ db }) => {
   const lease = await createLease(db, { commencementDate: "2026-02-01" });
-  await seed(lease, (trx) =>
+  await seedBatch(lease, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: null })
@@ -1227,7 +1227,7 @@ test("a backdated purchase invoice cannot charge an Expense project", async ({
       }
     ]
   });
-  await seed(project, (trx) =>
+  await seedBatch(project, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: null })
@@ -1251,7 +1251,7 @@ test("a backdated purchase invoice cannot charge an Expense project", async ({
 
 test("a backdated sales invoice cannot defer revenue", async ({ company }) => {
   const id = await drafts.salesInvoice(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       // Any Liability will do: the post is refused before it writes.
@@ -1277,7 +1277,7 @@ test("a backdated memo cannot credit a customer contract", async ({
 }) => {
   const id = await drafts.memo(company);
   const customerContractId = `${company.prefix}-contract`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("customerContract")
       .values({
@@ -1323,7 +1323,7 @@ test("a company loads open AR, AP and a partial payment today and enables accoun
   );
   unwrap(await postings.purchaseInvoice(company, purchase, date));
   const paymentId = await pay(company, { id: "pay-1", invoiceId, amount: 40 });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("payment")
       .set({ paymentDate: date, postingDate: date })

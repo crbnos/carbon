@@ -25,7 +25,7 @@ import {
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill-stage";
 import { resolveSyncProvider } from "@packages/jobs/src/inngest/functions/integrations/sync-provider";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { seed, stampCutover, USER } from "@tests/helpers/company";
+import { stampCutover, USER, seedBatch } from "@tests/helpers/company";
 import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { loseNextOutcome, rampApi, createRamp } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
@@ -106,7 +106,7 @@ async function createBill(db: Db, client: SupabaseClient<Database>) {
         .where("companyId", "=", f.companyId)
         .execute(),
     setStatus: (id: string, status: "Pending" | "Voided" | "Open") =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .updateTable("purchaseInvoice")
           .set({ status })
@@ -424,7 +424,7 @@ describe("Ramp bill staging (Postgres)", () => {
   }) => {
     const bill = await createBill(db, client);
     const staged = await stageOrResumeRampBill(bill.db, bill.args);
-    const invoice = await seed(bill, (trx) =>
+    const invoice = await seedBatch(bill, (trx) =>
       trx
         .updateTable("purchaseInvoice")
         .set({ supplierReference: null })
@@ -1198,7 +1198,7 @@ describe("A posted invoice linked by hand to its Ramp bill", () => {
     client
   }) => {
     const t = await createEnteredInvoice(db, client);
-    await seed(t, (trx) =>
+    await seedBatch(t, (trx) =>
       trx
         .updateTable("companyIntegration")
         .set({ metadata: JSON.stringify({ pullBills: "false" }) })

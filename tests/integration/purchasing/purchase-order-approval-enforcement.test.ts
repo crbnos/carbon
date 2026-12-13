@@ -10,7 +10,7 @@
 // the operation, not the route, so the operation is what has to refuse.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -64,7 +64,7 @@ async function createOrder(db: Db, setup: Setup = {}) {
     invoice: `${p}-invoice`
   };
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES (${groupId}, ${p}, 'system')
     `.execute(trx);
@@ -147,7 +147,7 @@ async function createOrder(db: Db, setup: Setup = {}) {
 
   /** A Draft purchase invoice with one line against the order's line. */
   async function invoiceAgainstOrder() {
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await sql`
         INSERT INTO "purchaseInvoice" (id, "invoiceId", "currencyCode", "supplierInteractionId",
           "companyId", "createdBy")

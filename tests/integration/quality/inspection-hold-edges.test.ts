@@ -9,7 +9,8 @@ import {
   type Company,
   seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -198,7 +199,7 @@ describe("goods-in inspection hold edges", () => {
     });
 
   const ensureIssueType = () =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("nonConformanceType")
         .values({
@@ -379,7 +380,7 @@ describe("goods-in inspection hold edges", () => {
         quantity: number;
       }>
     ) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .insertInto("itemLedger")
           .values(
@@ -448,7 +449,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a putaway pick takes no more than is still in its unit", async () => {
     const { receiptId, lotId } = await receiveInto("put");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ status: "Passed" })
@@ -683,7 +684,7 @@ describe("goods-in inspection hold edges", () => {
     const issueId = rejected.unwrap()!.issueId!;
     expect(await untrackedAt(unitOf("short"))).toBe(0);
 
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Use As Is" })
@@ -714,7 +715,7 @@ describe("goods-in inspection hold edges", () => {
 
   const withoutRejectedUnit = async <T>(run: () => Promise<T>): Promise<T> => {
     const setRejected = (unit: string | null) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .updateTable("location")
           .set({ rejectedStorageUnitId: unit })
@@ -808,7 +809,7 @@ describe("goods-in inspection hold edges", () => {
         .execute();
     await expect(clearUnit()).rejects.toThrow(/inspection decision/);
 
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Use As Is" })
@@ -849,7 +850,7 @@ describe("goods-in inspection hold edges", () => {
     });
     expect(rejectedB).toBeOk();
     const issueId = rejectedA.unwrap()!.issueId!;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
         .values({
@@ -921,7 +922,7 @@ describe("goods-in inspection hold edges", () => {
   });
 
   const moveOut = (storageUnitId: string, quantity: number, key: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({
@@ -983,7 +984,7 @@ describe("goods-in inspection hold edges", () => {
   test("an NCR's Scrap of a Partial lot writes off no more than the lot's remainder", async () => {
     const { issueId } = await partialLot("cap");
     await receiveInto("cap-2", "cap");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Scrap", quantity: 12 })
@@ -1007,7 +1008,7 @@ describe("goods-in inspection hold edges", () => {
     const first = await partialLot("pa");
     await partialLot("pa-2", "pa");
     await moveOut(unitOf("pa"), 13, "pa-count");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Scrap" })
@@ -1033,7 +1034,7 @@ describe("goods-in inspection hold edges", () => {
     const first = await partialLot("dual");
     const second = await partialLot("dual-2", "dual");
     await moveOut(unitOf("dual"), 13, "dual-count");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Scrap" })
@@ -1063,7 +1064,7 @@ describe("goods-in inspection hold edges", () => {
   test("a Partial of a lot from before the hold holds its remainder where it is", async () => {
     await ensureIssueType();
     const legacy = await receiveInto("legheld");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ storageUnitId: null })
@@ -1139,7 +1140,7 @@ describe("goods-in inspection hold edges", () => {
     expect(lot.storageUnitId).toBeNull();
 
     const issueId = partial.unwrap()!.issueId!;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Scrap" })
@@ -1159,7 +1160,7 @@ describe("goods-in inspection hold edges", () => {
   test("an NCR's Scrap writes off a Partial lot's remainder received into no storage unit", async () => {
     await ensureIssueType();
     const legacy = await receiveInto("nobin");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("inspection")
         .set({ storageUnitId: null })
@@ -1202,7 +1203,7 @@ describe("goods-in inspection hold edges", () => {
     );
     expect(partial).toBeOk();
     const issueId = partial.unwrap()!.issueId!;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Scrap" })
@@ -1252,7 +1253,7 @@ describe("goods-in inspection hold edges", () => {
   test("a Partial of a lot from before the hold cannot keep another lot's stock", async () => {
     await ensureIssueType();
     const legacy = await receiveInto("leg");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ storageUnitId: null })
@@ -1300,7 +1301,7 @@ describe("goods-in inspection hold edges", () => {
     return created.unwrap()!.id;
   };
   const scrapAndClose = async (issueId: string) => {
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Scrap" })
@@ -1520,7 +1521,7 @@ describe("goods-in inspection hold edges", () => {
     const second = await createIssueFor(item, [unit]);
     expect((await scrapAndClose(first)).error).toBeNull();
     expect(await unitStatus(unit)).toBe("Rejected");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Use As Is" })
@@ -1552,7 +1553,7 @@ describe("goods-in inspection hold edges", () => {
   test("a unit in stock that no receipt brought in is written off at its bin, and once", async () => {
     await ensureIssueType();
     const { item, unit } = await heldUnit("ci-adjusted", "Serial", "none");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({ attributes: JSON.stringify({}) })
@@ -1582,7 +1583,7 @@ describe("goods-in inspection hold edges", () => {
     await ensureIssueType();
     const item = `${f.prefix}-item-ci-wip`;
     const unit = `${f.prefix}-unit-ci-wip`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -1626,7 +1627,7 @@ describe("goods-in inspection hold edges", () => {
         .where("nonConformanceId", "=", issueId)
         .execute()
     ).toEqual([{ trackedEntityId: unit }]);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const row = await trx
         .selectFrom("nonConformanceItem")
         .select("id")
@@ -1790,7 +1791,7 @@ describe("goods-in inspection hold edges", () => {
   test("closing an NCR that holds a Partial lot beside another lot is refused", async () => {
     const partial = await partialLot("mix-b");
     const other = await receiveInto("mix-b-2", "mix-b");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
         .values({
@@ -1818,7 +1819,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a Partial lot's NCR cannot close with no disposition for the rest", async () => {
     const { issueId, lotId } = await partialLot("norow");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .deleteFrom("nonConformanceItem")
         .where("nonConformanceId", "=", issueId)
@@ -1842,7 +1843,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a closed NCR that released a Partial lot's remainder cannot be reopened", async () => {
     const { issueId } = await partialLot("reopen");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Use As Is" })
@@ -1987,7 +1988,7 @@ describe("goods-in inspection hold edges", () => {
   test("a Put Away scan of a line with no To unit is refused", async () => {
     const units = `${f.prefix}-sn-noto`;
     const transferLine = `${f.prefix}-stl-noto`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const transfer = await trx
         .insertInto("stockTransfer")
         .values({
@@ -2075,7 +2076,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("an open non-inventory lot keeps its item's tracking type", async () => {
     const item = `${f.prefix}-noninv-track`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -2124,7 +2125,7 @@ describe("goods-in inspection hold edges", () => {
     const carrier = await partialLot("move-a");
     const target = await partialLot("move-b");
     const failed = await receiveInto("move-c");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("inspection")
         .set({ status: "Cancelled" })
@@ -2153,7 +2154,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a serial Partial with no closed NCR keeps its tracking type", async () => {
     const item = `${f.prefix}-sp-track`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -2200,7 +2201,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("the link of a Partial lot whose NCR closed cannot be removed", async () => {
     const { issueId, lotId } = await partialLot("rel-link");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
         .set({ disposition: "Use As Is" })
@@ -2347,7 +2348,7 @@ describe("goods-in inspection hold edges", () => {
       requireSource: "Receipt"
     });
     expect(decided.error).toBeNull();
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("receiptLine")
         .set({ locationId: f.otherLocationId })
@@ -2399,7 +2400,7 @@ describe("goods-in inspection hold edges", () => {
   test("a job lot cannot join an NCR that holds a Partial receipt lot", async () => {
     const partial = await partialLot("mix-j");
     const jobLot = `${f.prefix}-joblot`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("inspection")
         .values({
@@ -2454,7 +2455,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a void refuses a Put Away with picked stock", async () => {
     const { receiptId, transferId } = await accepted("void-pk");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("stockTransferLine")
         .set({ pickedQuantity: 1 })
@@ -2472,7 +2473,7 @@ describe("goods-in inspection hold edges", () => {
       .selectAll()
       .where("stockTransferId", "=", transferId)
       .executeTakeFirstOrThrow();
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("stockTransfer")
         .set({ status: "Released" })
@@ -2508,7 +2509,7 @@ describe("goods-in inspection hold edges", () => {
   });
 
   const linkLotToNcr = (nonConformanceId: string, inspectionId: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("nonConformanceInspection")
         .values({
@@ -2540,7 +2541,7 @@ describe("goods-in inspection hold edges", () => {
     await ensureIssueType();
     const carrier = await partialLot("shut");
     const open = await receiveInto("shut-2", "shut");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("nonConformance")
         .set({ status: "Closed" })
@@ -2566,7 +2567,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a Failed lot from before the hold can retry its missing write-off", async () => {
     const { lotId } = await receiveInto("legfail");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ status: "Failed", storageUnitId: null })
@@ -2589,7 +2590,7 @@ describe("goods-in inspection hold edges", () => {
     const first = await partialLot("passed-ncr");
     const second = await partialLot("passed-ncr-2", "passed-ncr");
     const passed = await receiveInto("passed-ncr-3", "passed-ncr");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("inspection")
         .set({ status: "Passed" })
@@ -2621,7 +2622,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a Put Away line with no To unit cannot be picked", async () => {
     const { transferId } = await accepted("pa-to");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("stockTransfer")
         .set({ status: "Released" })
@@ -2683,7 +2684,7 @@ describe("goods-in inspection hold edges", () => {
   test("a return shipment takes no stock an open lot holds", async () => {
     await receiveInto("ship");
     const returnId = `${f.prefix}-pro`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("purchaseReturnOrder")
         .values({
@@ -2736,7 +2737,7 @@ describe("goods-in inspection hold edges", () => {
 
   test("a planned non-inventory line opens a lot and holds no stock", async () => {
     const nonInventory = `${f.prefix}-non-inv`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({

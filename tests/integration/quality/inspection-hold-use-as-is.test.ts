@@ -12,7 +12,8 @@ import {
   createCompany,
   type Company,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -374,7 +375,7 @@ describe("Use As Is goes to Put Away", () => {
       reason: "Transit damage"
     });
     expect(other).toBeOk();
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
         .values({
@@ -535,7 +536,7 @@ describe("Use As Is goes to Put Away", () => {
   };
 
   const sample = (lot: string, units: Record<string, "Passed" | "Failed">) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("inspectionSample")
         .values(
@@ -629,7 +630,7 @@ describe("Use As Is goes to Put Away", () => {
 
     // A backup taken before the flag existed loads it false; the load's
     // refresh sets it again from the lots.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("receipt")
         .set({ rejectedAtInspection: false })
@@ -931,7 +932,7 @@ describe("Use As Is goes to Put Away", () => {
     const { receiptId, issueId, untrackedLotId } =
       await putAwayBesideRejected("leg");
     // The rejected lot as a lot from before the hold: no unit of its own.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ storageUnitId: null })

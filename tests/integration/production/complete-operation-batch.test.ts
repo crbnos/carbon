@@ -11,9 +11,9 @@ import {
   createWorkCenter,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -42,7 +42,7 @@ async function startedBatch(
   for (const key of ["1", "2", "3"]) jobs.push(await createJob(company, key));
   const operationIds = jobs.map((job) => job.operationId);
 
-  const nextIds = await seed(company, async (trx) => {
+  const nextIds = await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ laborAbsorptionAccount: company.account("labor-absorption") })

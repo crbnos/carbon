@@ -5,7 +5,7 @@
 // The lots of an operation batch: one pick of a material for all its jobs, the
 // output lot each job gets when the run is completed, and their merge into one.
 
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { lotsOf, seedLot, trackedActivities } from "@tests/helpers/lot-stock";
 import {
@@ -100,7 +100,7 @@ describe("one pick of a lot for a batch", () => {
     company
   }) => {
     const batch = await createActiveBatch(company);
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .updateTable("trackedEntity")
         .set({ quantity: 12 })

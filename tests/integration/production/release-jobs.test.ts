@@ -9,9 +9,9 @@ import { clientRefusing } from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
@@ -34,7 +34,7 @@ async function job(
   row: { status?: JobStatus; locationId?: string } = {}
 ) {
   const made = await createJob(company, key, 4);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Planned", ...row })
@@ -306,7 +306,7 @@ describe("planDraftJob", () => {
 
 /** Makes the job's operation outside work of the fixture's supplier. */
 async function outsource(company: Company, operationId: string) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const { processId } = await trx
       .selectFrom("jobOperation")
       .select("processId")
@@ -414,7 +414,7 @@ describe("releaseJobs", () => {
   }) => {
     const unready = await job(company, "1");
     const ready = await job(company, "2");
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("jobOperation")
         .where("id", "=", unready.operationId)
@@ -565,7 +565,7 @@ describe("releaseBatches", () => {
     const made = await job(company, key);
     const workCenterId = await workCenterFixtureNamed(company, key);
     const batchId = `${company.prefix}-batch-${key}`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       const { processId } = await trx
         .selectFrom("jobOperation")
         .select("processId")
@@ -621,7 +621,7 @@ describe("releaseBatches", () => {
     const done = await batch(company, "2", "Completed");
     const unready = await batch(company, "3");
     const foreign = await batch(otherCompany, "1");
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("jobMakeMethod")
         .values({

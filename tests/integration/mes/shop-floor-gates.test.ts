@@ -10,7 +10,7 @@
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { startOperationByScan } from "@mes/services/kanban-scan.server";
 import { productionEventAction } from "@mes/services/production-event.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { expect, test } from "@tests/helpers/test";
@@ -60,7 +60,7 @@ async function gates(
 ) {
   const floor = await mesFloor(company, { later: true });
   const op = floor.operationId;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ stepOrderPolicy: policy, requirePauseReason })
@@ -107,7 +107,7 @@ async function gates(
         .orderBy("id")
         .execute(),
     addReason: (name: string) =>
-      seed(company, (trx) =>
+      seedBatch(company, (trx) =>
         trx
           .insertInto("pauseReason")
           .values({ name, companyId: company.companyId, createdBy: USER })
@@ -162,7 +162,7 @@ test("Start never gates resuming an operation that already has time on it", asyn
   company
 }) => {
   const scene = await gates(client, company, { policy: "Block" });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("productionEvent")
       .values({

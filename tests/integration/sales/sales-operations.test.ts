@@ -9,7 +9,7 @@
 // quote's link may still do.
 
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as sales from "~/modules/sales/sales.server";
@@ -40,7 +40,7 @@ async function ruleAgainstParts(company: Company, severity: "error" | "warn") {
 }
 
 async function sequences(company: Company) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("sequence")
       .values(
@@ -60,7 +60,7 @@ async function quote(company: Company, status: "Draft" | "Sent" | "Ordered") {
   const id = `${company.prefix}-quote`;
   const lineId = `${company.prefix}-quote-line`;
   await sequences(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("quote")
       .values({
@@ -116,7 +116,7 @@ async function quote(company: Company, status: "Draft" | "Sent" | "Ordered") {
 async function rfq(company: Company) {
   const id = `${company.prefix}-rfq`;
   await sequences(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesRfq")
       .values({
@@ -147,7 +147,7 @@ async function rfq(company: Company) {
 
 async function order(company: Company) {
   const id = `${company.prefix}-order`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({

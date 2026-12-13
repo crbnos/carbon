@@ -5,7 +5,7 @@
 // Releasing a change notice: what it drafted takes effect, all of it, once.
 
 import { clientRefusingWritesTo } from "@tests/helpers/callers";
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { addPart, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -46,7 +46,7 @@ async function changeNotice(
   caller: Caller,
   changes: Change[]
 ) {
-  const { id } = await seed(company, (trx) =>
+  const { id } = await seedBatch(company, (trx) =>
     trx
       .insertInto("changeOrder")
       .values({
@@ -404,7 +404,7 @@ test("another company's notice is not released", async ({
   as,
   otherCompany
 }) => {
-  const { id } = await seed(otherCompany, (trx) =>
+  const { id } = await seedBatch(otherCompany, (trx) =>
     trx
       .insertInto("changeOrder")
       .values({

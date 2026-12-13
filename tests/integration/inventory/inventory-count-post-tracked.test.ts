@@ -12,7 +12,8 @@ import {
   type Company,
   newJournals,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   type CountUnits,
@@ -319,7 +320,7 @@ test("a batch counted short in two bins posts both lines, and keeps its quantity
   const units = await countUnits(company);
   const lot = units.entity("LOT-1");
   // 6 of the lot in bin A and 4 in bin B, so the count has a line in each.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("itemLedger")
       .values(
@@ -378,7 +379,7 @@ test("a batch counted short in two bins posts both lines, and keeps its quantity
 /** 5 serial units with no serial number in bin B2, oldest first. */
 async function unnumberedUnits(company: Company, units: CountUnits) {
   const ids = [1, 2, 3, 4, 5].map((n) => `${company.prefix}-nonum-${n}`);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("trackedEntity")
       .values(
@@ -494,7 +495,7 @@ test("stock of a serial item with no unit record is counted as a quantity", asyn
 }) => {
   const units = await countUnits(company);
   // 4 units booked with no tracked entity.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("itemLedger")
       .values({
@@ -591,7 +592,7 @@ test("a count below what the ledger still holds after a movement is refused on i
 /** A Non-Inventory item with 22 in the ledger from when it was stocked. */
 async function nonInventoryItem(company: Company) {
   const itemId = `${company.prefix}-non`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -643,7 +644,7 @@ test("posting books nothing for a Non-Inventory line an older count holds", asyn
 }) => {
   const { f, countId } = await setup(db);
   const itemId = await nonInventoryItem(f);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("inventoryCountLine")
       .values({

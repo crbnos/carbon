@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { redis } from "@carbon/kv";
 import { keyCaller } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -24,7 +24,7 @@ describe("requiring two-factor authentication", () => {
     company
   }) => {
     const email = `${company.prefix}@acme.com`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       // No triggers: the employee type would want the groups a seed makes.
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       const employeeTypeId = `${company.prefix}-type`;

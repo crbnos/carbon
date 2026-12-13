@@ -4,7 +4,7 @@
 
 //
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { createFiscalYearPeriods } from "~/modules/accounting/accounting.server";
@@ -21,7 +21,7 @@ const periodsOf = (company: Company) =>
     .execute();
 
 async function fiscalYear(company: Company) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("fiscalYearSettings")
       .values({
@@ -50,7 +50,7 @@ describe("creating a fiscal year's periods", () => {
       periods.map((period) => period.id).sort()
     );
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("accountingPeriod")
         .where("companyId", "=", company.companyId)

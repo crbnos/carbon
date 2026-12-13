@@ -10,7 +10,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
 import { RENTAL_HOLD_EARLY_INVOICE } from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -438,7 +438,7 @@ test("deleting an early invoice returns its periods to Pending", async ({
 
 test("a Closed agreement cannot be invoiced early", async ({ db }) => {
   const rental = await createRental(db);
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .updateTable("rentalAgreement")
       .set({ status: "Closed" })

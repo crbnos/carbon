@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { insertCompany, seed } from "@tests/helpers/company";
+import { insertCompany, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestApiKeyClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -24,7 +24,7 @@ async function createCompany(db: Db) {
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
   const customerId = `${prefix}-customer`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId,

@@ -8,7 +8,7 @@
 // prints that file whatever they change it to later. A company can refuse to
 // approve a purchase order without one.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -35,7 +35,7 @@ async function waitingOrder(
     approver,
     pendingRequest: true
   });
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ requirePurchaseOrderApprovalSignature: required })

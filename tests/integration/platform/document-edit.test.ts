@@ -8,7 +8,7 @@ import {
   getDocumentEdit,
   getPrintedTemplate
 } from "@packages/lib/src/document-edit.server";
-import { createJob, seed, USER } from "@tests/helpers/company";
+import { createJob, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   type GetMethodResult,
@@ -38,7 +38,7 @@ test("a locked record refuses a save and keeps what it had", async ({
     await saveDocumentEditRow(db, { ...key, edit: titled("Open"), notes })
   ).toBe("saved");
 
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Cancelled" })
@@ -119,7 +119,7 @@ test("a revision keeps each line's changed values, even on identical lines", asy
 }) => {
   const quoteId = `${company.prefix}-quote`;
   const lineIds = [`${company.prefix}-line-a`, `${company.prefix}-line-b`];
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({

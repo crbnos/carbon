@@ -20,10 +20,10 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
   TIME_ZONE,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -86,7 +86,7 @@ async function drawn(company: Company) {
 
 /** A serial assembly with a sequence (SN-001, SN-002, ...) and the timing set. */
 async function serialSetup(company: Company, timing: SerialNumberTiming) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Serial" })
@@ -126,7 +126,7 @@ async function untouchedSerialJob(
     .where("jobId", "=", job.jobId)
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready", quantity })
@@ -168,7 +168,7 @@ async function untouchedSerialJob(
 
 /** The item's own timing, overriding the company's (null follows it). */
 async function itemTiming(company: Company, timing: SerialNumberTiming | null) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("itemSerialSequence")
       .set({ serialNumberTiming: timing })
@@ -431,7 +431,7 @@ describe("serial number timing", () => {
   }) => {
     const f = await createCompany(db);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("item")
         .set({ itemTrackingType: "Batch" })
@@ -484,7 +484,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "jobCreation");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -703,7 +703,7 @@ describe("serial number timing", () => {
       expect.objectContaining({ readableId: null, quantity: 2 })
     ]);
     // A fourth unit added to the job afterwards is held by no row.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ quantity: 4 })
@@ -787,7 +787,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -835,7 +835,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -879,7 +879,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -888,7 +888,7 @@ describe("serial number timing", () => {
     });
     const job = await untouchedSerialJob(f, "7e", 3);
     // The job quantity is raised after its seed of three was made.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ quantity: 4 })
@@ -1064,7 +1064,7 @@ describe("serial number timing", () => {
     await stockPart(f, 20);
     await serialSetup(f, "jobRelease");
     const job = await untouchedSerialJob(f, "8", 3);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ status: "Planned" })
@@ -1311,7 +1311,7 @@ describe("serial number timing", () => {
 
     // The company numbers at production; this item at creation, so the
     // job's units are numbered when it is created.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("companySettings")
         .set({ serialNumberTiming: "production" })
@@ -1342,7 +1342,7 @@ describe("serial number timing", () => {
   }) => {
     const f = await createCompany(db);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("itemSerialSequence")
         .set({ prefix: "%{location}-%{yyyy}-", suffix: "-X", next: 41 })

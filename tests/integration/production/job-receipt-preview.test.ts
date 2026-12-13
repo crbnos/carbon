@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { holdUnits, raiseIssue, serialJob } from "@tests/helpers/job-unit-hold";
@@ -99,7 +99,7 @@ test("the serial hold setting leaves an available ten-unit batch lot receivable"
   expect(serial?.tracking.trackedEntities[0]?.held).toBe(true);
   expect((await dialogConfirmation(company, jobId)).quantityComplete).toBe(0);
 
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Batch" })
@@ -189,7 +189,7 @@ test("overlapping final MES and manual completions post the selected serial once
     const { jobId, operationId } = await serialJob(company, 1);
     const unitId = company.prefix + "-unit-1";
     await holdUnits(company, true);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("jobOperation")
         .set({
@@ -282,7 +282,7 @@ test("a final MES completion queued behind ERP leaves the receipt and operation 
     const { jobId, operationId } = await serialJob(company, 1);
     const unitId = company.prefix + "-unit-1";
     await holdUnits(company, true);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("jobOperation")
         .set({
@@ -395,7 +395,7 @@ test("holds off: stale named preview cannot replace a rejected serial with its p
   const originalJob = await receiptStatus(company, jobId);
   const before = await dialogConfirmation(company, jobId);
   expect(before.expectedUnitIds).toEqual([`${company.prefix}-unit-1`]);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("trackedEntity")
       .set({ status: "Rejected" })
@@ -421,7 +421,7 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
   await stockPart(company, 20);
   const { jobId } = await serialJob(company, 2);
   const seedId = `${company.prefix}-unit-2`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ quantity: 3 })
@@ -452,7 +452,7 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
   const before = await dialogConfirmation(company, jobId);
   expect(before.expectedUnitIds).toBeUndefined();
   expect(before.expectedReceiptPreview).toMatch(/^[a-f0-9]{32}$/);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("nonConformance")
       .set({ status: "Closed" })
@@ -467,7 +467,7 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
   // Each open reads the new state. A quantity edit and exchanging the seed
   // for an otherwise identical row must both invalidate that confirmation.
   const afterRelease = await dialogConfirmation(company, jobId);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("trackedEntity")
       .set({ quantity: 3 })
@@ -478,7 +478,7 @@ test("deferred preview binds excluded serials, the seed identity and its quantit
     message: expect.stringMatching(/reopen/i)
   });
   const afterResize = await dialogConfirmation(company, jobId);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("trackedEntity")
       .set({ id: `${seedId}-replacement` })
@@ -510,7 +510,7 @@ for (const mode of ["consumed to project", "Non-Inventory"] as const) {
     await stockPart(company, 20);
     const { jobId } = await serialJob(company, 2);
     async function switchDestination(receives: boolean) {
-      await seed(company, async (trx) => {
+      await seedBatch(company, async (trx) => {
         if (mode === "consumed to project") {
           const projectId = `${company.prefix}-project`;
           if (!receives) {

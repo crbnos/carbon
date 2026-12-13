@@ -6,7 +6,7 @@
 // the asset's order line has no receipt line, only a fixed asset line, and
 // the post's checks must count it as read.
 
-import { seed, USER, unwrap } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { postReceipt } from "~/modules/inventory/inventory.server";
@@ -18,7 +18,7 @@ test("a receipt of a fixed asset on an approved order posts and receives its ord
   db
 }) => {
   const purchaseOrderId = `${company.prefix}-po-asset`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const filler = company.account("filler");
     const assetClass = await trx
       .insertInto("fixedAssetClass")

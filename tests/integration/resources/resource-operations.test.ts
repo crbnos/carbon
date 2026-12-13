@@ -8,9 +8,9 @@
 import { clientRefusingWritesTo, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { stockPart } from "@tests/helpers/documents";
@@ -32,7 +32,7 @@ async function dispatch(
   } = {}
 ) {
   const id = `${company.prefix}-dispatch-${row.key ?? "1"}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("maintenanceDispatch")
       .values({
@@ -54,7 +54,7 @@ async function dispatch(
 
 /** USER as an active employee of the company. */
 const employ = (company: Company) =>
-  seed(company, async (trx) => {
+  seedBatch(company, async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     const employeeTypeId = `${company.prefix}-type`;
@@ -450,7 +450,7 @@ describe("a process and its ability", () => {
       .execute();
   const seedProcess = async (company: Company) => {
     const id = `${company.prefix}-process`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("process")
         .values({
@@ -638,7 +638,7 @@ describe("a training", () => {
     status: "Draft" | "Active" = "Draft"
   ) => {
     const id = `${company.prefix}-training`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("training")
         .values({
@@ -656,7 +656,7 @@ describe("a training", () => {
   /** A group of the company whose one member is USER. */
   const groupOfUser = async (company: Company) => {
     const id = `${company.prefix}-trainees`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("group")
         .values({ id, name: "Trainees", companyId: company.companyId })
@@ -848,7 +848,7 @@ describe("a location", () => {
     as,
     company
   }) => {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("location")
         .set({ planningTimeFenceDays: 7 })

@@ -6,7 +6,7 @@
 // quote, order or return order takes references to its own company's records
 // only, as a sales rule takes its own items.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -217,7 +217,7 @@ describe("a sales document's field", () => {
     otherCompany
   }) => {
     const our = await documents(company);
-    await seed(otherCompany, (trx) =>
+    await seedBatch(otherCompany, (trx) =>
       trx
         .updateTable("customer")
         .set({ currencyCode: "EUR" })

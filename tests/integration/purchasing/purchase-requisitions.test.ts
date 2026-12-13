@@ -5,7 +5,7 @@
 // Purchase requisitions: anyone asks purchasing for a quantity of a part; a buyer
 // orders it from the queue onto a Draft PO line for the chosen supplier.
 
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   cancelPurchaseRequisition,
@@ -29,7 +29,7 @@ const VIEWER = { "purchasing.purchaseOrders": ["view"] } as const;
  */
 async function boughtPart(company: Company) {
   const own = { companyId: company.companyId, createdBy: USER };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({
@@ -329,7 +329,7 @@ test("a requisition with no supplier is refused, and ordering it later works onc
   company
 }) => {
   await boughtPart(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemReplenishment")
       .set({ preferredSupplierId: null })

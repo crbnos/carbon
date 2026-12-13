@@ -5,7 +5,12 @@
 // A job's production record keeps the job, so Delete skips it rather than
 // failing every job deleted in the same statement.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { deleteJobs } from "~/modules/production/production.server";
@@ -14,7 +19,7 @@ import { reviewProductionRecordVersion } from "~/modules/production/production.s
 const PRODUCTION = { production: "all" } as const;
 
 const setStatus = (f: Company, jobId: string, status: "Draft" | "Ready") =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set({ status })
@@ -26,7 +31,7 @@ const setStatus = (f: Company, jobId: string, status: "Draft" | "Ready") =>
 /** A Draft job with a Reviewed production record: completed, reviewed, then reopened back to Draft. */
 async function draftJobWithRecord(f: Company, key: string) {
   const { jobId } = await createJob(f, key);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Completed" })

@@ -7,7 +7,7 @@
 // Approving several purchase orders at once decides each as a single approval
 // does, and skips what the caller may not, or no longer needs to, approve.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -106,7 +106,7 @@ test("fails an order the approval refuses, with the reason", async ({ db }) => {
     approver,
     pendingRequest: true
   });
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ requirePurchaseOrderApprovalSignature: true })

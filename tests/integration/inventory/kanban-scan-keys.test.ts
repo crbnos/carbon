@@ -7,7 +7,12 @@
 // creates its job as the system, and a Buy card writes a purchase order.
 
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import {
@@ -21,7 +26,7 @@ const KANBANS: Held = { "inventory.kanbans": ["update"] };
 
 async function kanban(company: Company, row: object) {
   const id = `${company.prefix}-kanban`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("kanban")
       .values({
@@ -115,7 +120,7 @@ describe("a key's scan of a Buy card", () => {
     company
   }) => {
     const purchaseOrderId = `${company.prefix}-po`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       const interaction = await trx
         .insertInto("supplierInteraction")
         .values({
@@ -172,7 +177,7 @@ describe("posting an inventory count", () => {
   }) => {
     const count = async (company: Company, status: "Draft" | "Pending") => {
       const id = `${company.prefix}-count`;
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("inventoryCount")
           .values({

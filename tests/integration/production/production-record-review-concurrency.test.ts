@@ -10,9 +10,9 @@ import type { KyselyDatabase } from "@carbon/database/client";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
@@ -46,7 +46,7 @@ test("two concurrent Reviews of a Completed job leave one Reviewed version", asy
 }) => {
   const second = await connect();
   const { jobId } = await createJob(f);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Completed" })

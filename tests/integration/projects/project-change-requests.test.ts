@@ -6,7 +6,7 @@
 // from. Approved with no approval rule, it applies to the live plan; an
 // apply that fails leaves it Approved, so it can be tried again.
 
-import { seed, unwrap } from "@tests/helpers/company";
+import { unwrap, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import {
   type ProjectCompany,
@@ -56,7 +56,7 @@ async function inReview(
       title: "Add a test phase"
     })
   );
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("projectChangeRequest")
       .set({ status: "In Review", submittedAt: sql<string>`NOW()` })

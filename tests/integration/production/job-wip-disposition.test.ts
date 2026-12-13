@@ -4,7 +4,12 @@
 
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import {
   holdUnits,
@@ -32,7 +37,7 @@ async function addDisposition(
   unit: string,
   disposition: "Scrap" | "Return to Supplier" | "Use As Is"
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("nonConformance")
       .set({ status: "In Progress" })
@@ -104,7 +109,7 @@ async function reject(
 async function rejectedStockedSerial(company: Company) {
   await serialJob(company, 1);
   const unit = `${company.prefix}-unit-1`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("itemLedger")
       .values({
@@ -323,7 +328,7 @@ test("an issue raised after a serial's release leaves it held when the serial wa
   expect(await statusOf(company, unit)).toBe("Available");
 
   // Shipped and returned: the return holds it, not the earlier acceptance.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("itemLedger")
       .values(
@@ -361,7 +366,7 @@ for (const disposition of ["Scrap", "Return to Supplier"] as const) {
       db
     }) => {
       await holdUnits(company, holdsEnabled);
-      await seed(company, async (trx) => {
+      await seedBatch(company, async (trx) => {
         await trx
           .updateTable("item")
           .set({ itemTrackingType: "Serial" })

@@ -18,7 +18,7 @@ import {
   UNCLASSIFIED_ACCOUNT_REFERENCES
 } from "@carbon/database/account-import";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, type Kysely, sql, type Transaction } from "kysely";
@@ -50,7 +50,7 @@ async function fixture(db: Db, { cutover = false } = {}) {
   const companies = [`${prefix}-one`, `${prefix}-two`];
   const account = (number: string) => `${prefix}-${number}`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("companyGroup")
       .values({ id: groupId, name: prefix, createdBy: USER })
@@ -176,7 +176,7 @@ async function fixture(db: Db, { cutover = false } = {}) {
   };
 
   async function provisionalLine(accountId: string, amount: number) {
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       const j = await trx
         .insertInto("journal")
         .values({
@@ -237,7 +237,7 @@ async function fixture(db: Db, { cutover = false } = {}) {
         })
         .execute();
     });
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await trx
         .insertInto("supplier")
         .values({

@@ -9,7 +9,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { claimsFor } from "@carbon/database/access";
 import "~/modules/carbon.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
 import {
@@ -45,7 +45,7 @@ async function sourceMethod(company: Company, status: "Draft" | "Active") {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const processId = `${company.prefix}-process`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status })

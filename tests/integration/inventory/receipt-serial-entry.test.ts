@@ -7,7 +7,13 @@
 // before cannot post in its place.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  USER,
+  unwrap,
+  seedBatch
+} from "@tests/helpers/company";
 import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -57,7 +63,7 @@ async function draftReceipt(
   itemId = serialItemId(company)
 ) {
   const purchaseOrderId = `${company.prefix}-po-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -991,7 +997,7 @@ describe("posting while the draft changes", () => {
       .selectAll()
       .where("id", "=", receipt.receiptLineId)
       .executeTakeFirstOrThrow();
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("receiptLine")
         .values(

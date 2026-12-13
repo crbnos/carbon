@@ -6,7 +6,7 @@
 // target, the operations its Done released wait again, and a serial unit it
 // completed is no longer done at the operation, so MES can complete it again.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { serialJob } from "@tests/helpers/job-unit-hold";
@@ -22,7 +22,7 @@ async function completedFirstOperation(company: Company) {
   const job = await serialJob(company, 1);
   const unit = `${company.prefix}-unit-1`;
   const next = `${company.prefix}-op-2`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("jobOperation")
       .set({ targetQuantity: 1, operationQuantity: 1, status: "In Progress" })
@@ -154,7 +154,7 @@ test("a locked job refuses the delete and keeps the quantity and the unit's comp
   company
 }) => {
   const job = await completedFirstOperation(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Completed" })
@@ -184,7 +184,7 @@ test("a unit already received to inventory refuses the delete", async ({
   company
 }) => {
   const job = await completedFirstOperation(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ quantityReceivedToInventory: 1 })

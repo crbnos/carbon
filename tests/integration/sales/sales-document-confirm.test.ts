@@ -8,7 +8,7 @@
 // where it was; one it can do without (a return's PDF) only says so.
 
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   receivedEvents,
   refusingEvents
@@ -50,7 +50,7 @@ describe("setting an RFQ Ready for Quote", () => {
   async function draftRfq(company: Company) {
     const id = `${company.prefix}-rfq`;
     const groupId = `${company.prefix}-estimators`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("salesRfq")
         .values({
@@ -121,7 +121,7 @@ test("a quote whose PDF cannot be made is not sent", async ({
   company
 }) => {
   const quoteId = `${company.prefix}-quote`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("quote")
       .values({
@@ -162,7 +162,7 @@ test("a sales order whose PDF cannot be made is not confirmed", async ({
   company
 }) => {
   const salesOrderId = `${company.prefix}-order`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const opportunity = await trx
       .insertInto("opportunity")
       .values({ customerId: company.customerId, companyId: company.companyId })
@@ -213,7 +213,7 @@ describe("confirming a customer return", () => {
   /** A Draft return of 2 parts from the customer, on no source document. */
   async function draftReturn(company: Company, { lines = 1 } = {}) {
     const id = `${company.prefix}-rma`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("salesReturnOrder")
         .values({
@@ -284,7 +284,7 @@ test("a contract billed through Stripe is not confirmed while Stripe is not conn
   company
 }) => {
   const contractId = `${company.prefix}-contract`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("customerContract")
       .values({

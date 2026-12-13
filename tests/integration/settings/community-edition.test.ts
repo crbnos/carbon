@@ -9,7 +9,7 @@
 // change nothing.
 
 import { clientRefusingWritesTo } from "@tests/helpers/callers";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as settings from "~/modules/settings/settings.server";
@@ -42,7 +42,7 @@ describe("audit logging", () => {
     as,
     company
   }) => {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("company")
         .set({ auditLogEnabled: true })
@@ -130,7 +130,7 @@ describe("the billing portal", () => {
     company
   }) => {
     const owner = `${company.prefix}-owner`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("user")
         .values({

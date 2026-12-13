@@ -13,7 +13,8 @@ import {
   type Company,
   seed,
   USER,
-  locationOf
+  locationOf,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   receiveFromPurchaseOrder,
@@ -540,7 +541,7 @@ describe("completing a stock transfer", () => {
     picked: number
   ) => {
     const id = `${f.prefix}-st-${crypto.randomUUID().slice(0, 8)}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("stockTransfer")
         .values({
@@ -621,7 +622,7 @@ describe("picking and editing a stock transfer", () => {
   ) => {
     const id = `${f.prefix}-st-${crypto.randomUUID().slice(0, 8)}`;
     const lineId = `${id}-line`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("stockTransfer")
         .values({
@@ -711,7 +712,7 @@ describe("picking and editing a stock transfer", () => {
   test("refuses a pick at another location of the company", async () => {
     const { id, lineId } = await transferLine("Released");
     const elsewhere = `${f.prefix}-loc-${crypto.randomUUID().slice(0, 8)}`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("location")
         .values(locationOf({ companyId: f.companyId }, elsewhere, elsewhere))
@@ -733,7 +734,7 @@ describe("picking and editing a stock transfer", () => {
       requiresBatchTracking: true
     });
     // The lot has stock in the line's source, so only the item can refuse it.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({

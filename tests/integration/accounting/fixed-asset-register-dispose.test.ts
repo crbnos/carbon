@@ -13,9 +13,9 @@ import {
   expectProvisionalJournals,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -30,7 +30,7 @@ async function addAsset(company: Company, status: "Draft" | "Active") {
   const { prefix, companyId, account } = company;
   const fixedAssetClassId = `${prefix}-class`;
   const id = `${prefix}-asset`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("fixedAssetClass")
       .values({
@@ -192,7 +192,7 @@ describe("scrapping a fixed asset", () => {
     company
   }) => {
     // An open period for the month, and no cutover.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("accountingPeriod")
         .values({

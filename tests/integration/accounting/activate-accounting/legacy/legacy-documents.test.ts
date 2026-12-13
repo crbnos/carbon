@@ -32,7 +32,7 @@ import {
   shipFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -909,7 +909,7 @@ async function postDirectPartInvoice(
   company: UnbookedCompany
 ): Promise<string> {
   const invoiceId = `${company.prefix}-direct-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -1013,7 +1013,7 @@ async function postCreditMemo(
 /** A card charge of 100 from the card account to cost of goods, today. */
 async function postCardCharge(company: UnbookedCompany): Promise<string> {
   const chargeId = `${company.prefix}-charge`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("charge")
       .values({
@@ -1064,7 +1064,7 @@ async function postPartsInvoice(
   }[]
 ): Promise<string> {
   const invoiceId = `${company.prefix}-parts-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -1127,7 +1127,7 @@ async function postPartAndGlInvoice(
   purchaseOrderLineId: string
 ): Promise<string> {
   const invoiceId = `${company.prefix}-purchase-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })

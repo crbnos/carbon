@@ -14,7 +14,8 @@ import {
   createCompany,
   type Company,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -265,7 +266,7 @@ describe("goods-in inspection hold worst cases", () => {
       .selectAll()
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .deleteFrom("accountDefault")
         .where("companyId", "=", f.companyId)
@@ -276,7 +277,7 @@ describe("goods-in inspection hold worst cases", () => {
       expect(await statusOf(lotId)).toBe("Pending");
       expect(await stripesAt(unitOf("j"))).toEqual({ "": 10 });
     } finally {
-      await seed(f, (trx) =>
+      await seedBatch(f, (trx) =>
         trx.insertInto("accountDefault").values(defaults).execute()
       );
     }
@@ -338,7 +339,7 @@ describe("goods-in inspection hold worst cases", () => {
   test("with no rejected unit set, refuses a short untracked Partial", async () => {
     const { lotId } = await shortLot("d");
     const setRejectedUnit = (unit: string | null) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .updateTable("location")
           .set({ rejectedStorageUnitId: unit })
@@ -415,7 +416,7 @@ describe("goods-in inspection hold worst cases", () => {
     ]);
 
     const other = await receiveInto("e2");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("itemLedger")
         .set({ projectId })
@@ -582,7 +583,7 @@ describe("goods-in inspection hold worst cases", () => {
   });
 
   const settleOtherLots = (keepLot: string, receiptId: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ status: "Cancelled" })
@@ -608,7 +609,7 @@ describe("goods-in inspection hold worst cases", () => {
     });
     const receiptId = await receiptOf(lot);
     await settleOtherLots(lot, receiptId);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("inspectionSample")
         .values({
@@ -628,7 +629,7 @@ describe("goods-in inspection hold worst cases", () => {
       .executeTakeFirstOrThrow();
     expect(Number(line.acceptedQuantity)).toBe(1);
 
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const transfer = await trx
         .insertInto("stockTransfer")
         .values({
@@ -751,7 +752,7 @@ describe("goods-in inspection hold worst cases", () => {
       status: "Partial",
       acceptedQuantity: 1
     });
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("inspectionSample")
         .values({

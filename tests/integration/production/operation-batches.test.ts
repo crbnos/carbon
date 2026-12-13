@@ -17,9 +17,9 @@ import {
   type Company,
   createJob,
   createWorkCenter,
-  seed,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -60,7 +60,7 @@ async function batchableOperations(company: Company) {
     ["1", "2", "3"].map((key) => createJob(company, key))
   );
   const processId = `${company.prefix}-process-1`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("process")
       .set({ batchable: true })
@@ -138,7 +138,7 @@ test("a batch refuses an operation it cannot run, and changes nothing", async ({
 }) => {
   const [first, second, third] = await batchableOperations(company);
   const ctx = batchContext(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("process")
       .set({ batchable: false })
@@ -160,7 +160,7 @@ test("a batch refuses an operation it cannot run, and changes nothing", async ({
   });
 
   // On a batchable process again: a started operation cannot join.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("process")
       .set({ batchable: true })
@@ -202,7 +202,7 @@ async function batchOfOperations(
       jobOperationIds
     })
   );
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("jobOperationBatch")
       .set({ status })

@@ -10,9 +10,9 @@
 import {
   type Company,
   createJob,
-  seed,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -106,7 +106,7 @@ async function raiseRequests(f: Company) {
       quantity: 9
     }
   ];
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({

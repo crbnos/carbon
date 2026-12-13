@@ -4,7 +4,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { type Charge, createCharge } from "@tests/helpers/charge";
-import { insertAccountDefaults, seed } from "@tests/helpers/company";
+import { insertAccountDefaults, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   postAssetTransfer,
@@ -31,7 +31,7 @@ async function capitalizationFixture(f: Charge, unitCost: number) {
   const companyGroupId = company.companyGroupId;
   if (!companyGroupId) throw new Error("Expected a company group");
   const retainedEarnings = f.account("retained-earnings");
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("account")
       .values({

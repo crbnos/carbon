@@ -14,7 +14,13 @@ import {
   recordedLogs,
   recordLogs
 } from "@packages/logger/src/log-test-fixture";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  USER,
+  unwrap,
+  seedBatch
+} from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -121,7 +127,7 @@ async function draftReceipt(
 ) {
   const itemId = `${company.prefix}-serial`;
   const purchaseOrderId = `${company.prefix}-po-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -216,7 +222,7 @@ async function splitOff(
     .where("receiptId", "=", receipt.receiptId)
     .where("id", "<>", receipt.lineIds[0]!)
     .executeTakeFirstOrThrow();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("receiptLine")
       .set({ createdAt: sql`"createdAt" + interval '1 second'` })
@@ -801,7 +807,7 @@ describe("allocation on a real order", () => {
         `${company.prefix}-bin-a`,
         `${company.prefix}-bin-b`
       ];
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("storageUnit")
           .values(
@@ -821,7 +827,7 @@ describe("allocation on a real order", () => {
         [lines[0]!.id, binA],
         [lines[1]!.id, binB]
       ]);
-      await seed(company, async (trx) => {
+      await seedBatch(company, async (trx) => {
         for (const [id, storageUnitId] of binOf) {
           await trx
             .updateTable("receiptLine")
@@ -887,7 +893,7 @@ describe("allocation on a real order", () => {
     // Ten ordered: split into 2 + 8 in its own bin, the first set to nothing.
     const eight = await splitOff(ctx, company, receipt, 8);
     const bin = `${company.prefix}-overflow`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values({
@@ -1080,7 +1086,7 @@ describe("who and what may import", () => {
       const receipt = await draftReceipt(company, `status-${status}`);
       const filePath = upload(company, fileOf(company, ["SN-1"]));
       const review = await reviewed(ctx, receipt, filePath);
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .updateTable("receipt")
           .set({ status })
@@ -1105,7 +1111,7 @@ describe("who and what may import", () => {
     const ctx = as.system();
     await createSerialPart(company);
     const receipt = await draftReceipt(company, "type");
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("receipt")
         .set({ sourceDocument: "Inbound Transfer" })
@@ -1415,7 +1421,7 @@ describe("competing writers", () => {
       await createSerialPart(company);
       const receipt = await draftReceipt(company, `held-${changed}`);
       const asset = `${company.prefix}-fa-${changed.replaceAll(" ", "-")}`;
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("receiptFixedAssetLine")
           .values({
@@ -1538,7 +1544,7 @@ describe("what is already on the draft", () => {
       await setQuantity(ctx, receipt.lineIds[0]!, 1);
       const [held, valid] = serialsFrom(company, 1, 2) as [string, string];
       const unitId = `${company.prefix}-occupant-${occupant.length}`;
-      await seed(company, async (trx) => {
+      await seedBatch(company, async (trx) => {
         await trx
           .insertInto("trackedEntity")
           .values({
@@ -1604,7 +1610,7 @@ describe("what is already on the draft", () => {
     await setQuantity(ctx, receipt.lineIds[0]!, 1);
     const [legacy, added] = serialsFrom(company, 1, 2) as [string, string];
     const legacyId = `${company.prefix}-legacy`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({
@@ -1706,7 +1712,7 @@ describe("units with a history", () => {
     const ctx = as.system();
     const itemId = await createSerialPart(company);
     const inspectionUnit = `${company.prefix}-qc`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values({

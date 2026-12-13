@@ -8,7 +8,7 @@
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -226,7 +226,7 @@ const maximumQuantity = (
     reorderPoint: 0
   }
 ) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .updateTable("itemPlanning")
       .set({ reorderingPolicy: "Maximum Quantity", ...levels })

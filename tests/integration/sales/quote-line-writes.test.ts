@@ -7,7 +7,7 @@
 // by.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
@@ -28,7 +28,7 @@ type Line = {
 async function draftQuote(company: Company, line: Line) {
   const quoteId = `${company.prefix}-quote`;
   const lineId = `${company.prefix}-quote-line`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("quote")
       .values({

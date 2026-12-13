@@ -6,7 +6,7 @@
 // is no file storage here: each delete sent to it is recorded.
 
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -23,7 +23,7 @@ const MEMBER = { documents: ["view"] } as const;
 
 async function person(company: Company, avatarUrl?: string) {
   const id = crypto.randomUUID();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("user")
       .values({
@@ -113,7 +113,7 @@ describe("changing one's own avatar", () => {
 describe("an attribute's value", () => {
   async function attribute(company: Company, canSelfManage: boolean) {
     const id = `${company.prefix}-attribute`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("userAttributeCategory")
         .values({
@@ -199,7 +199,7 @@ describe("an attribute's value", () => {
     ]);
 
     const userAttributeValueId = `${company.prefix}-value`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("userAttributeValue")
         .values({

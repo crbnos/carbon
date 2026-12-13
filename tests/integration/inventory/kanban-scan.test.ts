@@ -6,9 +6,9 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import {
   type Company,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -37,7 +37,7 @@ async function strictKanban(
 ) {
   const kanbanId = `${company.prefix}-kanban`;
   const workCenterId = await createWorkCenter(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({

@@ -9,9 +9,9 @@ import { clientRefusing } from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
@@ -24,7 +24,7 @@ const ISSUES = { "quality.issues": "all" } as const;
 
 async function issueType(company: Company) {
   const id = `${company.prefix}-type`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("nonConformanceType")
       .values({
@@ -46,7 +46,7 @@ async function issue(
 ) {
   const id = `${company.prefix}-nc-${key}`;
   const nonConformanceTypeId = await issueType(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("nonConformance")
       .values({
@@ -78,7 +78,7 @@ const issuesOf = (company: Company) =>
 /** A user who is an active employee of the company. */
 async function person(company: Company, key: string, active = true) {
   const id = `${company.prefix}-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     const employeeTypeId = `${company.prefix}-employee-type`;
@@ -151,7 +151,7 @@ describe("a closed issue", () => {
     const id = await issue(company, "1", "Closed");
     const reopen = () =>
       quality.setIssueStatus(as.employee(ISSUES), { id, status: "Registered" });
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({
@@ -169,7 +169,7 @@ describe("a closed issue", () => {
     expect(await reopen()).toBeRefused({ category: "rule" });
     expect(await issuesOf(company)).toMatchObject([{ status: "Closed" }]);
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx.deleteFrom("itemLedger").where("documentId", "=", id).execute()
     );
     expect(await reopen()).toBeOk();
@@ -204,7 +204,7 @@ describe("a closed issue", () => {
     const item = async (company: Company, status: "In Progress" | "Closed") => {
       const id = `${company.prefix}-nci`;
       const nonConformanceId = await issue(company, "1", status);
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("nonConformanceItem")
           .values({
@@ -251,7 +251,7 @@ describe("a quality document's tags", () => {
   }) => {
     const document = async (company: Company) => {
       const id = `${company.prefix}-qd`;
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("qualityDocument")
           .values({
@@ -294,7 +294,7 @@ describe("a gauge's calibration status", () => {
   const GAUGES = { "quality.gauges": "all" } as const;
   const gaugeType = async (company: Company) => {
     const id = `${company.prefix}-gauge-type`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("gaugeType")
         .values({
@@ -340,7 +340,7 @@ describe("a gauge's calibration status", () => {
 
     // A failed calibration leaves the gauge Out-of-Calibration while its next
     // date is still ahead; a rename must not put it back In-Calibration.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("gauge")
         .set({ nextCalibrationDate: "2999-01-01" })
@@ -365,7 +365,7 @@ describe("a gauge's calibration status", () => {
   }) => {
     const id = `${otherCompany.prefix}-gauge`;
     const gaugeTypeId = await gaugeType(otherCompany);
-    await seed(otherCompany, (trx) =>
+    await seedBatch(otherCompany, (trx) =>
       trx
         .insertInto("gauge")
         .values({
@@ -433,7 +433,7 @@ describe("an issue workflow", () => {
     const ctx = as.employee(WORKFLOWS);
     const foreign = `${otherCompany.prefix}-ncw`;
     const foreignAction = `${otherCompany.prefix}-nca`;
-    await seed(otherCompany, async (trx) => {
+    await seedBatch(otherCompany, async (trx) => {
       await trx
         .insertInto("nonConformanceWorkflow")
         .values({
@@ -498,7 +498,7 @@ describe("a risk", () => {
       .execute();
   const quoteLine = async (company: Company) => {
     const id = `${company.prefix}-quote-line`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("quote")
         .values({
@@ -624,7 +624,7 @@ describe("a risk", () => {
       notes: { type: "doc", content: [] } as never
     });
     const id = created.unwrap()!.id;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .updateTable("employee")
         .set({ active: false })
@@ -693,7 +693,7 @@ describe("an inspection plan's model", () => {
   const PLANS = { "quality.inspectionPlans": "all" } as const;
   const draftPlan = async (company: Company) => {
     const id = `${company.prefix}-plan`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("inspectionDocument")
         .values({

@@ -7,7 +7,7 @@
 // accounting/tax.test.ts; here, what each write reads to decide, and from
 // which company.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import {} from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -108,7 +108,7 @@ const free = (company: Company) => `${company.prefix}-free`;
 
 /** Gives the customer and the supplier a tax code. */
 async function assign(company: Company, taxCodeId: string) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("customerTax")
       .values({
@@ -132,7 +132,7 @@ async function assign(company: Company, taxCodeId: string) {
 
 const interaction = async (company: Company) => {
   const id = `${company.prefix}-interaction`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("supplierInteraction")
       .values({
@@ -150,7 +150,7 @@ describe("a purchase invoice line", () => {
   async function invoice(company: Company) {
     const id = `${company.prefix}-pi`;
     const supplierInteractionId = await interaction(company);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("purchaseInvoice")
         .values({
@@ -176,7 +176,7 @@ describe("a purchase invoice line", () => {
     itemId = company.partId
   ) {
     const id = `${company.prefix}-pil`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("purchaseInvoiceLine")
         .values({
@@ -425,7 +425,7 @@ describe("a purchase order's lines", () => {
   async function order(company: Company) {
     const id = `${company.prefix}-po`;
     const supplierInteractionId = await interaction(company);
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("purchaseOrder")
         .values({
@@ -565,7 +565,7 @@ describe("a supplier quote's prices", () => {
 /** A Draft sales invoice of the fixture's customer. */
 async function salesInvoice(company: Company) {
   const id = `${company.prefix}-si`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -595,7 +595,7 @@ async function salesInvoiceLine(
   tax: { taxCodeId: string | null; taxPercent: number }
 ) {
   const id = `${company.prefix}-sil-${key}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("salesInvoiceLine")
       .values({
@@ -852,7 +852,7 @@ describe("a contract line", () => {
   async function contract(company: Company, code: string | null) {
     const id = `${company.prefix}-contract`;
     const lineId = `${company.prefix}-contract-line`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("customerContract")
         .values({
@@ -1014,7 +1014,7 @@ describe("a rental agreement's charge", () => {
   async function agreementLine(company: Company, taxCodeId: string) {
     const id = `${company.prefix}-rental`;
     const lineId = `${company.prefix}-rental-line`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       // No triggers: an Active agreement is reached through its own posting.
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx

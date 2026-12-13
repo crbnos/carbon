@@ -17,8 +17,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { pageClaims } from "@tests/helpers/page-claims";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -91,7 +91,7 @@ test.beforeAll(async ({ db }) => {
   f = await createCompany(db);
   job = await createJob(f);
   heldItemId = `${f.prefix}-held`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     // The assembly's revision is released and its method Active.
     await trx
       .updateTable("item")
@@ -328,7 +328,7 @@ describe("published production operations hold their routes' checks", () => {
 
   test("converts no sales order line whose item an unreleased change notice holds", async () => {
     const salesOrderId = `${f.prefix}-so-held`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("salesOrder")
         .values({
@@ -371,7 +371,7 @@ describe("published production operations hold their routes' checks", () => {
   });
 
   test("refuses a locked job's method writes", async () => {
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ status: "Completed" })

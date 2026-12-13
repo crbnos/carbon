@@ -10,9 +10,9 @@ import type { ServiceContext, Settled } from "@carbon/api/service-fn.server";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
@@ -31,7 +31,7 @@ const contextOn = (f: Company, db: Db) =>
 
 async function completedJob(f: Company, key: string) {
   const { jobId } = await createJob(f, key);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Completed" })
@@ -224,7 +224,7 @@ test("a Confirm after the Job's completed quantity changed since the review is r
 }) => {
   const jobId = await completedJob(f, "changed-fact");
   const v1 = await reviewed(f, jobId);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set({ quantityComplete: 1 })

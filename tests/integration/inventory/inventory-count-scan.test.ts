@@ -8,8 +8,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { countUnits, draftCount } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
@@ -428,7 +428,7 @@ test("a new batch number counted in 2 bins posts as one batch", async ({
 
 test("a Non-Inventory item is refused", async ({ db }) => {
   const { f, scan } = await setup(db);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("item")
       .values({

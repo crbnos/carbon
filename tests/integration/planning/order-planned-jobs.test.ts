@@ -5,7 +5,7 @@
 // Make, on the production plan: the planner's suggested orders become planned
 // jobs, and what each of them answers leaves the plan.
 
-import { type Company, seed, unwrap } from "@tests/helpers/company";
+import { type Company, unwrap, seedBatch } from "@tests/helpers/company";
 import { setMethod } from "@tests/helpers/method";
 import {
   type PlanningWeek,
@@ -22,7 +22,7 @@ async function madeAssembly(company: Company) {
     operation: "Assemble",
     uses: [{ itemId: company.partId, quantity: 2 }]
   });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -214,7 +214,7 @@ test("an order with no start is late when its due date leaves too little lead ti
   await madeAssembly(company);
   const { first } = await planningWeeks(company);
   const late = await suggested(company, "late", first);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemReplenishment")
       .set({ leadTime: 36_500 })
@@ -240,7 +240,7 @@ test.for(["manufacturingBlocked", "requiresConfiguration"] as const)(
     await madeAssembly(company);
     const { first } = await planningWeeks(company);
     const suggestion = await suggested(company, "first", first);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("itemReplenishment")
         .set({ [reason]: true })

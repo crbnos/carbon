@@ -18,10 +18,10 @@ import {
   createWorkCenter,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -41,7 +41,7 @@ async function pickedJob(company: Company) {
   const linesideId = `${company.prefix}-lineside`;
   const pickingListId = `${company.prefix}-pick`;
   const lineId = `${company.prefix}-pick-line`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready" })
@@ -256,7 +256,7 @@ test("a Completed job is not cancelled, and its picks stay where they are", asyn
 }) => {
   await stockPart(company, 10);
   const picked = await pickedJob(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Completed" })

@@ -7,7 +7,7 @@
 // person, and leaves the return as it was.
 
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
@@ -24,7 +24,7 @@ async function supplierReturn(
   { shipped = 0, lines = 1 }: { shipped?: number; lines?: 0 | 1 } = {}
 ) {
   const id = `${company.prefix}-return`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({

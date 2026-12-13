@@ -5,7 +5,7 @@
 // Creating a job copies the item's method onto it, all the way down the made
 // sub-assemblies, sized for the job's quantity.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { addPart, jobMethodsOf, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { createJob } from "~/modules/production/production.server";
@@ -122,7 +122,7 @@ test("a job starts its item's lead time before it is due, with the scrap its ite
   db
 }) => {
   const { tableId } = await table(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemReplenishment")
       .set({ leadTime: 5 })
@@ -171,7 +171,7 @@ test("a job takes the steps, parameters and tools of the operations it copies", 
     .select("id")
     .where("makeMethodId", "=", activeMethodId)
     .executeTakeFirstOrThrow();
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const child = {
       operationId,
       companyId: company.companyId,

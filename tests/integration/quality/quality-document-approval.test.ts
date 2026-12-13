@@ -8,7 +8,7 @@
 // names. The author who asked is told after the decision commits.
 
 import { NotificationEvent } from "@packages/notifications/src";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   receivedEvents,
   refusingEvents
@@ -23,7 +23,7 @@ async function waitingDocument(company: Company) {
   const id = `${company.prefix}-qd`;
   const author = `${company.prefix}-author`;
   const requestId = `${company.prefix}-request`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("user")
       .values({

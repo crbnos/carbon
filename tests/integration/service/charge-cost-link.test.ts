@@ -7,7 +7,7 @@
 // journal for it: the reimbursement already did.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import {
   type ServiceCompany,
@@ -44,7 +44,7 @@ async function addPostedReimbursement(f: ServiceCompany, accountId: string) {
   const employeeTypeId = `${f.prefix}-employee-type`;
   const reimbursementId = `${f.prefix}-reimbursement`;
   const lineId = `${f.prefix}-reimbursement-line`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     // The employee is only an FK target; its sync interceptors need a
     // provisioned company, so it goes in with triggers off.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);

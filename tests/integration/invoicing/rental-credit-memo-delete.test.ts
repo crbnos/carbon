@@ -7,7 +7,7 @@
 // a period that cannot be released keeps the memo.
 
 import { callersOf } from "@tests/helpers/callers";
-import { seed, USER } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -19,7 +19,7 @@ import { deleteDraftMemo } from "~/modules/invoicing/invoicing.server";
 async function creditedRental(db: Db) {
   const rental = await createRental(db);
   const memoId = `${rental.companyId}-memo`;
-  await seed(rental, async (trx) => {
+  await seedBatch(rental, async (trx) => {
     await trx
       .insertInto("memo")
       .values({

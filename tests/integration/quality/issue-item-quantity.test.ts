@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // An issue item's quantity: who may set it, and how linked units grow it.
-import { createCompany, seed, USER } from "@tests/helpers/company";
+import { createCompany, USER, seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -18,7 +18,7 @@ async function createIssue(db: Db) {
   const f = await createCompany(db);
   const issueId = `${f.prefix}-issue`;
   const rowId = `${f.prefix}-row`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const type = await trx
       .insertInto("nonConformanceType")
       .values({ name: "Damage", companyId: f.companyId, createdBy: USER })
@@ -41,7 +41,7 @@ async function createIssue(db: Db) {
       .execute();
   });
   const addRow = (id: string, createdAt: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("nonConformanceItem")
         .values({
@@ -58,7 +58,7 @@ async function createIssue(db: Db) {
   await addRow(rowId, "2026-02-01T00:00:00Z");
   const unit = async (quantity: number) => {
     const id = crypto.randomUUID();
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({
@@ -146,7 +146,7 @@ test("the quantity of a linked, inspected or closed issue's row, or another comp
   ).toBe("Issue item not found");
 
   const inspection = `${issue.prefix}-inspection`;
-  await seed(issue, async (trx) => {
+  await seedBatch(issue, async (trx) => {
     // The inspection itself is not read.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
@@ -161,14 +161,14 @@ test("the quantity of a linked, inspected or closed issue's row, or another comp
       .execute();
   });
   expect((await issue.edit(4, 0)).error?.message).toMatch(/inspection lot/);
-  await seed(issue, (trx) =>
+  await seedBatch(issue, (trx) =>
     trx
       .deleteFrom("nonConformanceInspection")
       .where("id", "=", inspection)
       .execute()
   );
 
-  await seed(issue, (trx) =>
+  await seedBatch(issue, (trx) =>
     trx
       .updateTable("nonConformance")
       .set({ status: "Closed" })
@@ -176,7 +176,7 @@ test("the quantity of a linked, inspected or closed issue's row, or another comp
       .execute()
   );
   expect((await issue.edit(4, 0)).error?.message).toMatch(/closed issue/);
-  await seed(issue, (trx) =>
+  await seedBatch(issue, (trx) =>
     trx
       .updateTable("nonConformance")
       .set({ status: "In Progress" })
@@ -270,7 +270,7 @@ test("units link onto the oldest of a split item's rows, or onto a new row", asy
     { id: oldest, quantity: 4 }
   ]);
 
-  await seed(issue, async (trx) => {
+  await seedBatch(issue, async (trx) => {
     await trx
       .deleteFrom("nonConformanceItemTrackedEntity")
       .where("nonConformanceId", "=", issue.issueId)

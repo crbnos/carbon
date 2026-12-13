@@ -6,7 +6,7 @@
 // header and the snapshot are written apart, so a snapshot that fails
 // deletes the header: no empty Draft count is left behind.
 
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { stockPart } from "@tests/helpers/documents";
 import { expect, test } from "@tests/helpers/test";
@@ -17,7 +17,7 @@ const COUNTS = { inventory: "all" } as const;
 
 /** Ten parts on hand at the location, and the count's number sequence. */
 async function stockedLocation(company: Company) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("sequence")
       .values({

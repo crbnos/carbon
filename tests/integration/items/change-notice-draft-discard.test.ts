@@ -6,7 +6,7 @@
 // material uses goes only when that draft does.
 
 import type { callersOf } from "@tests/helpers/callers";
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import * as items from "~/modules/items/items.server";
@@ -23,7 +23,7 @@ async function noticeWithNewPart(
 ) {
   const { db, companyId, prefix, today } = company;
   const id = `${prefix}-ECO`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("changeOrder")
       .values({

@@ -15,7 +15,7 @@ import {
 } from "@carbon/database/contract-schedule";
 import { round } from "@carbon/database/precision";
 import { CONTRACT_HOLD_ADJUSTMENT } from "@carbon/utils/contract-invoice-plan";
-import { insertCompany, locationOf, seed } from "@tests/helpers/company";
+import { insertCompany, locationOf, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { operationContext } from "@tests/helpers/supabase";
@@ -59,7 +59,7 @@ async function createContract(db: Db) {
   const oneTimeLineId = `${prefix}-implementation`;
   const seatsLineId = `${prefix}-seats`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId,

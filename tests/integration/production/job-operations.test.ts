@@ -10,9 +10,9 @@ import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   receivedEvents,
@@ -44,7 +44,7 @@ type JobRow = {
 async function job(company: Company, row: JobRow = {}, key = "1") {
   const made = await createJob(company, key, 4);
   if (Object.keys(row).length > 0) {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx.updateTable("job").set(row).where("id", "=", made.jobId).execute()
     );
   }
@@ -159,7 +159,7 @@ describe("pausing and reopening a job", () => {
     company
   }) => {
     const { jobId } = await job(company, { status: "Paused" });
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("itemReplenishment")
         .set({ manufacturingBlocked: true })
@@ -180,7 +180,7 @@ describe("pausing and reopening a job", () => {
   }) => {
     const { jobId } = await job(company);
     const fixedAssetClassId = `${company.prefix}-class`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("fixedAssetClass")
         .values({
@@ -265,7 +265,7 @@ describe("recording a production quantity", () => {
       quantity: 3
     });
   const scrapReason = (company: Company) =>
-    seed(company, (trx) =>
+    seedBatch(company, (trx) =>
       trx
         .insertInto("scrapReason")
         .values({
@@ -380,7 +380,7 @@ describe("a job's material", () => {
     expect(
       (await materialsOf(company, draft.jobId))[0]?.estimatedQuantity
     ).not.toBe(12);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("jobMaterial")
         .where("id", "=", `${company.prefix}-new`)
@@ -486,7 +486,7 @@ describe("a card on the operations board", () => {
       .where("id", "=", made.operationId)
       .executeTakeFirstOrThrow();
     const workCenterId = await createWorkCenter(company);
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("workCenterProcess")
         .values({
@@ -551,7 +551,7 @@ describe("a card on the operations board", () => {
     [
       "a work center at another location",
       (f, b) =>
-        seed(f, (trx) =>
+        seedBatch(f, (trx) =>
           trx
             .updateTable("workCenter")
             .set({ locationId: f.otherLocationId })
@@ -562,7 +562,7 @@ describe("a card on the operations board", () => {
     [
       "a finished operation",
       (f, b) =>
-        seed(f, async (trx) => {
+        seedBatch(f, async (trx) => {
           await trx
             .updateTable("jobOperation")
             .set({ status: "Done" })
@@ -579,7 +579,7 @@ describe("a card on the operations board", () => {
     [
       "a locked job",
       (f, b) =>
-        seed(f, (trx) =>
+        seedBatch(f, (trx) =>
           trx
             .updateTable("job")
             .set({ status: "Completed" })
@@ -590,7 +590,7 @@ describe("a card on the operations board", () => {
     [
       "a process the work center does not run",
       (f, b) =>
-        seed(f, (trx) =>
+        seedBatch(f, (trx) =>
           trx
             .deleteFrom("workCenterProcess")
             .where("workCenterId", "=", b.workCenterId)
@@ -743,7 +743,7 @@ describe("a batch's priority", () => {
       .where("id", "=", operationId)
       .executeTakeFirstOrThrow();
     const batchId = `${company.prefix}-batch`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("jobOperationBatch")
         .values({
@@ -781,7 +781,7 @@ describe("a batch's priority", () => {
     expect(result.unwrap()).toMatchObject({ batchId });
     expect((await operationOf(company, operationId)).priority).toBe(3);
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("jobOperation")
         .set({ status: "Done" })

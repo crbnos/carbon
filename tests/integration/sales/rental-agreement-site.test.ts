@@ -8,7 +8,7 @@
 // refused on insert, on a Draft and on an Active agreement alike.
 //
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -257,7 +257,7 @@ test("a Draft agreement refuses a site of another customer", async ({
 }) => {
   const rental = await createRental(db);
   const { otherSite } = await addSites(rental);
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .updateTable("rentalAgreement")
       .set({ status: "Draft" })

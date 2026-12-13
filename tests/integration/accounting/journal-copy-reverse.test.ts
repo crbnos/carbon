@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { parseDate } from "@internationalized/date";
-import { type Company, seed, stampCutover, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  stampCutover,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   copyJournalEntry,
@@ -25,7 +30,7 @@ async function postedJournal(
   const journalId = `${prefix}-je`;
   const dimensionId = `${prefix}-dimension`;
   const costCenterId = `${prefix}-cost-center`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("dimension")
       .values({

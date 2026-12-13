@@ -12,8 +12,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -28,7 +28,7 @@ describe("tracked issue requirement", () => {
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -82,7 +82,7 @@ describe("tracked issue requirement", () => {
 
     const parentId = `${f.prefix}-unit-${key}`;
     const lotId = `${f.prefix}-lot-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values([

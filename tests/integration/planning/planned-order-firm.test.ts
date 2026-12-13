@@ -14,8 +14,8 @@ import {
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { pageClaims } from "@tests/helpers/page-claims";
@@ -584,7 +584,7 @@ describe("a planned order change re-plans", () => {
   // Below a reorder point of 1 with no stock, MRP plans the item one order
   // of 5: returns it.
   async function plannedOrderOfFive(itemId: string) {
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("itemPlanning")
         .set({

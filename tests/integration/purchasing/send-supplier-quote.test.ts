@@ -7,7 +7,7 @@
 // quote stays sent.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import {
   receivedEvents,
@@ -42,7 +42,7 @@ async function quoteToSend(company: Company) {
       })
       .execute()
   );
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId })

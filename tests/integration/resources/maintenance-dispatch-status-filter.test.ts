@@ -5,7 +5,7 @@
 // A status sent to the dispatch lists narrows them. An API caller asking for
 // the open dispatches must not get the completed ones too.
 
-import { seed, USER } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   getMaintenanceDispatches,
@@ -16,7 +16,7 @@ test("the dispatch lists return only the status asked for", async ({
   company,
   client
 }) => {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("maintenanceDispatch")
       .values(

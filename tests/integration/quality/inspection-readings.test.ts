@@ -5,7 +5,7 @@
 // Recording what an inspector measured: each reading is judged against its
 // feature, and the readings of a unit decide its sample.
 
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { inspectionLot, readLot } from "@tests/helpers/inspection-lot";
 import { backendPid } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -224,7 +224,7 @@ test.for(["Passed", "Failed", "Partial", "Cancelled"] as const)(
   "a lot that is %s takes no more readings",
   async (status, { as, company }) => {
     const lot = await inspectionLot(company);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("inspection")
         .set({ status })

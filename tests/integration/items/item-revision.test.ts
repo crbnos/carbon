@@ -5,7 +5,7 @@
 // What a new revision takes from the revision it was made from, and what it
 // starts without.
 
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -42,7 +42,7 @@ async function plannedAndPurchasedPart(company: Company) {
   const { companyId, partId, prefix } = company;
   const groupId = `${prefix}-item-group`;
   const supplierPartId = `${prefix}-supplier-part`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("unitOfMeasure")
       .values({ code: "BOX", name: "Box", companyId, createdBy: USER })
@@ -254,7 +254,7 @@ test("a new revision of a loose kit is a loose kit", async ({
   company,
   db
 }) => {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("item")
       .set({ looseKit: true })
@@ -354,7 +354,7 @@ async function activeMethod(company: Company) {
     .select("id")
     .where("itemId", "=", company.assemblyId)
     .executeTakeFirstOrThrow();
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status: "Active" })

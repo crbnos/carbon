@@ -7,7 +7,7 @@
 // Finalizing a purchase order checks its project lines against the project's
 // budget: the only budget gate an API caller meets.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -25,7 +25,7 @@ async function planProjectOrder(
   const projectId = `${companyId}-project`;
   const projectElementId = `${companyId}-element`;
   const stateId = `${companyId}-todo`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("project")
       .values({
