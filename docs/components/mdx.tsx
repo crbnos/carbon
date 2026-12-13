@@ -14,9 +14,22 @@ import { Field, FieldTable } from "@/components/editorial/field-table";
 import { Glossary } from "@/components/editorial/glossary";
 // Figure/Screenshot + the shared Zoomable island so the Reference gets the same
 // click-to-enlarge visuals as the Guide (one component, both surfaces).
-import { AgentContext, Diagram, Figure, Screenshot } from "@/components/editorial/mdx";
+import {
+  AgentContext,
+  Diagram,
+  Figure,
+  Screenshot
+} from "@/components/editorial/mdx";
 // Editorial Callout/Card so the Reference matches the Guide (not Fumadocs defaults).
-import { Callout, Card, Cards, EnvVar, EnvVars, JournalStep, PlanBadge } from "@/components/editorial/reference-components";
+import {
+  Callout,
+  Card,
+  Cards,
+  EnvVar,
+  EnvVars,
+  JournalStep,
+  PlanBadge
+} from "@/components/editorial/reference-components";
 import { StatusFlow, Status } from "@/components/editorial/status-flow";
 import { Term } from "@/components/editorial/term";
 import { Zoomable } from "@/components/editorial/zoomable";
@@ -33,9 +46,15 @@ export function getMDXComponents(components?: MDXComponents) {
     // as the header title; `.ed-codeblock` restyles the chrome to the warm-paper dark
     // panel in reference.css.
     pre: ({ ref: _ref, className, title, ...props }: ComponentProps<"pre">) => {
-      const lang = (props as Record<string, unknown>)["data-language"] as string | undefined;
+      const lang = (props as Record<string, unknown>)["data-language"] as
+        | string
+        | undefined;
       return (
-        <CodeBlock {...props} title={title ?? lang} className={`ed-codeblock ${className ?? ""}`}>
+        <CodeBlock
+          {...props}
+          title={title ?? lang}
+          className={`ed-codeblock ${className ?? ""}`}
+        >
           <Pre>{props.children}</Pre>
         </CodeBlock>
       );
@@ -53,7 +72,11 @@ export function getMDXComponents(components?: MDXComponents) {
     // Markdown images zoom too, via the same shared lightbox the Guide figures use.
     img: ({ alt, ...props }: ComponentProps<"img">) => (
       <Zoomable>
-        <img {...props} alt={alt ?? ""} className="block w-full rounded-xl border border-ed-hairline" />
+        <img
+          {...props}
+          alt={alt ?? ""}
+          className="block w-full rounded-xl border border-ed-hairline"
+        />
       </Zoomable>
     ),
     Accordion,
@@ -84,7 +107,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Frame,
     Eyebrow,
     AgentContext,
-    ...components,
+    ...components
   } satisfies MDXComponents;
 }
 

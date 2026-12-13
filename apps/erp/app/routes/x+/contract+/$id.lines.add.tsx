@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { customerContractLinesAddValidator } from "~/modules/sales/sales.models";
 import {
@@ -20,8 +20,8 @@ import { path, requestReferrer } from "~/utils/path";
  *  the contract's billing frequency from its start date. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "sales"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.serviceContracts": "Create"
   });
 
   const { id } = params;
@@ -66,10 +66,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (insert.error) {
     throw redirect(
       back,
-      await flash(
-        request,
-        error(insert.error, insert.error.message || "Failed to add services")
-      )
+      await flash(request, error(insert.error, "Failed to add services"))
     );
   }
 

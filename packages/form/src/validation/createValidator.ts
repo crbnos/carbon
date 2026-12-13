@@ -2,18 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { preprocessFormData } from "@rvf/react";
 import * as R from "remeda";
 import type { CreateValidatorArg, GenericObject, Validator } from "..";
 import { FORM_ID_FIELD } from "../internal/constants";
-import { objectFromPathEntries } from "../internal/flatten";
-
-const preprocessFormData = (data: GenericObject | FormData): GenericObject => {
-  // A slightly janky way of determining if the data is a FormData object
-  // since node doesn't really have FormData
-  if ("entries" in data && typeof data.entries === "function")
-    return objectFromPathEntries([...data.entries()]);
-  return objectFromPathEntries(Object.entries(data));
-};
 
 const omitInternalFields = (data: GenericObject): GenericObject =>
   R.omit(data, [FORM_ID_FIELD]);

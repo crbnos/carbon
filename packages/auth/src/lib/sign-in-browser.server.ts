@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { createCookie } from "react-router";
 import { CarbonEdition, DOMAIN, SESSION_SECRET } from "../config/env";
 import { authCookieName, getCookieDomain } from "../utils/cookie";
@@ -51,7 +51,7 @@ export async function isSignInBrowser(request: Request): Promise<boolean> {
   if (!DOMAIN) {
     if (!warnedUnbound) {
       warnedUnbound = true;
-      log.warn(
+      log.warning(
         "DOMAIN is unset: the ERP and MES share no cookie, so sign-in links are not bound to the browser that asked."
       );
     }

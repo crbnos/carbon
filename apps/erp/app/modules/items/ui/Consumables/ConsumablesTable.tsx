@@ -23,7 +23,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -69,6 +69,7 @@ import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { itemTrackingTypes } from "../../items.models";
 import type { ConsumableListItem } from "../../types";
+import { ITEM_LIST_EXPORT_VALUES } from "../item-list-export";
 
 type ConsumablesTableProps = {
   data: ConsumableListItem[];
@@ -148,13 +149,13 @@ const ConsumablesTable = memo(
             icon: <LuBookMarked />,
             // The accessor is the raw item id — export the readable id
             // the cell shows instead of a UUID.
-            exportValue: (row) => row.readableIdWithRevision ?? null
+            exportValue: ITEM_LIST_EXPORT_VALUES.id
           }
         },
         exportOnlyColumn<ConsumableListItem>({
           id: "itemName",
           header: t`Item Name`,
-          value: (row) => row.name ?? null
+          value: ITEM_LIST_EXPORT_VALUES.itemName
         }),
         {
           accessorKey: "description",
@@ -582,7 +583,7 @@ const ConsumablesTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.can("delete", "parts")}
+            disabled={!permissions.has({ "parts.consumables": "Full" })}
             destructive
             onClick={() => {
               setSelectedItem(row);
@@ -621,18 +622,20 @@ const ConsumablesTable = memo(
             }
           ]}
           primaryAction={
-            permissions.can("create", "parts") && (
+            permissions.has({ "parts.consumables": "Create" }) && (
               <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  leftIcon={<LuGroup />}
-                  className="max-md:hidden"
-                  asChild
-                >
-                  <Link to={path.to.itemPostingGroups}>
-                    <Trans>Item Groups</Trans>
-                  </Link>
-                </Button>
+                {permissions.has({ "parts.itemGroups": "View" }) && (
+                  <Button
+                    variant="secondary"
+                    leftIcon={<LuGroup />}
+                    className="max-md:hidden"
+                    asChild
+                  >
+                    <Link to={path.to.itemPostingGroups}>
+                      <Trans>Item Groups</Trans>
+                    </Link>
+                  </Button>
+                )}
                 <New label={t`Consumable`} to={path.to.newConsumable} />
               </div>
             )

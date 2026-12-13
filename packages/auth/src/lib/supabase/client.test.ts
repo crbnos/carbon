@@ -9,20 +9,24 @@ vi.hoisted(() => {
   vi.stubEnv("SUPABASE_ANON_KEY", "sb_publishable_anon");
   vi.stubEnv("SUPABASE_INTERNAL_URL", "http://supabase.internal.test");
   vi.stubEnv("SUPABASE_URL", "http://supabase.test");
+  vi.stubEnv("SUPABASE_JWT_SECRET", "test-jwt-secret-at-least-32-characters");
 });
 
 afterAll(() => vi.unstubAllEnvs());
 
 const waitEnded = vi.fn();
 const startSpan = vi.fn((_name: string, _attributes: object) => waitEnded);
-vi.mock("@carbon/logger/tracing.server", () => ({ startSpan }));
+vi.mock("@carbon/logger/span", async (original) => ({
+  ...(await original<typeof import("@carbon/logger/span")>()),
+  startSpan
+}));
 
 const { getCarbonAPIKeyClient, getCarbonClient, storageReadFetch } =
   await import("./client");
-const { requestFetch } = await import("./client.server");
-const { requestContextMiddleware } = await import(
-  "@carbon/logger/middleware.server"
-);
+const { getCarbonAsUserForRequest, requestFetch } =
+  await import("./client.server");
+const { requestContextMiddleware } =
+  await import("@carbon/logger/context.server");
 const { RouterContextProvider } = await import("react-router");
 
 // A loader's client carries its request's signal: once the browser has gone,
@@ -50,6 +54,9 @@ describe("a client bound to a request", () => {
         })
     );
 
+  // A Request's signal follows the one it was built with only while the
+  // Request is alive (undici holds the link weakly), as the framework keeps it
+  // for the whole request. A test that aborts later must hold the Request too.
   const pageLoad = (controller: AbortController, method = "GET") =>
     new Request("http://erp.test/x/part/1", {
       method,
@@ -60,11 +67,8 @@ describe("a client bound to a request", () => {
     const fetchMock = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
-    const client = getCarbonClient(
-      "anon",
-      "user-jwt",
-      requestFetch(pageLoad(controller))
-    );
+    const request = pageLoad(controller);
+    const client = getCarbonClient("anon", "user-jwt", requestFetch(request));
 
     const calls = Array.from({ length: 12 }, () =>
       client.from("item").select("id")
@@ -81,6 +85,7 @@ describe("a client bound to a request", () => {
     controller.abort();
     await Promise.all(calls);
     expect(waitEnded).toHaveBeenCalledTimes(4);
+    expect(request.signal.aborted).toBe(true);
   });
 
   it("shares the limit between every client built during the request", async () => {
@@ -118,11 +123,8 @@ describe("a client bound to a request", () => {
     const fetchMock = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
-    const client = getCarbonClient(
-      "anon",
-      "user-jwt",
-      requestFetch(pageLoad(controller))
-    );
+    const request = pageLoad(controller);
+    const client = getCarbonClient("anon", "user-jwt", requestFetch(request));
 
     const pending = client.from("item").select("id");
     setTimeout(() => controller.abort(), 5);
@@ -132,6 +134,7 @@ describe("a client bound to a request", () => {
 
     const second = await client.from("job").select("id");
     expect(second.error?.message).toContain("AbortError");
+    expect(request.signal.aborted).toBe(true);
   });
 
   it("leaves RPCs, table writes, auth and edge function calls alone, and every call of an action", async () => {
@@ -217,6 +220,36 @@ describe("Edge Function calls carry the Authorization bearer", () => {
   });
 });
 
+describe("a server client on a cluster with an internal address", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["a user or service-role client", () => getCarbonClient("service")],
+    ["an API-key client", () => getCarbonAPIKeyClient("crbn_key")]
+  ])(
+    "%s signs links on the public address and calls the internal one",
+    async (_, client) => {
+      const fetchMock = vi.fn(
+        async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          Response.json({ signedURL: "/object/sign/co/a.pdf?token=t" })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { data, error } = await client()
+        .storage.from("private")
+        .createSignedUrl("co/a.pdf", 60);
+
+      expect(error).toBeNull();
+      expect(data?.signedUrl).toBe(
+        "http://supabase.test/storage/v1/object/sign/co/a.pdf?token=t"
+      );
+      expect(String(fetchMock.mock.calls[0]![0])).toBe(
+        "http://supabase.internal.test/storage/v1/object/sign/private/co/a.pdf"
+      );
+    }
+  );
+});
+
 describe("storage reads are retried, everything else passes through", () => {
   const storage = "http://supabase.internal.test/storage/v1";
 
@@ -285,5 +318,75 @@ describe("storage reads are retried, everything else passes through", () => {
       method: "GET"
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// On a console terminal the session token is the terminal account's; the
+// pinned operator's writes must reach RLS as the operator.
+describe("a client that acts as another user", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("signs in as that user, for five minutes", async () => {
+    const authorization: (string | null)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        authorization.push(
+          new Request(input, init).headers.get("Authorization")
+        );
+        return Response.json([]);
+      }
+    );
+    const client = await getCarbonAsUserForRequest(
+      "operator",
+      new Request("http://mes.test/x/event", { method: "POST" })
+    );
+    await client.from("productionEvent").select("id");
+
+    const token = authorization[0]?.replace("Bearer ", "") ?? "";
+    const claims = JSON.parse(
+      Buffer.from(token.split(".")[1] ?? "", "base64url").toString()
+    );
+    expect(claims).toMatchObject({
+      sub: "operator",
+      role: "authenticated",
+      aud: "authenticated"
+    });
+    expect(claims.exp - claims.iat).toBe(300);
+  });
+
+  it("is built once per request", async () => {
+    await requestContextMiddleware(
+      {
+        request: new Request("http://mes.test/x/event", { method: "POST" }),
+        context: new RouterContextProvider(),
+        params: {},
+        unstable_pattern: ""
+      } as never,
+      async () => {
+        const request = new Request("http://mes.test/x/event");
+        expect(await getCarbonAsUserForRequest("operator", request)).toBe(
+          await getCarbonAsUserForRequest("operator", request)
+        );
+        return new Response();
+      }
+    );
+  });
+});
+
+// auth-js's default auto-refresh starts an interval outside a browser and
+// never clears it, so a client built per request would never be collected.
+describe("a server client starts no timer", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["an API key", () => getCarbonAPIKeyClient("crbn_key")],
+    ["a user", () => getCarbonClient("sb_publishable_anon", "user-jwt")]
+  ])("for %s", async (_caller, build) => {
+    const setInterval = vi.spyOn(globalThis, "setInterval");
+    const client = build();
+    // Settles once auth-js has finished initializing.
+    await client.auth.getSession();
+    expect(setInterval).not.toHaveBeenCalled();
   });
 });

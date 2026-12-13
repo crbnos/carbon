@@ -32,6 +32,7 @@ import {
   Submit,
   WorkCenter
 } from "~/components/Form";
+import PauseReason from "~/components/Form/PauseReasonPicker";
 import { usePermissions } from "~/hooks";
 import { productionEventValidator } from "../../production.models";
 
@@ -81,8 +82,8 @@ const ProductionEventForm = ({
   );
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "production")
-    : !permissions.can("create", "production");
+    ? !permissions.has({ "production.jobs": "Edit" })
+    : !permissions.has({ "production.jobs": "Create" });
   return (
     <Drawer
       open={dialog.open}
@@ -142,6 +143,7 @@ const ProductionEventForm = ({
                 minValue={startTime}
                 onChange={setEndTime}
               />
+              <PauseReason name="pauseReasonId" label={t`Pause Reason`} />
               <TextArea name="notes" label={t`Notes`} />
             </VStack>
           </DrawerBody>

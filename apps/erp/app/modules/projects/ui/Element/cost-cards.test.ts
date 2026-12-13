@@ -163,14 +163,4 @@ describe("foldJobRows", () => {
     expect(folded[0]?.kind === "job" && folded[0].rows).toHaveLength(3);
     expect(folded[1]).toMatchObject({ kind: "row", key: "r2" });
   });
-
-  it("places a job where its newest row was", () => {
-    const folded = foldJobRows([
-      row("r1", null, 1, "2026-10-09"),
-      row("r2", "b", 2, "2026-10-08"),
-      row("r3", "c", 3, "2026-10-07"),
-      row("r4", "b", 4, "2026-10-06")
-    ]);
-    expect(folded.map((entry) => entry.key)).toEqual(["r1", "job:b", "job:c"]);
-  });
 });

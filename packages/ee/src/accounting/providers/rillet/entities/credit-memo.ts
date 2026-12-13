@@ -262,11 +262,11 @@ export class RilletCreditMemoSyncer extends RilletTransactionSyncer<
   // 1. LOCAL FETCH (Single + Batch)
   // =================================================================
 
-  protected isVoided(local: CreditMemoSource): boolean {
+  protected override isVoided(local: CreditMemoSource): boolean {
     return local.status === "Voided";
   }
 
-  protected async deleteRemote(remoteId: string): Promise<void> {
+  protected override async deleteRemote(remoteId: string): Promise<void> {
     await this.rilletProvider.deleteCreditMemo(remoteId);
   }
 
@@ -314,7 +314,7 @@ export class RilletCreditMemoSyncer extends RilletTransactionSyncer<
   // 3. SHOULD SYNC — this syncer owns CUSTOMER memos only
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<CreditMemoSource, Rillet.CreditMemo>
   ): boolean | string {
     if (context.direction === "pull") {

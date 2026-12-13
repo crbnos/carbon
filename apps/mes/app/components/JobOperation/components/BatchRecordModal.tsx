@@ -6,6 +6,8 @@ import { useCarbon } from "@carbon/auth";
 import { storage } from "@carbon/files";
 import { useAction } from "@carbon/query";
 import {
+  Alert,
+  AlertTitle,
   Button,
   Checkbox,
   cn,
@@ -19,15 +21,17 @@ import {
   Switch,
   toastError
 } from "@carbon/react";
-import { datetime, stripSpecialCharacters } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { parsePhotoCaptures } from "@carbon/utils/photo-captures";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useState } from "react";
-import { LuCircleCheck, LuFile } from "react-icons/lu";
-import { useUser } from "~/hooks";
-import type { BatchStep } from "~/services/operations.service";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
+import { LuCircleCheck, LuFile, LuTriangleAlert } from "react-icons/lu";
+import { useUser } from "#/hooks";
+import type { BatchStep } from "#/services/operations.service";
+import { usePeople } from "#/stores";
+import { path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { useMeasurementLimits } from "./Step";
 
@@ -63,9 +67,11 @@ const initialValue = (kind: Kind, member: Member) => {
 const cellClass =
   "block h-full min-h-12 w-full bg-transparent px-3 text-base outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
 
-// Records one work-instruction step for every job in the batch from a single
-// grid — the batch view's counterpart of the per-job RecordModal. Only rows
-// that are new or changed are sent (a re-record re-runs the step's backflush).
+/**
+ * Records one work-instruction step for every job in the batch from a single
+ * grid — the batch view's counterpart of the per-job RecordModal. Only rows
+ * that are new or changed are sent (a re-record re-runs the step's backflush).
+ */
 export function BatchRecordModal({
   batchId,
   step,
@@ -129,6 +135,10 @@ function BatchRecordBody({
   });
   const kind = kindOf(step.type);
   const ticked = kind === "tick" || kind === "file";
+  // The batch view takes a single photo; named photos are taken in each job.
+  const photosPerJob =
+    step.type === "Inspection" &&
+    parsePhotoCaptures(step.photoCaptures).items.length > 0;
 
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(members.map((m) => [m.stepId, initialValue(kind, m)]))
@@ -322,6 +332,14 @@ function BatchRecordBody({
         </ModalDescription>
       </ModalHeader>
       <ModalBody>
+        {photosPerJob && (
+          <Alert variant="warning" className="mb-4">
+            <LuTriangleAlert />
+            <AlertTitle>
+              <Trans>Record this step from each job</Trans>
+            </AlertTitle>
+          </Alert>
+        )}
         {kind === "file" && (
           <div className="mb-4 flex flex-col gap-3">
             {file ? (
@@ -427,7 +445,10 @@ function BatchRecordBody({
           rightIcon={<LuCircleCheck />}
           isLoading={busy}
           isDisabled={
-            busy || changed.length === 0 || (kind === "file" && !file)
+            photosPerJob ||
+            busy ||
+            changed.length === 0 ||
+            (kind === "file" && !file)
           }
           onClick={submit}
         >

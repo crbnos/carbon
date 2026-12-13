@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useUrlParams } from "~/hooks";
+import { useUrlParams } from "#/hooks";
 
 export function useFilters() {
   const [params, setParams] = useUrlParams();

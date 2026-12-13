@@ -13,9 +13,10 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
+  MoneyText
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { Fragment } from "react";
@@ -112,7 +113,9 @@ function EarnedValueTable({
   const formatMoney = useCurrencyFormatter();
   const formatIndex = useQuantityFormatter();
 
-  const money = (value: number) => formatMoney.format(value);
+  const money = (value: number) => (
+    <MoneyText value={value} formatter={formatMoney} />
+  );
   const index = (value: number | null) =>
     value === null ? "—" : formatIndex(value);
 

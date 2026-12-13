@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -109,8 +110,8 @@ const StockTransferLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.can("update", "inventory")
-      : !permissions.can("create", "inventory"));
+      ? !permissions.has({ "inventory.stockTransfers": "Edit" })
+      : !permissions.has({ "inventory.stockTransfers": "Create" }));
 
   return (
     <ModalDrawerProvider type={type}>
@@ -122,6 +123,7 @@ const StockTransferLineForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "stockTransfer.line")}
             validator={stockTransferLineValidator}
             method="post"
             action={

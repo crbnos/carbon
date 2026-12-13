@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   Hidden,
@@ -30,7 +29,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
@@ -41,14 +40,16 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import {
+  asStepOrderPolicy,
   jobCompletedValidator,
   type SerialNumberTiming,
   serialNumberTimingValidator,
-  settingsToggle
+  settingsToggle,
+  stepOrderPolicyValidator
 } from "~/modules/settings/settings.models";
 import type { updateProductionSettings } from "~/modules/settings/settings.server";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import { useSerialNumberTimingLabels } from "~/modules/settings/ui/SerialNumbers/useSerialNumberTimingLabels";
+import { ShopFloorSettings } from "~/modules/settings/ui/ShopFloor/ShopFloorSettings";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -58,17 +59,18 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { client, companyId, api } = await authorize(request, {
+    "settings.production": "View"
   });
 
-  const [companySettings, locations] = await Promise.all([
-    getCompanySettings(client, companyId),
+  const [companySettings, locations, pauseReasons] = await Promise.all([
+    api.settings.getCompanySettings({}),
     client
       .from("location")
       .select("id, name, requiresStaffing")
       .eq("companyId", companyId)
-      .order("name")
+      .order("name"),
+    client.from("pauseReason").select("id").eq("companyId", companyId).limit(1)
   ]);
 
   if (!companySettings.data)
@@ -81,9 +83,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   return {
     companySettings: companySettings.data,
-    locations: locations.data ?? []
+    locations: locations.data ?? [],
+    hasPauseReasons: (pauseReasons.data?.length ?? 0) > 0
   };
 }
+
+const idleTimeoutChoices = ["off", "5", "10", "15", "30", "60"] as const;
+type IdleTimeoutChoice = (typeof idleTimeoutChoices)[number];
 
 // One form per card, told apart by its intent: each becomes the fields of
 // `settings.production.update` it saves.
@@ -97,12 +103,30 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
         form.salesJobCompletedNotificationGroup ?? []
     })),
   settingsToggle("operationTimer", "autoStartOperationTimer"),
+  z
+    .object({
+      intent: z.literal("operationIdleTimeout"),
+      minutes: z.enum(idleTimeoutChoices)
+    })
+    .transform(({ minutes }) => ({
+      operationIdleTimeoutMinutes: minutes === "off" ? null : Number(minutes)
+    })),
   settingsToggle("jobTravelerMaterials", "includeMaterialsOnTraveler"),
   settingsToggle("jobTravelerOperations", "includeOperationsOnTraveler"),
   settingsToggle(
     "autoSelectMaterialWithoutPickingListToggle",
     "autoSelectMaterialWithoutPickingList"
   ),
+  settingsToggle("travelerLabelsToggle", "travelerLabels"),
+  settingsToggle(
+    "requireTrackedMaterialsIssuedToggle",
+    "requireTrackedMaterialsIssued"
+  ),
+  settingsToggle("requireNextJobToggle", "requireNextJob"),
+  stepOrderPolicyValidator.extend({ intent: z.literal("stepOrderPolicy") }),
+  settingsToggle("requirePauseReasonToggle", "requirePauseReason"),
+  settingsToggle("autoPickingListOnReleaseToggle", "autoPickingListOnRelease"),
+  settingsToggle("pickMadePartsOnReleaseToggle", "pickMadePartsOnRelease"),
   serialNumberTimingValidator.extend({
     intent: z.literal("serialNumberTiming")
   }),
@@ -122,13 +146,14 @@ type ProductionSettingsSaved = z.output<typeof updateProductionSettings.input>;
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(productionSettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateProductionSettings(input.data);
 }
 
 export default function ProductionSettingsRoute() {
   const { t } = useLingui();
-  const { companySettings, locations } = useLoaderData<typeof loader>();
+  const { companySettings, locations, hasPauseReasons } =
+    useLoaderData<typeof loader>();
   const fetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (data) toast.success(productionSettingsMessage(data));
@@ -149,6 +174,11 @@ export default function ProductionSettingsRoute() {
         ? t`Operation timer auto-start enabled`
         : t`Operation timer auto-start disabled`;
     }
+    if (data.operationIdleTimeoutMinutes !== undefined) {
+      return data.operationIdleTimeoutMinutes
+        ? t`Idle check enabled`
+        : t`Idle check disabled`;
+    }
     if (data.includeMaterialsOnTraveler !== undefined) {
       return data.includeMaterialsOnTraveler
         ? t`Traveler materials enabled`
@@ -164,6 +194,26 @@ export default function ProductionSettingsRoute() {
         ? t`Material pre-selection enabled`
         : t`Material pre-selection disabled`;
     }
+    if (data.autoPickingListOnRelease !== undefined) {
+      return data.autoPickingListOnRelease
+        ? t`Picking lists on release enabled`
+        : t`Picking lists on release disabled`;
+    }
+    if (data.pickMadePartsOnRelease !== undefined) {
+      return data.pickMadePartsOnRelease
+        ? t`Made parts are picked from stock`
+        : t`Made parts are left off picking lists`;
+    }
+    if (data.travelerLabels !== undefined) {
+      return data.travelerLabels
+        ? t`Traveler labels enabled`
+        : t`Traveler labels disabled`;
+    }
+    if (data.requireTrackedMaterialsIssued !== undefined) {
+      return data.requireTrackedMaterialsIssued
+        ? t`Required tracked parts enabled`
+        : t`Required tracked parts disabled`;
+    }
     if (data.serialNumberTiming !== undefined) {
       if (data.serialNumberTiming === "production") {
         return t`Serial numbers are drawn when a unit is produced`;
@@ -176,6 +226,22 @@ export default function ProductionSettingsRoute() {
       return data.locationStaffing.requiresStaffing
         ? t`Staffing requirement enabled`
         : t`Staffing requirement disabled`;
+    }
+    if (data.requireNextJob !== undefined) {
+      return data.requireNextJob
+        ? t`Workers must take the next job`
+        : t`Workers may pick any job`;
+    }
+    if (data.stepOrderPolicy !== undefined) {
+      if (data.stepOrderPolicy === "Block") return t`Steps must start in order`;
+      return data.stepOrderPolicy === "Warn"
+        ? t`Starting out of order asks for a confirmation`
+        : t`Steps can start in any order`;
+    }
+    if (data.requirePauseReason !== undefined) {
+      return data.requirePauseReason
+        ? t`Pausing asks for a reason`
+        : t`Pausing needs no reason`;
     }
     return t`Production settings updated`;
   }
@@ -190,8 +256,22 @@ export default function ProductionSettingsRoute() {
       .includeOperationsOnTraveler ?? true;
   const autoStartOperationTimer =
     companySettings.autoStartOperationTimer ?? false;
+  const idleTimeout: IdleTimeoutChoice =
+    idleTimeoutChoices.find(
+      (c) => c === String(companySettings.operationIdleTimeoutMinutes)
+    ) ?? "off";
   const autoSelectMaterialWithoutPickingList =
     companySettings.autoSelectMaterialWithoutPickingList ?? false;
+  const travelerLabels = companySettings.travelerLabels ?? false;
+  const requireTrackedMaterialsIssued =
+    companySettings.requireTrackedMaterialsIssued ?? false;
+  const autoPickingListOnRelease =
+    companySettings.autoPickingListOnRelease ?? false;
+  const pickMadePartsOnRelease =
+    companySettings.pickMadePartsOnRelease ?? false;
+  const requireNextJob = companySettings.requireNextJob ?? false;
+  const stepOrderPolicy = asStepOrderPolicy(companySettings.stepOrderPolicy);
+  const requirePauseReason = companySettings.requirePauseReason ?? false;
 
   const handleTravelerMaterialsToggle = useCallback(
     (checked: boolean) => {
@@ -223,6 +303,16 @@ export default function ProductionSettingsRoute() {
     [fetcher]
   );
 
+  const handleIdleTimeoutChange = useCallback(
+    (minutes: IdleTimeoutChoice) => {
+      fetcher.submit(
+        { intent: "operationIdleTimeout", minutes },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
   const handleAutoSelectMaterialToggle = useCallback(
     (checked: boolean) => {
       fetcher.submit(
@@ -230,6 +320,49 @@ export default function ProductionSettingsRoute() {
           intent: "autoSelectMaterialWithoutPickingListToggle",
           enabled: String(checked)
         },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handleTravelerLabelsToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        { intent: "travelerLabelsToggle", enabled: String(checked) },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handleRequireTrackedMaterialsIssuedToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        {
+          intent: "requireTrackedMaterialsIssuedToggle",
+          enabled: String(checked)
+        },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handleAutoPickingListOnReleaseToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        { intent: "autoPickingListOnReleaseToggle", enabled: String(checked) },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handlePickMadePartsOnReleaseToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        { intent: "pickMadePartsOnReleaseToggle", enabled: String(checked) },
         { method: "POST" }
       );
     },
@@ -385,6 +518,40 @@ export default function ProductionSettingsRoute() {
               <HStack className="justify-between items-center w-full">
                 <VStack className="items-start" spacing={1}>
                   <span className="font-medium">
+                    {idleTimeout === "off" ? (
+                      <Trans>Idle timers keep running</Trans>
+                    ) : (
+                      <Trans>Idle timers are stopped</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {idleTimeout === "off" ? (
+                      <Trans>
+                        A running timer runs until the operator stops it.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        When the shop floor app goes unused while the operator's
+                        timer runs, it asks whether they are still working. With
+                        no answer in a minute, their setup and labor time stop
+                        at their last input. If the app was closed, the time
+                        stops a few minutes later.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <IdleTimeoutSelect
+                  value={idleTimeout}
+                  onChange={handleIdleTimeoutChange}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
                     {autoSelectMaterialWithoutPickingList ? (
                       <Trans>Material is pre-selected</Trans>
                     ) : (
@@ -409,6 +576,164 @@ export default function ProductionSettingsRoute() {
                   checked={autoSelectMaterialWithoutPickingList}
                   aria-label={t`Pre-select material`}
                   onCheckedChange={handleAutoSelectMaterialToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <ShopFloorSettings
+                requireNextJob={requireNextJob}
+                stepOrderPolicy={stepOrderPolicy}
+                requirePauseReason={requirePauseReason}
+                hasPauseReasons={hasPauseReasons}
+                disabled={isToggling}
+                submit={fetcher.submit}
+              />
+            </VStack>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <Trans>Line Flow</Trans>
+            </CardTitle>
+            <CardDescription>
+              <Trans>
+                Control how parts and labels move from the pick to the finished
+                unit.
+              </Trans>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <VStack spacing={4}>
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {autoPickingListOnRelease ? (
+                      <Trans>Releasing a job creates its picking list</Trans>
+                    ) : (
+                      <Trans>Picking lists are created by hand</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {autoPickingListOnRelease ? (
+                      <Trans>
+                        Each released job gets one picking list. Its parts go to
+                        the lineside storage unit of each work center that uses
+                        them.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Turn on to create one picking list for each job when it
+                        is released.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <Switch
+                  checked={autoPickingListOnRelease}
+                  aria-label={t`Create picking lists on release`}
+                  onCheckedChange={handleAutoPickingListOnReleaseToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {pickMadePartsOnRelease ? (
+                      <Trans>Made parts are picked from stock</Trans>
+                    ) : (
+                      <Trans>Made parts are left off picking lists</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {pickMadePartsOnRelease ? (
+                      <Trans>
+                        Sub-assemblies and other made parts are picked from the
+                        shelf with the rest of the job's parts.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Made parts come from their own line, so the picking list
+                        made on release leaves them out. Turn on when finished
+                        sub-assemblies are kept on the shelf.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <Switch
+                  checked={pickMadePartsOnRelease}
+                  aria-label={t`Pick made parts on release`}
+                  onCheckedChange={handlePickMadePartsOnReleaseToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {travelerLabels ? (
+                      <Trans>Travelers print at the pick</Trans>
+                    ) : (
+                      <Trans>Labels print at the first operation</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {travelerLabels ? (
+                      <Trans>
+                        Starting a picking list prints one traveler per unit.
+                        The first operation prints no label.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Completing a job's first operation prints its unit
+                        labels.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <Switch
+                  checked={travelerLabels}
+                  aria-label={t`Print travelers at the pick`}
+                  onCheckedChange={handleTravelerLabelsToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {requireTrackedMaterialsIssued ? (
+                      <Trans>Tracked parts must be scanned in</Trans>
+                    ) : (
+                      <Trans>Tracked parts are not required</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {requireTrackedMaterialsIssued ? (
+                      <Trans>
+                        An operation cannot complete until every serial and
+                        batch part on it is issued.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Operators see a warning about unissued serial and batch
+                        parts and can still complete.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <Switch
+                  checked={requireTrackedMaterialsIssued}
+                  aria-label={t`Require tracked parts before completion`}
+                  onCheckedChange={handleRequireTrackedMaterialsIssuedToggle}
                   disabled={isToggling}
                 />
               </HStack>
@@ -577,6 +902,34 @@ export default function ProductionSettingsRoute() {
   );
 }
 
+function IdleTimeoutSelect({
+  value,
+  onChange,
+  disabled
+}: {
+  value: IdleTimeoutChoice;
+  onChange: (value: IdleTimeoutChoice) => void;
+  disabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <ChoiceSelect<IdleTimeoutChoice>
+      aria-label={t`Ask whether the operator is still working after`}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      options={[
+        { value: "off", title: t`Off` },
+        { value: "5", title: t`After 5 minutes` },
+        { value: "10", title: t`After 10 minutes` },
+        { value: "15", title: t`After 15 minutes` },
+        { value: "30", title: t`After 30 minutes` },
+        { value: "60", title: t`After 1 hour` }
+      ]}
+    />
+  );
+}
+
 // ChoiceSelect for when a produced unit draws its serial number. Mirrors the
 // timing choices in Settings → Inventory: a compact trigger plus a hidden input
 // so the value posts with the surrounding ValidatedForm.
@@ -596,13 +949,13 @@ function SerialNumberTimingChoice() {
           {
             value: "jobCreation",
             title: labels.jobCreation,
-            description: t`Every unit is numbered up front, so serials can be printed before work starts.`,
+            description: t`The job's own units are numbered when it is created, so serials can be printed before work starts. A Make to Order subassembly's units are numbered the first time they are worked on.`,
             icon: <LuTicket />
           },
           {
             value: "jobRelease",
             title: labels.jobRelease,
-            description: t`Every unit is numbered when the job goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none.`,
+            description: t`The job's own units are numbered when it goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none. A Make to Order subassembly's units are numbered the first time they are worked on.`,
             icon: <LuSend />
           },
           {

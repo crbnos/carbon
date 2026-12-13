@@ -2,35 +2,50 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import { InvalidInputError } from "@carbon/api/errors";
+import {
+  CarbonError,
+  defineServiceFn,
+  refusalOf
+} from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import {
   type Database,
   fetchAllByIds,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   type Json
 } from "@carbon/database";
+import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { classify, raisedText } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  approvalRequestStatus,
+  purchaseOrderForceDeleteRequestStatus,
+  purchaseOrderStatus,
+  supplierQuoteStatus,
+  supplierSupplierStatus
+} from "@carbon/database/lifecycle";
+import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
   convertUnitPrice,
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
+import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
+import {
+  canApproveRequest,
+  getAdminApprovers,
+  getApprovalRuleByAmount,
+  getApproverUserIdsForRule,
+  getLatestApprovalRequestForDocument,
+  isApprovalRequired,
+  isCompanyAdmin
+} from "@carbon/ee/approvals.server";
 import {
   decideApprovalRequest,
   openApprovalRequests
 } from "@carbon/ee/approvals/document.server";
-import {
-  approveRequest,
-  canApproveRequest,
-  getApprovalRuleByAmount,
-  getApproverUserIdsForRule,
-  getLatestApprovalRequestForDocument,
-  getLowerTierApproverUserIds,
-  isApprovalRequired,
-  isCompanyAdmin
-} from "@carbon/ee/approvals.server";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
@@ -38,30 +53,33 @@ import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
-import {
-  applyRate,
-  colorNames,
-  datetime,
-  deriveRate,
-  groupBy,
-  isUniqueViolation,
-  PO_EMAIL_ATTACHMENT_LIMIT_MB,
-  requireAffected,
-  SCALE,
-  sanitize,
-  taxableBase,
-  tiptapToHTML,
-  unchecked
-} from "@carbon/utils";
+import { colorNames } from "@carbon/utils/color";
+import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { groupBy, unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { sanitize } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
+import { tiptapToHTML } from "@carbon/utils/tiptap";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { z } from "zod";
-import { getExchangeRate } from "~/modules/accounting/accounting.service";
-import { upsertDocument } from "~/modules/documents/documents.service";
+import {
+  getExchangeRate,
+  getTaxCodeInputs
+} from "~/modules/accounting/accounting.service";
+import {
+  decideLineTax,
+  updatedTaxCodeId
+} from "~/modules/accounting/accounting.utils";
+import {
+  signRecordFileUrl,
+  upsertDocument
+} from "~/modules/documents/documents.service";
 import {
   postReceipt,
   RECEIPT_VOID_STOCK_MOVED_ERROR
 } from "~/modules/inventory/inventory.service";
-import { getMethodTreeArray } from "~/modules/items/items.service";
+import { getMethodTreeArray, itemRule } from "~/modules/items/items.service";
 import {
   classifyPlanningOrders,
   invalidOrderDateMessage,
@@ -70,15 +88,25 @@ import {
   type RefusedPlanningOrder
 } from "~/modules/production/production.models";
 import {
+  applyPlannedOrderTargets,
   assignPlanningActions,
   dismissPlanningActions,
   getPlanningActionsByIds,
+  type PlannedOrderPlanningAction,
+  planningActionQuantity,
+  plannedOrderTargetOf,
   reopenDismissedPlanningActions,
+  replanAfterPlannedOrderChanges,
   runMRP,
   settleNewSupplyPlanningActions
 } from "~/modules/production/production.service";
-import { pegMovesForSettledActions } from "~/modules/projects/peg-transfer-plan";
 import {
+  applyPurchasingLineActionsPermission,
+  applyPurchasingPlanningActionsGate,
+  plannedOrderChangePages
+} from "~/modules/production/production.utils";
+import {
+  pegMovesForSettledActions,
   applyTransferPlanningActions,
   checkProjectBudget,
   getPlanningSegmentOwners,
@@ -88,19 +116,32 @@ import {
   getCompany,
   getCompanySettings
 } from "~/modules/settings/settings.service";
-import { incoterms, optionalTiptapDoc } from "~/modules/shared/shared.models";
+import {
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
+  incoterms,
+  optionalTiptapDoc,
+  purchaseOrderExternalNotesNote,
+  purchaseOrderLineDescriptionNote,
+  rfqLineDescriptionNote,
+  supplierQuoteLineDescriptionNote
+} from "~/modules/shared/shared.models";
 import {
   getLocationTimeZone,
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   isActiveCompanyEmployee,
+  refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
+import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { fromServerFn } from "../shared/shared.service";
+import { designatedApproverId, fromServerFn } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
+  finalizePurchasingRfqAndNotifyPermission,
   findMergeablePlanningLine,
   findPlanningPurchaseOrder,
   getRfqLinesFromMethod,
@@ -132,8 +173,14 @@ import {
   purchaseOrderLineDateFields,
   purchaseOrderLineDateRefusal,
   purchaseOrderLineReceivingIntents,
+  purchaseOrderLineTypeForItem,
   purchaseOrderPromisedDateRefusal,
   purchaseOrderStatusType,
+  priceRequisitionLine,
+  purchaseRequisitionIdsValidator,
+  purchaseRequisitionOrderRefusal,
+  purchaseRequisitionUpdateValidator,
+  purchaseRequisitionValidator,
   purchaseReturnOrderLineValidator,
   purchasingRfqFinalizeValidator,
   purchasingRfqValidator,
@@ -176,7 +223,7 @@ export const createPurchasingRfq = defineServiceFn({
   input: purchasingRfqValidator
     .omit({ id: true })
     .extend({ customFields: customFieldsInput.optional() }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.rfqs": "Create" },
 
   async run(ctx, { supplierIds, ...rfq }) {
     const companyId = ctx.company.id;
@@ -216,13 +263,12 @@ const rfqDateFields = [
 ] as const;
 
 /**
- * Change one field of RFQs.
+ * Change one field on one or more RFQs.
  *
  * @remarks
- * The RFQ properties panel's edit. `employeeId`, `expirationDate`,
- * `locationId` and `rfqDate` take one value (null clears it); `supplierIds`
- * replaces the invited suppliers of every RFQ. Refused when any of the RFQs is
- * locked (Requested or Closed).
+ * `employeeId`, `expirationDate`, `locationId` and `rfqDate` take one value
+ * (null clears it); `supplierIds` replaces the invited suppliers of every RFQ.
+ * Refused when any of the RFQs is locked (Requested or Closed).
  *
  * @mcp
  */
@@ -239,7 +285,7 @@ export const updatePurchasingRfqs = defineServiceFn({
       value: z.array(z.string())
     })
   ]),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -309,7 +355,7 @@ export const updatePurchasingRfqs = defineServiceFn({
  */
 export const cancelPurchasingRfq = defineServiceFn({
   input: z.object({ rfqId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
 
   async run(ctx, { rfqId }) {
     const client = ctx.asCaller.supabase;
@@ -326,11 +372,14 @@ export const cancelPurchasingRfq = defineServiceFn({
     const linked = await service.getLinkedSupplierQuotes(client, rfqId);
     const quoteIds = (linked.data ?? []).map((link) => link.supplierQuoteId);
     if (quoteIds.length > 0) {
-      const quotes = await client
+      // Purchasing → Supplier Quotes owns the quotes: cancelled as the
+      // system, after this page's permission, this company's only.
+      const quotes = await ctx.asSystem.supabase
         .from("supplierQuote")
         .update({ status: "Cancelled", updatedBy: ctx.auditUserId })
         .in("id", quoteIds)
-        .eq("companyId", ctx.company.id);
+        .eq("companyId", ctx.company.id)
+        .in("status", supplierQuoteStatus.from("Cancelled"));
       if (quotes.error) {
         logger.error("Failed to cancel the RFQ's supplier quotes", {
           companyId: ctx.company.id,
@@ -344,24 +393,28 @@ export const cancelPurchasingRfq = defineServiceFn({
 });
 
 /**
- * List the files sent with an RFQ or supplier quote for these items.
+ * List the item files an RFQ or supplier quote can share.
  *
  * @remarks
  * Each item's model, then the files on its Files tab, as
- * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles`
- * takes on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`.
- * `includeSupplierPartFiles` (company settings) is whether the send dialogs
- * start with every file ticked.
+ * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles` takes
+ * on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`. Also
+ * needs View on at least one of the item pages.
  *
  * @mcp read
  */
 export const listItemSupplierFiles = defineServiceFn({
   input: z.object({ itemIds: z.array(z.string()) }),
-  permission: { view: "purchasing" },
+  permission: {
+    anyOf: [
+      { "purchasing.rfqs": "View" },
+      { "purchasing.supplierQuotes": "View" }
+    ]
+  },
   async run(ctx, { itemIds }) {
-    // Parts too: the list is the items' Files tabs. Checked here so the
-    // published permission stays one module.
-    if (!ctx.can({ view: "parts" })) {
+    // An item page too: the list is the items' Files tabs. Checked here so
+    // the published permission stays the purchasing pages.
+    if (!anyOf(ITEM_PAGES, "View").some((gate) => ctx.can(gate))) {
       return ctx.error("forbidden", "You do not have permission to do this");
     }
     const files = await service.getItemSupplierFiles(
@@ -386,20 +439,24 @@ export const listItemSupplierFiles = defineServiceFn({
  * Creates one supplier quote per invited supplier, with the RFQ's lines and a
  * share link, and marks the RFQ Requested, in one transaction
  * (`finalize-purchasing-rfq`, which refuses an RFQ that is not Draft). Then,
- * for each supplier with a `contactId`, emails the contact the quote's link
- * with the RFQ's documents attached; a failed email is logged and the rest
- * still go. Refused when the RFQ has no lines.
+ * for each supplier in `suppliers` with a `contactId` whose contact has an
+ * email, emails the contact the quote's link with the RFQ's documents
+ * attached. The sender is also a recipient. A failed email is logged and the
+ * rest still go. Refused when the RFQ has no lines.
  *
  * `partFiles` are the storage paths of the line items' files to share
  * (`listItemSupplierFiles`); a path that is not one of them is ignored, and
- * none are shared when it is left out. They go in each email and are saved
- * on each quote (`sharedFilePaths`), whose share page lists only them.
+ * none are shared when it is left out. They go in each email and are saved on
+ * each quote (`sharedFilePaths`), whose share page lists only them.
+ *
+ * Returns `quotesCreated` and `emailsSent`; `emailsSent` counts the contacts
+ * it tried to email, whether or not the send worked.
  *
  * @mcp
  */
 export const finalizePurchasingRfqAndNotify = defineServiceFn({
   input: purchasingRfqFinalizeValidator.extend({ rfqId: z.string() }),
-  permission: { create: "purchasing" },
+  permission: finalizePurchasingRfqAndNotifyPermission,
 
   async run(ctx, { rfqId, suppliers, partFiles }) {
     const client = ctx.asSystem.supabase;
@@ -546,15 +603,14 @@ const supplierQuoteTextFields = [
 ] as const;
 
 /**
- * Change one field of supplier quotes.
+ * Change one field on one or more supplier quotes.
  *
  * @remarks
- * The supplier quote properties panel's edit; `value` null clears the field.
- * A new `supplierId` on one quote takes the supplier's currency. A new
- * `currencyCode` takes today's exchange rate (refused when there is none).
- * A new `expirationDate` (`YYYY-MM-DD`) sets the quote Expired when it is
- * before today on the company's calendar, else Active. Refused when any of
- * the quotes is locked.
+ * `value` null clears the field. A new `supplierId` on one quote takes the
+ * supplier's currency. A new `currencyCode` takes today's exchange rate
+ * (refused when there is none). A new `expirationDate` (`YYYY-MM-DD`) sets the
+ * quote Expired when it is before today on the company's calendar, else
+ * Active. Refused when any of the quotes is locked.
  *
  * @mcp
  */
@@ -569,7 +625,7 @@ export const updateSupplierQuotes = defineServiceFn({
     ]),
     value: z.string().nullable()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -609,12 +665,6 @@ export const updateSupplierQuotes = defineServiceFn({
           patch.currencyCode = supplier.data.currencyCode;
         }
       }
-    } else if (field === "currencyCode" && value) {
-      const rate = await getExchangeRate(client, companyId, value);
-      if (rate.error) {
-        return ctx.error("rule", rate.error.message, rate.error);
-      }
-      patch = { currencyCode: value, exchangeRate: rate.data };
     } else if (field === "expirationDate") {
       let expirationDate: CalendarDate | null = null;
       if (value) {
@@ -638,6 +688,14 @@ export const updateSupplierQuotes = defineServiceFn({
       patch = unchecked({ [field]: value ? value : null });
     }
 
+    if (patch.currencyCode) {
+      const rate = await getExchangeRate(client, companyId, patch.currencyCode);
+      if (rate.error) {
+        return ctx.error("rule", rate.error.message, rate.error);
+      }
+      patch.exchangeRate = rate.data;
+    }
+
     const update = await write(patch);
     if (update.error) {
       return ctx.error("internal", "Failed to update the quote", update.error);
@@ -646,7 +704,7 @@ export const updateSupplierQuotes = defineServiceFn({
   }
 });
 /**
- * Finalize a supplier quote.
+ * Check a supplier quote's prices and mark it Active.
  *
  * @remarks
  * Refused when the company requires a reachable supplier contact and the
@@ -658,7 +716,7 @@ export const updateSupplierQuotes = defineServiceFn({
  */
 export const finalizeSupplierQuoteWithLink = defineServiceFn({
   input: z.object({ supplierQuoteId: z.string() }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Create" },
 
   async run(ctx, { supplierQuoteId }) {
     const client = ctx.asSystem.supabase;
@@ -712,15 +770,19 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
  * @remarks
  * Makes sure the quote has a share link and stamps it sent; the status stays
  * as it is. With `notification` Email, emails `supplierContact` (required
- * then) the link, copying `cc`, with the interaction's and the lines'
- * documents and the picked part files attached (`supplierFileEmailParts`).
- * Share sends nothing: the link is shared by hand.
+ * then, and it needs an email address) the link, copying `cc`, with the
+ * interaction's and the lines' documents and the picked part files attached
+ * (`supplierFileEmailParts`). The sender is also a recipient. Share sends
+ * nothing: the link is shared by hand.
+ *
+ * The quote is marked sent before the email goes out, so an email error comes
+ * back after the quote is already marked sent.
  *
  * `partFiles` are the storage paths of the line items' files to share
  * (`listItemSupplierFiles`); a path that is not one of them is ignored. When
  * sent, they replace the quote's `sharedFilePaths` (what its share page
- * lists); left out, the email carries no part files and the quote keeps
- * the ones it had.
+ * lists); left out, the email carries no part files and the quote keeps the
+ * ones it had.
  *
  * @mcp
  */
@@ -728,7 +790,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
   input: supplierQuoteFinalizeValidator.safeExtend({
     supplierQuoteId: z.string()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Create" },
 
   async run(
     ctx,
@@ -913,7 +975,9 @@ export const recordSupplierQuoteLinkVisit = defineServiceFn({
  *
  * @remarks
  * Every line must be the quote's. Writes the price of each selected quantity
- * (the tax rate derived from the amounts), sets the quote Active with who
+ * with its tax (`supplierQuotePriceTaxes`: a code's rate, else the rate
+ * derived from the amounts; a Reverse Charge code refuses a tax amount),
+ * sets the quote Active with who
  * submitted it, stamps the link, and notifies the company's supplier-quote
  * group. A failed notification is logged; the submission stands.
  */
@@ -949,10 +1013,11 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     // The line ids come from the link's visitor and every write below runs as
     // the service role: each line must be this quote's.
     const lineIds = [...new Set(prices.map(({ lineId }) => lineId))];
+    const itemByLine = new Map<string, string | null>();
     if (lineIds.length > 0) {
       const owned = await client
         .from("supplierQuoteLine")
-        .select("id")
+        .select("id, itemId")
         .eq("supplierQuoteId", supplierQuoteId)
         .eq("companyId", companyId)
         .in("id", lineIds);
@@ -966,13 +1031,14 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       if (owned.data.length !== lineIds.length) {
         return ctx.error("validation", "Invalid selected lines data");
       }
+      for (const line of owned.data) itemByLine.set(line.id, line.itemId);
     }
 
     const existing =
       lineIds.length > 0
         ? await client
             .from("supplierQuoteLinePrice")
-            .select("supplierQuoteLineId, quantity")
+            .select("supplierQuoteLineId, quantity, taxCodeId")
             .eq("supplierQuoteId", supplierQuoteId)
             .in("supplierQuoteLineId", lineIds)
         : { data: [], error: null };
@@ -983,28 +1049,43 @@ export const submitDigitalSupplierQuote = defineServiceFn({
         existing.error
       );
     }
-    const stored = new Set(
-      existing.data.map((row) => `${row.supplierQuoteLineId}:${row.quantity}`)
+    const stored = new Map(
+      existing.data.map((row) => [
+        `${row.supplierQuoteLineId}:${row.quantity}`,
+        row.taxCodeId
+      ])
     );
+
+    // The share page collects amounts only. A price takes a code (its own,
+    // else the supplier's) at the code's rate; with none, the rate the
+    // amounts give over unit price × quantity + shipping.
+    const taxes = await service.supplierQuotePriceTaxes(client, {
+      companyId,
+      supplierId: quote.supplierId,
+      date:
+        quote.quotedDate ??
+        datetime.today(await getCompanyTimeZone(client, companyId)).toString(),
+      prices: prices.map(({ lineId, quantity, line }) => ({
+        itemId: itemByLine.get(lineId) ?? null,
+        storedTaxCodeId: stored.get(`${lineId}:${quantity}`),
+        supplierTaxAmount: line.supplierTaxAmount ?? 0,
+        base: taxableBase(
+          line.supplierUnitPrice ?? 0,
+          quantity,
+          line.supplierShippingCost ?? 0
+        )
+      }))
+    });
+    if (taxes.error !== null) return ctx.error("validation", taxes.error);
 
     const now = datetime.timestamp();
     const userId = quote.createdBy;
-    const writes = prices.map(({ lineId, quantity, line }) => {
+    const writes = prices.map(({ lineId, quantity, line }, index) => {
       const fields = {
         supplierUnitPrice: line.supplierUnitPrice ?? 0,
         leadTime: line.leadTime ?? 0,
         supplierShippingCost: line.supplierShippingCost ?? 0,
-        supplierTaxAmount: line.supplierTaxAmount ?? 0,
-        // The share page collects amounts only: the rate is derived from the
-        // canonical denominator (unit price × quantity + shipping).
-        taxPercent: deriveRate(
-          line.supplierTaxAmount ?? 0,
-          taxableBase(
-            line.supplierUnitPrice ?? 0,
-            quantity,
-            line.supplierShippingCost ?? 0
-          )
-        )
+        ...taxes.data[index]
       };
       return stored.has(`${lineId}:${quantity}`)
         ? client
@@ -1029,28 +1110,33 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       return ctx.error("internal", "Failed to save quote prices", failed.error);
     }
 
-    const submitted = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Active",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            lastSubmittedBy: submittedBy,
-            lastSubmittedByEmail: submittedByEmail,
-            lastSubmittedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const submitted = await client
+      .from("supplierQuote")
+      .update({
+        status: "Active",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          lastSubmittedBy: submittedBy,
+          lastSubmittedByEmail: submittedByEmail,
+          lastSubmittedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", companyId)
+      .in("status", supplierQuoteStatus.from("Active"))
+      .select("id");
     if (submitted.error) {
       return ctx.error(
         "internal",
         "Failed to submit the quote",
         submitted.error
+      );
+    }
+    if (submitted.data.length === 0) {
+      return ctx.error(
+        "rule",
+        supplierQuoteStatus.refusal(quote.status, "Active")
       );
     }
 
@@ -1107,29 +1193,34 @@ export const declineDigitalSupplierQuote = defineServiceFn({
     if (quote instanceof CarbonError) return quote;
 
     const now = datetime.timestamp();
-    const declined = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Declined",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            declineNote: note ?? null,
-            declinedBy: submittedBy,
-            declinedByEmail: submittedByEmail,
-            declinedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
+    const declined = await client
+      .from("supplierQuote")
+      .update({
+        status: "Declined",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          declineNote: note ?? null,
+          declinedBy: submittedBy,
+          declinedByEmail: submittedByEmail,
+          declinedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", ctx.company.id)
+      .in("status", supplierQuoteStatus.from("Declined"))
+      .select("id");
     if (declined.error) {
       return ctx.error(
         "internal",
         "Failed to decline the quote",
         declined.error
+      );
+    }
+    if (declined.data.length === 0) {
+      return ctx.error(
+        "rule",
+        supplierQuoteStatus.refusal(quote.status, "Declined")
       );
     }
 
@@ -1187,7 +1278,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
 // ── Suppliers ───────────────────────────────────────────────────────────────
 
 /**
- * Submit a supplier for approval.
+ * Open an approval request for a supplier.
  *
  * @remarks
  * Opens an approval request under the company's supplier approval rule, sets
@@ -1198,7 +1289,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
  */
 export const requestSupplierApproval = defineServiceFn({
   input: z.object({ supplierId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
 
   async run(ctx, { supplierId }) {
     const companyId = ctx.company.id;
@@ -1235,6 +1326,7 @@ export const requestSupplierApproval = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Pending"))
         .select("id")
     );
     if (update.error) {
@@ -1262,17 +1354,16 @@ export const requestSupplierApproval = defineServiceFn({
 });
 
 /**
- * Deactivate a supplier.
+ * Set a supplier Inactive.
  *
  * @remarks
- * Sets the supplier Inactive. Only someone who may approve suppliers may do
- * it.
+ * Only someone who may approve suppliers may do it.
  *
  * @mcp destructive
  */
 export const deactivateSupplier = defineServiceFn({
   input: z.object({ supplierId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
 
   async run(ctx, { supplierId }) {
     const companyId = ctx.company.id;
@@ -1301,6 +1392,7 @@ export const deactivateSupplier = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Inactive"))
         .select("id")
     );
     if (update.error) {
@@ -1326,7 +1418,7 @@ export const deactivateSupplier = defineServiceFn({
  */
 export const decideSupplierApproval = defineServiceFn({
   input: approvalDecisionValidator.extend({ supplierId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
 
   async run(ctx, { supplierId, approvalRequestId, decision, notes }) {
     const companyId = ctx.company.id;
@@ -1391,13 +1483,13 @@ const returnOrderTextFields = [
 ] as const;
 
 /**
- * Change one field of purchase return orders.
+ * Change one field on one or more purchase return orders.
  *
  * @remarks
- * The return order properties panel's edit; `value` null clears the field. A
- * new `supplierId` on one return takes the supplier's currency and today's
- * rate. A new `currencyCode` takes today's rate (refused when there is
- * none). Refused when any of the returns is Completed or Cancelled.
+ * `value` null clears the field. A new `supplierId` on one return takes the
+ * supplier's currency and today's rate. A new `currencyCode` takes today's
+ * rate (refused when there is none). Refused when any of the returns is
+ * Completed or Cancelled.
  *
  * @mcp
  */
@@ -1407,7 +1499,7 @@ export const updateReturnOrders = defineServiceFn({
     field: z.enum(["supplierId", "currencyCode", ...returnOrderTextFields]),
     value: z.string().nullable()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -1479,7 +1571,7 @@ export const updateReturnOrders = defineServiceFn({
  */
 export const cancelReturnOrder = defineServiceFn({
   input: z.object({ purchaseReturnOrderId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId }) {
     try {
@@ -1506,7 +1598,7 @@ export const cancelReturnOrder = defineServiceFn({
  */
 export const reopenReturnOrder = defineServiceFn({
   input: z.object({ purchaseReturnOrderId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId }) {
     try {
@@ -1530,21 +1622,20 @@ const returnOrderLineInput = purchaseReturnOrderLineValidator
   });
 
 /**
- * Add a line to a purchase return order.
+ * Add a line to a Draft purchase return order.
  *
  * @remarks
- * Only while the return is Draft: quantities are checked against their
- * source lines at Confirm. A line added from a purchase order or receipt
- * line links the return to that purchase order when it has none yet (best
- * effort). The batch or serial to send back is `trackedEntityIds`; with none
- * given and a receipt line holding exactly one Available entity, that one is
- * chosen.
+ * Only while the return is Draft: quantities are checked against their source
+ * lines at Confirm. A line added from a purchase order or receipt line links
+ * the return to that purchase order when it has none yet (best effort). The
+ * batch or serial to send back is `trackedEntityIds`; with none given and a
+ * receipt line holding exactly one Available entity, that one is chosen.
  *
  * @mcp
  */
 export const addReturnOrderLine = defineServiceFn({
   input: returnOrderLineInput,
-  permission: { create: "purchasing" },
+  permission: { "purchasing.returns": "Create" },
 
   async run(ctx, { trackedEntityIds, ...line }) {
     const client = ctx.asCaller.supabase;
@@ -1649,17 +1740,19 @@ export const addReturnOrderLine = defineServiceFn({
  * Change a line of a purchase return order.
  *
  * @remarks
- * Refused when the return is Completed or Cancelled, or the line is not on
- * it. Once the return is confirmed, the quantity, item, unit price,
- * restocking fee, unit of measure and source links are locked: they were
- * checked against their source lines at Confirm. `trackedEntityIds`
- * replaces the line's batches and serials.
+ * Refused when the return is Completed or Cancelled, or the line is not on it.
+ * Once the return is confirmed, the quantity, item, unit price, restocking
+ * fee, unit of measure and source links are locked: they were checked against
+ * their source lines at Confirm.
+ *
+ * `trackedEntityIds` replaces the line's batches and serials. Leaving it out
+ * clears them.
  *
  * @mcp
  */
 export const updateReturnOrderLine = defineServiceFn({
   input: returnOrderLineInput.extend({ lineId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { lineId, trackedEntityIds, ...line }) {
     const client = ctx.asCaller.supabase;
@@ -1739,7 +1832,7 @@ export const updateReturnOrderLine = defineServiceFn({
  */
 export const activateLease = defineServiceFn({
   input: z.object({ leaseId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
 
   async run(ctx, { leaseId }) {
     const refused = await service.postLease(
@@ -1764,7 +1857,7 @@ export const activateLease = defineServiceFn({
  */
 export const cancelLease = defineServiceFn({
   input: z.object({ leaseId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
 
   async run(ctx, { leaseId }) {
     const refused = await service.postLease(
@@ -1790,7 +1883,7 @@ export const cancelLease = defineServiceFn({
  */
 export const modifyLease = defineServiceFn({
   input: leaseModifyValidator.safeExtend({ leaseId: z.string() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
 
   async run(ctx, { leaseId, notes, ...terms }) {
     const refused = await service.postLease(
@@ -1818,7 +1911,7 @@ export const terminateLeaseLine = defineServiceFn({
     leaseId: z.string(),
     leaseLineId: z.string()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
 
   async run(ctx, { leaseId, leaseLineId, notes, ...terms }) {
     const refused = await service.postLease(
@@ -1852,7 +1945,7 @@ export const purchaseLeaseLine = defineServiceFn({
     leaseId: z.string(),
     leaseLineId: z.string()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
 
   async run(ctx, { leaseId, leaseLineId, notes, ...terms }) {
     const refused = await service.postLease(
@@ -1883,7 +1976,7 @@ export const overrideLeaseLineClassification = defineServiceFn({
     leaseId: z.string(),
     leaseLineId: z.string()
   }),
-  permission: { update: "accounting" },
+  permission: { "accounting.leases": "Edit" },
 
   async run(ctx, { leaseId, leaseLineId, classification, reason }) {
     const refused = await service.writeClassificationOverride(ctx, {
@@ -1906,7 +1999,7 @@ export const overrideLeaseLineClassification = defineServiceFn({
  */
 export const removeLeaseLineClassificationOverride = defineServiceFn({
   input: z.object({ leaseId: z.string(), leaseLineId: z.string() }),
-  permission: { update: "accounting" },
+  permission: { "accounting.leases": "Edit" },
 
   async run(ctx, { leaseId, leaseLineId }) {
     const refused = await service.writeClassificationOverride(ctx, {
@@ -1935,13 +2028,12 @@ const purchaseOrderDeliveryFields = [
 ] as const;
 
 /**
- * Change one field of purchase orders.
+ * Change one field on one or more purchase orders.
  *
  * @remarks
- * The purchase order properties panel's edit; `value` null clears the field
- * (an empty `supplierId` changes nothing). A new `supplierId` on one order
- * takes the supplier's currency and today's rate; a new `currencyCode` takes
- * today's rate (refused when there is none). `receiptRequestedDate`,
+ * `value` null clears the field (an empty `supplierId` changes nothing). A
+ * new `supplierId` on one order takes the supplier's currency and today's
+ * rate; a new `currencyCode` takes today's rate (refused when there is none). `receiptRequestedDate`,
  * `receiptPromisedDate`, `locationId` and `deliveryDate` are the delivery's;
  * a new date also moves the lines still on the order's previous one. Refused
  * on an order in Needs Approval, Completed or Closed, except for
@@ -1965,7 +2057,7 @@ export const updatePurchaseOrders = defineServiceFn({
     ]),
     value: z.string().nullable()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     // One edit of these orders at a time: an exchange rate that sends an
@@ -2118,9 +2210,10 @@ export const updatePurchaseOrders = defineServiceFn({
  * Change one date of a purchase order line.
  *
  * @remarks
- * The requested date is refused once the order is released, the promised date
- * once the line or the order is received; the delivery date can always be
- * corrected.
+ * `requiredDate` is refused when the order is in Needs Approval, Completed or
+ * Closed. `promisedDate` is refused when the order is Closed or fully received
+ * (To Invoice, Completed or Closed), or when the line itself is received in
+ * full. `receivedDate`, the line's delivery date, can always be changed.
  *
  * @param lineId - The purchase order line's id.
  * @param field - Which date: `requiredDate`, `promisedDate` or `receivedDate`.
@@ -2133,7 +2226,7 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
     field: z.enum(purchaseOrderLineDateFields),
     value: z.string().refine(isIsoDate, "Use a YYYY-MM-DD date").nullable()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, { lineId, field, value }) {
     const companyId = ctx.company.id;
@@ -2200,7 +2293,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: z.record(z.string(), z.unknown()).optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, { id, customFields, ...delivery }) {
     const companyId = ctx.company.id;
@@ -2253,7 +2346,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
 });
 
 /**
- * Delete purchase orders.
+ * Delete purchase orders that are not yet released.
  *
  * @remarks
  * Deletes the Draft and Planned orders, and the Needs Approval orders the
@@ -2267,7 +2360,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
  */
 export const deletePurchaseOrders = defineServiceFn({
   input: z.object({ purchaseOrderIds: z.array(z.string()).min(1) }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Full" },
 
   async run(ctx, { purchaseOrderIds }) {
     const system = ctx.asSystem.supabase;
@@ -2421,16 +2514,17 @@ const NOT_ADMIN_FORCE_DELETE =
  * @remarks
  * An Admin override for an order the normal delete refuses (a released
  * order, or one in approval the caller did not request). The caller must be
- * an Admin, give a reason and type the order's number. Nothing is deleted
- * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
- * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
+ * an Admin, give a reason and type the order's number. The request and its
+ * `approvalRequest` (type `purchaseOrderForceDelete`) are opened and the
+ * other Admins notified; when the caller is the only Admin who can approve,
+ * it is approved at once. Approving (`decidePurchaseOrderForceDelete`) also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
  * since used (it cannot be un-received). One open request per order.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `purchaseOrderReadableId`.
  */
 export const requestPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({
@@ -2439,17 +2533,32 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .string()
       .trim()
       .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Full" },
 
-  async run(ctx, { purchaseOrderId, reason, confirmation }) {
+  async run(ctx, { purchaseOrderId, reason, confirmation, approverId }) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
-      return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
+      return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
     const order = await db
@@ -2514,6 +2623,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -2524,7 +2634,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             "A force delete of this purchase order is already waiting for approval"
@@ -2546,10 +2656,23 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       event: "Requested",
       purchaseOrderId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds: notified
     });
 
-    return { requestId };
+    if (notified[0] === userId) {
+      const decided = await decidePurchaseOrderForceDelete(ctx, {
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      purchaseOrderReadableId: order.purchaseOrderId
+    };
   }
 });
 
@@ -2584,12 +2707,12 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
     decision: z.enum(["approve", "reject"]),
     notes: z.string().optional()
   }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Full" },
 
   async run(ctx, { requestId, decision, notes }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -2622,27 +2745,47 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       });
     };
     if (decision === "approve") {
+      const readPending = () =>
+        system
+          .selectFrom("purchaseOrderForceDeleteRequest")
+          .select([
+            "status",
+            "requestedBy",
+            "purchaseOrderId",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
+          ])
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+      const pending = await readPending();
+      if (!pending) {
+        return ctx.error("notFound", "Force delete request not found");
+      }
+      const refusal = purchaseOrderForceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
+        userId,
+        approverIds
+      });
+      if (refusal) return ctx.error("rule", refusal);
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
-      const pending = await system
-        .selectFrom("purchaseOrderForceDeleteRequest")
-        .select(["status", "requestedBy", "purchaseOrderId"])
-        .where("id", "=", requestId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst();
-      if (!pending) {
-        return ctx.error("notFound", "Force delete request not found");
-      }
       if (!claimed) {
+        const current = (await readPending()) ?? pending;
         return ctx.error(
           "rule",
           purchaseOrderForceDeleteApprovalRefusal({
-            status: pending.status,
-            requestedBy: pending.requestedBy,
+            status: current.status,
+            requestedBy: current.requestedBy,
+            approverId: current.approverId,
             userId,
-            isAdmin
+            approverIds
           }) ?? "This force delete request can no longer be approved"
         );
       }
@@ -2704,7 +2847,11 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             "requestedBy",
             "purchaseOrderId",
             "purchaseOrderReadableId",
-            "decidedBy"
+            "decidedBy",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
           ])
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
@@ -2724,8 +2871,9 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           const refusal = purchaseOrderForceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           });
           if (refusal) return ctx.error("rule", refusal);
         }
@@ -2806,7 +2954,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           } catch (error) {
             // A stock rule raised by the database (held stock, a picked Put
             // Away): a refusal in words for the person, as the void gives it.
-            const raised = raisedMessage(error);
+            const raised = raisedText(error);
             if (raised) {
               return ctx.error("rule", `Cannot force delete: ${raised}`);
             }
@@ -2852,6 +3000,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           })
           .where("id", "=", approval.id)
           .where("companyId", "=", companyId)
+          .where("status", "in", approvalRequestStatus.from(decided))
           .execute();
         await db
           .updateTable("purchaseOrderForceDeleteRequest")
@@ -2865,6 +3014,13 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           })
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            purchaseOrderForceDeleteRequestStatus.from(
+              decision === "approve" ? "Executed" : "Rejected"
+            )
+          )
           .execute();
 
         if (decision === "approve" && request.purchaseOrderId) {
@@ -2924,7 +3080,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
  */
 export const cancelPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({ requestId: z.string().min(1) }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Full" },
 
   async run(ctx, { requestId }) {
     const companyId = ctx.company.id;
@@ -2973,6 +3129,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         })
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseOrderForceDeleteRequestStatus.from("Cancelled")
+        )
         .execute();
       await db
         .updateTable("approvalRequest")
@@ -2980,7 +3141,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .where("documentType", "=", "purchaseOrderForceDelete")
         .where("documentId", "=", requestId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Pending")
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Cancelled", ["Pending"])
+        )
         .execute();
       return request;
     });
@@ -3009,11 +3174,12 @@ const MRP_SUPPLY_STATUSES = new Set<string>([
  * @remarks
  * Moves the order back to Draft (from the order page) or Planned (from the
  * planning pages: Draft is not MRP supply). Reopening a released order needs
- * `delete: purchasing`. Pending approval requests are cancelled; an order
- * that needs approval can be reopened only by its requester or an approver.
- * With `createRevision`, a released order is reopened as its next revision
- * (refused for an order never released). Reopening to Planned runs MRP for
- * the order unless it already was supply.
+ * Full on Purchase Orders. An order in Needs Approval can be reopened only by
+ * its requester or an approver. Pending approval requests are cancelled only
+ * when the order was Needs Approval or Closed. With `createRevision`, a
+ * released order is reopened as its next revision (refused for an order never
+ * released). Reopening to Planned runs MRP for the order unless it already was
+ * supply.
  *
  * @mcp
  */
@@ -3023,7 +3189,7 @@ export const reopenPurchaseOrder = defineServiceFn({
     status: z.enum(PURCHASE_ORDER_REOPEN_STATUSES),
     createRevision: z.boolean().default(false)
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, { purchaseOrderId, status, createRevision }) {
     const companyId = ctx.company.id;
@@ -3059,7 +3225,7 @@ export const reopenPurchaseOrder = defineServiceFn({
     }
     if (
       isPurchaseOrderLocked(currentStatus) &&
-      !ctx.can({ delete: "purchasing" })
+      !ctx.can({ "purchasing.purchaseOrders": "Full" })
     ) {
       return ctx.error(
         "forbidden",
@@ -3116,14 +3282,19 @@ export const reopenPurchaseOrder = defineServiceFn({
           });
         }
         if (!createRevision) {
-          await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+          const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
             id: purchaseOrderId,
             companyId,
             status,
             assignee: undefined,
             updatedBy: userId
           });
-          return false;
+          return rows === 0
+            ? tx.error(
+                "rule",
+                purchaseOrderStatus.refusal(currentStatus, status)
+              )
+            : false;
         }
         const rows = await service.reopenPurchaseOrderAsRevision(
           tx.asSystem.pg,
@@ -3164,19 +3335,19 @@ export const reopenPurchaseOrder = defineServiceFn({
 });
 
 /**
- * Close a purchase order.
+ * Close a purchase order and cancel its pending approvals.
  *
  * @remarks
  * Sets the order Closed and clears its assignee; nothing more is received or
- * invoiced against it. Its pending approval requests are cancelled. Needs
- * permission to update and to delete purchase orders.
+ * invoiced against it. Needs permission to update and to delete purchase
+ * orders.
  *
  * @mcp destructive
  */
 export const closePurchaseOrderAndApprovals = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string() }),
   // The status write runs as the system: update is what RLS demanded of it.
-  permission: { update: "purchasing", delete: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Full" },
 
   async run(ctx, { purchaseOrderId }) {
     const owned = await refuseUnlessOwned(ctx, "purchaseOrder", {
@@ -3192,19 +3363,23 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
           userId: ctx.auditUserId,
           purchaseOrderIds: [purchaseOrderId]
         });
-        await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+        const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
           id: purchaseOrderId,
           companyId: ctx.company.id,
           status: "Closed",
           assignee: null,
           updatedBy: ctx.auditUserId
         });
+        if (rows === 0) {
+          return tx.error("rule", purchaseOrderStatus.refusal(null, "Closed"));
+        }
         return requests.length;
       })
       .catch((err) =>
         ctx.error("internal", "Failed to update purchasing order status", err)
       );
     if (closed instanceof CarbonError) return closed;
+    if (closed.error) return closed.error;
     if (closed.data) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
@@ -3224,21 +3399,29 @@ const purchaseOrderNotification = {
 };
 
 /**
- * Finalize a purchase order.
+ * Release a purchase order, or send it for approval.
  *
  * @remarks
- * Refused when the company requires a reachable supplier contact and the
- * supplier has none, or requires approved suppliers and this one is not
- * Active. The order gets its status from its lines and today's order date.
- * When the company's approval rule covers its total (a planning order skips
- * it if the company allows), it goes to Needs Approval instead: an approval
- * request is opened and the approvers notified, and nothing else happens
- * until it is approved. Otherwise the supplier prices are updated (when the
- * company does that on finalize), the PDF is stored as a document, and with
- * `notification` Email the supplier contact gets it with the interaction's
- * files and the default attachments (refused over the attachment limit).
- * Every line charged to a project is checked against the project's budget
- * as a new commitment: a Block project refuses the finalize, a Warn project
+ * Refused when the order has no lines, when the company requires a promised
+ * date and a line has neither its own nor the order's, when the company
+ * requires a reachable supplier contact and the supplier has none, or when it
+ * requires approved suppliers and this one is not Active. The order gets its
+ * status from its lines and today's order date.
+ *
+ * When the company's approval rule covers its total (a planning order skips it
+ * if the company allows), it goes to Needs Approval instead: an approval
+ * request is opened and the approvers notified, and nothing else happens until
+ * it is approved.
+ *
+ * Otherwise the order is released first. Then the supplier prices are updated
+ * (when the company does that on finalize), the PDF is stored as a document,
+ * and with `notification` Email the supplier contact gets it with the
+ * interaction's files and the default attachments. A failure of the PDF, an
+ * email error or going over the attachment limit comes back as an error, but
+ * the order stays released.
+ *
+ * Every line charged to a project is checked against the project's budget as a
+ * new commitment: a Block project refuses the finalize, a Warn project
  * finalizes and the overrun comes back as `budgetWarning`.
  *
  * @mcp
@@ -3252,7 +3435,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     }),
   // Submitting for approval writes as the system: update is what RLS
   // demanded of that status write.
-  permission: { create: "purchasing", update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(
     ctx,
@@ -3275,6 +3458,20 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     }
     if (purchaseOrder.data.companyId !== companyId) {
       return ctx.error("notFound", "Purchase order not found");
+    }
+
+    const line = await ctx.asSystem.pg
+      .selectFrom("purchaseOrderLine")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("purchaseOrderId", "=", purchaseOrderId)
+      .limit(1)
+      .executeTakeFirst();
+    if (!line) {
+      return ctx.error(
+        "rule",
+        "Add at least one line before you finalize this purchase order."
+      );
     }
 
     if (notification === "Email" && !supplierContact) {
@@ -3413,11 +3610,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           })
         )
         .catch((err) =>
-          ctx.error(
-            "internal",
-            "Failed to submit the purchase order for approval",
-            err
-          )
+          err instanceof InvalidInputError
+            ? ctx.error("rule", err.message, err)
+            : ctx.error(
+                "internal",
+                "Failed to submit the purchase order for approval",
+                err
+              )
         );
       if (submitted instanceof CarbonError) return submitted;
       trackWorkEvent(
@@ -3460,11 +3659,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       userId
     );
     if (finalize.error) {
-      return ctx.error(
-        "internal",
-        "Failed to finalize purchase order",
-        finalize.error
-      );
+      return finalize.error instanceof InvalidInputError
+        ? ctx.error("rule", finalize.error.message, finalize.error)
+        : ctx.error(
+            "internal",
+            "Failed to finalize purchase order",
+            finalize.error
+          );
     }
     trackWorkEvent(
       "purchase_order_finalized",
@@ -3575,159 +3776,138 @@ export const decidePurchaseOrderApproval = defineServiceFn({
       message: "Supplier contact is required for email",
       path: ["supplierContact"]
     }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, input) {
-    const { purchaseOrderId, approvalRequestId, decision } = input;
-    const system = ctx.asSystem.supabase;
-    const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
-
     const request = await getLatestApprovalRequestForDocument(
-      system,
+      ctx.asSystem.supabase,
       "purchaseOrder",
-      purchaseOrderId
+      input.purchaseOrderId
     );
     // The request must be this order's pending one AND this company's.
     if (
       !request.data ||
-      request.data.id !== approvalRequestId ||
-      request.data.companyId !== companyId
+      request.data.id !== input.approvalRequestId ||
+      request.data.companyId !== ctx.company.id
     ) {
       return ctx.error("notFound", "Approval request not found");
     }
-    const canApprove = await canApproveRequest(
-      system,
-      {
-        amount: request.data.amount,
-        documentType: request.data.documentType,
-        companyId
-      },
-      userId
-    );
-    if (!canApprove) {
-      return ctx.error(
-        "forbidden",
-        "You do not have permission to approve this request"
-      );
-    }
-
-    // The date can be cleared while the order waits for approval.
-    if (decision === "Approved") {
-      const promisedDateRule = await service.requiredPromisedDateRefusal(
-        ctx,
-        purchaseOrderId
-      );
-      if (promisedDateRule) return ctx.error("rule", promisedDateRule);
-    }
-
-    if (
-      decision === "Approved" &&
-      input.notification === "Email" &&
-      !input.supplierContact
-    ) {
-      return ctx.error("validation", "Supplier contact is required for email");
-    }
-
-    if (
-      decision === "Approved" &&
-      input.notification === "Email" &&
-      input.supplierContact &&
-      !(await service.supplierContactHasEmail(
-        system,
-        input.supplierContact,
-        companyId
-      ))
-    ) {
-      return ctx.error(
-        "validation",
-        "The supplier contact has no email address. Pick another contact, or send without email."
-      );
-    }
-
-    // An edit's rejection puts back the version that was approved.
-    const rejected =
-      decision === "Rejected"
-        ? await service.rejectPurchaseOrderApproval(ctx.asSystem.pg, {
-            approvalRequestId,
-            purchaseOrderId,
-            companyId,
-            userId
-          })
-        : null;
-    const decided =
-      rejected ??
-      (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));
-    if (decided.error && "code" in decided.error) {
-      return ctx.error("validation", decided.error.message);
-    }
-    if (decided.error) {
-      return ctx.error(
-        "internal",
-        decided.error.message ?? "Failed to process approval decision",
-        decided.error
-      );
-    }
-
-    const event =
-      decision === "Approved"
-        ? NotificationEvent.ApprovalApproved
-        : NotificationEvent.ApprovalRejected;
-    const requestedBy = request.data.requestedBy;
-    if (requestedBy && requestedBy !== userId) {
-      await trigger("notify", {
-        event,
-        companyId,
-        documentId: purchaseOrderId,
-        documentType: "purchaseOrder",
-        recipient: { type: "user", userId: requestedBy },
-        from: userId
-      }).catch((e) =>
-        logger.error("Failed to trigger approval decision notification", {
-          error: e
-        })
-      );
-    }
-    // The approvers of every lower tier see spend that bypassed their tier.
-    try {
-      const lowerTier = await getLowerTierApproverUserIds(
-        system,
-        "purchaseOrder",
-        companyId,
-        request.data.amount ?? undefined
-      );
-      const recipients = lowerTier.filter(
-        (id) => id !== requestedBy && id !== userId
-      );
-      if (recipients.length > 0) {
-        await trigger("notify", {
-          event,
-          companyId,
-          documentId: purchaseOrderId,
-          documentType: "purchaseOrder",
-          recipient: { type: "users", userIds: recipients },
-          from: userId
-        });
-      }
-    } catch (e) {
-      logger.error(
-        "Failed to trigger lower-tier spend notification for purchase order",
-        { error: e }
-      );
-    }
-
-    if (decision === "Approved") {
-      await service.releaseApprovedPurchaseOrder(ctx, input);
-    }
-    // The rejection stands; the order is Rejected with the edit's values, and
-    // someone has to correct the lines or reopen it.
-    const warning =
-      rejected?.data?.versionKept && !rejected.data.restored
-        ? "Rejected, but the approved version could not be put back, so the order is Rejected with the edited values. Correct the lines, or reopen it."
-        : null;
-    return { purchaseOrderId, decision, warning };
+    return service.decidePendingPurchaseOrderRequest(ctx, request.data, input);
   }
 });
+
+/**
+ * Approve the pending approval requests of several purchase orders.
+ *
+ * @remarks
+ * Each order is decided on its own as `decidePurchaseOrderApproval` decides
+ * it, without emailing the supplier. An order with no pending request, one
+ * above the caller's approval tier, one decided by someone else meanwhile, or
+ * (with `approvalRequestIds`) one whose pending request is not among those the
+ * caller saw, is skipped; an order the approval refuses (a missing promised
+ * date or signature) is failed with the reason. Approving the same orders
+ * again skips the ones already approved, so a retried call is safe.
+ *
+ * @returns `approved`, the orders approved, `skipped`, and `failed`, each
+ * with its readable id and the reason.
+ *
+ * @mcp
+ */
+export const approvePurchaseOrders = defineServiceFn({
+  input: z.object({
+    purchaseOrderIds: z.array(z.string()).min(1).max(100),
+    /** The pending requests the caller decided on. An order whose latest
+     *  pending request is not one of them was resubmitted since, and is
+     *  skipped. Absent: the latest pending request of each order. */
+    approvalRequestIds: z.array(z.string()).optional(),
+    /** The PDFs' locale (BCP 47); en-US when absent. */
+    locale: z.string().optional()
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+
+  async run(ctx, { purchaseOrderIds, approvalRequestIds, locale }) {
+    const system = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const ids = [...new Set(purchaseOrderIds)];
+    const seen = approvalRequestIds ? new Set(approvalRequestIds) : null;
+
+    const [orders, requests] = await Promise.all([
+      system
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId")
+        .in("id", ids)
+        .eq("companyId", companyId),
+      system
+        .from("approvalRequest")
+        .select("id, documentId, amount, requestedBy")
+        .eq("documentType", "purchaseOrder")
+        .in("documentId", ids)
+        .eq("companyId", companyId)
+        .eq("status", "Pending")
+        .order("requestedAt", { ascending: false })
+    ]);
+    if (orders.error || requests.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the purchase orders",
+        orders.error ?? requests.error
+      );
+    }
+
+    // The latest pending request of each order: the first one read.
+    const pending = new Map<string, service.PendingPurchaseOrderRequest>();
+    for (const request of requests.data) {
+      if (request.documentId && !pending.has(request.documentId)) {
+        pending.set(request.documentId, request);
+      }
+    }
+
+    const approved: string[] = [];
+    const skipped: { purchaseOrderId: string; readableId: string }[] = [];
+    const failed: {
+      purchaseOrderId: string;
+      readableId: string;
+      message: string;
+    }[] = [];
+    // One at a time: each decision takes its own transaction and row locks.
+    for (const order of orders.data) {
+      const readableId = order.purchaseOrderId ?? order.id;
+      const request = pending.get(order.id);
+      if (!request || (seen && !seen.has(request.id))) {
+        skipped.push({ purchaseOrderId: order.id, readableId });
+        continue;
+      }
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const decided = await service
+        .decidePendingPurchaseOrderRequest(ctx, request, {
+          purchaseOrderId: order.id,
+          decision: "Approved",
+          notification: "None",
+          locale
+        })
+        .catch((err) =>
+          ctx.error("internal", "Failed to approve the purchase order", err)
+        );
+      if (!(decided instanceof CarbonError)) {
+        approved.push(order.id);
+      } else if (
+        decided.category === "forbidden" ||
+        !(await service.isPendingApprovalRequest(ctx, request.id))
+      ) {
+        // Above the caller's tier, or decided by someone else meanwhile.
+        skipped.push({ purchaseOrderId: order.id, readableId });
+      } else {
+        failed.push({
+          purchaseOrderId: order.id,
+          readableId,
+          message: decided.message
+        });
+      }
+    }
+    return { approved, skipped, failed };
+  }
+});
+
 /**
  * Confirm a purchase return order.
  *
@@ -3745,7 +3925,7 @@ export const confirmReturnOrder = defineServiceFn({
     /** The PDF's locale (BCP 47); en-US when absent. */
     locale: z.string().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId, locale }) {
     const system = ctx.asSystem.supabase;
@@ -3829,7 +4009,7 @@ export const confirmReturnOrder = defineServiceFn({
  * Order purchasing suggestions at a location.
  *
  * @remarks
- * The purchasing planning page's Order. Each suggested order with a supplier
+ * Each suggested order with a supplier
  * and a period becomes a line on a Planned purchase order: one order per
  * supplier per week (`planningPurchaseOrderWeek`), reusing the supplier's open
  * Draft / Planned order at the location that covers only that week in the
@@ -3845,11 +4025,20 @@ export const confirmReturnOrder = defineServiceFn({
  * orders are still placed. An order joins an existing line only
  * when the line has the same conversion factor. The orders
  * raised keep their planning approval bypass, the supply forecast is
- * recorded, and the Order suggestions they answer are settled.
+ * recorded, and the Order suggestions they answer are settled. The same
+ * settle converts the Buy planned orders the new lines stand for: an order
+ * with a `plannedOrderId` converts that planned order while it is still
+ * Planned or Firm for the same item, location and segment; any other order
+ * converts one of its week's planned orders by quantity.
  *
  * Existing lines are changed with `purchasing_updatePlanningPurchaseOrderLine` or
  * `purchasing_applyPlanningActions`, never here. Refused when nothing could be
  * ordered; otherwise the problems are listed in `errors`.
+ *
+ * @param items - One entry per planning row (item and netting segment), with
+ * the orders to place. An order's `plannedOrderId` names the Buy planned
+ * order it stands for (from the suggested orders); leave it out for an order
+ * the planner added.
  *
  * @mcp
  */
@@ -3867,7 +4056,7 @@ export const orderPlannedPurchases = defineServiceFn({
       )
       .min(1, "No items were provided to create purchase orders")
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Create" },
 
   async run(ctx, { locationId, items: itemsToOrder }) {
     const client = ctx.asSystem.supabase;
@@ -3924,12 +4113,17 @@ export const orderPlannedPurchases = defineServiceFn({
       quantity: number;
       dueDate: string | null;
       planningActionId?: string;
+      plannedOrderId?: string;
     }[] = [];
 
-    // Weeks are counted from the location's today, as the planning grid's are.
-    const asOf = datetime.today(
-      await getLocationTimeZone(client, locationId, companyId)
-    );
+    // Weeks are counted from the location's today, and start on the
+    // company's planning week start day, as the planning grid's are.
+    const [asOf, weekStartDay] = await Promise.all([
+      getLocationTimeZone(client, locationId, companyId).then((tz) =>
+        datetime.today(tz)
+      ),
+      getPlanningWeekStartDay(ctx.asSystem.pg, companyId)
+    ]);
     const today = asOf.toString();
     const refusedOrders: RefusedPlanningOrder[] = [];
     const invalidCountByItem = new Map<string, number>();
@@ -3957,7 +4151,7 @@ export const orderPlannedPurchases = defineServiceFn({
     if (location) return location;
     const ownedItems = await client
       .from("item")
-      .select("id, readableId, readableIdWithRevision")
+      .select("id, readableId, readableIdWithRevision, taxable")
       .in("id", Array.from(itemIds))
       .eq("companyId", companyId);
     if (ownedItems.error || (ownedItems.data?.length ?? 0) !== itemIds.size) {
@@ -4066,30 +4260,41 @@ export const orderPlannedPurchases = defineServiceFn({
       return ctx.error("notFound", "Project not found");
     }
 
-    const [suppliers, supplierParts, company, currencies, exchangeRates] =
-      await Promise.all([
-        client
-          .from("supplier")
-          .select("id, name, taxPercent, currencyCode")
-          .in("id", Array.from(supplierIds))
-          .eq("companyId", companyId),
-        client
-          .from("supplierPart")
-          .select("*")
-          .in("itemId", Array.from(itemIds))
-          .eq("companyId", companyId),
-        client
-          .from("company")
-          .select("id, baseCurrencyCode")
-          .eq("id", companyId)
-          .single(),
-        client
-          .from("currencies")
-          .select("code, decimalPlaces")
-          .eq("companyGroupId", companyGroupId),
-        // Today's rate for each currency a supplier part is priced in.
-        client.rpc("get_exchange_rates", { p_company_id: companyId })
-      ]);
+    const [
+      suppliers,
+      supplierParts,
+      company,
+      currencies,
+      exchangeRates,
+      supplierParties
+    ] = await Promise.all([
+      client
+        .from("supplier")
+        .select("id, name, taxPercent, currencyCode")
+        .in("id", Array.from(supplierIds))
+        .eq("companyId", companyId),
+      client
+        .from("supplierPart")
+        .select("*")
+        .in("itemId", Array.from(itemIds))
+        .eq("companyId", companyId),
+      client
+        .from("company")
+        .select("id, baseCurrencyCode")
+        .eq("id", companyId)
+        .single(),
+      client
+        .from("currencies")
+        .select("code, decimalPlaces")
+        .eq("companyGroupId", companyGroupId),
+      // Today's rate for each currency a supplier part is priced in.
+      client.rpc("get_exchange_rates", { p_company_id: companyId }),
+      service.getDefaultPurchaseOrderSupplierParties(
+        client,
+        companyId,
+        Array.from(supplierIds)
+      )
+    ]);
     if (suppliers.error) {
       return ctx.error(
         "internal",
@@ -4128,6 +4333,42 @@ export const orderPlannedPurchases = defineServiceFn({
     let processedItems = 0;
     // Readable ids too, so the client can present a clickable toast.
     const poCache = new Map<string, { id: string; readableId: string }>();
+
+    // The tax a new line takes, by the resolver's own rule
+    // (`decideLineTax`): the supplier's tax code, else its bare percent,
+    // and none for a non-taxable item. Read once for the whole batch.
+    const taxDate = asOf.toString();
+    const itemTaxable = new Map(
+      ownedItems.data.map((item) => [item.id, item.taxable])
+    );
+    const supplierTaxes = await client
+      .from("supplierTax")
+      .select("supplierId, taxCodeId")
+      .in("supplierId", Array.from(supplierIds))
+      .eq("companyId", companyId);
+    const taxCodeIds = Array.from(
+      new Set(
+        (supplierTaxes.data ?? [])
+          .map((row) => row.taxCodeId)
+          .filter((id): id is string => !!id)
+      )
+    );
+    // A retired code a supplier still names keeps resolving, as everywhere.
+    const taxCodes = await getTaxCodeInputs(client, companyId, taxCodeIds);
+    if (supplierTaxes.error || taxCodes.error) {
+      return ctx.error(
+        "internal",
+        "Failed to retrieve supplier tax codes from database",
+        supplierTaxes.error ?? taxCodes.error
+      );
+    }
+    const taxCodeById = taxCodes.data;
+    const supplierTaxCode = new Map(
+      (supplierTaxes.data ?? []).map((row) => [
+        row.supplierId,
+        row.taxCodeId ? (taxCodeById.get(row.taxCodeId) ?? null) : null
+      ])
+    );
 
     // Every open PO an order may join, with its lines, in one read: the
     // suppliers' Draft / Planned purchase orders at this location, oldest
@@ -4183,7 +4424,11 @@ export const orderPlannedPurchases = defineServiceFn({
       // resize or cancel them.
       const ordersByWeek = new Map<string, OrderEntry[]>();
       for (const entry of ordersForSupplier) {
-        const week = planningPurchaseOrderWeek(entry.order.dueDate, asOf);
+        const week = planningPurchaseOrderWeek(
+          entry.order.dueDate,
+          asOf,
+          weekStartDay
+        );
         ordersByWeek.set(week, [...(ordersByWeek.get(week) ?? []), entry]);
       }
 
@@ -4191,7 +4436,8 @@ export const orderPlannedPurchases = defineServiceFn({
         let purchaseOrder = findPlanningPurchaseOrder(
           candidatePurchaseOrders,
           { supplierId, currencyCode, week },
-          asOf
+          asOf,
+          weekStartDay
         );
 
         if (purchaseOrder) {
@@ -4199,9 +4445,12 @@ export const orderPlannedPurchases = defineServiceFn({
             planningPurchaseOrderIds.add(purchaseOrder.id);
           }
         } else {
+          const party = supplierParties.get(supplierId);
           const createPO = await service.insertPurchaseOrder(client, {
             status: "Planned",
             supplierId,
+            supplierContactId: party?.supplierContactId ?? undefined,
+            supplierLocationId: party?.supplierLocationId ?? undefined,
             purchaseOrderType: "Purchase",
             currencyCode,
             locationId,
@@ -4325,8 +4574,18 @@ export const orderPlannedPurchases = defineServiceFn({
                     { currencyCode, exchangeRate: purchaseOrder.exchangeRate }
                   )
                 : 0;
-            const taxPercent = supplier.taxPercent ?? 0;
-            // supplier.taxPercent is a 0..1 fraction; the amount follows the
+            const tax = decideLineTax({
+              source: "purchase",
+              taxExempt: false,
+              taxExemptionReason: null,
+              itemTaxable: itemTaxable.get(itemId) ?? true,
+              locationTaxCode: null,
+              partyTaxCode: supplierTaxCode.get(supplierId) ?? null,
+              fallbackTaxPercent: Number(supplier.taxPercent ?? 0),
+              date: taxDate
+            });
+            const taxPercent = round(tax.taxPercent);
+            // taxPercent is a 0..1 fraction; the amount follows the
             // canonical denominator. Shipping is 0 on this path.
             const supplierTaxAmount = applyRate(
               taxableBase(supplierUnitPrice, adjustedQuantity, 0),
@@ -4346,6 +4605,7 @@ export const orderPlannedPurchases = defineServiceFn({
               conversionFactor,
               supplierUnitPrice,
               exchangeRate: purchaseOrder.exchangeRate,
+              taxCodeId: tax.taxCodeId ?? undefined,
               taxPercent,
               supplierTaxAmount,
               supplierShippingCost: 0,
@@ -4390,7 +4650,8 @@ export const orderPlannedPurchases = defineServiceFn({
             purchaseOrderLineId: purchaseOrderLineId!,
             quantity: adjustedQuantity * conversionFactor,
             dueDate: order.dueDate ?? null,
-            planningActionId: order.planningActionId
+            planningActionId: order.planningActionId,
+            plannedOrderId: order.plannedOrderId
           });
           allSupplyForecasts.push({
             itemId,
@@ -4408,13 +4669,16 @@ export const orderPlannedPurchases = defineServiceFn({
     }
 
     // Settled as soon as the lines exist, to keep short the window in which an
-    // MRP run could net a line and the settle then take it off again.
+    // MRP run could net a line and the settle then take it off again. The same
+    // transaction converts the settled actions' planned orders to these lines
+    // (`purchaseOrderLineId` in `ordered`).
     const warnings: string[] = [];
     const settled = await settleNewSupplyPlanningActions(ctx.asSystem.pg, {
       companyId,
       locationId,
       userId,
       type: "Order",
+      asOf: today,
       ordered
     });
     if (settled.error) {
@@ -4425,7 +4689,7 @@ export const orderPlannedPurchases = defineServiceFn({
         error: settled.error
       });
       warnings.push(
-        "The orders were placed, but their suggestions were not updated. Recalculate before ordering them again."
+        "The orders were placed, but their suggestions and planned orders were not updated. Recalculate before ordering them again, and unfirm any Firm planned order a new line replaces: MRP keeps Firm orders as supply."
       );
     } else if (segments.planningGroupIds.size > 0) {
       // A grouped Order's pegs move to the PO lines that answered it. A
@@ -4455,7 +4719,11 @@ export const orderPlannedPurchases = defineServiceFn({
         });
       if (forecasts.error) {
         const message = `Failed to insert supply forecasts: ${forecasts.error.message}`;
-        logger.error(message, { companyId, locationId });
+        logger.error("Failed to insert supply forecasts", {
+          companyId,
+          locationId,
+          error: forecasts.error
+        });
         warnings.push(message);
       }
     }
@@ -4521,7 +4789,7 @@ export const orderPlannedPurchases = defineServiceFn({
  * Change the quantity or due date of a purchase order line from planning.
  *
  * @remarks
- * The planning drawer's Open Orders cell. Only a line at `locationId`, on a
+ * Changes only a line at `locationId`, on a
  * Draft or Planned order (not in approval, not sent), and for a due date only
  * when the supplier has promised none. The tax pair is restated with the
  * quantity.
@@ -4544,7 +4812,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       })
     ])
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, { locationId, line }) {
     const companyId = ctx.company.id;
@@ -4655,14 +4923,23 @@ type PlanningLine = {
  * Each Open planning action is applied as it was suggested (the type, line,
  * quantity and date come from the stored action, never the caller):
  * Expedite and Defer move the line's required date, Increase and Decrease
- * its quantity, Cancel deletes the line (needs `delete: purchasing`). `type`
- * `apply` takes any of them; the others only their own. An action whose
+ * its quantity, Cancel deletes the line (needs Full on Purchase Orders). `type`
+ * `apply` takes any of them; the others only their own. An action on a Buy
+ * planned order edits that order instead: Expedite / Defer set its due date
+ * (the release date moves by the same days), Increase / Decrease its
+ * quantity, and the order becomes Firm; Cancel deletes it; when any such
+ * action applied, MRP runs once the batch is written. An action whose
  * order is in approval or sent, or whose date the supplier promised, is
  * listed in `requiresManualAction` to review on the order. With `apply`, an
  * Open Transfer or Borrow creates a Draft project stock transfer
- * (`applyTransferPlanningActions`, which needs `update: projects`), returned
- * in `transfers`. Everything else is written in one transaction. `success` is false when an action failed or
- * nothing could be applied.
+ * (`applyTransferPlanningActions`, which needs Edit on Projects), returned
+ * in `transfers`. The PO lines are written in one transaction, the planned
+ * orders in another. Needs Edit on Purchase Orders or on Purchasing →
+ * Material Planning; an action on a PO line needs the first, one on a
+ * planned order the second, else it is listed in `errors`. Every read comes
+ * before the first write, so once something is applied a later failure is
+ * listed in `errors` and the answer still names what was applied. `success`
+ * is false when an action failed or nothing could be applied.
  *
  * @mcp
  */
@@ -4678,238 +4955,292 @@ export const applyPlanningActions = defineServiceFn({
       "cancel"
     ])
   }),
-  permission: { update: "purchasing" },
+  // Either page lets the call in; the body checks each action's page.
+  permission: { anyOf: applyPurchasingPlanningActionsGate },
 
-  async run(ctx, { planningActionIds: ids, type }) {
-    const db = ctx.asSystem.pg;
-    const companyId = ctx.company.id;
-    const applied: string[] = [];
-    const requiresManualAction: {
-      id: string;
-      purchaseOrderId: string | null;
-    }[] = [];
-    const errors: string[] = [];
+  run: (ctx, { planningActionIds: ids, type }) =>
+    replanAfterPlannedOrderChanges(ctx, async (changedPlannedOrderIds) => {
+      const db = ctx.asSystem.pg;
+      const companyId = ctx.company.id;
+      const applied: string[] = [];
+      const requiresManualAction: {
+        id: string;
+        purchaseOrderId: string | null;
+      }[] = [];
+      const errors: string[] = [];
 
-    // Two reads for the whole batch decide what is eligible, then ONE
-    // transaction applies all of it.
-    const actionRows = await getPlanningActionsByIds(db, { ids, companyId });
-    if (actionRows.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read planning actions",
-        actionRows.error
-      );
-    }
-    const rowById = new Map(actionRows.data.map((row) => [row.id, row]));
-
-    // A Transfer or a Borrow creates a Draft project stock transfer
-    // (approved and posted on the transfer pages); it is never one of the
-    // change actions below.
-    const transferIds =
-      type === "apply"
-        ? ids.filter((id) => {
-            const row = rowById.get(id);
-            return (
-              (row?.type === "Transfer" || row?.type === "Borrow") &&
-              row.status === "Open"
-            );
-          })
-        : [];
-    const transferOutcome = await applyTransferPlanningActions({
-      db: ctx.asSystem.pg,
-      companyId,
-      userId: ctx.auditUserId,
-      planningActionIds: transferIds
-    });
-    applied.push(...transferOutcome.applied);
-    errors.push(...transferOutcome.errors);
-    const transferIdSet = new Set(transferIds);
-
-    const eligible: {
-      planningActionId: string;
-      row: (typeof actionRows.data)[number];
-    }[] = [];
-    for (const planningActionId of ids) {
-      if (transferIdSet.has(planningActionId)) continue;
-      const row = rowById.get(planningActionId);
-      if (!row) {
-        errors.push(`Planning action ${planningActionId} not found`);
-        continue;
+      // Two reads for the whole batch decide what is eligible, then the
+      // writes. Every read comes before the first write: once a write has
+      // committed (a transfer, a planned order), a later failure is an
+      // `errors` line in the answer, never an error that hides `applied`.
+      const actionRows = await getPlanningActionsByIds(db, { ids, companyId });
+      if (actionRows.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read planning actions",
+          actionRows.error
+        );
       }
-      if (row.status !== "Open") {
-        errors.push(`Planning action ${planningActionId} is not open`);
-        continue;
-      }
-      if (
+      const rowById = new Map(actionRows.data.map((row) => [row.id, row]));
+
+      // A Transfer or a Borrow creates a Draft project stock transfer
+      // (approved and posted on the transfer pages); it is never one of the
+      // change actions below.
+      const transferIds =
         type === "apply"
-          ? !PLANNING_CHANGE_TYPES.has(row.type)
-          : PLANNING_ACTION_TYPE_OF[type] !== row.type
-      ) {
-        errors.push(
-          type === "apply"
-            ? `Planning action ${planningActionId} is a ${row.type}, which Apply cannot batch`
-            : `Planning action ${planningActionId} is a ${row.type}, not ${PLANNING_ACTION_TYPE_OF[type]}`
-        );
-        continue;
-      }
-      if (!row.purchaseOrderLineId) {
-        errors.push(
-          `Planning action ${planningActionId} does not target a purchase order line`
-        );
-        continue;
-      }
-      eligible.push({ planningActionId, row });
-    }
-
-    // One statement: the id list goes to Postgres as a parameter, never into
-    // a PostgREST URL.
-    const lineIds = [
-      ...new Set(eligible.map(({ row }) => row.purchaseOrderLineId!))
-    ];
-    let lineById: Map<string, PlanningLine>;
-    try {
-      const lines =
-        lineIds.length > 0
-          ? await db
-              .selectFrom("purchaseOrderLine as pol")
-              .innerJoin("purchaseOrder as po", (join) =>
-                join
-                  .onRef("po.id", "=", "pol.purchaseOrderId")
-                  .on("po.companyId", "=", companyId)
-              )
-              .leftJoin("purchaseOrderDelivery as pod", "pod.id", "po.id")
-              .select([
-                "pol.id",
-                "pol.purchaseOrderId",
-                "pol.conversionFactor",
-                "pol.promisedDate",
-                "po.status as purchaseOrderStatus",
-                "pod.receiptPromisedDate"
-              ])
-              .where("pol.id", "in", lineIds)
-              .where("pol.companyId", "=", companyId)
-              .execute()
+          ? ids.filter((id) => {
+              const row = rowById.get(id);
+              return (
+                (row?.type === "Transfer" || row?.type === "Borrow") &&
+                row.status === "Open"
+              );
+            })
           : [];
-      lineById = new Map(lines.map((line) => [line.id, line]));
-    } catch (err) {
-      return ctx.error(
-        "internal",
-        "Failed to read the planning actions' purchase order lines",
-        err
-      );
-    }
+      const transferIdSet = new Set(transferIds);
 
-    const mayDeleteLines = ctx.can({ delete: "purchasing" });
-    const toClaim: {
-      planningActionId: string;
-      row: (typeof eligible)[number]["row"];
-      line: PlanningLine;
-    }[] = [];
-    for (const { planningActionId, row } of eligible) {
-      const line = lineById.get(row.purchaseOrderLineId!);
-      if (!line) {
-        errors.push(
-          `Purchase order line for planning action ${planningActionId} not found`
-        );
-        continue;
+      // Either page lets the call in; each action needs the page of what it
+      // changes: a PO line Edit on Purchase Orders, a Buy planned order Edit
+      // on Purchasing → Material Planning.
+      const canEditLines = ctx.can(applyPurchasingLineActionsPermission);
+      const canChangePlannedOrders = ctx.can(plannedOrderChangePages.Buy);
+      const eligible: {
+        planningActionId: string;
+        row: (typeof actionRows.data)[number];
+      }[] = [];
+      const plannedOrderTargets: PlannedOrderPlanningAction[] = [];
+      for (const planningActionId of ids) {
+        if (transferIdSet.has(planningActionId)) continue;
+        const row = rowById.get(planningActionId);
+        if (!row) {
+          errors.push(`Planning action ${planningActionId} not found`);
+          continue;
+        }
+        if (row.status !== "Open") {
+          errors.push(`Planning action ${planningActionId} is not open`);
+          continue;
+        }
+        if (
+          type === "apply"
+            ? !PLANNING_CHANGE_TYPES.has(row.type)
+            : PLANNING_ACTION_TYPE_OF[type] !== row.type
+        ) {
+          errors.push(
+            type === "apply"
+              ? `Planning action ${planningActionId} is a ${row.type}, which Apply cannot batch`
+              : `Planning action ${planningActionId} is a ${row.type}, not ${PLANNING_ACTION_TYPE_OF[type]}`
+          );
+          continue;
+        }
+        if (row.plannedOrderId) {
+          // A Buy planned order: edited (and firmed) or deleted below.
+          const target = plannedOrderTargetOf(row);
+          if (!target) {
+            errors.push(
+              `Planning action ${planningActionId} is a ${row.type}, which Apply cannot batch`
+            );
+            continue;
+          }
+          if (!canChangePlannedOrders) {
+            errors.push(
+              `Planning action ${planningActionId} changes a planned order, which needs Edit on Purchasing → Material Planning`
+            );
+            continue;
+          }
+          plannedOrderTargets.push(target);
+          continue;
+        }
+        if (!row.purchaseOrderLineId) {
+          errors.push(
+            `Planning action ${planningActionId} does not target a purchase order line`
+          );
+          continue;
+        }
+        if (!canEditLines) {
+          errors.push(
+            `Planning action ${planningActionId} changes a purchase order line, which needs Edit on Purchase Orders`
+          );
+          continue;
+        }
+        eligible.push({ planningActionId, row });
       }
-      const datePromised =
-        (row.type === "Expedite" || row.type === "Defer") &&
-        promisedDateOf(line) !== null;
-      if (
-        !isPurchaseOrderEditableFromPlanning(line.purchaseOrderStatus) ||
-        datePromised
-      ) {
-        // In approval or sent, or a date the supplier promised (which the
-        // required date cannot move): review on the order instead.
-        requiresManualAction.push({
-          id: planningActionId,
-          purchaseOrderId: line.purchaseOrderId
-        });
-        continue;
-      }
-      if (row.type === "Cancel" && !mayDeleteLines) {
-        errors.push(
-          `Planning action ${planningActionId} deletes a purchase order line, which needs delete permission`
-        );
-        continue;
-      }
-      toClaim.push({ planningActionId, row, line });
-    }
 
-    let outcome: Awaited<
-      ReturnType<typeof service.applyPurchasingPlanningActions>
-    >;
-    try {
-      outcome = await service.applyPurchasingPlanningActions(db, {
+      // One statement: the id list goes to Postgres as a parameter, never into
+      // a PostgREST URL.
+      const lineIds = [
+        ...new Set(eligible.map(({ row }) => row.purchaseOrderLineId!))
+      ];
+      let lineById: Map<string, PlanningLine>;
+      try {
+        const lines =
+          lineIds.length > 0
+            ? await db
+                .selectFrom("purchaseOrderLine as pol")
+                .innerJoin("purchaseOrder as po", (join) =>
+                  join
+                    .onRef("po.id", "=", "pol.purchaseOrderId")
+                    .on("po.companyId", "=", companyId)
+                )
+                .leftJoin("purchaseOrderDelivery as pod", "pod.id", "po.id")
+                .select([
+                  "pol.id",
+                  "pol.purchaseOrderId",
+                  "pol.conversionFactor",
+                  "pol.promisedDate",
+                  "po.status as purchaseOrderStatus",
+                  "pod.receiptPromisedDate"
+                ])
+                .where("pol.id", "in", lineIds)
+                .where("pol.companyId", "=", companyId)
+                .execute()
+            : [];
+        lineById = new Map(lines.map((line) => [line.id, line]));
+      } catch (err) {
+        return ctx.error(
+          "internal",
+          "Failed to read the planning actions' purchase order lines",
+          err
+        );
+      }
+
+      const mayDeleteLines = ctx.can({ "purchasing.purchaseOrders": "Full" });
+      const toClaim: {
+        planningActionId: string;
+        row: (typeof eligible)[number]["row"];
+        line: PlanningLine;
+      }[] = [];
+      for (const { planningActionId, row } of eligible) {
+        const line = lineById.get(row.purchaseOrderLineId!);
+        if (!line) {
+          errors.push(
+            `Purchase order line for planning action ${planningActionId} not found`
+          );
+          continue;
+        }
+        const datePromised =
+          (row.type === "Expedite" || row.type === "Defer") &&
+          promisedDateOf(line) !== null;
+        if (
+          !isPurchaseOrderEditableFromPlanning(line.purchaseOrderStatus) ||
+          datePromised
+        ) {
+          // In approval or sent, or a date the supplier promised (which the
+          // required date cannot move): review on the order instead.
+          requiresManualAction.push({
+            id: planningActionId,
+            purchaseOrderId: line.purchaseOrderId
+          });
+          continue;
+        }
+        if (row.type === "Cancel" && !mayDeleteLines) {
+          errors.push(
+            `Planning action ${planningActionId} deletes a purchase order line, which needs delete permission`
+          );
+          continue;
+        }
+        toClaim.push({ planningActionId, row, line });
+      }
+
+      // ── Writes ──
+      const transferOutcome = await applyTransferPlanningActions({
+        db: ctx.asSystem.pg,
         companyId,
-        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId,
-        actions: toClaim.map(({ planningActionId, row, line }) => ({
-          planningActionId,
-          type: row.type as
-            | "Expedite"
-            | "Defer"
-            | "Increase"
-            | "Decrease"
-            | "Cancel",
-          lineId: line.id,
-          purchaseOrderId: line.purchaseOrderId,
-          suggestedDate: row.suggestedDate ?? null,
-          suggestedQuantity:
-            row.suggestedQuantity === null ||
-            row.suggestedQuantity === undefined
-              ? null
-              : Number(row.suggestedQuantity)
-        }))
+        planningActionIds: transferIds,
+        canEditProjects: ctx.can({ "projects.projects": "Edit" })
       });
-    } catch (err) {
-      return ctx.error(
-        "internal",
-        `Failed to apply planning actions: ${
-          err instanceof Error ? err.message : "unknown error"
-        }`,
-        err
-      );
-    }
-    applied.push(...outcome.applied);
-    requiresManualAction.push(...outcome.refused);
-    for (const id of outcome.alreadyApplied) {
-      errors.push(`Planning action ${id} was already applied`);
-    }
-    for (const failure of outcome.failed) {
-      errors.push(`Planning action ${failure.id}: ${failure.message}`);
-    }
+      applied.push(...transferOutcome.applied);
+      errors.push(...transferOutcome.errors);
 
-    // Committed targets are not failures, but "Applied 0" as a success is a
-    // lie: name the manual-review count, and report success only when
-    // something was applied (or nothing needed review).
-    const manualCount = requiresManualAction.length;
-    const messageParts = [
-      `Applied ${applied.length} planning action${applied.length === 1 ? "" : "s"}`
-    ];
-    const transferCount = transferOutcome.transfers.length;
-    if (transferCount > 0) {
-      messageParts.push(
-        `created ${transferCount} Draft project stock transfer${transferCount === 1 ? "" : "s"}`
-      );
-    }
-    if (manualCount > 0) {
-      messageParts.push(
-        `${manualCount} target${manualCount === 1 ? " is" : "s are"} committed — review on the order`
-      );
-    }
-    if (errors.length > 0) messageParts.push(`${errors.length} failed`);
-    return {
-      success:
-        errors.length === 0 && !(applied.length === 0 && manualCount > 0),
-      message: messageParts.join("; "),
-      applied,
-      transfers: transferOutcome.transfers,
-      requiresManualAction,
-      errors: errors.length > 0 ? errors : undefined
-    };
-  }
+      // Planned orders: one transaction for the whole batch. Deleting a planned
+      // order for a Cancel needs no delete permission: it is a suggestion, not
+      // a document. MRP re-plans once the whole batch is written, as after a
+      // firm or an edit (`replanAfterPlannedOrderChanges`).
+      const plannedOutcome = await applyPlannedOrderTargets(db, {
+        companyId,
+        userId: ctx.auditUserId,
+        orderType: "Buy",
+        targets: plannedOrderTargets
+      });
+      applied.push(...plannedOutcome.applied);
+      errors.push(...plannedOutcome.errors);
+      for (const id of plannedOutcome.changedPlannedOrderIds) {
+        changedPlannedOrderIds.add(id);
+      }
+
+      // PO lines: ONE transaction. A failure rolls all of them back (their
+      // actions stay Open) and is listed, since the writes above stand.
+      try {
+        const outcome = await service.applyPurchasingPlanningActions(db, {
+          companyId,
+          companyGroupId: ctx.company.groupId,
+          userId: ctx.auditUserId,
+          actions: toClaim.map(({ planningActionId, row, line }) => ({
+            planningActionId,
+            type: row.type as
+              | "Expedite"
+              | "Defer"
+              | "Increase"
+              | "Decrease"
+              | "Cancel",
+            lineId: line.id,
+            purchaseOrderId: line.purchaseOrderId,
+            suggestedDate: row.suggestedDate ?? null,
+            suggestedQuantity: planningActionQuantity(row.suggestedQuantity)
+          }))
+        });
+        applied.push(...outcome.applied);
+        requiresManualAction.push(...outcome.refused);
+        for (const id of outcome.alreadyApplied) {
+          errors.push(`Planning action ${id} was already applied`);
+        }
+        for (const failure of outcome.failed) {
+          errors.push(`Planning action ${failure.id}: ${failure.message}`);
+        }
+      } catch (err) {
+        logger.error(
+          "Failed to apply planning actions to purchase order lines",
+          {
+            companyId,
+            planningActionIds: toClaim.map((a) => a.planningActionId),
+            error: err
+          }
+        );
+        errors.push(
+          `Failed to apply planning actions: ${
+            err instanceof Error ? err.message : "unknown error"
+          }`
+        );
+      }
+
+      // Committed targets are not failures, but "Applied 0" as a success is a
+      // lie: name the manual-review count, and report success only when
+      // something was applied (or nothing needed review).
+      const manualCount = requiresManualAction.length;
+      const messageParts = [
+        `Applied ${applied.length} planning action${applied.length === 1 ? "" : "s"}`
+      ];
+      const transferCount = transferOutcome.transfers.length;
+      if (transferCount > 0) {
+        messageParts.push(
+          `created ${transferCount} Draft project stock transfer${transferCount === 1 ? "" : "s"}`
+        );
+      }
+      if (manualCount > 0) {
+        messageParts.push(
+          `${manualCount} target${manualCount === 1 ? " is" : "s are"} committed — review on the order`
+        );
+      }
+      if (errors.length > 0) messageParts.push(`${errors.length} failed`);
+      return {
+        success:
+          errors.length === 0 && !(applied.length === 0 && manualCount > 0),
+        message: messageParts.join("; "),
+        applied,
+        transfers: transferOutcome.transfers,
+        requiresManualAction,
+        errors: errors.length > 0 ? errors : undefined
+      };
+    })
 });
 /**
  * Dismiss purchasing suggestions.
@@ -4923,7 +5254,7 @@ export const applyPlanningActions = defineServiceFn({
  */
 export const dismissPurchasingPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.materialPlanning": "Edit" },
 
   async run(ctx, { planningActionIds: ids }) {
     const result = await dismissPlanningActions(ctx.asSystem.pg, {
@@ -4959,7 +5290,7 @@ export const dismissPurchasingPlanningActions = defineServiceFn({
  */
 export const reopenPurchasingPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.materialPlanning": "Edit" },
 
   async run(ctx, { planningActionIds: ids }) {
     const result = await reopenDismissedPlanningActions(ctx.asSystem.pg, {
@@ -4997,7 +5328,7 @@ export const reopenPurchasingPlanningActions = defineServiceFn({
  */
 export const assignPurchasingPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds, assignee: z.string().optional() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.materialPlanning": "Edit" },
 
   async run(ctx, { planningActionIds: ids, assignee }) {
     const companyId = ctx.company.id;
@@ -5034,8 +5365,18 @@ export const assignPurchasingPlanningActions = defineServiceFn({
   }
 });
 /**
- * Convert supplier quote to order
+ * Create a purchase order from supplier quote lines.
  *
+ * @remarks
+ * Creates a purchase order from the quote lines in `selectedLines`, keyed by
+ * quote line id with the quantity, price and tax chosen for each. A line left
+ * out, or with a quantity of 0, is not ordered. The order takes the quote's
+ * supplier, contact, location, reference, currency and exchange rate, and the
+ * supplier's payment and shipping settings. Refused while supplier approval is
+ * on and the quote's supplier is not Active.
+ *
+ * @param id - The supplier quote's id.
+ * @param selectedLines - The quote lines to order, keyed by quote line id.
  * @mcp
  */
 export const convertSupplierQuoteToOrder = defineServiceFn({
@@ -5043,8 +5384,35 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
     id: z.string(),
     selectedLines: z.record(z.string(), z.unknown())
   }),
-  permission: { update: "purchasing" },
+  permission: supplierQuoteToPurchaseOrderPermission,
   async run(ctx, input) {
+    const system = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const quote = await system
+      .from("supplierQuote")
+      .select("supplierId")
+      .eq("id", input.id)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (quote.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the supplier quote",
+        quote.error
+      );
+    }
+    if (
+      quote.data?.supplierId &&
+      (await isApprovalRequired(system, "supplier", companyId))
+    ) {
+      const supplier = await service.getSupplier(system, quote.data.supplierId);
+      if (supplier.data?.status !== "Active") {
+        return ctx.error(
+          "rule",
+          "Cannot convert to order: supplier is not approved (Active)"
+        );
+      }
+    }
     return unwrap(
       ctx,
       await service.convertSupplierQuoteToOrder(
@@ -5057,18 +5425,19 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
 });
 
 /**
- * Delete purchase order line
+ * Delete one line from a purchase order.
  *
  * @remarks
  * Refused in Needs Approval, Completed and Closed, on a released order (lower
  * the line's quantity instead), and for a line with anything received or
- * invoiced.
+ * invoiced. Deleting a line also takes a planning order off the planning
+ * approval bypass.
  *
  * @mcp destructive
  */
 export const deletePurchaseOrderLine = defineServiceFn({
   input: z.looseObject({ purchaseOrderLineId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Full" },
   async run(ctx, input) {
     const line = await service.getPurchaseOrderLineForAmendment(
       ctx,
@@ -5101,13 +5470,22 @@ export const deletePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Duplicate purchase order
+ * Copy a purchase order into a new Draft order.
  *
+ * @remarks
+ * Creates a Draft order for the same supplier, contact, location, reference,
+ * currency, type, notes, delivery location and requested date, numbered from
+ * the `purchaseOrder` sequence, then copies the source's lines onto it.
+ * Receipt and invoice progress is not copied. When the lines cannot be copied,
+ * the new order is deleted again. Returns the new order's `id` and
+ * `purchaseOrderId`.
+ *
+ * @param sourcePurchaseOrderId - The purchase order to copy (its id).
  * @mcp
  */
 export const duplicatePurchaseOrder = defineServiceFn({
   input: z.looseObject({ sourcePurchaseOrderId: z.string() }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5120,13 +5498,17 @@ export const duplicatePurchaseOrder = defineServiceFn({
 });
 
 /**
- * Delete supplier
+ * Delete a supplier.
+ *
+ * @remarks
+ * Deletes the supplier by `supplierId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deleteSupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.suppliers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5139,7 +5521,11 @@ export const deleteSupplier = defineServiceFn({
 });
 
 /**
- * Delete supplier contact
+ * Delete a supplier's contact.
+ *
+ * @remarks
+ * Deletes the contact record behind `supplierContactId`. Fails when that is
+ * not one of the supplier's contacts.
  *
  * @mcp destructive
  */
@@ -5148,7 +5534,7 @@ export const deleteSupplierContact = defineServiceFn({
     supplierId: z.string(),
     supplierContactId: z.string()
   }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.suppliers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5162,7 +5548,11 @@ export const deleteSupplierContact = defineServiceFn({
 });
 
 /**
- * Delete supplier location
+ * Delete a supplier's location.
+ *
+ * @remarks
+ * Deletes the location's address record. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5171,7 +5561,7 @@ export const deleteSupplierLocation = defineServiceFn({
     supplierId: z.string(),
     supplierLocationId: z.string()
   }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.suppliers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5185,13 +5575,17 @@ export const deleteSupplierLocation = defineServiceFn({
 });
 
 /**
- * Delete supplier bank account
+ * Delete a supplier's bank account.
+ *
+ * @remarks
+ * Needs Full on bank accounts in accounting. Fails when nothing was deleted:
+ * the record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deleteSupplierBankAccount = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "accounting" },
+  permission: { "accounting.bankAccounts": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5204,13 +5598,17 @@ export const deleteSupplierBankAccount = defineServiceFn({
 });
 
 /**
- * Lists a supplier's bank accounts
+ * List a supplier's bank accounts.
+ *
+ * @remarks
+ * Sorted by name. Needs View on bank accounts in accounting, not only on
+ * suppliers.
  *
  * @mcp read
  */
 export const getSupplierBankAccounts = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "accounting" },
+  permission: { "accounting.bankAccounts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5223,10 +5621,11 @@ export const getSupplierBankAccounts = defineServiceFn({
 });
 
 /**
- * Create a supplier bank account
+ * Add a bank account to a supplier.
  *
  * @remarks
- * Upsert supplier bank account
+ * Needs Create on bank accounts in accounting. Always creates a new account; a
+ * sent `id` is ignored.
  *
  * @mcp
  */
@@ -5246,10 +5645,12 @@ export const createSupplierBankAccount = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Ignored: a new account is always created and given its own id."
+      )
       .optional()
   }),
-  permission: { create: "accounting" },
+  permission: { "accounting.bankAccounts": "Create" },
   async run(ctx, input) {
     return await service.upsertSupplierBankAccount(
       ctx.asSystem.pg,
@@ -5259,11 +5660,13 @@ export const createSupplierBankAccount = defineServiceFn({
 });
 
 /**
- * Update a supplier bank account
+ * Change a supplier's bank account.
  *
  * @remarks
- * Upsert supplier bank account
+ * Needs Edit on bank accounts in accounting. The account is matched on `id`
+ * and `supplierId` together, so an account of another supplier is not changed.
  *
+ * @param id - The bank account to change.
  * @mcp
  */
 export const updateSupplierBankAccount = defineServiceFn({
@@ -5281,13 +5684,10 @@ export const updateSupplierBankAccount = defineServiceFn({
       swiftBic: z.string().optional(),
       notes: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The bank account to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "accounting" },
+  permission: { "accounting.bankAccounts": "Edit" },
   async run(ctx, input) {
     return await service.upsertSupplierBankAccount(
       ctx.asSystem.pg,
@@ -5297,13 +5697,18 @@ export const updateSupplierBankAccount = defineServiceFn({
 });
 
 /**
- * Delete supplier process
+ * Remove a process from a supplier.
+ *
+ * @remarks
+ * Deletes the supplier's process entry (its minimum cost and lead time for the
+ * process) by `supplierProcessId`. Fails when nothing was deleted: the record
+ * does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deleteSupplierProcess = defineServiceFn({
   input: z.looseObject({ supplierProcessId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "resources.processes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5316,13 +5721,17 @@ export const deleteSupplierProcess = defineServiceFn({
 });
 
 /**
- * Delete supplier quote
+ * Delete a supplier quote.
+ *
+ * @remarks
+ * Deletes the quote by `supplierQuoteId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deleteSupplierQuote = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5335,13 +5744,17 @@ export const deleteSupplierQuote = defineServiceFn({
 });
 
 /**
- * Delete supplier quote line
+ * Delete one line from a supplier quote.
+ *
+ * @remarks
+ * Fails when nothing was deleted: the record does not exist or is not the
+ * caller's to delete.
  *
  * @mcp destructive
  */
 export const deleteSupplierQuoteLine = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5354,13 +5767,17 @@ export const deleteSupplierQuoteLine = defineServiceFn({
 });
 
 /**
- * Delete supplier type
+ * Delete a supplier type.
+ *
+ * @remarks
+ * Deletes the type by `supplierTypeId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deleteSupplierType = defineServiceFn({
   input: z.looseObject({ supplierTypeId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.types": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5373,13 +5790,17 @@ export const deleteSupplierType = defineServiceFn({
 });
 
 /**
- * Get purchase order
+ * Get a purchase order's header.
+ *
+ * @remarks
+ * The purchase orders view row for the order: status, supplier, totals and
+ * dates. `purchaseOrderId` is the order's id, not its readable number.
  *
  * @mcp read
  */
 export const getPurchaseOrder = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5406,7 +5827,7 @@ export const getPurchaseOrder = defineServiceFn({
  */
 export const getPurchaseOrderApproval = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string().min(1) }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, { purchaseOrderId }) {
     // approvalRequest has no RLS policies: prove the caller can see the order.
     const order = await ctx.asCaller.supabase
@@ -5447,7 +5868,11 @@ export const getPurchaseOrderApproval = defineServiceFn({
 });
 
 /**
- * Get purchase orders
+ * List purchase orders, newest number first.
+ *
+ * @remarks
+ * `search` matches the order or any of its lines (every word must occur);
+ * `status` and `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -5463,7 +5888,7 @@ export const getPurchaseOrders = defineServiceFn({
     status: z.enum(purchaseOrderStatusType).nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5477,13 +5902,17 @@ export const getPurchaseOrders = defineServiceFn({
 });
 
 /**
- * Get purchase order delivery
+ * Get a purchase order's delivery details.
+ *
+ * @remarks
+ * Delivery location, shipping method, requested and promised dates, drop
+ * shipment, incoterm and shipping cost.
  *
  * @mcp read
  */
 export const getPurchaseOrderDelivery = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5496,13 +5925,31 @@ export const getPurchaseOrderDelivery = defineServiceFn({
 });
 
 /**
- * Get purchase order payment
+ * The receipts a force delete of the order would reverse, named in the force
+ * delete modal and banner (`getPurchaseOrderForceDeleteReceipts`).
+ */
+export const getPurchaseOrderForceDeleteReceipts = defineServiceFn({
+  input: z.object({ purchaseOrderId: z.string().min(1) }),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx, { purchaseOrderId }) {
+    return service.getPurchaseOrderForceDeleteReceipts(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      purchaseOrderId
+    });
+  }
+});
+
+/**
+ * Get a purchase order's payment details.
+ *
+ * @remarks
+ * The payment term and the invoice-to supplier, contact and location.
  *
  * @mcp read
  */
 export const getPurchaseOrderPayment = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5515,13 +5962,16 @@ export const getPurchaseOrderPayment = defineServiceFn({
 });
 
 /**
- * Get purchase order lines
+ * List a purchase order's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
 export const getPurchaseOrderLines = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5534,13 +5984,16 @@ export const getPurchaseOrderLines = defineServiceFn({
 });
 
 /**
- * Get purchase order line
+ * Get one purchase order line.
+ *
+ * @remarks
+ * By `purchaseOrderLineId`.
  *
  * @mcp read
  */
 export const getPurchaseOrderLine = defineServiceFn({
   input: z.looseObject({ purchaseOrderLineId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5553,25 +6006,53 @@ export const getPurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Get purchasing documents assigned to me
+ * List the purchasing documents assigned to the caller.
+ *
+ * @remarks
+ * Purchase orders, supplier quotes and purchase invoices whose assignee is the
+ * caller, oldest first, each with a `type`. Only the document types the caller
+ * can view are listed.
  *
  * @mcp read
  */
 export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "purchasing" },
+  permission: {
+    anyOf: [
+      { "purchasing.purchaseOrders": "View" },
+      { "purchasing.supplierQuotes": "View" },
+      { "invoicing.purchaseInvoices": "View" }
+    ]
+  } as const,
   async run(ctx) {
-    return await service.getPurchasingDocumentsAssignedToMe(
+    const docs = await service.getPurchasingDocumentsAssignedToMe(
       ctx.asCaller.supabase,
       ctx.auditUserId,
       ctx.company.id
     );
+    // RLS reads the whole module, so each type checks its own page.
+    const can = {
+      purchaseOrder: ctx.can({ "purchasing.purchaseOrders": "View" }),
+      supplierQuote: ctx.can({ "purchasing.supplierQuotes": "View" }),
+      purchaseInvoice: ctx.can({ "invoicing.purchaseInvoices": "View" })
+    };
+    return docs.filter((doc) => can[doc.type as keyof typeof can]);
   }
 });
 
 /**
- * Get purchasing planning
+ * Get a location's purchasing plan by week.
  *
+ * @remarks
+ * One row per item and netting segment over the weekly `periods`. `search`
+ * matches the item name or number. `actionTypes` keeps items with an open
+ * planning action of those types, and `actionAssignees` those whose action is
+ * assigned to one of those users.
+ *
+ * @param locationId - The location to plan.
+ * @param periods - The weekly period ids, earliest first, from
+ *   `shared_getPlanningPeriods` for the same location.
+ * @param asOf - The location's today (YYYY-MM-DD).
  * @mcp read
  */
 export const getPurchasingPlanning = defineServiceFn({
@@ -5589,7 +6070,7 @@ export const getPurchasingPlanning = defineServiceFn({
     actionTypes: z.array(z.string()).optional(),
     actionAssignees: z.array(z.string()).optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.materialPlanning": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5605,13 +6086,16 @@ export const getPurchasingPlanning = defineServiceFn({
 });
 
 /**
- * Get supplier
+ * Get a supplier by id.
+ *
+ * @remarks
+ * The suppliers view row.
  *
  * @mcp read
  */
 export const getSupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5624,13 +6108,17 @@ export const getSupplier = defineServiceFn({
 });
 
 /**
- * Get supplier contact
+ * Get a supplier contact with the person's details.
+ *
+ * @remarks
+ * By `supplierContactId`: the link to the supplier plus the contact's name,
+ * title, email, phones and notes.
  *
  * @mcp read
  */
 export const getSupplierContact = defineServiceFn({
   input: z.looseObject({ supplierContactId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5644,13 +6132,17 @@ export const getSupplierContact = defineServiceFn({
 });
 
 /**
- * Get supplier contacts
+ * List a supplier's contacts.
+ *
+ * @remarks
+ * Each with the person's details and the linked user's active flag, when there
+ * is one.
  *
  * @mcp read
  */
 export const getSupplierContacts = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5663,13 +6155,19 @@ export const getSupplierContacts = defineServiceFn({
 });
 
 /**
- * Get supplier interaction
+ * Get the documents raised under a supplier interaction.
  *
+ * @remarks
+ * The RFQ, supplier quotes, purchase orders and purchase invoices that share
+ * one supplier interaction. Null when `opportunityId` is null.
+ *
+ * @param opportunityId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document); null answers null.
  * @mcp read
  */
 export const getSupplierInteraction = defineServiceFn({
   input: z.looseObject({ opportunityId: z.string().nullable() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5682,13 +6180,25 @@ export const getSupplierInteraction = defineServiceFn({
 });
 
 /**
- * Get supplier interaction documents
+ * List the files on a supplier interaction.
  *
+ * @remarks
+ * The files on the Files tab of a purchase order, supplier quote or RFQ. An
+ * empty list when the files cannot be read.
+ *
+ * @param interactionId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document).
  * @mcp read
  */
 export const getSupplierInteractionDocuments = defineServiceFn({
   input: z.looseObject({ interactionId: z.string() }),
-  permission: { view: "purchasing" },
+  // Read for an invoice too: a cross-module reader.
+  permission: {
+    anyOf: [
+      { "purchasing.purchaseOrders": "View" },
+      { "invoicing.purchaseInvoices": "View" }
+    ]
+  },
   async run(ctx, input) {
     return await service.getSupplierInteractionDocuments(
       ctx.asCaller.supabase,
@@ -5699,13 +6209,18 @@ export const getSupplierInteractionDocuments = defineServiceFn({
 });
 
 /**
- * Get supplier interaction line documents
+ * List the files on a line of a supplier interaction.
  *
+ * @remarks
+ * The files on the Files tab of one purchase order, supplier quote or RFQ
+ * line. An empty list when the files cannot be read.
+ *
+ * @param lineId - The document line's id.
  * @mcp read
  */
 export const getSupplierInteractionLineDocuments = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return await service.getSupplierInteractionLineDocuments(
       ctx.asCaller.supabase,
@@ -5716,13 +6231,16 @@ export const getSupplierInteractionLineDocuments = defineServiceFn({
 });
 
 /**
- * Get supplier locations
+ * List a supplier's locations.
+ *
+ * @remarks
+ * Each with its address and country.
  *
  * @mcp read
  */
 export const getSupplierLocations = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5735,13 +6253,14 @@ export const getSupplierLocations = defineServiceFn({
 });
 
 /**
- * Get supplier location
+ * Get one supplier location with its address.
  *
+ * @param supplierContactId - The supplier location's id (not a contact id).
  * @mcp read
  */
 export const getSupplierLocation = defineServiceFn({
   input: z.looseObject({ supplierContactId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5754,13 +6273,16 @@ export const getSupplierLocation = defineServiceFn({
 });
 
 /**
- * Get supplier payment
+ * Get a supplier's payment settings.
+ *
+ * @remarks
+ * The payment term and the invoice-to supplier, contact and location.
  *
  * @mcp read
  */
 export const getSupplierPayment = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5773,13 +6295,16 @@ export const getSupplierPayment = defineServiceFn({
 });
 
 /**
- * Get supplier processes by process
+ * List the suppliers that offer a process.
+ *
+ * @remarks
+ * Rows of the supplier processes view for `processId`.
  *
  * @mcp read
  */
 export const getSupplierProcessesByProcess = defineServiceFn({
   input: z.looseObject({ processId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "resources.processes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5792,13 +6317,16 @@ export const getSupplierProcessesByProcess = defineServiceFn({
 });
 
 /**
- * Get supplier processes by supplier
+ * List the processes a supplier offers.
+ *
+ * @remarks
+ * Rows of the supplier processes view for `supplierId`.
  *
  * @mcp read
  */
 export const getSupplierProcessesBySupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5811,13 +6339,16 @@ export const getSupplierProcessesBySupplier = defineServiceFn({
 });
 
 /**
- * Get supplier quote
+ * Get a supplier quote by id.
+ *
+ * @remarks
+ * The supplier quotes view row.
  *
  * @mcp read
  */
 export const getSupplierQuote = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5830,13 +6361,16 @@ export const getSupplierQuote = defineServiceFn({
 });
 
 /**
- * Get supplier quote by external link id
+ * Get the supplier quote behind a share link.
+ *
+ * @remarks
+ * `externalLinkId` is the id in the quote's share link.
  *
  * @mcp read
  */
 export const getSupplierQuoteByExternalLinkId = defineServiceFn({
   input: z.looseObject({ externalLinkId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5849,7 +6383,10 @@ export const getSupplierQuoteByExternalLinkId = defineServiceFn({
 });
 
 /**
- * Get supplier quotes
+ * List supplier quotes, newest number first.
+ *
+ * @remarks
+ * `search` matches the quote or any of its lines (every word must occur).
  *
  * @mcp read
  */
@@ -5863,7 +6400,7 @@ export const getSupplierQuotes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5877,13 +6414,16 @@ export const getSupplierQuotes = defineServiceFn({
 });
 
 /**
- * Get supplier quote line
+ * Get one supplier quote line.
+ *
+ * @remarks
+ * By `supplierQuoteLineId`.
  *
  * @mcp read
  */
 export const getSupplierQuoteLine = defineServiceFn({
   input: z.looseObject({ supplierQuoteLineId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5896,13 +6436,16 @@ export const getSupplierQuoteLine = defineServiceFn({
 });
 
 /**
- * Get supplier quote lines
+ * List a supplier quote's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
 export const getSupplierQuoteLines = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5915,13 +6458,16 @@ export const getSupplierQuoteLines = defineServiceFn({
 });
 
 /**
- * Get supplier quote line prices
+ * List the prices quoted for one supplier quote line.
+ *
+ * @remarks
+ * One row per quantity the supplier priced.
  *
  * @mcp read
  */
 export const getSupplierQuoteLinePrices = defineServiceFn({
   input: z.looseObject({ supplierQuoteLineId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5934,13 +6480,16 @@ export const getSupplierQuoteLinePrices = defineServiceFn({
 });
 
 /**
- * Get supplier quote line prices by quote id
+ * List the prices quoted for every line of a supplier quote.
+ *
+ * @remarks
+ * Ordered by line.
  *
  * @mcp read
  */
 export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5953,13 +6502,17 @@ export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
 });
 
 /**
- * Get supplier shipping
+ * Get a supplier's shipping settings.
+ *
+ * @remarks
+ * The shipping supplier, contact and location, shipping method, incoterm and
+ * incoterm location.
  *
  * @mcp read
  */
 export const getSupplierShipping = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5972,13 +6525,18 @@ export const getSupplierShipping = defineServiceFn({
 });
 
 /**
- * Get supplier report contacts
+ * Get the contacts printed for suppliers on reports.
+ *
+ * @remarks
+ * For each id in `supplierIds`, three lists: the purchasing contacts, the
+ * payment (invoice) contacts and locations, and the shipping contacts and
+ * locations.
  *
  * @mcp read
  */
 export const getSupplierReportContacts = defineServiceFn({
   input: z.looseObject({ supplierIds: z.array(z.string()) }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5992,7 +6550,11 @@ export const getSupplierReportContacts = defineServiceFn({
 });
 
 /**
- * Get suppliers
+ * List suppliers by name.
+ *
+ * @remarks
+ * `search` matches the supplier name, `type` is a supplier type id, and
+ * `status` is Active, Inactive, Pending or Rejected.
  *
  * @mcp read
  */
@@ -6008,7 +6570,7 @@ export const getSuppliers = defineServiceFn({
     type: z.string().nullable().optional(),
     status: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6022,13 +6584,16 @@ export const getSuppliers = defineServiceFn({
 });
 
 /**
- * Get suppliers list
+ * List every supplier's id and name.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
 export const getSuppliersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6038,13 +6603,13 @@ export const getSuppliersList = defineServiceFn({
 });
 
 /**
- * Get supplier type
+ * Get a supplier type by id.
  *
  * @mcp read
  */
 export const getSupplierType = defineServiceFn({
   input: z.looseObject({ supplierTypeId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.types": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6057,7 +6622,10 @@ export const getSupplierType = defineServiceFn({
 });
 
 /**
- * Get supplier types
+ * List supplier types by name.
+ *
+ * @remarks
+ * `search` matches the type name.
  *
  * @mcp read
  */
@@ -6071,7 +6639,7 @@ export const getSupplierTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: "employee",
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6085,13 +6653,16 @@ export const getSupplierTypes = defineServiceFn({
 });
 
 /**
- * Get supplier types list
+ * List every supplier type's id and name.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
 export const getSupplierTypesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.types": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6101,7 +6672,13 @@ export const getSupplierTypesList = defineServiceFn({
 });
 
 /**
- * Insert supplier contact
+ * Add a contact to a supplier.
+ *
+ * @remarks
+ * Creates the contact and its link to the supplier in one transaction;
+ * `supplierLocationId` puts it at one of the supplier's locations. Refused
+ * when the contact has neither a name nor an email, when the company requires
+ * an email and none is given, or when the supplier or location is not found.
  *
  * @mcp
  */
@@ -6129,7 +6706,7 @@ export const insertSupplierContact = defineServiceFn({
     supplierLocationId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.suppliers": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6142,7 +6719,11 @@ export const insertSupplierContact = defineServiceFn({
 });
 
 /**
- * Insert supplier location
+ * Add a location to a supplier.
+ *
+ * @remarks
+ * Creates the address, then the location `name` on it. The two writes are
+ * separate: when the location cannot be saved, the address stays.
  *
  * @mcp
  */
@@ -6160,7 +6741,7 @@ export const insertSupplierLocation = defineServiceFn({
     }),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.suppliers": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6173,13 +6754,18 @@ export const insertSupplierLocation = defineServiceFn({
 });
 
 /**
- * Update purchase order exchange rate
+ * Set a purchase order's exchange rate.
  *
+ * @remarks
+ * Refused in Needs Approval, Completed and Closed. A rate that takes a
+ * released order above its approved amount sends it back to Needs Approval.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const updatePurchaseOrderExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
     return service.amendPurchaseOrder(ctx, input.id, async () =>
       unwrap(
@@ -6203,7 +6789,7 @@ export const updatePurchaseOrderExchangeRate = defineServiceFn({
  */
 export const updatePurchaseOrderFavorite = defineServiceFn({
   input: z.looseObject({ id: z.string(), favorite: z.boolean() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6216,8 +6802,14 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
 });
 
 /**
- * Update supplier contact
+ * Change a supplier contact's details.
  *
+ * @remarks
+ * A field left out keeps its value; a blank one clears it. Refused when the
+ * contact would have neither a name nor an email, or no email while the
+ * company requires one.
+ *
+ * @param contactId - The contact's id (not the supplier contact's).
  * @mcp
  */
 export const updateSupplierContact = defineServiceFn({
@@ -6244,21 +6836,41 @@ export const updateSupplierContact = defineServiceFn({
     supplierLocationId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.supplierContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        supplierLocationId: input.supplierLocationId,
+        customFields: input.customFields as never
+      })
+    );
+    return (
+      settled.data ??
+      ctx.error("notFound", "No supplier contact has this contact id")
     );
   }
 });
 
 /**
- * Update supplier location
+ * Change a supplier location's address.
  *
+ * @remarks
+ * Writes the location's `name` and its address fields.
+ *
+ * @param addressId - The id of the location's address (not the supplier
+ *   location's).
  * @mcp
  */
 export const updateSupplierLocation = defineServiceFn({
@@ -6275,20 +6887,30 @@ export const updateSupplierLocation = defineServiceFn({
     }),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        customFields: input.customFields as never
+      })
+    );
+    return (
+      settled.data ??
+      ctx.error("notFound", "No supplier location has this address id")
     );
   }
 });
 
 /**
- * Update supplier payment
+ * Change a supplier's payment settings.
+ *
+ * @remarks
+ * Sets the invoice-to supplier, contact and location and the payment term of
+ * `supplierId`.
  *
  * @mcp
  */
@@ -6301,7 +6923,7 @@ export const updateSupplierPayment = defineServiceFn({
     paymentTermId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6314,13 +6936,17 @@ export const updateSupplierPayment = defineServiceFn({
 });
 
 /**
- * Update supplier quote exchange rate
+ * Set a supplier quote's exchange rate.
  *
+ * @remarks
+ * Also stamps when the rate was set. Fails when no quote matches `id`.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuoteExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6333,8 +6959,13 @@ export const updateSupplierQuoteExchangeRate = defineServiceFn({
 });
 
 /**
- * Update supplier quote status
+ * Set a supplier quote's status.
  *
+ * @remarks
+ * `assignee` accepts only null, which clears the quote's assignee. Fails when
+ * no quote matches `id`.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuoteStatus = defineServiceFn({
@@ -6343,7 +6974,7 @@ export const updateSupplierQuoteStatus = defineServiceFn({
     status: z.enum(["Draft", "Active", "Expired", "Declined", "Cancelled"]),
     assignee: z.null().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6356,7 +6987,11 @@ export const updateSupplierQuoteStatus = defineServiceFn({
 });
 
 /**
- * Update supplier shipping
+ * Change a supplier's shipping settings.
+ *
+ * @remarks
+ * Sets the shipping supplier, contact and location, shipping method, incoterm
+ * and incoterm location of `supplierId`.
  *
  * @mcp
  */
@@ -6385,7 +7020,7 @@ export const updateSupplierShipping = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6398,13 +7033,17 @@ export const updateSupplierShipping = defineServiceFn({
 });
 
 /**
- * Get supplier tax
+ * Get a supplier's tax settings.
+ *
+ * @remarks
+ * Tax and VAT numbers, EORI, exemption and default tax code. Null when the
+ * supplier has none.
  *
  * @mcp read
  */
 export const getSupplierTax = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6417,7 +7056,11 @@ export const getSupplierTax = defineServiceFn({
 });
 
 /**
- * Update supplier tax
+ * Change a supplier's tax settings.
+ *
+ * @remarks
+ * Sets the tax and VAT numbers, EORI, exemption flag, reason and certificate,
+ * and default tax code of `supplierId`.
  *
  * @mcp
  */
@@ -6444,9 +7087,10 @@ export const updateSupplierTax = defineServiceFn({
       .nullable()
       .optional(),
     taxExemptionCertificateNumber: z.string().optional(),
-    taxExemptionCertificatePath: z.string().nullable().optional()
+    taxExemptionCertificatePath: z.string().nullable().optional(),
+    taxCodeId: z.string().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6459,11 +7103,83 @@ export const updateSupplierTax = defineServiceFn({
 });
 
 /**
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier
+ * Assign a tax code to suppliers
  *
  * @remarks
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier. LLM can create a PO with just supplierId.
- * The order starts as Draft (or Planned): finalize it to release it, through approval when a rule applies.
+ * Sets the tax code (`supplierTax.taxCodeId`) of each supplier to one active
+ * tax code of the company. New purchase lines for these suppliers default to
+ * it.
+ *
+ * @param ids - The suppliers to update.
+ * @param taxCodeId - An active tax code of the company.
+ *
+ * @mcp
+ */
+export const assignSupplierTaxCode = defineServiceFn({
+  input: z.object({
+    ids: z.array(z.string()),
+    taxCodeId: z.string().min(1, { message: "Select a tax code" })
+  }),
+  permission: { "purchasing.suppliers": "Edit" },
+  async run(ctx, { ids, taxCodeId }) {
+    const client = ctx.asCaller.supabase;
+    const companyId = ctx.company.id;
+    const [taxCode, suppliers] = await Promise.all([
+      client
+        .from("taxCode")
+        .select("id")
+        .eq("id", taxCodeId)
+        .eq("companyId", companyId)
+        .eq("active", true)
+        .maybeSingle(),
+      client
+        .from("supplier")
+        .select("id")
+        .in("id", ids)
+        .eq("companyId", companyId)
+    ]);
+    if (taxCode.error) {
+      return ctx.error("internal", taxCode.error.message, taxCode.error);
+    }
+    if (!taxCode.data) return ctx.error("notFound", "Tax code not found");
+    if (suppliers.error) {
+      return ctx.error("internal", suppliers.error.message, suppliers.error);
+    }
+    const supplierIds = suppliers.data.map((supplier) => supplier.id);
+    if (supplierIds.length === 0) {
+      return ctx.error("notFound", "No suppliers found");
+    }
+
+    const upsert = await service.upsertSupplierTaxCodes(ctx.asSystem.supabase, {
+      supplierIds,
+      taxCodeId: taxCode.data.id,
+      companyId,
+      userId: ctx.auditUserId
+    });
+    if (upsert.error) {
+      return ctx.error("internal", upsert.error.message, upsert.error);
+    }
+    return { ids: supplierIds };
+  }
+});
+
+/**
+ * Create a purchase order for a supplier.
+ *
+ * @remarks
+ * Only `supplierId` is required. The number comes from the `purchaseOrder`
+ * sequence unless `purchaseOrderId` is sent. The order takes the supplier's
+ * payment and shipping settings; its delivery location is `locationId`, else
+ * the caller's own location. A `currencyCode` takes its current rate (refused
+ * when there is none).
+ *
+ * A supplier contact or location that is not sent is filled from the
+ * supplier's defaults (send null to leave it empty): its purchasing contact,
+ * and its shipping location when that is one of the supplier's own, else its
+ * only location.
+ *
+ * The order starts as Draft (or Planned): finalize it to release it, through
+ * approval when a rule applies.
  *
  * @mcp
  */
@@ -6479,23 +7195,24 @@ export const insertPurchaseOrder = defineServiceFn({
     status: z.enum(["Draft", "Planned"]).optional(),
     currencyCode: z.string().optional(),
     orderDate: z.string().optional(),
-    supplierContactId: z.string().optional(),
-    supplierLocationId: z.string().optional(),
+    supplierContactId: z.string().nullable().optional(),
+    supplierLocationId: z.string().nullable().optional(),
     supplierQuoteId: z.string().optional(),
     receiptRequestedDate: z.string().optional(),
     supplierReference: z.string().optional(),
     notes: optionalTiptapDoc,
-    externalNotes: optionalTiptapDoc,
+    externalNotes: optionalTiptapDoc.describe(purchaseOrderExternalNotesNote),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.insertPurchaseOrder(
-        ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
-      )
+      await service.insertPurchaseOrder(ctx.asCaller.supabase, {
+        ...(payload(ctx, input).withGroup().forUpsert() as object),
+        // A contact or location the caller leaves out takes the supplier's.
+        defaultSupplierParty: true
+      } as never)
     );
   }
 });
@@ -6525,7 +7242,7 @@ export const updatePurchaseOrder = defineServiceFn({
     notes: z.string().nullable().optional(),
     customFields: z.record(z.string(), z.unknown()).optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, { customFields, ...input }) {
     // The header holds no amount, but a new currency reads a new rate; a
     // released order never changes its supplier or currency.
@@ -6537,7 +7254,7 @@ export const updatePurchaseOrder = defineServiceFn({
           ctx,
           await service.updatePurchaseOrder(ctx.asCaller.supabase, {
             ...input,
-            customFields: customFields as Json | undefined,
+            customFields: customFields as NonNullable<Json> | undefined,
             updatedBy: ctx.auditUserId
           })
         ),
@@ -6551,8 +7268,15 @@ export const updatePurchaseOrder = defineServiceFn({
 });
 
 /**
- * Upsert purchase order delivery
+ * Change a purchase order's delivery details.
  *
+ * @remarks
+ * Always an update of the order `id`. Refused in Needs Approval, Completed and
+ * Closed, and a new `receiptPromisedDate` is refused once the order is fully
+ * received. A released order whose new shipping cost takes it above its
+ * approved amount goes back to Needs Approval.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const upsertPurchaseOrderDelivery = defineServiceFn({
@@ -6587,7 +7311,7 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing", update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
     // The same promised-date rule as updatePurchaseOrderDelivery.
     const promised = await service.purchaseOrderPromisedDateChangeRefusal(
@@ -6609,10 +7333,19 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
 });
 
 /**
- * Create a purchase order line
+ * Add a line to a purchase order.
  *
  * @remarks
- * Upsert purchase order line
+ * Always creates a new line; a sent `id` is ignored. The line goes last, and a
+ * date left out takes the order's requested or promised date. A line sent with
+ * no `taxCodeId` takes the supplier's tax code at the order date; an empty
+ * `taxCodeId` keeps the sent percent with no code. A sent code sets the rate
+ * (its rate on the order date), and a Reverse Charge code refuses a supplier
+ * tax amount. A non-taxable item carries no tax, whatever was sent.
+ *
+ * Refused in Needs Approval, Completed and Closed, and for an item a change
+ * notice still holds. A line that takes a released order above its approved
+ * amount sends the order back to Needs Approval.
  *
  * @mcp
  */
@@ -6634,7 +7367,10 @@ export const createPurchaseOrderLine = defineServiceFn({
     costCenterId: z.string().optional(),
     assetId: z.string().optional(),
     conversionFactor: z.number().optional(),
-    description: z.string().optional(),
+    description: z
+      .string()
+      .optional()
+      .describe(purchaseOrderLineDescriptionNote),
     exchangeRate: z.number().optional(),
     inventoryUnitOfMeasureCode: z.string().optional(),
     jobId: z.string().optional(),
@@ -6646,6 +7382,12 @@ export const createPurchaseOrderLine = defineServiceFn({
     requiredDate: z.string().optional(),
     storageUnitId: z.string().optional(),
     supplierPartId: z.string().optional(),
+    partNumberDisplay: z
+      .enum(PART_NUMBER_DISPLAYS)
+      .describe(
+        "Which part numbers the line prints. Omitted on a new line: the supplier's choice, else the company default."
+      )
+      .optional(),
     supplierShippingCost: z.number().optional(),
     supplierTaxAmount: z.number().optional(),
     supplierUnitPrice: z.number().optional(),
@@ -6655,20 +7397,46 @@ export const createPurchaseOrderLine = defineServiceFn({
       .max(1)
       .default(0)
       .describe(
-        "Applied when creating; on update a field left out keeps its value."
+        "Defaults to 0. A tax code, sent or taken from the supplier, sets the rate."
+      ),
+    taxCodeId: z
+      .string()
+      .optional()
+      .describe(
+        "Omit to take the supplier's tax code; an empty string keeps the sent percent with no code."
       ),
     customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    id: z.string().describe("Ignored: a new line is always created.").optional()
   }),
-  permission: { create: "purchasing" },
-  async run(ctx, { id: _id, ...input }) {
+  permission: { "purchasing.purchaseOrders": "Create" },
+  async run(ctx, { id: _id, ...fields }) {
     // Always a new line: an `id` would turn the write into an update of a
     // line on another order, past that order's own gate.
-    const held = await service.unreleasedChangeOrderRefusal(ctx, input.itemId);
+    const held = await service.unreleasedChangeOrderRefusal(ctx, fields.itemId);
     if (held) return held;
+    const jobId = await service.lineOperationJob(ctx, fields);
+    if (jobId instanceof CarbonError) return jobId;
+    const input = jobId ? { ...fields, jobId } : fields;
+    const client = ctx.asCaller.supabase;
+    // A new line takes the tax the form would have opened with: the
+    // supplier's code when none is sent, and none for a non-taxable item.
+    const tax = await service.resolvePurchaseLineTax(client, {
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      document: "purchaseOrder",
+      documentId: input.purchaseOrderId,
+      lineId: null,
+      sent: {
+        itemId: input.itemId,
+        unitPrice: input.supplierUnitPrice ?? 0,
+        quantity: input.purchaseQuantity ?? 0,
+        shippingCost: input.supplierShippingCost ?? 0,
+        taxCodeId: input.taxCodeId,
+        taxPercent: input.taxPercent,
+        supplierTaxAmount: input.supplierTaxAmount
+      }
+    });
+    if (tax.error !== null) return ctx.error("validation", tax.error);
     return service.amendPurchaseOrder(
       ctx,
       input.purchaseOrderId,
@@ -6676,20 +7444,36 @@ export const createPurchaseOrderLine = defineServiceFn({
         unwrap(
           ctx,
           await service.upsertPurchaseOrderLine(
-            ctx.asCaller.supabase,
-            payload(ctx, input).forCreate() as never
+            client,
+            payload(ctx, {
+              ...input,
+              supplierTaxAmount: input.supplierTaxAmount ?? 0,
+              ...tax.data
+            }).forCreate() as never
           )
         ),
-      { restatesStatus: true }
+      {
+        restatesStatus: true,
+        setsPartNumberDisplay: input.partNumberDisplay !== undefined
+      }
     );
   }
 });
 
 /**
- * Update a purchase order line
+ * Change a purchase order line.
  *
  * @remarks
- * Upsert purchase order line
+ * `id` is the line and `purchaseOrderId` must be its order. Refused in Needs
+ * Approval, Completed and Closed. The quantity cannot go below what was
+ * received or invoiced, and once a line has either, its type, item, asset,
+ * purchase unit, conversion factor, job and operation are fixed. A changed
+ * `requiredDate` or `promisedDate` follows the rules of
+ * `updatePurchaseOrderLineDate`.
+ *
+ * A non-taxable item carries no tax, whatever was sent. A sent code (or the
+ * stored one, when only a percent is sent) sets the rate; an empty `taxCodeId`
+ * clears the code. A Reverse Charge code refuses a supplier tax amount.
  *
  * @mcp
  */
@@ -6712,7 +7496,10 @@ export const updatePurchaseOrderLine = defineServiceFn({
       costCenterId: z.string().optional(),
       assetId: z.string().optional(),
       conversionFactor: z.number().optional(),
-      description: z.string().optional(),
+      description: z
+        .string()
+        .optional()
+        .describe(purchaseOrderLineDescriptionNote),
       exchangeRate: z.number().optional(),
       inventoryUnitOfMeasureCode: z.string().optional(),
       jobId: z.string().optional(),
@@ -6724,6 +7511,10 @@ export const updatePurchaseOrderLine = defineServiceFn({
       requiredDate: z.string().optional(),
       storageUnitId: z.string().optional(),
       supplierPartId: z.string().optional(),
+      partNumberDisplay: z
+        .enum(PART_NUMBER_DISPLAYS)
+        .describe("Which part numbers the line prints. Omitted: unchanged.")
+        .optional(),
       supplierShippingCost: z.number().optional(),
       supplierTaxAmount: z.number().optional(),
       supplierUnitPrice: z.number().optional(),
@@ -6731,19 +7522,20 @@ export const updatePurchaseOrderLine = defineServiceFn({
         .number()
         .min(0)
         .max(1)
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("Left out, the line keeps its value.")
         .optional(),
+      taxCodeId: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "purchasing" },
-  async run(ctx, input) {
+  permission: { "purchasing.purchaseOrders": "Edit" },
+  async run(ctx, fields) {
+    const jobId = fields.jobOperationId
+      ? await service.lineOperationJob(ctx, fields)
+      : null;
+    if (jobId instanceof CarbonError) return jobId;
+    const input = jobId ? { ...fields, jobId } : fields;
     const line = await service.getPurchaseOrderLineForAmendment(ctx, input.id);
     if (line.error) {
       return ctx.error(
@@ -6755,6 +7547,25 @@ export const updatePurchaseOrderLine = defineServiceFn({
     if (!line.data || line.data.purchaseOrderId !== input.purchaseOrderId) {
       return ctx.error("notFound", "Purchase order line not found");
     }
+    // A non-taxable item carries no tax, a code its rate, and a Reverse
+    // Charge code no supplier tax. A field left out keeps its stored value.
+    const tax = await service.resolvePurchaseLineTax(ctx.asCaller.supabase, {
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      document: "purchaseOrder",
+      documentId: line.data.purchaseOrderId,
+      lineId: input.id,
+      sent: {
+        itemId: input.itemId,
+        unitPrice: input.supplierUnitPrice,
+        quantity: input.purchaseQuantity,
+        shippingCost: input.supplierShippingCost,
+        taxCodeId: updatedTaxCodeId(input),
+        taxPercent: input.taxPercent,
+        supplierTaxAmount: input.supplierTaxAmount
+      }
+    });
+    if (tax.error !== null) return ctx.error("validation", tax.error);
     if (input.itemId !== undefined && input.itemId !== line.data.itemId) {
       const held = await service.unreleasedChangeOrderRefusal(
         ctx,
@@ -6769,7 +7580,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
         unwrap(
           ctx,
           await service.upsertPurchaseOrderLine(ctx.asCaller.supabase, {
-            ...payload(ctx, input).forUpdate(),
+            ...payload(ctx, { ...input, ...tax.data }).forUpdate(),
             companyId: ctx.company.id
           } as never)
         ),
@@ -6782,21 +7593,33 @@ export const updatePurchaseOrderLine = defineServiceFn({
             itemId: input.itemId,
             assetId: input.assetId,
             purchaseUnitOfMeasureCode: input.purchaseUnitOfMeasureCode,
-            conversionFactor: input.conversionFactor
+            conversionFactor: input.conversionFactor,
+            // A field the edit sends empty is written as null.
+            ...("jobId" in input ? { jobId: input.jobId ?? null } : {}),
+            ...("jobOperationId" in input
+              ? { jobOperationId: input.jobOperationId ?? null }
+              : {})
           },
           dates: {
             requiredDate: input.requiredDate,
             promisedDate: input.promisedDate
           }
         },
-        restatesStatus: true
+        restatesStatus: true,
+        setsPartNumberDisplay:
+          input.partNumberDisplay !== undefined &&
+          input.partNumberDisplay !== line.data.partNumberDisplay
       }
     );
   }
 });
 
 /**
- * Update purchase order line order
+ * Reorder a purchase order's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `purchaseOrderId` only. Does not check the order's status.
  *
  * @mcp
  */
@@ -6805,7 +7628,7 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
     purchaseOrderId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
     return await service.updatePurchaseOrderLineOrder(
       ctx.asSystem.pg,
@@ -6818,12 +7641,17 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
 });
 
 /**
- * Short-close ("stop receiving") or reopen a purchase order line whose remaining quantity will never arrive.
- * Only on a released order (To Receive, To Receive and Invoice, To Invoice, Completed): the header status is
- * recomputed from the line flags, so on an unreleased order this would stand in for approval.
+ * Stop or resume receiving a purchase order line.
  *
+ * @remarks
+ * For a line whose remaining quantity will never arrive. Only on a released
+ * order (To Receive, To Receive and Invoice, To Invoice, Completed): the
+ * header status is recomputed from the line flags, so on an unreleased order
+ * this would stand in for approval.
+ *
+ * @param intent - `close` stops receiving the line's remainder; `reopen`
+ *   resumes it.
  * @mcp
- * @param intent - `close` stops receiving the line's remainder; `reopen` resumes it
  */
 export const shortClosePurchaseOrderLine = defineServiceFn({
   input: z.object({
@@ -6831,7 +7659,7 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
     purchaseOrderId: z.string(),
     intent: z.enum(purchaseOrderLineReceivingIntents)
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, { lineId, purchaseOrderId, intent }) {
     const result = await service.shortClosePurchaseOrderLine(ctx.asSystem.pg, {
       lineId,
@@ -6849,8 +7677,14 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Upsert purchase order payment
+ * Change a purchase order's payment details.
  *
+ * @remarks
+ * Always an update of the order `id`: sets the invoice-to supplier, contact
+ * and location and the payment term. Refused in Needs Approval, Completed and
+ * Closed.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const upsertPurchaseOrderPayment = defineServiceFn({
@@ -6862,7 +7696,7 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
     paymentTermId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing", update: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
     return service.amendPurchaseOrder(
       ctx,
@@ -6881,10 +7715,11 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
 });
 
 /**
- * Create a supplier
+ * Create a supplier.
  *
  * @remarks
- * Upsert supplier
+ * Only `name` is required. Returns the new supplier's id, name, website,
+ * status and readable id.
  *
  * @mcp
  */
@@ -6902,13 +7737,22 @@ export const createSupplier = defineServiceFn({
     currencyCode: z.string().optional(),
     purchasingContactId: z.string().optional(),
     website: z.string().optional(),
+    partNumberDisplay: z
+      .enum(PART_NUMBER_DISPLAYS)
+      .describe(
+        "Which part numbers this supplier's new purchase order lines print. Null uses the company default."
+      )
+      .nullable()
+      .optional(),
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new supplier's id when sent; left out, one is generated."
+      )
       .optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.suppliers": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6921,10 +7765,10 @@ export const createSupplier = defineServiceFn({
 });
 
 /**
- * Update a supplier
+ * Change a supplier.
  *
  * @remarks
- * Upsert supplier
+ * `id` and `name` are required; send the current name to keep it.
  *
  * @mcp
  */
@@ -6943,14 +7787,18 @@ export const updateSupplier = defineServiceFn({
       currencyCode: z.string().optional(),
       purchasingContactId: z.string().optional(),
       website: z.string().optional(),
+      partNumberDisplay: z
+        .enum(PART_NUMBER_DISPLAYS)
+        .describe(
+          "Which part numbers this supplier's new purchase order lines print. Null clears the supplier's choice, so the company default applies."
+        )
+        .nullable()
+        .optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The supplier to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6963,10 +7811,10 @@ export const updateSupplier = defineServiceFn({
 });
 
 /**
- * Create a supplier process
+ * Add a process to a supplier.
  *
  * @remarks
- * Upsert supplier process
+ * Records the supplier's `minimumCost` and `leadTime` for the process.
  *
  * @mcp
  */
@@ -6979,10 +7827,12 @@ export const createSupplierProcess = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new record's id when sent; left out, one is generated."
+      )
       .optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "resources.processes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6995,10 +7845,10 @@ export const createSupplierProcess = defineServiceFn({
 });
 
 /**
- * Update a supplier process
+ * Change a supplier's process entry.
  *
  * @remarks
- * Upsert supplier process
+ * Changes the `minimumCost` and `leadTime` of the supplier process `id`.
  *
  * @mcp
  */
@@ -7010,13 +7860,10 @@ export const updateSupplierProcess = defineServiceFn({
       minimumCost: z.number().min(0),
       leadTime: z.number().min(0),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The supplier process to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "purchasing" },
+  permission: { "resources.processes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7029,10 +7876,14 @@ export const updateSupplierProcess = defineServiceFn({
 });
 
 /**
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link
+ * Create a supplier quote for a supplier.
  *
  * @remarks
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link. LLM can create a quote with just supplierId.
+ * Only `supplierId` is required. The number comes from the `supplierQuote`
+ * sequence unless `supplierQuoteId` is sent. A supplier interaction and a
+ * share link are created with the quote, and a `currencyCode` takes its
+ * current rate (refused when there is none). The quote starts Draft unless
+ * `status` is sent.
  *
  * @mcp
  */
@@ -7054,7 +7905,7 @@ export const insertSupplierQuote = defineServiceFn({
     supplierReference: z.string().optional(),
     supplierQuoteType: z.enum(["Purchase", "Outside Processing"]).optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7067,8 +7918,14 @@ export const insertSupplierQuote = defineServiceFn({
 });
 
 /**
- * Update an existing supplier quote - handles exchange rate updates when currency changes
+ * Change a supplier quote's header.
  *
+ * @remarks
+ * A new `currencyCode` takes that currency's current rate (refused when there
+ * is none). `notes` is the internal notes. A null `expirationDate`,
+ * `supplierContactId`, `supplierLocationId` or `notes` clears it.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuote = defineServiceFn({
@@ -7084,7 +7941,7 @@ export const updateSupplierQuote = defineServiceFn({
     notes: z.string().nullable().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7097,10 +7954,10 @@ export const updateSupplierQuote = defineServiceFn({
 });
 
 /**
- * Create a supplier quote line
+ * Add a line to a supplier quote.
  *
  * @remarks
- * Upsert supplier quote line
+ * The line goes last. `quantity` lists the quantities to price.
  *
  * @mcp
  */
@@ -7118,36 +7975,38 @@ export const createSupplierQuoteLine = defineServiceFn({
     itemId: z.string().optional(),
     accountId: z.string().optional(),
     costCenterId: z.string().optional(),
-    description: z.string().optional(),
+    description: z
+      .string()
+      .optional()
+      .describe(supplierQuoteLineDescriptionNote),
     supplierPartId: z.string().optional(),
     inventoryUnitOfMeasureCode: z.string().optional(),
     purchaseUnitOfMeasureCode: z.string().optional(),
     conversionFactor: z.number().optional(),
     requiredDate: z.string().optional(),
     quantity: z.array(z.number().min(0.00001)),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertSupplierQuoteLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a supplier quote line
+ * Change a supplier quote line.
  *
  * @remarks
- * Upsert supplier quote line
+ * `id` is the line to change.
  *
  * @mcp
  */
@@ -7166,7 +8025,10 @@ export const updateSupplierQuoteLine = defineServiceFn({
       itemId: z.string().optional(),
       accountId: z.string().optional(),
       costCenterId: z.string().optional(),
-      description: z.string().optional(),
+      description: z
+        .string()
+        .optional()
+        .describe(supplierQuoteLineDescriptionNote),
       supplierPartId: z.string().optional(),
       inventoryUnitOfMeasureCode: z.string().optional(),
       purchaseUnitOfMeasureCode: z.string().optional(),
@@ -7174,13 +8036,10 @@ export const updateSupplierQuoteLine = defineServiceFn({
       requiredDate: z.string().optional(),
       quantity: z.array(z.number().min(0.00001)),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7193,7 +8052,11 @@ export const updateSupplierQuoteLine = defineServiceFn({
 });
 
 /**
- * Update supplier quote line order
+ * Reorder a supplier quote's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `supplierQuoteId` only.
  *
  * @mcp
  */
@@ -7202,7 +8065,7 @@ export const updateSupplierQuoteLineOrder = defineServiceFn({
     supplierQuoteId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
     return await service.updateSupplierQuoteLineOrder(
       ctx.asSystem.pg,
@@ -7215,10 +8078,7 @@ export const updateSupplierQuoteLineOrder = defineServiceFn({
 });
 
 /**
- * Create a supplier type
- *
- * @remarks
- * Upsert supplier type
+ * Create a supplier type.
  *
  * @mcp
  */
@@ -7228,10 +8088,12 @@ export const createSupplierType = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new record's id when sent; left out, one is generated."
+      )
       .optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.types": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7244,10 +8106,10 @@ export const createSupplierType = defineServiceFn({
 });
 
 /**
- * Update a supplier type
+ * Change a supplier type.
  *
  * @remarks
- * Upsert supplier type
+ * Sets the `name` and custom fields of the type `id`.
  *
  * @mcp
  */
@@ -7256,13 +8118,10 @@ export const updateSupplierType = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The supplier type to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.types": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7275,13 +8134,17 @@ export const updateSupplierType = defineServiceFn({
 });
 
 /**
- * Delete purchasing r f q
+ * Delete an RFQ.
+ *
+ * @remarks
+ * Deletes the RFQ by `purchasingRfqId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deletePurchasingRFQ = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.rfqs": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7294,13 +8157,17 @@ export const deletePurchasingRFQ = defineServiceFn({
 });
 
 /**
- * Delete purchasing r f q line
+ * Delete one line from an RFQ.
+ *
+ * @remarks
+ * Fails when nothing was deleted: the record does not exist or is not the
+ * caller's to delete.
  *
  * @mcp destructive
  */
 export const deletePurchasingRFQLine = defineServiceFn({
   input: z.looseObject({ purchasingRfqLineId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.rfqs": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7313,13 +8180,17 @@ export const deletePurchasingRFQLine = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q
+ * Get an RFQ by id.
  *
+ * @remarks
+ * The purchasing RFQs view row.
+ *
+ * @param id - The RFQ's id, not its readable number.
  * @mcp read
  */
 export const getPurchasingRFQ = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7329,7 +8200,10 @@ export const getPurchasingRFQ = defineServiceFn({
 });
 
 /**
- * Get purchasing r f qs
+ * List RFQs, newest number first.
+ *
+ * @remarks
+ * `search` matches the RFQ or any of its lines (every word must occur).
  *
  * @mcp read
  */
@@ -7343,7 +8217,7 @@ export const getPurchasingRFQs = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7357,13 +8231,16 @@ export const getPurchasingRFQs = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q line
+ * Get one RFQ line.
+ *
+ * @remarks
+ * By `lineId`.
  *
  * @mcp read
  */
 export const getPurchasingRFQLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7376,13 +8253,16 @@ export const getPurchasingRFQLine = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q lines
+ * List an RFQ's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
 export const getPurchasingRFQLines = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7395,7 +8275,13 @@ export const getPurchasingRFQLines = defineServiceFn({
 });
 
 /**
- * Upsert purchasing r f q
+ * Create or change an RFQ.
+ *
+ * @remarks
+ * With `id`, changes that RFQ. Without it, inserts one numbered `rfqId`: no
+ * number is drawn from the sequence (`createPurchasingRfq` does that). Does
+ * not touch the invited suppliers, and does not check whether the RFQ is
+ * locked.
  *
  * @mcp
  */
@@ -7410,7 +8296,7 @@ export const upsertPurchasingRFQ = defineServiceFn({
     status: z.enum(["Draft", "Requested", "Closed"]).optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing", update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7423,10 +8309,11 @@ export const upsertPurchasingRFQ = defineServiceFn({
 });
 
 /**
- * Create a purchasing rfqline
+ * Add a line to an RFQ.
  *
  * @remarks
- * Upsert purchasing r f q line
+ * `quantity` lists the quantities to quote, and `order` is the line's
+ * position.
  *
  * @mcp
  */
@@ -7434,7 +8321,7 @@ export const createPurchasingRFQLine = defineServiceFn({
   input: z.looseObject({
     purchasingRfqId: z.string(),
     itemId: z.string(),
-    description: z.string().optional(),
+    description: z.string().optional().describe(rfqLineDescriptionNote),
     quantity: z.array(z.number()),
     purchaseUnitOfMeasureCode: z.string(),
     inventoryUnitOfMeasureCode: z.string(),
@@ -7442,23 +8329,26 @@ export const createPurchasingRFQLine = defineServiceFn({
     order: z.number(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.rfqs": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertPurchasingRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a purchasing rfqline
+ * Change an RFQ line.
  *
  * @remarks
- * Upsert purchasing r f q line
+ * `id` is the line to change.
  *
  * @mcp
  */
@@ -7467,7 +8357,7 @@ export const updatePurchasingRFQLine = defineServiceFn({
     id: z.string(),
     purchasingRfqId: z.string(),
     itemId: z.string(),
-    description: z.string().optional(),
+    description: z.string().optional().describe(rfqLineDescriptionNote),
     quantity: z.array(z.number()),
     purchaseUnitOfMeasureCode: z.string(),
     inventoryUnitOfMeasureCode: z.string(),
@@ -7475,7 +8365,7 @@ export const updatePurchasingRFQLine = defineServiceFn({
     order: z.number(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7488,7 +8378,11 @@ export const updatePurchasingRFQLine = defineServiceFn({
 });
 
 /**
- * Update purchasing r f q line order
+ * Reorder an RFQ's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `purchasingRfqId` only.
  *
  * @mcp
  */
@@ -7497,7 +8391,7 @@ export const updatePurchasingRFQLineOrder = defineServiceFn({
     purchasingRfqId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
     return await service.updatePurchasingRFQLineOrder(
       ctx.asSystem.pg,
@@ -7510,7 +8404,13 @@ export const updatePurchasingRFQLineOrder = defineServiceFn({
 });
 
 /**
- * Upsert purchasing r f q suppliers
+ * Replace the suppliers invited to an RFQ.
+ *
+ * @remarks
+ * Deletes all the RFQ's invited suppliers, then inserts `supplierIds`; an
+ * empty list leaves it with none. The two writes are separate: when the insert
+ * fails, the RFQ is left without suppliers. Does not check whether the RFQ is
+ * locked.
  *
  * @mcp destructive
  */
@@ -7519,7 +8419,7 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
     purchasingRfqId: z.string(),
     supplierIds: z.array(z.string())
   }),
-  permission: { create: "purchasing", update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7535,8 +8435,15 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
 });
 
 /**
- * Update purchasing r f q status
+ * Set an RFQ's status and assignee.
  *
+ * @remarks
+ * Only sets `status` (Draft, Requested or Closed) and, when sent, `assignee`.
+ * Refused when the current status does not allow the move. It does not send
+ * the RFQ, create supplier quotes or cancel them:
+ * `finalizePurchasingRfqAndNotify` sends and `cancelPurchasingRfq` cancels.
+ *
+ * @param id - The RFQ's id.
  * @mcp
  */
 export const updatePurchasingRFQStatus = defineServiceFn({
@@ -7545,7 +8452,7 @@ export const updatePurchasingRFQStatus = defineServiceFn({
     status: z.enum(["Draft", "Requested", "Closed"]),
     assignee: z.string().nullable().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7558,13 +8465,16 @@ export const updatePurchasingRFQStatus = defineServiceFn({
 });
 
 /**
- * Get linked supplier quotes
+ * List the supplier quotes raised from an RFQ.
+ *
+ * @remarks
+ * Each with its supplier.
  *
  * @mcp read
  */
 export const getLinkedSupplierQuotes = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7577,13 +8487,17 @@ export const getLinkedSupplierQuotes = defineServiceFn({
 });
 
 /**
- * Get sibling quotes for quote
+ * List the other quotes raised from the same RFQ.
+ *
+ * @remarks
+ * The supplier quotes that share an RFQ with `supplierQuoteId`, without that
+ * quote. Empty when the quote came from no RFQ.
  *
  * @mcp read
  */
 export const getSiblingQuotesForQuote = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7596,13 +8510,17 @@ export const getSiblingQuotesForQuote = defineServiceFn({
 });
 
 /**
- * Get supplier quotes for comparison
+ * Get an RFQ's supplier quotes to compare.
+ *
+ * @remarks
+ * `quotes` holds every quote of the RFQ with its supplier; `lines` and
+ * `prices` cover only the Active quotes.
  *
  * @mcp read
  */
 export const getSupplierQuotesForComparison = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7615,13 +8533,16 @@ export const getSupplierQuotesForComparison = defineServiceFn({
 });
 
 /**
- * Get purchasing r f q suppliers with links
+ * List the suppliers invited to an RFQ.
+ *
+ * @remarks
+ * Each with the supplier's id and name.
  *
  * @mcp read
  */
 export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7634,7 +8555,12 @@ export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
 });
 
 /**
- * Get default attachments for p o
+ * List the default files for purchase order emails.
+ *
+ * @remarks
+ * The default attachments stored for the company, for `supplierId` (when
+ * given) and for each item in `itemIds`. Each file has its `source` (company,
+ * supplier or item), `name`, `size` in KB and `path`.
  *
  * @mcp read
  */
@@ -7643,7 +8569,7 @@ export const getDefaultAttachmentsForPO = defineServiceFn({
     supplierId: z.string().nullable(),
     itemIds: z.array(z.string())
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
     return await service.getDefaultAttachmentsForPO(
       ctx.asCaller.supabase,
@@ -7653,7 +8579,11 @@ export const getDefaultAttachmentsForPO = defineServiceFn({
 });
 
 /**
- * Get purchase return orders
+ * List purchase return orders, newest first.
+ *
+ * @remarks
+ * `search` matches the return number and the supplier reference; `status` and
+ * `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -7669,7 +8599,7 @@ export const getPurchaseReturnOrders = defineServiceFn({
     status: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7683,13 +8613,16 @@ export const getPurchaseReturnOrders = defineServiceFn({
 });
 
 /**
- * Get purchase return order
+ * Get a purchase return order by id.
+ *
+ * @remarks
+ * The purchase return orders view row.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrder = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7702,13 +8635,17 @@ export const getPurchaseReturnOrder = defineServiceFn({
 });
 
 /**
- * Get purchase return order lines
+ * List a purchase return order's lines.
+ *
+ * @remarks
+ * In line number order, each with its return reason and the item's name,
+ * number, tracking type and thumbnail.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrderLines = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7722,13 +8659,16 @@ export const getPurchaseReturnOrderLines = defineServiceFn({
 });
 
 /**
- * Get purchase return order line
+ * Get one purchase return order line.
+ *
+ * @remarks
+ * By `lineId`.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrderLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7741,13 +8681,17 @@ export const getPurchaseReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Get purchase return order line tracked entities
+ * List the batches and serials set on return lines.
+ *
+ * @remarks
+ * For the lines in `lineIds`: each tracked entity with its readable id, status
+ * and quantity.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
   input: z.looseObject({ lineIds: z.array(z.string()) }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7760,7 +8704,13 @@ export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
 });
 
 /**
- * Insert purchase return order
+ * Create a purchase return order.
+ *
+ * @remarks
+ * `supplierId` and `orderDate` are required. The number comes from the
+ * `purchaseReturnOrder` sequence unless `purchaseReturnOrderId` is sent. The
+ * currency is `currencyCode`, else the supplier's, else the company's base
+ * currency, at its current rate (refused when there is none).
  *
  * @mcp
  */
@@ -7779,7 +8729,7 @@ export const insertPurchaseReturnOrder = defineServiceFn({
     assignee: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.returns": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7792,13 +8742,17 @@ export const insertPurchaseReturnOrder = defineServiceFn({
 });
 
 /**
- * Delete purchase return order
+ * Delete a purchase return order.
+ *
+ * @remarks
+ * Deletes the return by `purchaseReturnOrderId`. Fails when nothing was
+ * deleted: the record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deletePurchaseReturnOrder = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.returns": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7811,13 +8765,17 @@ export const deletePurchaseReturnOrder = defineServiceFn({
 });
 
 /**
- * Delete purchase return order line
+ * Delete one line from a purchase return order.
+ *
+ * @remarks
+ * Deletes the line by `lineId`. Fails when nothing was deleted: the record
+ * does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
 export const deletePurchaseReturnOrderLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.returns": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7830,13 +8788,16 @@ export const deletePurchaseReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Get purchase return order shipments
+ * List a purchase return order's shipments.
+ *
+ * @remarks
+ * Newest first, each with its number, status and posting date.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrderShipments = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7850,13 +8811,16 @@ export const getPurchaseReturnOrderShipments = defineServiceFn({
 });
 
 /**
- * Get purchase return order credits
+ * List the credit memos issued for a purchase return order.
+ *
+ * @remarks
+ * Newest first, each with its number, status, amount, currency and dates.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrderCredits = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7870,13 +8834,17 @@ export const getPurchaseReturnOrderCredits = defineServiceFn({
 });
 
 /**
- * Get purchase return order issues
+ * List the issues raised on a purchase return order.
+ *
+ * @remarks
+ * Each links a return line to a non-conformance, with its number, name and
+ * status.
  *
  * @mcp read
  */
 export const getPurchaseReturnOrderIssues = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7890,8 +8858,15 @@ export const getPurchaseReturnOrderIssues = defineServiceFn({
 });
 
 /**
- * Short-close ("stop expecting") a supplier return line — the shortClosePurchaseOrderLine mechanic
+ * Stop or resume expecting a return line's remainder.
  *
+ * @remarks
+ * `close` marks the line complete so nothing more is expected; `reopen` clears
+ * that. While the return is To Ship or Completed its status follows its lines:
+ * closing the last open line completes it, and reopening a line of a completed
+ * return puts it back to To Ship. Fails when the line is not on the return.
+ *
+ * @param intent - `close` or `reopen`.
  * @mcp
  */
 export const shortClosePurchaseReturnOrderLine = defineServiceFn({
@@ -7900,7 +8875,7 @@ export const shortClosePurchaseReturnOrderLine = defineServiceFn({
     purchaseReturnOrderId: z.string(),
     intent: z.enum(["close", "reopen"])
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.returns": "Edit" },
   async run(ctx, input) {
     return await service.shortClosePurchaseReturnOrderLine(
       ctx.asSystem.pg,
@@ -7910,7 +8885,14 @@ export const shortClosePurchaseReturnOrderLine = defineServiceFn({
 });
 
 /**
- * Returnable receipt lines for a supplier, searched + paginated in the database via the get_returnable_receipt_lines RPC
+ * List a supplier's receipt lines that can still be returned.
+ *
+ * @remarks
+ * Posted receipt lines with a remainder (received less what returns already
+ * claim), most recent first. `search` matches the receipt, order, item number
+ * and item name, and `purchaseOrderId` narrows it to one order. Pages by
+ * `limit` (5 when left out) and `offset`; each row carries `totalCount`, the
+ * size of the whole set.
  *
  * @mcp read
  */
@@ -7922,7 +8904,7 @@ export const getReturnableLinesForSupplier = defineServiceFn({
     limit: z.number().optional(),
     offset: z.number().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7937,13 +8919,17 @@ export const getReturnableLinesForSupplier = defineServiceFn({
 });
 
 /**
- * Entity picker source for supplier return lines: serials/batches on hand that were received from this supplier
+ * List the batches and serials that can go back to a supplier.
+ *
+ * @remarks
+ * Tracked entities of `itemId` that are Available or Rejected and came in on
+ * one of the supplier's posted receipts.
  *
  * @mcp read
  */
 export const getReturnableEntitiesForSupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string(), itemId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7958,13 +8944,18 @@ export const getReturnableEntitiesForSupplier = defineServiceFn({
 });
 
 /**
- * Per-line creditable pool = shipped − already credited
+ * Get how much of each return line can still be credited.
+ *
+ * @remarks
+ * Per line: the quantity shipped, the quantity already credited (on memos that
+ * are not voided, drafts included), the creditable remainder, the unit price
+ * and the restocking fee percent.
  *
  * @mcp read
  */
 export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7978,7 +8969,19 @@ export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
 });
 
 /**
- * Issue supplier credit: one AP memo + per-line purchaseReturnOrderCreditLine breakdown
+ * Credit a supplier for the shipped quantities of a return.
+ *
+ * @remarks
+ * Creates accounts-payable memos dated `memoDate`, one per tax rate, that
+ * reduce what the company owes the supplier, with a credit line for each entry
+ * of `lines` (`purchaseReturnOrderLineId` and `quantity`). The memos are
+ * created as Draft; nothing is posted here. A line takes the tax of the
+ * invoice line it returns, else of its order line. Returns the first memo's
+ * id.
+ *
+ * Refused when the return is Draft or Cancelled, a line is not on the return,
+ * a quantity is above what was shipped and not yet credited (voided memos do
+ * not count), or there is nothing to credit.
  *
  * @mcp
  */
@@ -7993,7 +8996,7 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
       })
     )
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.supplierCredits": "Create" },
   async run(ctx, input) {
     return await service.createPurchaseReturnOrderCredit(
       ctx.asCaller.supabase,
@@ -8004,36 +9007,49 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
 });
 
 /**
- * Create a replacement purchase order from a supplier return: a Draft order of
- * the return lines, priced from the linked order line, else the supplier part.
+ * Create a Draft purchase order that replaces a supplier return.
  *
  * @remarks
- * One replacement per return.
+ * Copies the return's lines onto a new order for the same supplier, priced
+ * from the linked order line, else the supplier part (converted to the order's
+ * currency at today's rate). One replacement per return: when one exists, its
+ * id comes back instead. Refused when the return is Draft or Cancelled, or has
+ * no lines.
  *
  * @mcp
  */
 export const createReplacementPurchaseOrder = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.createReplacementPurchaseOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never
+        payload(ctx, input).withGroup().withUser().forUpsert() as never,
+        ctx.asSystem.supabase
       )
     );
   }
 });
 
 /**
- * Create a presigned upload URL for a supplier interaction (purchase order/supplier quote/RFQ) document
+ * Create a signed upload URL for a file on a supplier interaction.
  *
+ * @remarks
+ * First step of an upload to the Files tab of a purchase order, supplier quote
+ * or RFQ: PUT the file bytes to the returned `signedUrl`, then call
+ * `documents_insertUploadedDocument` with the returned `path`, the document
+ * type as `sourceDocument` and the document id as `sourceDocumentId`. `name`
+ * is the file name.
+ *
+ * @param interactionId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document).
  * @mcp
  */
 export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ interactionId: z.string(), name: z.string() }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8046,13 +9062,54 @@ export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for a supplier interaction LINE document
+ * Get a signed download URL for a file on a supplier interaction.
+ *
+ * @remarks
+ * A signed link to a file on the supplier interaction's Files tab, valid for an
+ * hour (`expiresIn`, in seconds). The response carries the link, never the
+ * file. `name` is the file's name as
+ * `purchasing_getSupplierInteractionDocuments` lists it, or the name given to
+ * `purchasing_createSupplierInteractionDocumentUploadUrl` (an image converted on upload, such as HEIC,
+ * is listed as `.jpg` or `.webp`). A file that is not
+ * there is not found.
+ *
+ * @mcp read
+ */
+export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
+  input: z.object({
+    interactionId: z.string().min(1),
+    name: z.string().min(1)
+  }),
+  // Read for an invoice too: a cross-module reader.
+  permission: {
+    anyOf: [
+      { "purchasing.purchaseOrders": "View" },
+      { "invoicing.purchaseInvoices": "View" }
+    ]
+  },
+  async run(ctx, { interactionId, name }) {
+    return signRecordFileUrl(ctx, {
+      folder: "supplier-interaction",
+      entityId: interactionId,
+      name
+    });
+  }
+});
+
+/**
+ * Create a signed upload URL for a file on a document line.
+ *
+ * @remarks
+ * First step of an upload to a line's Files tab: PUT the file bytes to the
+ * returned `signedUrl`, then call `documents_insertUploadedDocument` with the
+ * returned `path`, the line's document type as `sourceDocument` and the line
+ * id as `sourceDocumentId`. `name` is the file name.
  *
  * @mcp
  */
 export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ lineId: z.string(), name: z.string() }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8065,7 +9122,36 @@ export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
 });
 
 /**
- * Get leases
+ * Get a signed download URL for a file on a document line.
+ *
+ * @remarks
+ * A signed link to a file on the line's Files tab, valid for an hour
+ * (`expiresIn`, in seconds). The response carries the link, never the file.
+ * `name` is the file's name as `purchasing_getSupplierInteractionLineDocuments`
+ * lists it, or the name given to
+ * `purchasing_createSupplierInteractionLineDocumentUploadUrl` (an image converted on upload, such as HEIC,
+ * is listed as `.jpg` or `.webp`). A file that is
+ * not there is not found.
+ *
+ * @mcp read
+ */
+export const getSupplierInteractionLineDocumentDownloadUrl = defineServiceFn({
+  input: z.object({ lineId: z.string().min(1), name: z.string().min(1) }),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx, { lineId, name }) {
+    return signRecordFileUrl(ctx, {
+      folder: "supplier-interaction-line",
+      entityId: lineId,
+      name
+    });
+  }
+});
+
+/**
+ * List leases, newest first.
+ *
+ * @remarks
+ * `search` matches the lease number, name and supplier name.
  *
  * @mcp read
  */
@@ -8079,7 +9165,7 @@ export const getLeases = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8093,13 +9179,14 @@ export const getLeases = defineServiceFn({
 });
 
 /**
- * Get lease
+ * Get a lease by id.
  *
+ * @param leaseId - The lease's id, not its LSE number.
  * @mcp read
  */
 export const getLease = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8116,8 +9203,8 @@ export const getLease = defineServiceFn({
  * Create a lease.
  *
  * @remarks
- * The caller supplies `leaseId`, the readable LSE number. The app draws it from
- * the sequence.
+ * `leaseId` is the readable LSE number and is required: this operation does
+ * not draw one from the sequence.
  *
  * @mcp
  */
@@ -8145,7 +9232,7 @@ export const insertLease = defineServiceFn({
     currencyCode: z.string().min(1),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.leases": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8158,11 +9245,13 @@ export const insertLease = defineServiceFn({
 });
 
 /**
- * Update a lease's details.
+ * Change a lease's name, notes, owner or notice date.
  *
  * @remarks
- * The details are its name, notes, owner and notice date (`leaseDetailFields`).
- * They stay editable in every status, because nothing is measured from them.
+ * Sets `name`, `description`, `assignee` and `noticeDate` (a blank value
+ * clears one), in any status, because nothing is measured from them. Send at
+ * least one. A Draft lease's terms and an active lease's terms are not changed
+ * here.
  *
  * @mcp
  */
@@ -8174,7 +9263,7 @@ export const updateLeaseDetails = defineServiceFn({
     assignee: z.string().nullable().optional(),
     noticeDate: z.string().nullable().optional()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8187,13 +9276,17 @@ export const updateLeaseDetails = defineServiceFn({
 });
 
 /**
- * Only a Draft lease can be deleted; cancel an active one
+ * Delete a Draft lease.
+ *
+ * @remarks
+ * Refused unless the lease is Draft; cancel or terminate an active one
+ * instead.
  *
  * @mcp destructive
  */
 export const deleteLease = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.leases": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8207,13 +9300,16 @@ export const deleteLease = defineServiceFn({
 });
 
 /**
- * The lease's assets in their order
+ * List a lease's assets.
+ *
+ * @remarks
+ * In their order, each with its fixed asset's thumbnail.
  *
  * @mcp read
  */
 export const getLeaseLines = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8227,13 +9323,16 @@ export const getLeaseLines = defineServiceFn({
 });
 
 /**
- * Every payment row of every asset: a long lease of many assets runs past PostgREST's 1,000-row page
+ * List every payment row of a lease's assets.
+ *
+ * @remarks
+ * All rows, ordered by due date, not only the first page of 1,000.
  *
  * @mcp read
  */
 export const getLeasePayments = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8247,13 +9346,17 @@ export const getLeasePayments = defineServiceFn({
 });
 
 /**
- * Removes an asset, and its payment rows with it, from a Draft lease
+ * Remove an asset from a Draft lease.
+ *
+ * @remarks
+ * Its payment rows go with it. Refused unless the lease is Draft, or when the
+ * asset is not on it.
  *
  * @mcp destructive
  */
 export const deleteLeaseLine = defineServiceFn({
   input: z.looseObject({ leaseId: z.string(), leaseLineId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.leases": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8266,7 +9369,12 @@ export const deleteLeaseLine = defineServiceFn({
 });
 
 /**
- * Add or change one payment row of a Draft lease's asset (a rent holiday, an irregular step)
+ * Add or change one payment row of a Draft lease's asset.
+ *
+ * @remarks
+ * With `id`, changes that row; without it, adds one (a rent holiday, an
+ * irregular step). A row due before the lease's invoice-from date is stored as
+ * Skipped, else Pending. Refused unless the lease is Draft.
  *
  * @mcp
  */
@@ -8283,7 +9391,7 @@ export const upsertLeasePayment = defineServiceFn({
     dueDate: z.string().min(1),
     amount: z.number().min(0)
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.leases": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8296,13 +9404,16 @@ export const upsertLeasePayment = defineServiceFn({
 });
 
 /**
- * Delete lease payment
+ * Delete one payment row of a Draft lease.
+ *
+ * @remarks
+ * Refused unless the lease is Draft, or when the payment is not on it.
  *
  * @mcp destructive
  */
 export const deleteLeasePayment = defineServiceFn({
   input: z.looseObject({ leaseId: z.string(), paymentId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.leases": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8315,13 +9426,18 @@ export const deleteLeasePayment = defineServiceFn({
 });
 
 /**
- * The monthly schedule of every asset, each line with whether its lease run rows have posted: a long lease of many assets runs past PostgREST's 1,000-row page
+ * Get a lease's monthly schedule.
+ *
+ * @remarks
+ * Every asset's schedule lines by period date, each with the lease run rows
+ * (type, status, journal) that book it. Not capped at PostgREST's 1,000-row
+ * page.
  *
  * @mcp read
  */
 export const getLeaseSchedule = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8335,13 +9451,13 @@ export const getLeaseSchedule = defineServiceFn({
 });
 
 /**
- * Get lease events
+ * List a lease's events, latest effective date first.
  *
  * @mcp read
  */
 export const getLeaseEvents = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8355,13 +9471,16 @@ export const getLeaseEvents = defineServiceFn({
 });
 
 /**
- * The purchase invoices that bill the lease, and the journals that name it
+ * List the purchase invoices and journals tied to a lease.
+ *
+ * @remarks
+ * The purchase invoices that bill the lease, and the journals that name it.
  *
  * @mcp read
  */
 export const getLeaseRelatedDocuments = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8375,13 +9494,13 @@ export const getLeaseRelatedDocuments = defineServiceFn({
 });
 
 /**
- * Get a supplier stage
+ * Get a supplier stage by id.
  *
  * @mcp read
  */
 export const getSupplierStage = defineServiceFn({
   input: z.object({ supplierStageId: z.string() }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierStages": "View" },
   async run(ctx, { supplierStageId }) {
     return unwrap(
       ctx,
@@ -8395,7 +9514,10 @@ export const getSupplierStage = defineServiceFn({
 });
 
 /**
- * Get supplier stages
+ * List supplier stages by name.
+ *
+ * @remarks
+ * `search` matches the stage name.
  *
  * @mcp read
  */
@@ -8409,7 +9531,7 @@ export const getSupplierStages = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "purchasing" },
+  permission: { "purchasing.supplierStages": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8423,13 +9545,16 @@ export const getSupplierStages = defineServiceFn({
 });
 
 /**
- * Get supplier stages list
+ * List every supplier stage's id, name and color.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
 export const getSupplierStagesList = defineServiceFn({
   input: z.object({}),
-  permission: { view: "purchasing" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -8439,7 +9564,10 @@ export const getSupplierStagesList = defineServiceFn({
 });
 
 /**
- * Create a supplier stage
+ * Create a supplier stage.
+ *
+ * @remarks
+ * `name` is required; `color` is an optional badge color.
  *
  * @mcp
  */
@@ -8448,7 +9576,7 @@ export const createSupplierStage = defineServiceFn({
     name: z.string().trim().min(1),
     color: z.enum(colorNames).nullish()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.supplierStages": "Create" },
   async run(ctx, { name, color }) {
     return unwrap(
       ctx,
@@ -8463,7 +9591,7 @@ export const createSupplierStage = defineServiceFn({
 });
 
 /**
- * Update a supplier stage
+ * Rename a supplier stage or change its color.
  *
  * @param color - A badge color. Leave out to keep the stage's color; null clears it.
  *
@@ -8475,7 +9603,7 @@ export const updateSupplierStage = defineServiceFn({
     name: z.string().trim().min(1),
     color: z.enum(colorNames).nullish()
   }),
-  permission: { update: "purchasing" },
+  permission: { "purchasing.supplierStages": "Edit" },
   async run(ctx, { id, name, color }) {
     return unwrap(
       ctx,
@@ -8497,7 +9625,7 @@ export const updateSupplierStage = defineServiceFn({
  */
 export const deleteSupplierStage = defineServiceFn({
   input: z.object({ supplierStageId: z.string() }),
-  permission: { delete: "purchasing" },
+  permission: { "purchasing.supplierStages": "Full" },
   async run(ctx, { supplierStageId }) {
     return unwrap(
       ctx,
@@ -8511,18 +9639,30 @@ export const deleteSupplierStage = defineServiceFn({
 });
 
 /**
- * The parts an item's Request Quote offers: the item, and the parts to buy for
- * one of it from its Active make method, or its latest version without one.
- * Each has a supplier to start from: the preferred supplier, else the only
- * supplier with a supplier part. Not published: it needs two modules, which
- * the tool manifest cannot express.
+ * Get the parts an item's Request Quote offers.
+ *
+ * @remarks
+ * The item, and the parts to buy for one of it from its Active make method,
+ * or its latest version without one; a row's `quantity` is for one of the
+ * item, in the part's inventory unit. Each has a supplier to start from
+ * (`defaultSupplierId`): the preferred supplier, else the only supplier with
+ * a supplier part. purchasing_requestQuoteFromItem takes the rows chosen as
+ * its `lines`. Also needs View on the item's own page.
+ *
+ * @param itemId - The item the quote is for.
+ *
+ * @mcp
  */
 export const getRequestQuoteRows = defineServiceFn({
   input: z.object({ itemId: z.string().min(1) }),
-  // The Bill of Material is read as the caller, and parts_view guards it.
-  permission: { view: ["purchasing", "parts"] },
+  // The item's own page is checked in `run`: a row rule cannot sit beside a page.
+  permission: { "purchasing.rfqs": "View" },
 
   async run(ctx, { itemId }) {
+    const refused = await refusalOf(ctx, itemRule("View", { id: "itemId" }), {
+      itemId
+    });
+    if (refused) return refused;
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
 
@@ -8623,9 +9763,11 @@ export const getRequestQuoteRows = defineServiceFn({
 });
 
 /**
- * Creates the Draft RFQs for an item or its Bill of Material, one per set of
- * suppliers, in one transaction. Nothing goes to a supplier until each RFQ is
- * finalized.
+ * Create Draft RFQs for an item or its Bill of Material.
+ *
+ * @remarks
+ * One RFQ per set of suppliers, in one transaction. Nothing goes to a supplier
+ * until each RFQ is finalized.
  *
  * @returns `rfqs`, the id and number of each new RFQ.
  *
@@ -8633,7 +9775,7 @@ export const getRequestQuoteRows = defineServiceFn({
  */
 export const requestQuoteFromItem = defineServiceFn({
   input: requestQuoteValidator,
-  permission: { create: "purchasing" },
+  permission: { "purchasing.rfqs": "Create" },
 
   async run(ctx, { locationId, lines }) {
     const companyId = ctx.company.id;
@@ -8652,5 +9794,502 @@ export const requestQuoteFromItem = defineServiceFn({
     );
     if (rfqs instanceof CarbonError) return rfqs;
     return { rfqs };
+  }
+});
+
+// ── Purchase requisitions ───────────────────────────────────────────────────
+
+/** Who works the requisition queue: the people who create purchase orders. */
+const PURCHASE_REQUISITION_BUYER = {
+  "purchasing.purchaseOrders": "Create"
+} as const;
+
+/** What an API key needs to act as a requester. */
+const PURCHASE_REQUISITION_KEY = {
+  "purchasing.purchaseOrders": "View"
+} as const;
+
+/**
+ * Create a purchase requisition.
+ *
+ * @remarks
+ * Asks purchasing to buy a quantity of a part for a location by a date,
+ * optionally for a job. Any employee may ask. The requisition goes straight
+ * to the Purchasing → Requisitions queue with the part's preferred supplier
+ * chosen. Sending an `id` (it starts `preq_`) the same user already sent
+ * returns that requisition instead of making another, so a retry is safe. An
+ * API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const createPurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionValidator,
+  permission: "employee",
+
+  async run(ctx, requisition) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const created = await service.insertPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      requisition
+    });
+    if (!created) {
+      return ctx.error("notFound", "The part, location or job was not found");
+    }
+    return created;
+  }
+});
+
+/**
+ * Get a purchase requisition.
+ *
+ * @remarks
+ * One requisition with its part, location, job, supplier and requester, and
+ * where it is: Open, Ordered (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled. A requester sees their own; anyone with View on
+ * purchasing.purchaseOrders sees every one.
+ *
+ * @mcp read
+ */
+export const getPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (
+      !requisition ||
+      (requisition.requestedBy !== ctx.auditUserId &&
+        !ctx.can({ "purchasing.purchaseOrders": "View" }))
+    ) {
+      return ctx.error("notFound", "The requisition was not found");
+    }
+    return requisition;
+  }
+});
+
+/**
+ * List purchase requisitions to order.
+ *
+ * @remarks
+ * The purchasing queue: requisitions not yet ordered, soonest needed first.
+ * Each has the stock on hand and on order at its location, the part's active
+ * suppliers with their prices (the preferred one first), the chosen supplier,
+ * and that supplier's Draft PO at the location if it has one. Up to `limit`
+ * rows after the `after` cursor (the last row's `neededBy` and `id`).
+ *
+ * @mcp
+ */
+export const getPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    locationId: z.string().nullish(),
+    after: z.object({ neededBy: z.iso.date(), id: z.string() }).nullish(),
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: { "purchasing.purchaseOrders": "View" },
+
+  async run(ctx, { locationId, after, limit }) {
+    return service.getPurchaseRequisitionQueue(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      locationId,
+      after,
+      limit
+    });
+  }
+});
+
+/**
+ * List my purchase requisitions.
+ *
+ * @remarks
+ * The caller's own requisitions, newest first: Open, Ordered (with its PO),
+ * Dismissed (with the buyer's reason) or Cancelled.
+ *
+ * @mcp read
+ */
+export const getMyPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: "employee",
+
+  async run(ctx, { limit }) {
+    return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      limit
+    });
+  }
+});
+
+/**
+ * Update my purchase requisition.
+ *
+ * @remarks
+ * Changes the quantity, needed-by date or note of one of the caller's own
+ * requisitions while purchasing has not yet ordered, dismissed or cancelled
+ * it. What is omitted is kept; a null note clears it. Returns the
+ * requisition. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const updatePurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionUpdateValidator,
+  permission: "employee",
+
+  async run(ctx, { id, quantity, neededBy, note }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const updated = await service.updatePurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      id,
+      quantity,
+      neededBy,
+      note
+    });
+    if (!updated) {
+      return ctx.error(
+        "conflict",
+        "Only your own open requisition can be changed, before it is ordered"
+      );
+    }
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (!requisition) {
+      return ctx.error("notFound", "The requisition was not found");
+    }
+    return requisition;
+  }
+});
+
+/**
+ * Choose the supplier for purchase requisitions.
+ *
+ * @remarks
+ * Sets the supplier the requisitions will be ordered from. Requisitions
+ * already ordered, dismissed or cancelled are left alone and listed in
+ * `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const setPurchaseRequisitionSupplier = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    supplierId: z.string()
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, supplierId }) {
+    const changed = await service.setPurchaseRequisitionSupplier(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, userId: ctx.auditUserId, ids, supplierId }
+    );
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Take purchase requisitions off the queue without ordering them.
+ *
+ * @remarks
+ * Takes requisitions off the queue without ordering them. The reason is shown
+ * to the requester. Requisitions already ordered, dismissed or cancelled are
+ * listed in `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const dismissPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    reason: z.string().trim().min(1, "A reason is required").max(500)
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, reason }) {
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids,
+      status: "Dismissed",
+      dismissedReason: reason
+    });
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Cancel my purchase requisition.
+ *
+ * @remarks
+ * Withdraws one of the caller's own requisitions while purchasing has not yet
+ * ordered or dismissed it. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @mcp
+ */
+export const cancelPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids: [id],
+      status: "Cancelled",
+      createdBy: ctx.auditUserId
+    });
+    if (changed.length === 0) {
+      return ctx.error(
+        "conflict",
+        "Only your own open requisition can be cancelled, before it is ordered"
+      );
+    }
+    return { id };
+  }
+});
+
+/**
+ * Put purchase requisitions on Draft purchase orders for their suppliers.
+ *
+ * @remarks
+ * Puts each requisition on a PO line for its chosen supplier: on that
+ * supplier's Draft purchase order at the requisition's location, or on a new
+ * Draft one. The line is in the supplier's unit (converted from the
+ * requisition, raised to the minimum order quantity and order multiple),
+ * priced from the supplier part's price breaks in the order's currency (else
+ * the item's cost), taxed as the supplier is, required by the requisition's
+ * date and charged to its job. Requisitions with no supplier, or whose part
+ * has purchasing blocked, are listed in `refused`; ones already ordered,
+ * dismissed or cancelled (here or by someone else meanwhile) in
+ * `alreadyHandled`. Safe to retry.
+ *
+ * @returns `ordered` (requisition and PO), the `purchaseOrders` used,
+ * `refused` and `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const orderPurchaseRequisitions = defineServiceFn({
+  input: z.object({ ids: purchaseRequisitionIdsValidator }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids }) {
+    const pg = ctx.asSystem.pg;
+    const client = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const companyGroupId = ctx.company.groupId;
+    const userId = ctx.auditUserId;
+
+    const [requisitions, company, exchangeRates] = await Promise.all([
+      service.getPurchaseRequisitionsToOrder(pg, { companyId, ids }),
+      client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", companyId)
+        .single(),
+      client.rpc("get_exchange_rates", { p_company_id: companyId })
+    ]);
+    if (company.error || exchangeRates.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the currencies to price the orders",
+        company.error ?? exchangeRates.error
+      );
+    }
+    const baseCurrencyCode = company.data.baseCurrencyCode ?? "USD";
+    const exchangeRateByCurrency = new Map(
+      exchangeRates.data.map((rate) => [rate.currencyCode, Number(rate.rate)])
+    );
+
+    const refused: { id: string; message: string }[] = [];
+    const orderable: service.PurchaseRequisitionToOrder[] = [];
+    for (const requisition of requisitions) {
+      const message = purchaseRequisitionOrderRefusal(requisition);
+      if (message) refused.push({ id: requisition.id, message });
+      else orderable.push(requisition);
+    }
+
+    // One Draft PO per supplier and location: the oldest open one, else a new one.
+    const groups = groupBy(
+      orderable,
+      (requisition) => `${requisition.supplierId}:${requisition.locationId}`
+    );
+    const drafts = await service.getDraftPurchaseOrdersFor(pg, {
+      companyId,
+      pairs: Object.values(groups).map(([first]) => ({
+        supplierId: first!.supplierId!,
+        locationId: first!.locationId
+      }))
+    });
+    const created = new Set<string>();
+    await Promise.all(
+      Object.entries(groups).map(async ([key, [first]]) => {
+        if (drafts.has(key)) return;
+        const order = await service.insertPurchaseOrder(client, {
+          supplierId: first!.supplierId!,
+          locationId: first!.locationId,
+          currencyCode: first!.supplierCurrencyCode ?? undefined,
+          status: "Draft",
+          purchaseOrderType: "Purchase",
+          defaultSupplierParty: true,
+          companyId,
+          companyGroupId,
+          createdBy: userId
+        });
+        if (order.error || !order.data) {
+          logger.error("Failed to create a purchase order for requisitions", {
+            companyId,
+            supplierId: first!.supplierId,
+            error: order.error
+          });
+          return;
+        }
+        created.add(order.data.id);
+        drafts.set(key, {
+          id: order.data.id,
+          purchaseOrderId: order.data.purchaseOrderId,
+          currencyCode: first!.supplierCurrencyCode,
+          exchangeRate: order.data.exchangeRate
+        });
+      })
+    );
+
+    // Price each group's lines, then tax them as their order's supplier is.
+    const priced = await Promise.all(
+      Object.entries(groups).map(async ([key, group]) => {
+        const order = drafts.get(key);
+        if (!order) {
+          for (const requisition of group) {
+            refused.push({
+              id: requisition.id,
+              message: `Failed to create a purchase order for ${requisition.itemReadableId}`
+            });
+          }
+          return [];
+        }
+        const currency = {
+          currencyCode: order.currencyCode ?? baseCurrencyCode,
+          exchangeRate: order.exchangeRate
+        };
+        const lines = group.map((requisition) => ({
+          requisition,
+          ...priceRequisitionLine(requisition, {
+            baseCurrencyCode,
+            exchangeRateByCurrency,
+            order: currency
+          })
+        }));
+        const taxes = await service.newPurchaseOrderLineTaxes(client, {
+          companyId,
+          companyGroupId,
+          purchaseOrderId: order.id,
+          lines: lines.map((line) => ({
+            itemId: line.requisition.itemId,
+            base: taxableBase(line.supplierUnitPrice, line.purchaseQuantity, 0)
+          }))
+        });
+        if (taxes.error !== null) {
+          for (const { requisition } of lines) {
+            refused.push({ id: requisition.id, message: taxes.error });
+          }
+          return [];
+        }
+        return lines.map(
+          (
+            { requisition, ...line },
+            index
+          ): service.PurchaseRequisitionLine => ({
+            requisitionId: requisition.id,
+            supplierId: requisition.supplierId!,
+            purchaseOrderId: order.id,
+            purchaseOrderLineType: purchaseOrderLineTypeForItem(
+              requisition.itemType
+            ),
+            itemId: requisition.itemId,
+            description: requisition.itemName,
+            purchaseQuantity: line.purchaseQuantity,
+            purchaseUnitOfMeasureCode:
+              requisition.supplierPart?.supplierUnitOfMeasureCode ??
+              requisition.unitOfMeasureCode,
+            inventoryUnitOfMeasureCode: requisition.unitOfMeasureCode,
+            conversionFactor: line.conversionFactor,
+            supplierUnitPrice: line.supplierUnitPrice,
+            exchangeRate: currency.exchangeRate,
+            supplierPartId: requisition.supplierPart?.supplierPartId ?? null,
+            taxCodeId: taxes.data[index]?.taxCodeId ?? null,
+            // the columns' defaults, as a line with no tax decided gets them
+            taxPercent: taxes.data[index]?.taxPercent ?? 0,
+            supplierTaxAmount: taxes.data[index]?.supplierTaxAmount ?? 0,
+            requiredDate: requisition.neededBy,
+            locationId: requisition.locationId,
+            jobId: requisition.jobId
+          })
+        );
+      })
+    );
+
+    const settled = await ctx.transaction((tx) =>
+      service.orderPurchaseRequisitionLines(tx.asSystem.pg, {
+        companyId,
+        userId,
+        lines: priced.flat()
+      })
+    );
+    const ordered = settled.data ?? [];
+
+    // A PO raised here that got no line is removed, whether its requisitions
+    // went elsewhere meanwhile or the transaction failed; an existing Draft is
+    // left as it was.
+    const usedIds = new Set(ordered.map((row) => row.purchaseOrderId));
+    await Promise.all(
+      [...created]
+        .filter((id) => !usedIds.has(id))
+        .map(async (id) => {
+          const removed = await service.deletePurchaseOrder(client, id);
+          if (removed.error) {
+            logger.error("Failed to remove an unused purchase order", {
+              companyId,
+              purchaseOrderId: id,
+              error: removed.error
+            });
+          }
+        })
+    );
+    if (!settled.data) {
+      return ctx.error("internal", "Failed to order the requisitions");
+    }
+
+    const handled = new Set([
+      ...ordered.map((row) => row.requisitionId),
+      ...refused.map((row) => row.id)
+    ]);
+    return {
+      ordered,
+      purchaseOrders: [...drafts.values()]
+        .filter((po) => usedIds.has(po.id))
+        .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId })),
+      refused,
+      alreadyHandled: ids.filter((id) => !handled.has(id))
+    };
   }
 });

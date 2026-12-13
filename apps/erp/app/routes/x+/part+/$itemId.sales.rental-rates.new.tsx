@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data, useParams } from "react-router";
 import { useUser } from "~/hooks";
@@ -17,8 +18,8 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "sales"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.rentalAgreements": "Create"
   });
 
   const { itemId } = params;
@@ -46,7 +47,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         error(
           insert.error,
           // The unique index: one row per customer (or type), item and currency.
-          insert.error.code === "23505"
+          classify(insert.error)?.kind === "duplicate"
             ? "This customer already has rental rates for this item"
             : "Failed to create customer rental rates"
         )

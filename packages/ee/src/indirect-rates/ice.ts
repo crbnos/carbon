@@ -8,7 +8,7 @@
 // Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 14, B15)
 
 import type { Database } from "@carbon/database";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import {
   type BurdenedCostObjective,
   type ElementCells,

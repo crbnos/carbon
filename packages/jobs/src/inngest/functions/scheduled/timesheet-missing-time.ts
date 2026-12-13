@@ -9,7 +9,7 @@
 
 import type { Events } from "@carbon/lib/events";
 import { NotificationEvent } from "@carbon/notifications";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { sql } from "kysely";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";

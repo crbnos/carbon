@@ -15,7 +15,7 @@ import { maintenanceMiddleware } from "@carbon/auth/middleware/maintenance.serve
 import { securityMiddleware } from "@carbon/auth/middleware/security.server";
 import { validator } from "@carbon/form";
 import { LocaleProvider, resolveLanguage } from "@carbon/locale";
-import { requestIdMiddleware } from "@carbon/logger/middleware.server";
+import { requestMiddleware } from "@carbon/logger/middleware.server";
 import { createInvalidationMiddleware } from "@carbon/query/cache";
 import {
   Button,
@@ -25,22 +25,21 @@ import {
   useMode,
   useUiScale
 } from "@carbon/react";
-import type { UiScale } from "@carbon/utils";
+import { faviconLinks } from "@carbon/utils/favicon";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { colorSchemeHintScript } from "@carbon/utils/mode";
+import { prefetchCacheMiddleware } from "@carbon/utils/prefetch";
+import { isRootActionPost } from "@carbon/utils/revalidate";
+import { themeByName } from "@carbon/utils/themes";
+import { modeValidator, themeColorValidator } from "@carbon/utils/types";
+import type { UiScale } from "@carbon/utils/ui-scale";
 import {
-  colorSchemeHintScript,
   DENSITY_COOKIE,
   densityValidator,
-  getPreferenceHeaders,
-  isRootActionPost,
-  modeValidator,
-  prefetchCacheMiddleware,
   TEXT_SIZE_COOKIE,
   textSizeValidator,
-  themeByName,
-  themeColorValidator,
   uiScaleStyle
-} from "@carbon/utils";
-import { faviconLinks } from "@carbon/utils/favicon";
+} from "@carbon/utils/ui-scale";
 import { I18nProvider } from "@react-aria/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Analytics } from "@vercel/analytics/react";
@@ -79,7 +78,7 @@ import { path } from "~/utils/path";
 import { getTheme, setTheme } from "./services/theme.server";
 
 export const middleware = [
-  requestIdMiddleware,
+  requestMiddleware,
   securityMiddleware,
   maintenanceMiddleware,
   formBodyMiddleware,
@@ -96,7 +95,7 @@ export const clientMiddleware = [
   })
 ];
 
-// Appearance saves skip every other loader (`defaultShouldRevalidate`).
+/** Appearance saves skip every other loader (`defaultShouldRevalidate`). */
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   isRootActionPost(args) || args.defaultShouldRevalidate;
 

@@ -15,8 +15,6 @@ import type { JobDatabase } from "../db";
 import type { ColumnInfo, ForeignKey, TableInfo } from "./catalog";
 import {
   anyOf,
-  buildDanglingPredicate,
-  buildExclusionPredicate,
   buildScopeFilter,
   formatScopeViolations,
   referenceEdges,
@@ -106,8 +104,8 @@ const all = [item, job, jobOperation, jobOperationDependency, pickMethod];
 const byName = new Map(all.map((t) => [t.name, t]));
 const exportableNames = new Set(all.map((t) => t.name));
 
-const compile = (predicate: ReturnType<typeof sql>) =>
-  sql`SELECT 1 WHERE ${predicate}`.compile(db).sql;
+// Which rows are left out, purged and dropped is in the ERP's database tests
+// (backup-scope.test.ts).
 
 describe("scopeEdges", () => {
   it("keeps NOT-NULL FKs to exportable, non-retained tables", () => {
@@ -117,95 +115,6 @@ describe("scopeEdges", () => {
       "dependsOnId→jobOperation",
       "jobId→job"
     ]);
-  });
-
-  it("skips nullable FKs, retained tables and non-exportable targets", () => {
-    // `createdBy → user` is retained; `defaultStorageUnitId` is nullable AND
-    // its target is not exportable — only `itemId → item` may exclude a row.
-    const edges = scopeEdges(pickMethod, exportableNames, byName);
-    expect(edges.map((e) => e.column)).toEqual(["itemId"]);
-  });
-});
-
-describe("buildExclusionPredicate", () => {
-  it("returns null when no edge could exclude anything", () => {
-    expect(
-      buildExclusionPredicate(
-        item,
-        exportableNames,
-        byName,
-        "C",
-        "G",
-        new Map()
-      )
-    ).toBeNull();
-  });
-
-  it("emits the violation term: the FK is set and its parent is not in scope", () => {
-    const built = buildExclusionPredicate(
-      pickMethod,
-      exportableNames,
-      byName,
-      "C",
-      "G",
-      new Map()
-    );
-    expect(built?.terms.map((t) => t.cause)).toEqual(["violation"]);
-    const text = compile(built!.predicate);
-    expect(text).toContain(
-      `"pickMethod"."itemId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "item" AS __parent WHERE __parent."id" = "pickMethod"."itemId" AND ("companyId" = $1 OR "companyId" IS NULL))`
-    );
-  });
-
-  it("adds a cascade term only when the parent already excluded ids", () => {
-    const without = buildExclusionPredicate(
-      jobOperationDependency,
-      exportableNames,
-      byName,
-      "C",
-      "G",
-      new Map()
-    );
-    expect(without?.terms.every((t) => t.cause === "violation")).toBe(true);
-    expect(compile(without!.predicate)).not.toContain(`"operationId" IN (`);
-
-    const withParent = buildExclusionPredicate(
-      jobOperationDependency,
-      exportableNames,
-      byName,
-      "C",
-      "G",
-      new Map([["jobOperation", ["op1", "op2"]]])
-    );
-    const causes = withParent!.terms.map((t) => `${t.edge.column}:${t.cause}`);
-    expect(causes).toEqual([
-      "operationId:violation",
-      "operationId:cascade",
-      "dependsOnId:violation",
-      "dependsOnId:cascade",
-      "jobId:violation"
-    ]);
-    const text = compile(withParent!.predicate);
-    expect(text).toContain(`"operationId" = ANY(`);
-    expect(text).toContain(`"dependsOnId" = ANY(`);
-    expect(text).toContain(" OR ");
-  });
-
-  it("still excludes rows of a table with no `id` column", () => {
-    // A table nothing can reference by id (composite PK) is never a cascade
-    // PARENT, but its own rows must still be excludable.
-    const built = buildExclusionPredicate(
-      jobOperationDependency,
-      exportableNames,
-      byName,
-      "C",
-      "G",
-      new Map()
-    );
-    expect(built).not.toBeNull();
-    expect(compile(built!.predicate)).toContain(
-      `NOT EXISTS (SELECT 1 FROM "job" AS __parent WHERE __parent."id" = "jobOperationDependency"."jobId"`
-    );
   });
 });
 
@@ -226,34 +135,6 @@ describe("formatScopeViolations / ExportScopeViolationError", () => {
         "  pickMethod.itemId → item (1 row)\n" +
         "  jobOperationDependency.jobId → job (3 rows)"
     );
-  });
-});
-
-describe("buildDanglingPredicate", () => {
-  // The demo-revert shape: a kept identity row whose parent the wipe removed.
-  const ability = table("ability", [col("id"), col("companyId")]);
-  const employeeAbility = table(
-    "employeeAbility",
-    [col("id"), col("companyId"), col("employeeId"), col("abilityId")],
-    [fk("employeeId", "user"), fk("abilityId", "ability")]
-  );
-  const names = new Map([ability, employeeAbility].map((t) => [t.name, t]));
-
-  it("matches a NOT-NULL FK whose parent row is missing anywhere, not just out of scope", () => {
-    const predicate = buildDanglingPredicate(employeeAbility, names);
-    const text = compile(predicate!);
-    expect(text).toContain(`"abilityId" NOT IN (SELECT "id" FROM "ability")`);
-    // Retained targets (user, employee, …) are never treated as dangling.
-    expect(text).not.toContain(`"user"`);
-  });
-
-  it("returns null when only nullable FKs could dangle", () => {
-    const optional = table(
-      "optionalLink",
-      [col("id"), col("companyId"), col("abilityId", { nullable: true })],
-      [fk("abilityId", "ability")]
-    );
-    expect(buildDanglingPredicate(optional, names)).toBeNull();
   });
 });
 

@@ -12,7 +12,7 @@ import {
   rewriteValueEditRowKeys,
   type ValueEdits
 } from "@carbon/documents/template";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import { type Kysely, sql } from "kysely";
 import { customAlphabet } from "nanoid";
 import {
@@ -23,7 +23,11 @@ import {
 } from "./catalog";
 import { TABLE_CONCURRENCY } from "./concurrency";
 import { type CompanyBackup, type Row, tableRows } from "./format";
-import { ID_REF_COLUMNS, ROW_ID_REF_COLUMNS } from "./id-refs";
+import {
+  EMBEDDED_ID_COLUMNS,
+  ID_REF_COLUMNS,
+  ROW_ID_REF_COLUMNS
+} from "./id-refs";
 import {
   isCrossTenantEdge,
   isSecretTable,
@@ -536,8 +540,13 @@ export function buildRowTransforms(
     if (table.name === "documentEdit" && col.name === "settings") {
       return (v) => rewriteDocumentEditRowKeys(v, ctx.idRewrite);
     }
-    if (table.name === "trackedEntity" && col.name === "attributes") {
-      return (v) => rewriteTrackedEntityReceiptRefs(v, ctx.idRewrite);
+    if (EMBEDDED_ID_COLUMNS[table.name] === col.name) {
+      return (v) => rewriteIds(v, ctx.idRewrite);
+    }
+    // The key is in the vault under the source company and route ids, which a
+    // backup never carries: a remapped route has no key to point at.
+    if (table.name === "printerRoute" && col.name === "hasApiKey") {
+      return () => false;
     }
     if (!fk && ID_REF_COLUMNS[table.name]?.includes(col.name)) {
       const { idRewrite } = ctx;
@@ -649,26 +658,30 @@ export function buildRowTransforms(
   });
 }
 
-/** A received unit names its receipt and line in `attributes`, which no FK can remap. */
-export function rewriteTrackedEntityReceiptRefs(
-  attributes: unknown,
+/**
+ * Rewrites every id a JSON value or a text holds, wherever it stands: a whole
+ * string (`{"Job": id}`), part of one (`receipt:<id>`) or part of a key
+ * (`{"Operation <id>": …}`). For columns that hold ids no FK can remap.
+ */
+export function rewriteIds(
+  value: unknown,
   idRewrite: ReadonlyMap<string, string>
 ): unknown {
-  const parsed =
-    typeof attributes === "string" ? JSON.parse(attributes) : attributes;
-  if (!parsed || typeof parsed !== "object") return attributes;
-  const next = { ...(parsed as Record<string, unknown>) };
-  let changed = false;
-  for (const key of ["Receipt", "Receipt Line"]) {
-    const remapped =
-      typeof next[key] === "string" ? idRewrite.get(next[key]) : undefined;
-    if (remapped) {
-      next[key] = remapped;
-      changed = true;
-    }
+  if (typeof value === "string") {
+    return value.replace(/[\w-]+/g, (word) => idRewrite.get(word) ?? word);
   }
-  if (!changed) return attributes;
-  return typeof attributes === "string" ? JSON.stringify(next) : next;
+  if (Array.isArray(value)) {
+    return value.map((item) => rewriteIds(item, idRewrite));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        rewriteIds(key, idRewrite),
+        rewriteIds(item, idRewrite)
+      ])
+    );
+  }
+  return value;
 }
 
 /** A document's changed row values are keyed by record ids that a restore changes. */

@@ -10,7 +10,7 @@ import type { CompanyRestoreRun } from "../../types";
 import { ExcludedRowsInfo } from "./ExcludedRowsInfo";
 import { formatBackupName, totalScopeRows } from "./format";
 
-// One row in the "Restored — review" card, branching on the run's status.
+/** One row in the "Restored — review" card, branching on the run's status. */
 export function RestoreReviewRow({
   run,
   onKeep,

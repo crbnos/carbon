@@ -16,6 +16,7 @@ import type {
 } from "@carbon/jobs/backups";
 import type {
   getApiKeys,
+  getBaseCurrencyChangePreview,
   getCompanies,
   getCustomField,
   getCustomFieldsTables,
@@ -29,6 +30,10 @@ import type {
 export type ApiKey = NonNullable<
   Awaited<ReturnType<typeof getApiKeys>>["data"]
 >[number];
+
+export type BaseCurrencyChange = Awaited<
+  ReturnType<typeof getBaseCurrencyChangePreview>
+>;
 
 export type Company = NonNullable<
   Awaited<ReturnType<typeof getCompanies>>["data"]

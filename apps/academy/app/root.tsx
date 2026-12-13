@@ -15,14 +15,14 @@ import { maintenanceMiddleware } from "@carbon/auth/middleware/maintenance.serve
 import { securityMiddleware } from "@carbon/auth/middleware/security.server";
 import { getOrRefreshAuthSession } from "@carbon/auth/session.server";
 import { LocaleProvider } from "@carbon/locale";
-import { requestIdMiddleware } from "@carbon/logger/middleware.server";
+import { requestMiddleware } from "@carbon/logger/middleware.server";
 import {
   OperatingSystemContextProvider,
   Toaster,
   TooltipProvider
 } from "@carbon/react";
-import { getPreferenceHeaders } from "@carbon/utils";
 import { faviconLinks } from "@carbon/utils/favicon";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { Messages } from "@lingui/core";
 import { I18nProvider } from "@react-aria/i18n";
 import { Analytics } from "@vercel/analytics/react";
@@ -63,7 +63,7 @@ const { messages: catalog } = Object.values(
 )[0];
 
 export const middleware = [
-  requestIdMiddleware,
+  requestMiddleware,
   securityMiddleware,
   maintenanceMiddleware,
   formBodyMiddleware,

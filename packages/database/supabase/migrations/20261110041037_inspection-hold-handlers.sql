@@ -65,7 +65,7 @@ CREATE OR REPLACE FUNCTION public.check_inspection_hold()
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
--- Goods-in inspection hold (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 -- Refuses a stock movement OUT of held stock: a serial or batch unit that is
 -- On Hold while its receipt line's inspection lot is open, or untracked
 -- quantity an open inspection lot holds at its storage unit. The postings that
@@ -314,7 +314,7 @@ CREATE OR REPLACE FUNCTION public.check_location_goods_in_storage_units(p_table 
  LANGUAGE plpgsql
  SET search_path TO 'public', 'extensions'
 AS $function$
--- Goods-in inspection hold (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 -- A location's inspection and rejected storage units must be its own: the
 -- foreign keys only check that the unit exists, not that it belongs to this
 -- location and company. A plain RAISE (P0001), so the API shows the text.
@@ -601,7 +601,7 @@ CREATE OR REPLACE FUNCTION public.sync_receipt_inspection_status(p_table text, p
  SET search_path TO 'public', 'extensions'
 AS $function$
 -- Keeps receipt."inspectionStatus" in step with the receipt's inspection lots
--- and its putaway transfers (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- and its putaway transfers (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 BEGIN
   IF p_table = 'inspection' THEN
     IF COALESCE(p_new->>'sourceDocument', p_old->>'sourceDocument') IS DISTINCT FROM 'Receipt' THEN

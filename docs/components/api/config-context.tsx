@@ -12,7 +12,7 @@ import {
   DEFAULT_APP_ORIGIN,
   DEFAULT_MCP_ENDPOINT,
   HOST_PARAM,
-  HOST_PLACEHOLDER,
+  HOST_PLACEHOLDER
 } from "./config-constants";
 
 export { DEFAULT_API_BASE, DEFAULT_MCP_ENDPOINT, HOST_PLACEHOLDER };
@@ -33,7 +33,11 @@ function isTrustedForCredentials(base: string | null): boolean {
   try {
     const u = new URL(base);
     if (u.protocol === "https:") return true;
-    return u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
+    return (
+      u.hostname === "localhost" ||
+      u.hostname === "127.0.0.1" ||
+      u.hostname === "[::1]"
+    );
   } catch {
     return false;
   }
@@ -70,7 +74,7 @@ const ApiConfigCtx = createContext<Ctx>({
   apiKey: "",
   setApiKey: () => {},
   openConfigurator: () => {},
-  openRequest: 0,
+  openRequest: 0
 });
 
 export function ApiConfigProvider({ children }: { children: React.ReactNode }) {
@@ -187,7 +191,7 @@ export function ApiConfigProvider({ children }: { children: React.ReactNode }) {
         apiKey: baseFromLink || !isTrustedForCredentials(base) ? "" : apiKey,
         setApiKey,
         openConfigurator: () => setOpenRequest((n) => n + 1),
-        openRequest,
+        openRequest
       }}
     >
       {children}
@@ -215,7 +219,10 @@ export function applyBase(text: string, base: string | null): string {
  *  themselves. Either way any path prefix survives, because `parseBaseUrl` preserves
  *  one: an instance under `https://acme.com/api/v1` must not lose that segment here
  *  while the REST samples keep it. */
-export function appOrigin(base: string | null, appBase: string | null = null): string | null {
+export function appOrigin(
+  base: string | null,
+  appBase: string | null = null
+): string | null {
   if (appBase) return appBase.replace(/\/+$/, "");
   if (base === null) return null;
   if (base === DEFAULT_API_BASE) return DEFAULT_APP_ORIGIN;
@@ -228,7 +235,10 @@ export function appOrigin(base: string | null, appBase: string | null = null): s
   }
 }
 
-function mcpEndpointFor(base: string | null, appBase: string | null = null): string {
+function mcpEndpointFor(
+  base: string | null,
+  appBase: string | null = null
+): string {
   const origin = appOrigin(base, appBase);
   return origin === null ? `${HOST_PLACEHOLDER}/api/mcp` : `${origin}/api/mcp`;
 }

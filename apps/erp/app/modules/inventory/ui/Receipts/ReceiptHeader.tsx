@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuArrowRightLeft,
@@ -115,11 +116,17 @@ const ReceiptHeader = () => {
   const putAwayReadyCount = routeData?.putAwayReadyCount ?? 0;
   const putAwayTransfers = routeData?.putAwayTransfers ?? [];
   const canPutAway =
-    permissions.can("create", "inventory") && permissions.is("employee");
+    permissions.has({ "inventory.stockTransfers": "Create" }) &&
+    permissions.is("employee");
   const putAwayRules = useRuleViolations({
     action: path.to.receiptPutAway(receiptId)
   });
   const isCreatingPutAway = putAwayRules.fetcher.state !== "idle";
+  // An open Put Away already speaks for its stock, so nothing is ready until
+  // it completes (a reopened one included). The button then opens it.
+  const openPutAway = putAwayTransfers.find(
+    (transfer) => transfer.status !== "Completed"
+  );
 
   // Only a purchase-order receipt is billed from here; once it is, the
   // invoice is listed under Documents instead.
@@ -128,8 +135,9 @@ const ReceiptHeader = () => {
     Boolean(receipt.sourceDocumentId) &&
     !isInvoiced &&
     !isVoided &&
-    permissions.can("view", "invoicing");
-  const canInvoice = isPosted && permissions.can("create", "invoicing");
+    permissions.has({ "invoicing.purchaseInvoices": "View" });
+  const canInvoice =
+    isPosted && permissions.has({ "invoicing.purchaseInvoices": "Create" });
   const isInvoicing =
     navigation.state !== "idle" &&
     navigation.location?.pathname === path.to.newPurchaseInvoice;
@@ -183,7 +191,8 @@ const ReceiptHeader = () => {
               <>
                 <DropdownMenuItem
                   disabled={
-                    isInvoiced || !permissions.can("update", "inventory")
+                    isInvoiced ||
+                    !permissions.has({ "inventory.receipts": "Edit" })
                   }
                   destructive
                   onClick={voidModal.onOpen}
@@ -197,7 +206,7 @@ const ReceiptHeader = () => {
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.can("delete", "inventory") ||
+                !permissions.has({ "inventory.receipts": "Full" }) ||
                 !permissions.is("employee")
               }
               destructive
@@ -208,24 +217,31 @@ const ReceiptHeader = () => {
             </DropdownMenuItem>
             <DocumentForceDeleteMenuItem
               forceDelete={routeData}
-              canDelete={permissions.can("delete", "inventory")}
+              status={receipt.status ?? "Draft"}
               onClick={forceDeleteModal.onOpen}
             />
           </>
         }
         actions={
           <>
-            {isPosted && putAwayReadyCount > 0 && (
-              <Button
-                variant="primary"
-                leftIcon={<LuPackageCheck />}
-                isDisabled={!canPutAway || isCreatingPutAway}
-                isLoading={isCreatingPutAway}
-                onClick={() => putAwayRules.submit(new FormData())}
-              >
-                <Trans>Put Away</Trans>
-              </Button>
-            )}
+            {isPosted &&
+              (putAwayReadyCount > 0 ? (
+                <Button
+                  variant="primary"
+                  leftIcon={<LuPackageCheck />}
+                  isDisabled={!canPutAway || isCreatingPutAway}
+                  isLoading={isCreatingPutAway}
+                  onClick={() => putAwayRules.submit(new FormData())}
+                >
+                  <Trans>Put Away</Trans>
+                </Button>
+              ) : openPutAway ? (
+                <Button variant="primary" leftIcon={<LuPackageCheck />} asChild>
+                  <Link to={path.to.stockTransfer(openPutAway.id)}>
+                    <Trans>Put Away</Trans>
+                  </Link>
+                </Button>
+              ) : null)}
             {hasTrackingLabels && (
               <PrintButton
                 sourceDocument="Receipt"
@@ -269,6 +285,7 @@ const ReceiptHeader = () => {
                   <span tabIndex={postDisabled ? 0 : undefined}>
                     <Button
                       variant="primary"
+                      data-testid={getTestId("action", "receipt.post")}
                       onClick={postModal.onOpen}
                       isDisabled={postDisabled}
                       leftIcon={<LuCheckCheck />}
@@ -300,7 +317,7 @@ const ReceiptHeader = () => {
         }
       />
 
-      <putAwayRules.ViolationModal />
+      {putAwayRules.violationModal}
       <ReceiptPostModal open={postModal.isOpen} onClose={postModal.onClose} />
       <ReceiptVoidModal
         open={voidModal.isOpen}
@@ -321,6 +338,10 @@ const ReceiptHeader = () => {
           documentId={receiptId}
           readableId={receipt.receiptId ?? receiptId}
           status={receipt.status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={
+            isPosted && isVoidable && !isInvoiced ? voidModal.onOpen : undefined
+          }
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

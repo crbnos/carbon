@@ -116,6 +116,13 @@ function vendorMessage(cause: unknown): string {
   return "The step did not complete.";
 }
 
+/** What the step row says when the vendor call failed. */
+export function vendorFailure(cause: unknown, label: string): string {
+  // A vendor scope error still reads as "reconnect", not as a bug.
+  if (isScopeError(cause)) return reconnectCopy(label);
+  return `${label} rejected this: ${truncate(vendorMessage(cause))}`;
+}
+
 /** A googleapis response carries the request it was made with under `config`
  * (the base64 email body included) and `request`; neither is the result. */
 function dropTransport(key: string, value: unknown): unknown {
@@ -125,7 +132,7 @@ function dropTransport(key: string, value: unknown): unknown {
 /** The raw result as JSON for the `result` output. Called only after the vendor
  * call returned, so a result that cannot be serialized (circular, BigInt) is
  * `null` — never a failure: the message has already been sent. */
-function serializeResult(result: unknown): string | null {
+export function serializeResult(result: unknown): string | null {
   if (typeof result === "string") return result;
   try {
     const plain = JSON.stringify(result, dropTransport);
@@ -150,7 +157,10 @@ function connectionIdFrom(
  * transient and a retry fixes it; a revoked or unreadable token needs a person —
  * telling the customer to reconnect in the first case would send them to do work
  * that changes nothing. */
-function authFailureCopy(failure: PieceAuthFailure, label: string): string {
+export function authFailureCopy(
+  failure: PieceAuthFailure,
+  label: string
+): string {
   switch (failure.reason) {
     case "no-connection":
       return NO_CONNECTION;
@@ -167,16 +177,12 @@ function authFailureCopy(failure: PieceAuthFailure, label: string): string {
   }
 }
 
-export async function runIntegrationAction(
-  args: {
-    companyId: string;
-    pieceName: string;
-    actionName: string;
-    inputs: Record<string, RuntimeValue>;
-  },
-  /** A test passes a fake piece instead of the vendor's npm package. */
-  loadAction: typeof getPieceAction = getPieceAction
-): Promise<ActionOutcome> {
+export async function runIntegrationAction(args: {
+  companyId: string;
+  pieceName: string;
+  actionName: string;
+  inputs: Record<string, RuntimeValue>;
+}): Promise<ActionOutcome> {
   const { companyId, pieceName, actionName, inputs } = args;
   const label = allowlistEntry(pieceName)?.label ?? pieceName;
 
@@ -197,7 +203,7 @@ export async function runIntegrationAction(
   let action: Awaited<ReturnType<typeof getPieceAction>>;
   let propsValue: Record<string, unknown>;
   try {
-    action = await loadAction(pieceName, actionName);
+    action = await getPieceAction(pieceName, actionName);
     propsValue = toPropsValue(pieceName, actionName, action.props, inputs);
   } catch {
     // Ours, before any vendor call: nothing was sent.
@@ -216,14 +222,7 @@ export async function runIntegrationAction(
       })
     );
   } catch (cause) {
-    // A vendor scope error still reads as "reconnect", not as a bug.
-    if (isScopeError(cause)) {
-      return { ok: false, error: reconnectCopy(label) };
-    }
-    return {
-      ok: false,
-      error: `${label} rejected this: ${truncate(vendorMessage(cause))}`
-    };
+    return { ok: false, error: vendorFailure(cause, label) };
   }
 
   const projected = projectOutputs(action.outputSchema, result, {

@@ -8,7 +8,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  HStack
+  HStack,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -16,6 +17,7 @@ import { useState } from "react";
 import { LuHammer, LuTruck } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Hyperlink, ReadOnlyField, ReadOnlyFields } from "~/components";
+import Money from "~/components/Money";
 import {
   useCurrencyFormatter,
   useDateFormatter,
@@ -88,10 +90,6 @@ export default function ContractLineSummary({
   const [isBuilding, setIsBuilding] = useState(false);
   const { formatDate } = useDateFormatter();
   const formatMoney = useCurrencyFormatter({ currency: currencyCode });
-  const formatRate = useCurrencyFormatter({
-    currency: currencyCode,
-    rate: true
-  });
   const formatPercent = usePercentFormatter();
   const formatQuantity = useQuantityFormatter();
   const routeData = useRouteData<ContractRouteData>(
@@ -131,7 +129,9 @@ export default function ContractLineSummary({
 
   const isBilling = isProjectBillingMethod(line.billingMethod);
   const money = (value: number | null) =>
-    value === null ? null : formatMoney.format(Number(value));
+    value === null ? null : (
+      <MoneyText value={Number(value)} formatter={formatMoney} />
+    );
   const percent = (fraction: number | null) =>
     fraction === null ? null : formatPercent.format(Number(fraction));
   const date = (value: string | null) => (value ? formatDate(value) : null);
@@ -160,12 +160,14 @@ export default function ContractLineSummary({
   const buildingQuantity = (prototype?.jobs ?? [])
     .filter((job) => job.status !== "Cancelled")
     .reduce((sum, job) => sum + job.quantity, 0);
-  const canBuild =
-    permissions.can("update", "sales") &&
-    permissions.can("create", "production");
-  const canDeliver =
-    permissions.can("update", "sales") &&
-    permissions.can("create", "inventory");
+  const canBuild = permissions.has({
+    "sales.serviceContracts": "Edit",
+    "production.jobs": "Create"
+  });
+  const canDeliver = permissions.has({
+    "sales.serviceContracts": "Edit",
+    "inventory.shipments": "Create"
+  });
 
   return (
     <Card>
@@ -294,7 +296,11 @@ export default function ContractLineSummary({
                   {formatQuantity(Number(line.quantity))}
                 </ReadOnlyField>
                 <ReadOnlyField label={t`Rate`}>
-                  {formatRate.format(Number(line.rate))}
+                  <Money
+                    value={Number(line.rate)}
+                    currency={currencyCode}
+                    rate
+                  />
                   {line.revenueType === "Recurring" && line.rateUnit && (
                     <span className="text-muted-foreground">
                       {" "}

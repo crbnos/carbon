@@ -11,6 +11,7 @@ export {
   reportBackupCompatibility
 } from "./compatibility";
 export { rebuildDerivedGroups } from "./derived-groups";
+export { refreshReceiptInspectionStatuses } from "./derived-receipts";
 export {
   backupAssetsDir,
   backupDir,
@@ -33,8 +34,4 @@ export {
   type TemplateRunMeta
 } from "./runs";
 export { purgeScopeViolations, type ScopeViolation } from "./scope";
-export {
-  deleteCompanyFiles,
-  listBackups,
-  listCompanyFiles
-} from "./storage";
+export { deleteCompanyFiles, listBackups, listCompanyFiles } from "./storage";

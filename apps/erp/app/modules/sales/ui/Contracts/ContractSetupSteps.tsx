@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ContractBillingBasis } from "@carbon/utils";
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { useLingui } from "@lingui/react/macro";
 import { SetupSteps } from "~/components/Setup";
 import { path } from "~/utils/path";

@@ -12,7 +12,7 @@ import {
 } from "@carbon/database/project-plan";
 import { TiptapText } from "@carbon/files/markdown";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJiraClient } from "../jira/lib/client";
 import { adfToTiptap } from "../jira/lib/richtext";
@@ -35,7 +35,8 @@ import {
   changedOutbound,
   firstSyncInbound,
   firstSyncOutbound,
-  nextSync
+  nextSync,
+  snapshotUpdates
 } from "./diff";
 import { isSyncedEntityType, syncedEntities } from "./entities";
 import { type LockContext, lockedFields } from "./locks";
@@ -53,7 +54,6 @@ import {
   type IssueTracker,
   type LinkSync,
   LinkSyncSchema,
-  type SnapshotValue,
   type SyncedEntityType,
   type SyncedField
 } from "./types";
@@ -467,14 +467,6 @@ export async function pushRecords(
         continue;
       }
 
-      const updates: Partial<Record<SyncedField, SnapshotValue>> = {};
-      for (const field of sent) {
-        updates[field] = {
-          carbon: carbon[field] ?? null,
-          remote: fetched.remote[field] ?? null
-        };
-      }
-
       writes.push({
         companyId,
         entityType: type,
@@ -482,7 +474,7 @@ export async function pushRecords(
         integration: link.integration,
         externalId: link.externalId,
         issue: fetched.metadata,
-        sync: nextSync(sync, updates)
+        sync: nextSync(sync, snapshotUpdates(sent, carbon, fetched.remote))
       });
       summary.pushed.push(row.id);
     } catch (error) {
@@ -752,13 +744,7 @@ export async function applyIssue(
   }
 
   const after = carbonValues(type, { ...row, ...patch }, { stateGroupById });
-  const updates: Partial<Record<SyncedField, SnapshotValue>> = {};
-  for (const field of allowed) {
-    updates[field] = {
-      carbon: after[field] ?? null,
-      remote: fetched.remote[field] ?? null
-    };
-  }
+  const updates = snapshotUpdates(allowed, after, fetched.remote);
 
   const refused =
     refusedFields.length > 0 && lock

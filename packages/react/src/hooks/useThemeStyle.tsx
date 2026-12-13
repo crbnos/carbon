@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ThemeStyle } from "@carbon/utils";
+import type { ThemeStyle } from "@carbon/utils/theme-colors";
+import { themeStyle } from "@carbon/utils/theme-colors";
 import {
   isAppPath,
   resolveThemeValue,
-  themeByName,
-  themeStyle
-} from "@carbon/utils";
+  themeByName
+} from "@carbon/utils/themes";
 import {
   createContext,
   useContext,

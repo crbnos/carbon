@@ -2,31 +2,52 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
+import type { PageGate } from "@carbon/database/access";
 import {
-  addDays,
-  addMonths,
-  bicMatchesCountry,
-  colorNames,
+  purchaseOrderStatus,
+  purchaseReturnOrderStatus,
+  purchasingRfqStatus,
+  supplierQuoteStatus
+} from "@carbon/database/lifecycle";
+import {
   EPSILON,
   equals,
-  getBankFieldConfig,
-  getCompletionAfterQuantityChange,
-  getRemainingQuantityToInvoice,
-  groupBy,
-  isValidSwiftBic,
   RoundingMode,
-  round,
+  round
+} from "@carbon/database/precision";
+import {
+  convertUnitPrice,
+  supplierPartCurrency,
+  type SupplierPriceBreak,
+  supplierPriceForQuantity
+} from "@carbon/database/supplier-part-price";
+import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { getLogger } from "@carbon/logger";
+import {
+  bicMatchesCountry,
+  getBankFieldConfig,
+  isValidSwiftBic
+} from "@carbon/utils/bank";
+import { colorNames } from "@carbon/utils/color";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
+import { addMonths } from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import {
+  getCompletionAfterQuantityChange,
+  getRemainingQuantityToInvoice
+} from "@carbon/utils/short-close";
+import {
   type TaxPair,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import {
   type CalendarDate,
   getLocalTimeZone,
   parseDate,
-  startOfWeek,
   today
 } from "@internationalized/date";
 import { z } from "zod";
@@ -49,26 +70,34 @@ import {
   taxExemptionReasons
 } from "../shared/shared.models";
 
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const KPIs = [
   {
     key: "supplierQuoteCount",
-    label: "Supplier Quotes"
+    label: "Supplier Quotes",
+    gate: { "purchasing.supplierQuotes": "View" }
   },
   {
     key: "purchaseOrderCount",
-    label: "Purchase Orders"
+    label: "Purchase Orders",
+    gate: { "purchasing.purchaseOrders": "View" }
   },
   {
     key: "purchaseInvoiceCount",
-    label: "Purchase Invoices"
+    label: "Purchase Invoices",
+    gate: { "invoicing.purchaseInvoices": "View" }
   },
   {
     key: "purchaseOrderAmount",
-    label: "Purchase Order Amount"
+    label: "Purchase Order Amount",
+    gate: { "purchasing.purchaseOrders": "View" }
   },
   {
     key: "purchaseInvoiceAmount",
-    label: "Purchase Invoice Amount"
+    label: "Purchase Invoice Amount",
+    gate: { "invoicing.purchaseInvoices": "View" }
   }
   // {
   //   key: "turnaroundTime",
@@ -123,7 +152,7 @@ export const supplierQuoteStatusType = [
 export function isSupplierQuoteLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return supplierQuoteStatus.is("locked", status);
 }
 
 export const externalSupplierQuoteValidator = z.object({
@@ -153,6 +182,8 @@ export const plannedOrderValidator = z.object({
   supplierId: zfd.text(z.string().optional()),
   // The Order action this suggestion came from, which Order settles
   planningActionId: zfd.text(z.string().optional()),
+  // The planned order this suggestion stands for, which Order converts
+  plannedOrderId: zfd.text(z.string().optional()),
   itemReadableId: zfd.text(z.string().optional()),
   unitPrice: zfd.numeric(z.number().optional()),
   unitOfMeasureCode: zfd.text(z.string().optional()),
@@ -282,9 +313,11 @@ export const purchaseOrderLineValidator = z
     requiredDate: zfd.text(z.string().optional()),
     storageUnitId: zfd.text(z.string().optional()),
     supplierPartId: zfd.text(z.string().optional()),
+    partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional()),
     supplierShippingCost: zfd.numeric(z.number().optional()),
     supplierTaxAmount: zfd.numeric(z.number().optional()),
     supplierUnitPrice: zfd.numeric(z.number().optional()),
+    taxCodeId: zfd.text(z.string().optional()),
     taxPercent: zfd.numeric(z.number().min(0).max(1).optional().default(0))
   })
   .refine(
@@ -406,7 +439,9 @@ export const supplierValidator = z.object({
   accountManagerId: zfd.text(z.string().optional()),
   currencyCode: zfd.text(z.string().optional()),
   purchasingContactId: zfd.text(z.string().optional()),
-  website: zfd.text(z.string().optional())
+  website: zfd.text(z.string().optional()),
+  // Empty: the company default applies.
+  partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional())
   // defaultCc: z.array(z.string().email()).default([])
 });
 
@@ -422,7 +457,9 @@ export const supplierApprovalValidator = z.object({
   accountManagerId: zfd.text(z.string().optional()),
   currencyCode: zfd.text(z.string().optional()),
   purchasingContactId: zfd.text(z.string().optional()),
-  website: zfd.text(z.string().optional())
+  website: zfd.text(z.string().optional()),
+  // Empty: the company default applies.
+  partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional())
   // defaultCc: z.array(z.string().email()).default([])
 });
 
@@ -437,7 +474,8 @@ export const supplierTaxValidator = z
       (val) => (val === "" ? undefined : val),
       z.enum(taxExemptionReasons).optional().nullable()
     ),
-    taxExemptionCertificateNumber: zfd.text(z.string().optional())
+    taxExemptionCertificateNumber: zfd.text(z.string().optional()),
+    taxCodeId: zfd.text(z.string().optional())
   })
   .refine(
     (data) => !data.taxExempt || (data.taxExempt && data.taxExemptionReason),
@@ -762,7 +800,7 @@ export type RequestQuoteLine = z.infer<
 >["lines"][number];
 
 /** Whole purchase units when the unit differs, as planning orders them; the
- * inner round strips float noise (1.1 / 0.1 = 11.000000000000002). */
+ * inner round strips float noise (0.07 / 0.01 = 7.000000000000001). */
 export function toPurchaseQuantity(inventoryQuantity: number, factor: number) {
   return factor === 1
     ? round(inventoryQuantity)
@@ -896,51 +934,28 @@ export const purchasingRfqFinalizeValidator = z.object({
   partFiles: z.array(z.string()).optional()
 });
 
-// RFQ Status Helpers
-export const PURCHASING_RFQ_EDITABLE_STATUSES = ["Draft"] as const;
-export const PURCHASING_RFQ_LOCKED_STATUSES = ["Requested", "Closed"] as const;
-
 export function isRfqEditable(status: string | null | undefined): boolean {
-  return PURCHASING_RFQ_EDITABLE_STATUSES.includes(
-    status as (typeof PURCHASING_RFQ_EDITABLE_STATUSES)[number]
-  );
+  return purchasingRfqStatus.is("editable", status);
 }
 
 export function isRfqLocked(status: string | null | undefined): boolean {
-  return PURCHASING_RFQ_LOCKED_STATUSES.includes(
-    status as (typeof PURCHASING_RFQ_LOCKED_STATUSES)[number]
-  );
+  return purchasingRfqStatus.is("locked", status);
 }
 
 // Purchase Order Locked Status Validation
 
-// Purchase orders a supplier prepayment can be taken against: anything not
-// terminal (Completed, Rejected, Closed). The purchasing mirror of
-// OPEN_SALES_ORDER_STATUSES.
-export const OPEN_PURCHASE_ORDER_STATUSES = [
-  "Draft",
-  "Planned",
-  "Needs Approval",
-  "To Review",
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice"
-] as const;
+/**
+ * Purchase orders a supplier prepayment can be taken against: anything not
+ * terminal (Completed, Rejected, Closed). The purchasing mirror of
+ * OPEN_SALES_ORDER_STATUSES.
+ */
+export const OPEN_PURCHASE_ORDER_STATUSES = purchaseOrderStatus.sets.open;
 
 /**
  * Purchase Order statuses that indicate the PO has been finalized/approved
  * and is now "locked" - meaning only privileged users can make limited edits
  */
-export const PURCHASE_ORDER_LOCKED_STATUSES = [
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice",
-  "Completed",
-  "Closed"
-] as const;
-
-export type PurchaseOrderLockedStatus =
-  (typeof PURCHASE_ORDER_LOCKED_STATUSES)[number];
+export const PURCHASE_ORDER_LOCKED_STATUSES = purchaseOrderStatus.sets.locked;
 
 /**
  * Check if a PO status is "locked" (finalized/approved)
@@ -948,60 +963,42 @@ export type PurchaseOrderLockedStatus =
 export function isPurchaseOrderLocked(
   status: (typeof purchaseOrderStatusType)[number] | string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_LOCKED_STATUSES.includes(
-    status as PurchaseOrderLockedStatus
-  );
+  return purchaseOrderStatus.is("locked", status);
 }
 
 /**
  * Released statuses: the approval (or finalize, when no rule applied) is done,
  * so goods may be received and invoiced against the order.
  */
-export const PURCHASE_ORDER_RELEASED_STATUSES = [
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice",
-  "Completed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
+export const PURCHASE_ORDER_RELEASED_STATUSES =
+  purchaseOrderStatus.sets.released;
 
 /**
  * Released statuses an order may still be edited in. An edit keeps the order
  * released while its total stays within the approved amount; above it the
  * order goes back to Needs Approval (`settlePurchaseOrderAmendment`).
  */
-export const PURCHASE_ORDER_AMENDABLE_STATUSES = [
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
+export const PURCHASE_ORDER_AMENDABLE_STATUSES =
+  purchaseOrderStatus.sets.amendable;
 
 /**
  * Statuses an order may be invoiced in: the released ones and Closed. A
  * closed order takes nothing more from the supplier, but what it already
  * received under its approval is still billed.
  */
-export const PURCHASE_ORDER_INVOICEABLE_STATUSES = [
-  ...PURCHASE_ORDER_RELEASED_STATUSES,
-  "Closed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
-
-/** Statuses no edit may change: waiting for an approver, or finished. */
-export const PURCHASE_ORDER_EDIT_LOCKED_STATUSES = [
-  "Needs Approval",
-  "Completed",
-  "Closed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
+export const PURCHASE_ORDER_INVOICEABLE_STATUSES =
+  purchaseOrderStatus.sets.invoiceable;
 
 export function isPurchaseOrderReleased(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_RELEASED_STATUSES.some((s) => s === status);
+  return purchaseOrderStatus.is("released", status);
 }
 
 export function isPurchaseOrderAmendable(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_AMENDABLE_STATUSES.some((s) => s === status);
+  return purchaseOrderStatus.is("amendable", status);
 }
 
 /**
@@ -1012,7 +1009,25 @@ export function isPurchaseOrderAmendable(
 export function isPurchaseOrderEditLocked(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_EDIT_LOCKED_STATUSES.some((s) => s === status);
+  return purchaseOrderStatus.is("editLocked", status);
+}
+
+/**
+ * Why a purchase order's lines cannot change which part numbers they print,
+ * else null. A sent order keeps printing the numbers it was sent with, and an
+ * order waiting for approval is not edited. The line form and Edit document
+ * both follow it.
+ */
+export function purchaseOrderPartNumberRefusal(
+  status: string | null | undefined
+): string | null {
+  if (status === "Needs Approval") {
+    return "The part numbers of a purchase order cannot change while it waits for approval.";
+  }
+  if (isPurchaseOrderLocked(status)) {
+    return "The part numbers of a purchase order cannot change once it is sent.";
+  }
+  return null;
 }
 
 /**
@@ -1045,6 +1060,8 @@ export type PurchaseOrderLineIdentity = {
   assetId: string | null;
   purchaseUnitOfMeasureCode: string | null;
   conversionFactor: number | null;
+  jobId: string | null;
+  jobOperationId: string | null;
 };
 
 /**
@@ -1102,6 +1119,14 @@ export function purchaseOrderLineAmendRefusal(
       Number(edit.conversionFactor) !== Number(line.conversionFactor ?? 1)
     ) {
       return "Cannot change the conversion factor of a line that has been received or invoiced.";
+    }
+    // An outside processing receipt's cost is the job's through these.
+    if (
+      (edit.jobId !== undefined && edit.jobId !== (line.jobId ?? null)) ||
+      (edit.jobOperationId !== undefined &&
+        edit.jobOperationId !== (line.jobOperationId ?? null))
+    ) {
+      return "Cannot change the job or operation of a line that has been received or invoiced.";
     }
   }
   return null;
@@ -1205,6 +1230,7 @@ export const PURCHASE_ORDER_LINE_VERSION_COLUMNS = [
   "supplierShippingCost",
   "supplierTaxAmount",
   "taxPercent",
+  "taxCodeId",
   "setupPrice",
   "exchangeRate",
   "locationId",
@@ -1331,19 +1357,10 @@ export function isPurchaseOrderBulkDeletable(
   return status === "Draft" || status === "Planned";
 }
 
-/** Statuses reached once every line is received; the promised date locks here. */
-export const PURCHASE_ORDER_RECEIVED_STATUSES = [
-  "To Invoice",
-  "Completed",
-  "Closed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
-
 export function isPurchaseOrderPromisedDateEditable(
   status: (typeof purchaseOrderStatusType)[number] | string | null | undefined
 ): boolean {
-  return !PURCHASE_ORDER_RECEIVED_STATUSES.some(
-    (received) => received === status
-  );
+  return !purchaseOrderStatus.is("received", status);
 }
 
 /** Why an order's status refuses a promised date, or null when it allows one.
@@ -1508,17 +1525,13 @@ export const purchaseOrderLineDateValidator = z.object({
  * is reviewed on the PO. Matches MRP's own `isCommittedPurchaseOrderStatus`
  * (`@carbon/planning`), which offers "Review on PO" for every other status.
  */
-export const PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES = [
-  "Draft",
-  "Planned"
-] as const;
+export const PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES =
+  purchaseOrderStatus.sets.planningEditable;
 
 export function isPurchaseOrderEditableFromPlanning(
   status: Database["public"]["Enums"]["purchaseOrderStatus"] | null | undefined
 ): boolean {
-  return PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES.some(
-    (editable) => editable === status
-  );
+  return purchaseOrderStatus.is("planningEditable", status);
 }
 
 /**
@@ -1616,7 +1629,7 @@ export function planningQuantityChange(
   const conversionFactor = Number(line.conversionFactor) || 1;
   // MRP suggests a whole number of purchase units already
   // (`quantityAfterApply`, @carbon/planning); the inner round strips float
-  // noise (1.1 / 0.1 = 11.000000000000002) that would otherwise ceil it a
+  // noise (0.07 / 0.01 = 7.000000000000001) that would otherwise ceil it a
   // whole purchase unit up.
   const toReceive =
     conversionFactor > 0
@@ -1641,16 +1654,187 @@ export function planningQuantityChange(
  * The week a planned PO line is ordered in, as the date that week starts.
  * Planning raises one PO per supplier per week, so each PO can be finalized
  * and sent alone while the later weeks stay Planned and MRP can still change
- * them. Weeks start on Sunday, as the planning grid's periods do
- * (`getOrCreatePeriods`). A line due before `asOf` (the location's today), or
- * with no due date, is in the current week: it is late, so it goes on the next PO sent.
+ * them. Weeks start on the company's planning week start day, as the planning
+ * grid's periods do (`getOrCreatePeriods`). A line due before `asOf` (the
+ * location's today), or with no due date, is in the current week: it is late,
+ * so it goes on the next PO sent.
  */
 export function planningPurchaseOrderWeek(
   requiredDate: string | null | undefined,
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): string {
   const due = requiredDate ? parseDate(requiredDate) : asOf;
-  return startOfWeek(due.compare(asOf) < 0 ? asOf : due, "en-US").toString();
+  return startOfPlanningWeek(
+    due.compare(asOf) < 0 ? asOf : due,
+    weekStartDay
+  ).toString();
+}
+
+export type PurchaseOrderSupplierParty = {
+  supplierContactId: string | null;
+  supplierLocationId: string | null;
+};
+
+/**
+ * The supplier contact and location a purchase order raised without a form
+ * (planning's Order, a job's outside processing, a kanban, an API call)
+ * starts with, so it prints the supplier's address and contact; the PO PDF
+ * falls back to it for an order that has none. The contact is the supplier's
+ * purchasing contact, as the PO form fills it. The location is the supplier's
+ * shipping location when it is one of the supplier's own (the shipping card
+ * may name another supplier), else the supplier's only location, else none.
+ */
+export function defaultPurchaseOrderSupplierParty(supplier: {
+  purchasingContactId: string | null;
+  shippingSupplierLocationId: string | null;
+  locationIds: string[];
+}): PurchaseOrderSupplierParty {
+  const { shippingSupplierLocationId, locationIds } = supplier;
+  const supplierLocationId =
+    shippingSupplierLocationId &&
+    locationIds.includes(shippingSupplierLocationId)
+      ? shippingSupplierLocationId
+      : locationIds.length === 1
+        ? locationIds[0]!
+        : null;
+  return {
+    supplierContactId: supplier.purchasingContactId,
+    supplierLocationId
+  };
+}
+
+/** `defaultPurchaseOrderSupplierParty` for each supplier read; a supplier not read gets no entry. */
+export function defaultPurchaseOrderSupplierParties({
+  suppliers,
+  shippings,
+  locations
+}: {
+  suppliers: { id: string; purchasingContactId: string | null }[];
+  shippings: {
+    supplierId: string;
+    shippingSupplierLocationId: string | null;
+  }[];
+  locations: { id: string; supplierId: string }[];
+}): Map<string, PurchaseOrderSupplierParty> {
+  const shippingLocationBySupplier = new Map(
+    shippings.map((row) => [row.supplierId, row.shippingSupplierLocationId])
+  );
+  const locationIdsBySupplier = new Map<string, string[]>();
+  for (const row of locations) {
+    const list = locationIdsBySupplier.get(row.supplierId) ?? [];
+    list.push(row.id);
+    locationIdsBySupplier.set(row.supplierId, list);
+  }
+  return new Map(
+    suppliers.map((supplier) => [
+      supplier.id,
+      defaultPurchaseOrderSupplierParty({
+        purchasingContactId: supplier.purchasingContactId,
+        shippingSupplierLocationId:
+          shippingLocationBySupplier.get(supplier.id) ?? null,
+        locationIds: locationIdsBySupplier.get(supplier.id) ?? []
+      })
+    ])
+  );
+}
+
+type SupplierPartyRead<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
+const supplierPartyLogger = getLogger("erp", "purchasing");
+
+/** `defaultPurchaseOrderSupplierParties` from these reads; the defaults are best-effort, so a read that returns an error logs and gives none. */
+export async function readDefaultPurchaseOrderSupplierParties(
+  reads: {
+    suppliers: SupplierPartyRead<{
+      id: string;
+      purchasingContactId: string | null;
+    }>;
+    shippings: SupplierPartyRead<{
+      supplierId: string;
+      shippingSupplierLocationId: string | null;
+    }>;
+    locations: SupplierPartyRead<{ id: string; supplierId: string }>;
+  },
+  context: Record<string, unknown>
+): Promise<Map<string, PurchaseOrderSupplierParty>> {
+  const [suppliers, shippings, locations] = await Promise.all([
+    reads.suppliers,
+    reads.shippings,
+    reads.locations
+  ]);
+  const error = suppliers.error ?? shippings.error ?? locations.error;
+  if (error || !suppliers.data || !shippings.data || !locations.data) {
+    supplierPartyLogger.warning(
+      "Failed to read supplier default contact and location; continuing without them",
+      { ...context, error }
+    );
+    return new Map();
+  }
+  return defaultPurchaseOrderSupplierParties({
+    suppliers: suppliers.data,
+    shippings: shippings.data,
+    locations: locations.data
+  });
+}
+
+type PurchaseOrderSupplierPrintFields = {
+  supplierAddressLine1: string | null;
+  supplierAddressLine2: string | null;
+  supplierCity: string | null;
+  supplierStateProvince: string | null;
+  supplierPostalCode: string | null;
+  supplierCountryCode: string | null;
+  supplierCountryName: string | null;
+  supplierContactName: string | null;
+  supplierContactEmail: string | null;
+};
+
+/**
+ * The PO PDF's supplier address and contact, filled from the supplier's
+ * default location and contact for an order that has none of its own (an
+ * order raised before those defaults were stored). Display only: the order
+ * keeps its empty columns, and a column the order does set is never replaced.
+ */
+export function withDefaultSupplierPrintFields<
+  T extends Partial<PurchaseOrderSupplierPrintFields>
+>(
+  locations: T,
+  order: {
+    supplierContactId: string | null;
+    supplierLocationId: string | null;
+  },
+  defaults: {
+    address?: {
+      addressLine1: string | null;
+      addressLine2: string | null;
+      city: string | null;
+      stateProvince: string | null;
+      postalCode: string | null;
+      countryCode: string | null;
+      countryName: string | null;
+    } | null;
+    contact?: { fullName: string | null; email: string | null } | null;
+  }
+): T {
+  const address = order.supplierLocationId ? null : defaults.address;
+  const contact = order.supplierContactId ? null : defaults.contact;
+  return {
+    ...locations,
+    ...(address && {
+      supplierAddressLine1: address.addressLine1,
+      supplierAddressLine2: address.addressLine2,
+      supplierCity: address.city,
+      supplierStateProvince: address.stateProvince,
+      supplierPostalCode: address.postalCode,
+      supplierCountryCode: address.countryCode,
+      supplierCountryName: address.countryName
+    }),
+    ...(contact && {
+      supplierContactName: contact.fullName,
+      supplierContactEmail: contact.email
+    })
+  };
 }
 
 /**
@@ -1670,7 +1854,8 @@ export function findPlanningPurchaseOrder<
 >(
   candidates: P[],
   target: { supplierId: string; currencyCode: string; week: string },
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): P | undefined {
   return candidates.find(
     (po) =>
@@ -1679,7 +1864,8 @@ export function findPlanningPurchaseOrder<
       po.purchaseOrderLine.length > 0 &&
       po.purchaseOrderLine.every(
         (line) =>
-          planningPurchaseOrderWeek(line.requiredDate, asOf) === target.week
+          planningPurchaseOrderWeek(line.requiredDate, asOf, weekStartDay) ===
+          target.week
       )
   );
 }
@@ -1729,7 +1915,7 @@ export const PURCHASE_ORDER_REOPEN_STATUSES = ["Draft", "Planned"] as const;
 export function isPurchaseOrderReopenStatus(
   status: string | null | undefined
 ): status is (typeof PURCHASE_ORDER_REOPEN_STATUSES)[number] {
-  return PURCHASE_ORDER_REOPEN_STATUSES.some((reopen) => reopen === status);
+  return purchaseOrderStatus.is("reopenTo", status);
 }
 
 /**
@@ -1788,7 +1974,8 @@ export const purchaseOrderForceDeleteRequestValidator = z.object({
     .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH, {
       message: `Explain why, in at least ${PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH} characters`
     }),
-  confirmation: z.string().trim().min(1, { message: "Type the order number" })
+  confirmation: z.string().trim().min(1, { message: "Type the order number" }),
+  approverId: zfd.text(z.string().optional())
 });
 
 export const purchaseOrderForceDeleteDecisionValidator = z.object({
@@ -1999,17 +2186,10 @@ export const purchaseReturnOrderStatusType = [
   "Cancelled"
 ] as const;
 
-export const PURCHASE_RETURN_ORDER_LOCKED_STATUSES = [
-  "Completed",
-  "Cancelled"
-] as const;
-
 export function isPurchaseReturnOrderLocked(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_RETURN_ORDER_LOCKED_STATUSES.includes(
-    status as (typeof PURCHASE_RETURN_ORDER_LOCKED_STATUSES)[number]
-  );
+  return purchaseReturnOrderStatus.is("locked", status);
 }
 
 export const purchaseReturnOrderValidator = z.object({
@@ -2114,8 +2294,10 @@ export function lockedReturnLineField(
   return changed ? changed[0] : null;
 }
 
-// Credit dialog: repeatable per-line quantity rows (same encoding as
-// selectedLines — a JSON-encoded field)
+/**
+ * Credit dialog: repeatable per-line quantity rows (same encoding as
+ * selectedLines — a JSON-encoded field)
+ */
 export const purchaseReturnOrderCreditValidator = z.object({
   lines: z
     .string()
@@ -2140,7 +2322,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/2026-10-11-lessee-leases.md`. Every enum value comes from
+// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
 // these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [
@@ -2721,4 +2903,195 @@ export function purchaseOrderStatusAfterReversal(
   if (allInvoiced) return "To Receive";
   if (allReceived) return "To Invoice";
   return "To Receive and Invoice";
+}
+
+/** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
+export const finalizePurchasingRfqAndNotifyPermission = {
+  "purchasing.rfqs": "Edit",
+  "purchasing.supplierQuotes": "Create"
+} satisfies PageGate;
+
+/** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */
+export const purchaseRequisitionValidator = z.object({
+  /** Made by the caller, so a resubmit finds the first requisition instead of adding a second. */
+  id: zfd.text(
+    z
+      .string()
+      .startsWith("preq_", "A requisition id starts with preq_")
+      .max(64)
+      .optional()
+  ),
+  itemId: z.string().min(1, { message: "Part is required" }),
+  locationId: z.string().min(1, { message: "Location is required" }),
+  quantity: zfd.numeric(z.number().positive("Quantity must be more than 0")),
+  neededBy: z.iso.date("Needed by is required"),
+  jobId: zfd.text(z.string().optional()),
+  note: zfd.text(z.string().max(1000).optional())
+});
+
+export const purchaseRequisitionIdsValidator = z
+  .array(z.string().min(1))
+  .min(1, "Select at least one requisition")
+  .max(200, "Select at most 200 requisitions");
+
+/** Editing a requisition: what is omitted is kept, and a null note clears it. */
+export const purchaseRequisitionUpdateValidator = z.object({
+  id: z.string().min(1),
+  quantity: z.number().positive("Quantity must be more than 0").optional(),
+  neededBy: z.iso.date().optional(),
+  note: z.string().max(1000).nullish()
+});
+
+/**
+ * The PO line quantity, in the supplier's unit, for a requisition made in the
+ * item's inventory unit: converted by the supplier part's factor (inventory
+ * units per purchase unit), then raised to its minimum order quantity and
+ * rounded up to its order multiple.
+ */
+export function purchaseQuantityForRequisition(
+  quantity: number,
+  supplierPart: {
+    conversionFactor: number | null;
+    minimumOrderQuantity: number | null;
+    orderMultiple: number | null;
+  } | null
+): number {
+  const factor = Number(supplierPart?.conversionFactor) || 1;
+  let purchaseQuantity = quantity / factor;
+  const minimum = Number(supplierPart?.minimumOrderQuantity ?? 0);
+  if (minimum > purchaseQuantity) purchaseQuantity = minimum;
+  const multiple = Number(supplierPart?.orderMultiple ?? 0);
+  if (multiple > 0) {
+    // rounded to SCALE first, so 3 / 0.1 = 30.000000000000004 stays 30
+    purchaseQuantity =
+      round(round(purchaseQuantity / multiple), 0, RoundingMode.Up) * multiple;
+  }
+  return round(purchaseQuantity);
+}
+
+/** Why a requisition cannot be ordered yet, or null when it can. */
+export function purchaseRequisitionOrderRefusal(requisition: {
+  itemReadableId: string;
+  supplierId: string | null;
+  purchasingBlocked: boolean;
+}): string | null {
+  if (!requisition.supplierId) {
+    return `Choose a supplier for ${requisition.itemReadableId}`;
+  }
+  if (requisition.purchasingBlocked) {
+    return `Purchasing is blocked for ${requisition.itemReadableId}`;
+  }
+  return null;
+}
+
+/** The supplier part a requisition is priced from. */
+export type RequisitionSupplierPart = {
+  supplierUnitPrice: number | null;
+  currencyCode: string | null;
+  conversionFactor: number | null;
+  minimumOrderQuantity: number | null;
+  orderMultiple: number | null;
+  priceBreaks: SupplierPriceBreak[];
+};
+
+/**
+ * A requisition's PO line: its quantity in the supplier's unit, and its unit
+ * price in the order's currency. The price is the supplier part's break for
+ * that quantity; with no price there (or no rate for its currency), the
+ * item's cost per inventory unit, in the base currency, times the factor.
+ */
+export function priceRequisitionLine(
+  requisition: {
+    quantity: number;
+    itemUnitCost: number | null;
+    supplierPart: RequisitionSupplierPart | null;
+  },
+  currencies: {
+    baseCurrencyCode: string;
+    exchangeRateByCurrency: ReadonlyMap<string, number>;
+    order: { currencyCode: string; exchangeRate: number };
+  }
+): {
+  purchaseQuantity: number;
+  conversionFactor: number;
+  supplierUnitPrice: number;
+} {
+  const part = requisition.supplierPart;
+  const conversionFactor = Number(part?.conversionFactor) || 1;
+  const purchaseQuantity = purchaseQuantityForRequisition(
+    requisition.quantity,
+    part
+  );
+  const partPrice = supplierPartPriceInOrder(
+    part && {
+      currencyCode: part.currencyCode,
+      supplierUnitPrice: supplierPriceForQuantity(
+        part.priceBreaks,
+        purchaseQuantity,
+        part.supplierUnitPrice
+      )
+    },
+    currencies
+  );
+  const supplierUnitPrice =
+    partPrice ??
+    convertUnitPrice(
+      Number(requisition.itemUnitCost ?? 0) * conversionFactor,
+      { currencyCode: currencies.baseCurrencyCode, exchangeRate: 1 },
+      currencies.order
+    );
+  return { purchaseQuantity, conversionFactor, supplierUnitPrice };
+}
+
+/** The PO line type for an item: its own type when a line can carry it, else Part. */
+export function purchaseOrderLineTypeForItem(
+  itemType: string | null | undefined
+): Database["public"]["Enums"]["purchaseOrderLineType"] {
+  switch (itemType) {
+    case "Part":
+    case "Material":
+    case "Tool":
+    case "Consumable":
+    case "Service":
+      return itemType;
+    default:
+      return "Part";
+  }
+}
+
+/**
+ * A supplier part's unit price in an order's currency. The part is priced in
+ * its own currency (the base when it names none) and converts at today's
+ * rate; base is always 1, whether or not the group lists it. Null when the
+ * part has no price, or its currency has no rate: left to the caller's
+ * fallback rather than priced at par.
+ */
+export function supplierPartPriceInOrder(
+  supplierPart:
+    | { currencyCode: string | null; supplierUnitPrice: number | null }
+    | null
+    | undefined,
+  args: {
+    baseCurrencyCode: string;
+    exchangeRateByCurrency: ReadonlyMap<string, number>;
+    order: { currencyCode: string; exchangeRate: number };
+  }
+): number | null {
+  if (supplierPart?.supplierUnitPrice == null) return null;
+  const currencyCode = supplierPartCurrency(
+    supplierPart.currencyCode,
+    args.baseCurrencyCode
+  );
+  const exchangeRate =
+    currencyCode === args.order.currencyCode
+      ? args.order.exchangeRate
+      : currencyCode === args.baseCurrencyCode
+        ? 1
+        : args.exchangeRateByCurrency.get(currencyCode);
+  if (!exchangeRate) return null;
+  return convertUnitPrice(
+    supplierPart.supplierUnitPrice,
+    { currencyCode, exchangeRate },
+    args.order
+  );
 }

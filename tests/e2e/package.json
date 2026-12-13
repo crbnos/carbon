@@ -1,0 +1,14 @@
+{
+  "name": "@carbon/e2e-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "What the browser tests load when they run. A CI machine installs this, @carbon/dev and the apps' production dependencies: the apps come built, and the tests take only types from them.",
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@carbon/testing": "workspace:*",
+    "@carbon/utils": "workspace:*",
+    "@internationalized/date": "catalog:",
+    "@playwright/test": "1.65.1"
+  }
+}

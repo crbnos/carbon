@@ -1,6 +1,6 @@
 # PRD: Bulk CSV Import for Sales Quotes
 
-- **Status:** Phase 1 implemented (2026-07-28) on branch `feat/quote-bulk-import`. Decisions: **Option B** (app-side, reuse services), **3 modes**, **create-only idempotency**. Q4 = customer by name/readableId + part by number; Q5 = dedicated "Quote Group" column; Q6 = Quotes table only; Q7 = explicit prices only. Files: `sales.import.server.ts` (engine), `imports.models.ts` (config), `import.$tableId.tsx` (route branch), `QuotesTable.tsx` (dropdown).
+- **Status:** Phase 1 implemented (2026-07-28), on main. Decisions: **Option B** (app-side, reuse services), **3 modes**, **create-only idempotency**. Q4 = customer by name/readableId + part by number; Q5 = dedicated "Quote Group" column; Q6 = Quotes table only; Q7 = explicit prices only. Files: `sales.service.ts` (engine), `shared.models.ts` (config), `import.$tableId.tsx` (route branch), `QuotesTable.tsx` (dropdown).
 - **Date:** 2026-07-28
 - **Author:** research + PRD via Claude
 - **Module:** `sales`
@@ -425,7 +425,7 @@ the execution backend differs for quotes.
 
 - Prior art: [#911 Import BOM & BOP](https://github.com/crbnos/carbon/pull/911),
   [#1194 Parts-with-Methods](https://github.com/crbnos/carbon/pull/1194)
-- Rules: `.claude/rules/csv-import-system.md`, `.claude/rules/quote-discount-system.md`,
+- Rules: `.claude/rules/csv-import-system.md`, `apps/erp/app/modules/sales/docs/quote-discount-system.md`,
   `.claude/rules/workflow-edge-function.md`
 - Code: `apps/erp/app/modules/shared/imports.models.ts`,
   `apps/erp/app/components/ImportCSVModal/`,

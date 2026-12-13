@@ -3,38 +3,47 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import {
+  type AccessRequirement,
+  admits,
+  type ExpandedClaims,
+  type PageGate
+} from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify, rawDatabaseError } from "@carbon/database/database-error";
+import {
+  type DatabaseClient,
+  database,
+  Err,
+  Ok
+} from "@carbon/database/postgrest";
 import type { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { describeCause, type FailureReason } from "@carbon/utils";
+import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
+import { NO_ORIGIN, originOf, type RequestOrigin } from "@carbon/utils/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { databaseRefusal } from "./database-refusal";
 import {
-  hasPermissions,
-  type ModulePermissions,
+  databaseRefusal,
+  reasonColumns,
+  withCallerValues,
+  withConstraintColumns
+} from "./database-refusal";
+import { ERROR_STATUS, type ErrorCategory } from "./error-status";
+import { ForbiddenError, NotFoundError } from "./errors";
+import {
   type PermissionRule,
-  type Permissions,
+  type Requirement,
+  type RowsToRead,
+  readGate,
+  requirementOfRows,
   resolvePermissions
 } from "./permissions";
+import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 const logger = getLogger("api", "service-fn");
 
-/** Every way a service function refuses, and the HTTP status it maps to. */
-export const ERROR_STATUS = {
-  validation: 400,
-  unauthenticated: 401,
-  entitlement: 402,
-  forbidden: 403,
-  notFound: 404,
-  conflict: 409,
-  rule: 422,
-  rateLimited: 429,
-  internal: 500,
-  unavailable: 503
-} as const;
-
-export type ErrorCategory = keyof typeof ERROR_STATUS;
+export { ERROR_STATUS, type ErrorCategory } from "./error-status";
 
 /**
  * The one error a service function returns. `message` is written for the
@@ -47,7 +56,7 @@ export class CarbonError<
   C extends ErrorCategory = ErrorCategory
 > extends Error {
   readonly category: C;
-  readonly cause?: unknown;
+  override readonly cause?: unknown;
   readonly title?: string;
   readonly reason?: FailureReason;
 
@@ -88,33 +97,58 @@ export type Result<T, E extends CarbonError = CarbonError> =
  * authenticated it; the gate checks every entry call against it.
  */
 export type Actor =
-  | { type: "user"; userId: string; permissions: ModulePermissions }
-  | { type: "apiKey"; createdBy: string; scopes: ModulePermissions }
+  | {
+      type: "user";
+      userId: string;
+      permissions: ExpandedClaims;
+      /** The user's role in the company: a portal account is not an employee. */
+      role: Database["public"]["Enums"]["role"] | null;
+    }
+  | { type: "apiKey"; createdBy: string; permissions: ExpandedClaims }
   | { type: "system"; onBehalfOf: string };
 
 type Kv = typeof redis;
+
+export type { RequestOrigin };
+export { NO_ORIGIN, originOf };
 
 export type ServiceContext = {
   actor: Actor;
   company: { id: string; groupId: string };
   /**
+   * Where the request came from, read by the entry point that authenticated
+   * it, never from the input, so the IP in an audit record is our proxy's.
+   * `NO_ORIGIN` when no request made the call: a job, a workflow, a posting.
+   */
+  origin: RequestOrigin;
+  /**
    * Runs as the caller: row-level security applies. Not part of a
    * transaction: inside `ctx.transaction` reading it throws.
    */
   asCaller: { supabase: SupabaseClient<Database> };
+  /**
+   * The caller's PostgREST queries, each awaited to a `Result`
+   * (`@carbon/database/postgrest`): row-level security applies. Not part of a
+   * transaction, like `asCaller`.
+   */
+  db: DatabaseClient;
   /** Bypasses row-level security: every query scopes by `company.id` itself. */
   asSystem: {
     supabase: SupabaseClient<Database>;
+    /** `asSystem.supabase`'s queries, each awaited to a `Result`, like `db`. */
+    db: DatabaseClient;
     pg: Kysely<KyselyDatabase>;
   };
   kv: Kv;
   /** The user id audit columns record: the user, a key's creator, or the user a job acts for. */
   auditUserId: string;
   /**
-   * Whether the actor also holds `required`: for a permission that depends on
-   * the data, which the entry gate cannot know. The system actor holds all.
+   * Whether the actor also passes `required` (`admits`): for a permission that
+   * depends on the data, which the entry gate cannot know. The system actor
+   * passes all. The check is exact: the entry gate's `readGate` is the one
+   * place a data read widens.
    */
-  can(required: Permissions): boolean;
+  can(required: AccessRequirement): boolean;
   error<C extends ErrorCategory>(
     category: C,
     message: string,
@@ -146,6 +180,7 @@ export type Settled<R> = Result<
 type Handles = {
   actor: Actor;
   company: { id: string; groupId: string };
+  origin?: RequestOrigin;
   caller: SupabaseClient<Database>;
   system: () => SupabaseClient<Database>;
   pg: () => Kysely<KyselyDatabase>;
@@ -205,6 +240,7 @@ class CallerHandles {
 
 class SystemHandles {
   private readonly handles: Handles;
+  private query?: DatabaseClient;
 
   constructor(handles: Handles) {
     this.handles = handles;
@@ -212,6 +248,11 @@ class SystemHandles {
 
   get supabase() {
     return this.handles.system();
+  }
+
+  get db() {
+    this.query ??= database(this.handles.system());
+    return this.query;
   }
 
   get pg() {
@@ -222,6 +263,7 @@ class SystemHandles {
 class Context implements ServiceContext {
   readonly actor: Actor;
   readonly company: { id: string; groupId: string };
+  readonly origin: RequestOrigin;
   readonly asCaller: CallerHandles;
   readonly asSystem: SystemHandles;
   readonly auditUserId: string;
@@ -233,10 +275,12 @@ class Context implements ServiceContext {
   readonly nested: boolean;
   private readonly handles: Handles;
   private readonly inTransaction: boolean;
+  private query?: DatabaseClient;
 
   constructor(handles: Handles, nested: boolean, inTransaction: boolean) {
     this.actor = handles.actor;
     this.company = handles.company;
+    this.origin = handles.origin ?? NO_ORIGIN;
     this.asCaller = new CallerHandles(handles.caller, inTransaction);
     this.asSystem = new SystemHandles(handles);
     this.auditUserId = auditUserIdOf(handles.actor);
@@ -249,8 +293,13 @@ class Context implements ServiceContext {
     return this.handles.kv();
   }
 
-  can(required: Permissions): boolean {
-    return allows(this.actor, this.company.id, required);
+  get db() {
+    this.query ??= database(this.asCaller.supabase);
+    return this.query;
+  }
+
+  can(required: AccessRequirement): boolean {
+    return admits(this.actor, this.company.id, required);
   }
 
   inside(): Context {
@@ -308,18 +357,122 @@ export function createServiceContext(handles: Handles): ServiceContext {
   return new Context(handles, false, false);
 }
 
-function allows(
-  actor: Actor,
+/**
+ * What the rows a row rule names require, read in ONE query: `from` by the
+ * ids, joined hop by hop along `path`, every table in `companyId`. Throws
+ * `NotFoundError` for an id with no row and `ForbiddenError` for a row no
+ * case matches. The postings' caller check reads through it too.
+ */
+export async function readRowRequirement(
+  db: Kysely<KyselyDatabase>,
   companyId: string,
-  required: Permissions
-): boolean {
-  if (actor.type === "system") return true;
-  if (required === "system") return false;
-  return hasPermissions(
-    actor.type === "user" ? actor.permissions : actor.scopes,
-    companyId,
+  rows: RowsToRead
+): Promise<PageGate> {
+  const { from, path = [], cases } = rows.row;
+  // Tables and columns come from the rule, which is code; Kysely quotes them
+  // and binds every value.
+  const k = db as unknown as Kysely<any>;
+  let query = k
+    .selectFrom(`${from} as t0`)
+    .where("t0.id", "in", rows.ids)
+    .where("t0.companyId", "=", companyId);
+  path.forEach(([fk, table], hop) => {
+    const prev = `t${hop}`;
+    const next = `t${hop + 1}`;
+    query = query.innerJoin(`${table} as ${next}`, (join) =>
+      join
+        .onRef(`${next}.id`, "=", `${prev}.${fk}`)
+        .on(`${next}.companyId`, "=", companyId)
+    );
+  });
+  const last = `t${path.length}`;
+  const columns = [...new Set(cases.map((rowCase) => rowCase.column))];
+  const found = await query
+    .select([
+      "t0.id as id",
+      ...columns.map((column) => `${last}.${column} as ${column}`)
+    ])
+    .execute();
+  return requirementOfRows(rows, found);
+}
+
+function forbidden(ctx: ServiceContext, required: unknown) {
+  logger.warning("Service function refused: {actor}", {
+    actor: ctx.actor.type,
+    companyId: ctx.company.id,
     required
-  );
+  });
+  return new CarbonError("forbidden", "You do not have permission to do this");
+}
+
+type Refused = CarbonError<
+  "validation" | "forbidden" | "notFound" | "internal"
+> | null;
+
+/**
+ * The refusal `rule` gives the context's actor for `input`, or null: the
+ * entry gate of every service function, and the check of a permission only
+ * `run` can name (an id that can be an item or one of its make methods). A
+ * row rule reads its rows as the system; the system actor holds everything
+ * and reads nothing.
+ */
+export function refusalOf<I>(
+  ctx: ServiceContext,
+  rule: PermissionRule<I>,
+  input: I
+): Promise<Refused> {
+  return gate(ctx, rule, input, false);
+}
+
+/**
+ * `refusalOf`, or for a nested call (one an outer function's gate already
+ * authorized) only the rule that survives nesting: no one but the system
+ * passes a system-only function.
+ */
+async function gate<I>(
+  ctx: ServiceContext,
+  rule: PermissionRule<I>,
+  input: I,
+  nested: boolean
+): Promise<Refused> {
+  let resolved: Requirement | RowsToRead;
+  try {
+    resolved = resolvePermissions(rule, input);
+  } catch (err) {
+    // A keyed value with no rule, or a row rule's field with no id: bad
+    // input, not a 403.
+    return new CarbonError(
+      "validation",
+      err instanceof Error ? err.message : "Invalid input"
+    );
+  }
+  if (ctx.actor.type === "system") return null;
+  if (nested) return resolved === "system" ? forbidden(ctx, resolved) : null;
+  let required: Requirement;
+  if (typeof resolved === "object" && "ids" in resolved) {
+    try {
+      required = await readRowRequirement(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        resolved
+      );
+    } catch (err) {
+      if (err instanceof NotFoundError) {
+        return new CarbonError("notFound", err.message);
+      }
+      if (err instanceof ForbiddenError) return forbidden(ctx, resolved.row);
+      logger.error("Service function permission read failed: {error}", {
+        companyId: ctx.company.id,
+        error: err
+      });
+      return new CarbonError("internal", "Something went wrong", err);
+    }
+  } else {
+    required = resolved;
+  }
+  return admits(ctx.actor, ctx.company.id, required)
+    ? null
+    : forbidden(ctx, required);
 }
 
 /** What a failure log says of the input: its keys. Values can be files, notes, emails. */
@@ -333,9 +486,60 @@ function failed<R>(error: CarbonError) {
   return { data: null, error } as Outcome<R>;
 }
 
+/**
+ * The refusal a failed data-layer call stands for: a rule our SQL or a
+ * building block raised, a database refusal the caller can fix, else an
+ * internal error. `unwrap` gives it for a `{ data, error }`, and the gate for
+ * a query's `Err`.
+ */
+export function serviceRefusal(
+  ctx: ServiceContext,
+  error: unknown
+): CarbonError {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === SERVICE_RULE_ERROR_CODE
+  ) {
+    return ctx.error("rule", String((error as { message?: unknown }).message));
+  }
+  // The driver's own error is the cause the log keeps, as `unwrap`'s is; a
+  // DatabaseError's kind and reason decide the refusal.
+  const cause = rawDatabaseError(error);
+  const known = databaseRefusal(error);
+  return known
+    ? ctx.error(known.category, known.message, cause)
+    : ctx.error("internal", "The operation could not be completed.", cause);
+}
+
+/**
+ * A body that returns a query's `Result` returns its value, or the refusal
+ * its error stands for, read from the `DatabaseError`'s kind: what `unwrap`
+ * gave for the `{ data, error }` the query returned before, and `unavailable`
+ * for a request that got no answer, which `unwrap` cannot tell apart.
+ */
+function settleQuery(ctx: ServiceContext, out: unknown): unknown {
+  if (out instanceof Ok) return out.value;
+  if (!(out instanceof Err)) return out;
+  const { error } = out;
+  if (error instanceof CarbonError) return error;
+  return serviceRefusal(ctx, error);
+}
+
+/** What `run` returned, with a query's `Ok` read as its value. */
+type Value<R> =
+  R extends Ok<infer T, unknown>
+    ? T
+    : R extends Err<unknown, unknown> | CarbonError
+      ? never
+      : R;
+
 type Outcome<R> = Result<
-  Exclude<R, CarbonError>,
-  Extract<R, CarbonError> | CarbonError<"internal" | "validation" | "forbidden">
+  Value<R>,
+  | Extract<R, CarbonError>
+  | (R extends Err<unknown, unknown> ? CarbonError : never)
+  | CarbonError<"internal" | "validation" | "forbidden" | "notFound">
 >;
 
 export type ServiceFn<I extends z.ZodType, R> = {
@@ -363,6 +567,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
   // Compiled on the first call, not at import: a module of service functions
   // would otherwise pay for every schema at startup, used or not.
   let schema: I | undefined;
+  const permission = readGate(definition.permission);
 
   const call = async (
     ctx: ServiceContext,
@@ -376,93 +581,175 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
       );
     }
 
-    let required: Permissions;
-    try {
-      required = resolvePermissions(definition.permission, parsed.data);
-    } catch (err) {
-      // A keyed rule with no entry for the value: bad input, not a 403.
-      return failed(
-        new CarbonError(
-          "validation",
-          err instanceof Error ? err.message : "Invalid input"
-        )
-      );
-    }
-    // A nested call was authorized by the outer function's gate, but no gate
-    // admits anyone but the system to a system-only function.
-    const admitted =
+    const refusal = await gate(
+      ctx,
+      permission,
+      parsed.data,
       ctx instanceof Context && ctx.nested
-        ? required !== "system" || ctx.actor.type === "system"
-        : allows(ctx.actor, ctx.company.id, required);
-    if (!admitted) {
-      logger.warn("Service function refused: {actor}", {
-        actor: ctx.actor.type,
-        companyId: ctx.company.id,
-        required
-      });
-      return failed(
-        new CarbonError("forbidden", "You do not have permission to do this")
-      );
-    }
+    );
+    if (refusal) return failed(refusal);
 
     try {
-      const out = await definition.run(
-        ctx instanceof Context ? ctx.inside() : ctx,
-        parsed.data
+      const out = settleQuery(
+        ctx,
+        await definition.run(
+          ctx instanceof Context ? ctx.inside() : ctx,
+          parsed.data
+        )
       );
       if (!(out instanceof CarbonError)) {
         return { data: out, error: null } as Outcome<R>;
       }
       if (out.category === "internal") {
-        const refused = refusalFromDatabase(out.message, out.cause);
-        logger[refused ? "warn" : "error"](
+        const authored = withoutCause(out.message, out.cause);
+        const refused = await refusalFromDatabase(
+          ctx,
+          authored === null ? out.message : authored || undefined,
+          out.cause,
+          parsed.data
+        );
+        logger[logLevel(refused, out.cause)](
           "Service function failed: {message}: {error}",
           {
             message: out.message,
             companyId: ctx.company.id,
             inputKeys: keysOf(input),
+            kind: classify(out.cause)?.kind,
             error: out.cause
           }
         );
         if (refused) return failed(refused);
+        if (authored !== null) {
+          return failed(
+            new CarbonError("internal", authored || INTERNAL_MESSAGE, out.cause)
+          );
+        }
       }
       return failed(out);
     } catch (err) {
-      const refused = refusalFromDatabase(undefined, err);
-      logger[refused ? "warn" : "error"]("Service function threw: {error}", {
+      const refused = await refusalFromDatabase(
+        ctx,
+        undefined,
+        err,
+        parsed.data
+      );
+      logger[logLevel(refused, err)]("Service function threw: {error}", {
         companyId: ctx.company.id,
         inputKeys: keysOf(input),
+        kind: classify(err)?.kind,
         error: err
       });
       return failed(
-        refused ?? new CarbonError("internal", "Something went wrong", err)
+        refused ?? new CarbonError("internal", INTERNAL_MESSAGE, err)
       );
     }
   };
 
   return Object.assign(call, {
     input: definition.input,
-    permission: definition.permission
+    permission
   });
+}
+
+const INTERNAL_MESSAGE = "Something went wrong";
+
+/**
+ * A refusal the caller caused is expected traffic: a warning. A 5xx (the
+ * database unavailable) is an error, and so is contention (a deadlock, a
+ * serialization failure, a lock timeout): it answers 409, but its rate is the
+ * server's to watch.
+ */
+function logLevel(
+  refused: { status: number } | null,
+  cause: unknown
+): "warning" | "error" {
+  if (!refused || refused.status >= 500) return "error";
+  return classify(cause)?.kind === "contention" ? "error" : "warning";
+}
+
+/**
+ * A message ending in its cause's own text (Postgres' words, which never leave
+ * the server) without that text: `""` when it was nothing else, null when it
+ * does not echo its cause.
+ */
+function withoutCause(message: string, cause: unknown): string | null {
+  const own =
+    cause !== null &&
+    typeof cause === "object" &&
+    "message" in cause &&
+    typeof cause.message === "string"
+      ? cause.message.trim()
+      : "";
+  if (own === "" || !message.trimEnd().endsWith(own)) return null;
+  return message
+    .trimEnd()
+    .slice(0, -own.length)
+    .replace(/[\s:–—-]+$/, "");
 }
 
 /**
  * An `internal` failure whose cause is a database refusal the caller can fix
  * (a duplicate id, a reference to nothing, a missing value) is that refusal:
- * its category, and a message that names the field after the operation's own.
+ * its category, and a message that names the record, the field and the value
+ * sent after the operation's own (`reason.values` carries them as data).
  */
-function refusalFromDatabase(
+async function refusalFromDatabase(
+  ctx: ServiceContext,
   message: string | undefined,
-  cause: unknown
-): CarbonError | null {
-  const known = databaseRefusal(cause);
-  if (!known) return null;
-  if (!message) return new CarbonError(known.category, known.message, cause);
+  cause: unknown,
+  input: unknown
+): Promise<CarbonError | null> {
+  const found = databaseRefusal(cause);
+  if (!found) return null;
+  // The driver's own error is the cause the log keeps, as `serviceRefusal`'s.
+  cause = rawDatabaseError(cause);
+  const known = withCallerValues(
+    await withConstraintColumns(found, () => ctx.asSystem.pg),
+    input
+  );
+  if (!message) {
+    return new CarbonError(known.category, known.message, cause, {
+      reason: known.reason
+    });
+  }
+  const { record, value } = known.reason.values;
+  const why = value
+    ? `${known.message.replace(/\.$/, "")} (value "${value}").`
+    : known.message;
   const title = message.replace(/[.:]\s*$/, "");
-  return new CarbonError(known.category, `${title}: ${known.message}`, cause, {
+  const subject = record ? `${title} "${record}"` : title;
+  return new CarbonError(known.category, `${subject}: ${why}`, cause, {
     title,
     reason: known.reason
   });
+}
+
+/**
+ * What an API body adds to a refusal's `category`: the operation's message,
+ * the reason, and the fields, value and record the reason names. Nothing for
+ * an `internal` error: its reason is the cause's own text, for the log only.
+ */
+export function refusalDetail(error: CarbonError): {
+  title?: string;
+  reason?: FailureReason;
+  field?: string;
+  fields?: string[];
+  value?: string;
+  record?: string;
+} {
+  if (error.category === "internal") return {};
+  const { title, reason } = error;
+  if (!reason) return title ? { title } : {};
+  const fields = reasonColumns(reason);
+  const { value, record } = reason.values;
+  return {
+    ...(title ? { title } : {}),
+    reason,
+    ...(fields.length ? { fields } : {}),
+    ...(fields.length === 1 ? { field: fields[0] } : {}),
+    ...(value ? { value } : {}),
+    ...(record ? { record } : {})
+  };
 }
 
 /** A `CarbonError` as it crosses to the client: its fields, never its cause. */
@@ -503,4 +790,35 @@ export function toResult<T, E extends CarbonError>(
       ...(reason && { reason })
     }
   } as RouteResult<Result<T, E>>;
+}
+
+/**
+ * `toResult` for a page anyone with the link can open (a share link). An
+ * `internal` error goes out as a generic message: its title and reason carry
+ * the cause's own text (Postgres', a server's), which is logged, not shown.
+ */
+export function toPublicResult<T, E extends CarbonError>(
+  result: Result<T, E>
+): RouteResult<Result<T, E>> {
+  if (result.error === null || result.error.category !== "internal") {
+    return toResult(result);
+  }
+  const { category, status } = result.error;
+  return {
+    data: null,
+    error: { category, message: INTERNAL_MESSAGE, status }
+  } as RouteResult<Result<T, E>>;
+}
+
+/**
+ * The data of a read a loader cannot do without, or its refusal thrown, as
+ * the building block's own throw was: `dataOrThrow(await api.items.getItemUsedIn(input))`.
+ */
+export function dataOrThrow<R extends { data: unknown; error: unknown }>(
+  result: R
+): Extract<R, { error: null }>["data"] {
+  if (result.error) {
+    throw new Error((result.error as { message: string }).message);
+  }
+  return result.data as Extract<R, { error: null }>["data"];
 }

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ColumnDef } from "@tanstack/react-table";
+import type { ServerExportLinks } from "./types";
 
 export function getAccessorKey<T>(columnDef: ColumnDef<T, unknown>) {
   return "accessorKey" in columnDef
@@ -10,10 +11,12 @@ export function getAccessorKey<T>(columnDef: ColumnDef<T, unknown>) {
     : undefined;
 }
 
-// Whether the server can sort the list by this column. Cursor paging compares
-// the sort value inside one table, so a sort on another table's column
-// (`table.column`) is off, as is a column that opts out with
-// `enableSorting: false` (for example a value the list's view does not have).
+/**
+ * Whether the server can sort the list by this column. Cursor paging compares
+ * the sort value inside one table, so a sort on another table's column
+ * (`table.column`) is off, as is a column that opts out with
+ * `enableSorting: false` (for example a value the list's view does not have).
+ */
 export function isServerSortable<T>(columnDef: ColumnDef<T, unknown>) {
   const accessorKey = getAccessorKey(columnDef);
   if (!accessorKey) return false;
@@ -22,9 +25,11 @@ export function isServerSortable<T>(columnDef: ColumnDef<T, unknown>) {
   return !sortKey.includes(".");
 }
 
-// A column's display name: a non-empty string header, else `meta.filterHeader`
-// (the label JSX-header columns carry). The CSV heading and the accessible name
-// of a cell's inline editor both come from here.
+/**
+ * A column's display name: a non-empty string header, else `meta.filterHeader`
+ * (the label JSX-header columns carry). The CSV heading and the accessible name
+ * of a cell's inline editor both come from here.
+ */
 export function getColumnLabel<T>(
   columnDef: ColumnDef<T, unknown>
 ): string | undefined {
@@ -45,10 +50,12 @@ export interface ColumnMaps<T> {
   exportOnlyColumns: string[];
 }
 
-// Derives every column-driven map the table header needs: CSV column headings,
-// per-column export overrides, and the sort-key -> label lookup used by the sort
-// UI. A column's accessorKey drives value + filter, but sort (meta.sortBy) and
-// export (meta.exportValue) can each point at a different field.
+/**
+ * Derives every column-driven map the table header needs: CSV column headings,
+ * per-column export overrides, and the sort-key -> label lookup used by the sort
+ * UI. A column's accessorKey drives value + filter, but sort (meta.sortBy) and
+ * export (meta.exportValue) can each point at a different field.
+ */
 export function buildColumnMaps<T>(
   columns: ColumnDef<T, unknown>[]
 ): ColumnMaps<T> {
@@ -104,9 +111,11 @@ export function buildColumnMaps<T>(
   return { accessors, exportValues, sortKeyToLabel, exportOnlyColumns };
 }
 
-// The columns a CSV export should emit, in the current view's order. A column
-// id doubles as its data accessor key; ids absent from columnAccessors
-// (selection, expand, actions) are dropped.
+/**
+ * The columns a CSV export should emit, in the current view's order. A column
+ * id doubles as its data accessor key; ids absent from columnAccessors
+ * (selection, expand, actions) are dropped.
+ */
 export function selectExportColumns(args: {
   columnAccessors: Record<string, string>;
   columnOrder: string[];
@@ -136,9 +145,28 @@ export function selectExportColumns(args: {
   );
 }
 
-// A column that exists only to add a field to the CSV — never rendered in the
-// grid (Table force-hides `exportOnly`). `header` is blank so the column stays
-// out of the visibility menu; the CSV heading comes from `filterHeader`.
+/** Keep the list's query and active view columns, but always start at row one. */
+export function serverExportLinks(args: {
+  search: string;
+  urls: ServerExportLinks;
+  columns: { key: string; label: string }[];
+}): ServerExportLinks {
+  const params = new URLSearchParams(args.search);
+  params.delete("after");
+  params.delete("count");
+  params.set("columns", JSON.stringify(args.columns));
+  const query = params.toString();
+  return {
+    csv: `${args.urls.csv}?${query}`,
+    xlsx: `${args.urls.xlsx}?${query}`
+  };
+}
+
+/**
+ * A column that exists only to add a field to the CSV — never rendered in the
+ * grid (Table force-hides `exportOnly`). `header` is blank so the column stays
+ * out of the visibility menu; the CSV heading comes from `filterHeader`.
+ */
 export function exportOnlyColumn<T>(opts: {
   // Column id, doubles as the export key. Cannot contain '_' (buildColumnMaps).
   id: string;

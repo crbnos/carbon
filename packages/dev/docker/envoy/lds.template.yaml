@@ -519,6 +519,31 @@ resources:
                                           string_match:
                                             exact: '${SERVICE_ROLE_KEY_ASYMMETRIC}'
 
+                      # carbon: PostgREST closes the connection after it answers a HEAD
+                      # (a count). One kept for the next request fails it with "connection
+                      # termination", so a HEAD goes out on a connection used once.
+                      - name: rest-v1-protected-head
+                        match:
+                          prefix: /rest/v1/
+                          headers:
+                            - name: :method
+                              string_match:
+                                exact: HEAD
+                        route:
+                          cluster: rest_head
+                          prefix_rewrite: /
+                          timeout: 30s
+                        request_headers_to_add:
+                          - header:
+                              key: X-Forwarded-Prefix
+                              value: /rest/v1/
+                            append_action: ADD_IF_ABSENT
+                        typed_per_filter_config:
+                          envoy.filters.http.basic_auth:
+                            '@type': >-
+                              type.googleapis.com/envoy.config.route.v3.FilterConfig
+                            disabled: true
+
                       - name: rest-v1-protected
                         match:
                           prefix: /rest/v1/

@@ -2,211 +2,106 @@
 paths:
   - "packages/database/src/authz/**"
   - "packages/database/src/event-system/**"
-  - "packages/database/supabase/migrations/**"
-  - "packages/database/supabase/tests/authz-*.test.sql"
-  - "packages/checks/src/conformance/no-authz-ddl-in-migrations.ts"
+  - "tests/integration/sql/authz-*.test.sql"
+  - "tests/integration/sql/item-child-write-policies.test.sql"
+  - "ci/checks/src/conformance/authz/**"
+  - "ci/checks/src/sources/managed-functions.ts"
   - "packages/dev/src/services/migrations.ts"
 ---
 
-# Authz manifest: RLS policies and helpers
+# Authz manifest: RLS policies, helpers and event triggers
 
-Every RLS policy on a `public` table, and the 16 RLS/auth helper functions, are authored in
-`packages/database/src/authz/` and nowhere else. Migrations create tables; they never write
-`CREATE POLICY` / `ALTER POLICY` on a public table or define a managed helper
-(`no-authz-ddl-in-migrations` in `@carbon/checks` fails them, from `20260927000000` on).
-`storage.objects` (bucket) policies are not in the manifest and stay in migrations.
+Applies when you add a table, change who may read or write one, or change an RLS helper, an event-system function, a table handler or a table's triggers.
 
-One table outside `public` is in the manifest: **`realtime.messages`**, the policies that
-decide who may join a private Realtime broadcast topic (`company:<companyId>:<table>`,
-`user:<userId>:<table>`). Its key is `"realtime.messages"` and its rule is built with
-`external()`. A key with a dot is `<schema>.<table>` (`locate()` in `rules.ts`); sync, the
-migration generator and `no-authz-ddl-in-migrations` all read the schema from it. Supabase
-owns that table and its RLS switch, so sync and the generated migration never run
-`ENABLE ROW LEVEL SECURITY` on it — sync fails instead if the switch is off. To add another
-external table, extend `ExternalTable` in `rules.ts` and `MANIFEST_SCHEMAS` in the check.
+## Do
 
-The same machinery owns the event system's 45 functions, its 86 table handlers and the event triggers — see
-[Event-system functions](#event-system-functions) below.
+- Write every policy on a `public` table and every RLS or auth helper in `packages/database/src/authz/`: a rule in `manifest.ts`, a helper in `helpers/<name>.sql`. A migration only creates the table.
+- Keep `storage.objects` (bucket) policies in migrations; the manifest does not hold them.
+- Name in a rule only what differs from the default. A rule never names a module: the registry (`placeOf`) decides which page owns a table.
+- Reach for `company()`, `group()`, `parent()` or `policies({...})` with its pieces. Use `serviceOnly()` for a table only the service role reaches. Use `custom(reason, sql)` last; its SQL may only create policies on its own table.
+- Give an UPDATE that can change `companyId` a `check` that pins the company. Without it Postgres reuses USING, and an owner-only USING lets the author move the row anywhere.
+- Use `throughIndexed`, not `through`, on a large table whose other OR branch can use an index (`item`, `itemCost`).
+- Tables without a `companyId`: reference data the API reads uses `referenceData`; `config`, `plan`, `scriptRun` and `ssoReservedDomain` stay `authenticated` only. A row that belongs to one user uses `owner("userId")`. `authenticated` never admits an API key.
+- When another page writes the table at the same action, list the table in that page's `alsoWrittenBy`, not in a per-command `anyOf`. A different action stays in the rule.
+- Put a table that holds secrets in its page's `privateReads`, so its SELECT checks that page and not the whole module.
+- On a table no page owns, name a page key: a bare action throws.
+- When a parent's SELECT reads a child back, add the child to `ITEM_CHILDREN_READ_BACK` and read the branch column through a SECURITY DEFINER lookup (`get_item_type`).
+- When a table moves to a page of another module: list it in the new page's `alsoWrittenBy` with a page of the old module, and in that page's `readers` when its read is restricted. Keep the old screen's gate accepting both pages (`storageTypesGate`).
+- In SQL that reads a `<page>_<action>` key, join `util.action_levels()`; do not spell the action-to-level map.
+- Keep a helper that `util.access_level` calls inlinable: no SET, no SECURITY DEFINER, no subquery, no runtime cast.
+- Test a missing WITH CHECK with an unfiltered UPDATE or `pg_temp.allows`. A filtered `UPDATE … WHERE` also checks the SELECT policy and passes for the wrong reason.
+- Add a case for a new piece to `tests/integration/sql/authz-pieces.test.sql`.
 
-| File | What it is |
-|---|---|
-| `manifest.ts` | one rule per public table, typed by table name (`satisfies Manifest`) |
-| `rules.ts` | the pieces and builders; `render()` compiles a rule to `CREATE POLICY` SQL with Kysely |
-| `helpers/<name>.sql` | one `CREATE OR REPLACE FUNCTION public.<name>` per file (validated with Postgres's parser) |
-| `../event-system/functions/<name>.sql` | the event system's functions, same format; `util.<name>.sql` for one in the `util` schema |
-| `sync.ts` | `authz sync` / `check`: make a database match, in one transaction |
-| `migration.ts` | `authz migration`: ship changes to databases that do not sync; `unshipped()` |
-| `baseline.json` | what production had when the manifest took over — written once, never regenerated |
+### Shipping a change
 
-## Writing a rule
+1. A migration creates the table, with no policies.
+2. Add or edit its rule in `manifest.ts`, or edit the helper or function file.
+3. `pnpm db:migrate`. It runs `authz sync` last, so the local database gets the change. A public table with no rule fails the sync.
+4. `pnpm --filter @carbon/database authz migration <name>`. Production does not sync; this generated migration is the only way the change deploys. `migration.test.ts` fails until it exists.
 
-```ts
-widget: company("inventory"),                       // the four standard policies
-widgetLine: parent("widget", "widgetId", "inventory"),
-maintenanceDispatchItemTrackedEntity: company("resources", { create: "employee" }),
-userToCompany: company("users", { create: false, update: false }),   // no API writes
-note: policies({
-  select: inCompany("companyId", "employee"),
-  update: { using: owner("createdBy"), check: and(owner("createdBy"), inCompany("companyId", "employee")) }
-}),
-```
+Other commands: `authz check` (exit 3 is drift), `authz sync`, and `authz migration <name> --tables=a,b` to ship named tables again as rendered.
 
-- `company(module, overrides)` — SELECT any employee, writes `<module>_<action>`; an actor is
-  `"employee"`, a permission, `anyOf(...)`, a predicate, or `false` (denied). `where` narrows a
-  write (`journal` edits only Draft/Posted rows).
-- `group(module)` — group-shared rows by `companyGroupId`.
-- Pieces for `policies({...})`: `inCompany`, `inGroup`, `viaParent`, `exists` (optionally
-  `sameCompany`), `through`, `throughIndexed`, `member`, `owner`, `portal.customer/supplier`,
-  `authenticated`, `isNull`/`isNotNull`, `where<"table">(eb => …)`, `or`, `and`.
-- `through` renders `col IN (SELECT …)`; `throughIndexed` renders
-  `col = ANY (COALESCE((SELECT array_agg(…) …), '{}'))`. Postgres evaluates the array once and
-  can use the column's index for it, where an `IN` subquery branch of an `OR` forces a scan of
-  every row. Use it on a large table whose other branch is index-friendly (`item`, `itemCost`
-  portal branches).
-- An UPDATE that can change `companyId` needs a `check` that pins the company — without it
-  Postgres reuses USING, and an owner-only USING lets the author move the row to any company.
-- `projectModule(column, action, { standard?, via? })` — the module that governs a project
-  row: a project follows `projects_<action>` (or `standard`, e.g. `"employee"` for
-  reads). `column` names the row's project. `via:
-  "projectElement"` reaches the project through an element (comments, labels). The
-  manifest's `projectTable(column, via)` builds the four policies from it; every project
-  table uses it.
-- `serviceOnly()` — RLS on, no policy: only the service role reaches it.
-- `custom(reason, sql)` — last resort (3 today). The rendered SQL must parse to only
-  `CREATE POLICY` on its own table.
+### Event-system functions
 
-## Shipping a change
+`packages/database/src/event-system/functions/<name>.sql` holds dispatch, the queue, the audit log, search and broadcast functions. Table handlers (interceptors and statement handlers) are in `event-system/handlers/<name>.sql`. Both are loaded, synced and shipped like the RLS helpers.
 
-1. Migration creates the table (no policies).
-2. Add its rule to `manifest.ts` (or edit a rule / helper file).
-3. `pnpm db:migrate` — `crbn migrate` (and `crbn up` / `crbn restore`) run `authz sync` last, so
-   the local database gets the rule. A public table with no rule fails the sync.
-4. `pnpm --filter @carbon/database authz migration <name>` — writes a generated migration with
-   every rule and helper production does not have yet. Production does NOT run sync (CI is
-   not wired: a Postgres connection is only guaranteed for some workspaces), so this migration
-   is the only way the change deploys.
+- The file name is the function: `util.<name>.sql` for one in the `util` schema. `validateHelper` refuses any other.
+- To change one, edit the file, `pnpm db:migrate`, then `authz migration <name>`.
+- A new interceptor is a new file in `handlers/`, never a function in a migration.
+- A signature change or a new overload needs a hand-written migration for the `DROP FUNCTION`; the new definition stays in the file.
+- `util.send_inngest_event` and `public.set_inngest_event_url` are not managed: they live in migrations.
 
-`migration.test.ts` (runs in CI, no database) fails until step 4 is done: every table's latest
-generated block, or else its `baseline.json` hash, must equal what the manifest renders now —
-so a new table cannot deploy without policies and an edited rule cannot silently not deploy.
-It also refuses a generated file containing anything `authz migration` does not write, so the
-header exemption cannot be borrowed by a hand-written file. Never edit a generated migration
-or `baseline.json` by hand.
+### Event triggers
 
-## Event-system functions
+Which handlers run on which table is declared once, in `packages/database/src/event-system/attachments.ts`: `before` and `after` interceptors (per row, in order), `events` (queued for `dispatch_event_batch`) and `statement` handlers.
 
-`packages/database/src/event-system/functions/` holds one file per function for dispatch,
-subscriptions, the queue wake-up, the audit log, the search index, embeddings and the
-realtime broadcast triggers and the document-number pattern (45: 37 in `public`, 8 in `util`). They are loaded, synced, shipped and guarded exactly like the
-RLS helpers — `loadHelpers()` reads both directories, and a `Helper` carries its `schema`.
+- Add or change a table's entry, `pnpm db:migrate`, then `authz migration <name>`.
+- Make a table realtime by adding `broadcast_table_changes`, `broadcast_reference_changes` or `broadcast_user_changes` to its entry. `REALTIME_TABLES` and its siblings derive from it.
 
-- **File name is the function**: `dispatch_event_batch.sql` defines
-  `public.dispatch_event_batch`; `util.wake_event_queue.sql` defines
-  `util.wake_event_queue`. A file whose function is in another schema, or named
-  differently, fails `validateHelper`. Everywhere a helper is reported (sync output,
-  `unshipped()`, the generated migration's name list) it is `name` or `schema.name`.
-- **Changing one**: edit the file, `pnpm db:migrate` (syncs it locally), then
-  `authz migration <name>`. Never fork the definition into a hand-written migration —
-  that is how `create_audit_log_table` came to run `CREATE TRIGGER` on every audit write
-  and how `dispatch_event_batch` lost its composite-key pairing once.
-- **Cutoff**: `no-authz-ddl-in-migrations` checks these from `20261002114954` (the
-  takeover migration, `EVENT_SYSTEM_SINCE`), the RLS helpers from `20260927000000`. Each
-  directory has its own cutoff in `MANAGED_FUNCTION_SETS`.
-- **Not in `baseline.json`**: the takeover migration ships all 39, so every one has a
-  generated block for `unshipped()` to compare against.
-- **Signature changes and new functions** still need a hand-written migration for the
-  `DROP FUNCTION` (sync refuses a file that would create an overload); the new definition
-  goes in the file.
-- **Table handlers are managed too**: `../event-system/handlers/<name>.sql` holds every
-  function a table attaches — the 81 interceptors (`sync_*`, `prevent_*`, `set_shelf_life_*`,
-  `storage_unit_*`, `check_*`) and the 5 statement handlers (`apply_item_stock_quantities`,
-  `check_inspection_hold`, `queue_kanban_level_checks`, `queue_model_pipeline`,
-  `queue_pmi_inspection_plans`). Same format,
-  same sync, same shipping; checked from `20261004194527` (`ATTACHMENTS_SINCE`). A new
-  interceptor is a new file there, never a function in a migration.
-- **Not managed**: `util.send_inngest_event` and `public.set_inngest_event_url`
-  (`20261002170250`).
-- **Retired**: `util.anon_key`, `util.invoke_edge_function` and `util.process_embeddings`
-  (`RETIRED_HELPERS`, dropped by `20261002170619`) — Postgres no longer calls an edge
-  function; `util.sweep_embedding_queue` replaced the last.
+### Retiring a helper
 
-## Event triggers (attachments)
+Move every caller first (rules through `authz migration`; storage policies and function bodies in a hand-written migration). Delete `helpers/<name>.sql`, map it in `RETIRED_HELPERS` to the generated migration that last defined it, then `DROP FUNCTION` it in a later migration without CASCADE. Assert it stays gone in `tests/integration/sql/authz-fixes.test.sql`.
 
-Which functions run on which table is declared in ONE place,
-`packages/database/src/event-system/attachments.ts`, typed by table name:
+- A trigger or interceptor that fills a default on insert skips only when `app.backup_load` is on, never on `app.sync_in_progress`: the accounting sync re-inserts lines under it.
+- Test a policy restricted by `TO <role>` by selecting as that role, not with `pg_temp.allows`: it runs only the clause text and ignores `pg_policies.roles`.
 
-```ts
-customer: {
-  before: ["sync_update_customer_type_group"],
-  after: ["sync_create_customer_entries", "sync_create_customer_org_group"],
-  events: true,
-  statement: ["broadcast_table_changes"]
-},
-```
+## Never
 
-- `before` / `after` — interceptors, in order, run per row inside the writing transaction.
-- `events` — changes are queued for the event system (`dispatch_event_batch`).
-- `statement` — handlers run once per statement (`attach_statement_handler`).
+- Edit a generated authz migration or `baseline.json` by hand.
+- Fork a managed function's definition into a hand-written migration.
+- Give a moved table's old-module holders a grant on its new page. A read admits View on any page of the owner's module, so that grant reads every table of the new module.
+- Write an `exists` over a table the caller cannot read: policy subqueries run under the caller's RLS, so it is always false.
+- `REVOKE EXECUTE` on a function: it crashes the backend. Refuse a direct `/rpc/` call by checking `request.path` (`get_company_id_from_foreign_key`).
+- Expect `authz sync` to enable RLS on `realtime.messages`: Supabase owns that switch.
 
-A migration never calls `attach_event_trigger`, `attach_statement_handler` or
-`set_event_triggers` (`no-authz-ddl-in-migrations` rejects it from `20261004194527`). Each of
-those replaces a table's WHOLE list, so a call that left a function out silently detached
-it. The `clobbers` check used to watch for that; it now covers views and
-functions only.
+## Enforced by a check
 
-- **Sync**: `authz sync` compares each table's live triggers with its entry and calls
-  `set_event_triggers(table, before, after, events, statement)` where they differ. A table
-  with event triggers and no entry is detached. `set_event_triggers` itself returns
-  without touching a table whose triggers are already as declared: creating a trigger
-  locks the table against writes, and a migration restates every table.
-- **Shipping**: `authz migration <name>` writes one `SELECT set_event_triggers(...)` per
-  changed table, after the functions and policies, between `SET lock_timeout = '5s'`
-  and `RESET lock_timeout`: behind a long transaction the migration fails and is run
-  again, instead of queueing every writer of that table behind it. `unshipped()` compares each table's last
-  shipped statement with what the manifest renders, and reports a table that was shipped
-  and later removed (it is shipped again, detached). There is no baseline: the takeover
-  migration `20261004194527_event-attachments.sql` ships all 141 tables.
-- **Adding a table's triggers**: add its entry, `pnpm db:migrate` (syncs locally), then
-  `authz migration <name>`.
-- **Realtime lists are derived**: `REALTIME_TABLES`, `REALTIME_REFERENCE_TABLES` and
-  `REALTIME_USER_TABLES` (`packages/database/src/realtime-tables.ts`) are the tables whose
-  entry attaches `broadcast_table_changes`, `broadcast_reference_changes` or
-  `broadcast_user_changes`. Making a table realtime is adding that handler to its entry.
-- Pinned by `event-system/attachments-sync.test.ts`: against a database, the live triggers
-  equal the manifest, and re-applying every entry recreates each trigger byte for byte.
+- `no-authz-ddl-in-migrations`: a policy, a managed function or handler, or a call of `attach_event_trigger`, `attach_statement_handler` or `set_event_triggers` in a migration.
+- `no-module-permission-key`: a `<module>_<action>` key in a function file or migration.
+- `registry-helpers-fresh`: a stale `util.module_pages`, `util.page_max_level` or `util.action_levels` file.
+- `moved-tables-covered`: a moved table whose old module lost its read or write.
+- Tests in `packages/database/src/authz/`: `rules.test.ts` (no SELECT cycle, no write that reads back), `migration.test.ts` (every rule shipped), `registry.test.ts` in `src/access/` (every checked key is a page).
 
-## Commands
+## Copy from
 
-```bash
-pnpm --filter @carbon/database authz check            # what sync would change (exit 3 = drift)
-pnpm --filter @carbon/database authz sync             # make the local database match
-pnpm --filter @carbon/database authz migration <name> # ship unshipped rules/helpers
-pnpm --filter @carbon/database authz migration <name> --tables=a,b  # also re-ship these tables
-pnpm --filter @carbon/database exec vitest run src/authz
-```
+All in `packages/database/src/authz/manifest.ts`:
 
-Behaviour tests (run against a local database, each rolls back):
-`supabase/tests/authz-pieces.test.sql` (one case per piece),
-`authz-fixes.test.sql`, `journal-update-tenant-check.test.sql`.
+- Defaults with an override: `storageUnit`, `userToCompany`.
+- Another page's key at a different action: `supplierProcess`.
+- Pieces with an owner and a pinned company: `note`.
+- A status in a write: `journal`.
+- One user's rows: `notificationPreference`.
+- An external table: `"realtime.messages"`.
+- A trigger entry: `customer` in `packages/database/src/event-system/attachments.ts`.
 
-A table still on its `baseline.json` hash keeps the policy TEXT production had at takeover.
-The meaning equals its rule; the wording may not — production's `agentThread` policies called
-`auth.uid()` bare, which Postgres re-evaluates per row, while the manifest renders
-`(SELECT auth.uid())`. `--tables` re-lands a named table's rule as rendered
-(`20261003223948_rls-caller-lookup-once.sql`).
+## Terms
 
-## Gotchas
+- Actor — a bare action (`"view"`, `"create"`, `"update"`, `"delete"` of the owning page), a page key, `"employee"`, `"member"`, `anyOf`, `anyPageOf`, a predicate, or `false`.
+- Page key — `<page>_<action>`. A read admits View on any page of the owner's module plus its `readers`; `util.module_pages` resolves the pages in SQL.
+- Baseline — `baseline.json`, the policies production had when the manifest took over. Written once.
 
-- A filtered `UPDATE … WHERE` also checks the new row against the SELECT policy, so a test of
-  a missing WITH CHECK passes vacuously; test with an unfiltered UPDATE or `pg_temp.allows`.
-- Policy subqueries run under the caller's RLS: an `exists` over a table the caller cannot
-  read is always false.
-- `REVOKE EXECUTE` segfaults this image; `get_company_id_from_foreign_key` refuses a direct
-  `/rpc/` call by checking `request.path` instead.
-- Retiring a helper is not automated. Move every caller (manifest rules via `authz
-  migration`; storage policies and function bodies in a hand-written migration), delete its
-  `helpers/<name>.sql`, map it in `RETIRED_HELPERS` (`helpers.ts`) to the generated migration
-  that last defined it (only that file may still define it), and `DROP FUNCTION` it in a migration AFTER the one that
-  moved the callers, without CASCADE so a missed dependent fails loudly. Done this way for
-  `has_role`, `has_company_permission`, `get_companies_with_permission`,
-  `get_permission_companies` (`20260927224243` + `20260927224314`).
+## See also
+
+- `packages/database/AGENTS.md` (managed SQL, page registry)
+- `.claude/rules/event-system.md`, `.claude/rules/realtime-system.md`
+- `.claude/rules/authentication-system.md` (gates and claims)

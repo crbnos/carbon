@@ -13,7 +13,7 @@ import {
   type SyncOperationTrigger
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 /**
  * Function to sync entities between accounting providers and Carbon.
  *
@@ -125,7 +125,9 @@ export const syncExternalAccountingFunction = inngest.createFunction(
           const entityConfig = provider.getSyncConfig(type);
 
           if (!entityConfig?.enabled) {
-            log.info(`Sync disabled for ${entityType}, skipping`);
+            log.info("Sync disabled for the entity type, skipping", {
+              entityType
+            });
             disabled.push(entityType);
             continue;
           }

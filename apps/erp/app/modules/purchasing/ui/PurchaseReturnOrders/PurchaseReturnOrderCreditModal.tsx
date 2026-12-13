@@ -19,11 +19,12 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useParams } from "react-router";
-import { useCurrencyFormatter, usePercentFormatter } from "~/hooks";
+import Money from "~/components/Money";
+import { usePercentFormatter, useBaseCurrency } from "~/hooks";
 import type { loader as creditLoader } from "~/routes/x+/purchase-return-order+/$id.credit";
 import { path } from "~/utils/path";
 
@@ -54,6 +55,7 @@ const PurchaseReturnOrderCreditBody = ({
   currencyCode,
   onClose
 }: Omit<PurchaseReturnOrderCreditModalProps, "open">) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { id: orderId } = useParams();
   if (!orderId) throw new Error("Could not find orderId");
@@ -61,9 +63,6 @@ const PurchaseReturnOrderCreditBody = ({
   const loadFetcher = useFetcher<typeof creditLoader>();
   const submitFetcher = useFetcher<{ error?: string }>();
 
-  const currencyFormatter = useCurrencyFormatter({
-    currency: currencyCode ?? undefined
-  });
   const percentFormatter = usePercentFormatter();
 
   useMount(() => {
@@ -198,7 +197,10 @@ const PurchaseReturnOrderCreditBody = ({
                           <Trans>Line {line.lineNumber}</Trans>
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                          {currencyFormatter.format(line.unitPrice)}
+                          <Money
+                            value={line.unitPrice}
+                            currency={currencyCode ?? baseCurrency}
+                          />
                           {line.restockFeePercent > 0
                             ? ` · ${percentFormatter.format(
                                 line.restockFeePercent
@@ -248,7 +250,8 @@ const PurchaseReturnOrderCreditBody = ({
       <ModalFooter>
         <HStack className="w-full justify-between">
           <span className="text-sm text-muted-foreground tabular-nums">
-            <Trans>Credit total</Trans>: {currencyFormatter.format(total)}
+            <Trans>Credit total</Trans>:{" "}
+            <Money value={total} currency={currencyCode ?? baseCurrency} />
           </span>
           <HStack>
             <Button variant="secondary" onClick={onClose}>

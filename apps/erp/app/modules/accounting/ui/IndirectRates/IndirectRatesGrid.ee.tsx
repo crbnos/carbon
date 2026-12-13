@@ -6,7 +6,7 @@ import type { TermId } from "@carbon/content/glossary";
 import type { IndirectPool, IndirectRate } from "@carbon/ee/indirect-rates";
 import { indirectRateTypes } from "@carbon/ee/indirect-rates";
 import { LabelWithHelp, Table, Tbody, Td, Th, Thead, Tr } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo } from "react";

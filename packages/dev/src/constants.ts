@@ -104,7 +104,9 @@ export const routeHost = (name: RouteName, prefix: string) =>
  */
 export const OAUTH_HOST = `api.carbon.${TLD}`;
 
-// localhost mode pins these, so its URLs and the OAuth redirect URI stay put.
+/**
+ * localhost mode pins these, so its URLs and the OAuth redirect URI stay put.
+ */
 export const LOCALHOST_PORTS = {
   PORT_API: 54321,
   PORT_ERP: 3000,

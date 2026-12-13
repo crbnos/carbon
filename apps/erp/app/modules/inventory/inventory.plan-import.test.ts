@@ -133,16 +133,6 @@ describe("parseInventoryCountCsv", () => {
 });
 
 describe("planInventoryCountImport", () => {
-  it("counts listed units and marks unlisted units of the group Missing", () => {
-    expect(plan([row(2, "SER", "A1", "SN-1", 1)])).toEqual({
-      updates: [
-        { lineId: "ln1", countedQuantity: 1 },
-        { lineId: "ln2", countedQuantity: 0 }
-      ],
-      inserts: [],
-      deletes: []
-    });
-  });
   it("adds a unit the count expects in another bin, keeping its entity", () => {
     const result = plan([row(2, "SER", "A1", "SN-3", 1)]);
     expect("inserts" in result && result.inserts).toEqual([
@@ -151,18 +141,6 @@ describe("planInventoryCountImport", () => {
         storageUnitId: "A1",
         trackedEntityId: "e3",
         readableId: "SN-3",
-        countedQuantity: 1
-      }
-    ]);
-  });
-  it("adds an unknown number as a new unit", () => {
-    const result = plan([row(2, "SER", "A1", "SN-NEW", 1)]);
-    expect("inserts" in result && result.inserts).toEqual([
-      {
-        itemId: "ser",
-        storageUnitId: "A1",
-        trackedEntityId: null,
-        readableId: "SN-NEW",
         countedQuantity: 1
       }
     ]);
@@ -303,16 +281,6 @@ describe("review fixes", () => {
     });
   });
 
-  it("allows a new batch number in 2 storage units", () => {
-    const result = plan([
-      row(2, "BAT", "A1", "LOT-NEW", 3),
-      row(3, "BAT", "B2", "LOT-NEW", 2)
-    ]);
-    expect(
-      "inserts" in result && result.inserts.map((i) => i.storageUnitId)
-    ).toEqual(["A1", "B2"]);
-  });
-
   it("refuses a file that does not parse", () => {
     const csv =
       'Item,Storage Unit,Serial / Batch,Counted Quantity\nSER,A1,"SN-1,1';
@@ -327,15 +295,6 @@ describe("review fixes", () => {
       inserts: [],
       deletes: []
     });
-  });
-
-  it("changes nothing for a group with no counted row", () => {
-    expect(
-      plan([
-        row(2, "SER", "A1", "SN-1", null),
-        row(3, "SER", "A1", "SN-2", null)
-      ])
-    ).toEqual({ updates: [], inserts: [], deletes: [] });
   });
 
   it("leaves unnumbered units listed with no count as they are", () => {

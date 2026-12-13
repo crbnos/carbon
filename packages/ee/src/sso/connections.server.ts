@@ -4,9 +4,10 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { ssoDomainStatus } from "@carbon/database/lifecycle";
 import { getAppUrl } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSsoEnabled } from "./gate";
 import {
@@ -458,6 +459,7 @@ export async function verifySsoDomain(
     })
     .eq("id", args.domainId)
     .eq("companyId", args.companyId)
+    .in("status", ssoDomainStatus.from("verified"))
     .select("*")
     .single();
   if (update.error) {
@@ -747,7 +749,7 @@ export async function deactivateSsoConnection(
     // deactivate has done its job, so it succeeds. Try the release once more
     // now; if that fails too, the next connect, add or verify of these
     // domains clears them (releaseDeadDomainClaims).
-    logger.warn("SSO provider deleted; releasing its domain claims again", {
+    logger.warning("SSO provider deleted; releasing its domain claims again", {
       companyId: args.companyId,
       connectionId: connection.id
     });

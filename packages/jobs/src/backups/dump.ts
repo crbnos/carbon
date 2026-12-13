@@ -4,7 +4,8 @@
 
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
-import { async, datetime } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import type { JobDatabase } from "../db";
 import {
@@ -175,7 +176,7 @@ export async function writeCompanyBackup(
           const shared = exclusions.summary.filter(
             (e) => byName.get(e.table)?.scopeColumn === "companyGroupId"
           );
-          log.warn("Company export skipping out-of-scope rows", {
+          log.warning("Company export skipping out-of-scope rows", {
             companyId,
             excludedRows: exclusions.summary,
             ...(shared.length > 0

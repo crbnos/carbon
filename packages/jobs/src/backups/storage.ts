@@ -8,7 +8,8 @@ import {
   isUnsafeStoragePath
 } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { async, chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { async } from "@carbon/utils/async";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import {

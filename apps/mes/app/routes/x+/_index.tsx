@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { redirect, redirectBeforeLoaders } from "@carbon/utils";
+import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import type { LoaderFunction } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export const loader: LoaderFunction = async ({ request }) => {
   return redirect(path.to.operations);

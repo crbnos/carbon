@@ -12,7 +12,7 @@
  * routes stay thin and the thresholds are unit-testable without a database.
  */
 
-import { SCALE } from "@carbon/utils";
+import { SCALE } from "@carbon/database/precision";
 import { fromDate, getLocalTimeZone } from "@internationalized/date";
 
 /**

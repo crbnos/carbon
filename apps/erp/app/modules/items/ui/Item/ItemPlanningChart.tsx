@@ -48,17 +48,25 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  Line,
   ReferenceArea,
   ReferenceDot,
   ReferenceLine,
   XAxis,
   YAxis
 } from "recharts";
-import { DateTime, Empty, Hyperlink } from "~/components";
+import {
+  ChartSeriesLegend,
+  DateTime,
+  Empty,
+  Hyperlink,
+  useHiddenSeries
+} from "~/components";
 import { useQuantityFormatter } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import type { DemandForecastSourceRow } from "~/modules/items/items.service";
 import type { loader as forecastLoader } from "~/routes/api+/items.$id.$locationId.forecast";
+import { niceAxis } from "~/utils/chart";
 import { path } from "~/utils/path";
 import { DemandForecastSourcesPopover } from "./DemandForecastSourcesPopover";
 import { PlannedOrderDetailsPopover } from "./PlannedOrderDetailsPopover";
@@ -81,6 +89,8 @@ interface ChartDataPoint {
   Planned: number;
   Projection: number;
   "Demand Forecast": number;
+  /** Free stock the delivery date check would promise in this week. */
+  "Available to Promise": number;
 }
 
 // Single source of truth for series colors. Theme-aware (CSS vars) so the chart
@@ -98,6 +108,9 @@ const chartColors = {
   // of the warm family so the safety-stock threshold is easy to read and never
   // confused with the orange Demand Forecast bars (--chart-5).
   safety: "hsl(var(--chart-6))",
+  // A step line over the projection: a cool token apart from the green supply
+  // bars and the primary projection area.
+  availableToPromise: "hsl(var(--chart-3))",
   zero: "hsl(var(--muted-foreground))"
 } as const;
 
@@ -107,49 +120,8 @@ type SeriesKey =
   | "supply"
   | "planned"
   | "demand"
-  | "demandForecast";
-
-// Round a value to a "nice" number (1/2/5 × 10^n) so axis steps land on
-// human-friendly intervals instead of arbitrary fractions of the data range.
-function niceNum(value: number, round: boolean) {
-  const exponent = Math.floor(Math.log10(value));
-  const fraction = value / 10 ** exponent;
-  let niceFraction: number;
-  if (round) {
-    if (fraction < 1.5) niceFraction = 1;
-    else if (fraction < 3) niceFraction = 2;
-    else if (fraction < 7) niceFraction = 5;
-    else niceFraction = 10;
-  } else {
-    if (fraction <= 1) niceFraction = 1;
-    else if (fraction <= 2) niceFraction = 2;
-    else if (fraction <= 5) niceFraction = 5;
-    else niceFraction = 10;
-  }
-  return niceFraction * 10 ** exponent;
-}
-
-// Build evenly-spaced, round Y-axis ticks (and matching domain bounds) that
-// cover [min,max] and always include 0. Steps are >=1 since quantities are whole.
-function niceAxis(min: number, max: number, tickCount = 6) {
-  let lo = min;
-  let hi = max;
-  if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo === hi) {
-    lo = Math.min(0, lo || 0);
-    hi = Math.max(1, hi || 1);
-  }
-  const step = Math.max(
-    1,
-    niceNum((hi - lo) / Math.max(1, tickCount - 1), true)
-  );
-  const niceMin = Math.floor(lo / step) * step;
-  const niceMax = Math.ceil(hi / step) * step;
-  const ticks: number[] = [];
-  for (let v = niceMin; v <= niceMax + step / 2; v += step) {
-    ticks.push(Math.round(v));
-  }
-  return { niceMin, niceMax, ticks };
-}
+  | "demandForecast"
+  | "availableToPromise";
 
 export const ItemPlanningChart = ({
   compact = false,
@@ -182,17 +154,7 @@ export const ItemPlanningChart = ({
   );
   const isFetching = forecastFetcher.isFetching || !forecastFetcher.data;
   const [searchTerm, setSearchTerm] = useState("");
-  const [hiddenSeries, setHiddenSeries] = useState<Set<SeriesKey>>(
-    () => new Set()
-  );
-  const isShown = (key: SeriesKey) => !hiddenSeries.has(key);
-  const toggleSeries = (key: SeriesKey) =>
-    setHiddenSeries((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const { hiddenSeries, isShown, toggleSeries } = useHiddenSeries<SeriesKey>();
 
   const dateFormatter = useDateFormatter({
     month: "short",
@@ -238,7 +200,8 @@ export const ItemPlanningChart = ({
           "Production Order": 0,
           Planned: 0,
           Projection: currentQuantity, // Initialize with current quantity
-          "Demand Forecast": 0
+          "Demand Forecast": 0,
+          "Available to Promise": 0
         };
         return acc;
       },
@@ -278,7 +241,6 @@ export const ItemPlanningChart = ({
             ? quantityDelta
             : quantityDelta * conversionFactor;
 
-        // biome-ignore lint/complexity/useLiteralKeys: suppressed due to migration
         groupedData[periodId]["Planned"] += inventoryQuantityDelta;
       }
     });
@@ -322,6 +284,14 @@ export const ItemPlanningChart = ({
         );
       }
     });
+
+    // Available to promise comes computed per week from the loader: it is not
+    // a running sum of the series above, so hiding a series never changes it.
+    for (const row of forecastFetcher.data.availableToPromise ?? []) {
+      if (groupedData[row.periodId]) {
+        groupedData[row.periodId]["Available to Promise"] = row.quantity;
+      }
+    }
 
     // Calculate running projection
     let runningProjection = currentQuantity;
@@ -398,6 +368,9 @@ export const ItemPlanningChart = ({
         domainMax = Math.max(domainMax, period.Projection);
         domainMin = Math.min(domainMin, period.Projection);
       }
+      if (show("availableToPromise")) {
+        domainMax = Math.max(domainMax, period["Available to Promise"]);
+      }
     }
 
     // Snap the axis to round, evenly-spaced ticks (0 always included) so the
@@ -424,7 +397,8 @@ export const ItemPlanningChart = ({
       Math.min(...data.map((d) => d.Projection))
     );
     const weeks = data.length;
-    return t`Supply and demand chart over ${weeks} weeks: projected on hand starts at ${start}, ends at ${end}, lowest ${lowest}.`;
+    const free = numberFormatter.format(data[0]["Available to Promise"]);
+    return t`Supply and demand chart over ${weeks} weeks: projected on hand starts at ${start}, ends at ${end}, lowest ${lowest}; ${free} available to promise this week.`;
   }, [
     chartData.data,
     forecastFetcher.data?.quantityNettable,
@@ -508,10 +482,14 @@ export const ItemPlanningChart = ({
       color: chartColors.demandForecast
     },
     projection: { label: t`Projected on hand`, color: chartColors.projection },
-    safety: { label: t`Safety stock`, color: chartColors.safety }
+    safety: { label: t`Safety stock`, color: chartColors.safety },
+    availableToPromise: {
+      label: t`Available to promise`,
+      color: chartColors.availableToPromise
+    }
   };
 
-  // Always render all 6 labels below the chart. The safety-stock line/band only
+  // Always render every series label below the chart. The safety-stock line/band only
   // draws when a value is set, but the legend entry stays for a consistent key.
   const legendPayload = [
     {
@@ -525,6 +503,12 @@ export const ItemPlanningChart = ({
       dataKey: "safety",
       type: "line" as const,
       color: chartColors.safety
+    },
+    {
+      value: "availableToPromise",
+      dataKey: "availableToPromise",
+      type: "line" as const,
+      color: chartColors.availableToPromise
     },
     {
       value: "supply",
@@ -551,6 +535,25 @@ export const ItemPlanningChart = ({
       color: chartColors.demandForecast
     }
   ];
+
+  // A failed read is not "no planning data": the loader answered 500 and the
+  // query gave up retrying.
+  if (forecastFetcher.isError) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>Projections</Trans>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="min-h-[360px] flex items-center justify-center">
+          <Empty>
+            <Trans>The planning data could not be loaded</Trans>
+          </Empty>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (
     (forecastFetcher.data?.periods?.length ?? 0) === 0 ||
@@ -753,6 +756,20 @@ export const ItemPlanningChart = ({
                       isAnimationActive={false}
                     />
                   )}
+                  {/* Free stock per week: a step, because a promise holds for
+                      the whole week it is made in. */}
+                  {isShown("availableToPromise") && (
+                    <Line
+                      type="stepAfter"
+                      dataKey="Available to Promise"
+                      xAxisId="full"
+                      stroke={chartColors.availableToPromise}
+                      strokeWidth={1.5}
+                      strokeDasharray="4 4"
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  )}
                   <ReferenceLine
                     y={0}
                     stroke={chartColors.zero}
@@ -822,7 +839,7 @@ export const ItemPlanningChart = ({
                   />
                   <ChartLegend
                     content={
-                      <PlanningChartLegend
+                      <ChartSeriesLegend
                         config={chartConfig}
                         hiddenSeries={hiddenSeries}
                         onToggle={toggleSeries}
@@ -1001,65 +1018,6 @@ export const ItemPlanningChart = ({
   );
 };
 
-// Legend that distinguishes line series (Projected on hand, Safety stock) from
-// bar series with a line vs. square glyph, so "the line" maps to something.
-function PlanningChartLegend({
-  payload,
-  config,
-  hiddenSeries,
-  onToggle,
-  disabledSeries
-}: {
-  payload?: Array<{ dataKey: SeriesKey; type?: string; color?: string }>;
-  config: ChartConfig;
-  hiddenSeries: Set<SeriesKey>;
-  onToggle: (key: SeriesKey) => void;
-  disabledSeries: SeriesKey[];
-}) {
-  if (!payload?.length) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pt-3 text-xs text-muted-foreground">
-      {payload.map((item) => {
-        const shown = !hiddenSeries.has(item.dataKey);
-        return (
-          <button
-            key={item.dataKey}
-            type="button"
-            aria-pressed={shown}
-            disabled={disabledSeries.includes(item.dataKey)}
-            onClick={() => onToggle(item.dataKey)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors",
-              "hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              "disabled:pointer-events-none disabled:opacity-50",
-              !shown && "text-muted-foreground/60 line-through"
-            )}
-          >
-            {item.type === "line" ? (
-              <span
-                className="h-[3px] w-3.5 shrink-0 rounded-full border"
-                style={{
-                  borderColor: item.color,
-                  backgroundColor: shown ? item.color : "transparent"
-                }}
-              />
-            ) : (
-              <span
-                className="size-2.5 shrink-0 rounded-[2px] border"
-                style={{
-                  borderColor: item.color,
-                  backgroundColor: shown ? item.color : "transparent"
-                }}
-              />
-            )}
-            <span>{config[item.dataKey]?.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function ChartHelpContent() {
   const { t } = useLingui();
 
@@ -1100,6 +1058,12 @@ function ChartHelpContent() {
       color: chartColors.demandForecast,
       label: t`Demand Forecast`,
       description: t`Projected demand exploded from BOMs and forecasts.`
+    },
+    {
+      color: chartColors.availableToPromise,
+      label: t`Available to promise`,
+      description: t`Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line.`,
+      line: true
     }
   ];
 
@@ -1277,7 +1241,7 @@ function PlanningChartTooltip({
   if (!active || !payload?.length) return null;
 
   const d = payload[0].payload;
-  // Mirror the four series the chart draws — keep Demand Forecast distinct from
+  // Mirror the series the chart draws — keep Demand Forecast distinct from
   // actual Demand, and Planned distinct from confirmed Supply.
   const supply = d["Purchase Order"] + d["Production Order"];
   const planned = d.Planned;
@@ -1307,6 +1271,13 @@ function PlanningChartTooltip({
             value={numberFormatter.format(projection)}
             valueStyle={{ color: projectionColor }}
             bold
+          />
+        )}
+        {!hiddenSeries.has("availableToPromise") && (
+          <TooltipRow
+            color={chartColors.availableToPromise}
+            label={t`Available to promise`}
+            value={numberFormatter.format(d["Available to Promise"])}
           />
         )}
         {supply !== 0 && !hiddenSeries.has("supply") && (

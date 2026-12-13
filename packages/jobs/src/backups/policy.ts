@@ -112,15 +112,19 @@ export const READABLE_ID_TABLES = new Set([
 
 /**
  * The target company's own access and identity rows, which a restore and an
- * import leave as they are: wiping them mid-restore would lock the user out of
- * the company being restored, and a copy's memberships, invites and integration
- * state belong to the source company's users. The backup still carries them.
+ * import leave as they are: memberships, employees, roles, every grant
+ * (`permission`: roles, people and API keys), invites and integration state.
+ * Wiping them mid-restore would lock the user out of the company being
+ * restored, and a copy's belong to the source company's users. The backup
+ * still carries them.
  */
 const KEPT_TABLES = new Set<string>([
   "userToCompany",
   "employee",
   "employeeType",
+  // TRANSITIONAL(#1958): the old grant table, until it is dropped.
   "employeeTypePermission",
+  "permission",
   "invite",
   "externalIntegrationMapping"
 ]);

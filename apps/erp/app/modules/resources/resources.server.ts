@@ -4,13 +4,18 @@
 
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import type { Json } from "@carbon/database";
+import type { Database, Json } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
+import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { postSuggestionToCarbonSlack } from "@carbon/lib/slack.server";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import { datetime, requireAffected, unchecked } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -31,8 +36,9 @@ import {
   isValidTrainingGuideKey,
   locationValidator,
   maintenanceDispatchEventValidator,
-  maintenanceDispatchStatus,
+  maintenanceDispatchStatuses,
   maintenanceDispatchValidator,
+  maintenanceFailureModeType,
   maintenanceScheduleValidator,
   processValidator,
   trainingAssignmentValidator,
@@ -67,13 +73,15 @@ const customFieldsInput = z
  */
 export const createAbility = defineServiceFn({
   input: abilityValidator,
-  permission: { create: "resources" },
+  permission: { "resources.abilities": "Create" },
 
   async run(ctx, { processId, recertifyEveryDays }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
 
-    const gated = await client
+    // Resources → Processes owns the process: its gate is turned on as the
+    // system, after this page's permission, for this company's process only.
+    const gated = await ctx.asSystem.supabase
       .from("process")
       .update({ requiresAbility: true, updatedBy: ctx.auditUserId })
       .eq("id", processId)
@@ -107,7 +115,7 @@ export const createAbility = defineServiceFn({
 });
 
 /**
- * Deactivate an ability.
+ * Deactivate an ability so its process no longer requires it.
  *
  * @remarks
  * A soft delete: requirement tables still reference the ability. Deactivating
@@ -117,7 +125,7 @@ export const createAbility = defineServiceFn({
  */
 export const deactivateAbility = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.abilities": "Full" },
 
   async run(ctx, { id }) {
     const deactivated = await service.deleteAbility(
@@ -156,7 +164,7 @@ export const deactivateAbility = defineServiceFn({
  */
 export const addEmployeeAbility = defineServiceFn({
   input: employeeAbilityCellValidator,
-  permission: { update: "resources" },
+  permission: { "resources.abilities": "Edit" },
 
   async run(ctx, input) {
     return service.saveEmployeeAbility(ctx, input, {
@@ -178,7 +186,7 @@ export const addEmployeeAbility = defineServiceFn({
  */
 export const updateEmployeeAbility = defineServiceFn({
   input: employeeAbilityCellValidator,
-  permission: { update: "resources" },
+  permission: { "resources.abilities": "Edit" },
 
   async run(ctx, input) {
     return service.saveEmployeeAbility(ctx, input, {
@@ -199,7 +207,7 @@ export const updateEmployeeAbility = defineServiceFn({
  */
 export const removeEmployeeAbility = defineServiceFn({
   input: z.object({ abilityId: z.string(), employeeAbilityId: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.abilities": "Edit" },
 
   async run(ctx, { abilityId, employeeAbilityId }) {
     const removed = await requireAffected(
@@ -234,15 +242,20 @@ export const removeEmployeeAbility = defineServiceFn({
 // ---------------------------------------------------------------------------
 
 /**
- * Create a location.
+ * Create a location and return its id.
+ *
+ * @remarks
+ * Saves the location's name, address and time zone. A new location without
+ * `planningTimeFenceDays` has no time fence (0).
  *
  * @mcp
  */
 export const createLocation = defineServiceFn({
   input: locationValidator.safeExtend({ customFields: customFieldsInput }),
-  permission: { create: "resources" },
+  permission: { "resources.locations": "Create" },
 
   async run(ctx, { id: _id, ...location }) {
+    // a location created with no time fence has none (0)
     const insert = await service.upsertLocation(ctx.asCaller.supabase, {
       ...location,
       companyId: ctx.company.id,
@@ -256,11 +269,13 @@ export const createLocation = defineServiceFn({
 });
 
 /**
- * Update a location.
+ * Change a location's name, address, time zone or time fence.
  *
  * @remarks
- * The location's timezone may change, so its cached timezone is dropped, and
- * a new timezone re-plans the schedule: shifts are local times.
+ * Changes the location with `id`; refused when none has that id. A
+ * `planningTimeFenceDays` left out keeps the stored fence. The location's
+ * timezone may change, so its cached timezone is dropped, and a new timezone
+ * re-plans the schedule: shifts are local times.
  *
  * @mcp
  */
@@ -270,7 +285,7 @@ export const updateLocation = defineServiceFn({
     customFields: customFieldsInput
   }),
   // The route gated on create; the write runs under the update policy.
-  permission: { create: "resources", update: "resources" },
+  permission: { "resources.locations": "Edit" },
 
   async run(ctx, { id, ...location }) {
     const previous = await ctx.asCaller.supabase
@@ -286,11 +301,16 @@ export const updateLocation = defineServiceFn({
         previous.error
       );
     }
+    // A caller that sends no time fence (the API, MCP) leaves it as it is.
     const update = await service.upsertLocation(ctx.asCaller.supabase, {
       id,
       ...location,
+      companyId: ctx.company.id,
       updatedBy: ctx.auditUserId
     });
+    if (update.error?.code === NOT_APPLIED_CODE) {
+      return ctx.error("notFound", "The location could not be found");
+    }
     if (update.error) {
       return ctx.error("internal", "Failed to update location.", update.error);
     }
@@ -320,7 +340,7 @@ const processInput = processValidator.safeExtend({
 });
 
 /**
- * Create a process.
+ * Create a process and link its work centers.
  *
  * @remarks
  * Saves the process and links its work centers. When `requiresAbility` is on,
@@ -332,7 +352,7 @@ const processInput = processValidator.safeExtend({
  */
 export const createProcess = defineServiceFn({
   input: processInput,
-  permission: { create: "resources" },
+  permission: { "resources.processes": "Create" },
 
   async run(ctx, { id: _id, ...process }) {
     const client = ctx.asCaller.supabase;
@@ -351,13 +371,13 @@ export const createProcess = defineServiceFn({
         service.processNameTakenMessage(process.name, taken.data.active)
       );
     }
-    const insert = await service.insertProcess(client, {
+    const insert = await service.insertProcess(client, ctx.asSystem.supabase, {
       ...process,
       companyId,
       createdBy: ctx.auditUserId
     });
-    // 23505: another request created the same name since the check above.
-    if (insert.error?.code === "23505") {
+    // A duplicate: another request created the same name since the check above.
+    if (classify(insert.error)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         service.processNameTakenMessage(process.name)
@@ -369,13 +389,19 @@ export const createProcess = defineServiceFn({
     const id = insert.data.id;
 
     if (process.requiresAbility) {
-      const ability = await service.ensureProcessAbility(client, {
-        processId: id,
-        companyId,
-        userId: ctx.auditUserId
-      });
+      // Resources → Abilities owns the ability: written as the system, for
+      // the process just created.
+      const ability = await service.ensureProcessAbility(
+        ctx.asSystem.supabase,
+        {
+          processId: id,
+          companyId,
+          userId: ctx.auditUserId
+        }
+      );
       if (ability.error) {
-        await client
+        // A Create-level caller cannot update the process it made.
+        await ctx.asSystem.supabase
           .from("process")
           .update({ requiresAbility: false })
           .eq("id", id)
@@ -392,7 +418,7 @@ export const createProcess = defineServiceFn({
 });
 
 /**
- * Update a process.
+ * Save a process and replace its work centers.
  *
  * @remarks
  * Saves the process and replaces its work centers. Turning `requiresAbility`
@@ -407,7 +433,7 @@ export const updateProcess = defineServiceFn({
   // The route gated on create and wrote under the caller's policies: the
   // process update, and the delete and insert of its work centers, which
   // now run on the system connection.
-  permission: { create: "resources", update: "resources", delete: "resources" },
+  permission: { "resources.processes": "Full" },
 
   async run(ctx, { id, ...process }) {
     const client = ctx.asCaller.supabase;
@@ -447,8 +473,8 @@ export const updateProcess = defineServiceFn({
       companyId,
       updatedBy: ctx.auditUserId
     });
-    // 23505: another request took the name since the check above.
-    if (update.code === "23505") {
+    // A duplicate: another request took the name since the check above.
+    if (classify(update)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         service.processNameTakenMessage(process.name)
@@ -460,11 +486,16 @@ export const updateProcess = defineServiceFn({
 
     let abilityId: string | undefined;
     if (process.requiresAbility) {
-      const ability = await service.ensureProcessAbility(client, {
-        processId: id,
-        companyId,
-        userId: ctx.auditUserId
-      });
+      // Resources → Abilities owns the ability: written as the system, for
+      // this company's process (read above).
+      const ability = await service.ensureProcessAbility(
+        ctx.asSystem.supabase,
+        {
+          processId: id,
+          companyId,
+          userId: ctx.auditUserId
+        }
+      );
       if (ability.error) {
         await client
           .from("process")
@@ -520,18 +551,20 @@ const workCenterInput = workCenterValidator.safeExtend({
 });
 
 /**
- * Create a work center.
+ * Create a work center with its processes and shifts.
  *
  * @remarks
  * Saves the work center with its processes and shifts, then tells the
  * scheduler: its hours are new capacity.
+ * `oneJobAtATime` makes the shop floor refuse a Machine start while another
+ * job's machine time runs on it.
  *
  * @mcp
  */
 export const createWorkCenter = defineServiceFn({
   input: workCenterInput,
   // The route gated on update; the inserts run under the create policy.
-  permission: { create: "resources", update: "resources" },
+  permission: { "resources.workCenters": "Edit" },
 
   async run(ctx, { id: _id, ...workCenter }) {
     const insert = await service.upsertWorkCenter(ctx.asCaller.supabase, {
@@ -558,17 +591,19 @@ export const createWorkCenter = defineServiceFn({
 });
 
 /**
- * Update a work center.
+ * Change a work center and replace its processes and shifts.
  *
  * @remarks
  * Saves the work center and replaces its processes and shifts, then tells
  * the scheduler: its hours may have changed.
+ * `oneJobAtATime` makes the shop floor refuse a Machine start while another
+ * job's machine time runs on it.
  *
  * @mcp
  */
 export const updateWorkCenter = defineServiceFn({
   input: workCenterInput.safeExtend({ id: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.workCenters": "Edit" },
 
   async run(ctx, { id, ...workCenter }) {
     const update = await service.upsertWorkCenter(ctx.asCaller.supabase, {
@@ -596,7 +631,7 @@ export const updateWorkCenter = defineServiceFn({
 });
 
 /**
- * Reactivate a work center.
+ * Put a deactivated work center back on the schedule.
  *
  * @remarks
  * Its hours return to the schedule, so the scheduler is told.
@@ -605,7 +640,7 @@ export const updateWorkCenter = defineServiceFn({
  */
 export const reactivateWorkCenter = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.workCenters": "Full" },
 
   async run(ctx, { id }) {
     const activated = await service.activateWorkCenter(
@@ -631,7 +666,7 @@ export const reactivateWorkCenter = defineServiceFn({
 });
 
 /**
- * Deactivate a work center.
+ * Take a work center off the schedule without deleting it.
  *
  * @remarks
  * A soft delete (`active: false`): job operations and schedules still
@@ -641,7 +676,7 @@ export const reactivateWorkCenter = defineServiceFn({
  */
 export const deactivateWorkCenter = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.workCenters": "Full" },
 
   async run(ctx, { id }) {
     const deactivated = await service.deactivateWorkCenter(
@@ -667,7 +702,7 @@ export const deactivateWorkCenter = defineServiceFn({
 });
 
 /**
- * Delete a work center.
+ * Delete a work center that nothing references.
  *
  * @remarks
  * Refused while anything references it: operations on a method, quote or
@@ -679,7 +714,7 @@ export const deactivateWorkCenter = defineServiceFn({
  */
 export const deleteWorkCenter = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.workCenters": "Full" },
 
   async run(ctx, { id }) {
     const result = await ctx.transaction(async (tx) => {
@@ -713,7 +748,7 @@ export const deleteWorkCenter = defineServiceFn({
  */
 export const getWorkCenterReferences = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.workCenters": "View" },
 
   async run(ctx, { id }) {
     return service.getWorkCenterReferences(ctx.asSystem.pg, {
@@ -728,7 +763,7 @@ export const getWorkCenterReferences = defineServiceFn({
 // ---------------------------------------------------------------------------
 
 /**
- * Create a preventive maintenance schedule.
+ * Create a preventive maintenance schedule and generate its dispatches.
  *
  * @remarks
  * Then generates its dispatches and next due date now, so it shows on the
@@ -738,7 +773,7 @@ export const getWorkCenterReferences = defineServiceFn({
  */
 export const createMaintenanceSchedule = defineServiceFn({
   input: maintenanceScheduleValidator,
-  permission: { create: "resources" },
+  permission: { "resources.schedules": "Create" },
 
   async run(ctx, { id: _id, ...schedule }) {
     const insert = await service.upsertMaintenanceSchedule(
@@ -766,7 +801,7 @@ export const createMaintenanceSchedule = defineServiceFn({
 });
 
 /**
- * Update a preventive maintenance schedule.
+ * Change a preventive maintenance schedule and regenerate its dispatches.
  *
  * @remarks
  * Then generates its dispatches again, so a change of frequency, active or
@@ -777,7 +812,7 @@ export const createMaintenanceSchedule = defineServiceFn({
  */
 export const updateMaintenanceSchedule = defineServiceFn({
   input: maintenanceScheduleValidator.safeExtend({ id: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.schedules": "Edit" },
 
   async run(ctx, { id, ...schedule }) {
     const update = await service.upsertMaintenanceSchedule(
@@ -808,7 +843,7 @@ export const updateMaintenanceSchedule = defineServiceFn({
 // Maintenance dispatches
 // ---------------------------------------------------------------------------
 /**
- * Create a maintenance dispatch.
+ * Create a maintenance dispatch under the next dispatch number.
  *
  * @remarks
  * Takes the next dispatch number. `content` is the notes document as JSON. A
@@ -821,10 +856,10 @@ export const createMaintenanceDispatch = defineServiceFn({
   input: maintenanceDispatchValidator.extend({
     content: optionalTiptapDoc
   }),
-  permission: { create: "resources" },
+  permission: { "resources.dispatches": "Create" },
 
   async run(ctx, input) {
-    const content: Json | undefined = input.content;
+    const content: NonNullable<Json> | undefined = input.content ?? undefined;
 
     const result = await service.insertMaintenanceDispatch(
       ctx.asCaller.supabase,
@@ -888,6 +923,7 @@ const dispatchTimeFields = [
 // Field changes that can move a work center's downtime window.
 const scheduleAffectingFields = new Set<string>([
   "status",
+  "oeeImpact",
   "workCenterId",
   ...dispatchTimeFields
 ]);
@@ -898,9 +934,9 @@ const scheduleAffectingFields = new Set<string>([
  * @remarks
  * Refused when any of the dispatches is Completed or Cancelled. An empty
  * value clears the field. Setting the status to In Progress stamps the actual
- * start, and to Completed the actual end. A change to the status, work center
- * or timing of a dispatch that takes its work center offline moves the
- * downtime window, so the scheduler is told for each such work center.
+ * start, and to Completed the actual end. A change to the status, OEE impact,
+ * work center or timing of a dispatch that takes its work center offline moves
+ * the downtime window, so the scheduler is told for each such work center.
  * Completing closes every open timecard, so their labor is posted; when that
  * fails, the field is still set and `warning` says so.
  *
@@ -912,7 +948,7 @@ export const updateMaintenanceDispatchField = defineServiceFn({
     field: z.enum([...dispatchValueFields, ...dispatchTimeFields]),
     value: z.string().nullish()
   }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -958,11 +994,20 @@ export const updateMaintenanceDispatchField = defineServiceFn({
       update.actualEndTime = now;
     }
 
-    const updated = await client
+    let write = client
       .from("maintenanceDispatch")
       .update(unchecked(update))
       .in("id", ids)
       .eq("companyId", companyId);
+    if (field === "status") {
+      write = write.in(
+        "status",
+        maintenanceDispatchStatus.from(
+          fieldValue as Database["public"]["Enums"]["maintenanceDispatchStatus"]
+        )
+      );
+    }
+    const updated = await write;
     if (updated.error) {
       return ctx.error(
         "internal",
@@ -972,19 +1017,13 @@ export const updateMaintenanceDispatchField = defineServiceFn({
     }
 
     if (scheduleAffectingFields.has(field)) {
-      const workCenterIds = new Set(
-        dispatches.data.flatMap((d) =>
-          d.takesWorkCenterOffline && d.workCenterId ? [d.workCenterId] : []
-        )
+      // A dispatch moved to another work center takes that one down now too.
+      await service.notifyDispatchDowntimeChanged(
+        client,
+        companyId,
+        dispatches.data,
+        field === "workCenterId" && fieldValue ? [fieldValue] : []
       );
-      for (const workCenterId of workCenterIds) {
-        await notifyScheduleInputsChanged(
-          companyId,
-          "work-center",
-          "Machine downtime changed",
-          workCenterId
-        );
-      }
     }
 
     let warning: string | null = null;
@@ -1005,9 +1044,11 @@ export const updateMaintenanceDispatchField = defineServiceFn({
  * Set a maintenance dispatch's status.
  *
  * @remarks
- * Any status, so a Completed or Cancelled dispatch can be reopened. In
- * Progress stamps the actual start; Completed and Cancelled clear the
- * assignee. Completing closes every open timecard, so their labor is posted;
+ * Any status the dispatch can move to: a Completed or Cancelled one
+ * reopens to Open. In Progress stamps the actual start; Completed and Cancelled clear the
+ * assignee; any other status clears the actual end, since the work has not
+ * ended (a stale end would let the scheduler book the machine of a reopened
+ * dispatch). Completing closes every open timecard, so their labor is posted;
  * when that fails, the status is still set and `warning` says so.
  *
  * @mcp
@@ -1015,9 +1056,9 @@ export const updateMaintenanceDispatchField = defineServiceFn({
 export const setMaintenanceDispatchStatus = defineServiceFn({
   input: z.object({
     dispatchId: z.string(),
-    status: z.enum(maintenanceDispatchStatus)
+    status: z.enum(maintenanceDispatchStatus.states)
   }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(ctx, { dispatchId, status }) {
     const update = await ctx.asCaller.supabase
@@ -1029,11 +1070,15 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
           : undefined,
         actualStartTime:
           status === "In Progress" ? datetime.timestamp() : undefined,
+        actualEndTime: ["Completed", "Cancelled"].includes(status)
+          ? undefined
+          : null,
         updatedBy: ctx.auditUserId
       })
       .eq("id", dispatchId)
       .eq("companyId", ctx.company.id)
-      .select("id");
+      .in("status", maintenanceDispatchStatus.from(status))
+      .select("id, takesWorkCenterOffline, workCenterId");
     if (update.error) {
       return ctx.error(
         "internal",
@@ -1042,8 +1087,32 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
       );
     }
     if (update.data.length === 0) {
-      return ctx.error("notFound", "Dispatch not found");
+      const current = await ctx.asCaller.supabase
+        .from("maintenanceDispatch")
+        .select("status")
+        .eq("id", dispatchId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read the dispatch",
+          current.error
+        );
+      }
+      if (!current.data) return ctx.error("notFound", "Dispatch not found");
+      return ctx.error(
+        "rule",
+        maintenanceDispatchStatus.refusal(current.data.status, status)
+      );
     }
+
+    // The status decides whether an offline dispatch still holds its machine.
+    await service.notifyDispatchDowntimeChanged(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      update.data
+    );
 
     const postingError =
       status === "Completed"
@@ -1070,7 +1139,7 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
  */
 export const createMaintenanceEvent = defineServiceFn({
   input: maintenanceDispatchEventValidator,
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(ctx, { id: _id, maintenanceDispatchId, endTime, notes, ...event }) {
     const dispatch = await service.editableDispatch(ctx, maintenanceDispatchId);
@@ -1117,7 +1186,7 @@ export const createMaintenanceEvent = defineServiceFn({
  */
 export const updateMaintenanceEvent = defineServiceFn({
   input: maintenanceDispatchEventValidator.safeExtend({ id: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(ctx, { id, maintenanceDispatchId, ...event }) {
     const dispatch = await service.editableDispatch(ctx, maintenanceDispatchId);
@@ -1170,7 +1239,7 @@ export const updateMaintenanceEvent = defineServiceFn({
  */
 export const deleteMaintenanceEvent = defineServiceFn({
   input: z.object({ dispatchId: z.string(), eventId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.dispatches": "Full" },
 
   async run(ctx, { dispatchId, eventId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
@@ -1211,7 +1280,7 @@ export const deleteMaintenanceEvent = defineServiceFn({
  */
 export const startMaintenanceEvent = defineServiceFn({
   input: z.object({ dispatchId: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(ctx, { dispatchId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
@@ -1251,7 +1320,7 @@ export const startMaintenanceEvent = defineServiceFn({
  */
 export const stopMaintenanceEvent = defineServiceFn({
   input: z.object({ dispatchId: z.string(), eventId: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(ctx, { dispatchId, eventId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
@@ -1286,10 +1355,14 @@ export const stopMaintenanceEvent = defineServiceFn({
  * @remarks
  * Refused when the dispatch is Completed or Cancelled, or the item is not the
  * company's. A serial or batch part names the tracked entities it takes in
- * `children`, each with a quantity more than 0; any other part takes
- * `quantity` (more than 0) from inventory at the dispatch's location. The
- * stock leaves inventory through the `issue` posting, whose refusal is
- * returned as it is.
+ * `children`, each with a quantity more than 0, in stock at the dispatch's
+ * location: each draw must fit in the one storage unit there that holds most
+ * of that serial or lot. Any other part takes `quantity` (more than 0) from
+ * inventory at the dispatch's location. The stock leaves inventory through the
+ * `issue` posting, whose refusal is returned as it is.
+ *
+ * @returns The new part's id (`id`), with the dispatch and the item. `id` is
+ * left out only when the posting did not report it; the part was still issued.
  *
  * @mcp
  */
@@ -1308,7 +1381,7 @@ export const issueMaintenancePart = defineServiceFn({
       )
       .optional()
   }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
 
   async run(
     ctx,
@@ -1348,7 +1421,17 @@ export const issueMaintenancePart = defineServiceFn({
       inventoryPostings.issueMaterial
     );
     if (issued.error) return unwrap(ctx, issued) as CarbonError;
-    return { dispatchId, itemId };
+    const id = issued.data.maintenanceDispatchItemId;
+    // The stock has moved: a refusal here would have a retry issue it twice.
+    if (typeof id !== "string") {
+      logger.error("The issue posting returned no dispatch part id", {
+        companyId: ctx.company.id,
+        dispatchId,
+        itemId
+      });
+      return { dispatchId, itemId };
+    }
+    return { id, dispatchId, itemId };
   }
 });
 
@@ -1367,7 +1450,7 @@ export const unissueMaintenancePart = defineServiceFn({
     dispatchId: z.string(),
     maintenanceDispatchItemId: z.string()
   }),
-  permission: { delete: "resources" },
+  permission: { "resources.dispatches": "Full" },
 
   async run(ctx, { dispatchId, maintenanceDispatchItemId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
@@ -1421,7 +1504,7 @@ export const createSuggestion = defineServiceFn({
     attributed: z.boolean(),
     sendToCarbon: z.boolean()
   }),
-  permission: {},
+  permission: "employee",
 
   async run(ctx, input) {
     const companyId = ctx.company.id;
@@ -1528,10 +1611,10 @@ export const updateTrainingField = defineServiceFn({
   }),
   // The editor wrote its content directly, under the training table's policy;
   // the other fields went through a route gated on people update.
-  permission: { update: "resources" },
+  permission: { "resources.training": "Edit" },
 
   async run(ctx, { ids, field, value }) {
-    if (field !== "content" && !ctx.can({ update: "people" })) {
+    if (field !== "content" && !ctx.can({ "people.employees": "Edit" })) {
       return ctx.error("forbidden", "You do not have permission to do this");
     }
     const client = ctx.asCaller.supabase;
@@ -1645,7 +1728,7 @@ export const updateTrainingField = defineServiceFn({
  */
 export const createTrainingAssignment = defineServiceFn({
   input: trainingAssignmentValidator,
-  permission: { create: "resources" },
+  permission: { "resources.assignments": "Create" },
 
   async run(ctx, { isExternal, trainingId, name, groupIds }) {
     const client = ctx.asCaller.supabase;
@@ -1706,7 +1789,7 @@ export const createTrainingAssignment = defineServiceFn({
  */
 export const updateTrainingAssignment = defineServiceFn({
   input: trainingAssignmentValidator.safeExtend({ id: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.assignments": "Edit" },
 
   async run(ctx, { id, name, groupIds }) {
     const client = ctx.asCaller.supabase;
@@ -1739,7 +1822,8 @@ export const updateTrainingAssignment = defineServiceFn({
 });
 
 /**
- * Mark a training assignment complete for an employee.
+ * Mark a training assignment complete for an employee, with an optional
+ * certificate.
  *
  * @remarks
  * Only an employee in the assignment's groups can complete it: a completion
@@ -1747,15 +1831,15 @@ export const updateTrainingAssignment = defineServiceFn({
  * Active. An external assignment may carry a certificate (PDF, PNG or JPG, 10
  * MB). A second completion in the same period counts as already recorded. A
  * granted ability restamps the scheduler. Takes a file, so it is not
- * published.
+ * published: `completeTrainingAssignment` is the same completion without one.
  */
-export const completeTrainingAssignment = defineServiceFn({
+export const completeTrainingAssignmentWithCertificate = defineServiceFn({
   input: z.object({
     trainingAssignmentId: z.string().min(1),
     employeeId: z.string().min(1),
     certificate: z.instanceof(File).optional()
   }),
-  permission: { update: "resources" },
+  permission: { "resources.assignments": "Edit" },
 
   async run(ctx, { trainingAssignmentId, employeeId, certificate }) {
     const client = ctx.asCaller.supabase;
@@ -1806,6 +1890,37 @@ export const completeTrainingAssignment = defineServiceFn({
 });
 
 /**
+ * Mark a training assignment complete for an employee.
+ *
+ * @remarks
+ * Only an employee in the assignment's groups can complete it: a completion
+ * can grant an ability, which gates scheduling. An internal training must be
+ * Active. A second completion in the same period counts as already recorded.
+ * A granted ability restamps the scheduler. Records no certificate: attach
+ * one in the app.
+ *
+ * @param trainingAssignmentId - The training assignment. See resources_getTrainingAssignments.
+ * @param employeeId - The employee's user id, a member of one of the assignment's groups.
+ *
+ * @mcp
+ */
+export const completeTrainingAssignment = defineServiceFn({
+  input: z.object({
+    trainingAssignmentId: z.string().min(1),
+    employeeId: z.string().min(1)
+  }),
+  permission: { "resources.assignments": "Edit" },
+
+  async run(ctx, input) {
+    const completed = await completeTrainingAssignmentWithCertificate(
+      ctx,
+      input
+    );
+    return completed.error ?? completed.data;
+  }
+});
+
+/**
  * Remove a wrong training completion.
  *
  * @remarks
@@ -1817,7 +1932,7 @@ export const completeTrainingAssignment = defineServiceFn({
  */
 export const uncompleteTrainingAssignment = defineServiceFn({
   input: z.object({ completionId: zfd.numeric(z.number().int().positive()) }),
-  permission: { delete: "resources" },
+  permission: { "resources.assignments": "Full" },
 
   async run(ctx, { completionId }) {
     const companyId = ctx.company.id;
@@ -1853,13 +1968,19 @@ export const uncompleteTrainingAssignment = defineServiceFn({
   }
 });
 /**
- * Delete contractor
+ * Delete a contractor.
+ *
+ * @remarks
+ * Removes the contractor with `contractorId`. Refused when no contractor has
+ * that id.
+ *
+ * @param contractorId - The contractor, which is the supplier contact's id. See resources_getContractors.
  *
  * @mcp destructive
  */
 export const deleteContractor = defineServiceFn({
   input: z.looseObject({ contractorId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.abilities": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1872,13 +1993,17 @@ export const deleteContractor = defineServiceFn({
 });
 
 /**
- * Delete failure mode
+ * Delete a maintenance failure mode.
+ *
+ * @remarks
+ * Removes the failure mode with `failureModeId`. Refused when none has that
+ * id.
  *
  * @mcp destructive
  */
 export const deleteFailureMode = defineServiceFn({
   input: z.looseObject({ failureModeId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.failureModes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1891,13 +2016,16 @@ export const deleteFailureMode = defineServiceFn({
 });
 
 /**
- * Delete location
+ * Delete a location.
+ *
+ * @remarks
+ * Removes the location with `locationId`. Refused when none has that id.
  *
  * @mcp destructive
  */
 export const deleteLocation = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.locations": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1910,32 +2038,55 @@ export const deleteLocation = defineServiceFn({
 });
 
 /**
- * Delete maintenance dispatch
+ * Delete a maintenance dispatch
+ *
+ * @remarks
+ * Refused when the dispatch is Completed or Cancelled, as the dispatch page's
+ * Delete is. Its timecards, parts, comments and work centers are deleted with
+ * it. A part's stock is not returned: remove the part first
+ * (`resources_unissueMaintenancePart`).
  *
  * @mcp destructive
  */
 export const deleteMaintenanceDispatch = defineServiceFn({
   input: z.looseObject({ dispatchId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.dispatches": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteMaintenanceDispatch(
-        ctx.asCaller.supabase,
-        input.dispatchId as never
-      )
+    const dispatch = await service.editableDispatch(ctx, input.dispatchId);
+    if (dispatch instanceof CarbonError) return dispatch;
+    const deleted = await service.deleteMaintenanceDispatch(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      input.dispatchId
     );
+    if (deleted.error) {
+      return ctx.error(
+        "internal",
+        "Failed to delete the dispatch",
+        deleted.error
+      );
+    }
+    if (deleted.data.length === 0) {
+      return ctx.error(
+        "conflict",
+        "The dispatch was completed, cancelled or deleted since it was read"
+      );
+    }
+    return deleted.data;
   }
 });
 
 /**
- * Delete maintenance schedule
+ * Delete a preventive maintenance schedule.
+ *
+ * @remarks
+ * Removes the schedule with `scheduleId`. Refused when none has that id.
  *
  * @mcp destructive
  */
 export const deleteMaintenanceSchedule = defineServiceFn({
   input: z.looseObject({ scheduleId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.schedules": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1948,13 +2099,18 @@ export const deleteMaintenanceSchedule = defineServiceFn({
 });
 
 /**
- * Delete partner
+ * Delete a partner.
+ *
+ * @remarks
+ * Removes the partner with `partnerId`. Refused when none has that id.
+ *
+ * @param partnerId - The partner, which is the supplier location's id. See resources_getPartners.
  *
  * @mcp destructive
  */
 export const deletePartner = defineServiceFn({
   input: z.looseObject({ partnerId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.abilities": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1967,13 +2123,17 @@ export const deletePartner = defineServiceFn({
 });
 
 /**
- * Activate process
+ * Reactivate a deactivated process.
+ *
+ * @remarks
+ * Sets the process active. Nothing else changes. Refused when no process has
+ * that id.
  *
  * @mcp
  */
 export const activateProcess = defineServiceFn({
   input: z.looseObject({ processId: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.processes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1986,13 +2146,17 @@ export const activateProcess = defineServiceFn({
 });
 
 /**
- * Process deactivate
+ * Deactivate a process without deleting it.
+ *
+ * @remarks
+ * Sets the process inactive. Nothing else changes. Refused when no process
+ * has that id.
  *
  * @mcp
  */
 export const processDeactivate = defineServiceFn({
   input: z.looseObject({ processId: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.processes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2005,7 +2169,7 @@ export const processDeactivate = defineServiceFn({
 });
 
 /**
- * Delete process
+ * Delete a process that nothing references.
  *
  * @remarks
  * Refused while anything references it: operations on a method, quote or
@@ -2017,7 +2181,7 @@ export const processDeactivate = defineServiceFn({
  */
 export const deleteProcess = defineServiceFn({
   input: z.object({ processId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.processes": "Full" },
   async run(ctx, { processId }) {
     const result = await ctx.transaction(async (tx) => {
       const deleted = await service.deleteProcess(tx.asSystem.pg, {
@@ -2043,7 +2207,7 @@ export const deleteProcess = defineServiceFn({
  */
 export const getProcessReferences = defineServiceFn({
   input: z.object({ processId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.processes": "View" },
   async run(ctx, { processId }) {
     return service.getProcessReferences(ctx.asSystem.pg, {
       id: processId,
@@ -2053,13 +2217,17 @@ export const getProcessReferences = defineServiceFn({
 });
 
 /**
- * Delete shift
+ * Deactivate a shift.
+ *
+ * @remarks
+ * A soft delete: sets the shift inactive and leaves its rows in place.
+ * Refused when no shift has that id.
  *
  * @mcp destructive
  */
 export const deleteShift = defineServiceFn({
   input: z.looseObject({ shiftId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "people.shifts": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2069,13 +2237,16 @@ export const deleteShift = defineServiceFn({
 });
 
 /**
- * Delete suggestion
+ * Delete a suggestion.
+ *
+ * @remarks
+ * Removes the suggestion with `suggestionId`. Refused when none has that id.
  *
  * @mcp destructive
  */
 export const deleteSuggestion = defineServiceFn({
   input: z.looseObject({ suggestionId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.suggestions": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2088,13 +2259,16 @@ export const deleteSuggestion = defineServiceFn({
 });
 
 /**
- * Delete training
+ * Delete a training.
+ *
+ * @remarks
+ * Removes the training with `trainingId`. Refused when none has that id.
  *
  * @mcp destructive
  */
 export const deleteTraining = defineServiceFn({
   input: z.looseObject({ trainingId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.training": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2107,13 +2281,16 @@ export const deleteTraining = defineServiceFn({
 });
 
 /**
- * Delete training assignment
+ * Delete a training assignment.
+ *
+ * @remarks
+ * Removes the assignment with `assignmentId`. Refused when none has that id.
  *
  * @mcp destructive
  */
 export const deleteTrainingAssignment = defineServiceFn({
   input: z.looseObject({ assignmentId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.assignments": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2126,13 +2303,17 @@ export const deleteTrainingAssignment = defineServiceFn({
 });
 
 /**
- * Delete training question
+ * Delete a question of a training.
+ *
+ * @remarks
+ * Removes the question with `trainingQuestionId`. Refused when the company
+ * has none with that id.
  *
  * @mcp destructive
  */
 export const deleteTrainingQuestion = defineServiceFn({
   input: z.looseObject({ trainingQuestionId: z.string() }),
-  permission: { delete: "resources" },
+  permission: { "resources.training": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2146,7 +2327,13 @@ export const deleteTrainingQuestion = defineServiceFn({
 });
 
 /**
- * Get abilities
+ * List the active abilities with each employee qualified for them.
+ *
+ * @remarks
+ * Each ability carries its qualified employees and their expiry dates.
+ * Sorted by name.
+ *
+ * @param search - Part of the ability's name, which is its process's name.
  *
  * @mcp read
  */
@@ -2160,7 +2347,7 @@ export const getAbilities = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2174,13 +2361,13 @@ export const getAbilities = defineServiceFn({
 });
 
 /**
- * Get abilities list
+ * List the id and name of every active ability, sorted by name.
  *
  * @mcp read
  */
 export const getAbilitiesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2190,13 +2377,19 @@ export const getAbilitiesList = defineServiceFn({
 });
 
 /**
- * Get ability
+ * Get one active ability with its employee qualifications.
+ *
+ * @remarks
+ * Each qualification has the employee, the last training date and the
+ * expiry.
+ *
+ * @param abilityId - The ability. See resources_getAbilities.
  *
  * @mcp read
  */
 export const getAbility = defineServiceFn({
   input: z.looseObject({ abilityId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2206,13 +2399,15 @@ export const getAbility = defineServiceFn({
 });
 
 /**
- * Get contractor
+ * Get one contractor by its supplier contact id.
+ *
+ * @param contractorId - The contractor, which is the supplier contact's id. See resources_getContractors.
  *
  * @mcp read
  */
 export const getContractor = defineServiceFn({
   input: z.looseObject({ contractorId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2225,7 +2420,9 @@ export const getContractor = defineServiceFn({
 });
 
 /**
- * Get contractors
+ * List the active contractors, sorted by last name.
+ *
+ * @param search - Part of the contractor's name or email.
  *
  * @mcp read
  */
@@ -2239,7 +2436,7 @@ export const getContractors = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2253,13 +2450,19 @@ export const getContractors = defineServiceFn({
 });
 
 /**
- * Get employee abilities
+ * List an employee's ability qualifications.
+ *
+ * @remarks
+ * Each row has the dates and the ability's curve, shadow weeks and process
+ * name.
+ *
+ * @param employeeId - The employee's user id.
  *
  * @mcp read
  */
 export const getEmployeeAbilities = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2273,13 +2476,15 @@ export const getEmployeeAbilities = defineServiceFn({
 });
 
 /**
- * Get employee ability
+ * Get one employee ability qualification.
+ *
+ * @param employeeAbilityId - The qualification's id, not the ability's. See resources_getEmployeeAbilities.
  *
  * @mcp read
  */
 export const getEmployeeAbility = defineServiceFn({
   input: z.looseObject({ employeeAbilityId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2292,13 +2497,13 @@ export const getEmployeeAbility = defineServiceFn({
 });
 
 /**
- * Get failure mode
+ * Get one maintenance failure mode.
  *
  * @mcp read
  */
 export const getFailureMode = defineServiceFn({
   input: z.looseObject({ failureModeId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.failureModes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2311,7 +2516,9 @@ export const getFailureMode = defineServiceFn({
 });
 
 /**
- * Get failure modes
+ * List the maintenance failure modes, sorted by name.
+ *
+ * @param search - Part of the failure mode's name.
  *
  * @mcp read
  */
@@ -2325,7 +2532,7 @@ export const getFailureModes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.failureModes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2339,13 +2546,13 @@ export const getFailureModes = defineServiceFn({
 });
 
 /**
- * Get failure modes list
+ * List the id and name of every failure mode, sorted by name.
  *
  * @mcp read
  */
 export const getFailureModesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2355,13 +2562,13 @@ export const getFailureModesList = defineServiceFn({
 });
 
 /**
- * Get location
+ * Get one location with its address and time zone.
  *
  * @mcp read
  */
 export const getLocation = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.locations": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2374,7 +2581,9 @@ export const getLocation = defineServiceFn({
 });
 
 /**
- * Get locations
+ * List the company's locations, sorted by name.
+ *
+ * @param search - Part of the location's name.
  *
  * @mcp read
  */
@@ -2388,7 +2597,7 @@ export const getLocations = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: "employee",
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2402,13 +2611,13 @@ export const getLocations = defineServiceFn({
 });
 
 /**
- * Get locations list
+ * List the id, name and time zone of every location.
  *
  * @mcp read
  */
 export const getLocationsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2418,13 +2627,13 @@ export const getLocationsList = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch
+ * Get one maintenance dispatch with its assignee, failure modes, schedule and procedure.
  *
  * @mcp read
  */
 export const getMaintenanceDispatch = defineServiceFn({
   input: z.looseObject({ dispatchId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2437,13 +2646,13 @@ export const getMaintenanceDispatch = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch comments
+ * List the comments on a maintenance dispatch, newest first.
  *
  * @mcp read
  */
 export const getMaintenanceDispatchComments = defineServiceFn({
   input: z.looseObject({ dispatchId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2456,13 +2665,17 @@ export const getMaintenanceDispatchComments = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch events
+ * List the timecards of a maintenance dispatch, newest first.
+ *
+ * @remarks
+ * Each timecard has its start and end, duration, notes, employee and work
+ * center.
  *
  * @mcp read
  */
 export const getMaintenanceDispatchEvents = defineServiceFn({
   input: z.looseObject({ dispatchId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2475,13 +2688,16 @@ export const getMaintenanceDispatchEvents = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatch items
+ * List the spare parts issued to a maintenance dispatch.
+ *
+ * @remarks
+ * Each part has its quantity, unit cost and total cost.
  *
  * @mcp read
  */
 export const getMaintenanceDispatchItems = defineServiceFn({
   input: z.looseObject({ dispatchId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2494,7 +2710,11 @@ export const getMaintenanceDispatchItems = defineServiceFn({
 });
 
 /**
- * Get maintenance dispatches by location
+ * List the maintenance dispatches at one location, newest first.
+ *
+ * @param locationId - The location. See resources_getLocations.
+ * @param search - Part of the dispatch number.
+ * @param status - Keep only the dispatches in this status.
  *
  * @mcp read
  */
@@ -2508,9 +2728,9 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0),
     search: z.string().nullable().optional(),
-    status: z.string().optional()
+    status: z.enum(maintenanceDispatchStatuses).optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.dispatches": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2525,13 +2745,13 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
 });
 
 /**
- * Get maintenance schedule
+ * Get one preventive maintenance schedule with its work center.
  *
  * @mcp read
  */
 export const getMaintenanceSchedule = defineServiceFn({
   input: z.looseObject({ scheduleId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.schedules": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2544,7 +2764,11 @@ export const getMaintenanceSchedule = defineServiceFn({
 });
 
 /**
- * Get maintenance schedules by location
+ * List the preventive maintenance schedules at one location, sorted by name.
+ *
+ * @param locationId - The location. See resources_getLocations.
+ * @param search - Part of the schedule's name.
+ * @param active - True lists active schedules only, false inactive ones only; left out, both.
  *
  * @mcp read
  */
@@ -2560,7 +2784,7 @@ export const getMaintenanceSchedulesByLocation = defineServiceFn({
     search: z.string().nullable().optional(),
     active: z.boolean().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.schedules": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2575,13 +2799,18 @@ export const getMaintenanceSchedulesByLocation = defineServiceFn({
 });
 
 /**
- * Get outstanding trainings for user
+ * List an employee's pending and overdue trainings, overdue first.
+ *
+ * @remarks
+ * Leaves out external assignments, which an admin completes.
+ *
+ * @param employeeId - The employee's user id.
  *
  * @mcp read
  */
 export const getOutstandingTrainingsForUser = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2595,13 +2824,18 @@ export const getOutstandingTrainingsForUser = defineServiceFn({
 });
 
 /**
- * Get training assignment status for employee
+ * List an employee's status on every training assignment.
+ *
+ * @remarks
+ * Overdue first, then Pending, Not Required and Completed.
+ *
+ * @param employeeId - The employee's user id.
  *
  * @mcp read
  */
 export const getTrainingAssignmentStatusForEmployee = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2615,13 +2849,16 @@ export const getTrainingAssignmentStatusForEmployee = defineServiceFn({
 });
 
 /**
- * Get partner
+ * Get one partner for an ability.
+ *
+ * @param partnerId - The supplier location's id. See resources_getPartners.
+ * @param abilityId - The ability. See resources_getAbilities.
  *
  * @mcp read
  */
 export const getPartner = defineServiceFn({
   input: z.looseObject({ partnerId: z.string(), abilityId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2635,13 +2872,15 @@ export const getPartner = defineServiceFn({
 });
 
 /**
- * Get partner by supplier id
+ * Get one partner by its supplier location.
+ *
+ * @param partnerId - The supplier location's id. See resources_getPartners.
  *
  * @mcp read
  */
 export const getPartnerBySupplierId = defineServiceFn({
   input: z.looseObject({ partnerId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2654,7 +2893,9 @@ export const getPartnerBySupplierId = defineServiceFn({
 });
 
 /**
- * Get partners
+ * List the active partners, sorted by supplier name.
+ *
+ * @param search - Part of the supplier's name.
  *
  * @mcp read
  */
@@ -2668,7 +2909,7 @@ export const getPartners = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.abilities": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2682,13 +2923,13 @@ export const getPartners = defineServiceFn({
 });
 
 /**
- * Get process
+ * Get one process.
  *
  * @mcp read
  */
 export const getProcess = defineServiceFn({
   input: z.looseObject({ processId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.processes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2698,7 +2939,9 @@ export const getProcess = defineServiceFn({
 });
 
 /**
- * Get processes
+ * List the company's processes, sorted by name.
+ *
+ * @param search - Part of the process's name.
  *
  * @mcp read
  */
@@ -2712,7 +2955,7 @@ export const getProcesses = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.processes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2726,29 +2969,36 @@ export const getProcesses = defineServiceFn({
 });
 
 /**
- * Get processes list
+ * List the id, name, type and active flag of every process.
+ *
+ * @remarks
+ * Active processes only unless `includeInactive` is true. Sorted by name.
+ *
+ * @param includeInactive - True also lists inactive processes.
  *
  * @mcp read
  */
 export const getProcessesList = defineServiceFn({
-  input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
-  async run(ctx) {
+  input: z.looseObject({ includeInactive: z.boolean().optional() }),
+  permission: "employee",
+  async run(ctx, { includeInactive }) {
     return unwrap(
       ctx,
-      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id)
+      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id, {
+        includeInactive
+      })
     );
   }
 });
 
 /**
- * Get suggestion
+ * Get one suggestion.
  *
  * @mcp read
  */
 export const getSuggestion = defineServiceFn({
   input: z.looseObject({ suggestionId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.suggestions": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2761,7 +3011,9 @@ export const getSuggestion = defineServiceFn({
 });
 
 /**
- * Get suggestions
+ * List the suggestions, newest first.
+ *
+ * @param search - Part of the suggestion's text.
  *
  * @mcp read
  */
@@ -2775,7 +3027,7 @@ export const getSuggestions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.suggestions": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2789,13 +3041,15 @@ export const getSuggestions = defineServiceFn({
 });
 
 /**
- * Get training
+ * Get one training with its questions.
+ *
+ * @param id - The training. See resources_getTrainings.
  *
  * @mcp read
  */
 export const getTraining = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.training": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2805,13 +3059,13 @@ export const getTraining = defineServiceFn({
 });
 
 /**
- * Get training assignment
+ * Get one training assignment with its training.
  *
  * @mcp read
  */
 export const getTrainingAssignment = defineServiceFn({
   input: z.looseObject({ assignmentId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2824,13 +3078,17 @@ export const getTrainingAssignment = defineServiceFn({
 });
 
 /**
- * Get training assignment for completion
+ * Get a training assignment with the training's content and questions.
+ *
+ * @remarks
+ * Returns the assignment with the training's content, guide, video and
+ * questions.
  *
  * @mcp read
  */
 export const getTrainingAssignmentForCompletion = defineServiceFn({
   input: z.looseObject({ assignmentId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2843,13 +3101,15 @@ export const getTrainingAssignmentForCompletion = defineServiceFn({
 });
 
 /**
- * Get training assignments
+ * List the training assignments, with each training's name and frequency.
+ *
+ * @param trainingId - Only the assignments of this training.
  *
  * @mcp read
  */
 export const getTrainingAssignments = defineServiceFn({
   input: z.looseObject({ trainingId: z.string().optional() }),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2863,7 +3123,16 @@ export const getTrainingAssignments = defineServiceFn({
 });
 
 /**
- * Get training assignment status
+ * List each employee's status on each training assignment.
+ *
+ * @remarks
+ * Status is Completed, Pending, Overdue or Not Required. Sorted by employee
+ * name unless sorted otherwise.
+ *
+ * @param trainingId - Only this training.
+ * @param trainingAssignmentId - Only this assignment.
+ * @param status - Only rows with this status.
+ * @param search - Part of the training's or employee's name.
  *
  * @mcp read
  */
@@ -2876,7 +3145,7 @@ export const getTrainingAssignmentStatus = defineServiceFn({
       .optional(),
     search: z.string().optional()
   }),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2890,13 +3159,17 @@ export const getTrainingAssignmentStatus = defineServiceFn({
 });
 
 /**
- * Get training assignment summary
+ * Get completion counts for each training assignment.
+ *
+ * @remarks
+ * Each row has the assigned, completed, pending and overdue counts and the
+ * completion percentage of one assignment.
  *
  * @mcp read
  */
 export const getTrainingAssignmentSummary = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: { "resources.assignments": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2909,7 +3182,9 @@ export const getTrainingAssignmentSummary = defineServiceFn({
 });
 
 /**
- * Get trainings
+ * List the trainings, sorted by name.
+ *
+ * @param search - Part of the training's name.
  *
  * @mcp read
  */
@@ -2923,7 +3198,7 @@ export const getTrainings = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { view: "resources" },
+  permission: { "resources.training": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2937,13 +3212,13 @@ export const getTrainings = defineServiceFn({
 });
 
 /**
- * Get trainings list
+ * List the id, name and status of every active training.
  *
  * @mcp read
  */
 export const getTrainingsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2953,13 +3228,19 @@ export const getTrainingsList = defineServiceFn({
 });
 
 /**
- * Get work center
+ * Get one active work center with its shifts.
+ *
+ * @remarks
+ * Includes its processes, `alwaysOn` flag and the ids of its operating
+ * shifts.
+ *
+ * @param id - The work center. See resources_getWorkCenters.
  *
  * @mcp read
  */
 export const getWorkCenter = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.workCenters": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2969,7 +3250,9 @@ export const getWorkCenter = defineServiceFn({
 });
 
 /**
- * Get work centers
+ * List the work centers, sorted by name.
+ *
+ * @param search - Part of the work center's name.
  *
  * @mcp read
  */
@@ -2983,7 +3266,7 @@ export const getWorkCenters = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { view: "resources" },
+  permission: { "resources.workCenters": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2997,13 +3280,19 @@ export const getWorkCenters = defineServiceFn({
 });
 
 /**
- * Get work centers by location
+ * List the active work centers at one location, with blocking status.
+ *
+ * @remarks
+ * Each work center says whether a maintenance dispatch currently blocks it
+ * (`isBlocked`) and which one.
+ *
+ * @param locationId - The location. See resources_getLocations.
  *
  * @mcp read
  */
 export const getWorkCentersByLocation = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { view: "resources" },
+  permission: { "resources.workCenters": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3016,13 +3305,13 @@ export const getWorkCentersByLocation = defineServiceFn({
 });
 
 /**
- * Get work centers list
+ * List every active work center, sorted by name.
  *
  * @mcp read
  */
 export const getWorkCentersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: { "resources.workCenters": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3032,13 +3321,17 @@ export const getWorkCentersList = defineServiceFn({
 });
 
 /**
- * Get work centers list with blocking status
+ * List every active work center, with whether maintenance blocks it.
+ *
+ * @remarks
+ * Each row says whether a maintenance dispatch currently blocks the work
+ * center and which one.
  *
  * @mcp read
  */
 export const getWorkCentersListWithBlockingStatus = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: { "resources.workCenters": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3051,13 +3344,17 @@ export const getWorkCentersListWithBlockingStatus = defineServiceFn({
 });
 
 /**
- * Processes that do not yet have an ability
+ * List the active processes that do not have an ability yet.
+ *
+ * @remarks
+ * Leaves out Outside Processing, which runs at a supplier and needs no
+ * operator ability.
  *
  * @mcp read
  */
 export const getProcessesWithoutAbility = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "resources" },
+  permission: { "resources.processes": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3070,7 +3367,15 @@ export const getProcessesWithoutAbility = defineServiceFn({
 });
 
 /**
- * Update ability
+ * Change how often an ability must be renewed.
+ *
+ * @remarks
+ * Sets `recertifyEveryDays` on the ability with `id`. The name is not
+ * stored: it comes from the ability's process. Refused when no ability has
+ * that id.
+ *
+ * @param id - The ability. See resources_getAbilities.
+ * @param ability - The fields to change: recertifyEveryDays (days between renewals; null for none).
  *
  * @mcp
  */
@@ -3082,7 +3387,7 @@ export const updateAbility = defineServiceFn({
       recertifyEveryDays: z.number().nullable().optional()
     })
   }),
-  permission: { update: "resources" },
+  permission: { "resources.abilities": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3096,13 +3401,16 @@ export const updateAbility = defineServiceFn({
 });
 
 /**
- * Update suggestion emoji
+ * Set the emoji on a suggestion.
+ *
+ * @remarks
+ * Refused when no suggestion has that id.
  *
  * @mcp
  */
 export const updateSuggestionEmoji = defineServiceFn({
   input: z.looseObject({ suggestionId: z.string(), emoji: z.string() }),
-  permission: { update: "resources" },
+  permission: { "resources.suggestions": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3116,7 +3424,13 @@ export const updateSuggestionEmoji = defineServiceFn({
 });
 
 /**
- * Update training question order
+ * Set the sort order of training questions.
+ *
+ * @remarks
+ * Sets `sortOrder` on each question listed, one update per question and not
+ * in one transaction. Questions not listed keep theirs.
+ *
+ * @param updates - The questions to move, each with its id and new sort order.
  *
  * @mcp
  */
@@ -3124,7 +3438,7 @@ export const updateTrainingQuestionOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "resources" },
+  permission: { "resources.training": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3137,10 +3451,12 @@ export const updateTrainingQuestionOrder = defineServiceFn({
 });
 
 /**
- * Create a contractor
+ * Create a contractor from a supplier contact.
  *
  * @remarks
- * Upsert contractor
+ * Creates a contractor under `id`, which is the supplier contact's id, with
+ * its `hoursPerWeek` and optional `abilities`. Only inserts: an id that
+ * already exists is an error.
  *
  * @mcp destructive
  */
@@ -3149,18 +3465,16 @@ export const createContractor = defineServiceFn({
     id: z
       .string()
       .describe(
-        "Updates the existing record with this key; creates one when there is none."
+        "The new contractor's id, which is the supplier contact's id. Refused if a contractor already has it."
       ),
     hoursPerWeek: z.number().optional(),
     abilities: z
       .array(z.string())
       .optional()
-      .describe(
-        "Replaces the contractor's abilities when sent; left out, they are kept."
-      ),
+      .describe("The abilities to give the contractor, by ability id."),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "resources" },
+  permission: { "resources.abilities": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3173,10 +3487,12 @@ export const createContractor = defineServiceFn({
 });
 
 /**
- * Update a contractor
+ * Change a contractor's hours and abilities.
  *
  * @remarks
- * Upsert contractor
+ * Changes the contractor with `id`; refused when none has that id. When
+ * `abilities` is sent it replaces the contractor's abilities (the old ones
+ * are deleted and these are inserted); left out, they are kept.
  *
  * @mcp destructive
  */
@@ -3184,9 +3500,7 @@ export const updateContractor = defineServiceFn({
   input: z.looseObject({
     id: z
       .string()
-      .describe(
-        "Updates the existing record with this key; creates one when there is none."
-      ),
+      .describe("The contractor to change; refused if it does not exist."),
     hoursPerWeek: z.number().optional(),
     abilities: z
       .array(z.string())
@@ -3196,7 +3510,7 @@ export const updateContractor = defineServiceFn({
       ),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "resources" },
+  permission: { "resources.abilities": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3209,135 +3523,101 @@ export const updateContractor = defineServiceFn({
 });
 
 /**
- * Create a failure mode
+ * Create a maintenance failure mode.
  *
  * @remarks
- * Upsert failure mode
+ * Saves a name and a type (Maintenance, Quality, Operations or Other).
  *
  * @mcp
  */
 export const createFailureMode = defineServiceFn({
-  input: z.looseObject({
+  input: z.object({
     name: z.string().min(1),
-    type: z.enum(["Maintenance", "Quality", "Operations", "Other"]),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    type: z.enum(maintenanceFailureModeType)
   }),
-  permission: { create: "resources" },
+  permission: { "resources.failureModes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertFailureMode(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+      await service.upsertFailureMode(ctx.asCaller.supabase, {
+        ...input,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
     );
   }
 });
 
 /**
- * Update a failure mode
+ * Change a maintenance failure mode's name and type.
  *
  * @remarks
- * Upsert failure mode
+ * Changes the failure mode with `id`; refused when none has that id.
  *
  * @mcp
  */
 export const updateFailureMode = defineServiceFn({
-  input: z
-    .looseObject({
-      name: z.string().min(1),
-      type: z.enum(["Maintenance", "Quality", "Operations", "Other"]),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
-    })
-    .required({ id: true }),
-  permission: { update: "resources" },
+  input: z.object({
+    id: z.string().min(1).describe("The failure mode to change."),
+    name: z.string().min(1),
+    type: z.enum(maintenanceFailureModeType)
+  }),
+  permission: { "resources.failureModes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertFailureMode(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+      await service.upsertFailureMode(ctx.asCaller.supabase, {
+        ...input,
+        companyId: ctx.company.id,
+        updatedBy: ctx.auditUserId
+      })
     );
   }
 });
 
 /**
- * Create a maintenance dispatch comment
+ * Add a comment to a maintenance dispatch.
  *
  * @remarks
- * Upsert maintenance dispatch comment
+ * Refused when the dispatch is Completed or Cancelled.
  *
  * @mcp
  */
 export const createMaintenanceDispatchComment = defineServiceFn({
-  input: z.looseObject({
+  input: z.object({
     maintenanceDispatchId: z.string().min(1),
-    comment: z.string().min(1),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    comment: z.string().min(1)
   }),
-  permission: { create: "resources" },
+  // The dispatch's comment box shows only with Edit on resources.dispatches.
+  permission: { "resources.dispatches": "Edit" },
   async run(ctx, input) {
+    const dispatch = await service.editableDispatch(
+      ctx,
+      input.maintenanceDispatchId
+    );
+    if (dispatch instanceof CarbonError) return dispatch;
     return unwrap(
       ctx,
-      await service.upsertMaintenanceDispatchComment(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+      await service.insertMaintenanceDispatchComment(ctx.asCaller.supabase, {
+        maintenanceDispatchId: input.maintenanceDispatchId,
+        comment: input.comment,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
     );
   }
 });
 
 /**
- * Update a maintenance dispatch comment
- *
- * @remarks
- * Upsert maintenance dispatch comment
- *
- * @mcp
- */
-export const updateMaintenanceDispatchComment = defineServiceFn({
-  input: z
-    .looseObject({
-      maintenanceDispatchId: z.string().min(1),
-      comment: z.string().min(1),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
-    })
-    .required({ id: true }),
-  permission: { update: "resources" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertMaintenanceDispatchComment(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
-    );
-  }
-});
-
-/**
- * Add a spare part to a maintenance dispatch, issued from inventory.
+ * Issue an untracked spare part from stock to a maintenance dispatch.
  *
  * @remarks
  * The same as `issueMaintenancePart` with a `quantity`: refused when the
  * dispatch is Completed or Cancelled, and the stock leaves inventory at the
  * dispatch's location, at its cost. A serial or batch part is issued with
  * `issueMaintenancePart`, which names its tracked entities.
+ *
+ * @returns The new part's id.
  *
  * @mcp
  */
@@ -3348,80 +3628,29 @@ export const createMaintenanceDispatchItem = defineServiceFn({
     quantity: z.number().min(1),
     unitOfMeasureCode: z.string().min(1)
   }),
-  permission: { update: "resources" },
+  permission: { "resources.dispatches": "Edit" },
   async run(
     ctx,
     { maintenanceDispatchId, itemId, quantity, unitOfMeasureCode }
   ) {
-    return issueMaintenancePart(ctx, {
+    const issued = await issueMaintenancePart(ctx, {
       dispatchId: maintenanceDispatchId,
       itemId,
       unitOfMeasureCode,
       quantity
     });
+    if (issued.error) return issued.error;
+    return { id: issued.data.id };
   }
 });
 
 /**
- * Update a maintenance dispatch item
+ * Create a partner from a supplier location.
  *
  * @remarks
- * Refused when the dispatch is Completed or Cancelled, or the item is not on
- * it. Moves no stock.
- *
- * @mcp
- */
-export const updateMaintenanceDispatchItem = defineServiceFn({
-  input: z
-    .looseObject({
-      maintenanceDispatchId: z.string().min(1),
-      itemId: z.string().min(1),
-      quantity: z.number().min(1),
-      unitOfMeasureCode: z.string().min(1),
-      unitCost: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
-    })
-    .required({ id: true }),
-  permission: { update: "resources" },
-  async run(ctx, input) {
-    const dispatch = await service.editableDispatch(
-      ctx,
-      input.maintenanceDispatchId
-    );
-    if (dispatch instanceof CarbonError) return dispatch;
-    const owned = await refuseUnlessOwned(ctx, "item", { id: input.itemId });
-    if (owned) return owned;
-    const updated = await ctx.asCaller.supabase
-      .from("maintenanceDispatchItem")
-      .update({
-        itemId: input.itemId,
-        quantity: input.quantity,
-        unitOfMeasureCode: input.unitOfMeasureCode,
-        ...(input.unitCost !== undefined && { unitCost: input.unitCost }),
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .eq("id", input.id)
-      .eq("maintenanceDispatchId", input.maintenanceDispatchId)
-      .eq("companyId", ctx.company.id)
-      .select("id");
-    if (updated.error) {
-      return ctx.error("internal", "Failed to update the part", updated.error);
-    }
-    if (updated.data.length === 0)
-      return ctx.error("notFound", "Part not found");
-    return { id: input.id };
-  }
-});
-
-/**
- * Create a partner
- *
- * @remarks
- * Upsert partner
+ * Creates a partner under `id`, which is the supplier location's id.
+ * `hoursPerWeek` is required. Only inserts: an id that already exists is an
+ * error.
  *
  * @mcp
  */
@@ -3431,12 +3660,12 @@ export const createPartner = defineServiceFn({
       .string()
       .min(1)
       .describe(
-        "Updates the existing record with this key; creates one when there is none."
+        "The new partner's id, which is the supplier location's id. Refused if a partner already has it."
       ),
     hoursPerWeek: z.number().min(0),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "resources" },
+  permission: { "resources.abilities": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3449,10 +3678,11 @@ export const createPartner = defineServiceFn({
 });
 
 /**
- * Update a partner
+ * Change a partner's weekly hours.
  *
  * @remarks
- * Upsert partner
+ * Changes the partner with `id`; refused when none has that id.
+ * `hoursPerWeek` is required.
  *
  * @mcp
  */
@@ -3462,14 +3692,12 @@ export const updatePartner = defineServiceFn({
       id: z
         .string()
         .min(1)
-        .describe(
-          "Updates the existing record with this key; creates one when there is none."
-        ),
+        .describe("The partner to change; refused if it does not exist."),
       hoursPerWeek: z.number().min(0),
       customFields: z.unknown().optional()
     })
     .required({ id: true }),
-  permission: { update: "resources" },
+  permission: { "resources.abilities": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3482,10 +3710,12 @@ export const updatePartner = defineServiceFn({
 });
 
 /**
- * Create a training
+ * Create a training.
  *
  * @remarks
- * Upsert training
+ * Saves a training with its `name`, its written `content` (the editor's
+ * document) and the ability it grants on completion (`grantsAbilityId`).
+ * Returns the new id.
  *
  * @mcp
  */
@@ -3493,29 +3723,28 @@ export const createTraining = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     content: optionalTiptapDoc,
-    grantsAbilityId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    grantsAbilityId: z.string().optional()
   }),
-  permission: { create: "resources" },
+  permission: { "resources.training": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a training
+ * Change a training's name, content and granted ability.
  *
  * @remarks
- * Upsert training
+ * Changes the training with `id`; refused when none has that id.
  *
  * @mcp
  */
@@ -3527,11 +3756,11 @@ export const updateTraining = defineServiceFn({
       grantsAbilityId: z.string().optional(),
       id: z
         .string()
-        .describe("Send to update that record; omit to create a new one.")
+        .describe("The training to change; refused if it does not exist.")
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "resources" },
+  permission: { "resources.training": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3544,10 +3773,14 @@ export const updateTraining = defineServiceFn({
 });
 
 /**
- * Create a training question
+ * Add a question to a training.
  *
  * @remarks
- * Upsert training question
+ * Adds a question to `trainingId`. `type` decides which fields apply:
+ * `options` and `correctAnswers` for MultipleChoice and MultipleAnswers,
+ * `correctBoolean` for TrueFalse, `matchingPairs` (a JSON string) for
+ * MatchingPairs, and `correctNumber` with `tolerance` for Numerical. Returns
+ * the new id.
  *
  * @mcp
  */
@@ -3569,29 +3802,29 @@ export const createTrainingQuestion = defineServiceFn({
     correctBoolean: z.union([z.boolean(), z.string()]).optional(),
     matchingPairs: z.string().optional(),
     correctNumber: z.number().optional(),
-    tolerance: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    tolerance: z.number().min(0).optional()
   }),
-  permission: { create: "resources" },
+  permission: { "resources.training": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a training question
+ * Change a question of a training.
  *
  * @remarks
- * Upsert training question
+ * Changes the question with `id`; refused when none has that id. The fields
+ * are those of `createTrainingQuestion`.
  *
  * @mcp
  */
@@ -3617,11 +3850,13 @@ export const updateTrainingQuestion = defineServiceFn({
       tolerance: z.number().min(0).optional(),
       id: z
         .string()
-        .describe("Send to update that record; omit to create a new one.")
+        .describe(
+          "The training question to change; refused if it does not exist."
+        )
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "resources" },
+  permission: { "resources.training": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,

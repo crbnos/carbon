@@ -262,10 +262,7 @@ export const companyImportFunction = inngest.createFunction(
 
       if (unresolvedRefs.size > 0) {
         logger.warn(
-          "Reseed kept non-nullable references to tables it did not import " +
-            "(the target already had them, so source ids could not be " +
-            "remapped). These may dangle — the template likely needs those " +
-            "columns made nullable or those tables left out of the seed",
+          "Reseed kept non-nullable references to tables it did not import (the target already had them, so source ids could not be remapped). These may dangle — the template likely needs those columns made nullable or those tables left out of the seed",
           { unresolvedRefs: [...unresolvedRefs] }
         );
       }

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import {
   addBulkActionCounts,
   BULK_CHUNK_SIZE,

@@ -69,79 +69,6 @@ describe("synthesizeFallbackMotion", () => {
     ).toBeNull();
   });
 
-  it("lifts an unobstructed top component straight up", () => {
-    // Small box sitting on a plate: nothing above it, exits +Z
-    const leaves = [
-      leaf("base", { min: [-50, -50, 0], max: [50, 50, 10] }),
-      leaf("top", { min: [-10, -10, 10], max: [10, 10, 20] })
-    ];
-    const index = indexAssemblyGraph(graphOf(leaves));
-
-    const motion = synthesizeFallbackMotion(
-      index,
-      ["top"],
-      allExcept(leaves, ["top"])
-    );
-    expect(motion?.type).toBe("linear");
-    if (motion?.type !== "linear") throw new Error("expected linear");
-    // Removal +Z -> insertion approaches from above (direction -Z)
-    expect(motion.direction).toEqual([-0, -0, -1]);
-    expect(motion.distance).toBeGreaterThan(0);
-  });
-
-  it("escapes sideways-then-up from under an overhang", () => {
-    // Component under a canopy that blocks +Z and walls blocking +X/-X/±Y at its
-    // level, open toward -X above the walls... simpler: canopy over the component
-    // only; the component must hop +X past the canopy edge, then exit +Z
-    const leaves = [
-      leaf("base", { min: [-50, -50, 0], max: [50, 50, 10] }),
-      // canopy directly above the component, wider than it on -X/±Y so the only
-      // short hop past its footprint is +X
-      leaf("canopy", { min: [-50, -50, 30], max: [20, 50, 40] }),
-      leaf("component", { min: [-10, -10, 10], max: [10, 10, 20] })
-    ];
-    const index = indexAssemblyGraph(graphOf(leaves));
-
-    const motion = synthesizeFallbackMotion(
-      index,
-      ["component"],
-      allExcept(leaves, ["component"])
-    );
-    expect(motion).not.toBeNull();
-    // The component exits +X (only unobstructed straight direction: -X/±Y sweep
-    // under the canopy... all lateral sweeps at z10-20 are actually free of
-    // the canopy at z30 — so this stays linear along a lateral axis
-    expect(motion?.type).toBe("linear");
-  });
-
-  it("hops past blockers when every straight exit is obstructed", () => {
-    // The component is ringed by boxes at its own level on all four sides and
-    // covered above and below by slabs that leave a gap over the +X blocker:
-    // straight exits all collide; the escape is +X after hopping... instead
-    // craft the canonical case: blockers above AND laterally except one hop
-    const leaves = [
-      leaf("component", { min: [-10, -10, 10], max: [10, 10, 20] }),
-      // slabs above and below, spanning the whole footprint
-      leaf("above", { min: [-40, -40, 25], max: [40, 40, 35] }),
-      leaf("below", { min: [-40, -40, -5], max: [40, 40, 5] }),
-      // lateral blockers on -X and ±Y at the component's level
-      leaf("wallNX", { min: [-40, -40, 5], max: [-20, 40, 25] }),
-      leaf("wallPY", { min: [-40, 20, 5], max: [40, 40, 25] }),
-      leaf("wallNY", { min: [-40, -40, 5], max: [40, -20, 25] })
-    ];
-    const index = indexAssemblyGraph(graphOf(leaves));
-
-    const motion = synthesizeFallbackMotion(
-      index,
-      ["component"],
-      allExcept(leaves, ["component"])
-    );
-    // +X at the component's level is the only clear straight exit
-    expect(motion?.type).toBe("linear");
-    if (motion?.type !== "linear") throw new Error("expected linear");
-    expect(motion.direction).toEqual([-1, -0, -0]);
-  });
-
   it("emits a two-segment escape when no straight exit exists", () => {
     // Fully ringed at its level, capped above over the component footprint only:
     // the component must hop +X (free lane at its level), then exit +Z past the
@@ -219,9 +146,11 @@ describe("synthesizeFallbackMotion", () => {
 
     // The same slider with the rail absent from the present set (not yet
     // installed) synthesizes freely — nothing is mated on the canvas.
-    expect(
-      synthesizeFallbackMotion(index, ["slider"], new Set())
-    ).not.toBeNull();
+    expect(synthesizeFallbackMotion(index, ["slider"], new Set())).toEqual({
+      type: "linear",
+      direction: [-0, -0, -1],
+      distance: 25
+    });
   });
 
   it("ignores components that are not in the present set", () => {

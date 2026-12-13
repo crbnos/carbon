@@ -2,42 +2,43 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
 import { Menubar, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
-import { CadModel } from "~/components";
+import { CadModel, DeferredFiles } from "~/components";
 import { useRouteData } from "~/hooks";
 import { usePermissions } from "~/hooks/usePermissions";
 import {
-  getMakeMethodById,
-  getMakeMethods,
   getMethodCorrectionsData,
-  getMethodMaterialsByMakeMethod,
-  getMethodOperationsByMakeMethodId,
   getRevisionLock
 } from "~/modules/items/items.service";
 import type { ToolSummary } from "~/modules/items/types";
 import {
   BillOfMaterial,
   BillOfProcess,
+  ItemDocuments,
   MakeMethodTools,
   MethodCorrections
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
-import { getModelByItemId, getTagsList } from "~/modules/shared/shared.service";
-import type { MethodItemType, MethodType } from "~/modules/shared/types";
+import type {
+  ItemType,
+  MethodItemType,
+  MethodType
+} from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "parts"
+  const { client, companyId, api } = await authorize(request, {
+    "parts.tools": "View"
   });
 
   const { itemId, makeMethodId } = params;
@@ -46,10 +47,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [makeMethod, methodMaterials, methodOperations, tags, revisionLock] =
     await Promise.all([
-      getMakeMethodById(client, makeMethodId, companyId),
-      getMethodMaterialsByMakeMethod(client, makeMethodId),
-      getMethodOperationsByMakeMethodId(client, makeMethodId),
-      getTagsList(client, companyId, "operation"),
+      api.items.getMakeMethodById({ makeMethodId }),
+      api.items.getMethodMaterialsByMakeMethod({ makeMethodId }),
+      api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
+      api.shared.getTagsList({ table: "operation" }),
       getRevisionLock(client, { itemId, companyId })
     ]);
 
@@ -82,14 +83,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const methodCorrections = await getMethodCorrectionsData(
-    client,
-    makeMethodId,
-    companyId
-  );
+  // A subcomponent opens on its top-level item's route, so its type can differ
+  // from the route's: the Files card checks permissions and records uploads by it.
+  const [methodCorrections, subItem] = await Promise.all([
+    getMethodCorrectionsData(client, makeMethodId, companyId),
+    api.items.getItem({ id: makeMethod.data.itemId }).then(dataOrThrow)
+  ]);
 
   return {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
+    itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
     methodMaterials:
       methodMaterials.data?.map((m) => ({
@@ -115,8 +118,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         workCenterId: operation.workCenterId ?? undefined,
         workInstruction: operation.workInstruction as JSONContent | null
       })) ?? [],
-    model: getModelByItemId(client, makeMethod.data.itemId),
-    makeMethods: getMakeMethods(client, makeMethod.data.itemId, companyId),
+    model: api.shared
+      .getModelByItemId({ itemId: makeMethod.data.itemId })
+      .then(dataOrThrow),
+    files: api.items
+      .getItemFiles({ itemId: makeMethod.data.itemId })
+      .then(dataOrThrow),
+    makeMethods: api.items.getMakeMethods({ itemId: makeMethod.data.itemId }),
     tags: tags.data ?? [],
     revisionStatus: revisionLock.revisionStatus,
     releaseControl: revisionLock.releaseControl
@@ -189,12 +197,28 @@ export default function ToolMakeMethodPage() {
         revisionStatus={revisionStatus}
         releaseControl={releaseControl}
       />
+      {permissions.is("employee") && (
+        <DeferredFiles resolve={loaderData.files}>
+          {(files) => (
+            <Await resolve={loaderData.model}>
+              {(model) => (
+                <ItemDocuments
+                  files={files}
+                  itemId={makeMethod.itemId}
+                  modelUpload={model}
+                  type={loaderData.itemType}
+                />
+              )}
+            </Await>
+          )}
+        </DeferredFiles>
+      )}
       <Suspense fallback={null}>
         <Await resolve={loaderData.model}>
           {(model) => (
             <CadModel
               key={`cad:${model.itemId}`}
-              isReadOnly={!permissions.can("update", "parts")}
+              isReadOnly={!permissions.has({ "parts.tools": "Edit" })}
               metadata={{
                 itemId: model?.itemId ?? undefined
               }}

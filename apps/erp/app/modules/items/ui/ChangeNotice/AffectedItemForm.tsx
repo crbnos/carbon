@@ -19,6 +19,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
@@ -228,6 +229,7 @@ function AffectedItemFormBody({
       }}
       fetcher={fetcher}
       className="flex flex-col h-full"
+      data-testid={getTestId("form", "changeNotice.affectedItem")}
     >
       <ModalDrawerHeader>
         <ModalDrawerTitle>
@@ -248,7 +250,7 @@ function AffectedItemFormBody({
             }
             value={nextId}
             onChange={onIdChange}
-            isDisabled={loading}
+            isReadOnly={loading}
             isUppercase={!allowLowercaseItemIds}
           />
           <Input name="name" label={t`Name`} characterLimit={40} />
@@ -283,6 +285,7 @@ function AffectedItemFormBody({
       }}
       fetcher={fetcher}
       className="flex flex-col h-full"
+      data-testid={getTestId("form", "changeNotice.affectedItem")}
     >
       <ModalDrawerHeader>
         <ModalDrawerTitle>

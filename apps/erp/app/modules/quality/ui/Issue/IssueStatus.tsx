@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { Status } from "@carbon/react";
-import { ISSUE_STATUS_COLOR_MAP } from "@carbon/utils";
+import { ISSUE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 
 type IssueStatusProps = {
   status?: Database["public"]["Enums"]["nonConformanceStatus"] | null;

@@ -21,9 +21,15 @@ import type {
   Ctx,
   DayOffset,
   JobSpec,
+  MaterialRequestSpec,
   PickingListSpec,
-  ProductionData
+  ProductionData,
+  ReworkSpec
 } from "../types.ts";
+import {
+  seedGenealogy,
+  seedProductionRecordInputs
+} from "./production-record.ts";
 
 type RootOperation = {
   id: string;
@@ -137,6 +143,8 @@ export async function runTier6(ctx: Ctx): Promise<void> {
     await applyOperationDepth(ctx, id, spec);
     if (spec.loggedTime) await seedLoggedTime(ctx, id, spec);
 
+    if (spec.serials) await splitSerialUnits(ctx, id, spec.key, spec.serials);
+
     // The interceptor's reserved entity for the unit being built has no
     // readableId, so the MES assembly view labels the first serial with a raw
     // id. Name it after the job.
@@ -152,18 +160,84 @@ export async function runTier6(ctx: Ctx): Promise<void> {
 
   // Job refs only exist from here on, so this favorite isn't tier 04's.
   // jobFavorite has no companyId/createdBy, so audit injection no-ops.
-  await insertRow(ctx, "jobFavorite", {
-    jobId: need(ctx.refs.documents, `job:${data.eventsJobKey}`),
-    userId: ctx.userId
-  });
-
-  await seedProductionEvents(ctx, data);
-  await seedOpenEvent(ctx, data);
+  // A walkthrough dataset has no jobs: each job story below is null there.
+  const eventsJobKey = data.eventsJobKey;
+  if (eventsJobKey) {
+    await insertRow(ctx, "jobFavorite", {
+      jobId: need(ctx.refs.documents, `job:${eventsJobKey}`),
+      userId: ctx.userId
+    });
+    await seedProductionEvents(ctx, data, eventsJobKey);
+    if (data.openEvent) {
+      await seedOpenEvent(ctx, eventsJobKey, data.openEvent);
+    }
+  }
   await seedStepRecords(ctx);
-  await seedBatch(ctx, data);
-  await seedRework(ctx, data);
-  await seedGenealogy(ctx, data);
+  if (data.batch) await seedBatch(ctx, data.batch);
+  if (eventsJobKey && data.rework) {
+    await seedRework(ctx, eventsJobKey, data.rework);
+  }
+  if (data.genealogyJobKey && data.genealogyAssembly) {
+    await seedGenealogy(
+      ctx,
+      data,
+      data.genealogyJobKey,
+      data.genealogyAssembly
+    );
+  }
+  if (data.productionRecordJobKey) {
+    await seedProductionRecordInputs(ctx, data, data.productionRecordJobKey);
+  }
   await seedPickingLists(ctx, data);
+  await seedMaterialRequests(ctx, data);
+}
+
+// The interceptor reserves ONE entity for the whole job quantity. A serial job
+// is one entity per unit, so split it the way assignSerialNumbers (step 8,
+// production.service.ts) does: the seed becomes unit 0 with serials[0], and
+// each later serial is a quantity-1 copy dated one millisecond after the last,
+// because createdAt is the unit axis step records are indexed against.
+async function splitSerialUnits(
+  ctx: Ctx,
+  jobId: string,
+  jobKey: string,
+  serials: string[]
+): Promise<void> {
+  const roots = await rows<{ id: string }>(
+    ctx.client,
+    `SELECT te.id FROM "trackedEntity" te
+     JOIN "jobMakeMethod" jmm ON jmm.id = te.attributes->>'Job Make Method'
+     WHERE jmm."jobId" = $1 AND jmm."parentMaterialId" IS NULL
+       AND te."companyId" = $2`,
+    [jobId, ctx.companyId]
+  );
+  const seed = roots[0];
+  if (roots.length !== 1 || !seed) {
+    throw new Error(
+      `Seed: job "${jobKey}" has ${roots.length} root tracked entities, expected 1`
+    );
+  }
+
+  await ctx.client.query(
+    `UPDATE "trackedEntity" SET "readableId" = $1, quantity = 1
+     WHERE id = $2 AND "companyId" = $3`,
+    [serials[0], seed.id, ctx.companyId]
+  );
+
+  for (let n = 1; n < serials.length; n++) {
+    await ctx.client.query(
+      `INSERT INTO "trackedEntity" (
+         "sourceDocument", "sourceDocumentId", "sourceDocumentReadableId",
+         status, attributes, "itemId", "companyId", "createdBy",
+         quantity, "readableId", "createdAt"
+       )
+       SELECT "sourceDocument", "sourceDocumentId", "sourceDocumentReadableId",
+         status, attributes, "itemId", "companyId", "createdBy",
+         1, $1, "createdAt" + $2::int * interval '1 millisecond'
+       FROM "trackedEntity" WHERE id = $3 AND "companyId" = $4`,
+      [serials[n], n, seed.id, ctx.companyId]
+    );
+  }
 }
 
 async function applyOperationDepth(
@@ -255,10 +329,11 @@ async function applyOperationDepth(
  */
 async function seedProductionEvents(
   ctx: Ctx,
-  data: ProductionData
+  data: ProductionData,
+  eventsJobKey: string
 ): Promise<void> {
-  const jobId = need(ctx.refs.documents, `job:${data.eventsJobKey}`);
-  const eventsJobSpec = data.jobs.find((job) => job.key === data.eventsJobKey);
+  const jobId = need(ctx.refs.documents, `job:${eventsJobKey}`);
+  const eventsJobSpec = data.jobs.find((job) => job.key === eventsJobKey);
 
   const operations = (await rootOperations(ctx, jobId)).slice(0, 2);
   if (operations.length === 0) return;
@@ -303,12 +378,16 @@ async function seedProductionEvents(
 }
 
 // Without an open event (no endTime) MES's active-operation UI renders nothing.
-async function seedOpenEvent(ctx: Ctx, data: ProductionData): Promise<void> {
-  const jobId = need(ctx.refs.documents, `job:${data.eventsJobKey}`);
+async function seedOpenEvent(
+  ctx: Ctx,
+  eventsJobKey: string,
+  openEvent: NonNullable<ProductionData["openEvent"]>
+): Promise<void> {
+  const jobId = need(ctx.refs.documents, `job:${eventsJobKey}`);
   const operations = await rootOperations(ctx, jobId);
   const operation = rootOperationAt(
     operations,
-    data.openEvent.operationOrder,
+    openEvent.operationOrder,
     "production.openEvent"
   );
 
@@ -325,9 +404,12 @@ async function seedOpenEvent(ctx: Ctx, data: ProductionData): Promise<void> {
 }
 
 // Mirrors batch-operations' "create" with release.
-async function seedBatch(ctx: Ctx, data: ProductionData): Promise<void> {
+async function seedBatch(
+  ctx: Ctx,
+  batch: NonNullable<ProductionData["batch"]>
+): Promise<void> {
   const members: RootOperation[] = [];
-  for (const member of data.batch.members) {
+  for (const member of batch.members) {
     const jobId = need(ctx.refs.documents, `job:${member.job}`);
     members.push(
       rootOperationAt(
@@ -370,12 +452,8 @@ async function seedBatch(ctx: Ctx, data: ProductionData): Promise<void> {
   await insertRow(ctx, "productionEvent", {
     jobOperationId: lead.id,
     jobOperationBatchId: batchId,
-    type: data.batch.running.type,
-    startTime: resolveTimestamp(
-      ctx.anchor,
-      0,
-      data.batch.running.startTimeOfDay
-    ),
+    type: batch.running.type,
+    startTime: resolveTimestamp(ctx.anchor, 0, batch.running.startTimeOfDay),
     endTime: null,
     employeeId: ctx.userId,
     workCenterId: lead.workCenterId,
@@ -561,25 +639,29 @@ async function seedStepRecords(ctx: Ctx): Promise<void> {
 }
 
 /** Mirrors trigger-rework; left open (no completedAt) since the job is still In Progress. */
-async function seedRework(ctx: Ctx, data: ProductionData): Promise<void> {
-  const jobId = need(ctx.refs.documents, `job:${data.eventsJobKey}`);
+async function seedRework(
+  ctx: Ctx,
+  eventsJobKey: string,
+  rework: ReworkSpec
+): Promise<void> {
+  const jobId = need(ctx.refs.documents, `job:${eventsJobKey}`);
   const operations = await rootOperations(ctx, jobId);
   const target = rootOperationAt(
     operations,
-    data.rework.targetOperationOrder,
+    rework.targetOperationOrder,
     "production.rework target"
   );
   const triggeredAt = rootOperationAt(
     operations,
-    data.rework.triggeredAtOperationOrder,
+    rework.triggeredAtOperationOrder,
     "production.rework triggeredAt"
   );
 
   ctx.log("rework");
   await insertRow(ctx, "rework", {
     jobId,
-    quantity: data.rework.quantity,
-    reason: data.rework.reason,
+    quantity: rework.quantity,
+    reason: rework.reason,
     requestedById: ctx.userId,
     targetJobOperationId: target.id,
     triggeredAtJobOperationId: triggeredAt.id
@@ -689,102 +771,61 @@ async function seedPickingList(ctx: Ctx, spec: PickingListSpec): Promise<void> {
   }
 }
 
+/** The audit stamps of a request raised and closed yesterday. */
+function closedYesterday(
+  ctx: Ctx,
+  status: Exclude<MaterialRequestSpec["status"], "Open">
+) {
+  const closedAt = resolveTimestamp(ctx.anchor, -1, "14:40:00");
+  return {
+    createdAt: resolveTimestamp(ctx.anchor, -1, "14:05:00"),
+    updatedBy: ctx.userId,
+    updatedAt: closedAt,
+    ...(status === "Resolved"
+      ? { resolvedBy: ctx.userId, resolvedAt: closedAt }
+      : {})
+  };
+}
+
 /**
- * As-built genealogy for the first satellite off the in-progress job.
- *
- * The traceability graph is drawn from activities, not from entities: each
- * consumed component is the INPUT of a Consume activity whose OUTPUT is the
- * parent being built. Seeding entities alone leaves the graph empty, which is
- * what it was.
+ * "Need material" calls from the floor. Each sits at its operation's work
+ * center and the job's location, as the MES writes them. A closed one was
+ * raised and closed yesterday, never closed before it was raised, and says
+ * who closed it and when as the app does: updatedBy and updatedAt, which the
+ * board's history sorts and shows by.
  */
-async function seedGenealogy(ctx: Ctx, data: ProductionData): Promise<void> {
-  const assembly = data.genealogyAssembly;
-  const jobId = need(ctx.refs.documents, `job:${data.genealogyJobKey}`);
-  const satellite = need(ctx.refs.items, assembly.item, "item");
+async function seedMaterialRequests(
+  ctx: Ctx,
+  data: ProductionData
+): Promise<void> {
+  if (data.materialRequests.length === 0) return;
+  // Every job is at the plant (runTier6).
+  const plantId = ctx.refs.locations.Plant ?? ctx.locationId;
+  ctx.log(`material requests — ${data.materialRequests.length}`);
 
-  const assemblyOperation = await rows<{ id: string }>(
-    ctx.client,
-    `SELECT jo.id
-     FROM "jobOperation" jo
-     JOIN "jobMakeMethod" jmm ON jmm.id = jo."jobMakeMethodId"
-     WHERE jo."jobId" = $1 AND jmm."parentMaterialId" IS NULL
-       AND jo."companyId" = $2
-     ORDER BY jo."order"
-     LIMIT 1`,
-    [jobId, ctx.companyId]
-  );
-  const operationId = assemblyOperation[0]?.id;
-  if (!operationId) return;
-
-  ctx.log("as-built genealogy");
-
-  const serialId = await insertId(ctx, "trackedEntity", {
-    quantity: assembly.serial.quantity,
-    status: assembly.serial.status,
-    sourceDocument: assembly.serial.sourceDocument,
-    sourceDocumentId: jobId,
-    sourceDocumentReadableId: assembly.serial.sourceDocumentReadableId,
-    readableId: assembly.serial.readableId,
-    itemId: satellite.id,
-    attributes: JSON.stringify({ Job: jobId }),
-    updatedBy: ctx.userId
-  });
-  ctx.refs.documents[assembly.ref] = serialId;
-
-  // The unit exists because the operation produced it.
-  const produceId = await insertId(ctx, "trackedActivity", {
-    type: assembly.produce.type,
-    sourceDocument: assembly.produce.sourceDocument,
-    sourceDocumentId: operationId,
-    sourceDocumentReadableId: assembly.produce.sourceDocumentReadableId,
-    attributes: JSON.stringify({
-      "Job Operation": operationId,
-      Employee: ctx.userId,
-      Quantity: assembly.produce.quantity
-    }),
-    updatedBy: ctx.userId
-  });
-  await insertRow(ctx, "trackedActivityOutput", {
-    trackedActivityId: produceId,
-    trackedEntityId: serialId,
-    quantity: assembly.produce.quantity,
-    updatedBy: ctx.userId
-  });
-
-  for (const input of data.genealogyInputs) {
-    const item = need(ctx.refs.items, input.item, "item");
-
-    const childId = await insertId(ctx, "trackedEntity", {
-      quantity: input.quantity,
-      status: assembly.consume.entityStatus,
-      sourceDocument: assembly.consume.entitySourceDocument,
-      sourceDocumentId: item.id,
-      sourceDocumentReadableId: item.readableId,
-      readableId: input.readableId,
-      itemId: item.id,
-      attributes: JSON.stringify({ Job: jobId }),
-      updatedBy: ctx.userId
-    });
-
-    const consumeId = await insertId(ctx, "trackedActivity", {
-      type: assembly.consume.type,
-      sourceDocument: assembly.consume.sourceDocument,
-      sourceDocumentId: jobId,
-      sourceDocumentReadableId: item.readableId,
-      attributes: JSON.stringify({ Job: jobId, Employee: ctx.userId }),
-      updatedBy: ctx.userId
-    });
-    await insertRow(ctx, "trackedActivityInput", {
-      trackedActivityId: consumeId,
-      trackedEntityId: childId,
-      quantity: input.quantity,
-      updatedBy: ctx.userId
-    });
-    await insertRow(ctx, "trackedActivityOutput", {
-      trackedActivityId: consumeId,
-      trackedEntityId: serialId,
-      quantity: assembly.consume.parentQuantity,
-      updatedBy: ctx.userId
+  for (const spec of data.materialRequests) {
+    const jobId = need(ctx.refs.documents, `job:${spec.job}`);
+    const operation = rootOperationAt(
+      await rootOperations(ctx, jobId),
+      spec.operationOrder,
+      `material request on job "${spec.job}"`
+    );
+    if ((spec.status === "Dismissed") !== !!spec.dismissedReason) {
+      throw new Error(
+        `Seed: a material request on job "${spec.job}" has a reason exactly when it is Dismissed`
+      );
+    }
+    await insertRow(ctx, "materialRequest", {
+      locationId: plantId,
+      workCenterId: operation.workCenterId,
+      jobOperationId: operation.id,
+      itemId:
+        spec.item === undefined ? null : need(ctx.refs.items, spec.item).id,
+      quantity: spec.quantity ?? null,
+      note: spec.note ?? null,
+      status: spec.status,
+      dismissedReason: spec.dismissedReason ?? null,
+      ...(spec.status === "Open" ? {} : closedYesterday(ctx, spec.status))
     });
   }
 }

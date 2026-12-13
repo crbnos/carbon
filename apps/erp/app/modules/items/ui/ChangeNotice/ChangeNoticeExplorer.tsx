@@ -27,25 +27,27 @@ import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import type { ChangeNotice } from "../../types";
+import type { AffectedItemListEntry } from "./affectedItem.types";
 import AffectedItemForm from "./AffectedItemForm";
-import type { AffectedItemDraft } from "./affectedItem.types";
 import { useChangeNoticeEngineeringLock } from "./lock-ui";
 
-// Explorer (left panel) of the change-order workspace — deliberately the same
-// layout as the Purchase Order explorer (PurchaseOrderExplorer /
-// PurchaseOrderLineItem): a full-bleed list of rows (thumbnail + id +
-// description, hover ⋮ menu) over a bottom "Add" button, with the shared `Empty`
-// component for the no-items state (mirrors the Sales / Purchase Order explorers).
-// Selection lives in the URL (the affectedId route param). Self-contained: reads
-// the affected items and lock state from the $id route loader, so ResizablePanels
-// can render it with no props (mirrors SalesOrderExplorer).
+/**
+ * Explorer (left panel) of the change-order workspace — deliberately the same
+ * layout as the Purchase Order explorer (PurchaseOrderExplorer /
+ * PurchaseOrderLineItem): a full-bleed list of rows (thumbnail + id +
+ * description, hover ⋮ menu) over a bottom "Add" button, with the shared `Empty`
+ * component for the no-items state (mirrors the Sales / Purchase Order explorers).
+ * Selection lives in the URL (the affectedId route param). Self-contained: reads
+ * the affected items and lock state from the $id route loader, so ResizablePanels
+ * can render it with no props (mirrors SalesOrderExplorer).
+ */
 export default function ChangeNoticeExplorer() {
   const { id } = useParams();
   if (!id) throw new Error("id not found");
 
   const routeData = useRouteData<{
     changeNotice: ChangeNotice;
-    affectedItems: AffectedItemDraft[];
+    affectedItems: AffectedItemListEntry[];
   }>(path.to.changeNotice(id));
 
   const affectedItems = routeData?.affectedItems ?? [];
@@ -114,7 +116,7 @@ function AffectedItemRow({
   isDisabled
 }: {
   changeOrderId: string;
-  affected: AffectedItemDraft;
+  affected: AffectedItemListEntry;
   isDisabled: boolean;
 }) {
   const { t } = useLingui();

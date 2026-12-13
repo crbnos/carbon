@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
   deleteContractLineReleasingSalesOrderLine,
@@ -16,8 +16,8 @@ import { path, requestReferrer } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    delete: "sales"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.serviceContracts": "Full"
   });
 
   const { id, lineId } = params;
@@ -51,10 +51,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   } catch (err) {
     throw redirect(
       path.to.contractLine(id, lineId),
-      await flash(
-        request,
-        error(err, getErrorMessage(err, "Failed to remove line"))
-      )
+      await flash(request, error(err, "Failed to remove line"))
     );
   }
 

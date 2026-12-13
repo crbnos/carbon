@@ -67,10 +67,11 @@ import { useFetcher, useParams } from "react-router";
 import type { z } from "zod";
 import { Empty } from "~/components";
 import { UnitOfMeasure } from "~/components/Form";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { MeasurementLimits } from "~/components/MeasurementLimits";
 import { ConfirmDelete } from "~/components/Modals";
-import { useImageUpload, usePermissions, useRouteData } from "~/hooks";
+import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import { procedureStepType } from "~/modules/shared/shared.models";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
@@ -136,7 +137,8 @@ export default function ProcedureExplorer() {
     maxValue: selectedAttribute
       ? (selectedAttribute?.maxValue ?? undefined)
       : 0,
-    listValues: selectedAttribute?.listValues ?? []
+    listValues: selectedAttribute?.listValues ?? [],
+    photoCaptures: selectedAttribute?.photoCaptures ?? null
   };
 
   const procedureParameterInitialValues = {
@@ -309,7 +311,7 @@ export default function ProcedureExplorer() {
                 </Reorder.Group>
               ) : (
                 <Empty>
-                  {permissions.can("update", "production") && (
+                  {permissions.has({ "production.procedures": "Edit" }) && (
                     <Button
                       isDisabled={isDisabled}
                       leftIcon={<LuCirclePlus />}
@@ -334,7 +336,8 @@ export default function ProcedureExplorer() {
                     ref={newAttributeRef}
                     className="w-full"
                     isDisabled={
-                      isDisabled || !permissions.can("update", "production")
+                      isDisabled ||
+                      !permissions.has({ "production.procedures": "Edit" })
                     }
                     leftIcon={<LuCirclePlus />}
                     variant="secondary"
@@ -394,7 +397,7 @@ export default function ProcedureExplorer() {
                   ))
               ) : (
                 <Empty>
-                  {permissions.can("update", "production") && (
+                  {permissions.has({ "production.procedures": "Edit" }) && (
                     <Button
                       isDisabled={isDisabled}
                       leftIcon={<LuCirclePlus />}
@@ -419,7 +422,8 @@ export default function ProcedureExplorer() {
                     ref={newParameterRef}
                     className="w-full"
                     isDisabled={
-                      isDisabled || !permissions.can("update", "production")
+                      isDisabled ||
+                      !permissions.has({ "production.procedures": "Edit" })
                     }
                     leftIcon={<LuCirclePlus />}
                     variant="secondary"
@@ -594,7 +598,7 @@ function ProcedureStepItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.can("update", "production")}
+                disabled={!permissions.has({ "production.procedures": "Edit" })}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(attribute);
@@ -689,7 +693,7 @@ function ProcedureParameterItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.can("update", "production")}
+                disabled={!permissions.has({ "production.procedures": "Edit" })}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(parameter);
@@ -743,6 +747,7 @@ function ProcedureStepFormBody({
 
   const [type, setType] = useState<ProcedureStep["type"]>(initialValues.type);
   const { t } = useLingui();
+  const { company } = useUser();
 
   const [numericControls, setNumericControls] = useState<string[]>(() => {
     const controls = [];
@@ -897,6 +902,14 @@ function ProcedureStepFormBody({
           )}
           {type === "List" && (
             <ArrayInput name="listValues" label={t`List Options`} isRequired />
+          )}
+          {type === "Inspection" && (
+            <PhotoCaptures
+              name="photoCaptures"
+              defaultValue={initialValues.photoCaptures}
+              companyId={company.id}
+              isDisabled={isDisabled}
+            />
           )}
         </VStack>
       </DrawerBody>

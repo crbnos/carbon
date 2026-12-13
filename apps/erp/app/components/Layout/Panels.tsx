@@ -48,13 +48,13 @@ const defaultPanelContext: PanelContextType = {
   isExplorerCollapsed: false,
   isPropertiesCollapsed: false,
   shouldSlideProperties: false,
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: suppressed due to migration
+  // oxlint-disable-next-line no-empty-function -- suppressed due to migration
   toggleExplorer: () => {},
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: suppressed due to migration
+  // oxlint-disable-next-line no-empty-function -- suppressed due to migration
   toggleProperties: () => {},
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: suppressed due to migration
+  // oxlint-disable-next-line no-empty-function -- suppressed due to migration
   setIsExplorerCollapsed: () => {},
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: suppressed due to migration
+  // oxlint-disable-next-line no-empty-function -- suppressed due to migration
   setIsPropertiesCollapsed: () => {}
 };
 
@@ -155,7 +155,6 @@ function CompactRecordTabs({
   const [panel, setPanel] = useState<RecordPanel>("content");
 
   // A tapped line (or any navigation) shows its content.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: switch back on navigation only
   useEffect(() => {
     setPanel("content");
   }, [location.pathname]);
@@ -395,7 +394,13 @@ export function ResizablePanels({
           <ResizableHandle withHandle />
         </>
       )}
-      <ResizablePanel order={2} className="z-1 relative">
+      <ResizablePanel
+        order={2}
+        // The rest of the width: a panel with no size takes a share of 1
+        // beside the explorer's 20 until the browser has measured.
+        defaultSize={explorer && !isExplorerCollapsed ? 80 : 100}
+        className="z-1 relative"
+      >
         <div className="flex h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))] overflow-hidden w-full">
           {content}
           {properties ? (

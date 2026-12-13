@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { ApprovalDocumentType, ApprovalRule } from "@carbon/ee/approvals";
-import { cn, HStack, VStack } from "@carbon/react";
+import { cn, HStack, MoneyText, VStack } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { memo } from "react";
 import {
@@ -56,7 +56,11 @@ const ApprovalRuleDetails = memo(
           {documentType === "purchaseOrder" && (
             <FieldItem icon={LuDollarSign} label={t`Minimum Amount`}>
               <p className="text-sm font-semibold text-foreground leading-relaxed">
-                {currencyFormatter.format(rule.lowerBoundAmount ?? 0)}
+                <MoneyText
+                  value={rule.lowerBoundAmount ?? 0}
+                  formatter={currencyFormatter}
+                  compact
+                />
               </p>
             </FieldItem>
           )}

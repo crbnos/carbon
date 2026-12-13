@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Badge, Heading, HStack } from "@carbon/react";
-import { formatDurationMilliseconds } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuTimer } from "react-icons/lu";
-import { getPrivateUrl } from "~/utils/path";
+import { getPrivateUrl } from "#/utils/path";
 import EmployeeAvatar from "./EmployeeAvatar";
 
 /*
@@ -20,6 +20,13 @@ export function PhoneThumbnail({ path, alt }: { path: string; alt: string }) {
   return (
     <img
       src={getPrivateUrl(path)}
+      // Lazy: a board renders every card, and each image is a round trip
+      // through /file/preview. Lazy images also skip fetching while hidden
+      // (this one on desktop). width/height reserve the square, avoiding shift.
+      loading="lazy"
+      decoding="async"
+      width={300}
+      height={300}
       alt={alt}
       className="hidden max-md:block size-10 shrink-0 rounded-md object-cover"
     />

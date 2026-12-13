@@ -69,6 +69,7 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
 
@@ -138,6 +139,8 @@ const PartProperties = ({
   // When `data` is injected (subassembly context), this hook won't match a
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
+    taxable?: boolean;
+    looseKit?: boolean;
     partSummary: PartSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -211,11 +214,12 @@ const PartProperties = ({
       setTrackingRefusals((count) => count + 1);
     }
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdate = useCallback(
     (
       field:
         | "active"
+        | "taxable"
+        | "looseKit"
         | "defaultMethodType"
         | "sourcingType"
         | "itemTrackingType"
@@ -243,10 +247,10 @@ const PartProperties = ({
       );
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.partSummary?.id]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateTags = useCallback(
     (value: string[]) => {
       const formData = new FormData();
@@ -263,10 +267,10 @@ const PartProperties = ({
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.partSummary?.readableId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -281,6 +285,7 @@ const PartProperties = ({
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.partSummary?.readableId]
   );
 
@@ -406,6 +411,8 @@ const PartProperties = ({
 
   return (
     <div
+      role="region"
+      aria-label={t`Properties`}
       className={cn(
         "text-sm w-full",
         formLayout
@@ -500,7 +507,7 @@ const PartProperties = ({
           id={itemId}
           table="item"
           value={assignee ?? ""}
-          isReadOnly={!permissions.can("update", "parts")}
+          isReadOnly={!permissions.has({ "parts.parts": "Edit" })}
         />
       </VStack> */}
 
@@ -630,6 +637,28 @@ const PartProperties = ({
           }}
         />
       </ValidatedForm>
+
+      {/* Undefined for a sub-part in the BoM explorer: the part route's
+          loader read the top-level part's flag, not this one. */}
+      {!embedded && routeDataFromRoute?.looseKit !== undefined && (
+        <ValidatedForm
+          key={itemId}
+          defaultValues={{ looseKit: routeDataFromRoute.looseKit }}
+          validator={z.object({ looseKit: zfd.checkbox() })}
+          className="w-full"
+          isReadOnly={isReadOnly}
+        >
+          <Boolean
+            label={t`Loose Kit`}
+            name="looseKit"
+            variant="small"
+            description={t`A container of loose parts, scrapped one by one`}
+            onChange={(value) => {
+              onUpdate("looseKit", value ? "on" : "off");
+            }}
+          />
+        </ValidatedForm>
+      )}
 
       <ValidatedForm
         defaultValues={{
@@ -816,6 +845,14 @@ const PartProperties = ({
             />
           </ValidatedForm>
         </ItemChangeNoticeLock>
+      )}
+      {!embedded && (
+        <TaxableProperty
+          itemId={itemId}
+          taxable={routeDataFromRoute?.taxable}
+          onChange={(value) => onUpdate("taxable", value)}
+          isReadOnly={isReadOnly}
+        />
       )}
       {/* Manufacturer Part Number is a purchasing attribute — hidden on the CO
           affected-item card; it stays editable on the part page (non-embedded),

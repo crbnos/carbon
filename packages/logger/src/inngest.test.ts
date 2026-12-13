@@ -25,31 +25,32 @@ afterEach(async () => {
 });
 
 describe("createInngestLogger", () => {
-  it("logs under the carbon.jobs category", () => {
-    createInngestLogger().info("hello");
-    expect(recorder.records[0]?.category.join(".")).toBe("carbon.jobs");
-  });
-
-  it("maps warn → warning level", () => {
+  it("logs under the carbon.jobs category, warn as warning", () => {
     createInngestLogger().warn("careful");
-    expect(recorder.records[0]?.level).toBe("warning");
-    expect(recorder.records.map((r) => r.message.join(""))).toContain(
-      "careful"
-    );
+    const record = recorder.records[0];
+    expect(record?.category.join(".")).toBe("carbon.jobs");
+    expect(record?.level).toBe("warning");
   });
 
-  it("renders a string first arg as the message, rest as args", () => {
-    createInngestLogger().info("did {thing}", { extra: 1 });
+  it("fills a template from its properties, as getLogger does", () => {
+    createInngestLogger().error("Run {runId} failed", { runId: "r1" });
     const record = recorder.records[0];
-    // The raw `{thing}` is a value, not interpreted as a placeholder.
-    expect(record?.message.join("")).toBe("did {thing}");
-    expect(record?.properties.args).toEqual([{ extra: 1 }]);
+    expect(record?.rawMessage).toBe("Run {runId} failed");
+    expect(record?.message.join("")).toBe("Run r1 failed");
+    expect(record?.properties).toEqual({ runId: "r1" });
   });
 
-  it("attaches a non-string first arg as structured args", () => {
-    createInngestLogger().error({ code: "E_BOOM", detail: "x" });
+  it("keeps a lone Error under error, under one fixed message", () => {
+    const boom = new Error("boom");
+    createInngestLogger().error(boom);
+    expect(recorder.records[0]?.rawMessage).toBe("Job error");
+    expect(recorder.records[0]?.properties).toEqual({ error: boom });
+  });
+
+  it("logs any other call as a value with its arguments", () => {
+    createInngestLogger().info("step", 1, "two");
     const record = recorder.records[0];
-    expect(record?.level).toBe("error");
-    expect(record?.properties.args).toEqual([{ code: "E_BOOM", detail: "x" }]);
+    expect(record?.message.join("")).toBe("step");
+    expect(record?.properties.args).toEqual([1, "two"]);
   });
 });

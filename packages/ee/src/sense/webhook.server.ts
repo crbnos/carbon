@@ -6,7 +6,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { CarbonEdition, ERP_URL, getAppUrl, getEnv } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { requireEntitlement } from "../entitlements.server";
 import {
   patchIntegrationState,
@@ -54,10 +54,13 @@ export async function ensureSenseWebhook(
   const origin = webhookOrigin();
   if (!origin) {
     if (!repairOnly) {
-      logger.warn("Sense webhook not registered: Sense cannot reach the app", {
-        companyId,
-        appUrl: getAppUrl()
-      });
+      logger.warning(
+        "Sense webhook not registered: Sense cannot reach the app",
+        {
+          companyId,
+          appUrl: getAppUrl()
+        }
+      );
     }
     return false;
   }

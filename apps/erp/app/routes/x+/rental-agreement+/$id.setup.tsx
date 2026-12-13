@@ -2,16 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuPlay } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useMatches, useParams } from "react-router";
 import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
 import { SetupFooter, SetupFrame } from "~/components/Setup";
-import { useCurrencyFormatter, usePermissions, useRouteData } from "~/hooks";
+import { usePermissions, useRouteData, useBaseCurrency } from "~/hooks";
 import type {
   RentalAgreementRouteData,
   RentalAgreementSetupStep
@@ -26,8 +27,8 @@ import { path } from "~/utils/path";
 /** The setup wizard is for a Draft: once activated, an agreement is worked
  *  on from its page. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    update: "sales"
+  const { client, companyId } = await authorize(request, {
+    "sales.rentalAgreements": "Edit"
   });
 
   const { id } = params;
@@ -57,6 +58,7 @@ function useCurrentStep(): RentalAgreementSetupStep {
 }
 
 export default function RentalAgreementSetupRoute() {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { id } = useParams();
   if (!id) throw new Error("Could not find id");
@@ -67,10 +69,6 @@ export default function RentalAgreementSetupRoute() {
   const step = useCurrentStep();
   const permissions = usePermissions();
   const activate = useDisclosure();
-  const formatter = useCurrencyFormatter({
-    currency: routeData?.rentalAgreement.currencyCode ?? undefined
-  });
-
   if (!routeData) return null;
   const { rentalAgreement, lines, leaseInputs, leasePolicy } = routeData;
   const readableId = rentalAgreement.rentalAgreementId ?? "";
@@ -115,7 +113,12 @@ export default function RentalAgreementSetupRoute() {
                     <Trans>Monthly Rent</Trans>
                   </span>
                   <span className="font-medium tabular-nums">
-                    {formatter.format(monthlyRent)}
+                    <Money
+                      value={monthlyRent}
+                      currency={
+                        routeData?.rentalAgreement.currencyCode ?? baseCurrency
+                      }
+                    />
                   </span>
                 </span>
               )}
@@ -142,7 +145,7 @@ export default function RentalAgreementSetupRoute() {
                     isDisabled={
                       !hasLines ||
                       hasUnpricedUnit ||
-                      !permissions.can("update", "sales")
+                      !permissions.has({ "sales.rentalAgreements": "Edit" })
                     }
                     onClick={activate.onOpen}
                   >

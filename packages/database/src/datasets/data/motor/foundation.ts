@@ -42,9 +42,11 @@ export const ABILITIES = [
   "Inspection"
 ];
 
-// Three separate inspection processes, not one — a motor shop inspects incoming
-// magnet lots, in-process stators and the finished machine on the dyno, and each
-// belongs to a different work center.
+/**
+ * Three separate inspection processes, not one — a motor shop inspects incoming
+ * magnet lots, in-process stators and the finished machine on the dyno, and each
+ * belongs to a different work center.
+ */
 export const PROCESSES = [
   { name: "CNC Machining", factor: "Minutes/Piece", type: "Process" },
   { name: "Lamination Stacking", factor: "Minutes/Piece", type: "Process" },
@@ -125,8 +127,10 @@ export const WORK_CENTERS = [
   }
 ];
 
-// Most cells run more than one process — a machining cell also checks its own
-// work, and the inspection bench covers all three inspection stages.
+/**
+ * Most cells run more than one process — a machining cell also checks its own
+ * work, and the inspection bench covers all three inspection stages.
+ */
 export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["CNC Turning Cell", "CNC Machining"],
   ["CNC Turning Cell", "In-Process Inspection"],
@@ -223,8 +227,10 @@ export const WAREHOUSES: WarehouseSpec[] = [
 
 export const STORAGE_TYPES = ["Shelf", "Bin", "Rack", "Cabinet", "Quarantine"];
 
-// Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
-// error, so the racking rows are listed rather than generated.
+/**
+ * Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
+ * error, so the racking rows are listed rather than generated.
+ */
 export const SHELVES: ShelfSpec[] = [
   { name: "Aisle-A", warehouse: "Main", storageType: "Rack" },
   { name: "A1-L1", warehouse: "Main", storageType: "Bin", parent: "Aisle-A" },
@@ -252,8 +258,10 @@ export const PRINTER_ROUTE: PrinterRouteSpec = {
   printerUrl: "http://192.168.20.31:9100"
 };
 
-// Contractors are individuals who reference a supplierContact for their
-// identity, so they need an agency supplier to hang off.
+/**
+ * Contractors are individuals who reference a supplierContact for their
+ * identity, so they need an agency supplier to hang off.
+ */
 export const CONTRACTOR_AGENCY: ContractorAgencySpec = {
   name: "Three Rivers Technical Services",
   type: "Services",
@@ -282,28 +290,33 @@ export const CUSTOMERS = [
     type: "Industrial OEM",
     status: "Active",
     phone: "+1-616-555-0110",
-    website: "https://ridgelinedrives.com"
+    website: "https://ridgelinedrives.com",
+    taxCode: "IN – State",
+    partNumberDisplay: "Theirs First" as const
   },
   {
     name: "Cardinal Motorworks",
     type: "Automotive",
     status: "Active",
     phone: "+1-317-555-0220",
-    website: "https://cardinalmotorworks.com"
+    website: "https://cardinalmotorworks.com",
+    taxCode: "IN – State"
   },
   {
     name: "Halcyon Aerospace Actuation",
     type: "Aerospace",
     status: "Active",
     phone: "+1-316-555-0330",
-    website: "https://halcyonactuation.com"
+    website: "https://halcyonactuation.com",
+    taxCode: "IN – State"
   },
   {
     name: "Wabash Industrial Supply",
     type: "Distribution",
     status: "Lead",
     phone: "+1-765-555-0440",
-    website: "https://wabashindustrial.com"
+    website: "https://wabashindustrial.com",
+    taxCode: "IN – State"
   }
 ];
 
@@ -366,7 +379,8 @@ export const SUPPLIERS = [
     stage: "Qualified" as const,
     type: "Materials",
     phone: "+1-219-555-0730",
-    website: "https://lakelandsteel.com"
+    website: "https://lakelandsteel.com",
+    partNumberDisplay: "Ours First" as const
   },
   {
     name: "Summit Bearing Supply",
@@ -865,7 +879,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect paint, nameplate stamping, shaft key fit and terminal box sealing before release to stock. Photograph any finding.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Nameplate", required: false },
+              { label: "Shaft key", required: false },
+              { label: "Terminal box", required: false }
+            ]
           }
         ]
       }
@@ -910,7 +930,7 @@ export const NO_QUOTE_REASONS = [
   "Tooling Cost"
 ];
 
-// Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date).
+/** Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date). */
 export const HOLIDAYS: HolidaySpec[] = [
   { name: "Founders Day", dateOffset: 40 },
   { name: "Plant Retooling Shutdown", dateOffset: 100 },
@@ -925,8 +945,10 @@ export const TAGS: TagSpec[] = [
   { name: "Calibrated", table: "tool" }
 ];
 
-// Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
-// Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+/**
+ * Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
+ * Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+ */
 export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
   substances: [
     { name: "Electrical Steel", code: "ESTL" },
@@ -959,6 +981,15 @@ export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
 
 export const motorFoundation: FoundationData = {
   departments: DEPT_NAMES,
+  roles: [
+    {
+      name: "Buyer",
+      grants: [
+        { module: "Purchasing", level: "Edit" },
+        { module: "Inventory", level: "View" }
+      ]
+    }
+  ],
   abilities: ABILITIES,
   processes: PROCESSES,
   workCenters: WORK_CENTERS,
@@ -975,6 +1006,49 @@ export const motorFoundation: FoundationData = {
   workCenterProcessLinks: WORK_CENTER_PROCESS_LINKS,
   customerTypes: CUSTOMER_TYPES,
   supplierTypes: SUPPLIER_TYPES,
+  // Indiana has one statewide rate and no local sales tax.
+  taxAuthorities: [{ name: "Indiana Department of Revenue" }],
+  taxCodes: [
+    {
+      name: "IN – State",
+      countryCode: "US",
+      state: "IN",
+      components: [
+        {
+          name: "Indiana State",
+          authority: "Indiana Department of Revenue",
+          taxPercent: 7
+        }
+      ]
+    },
+    {
+      name: "Out of State – Exempt",
+      reportingCategory: "Exempt",
+      invoiceMessage: "Exempt from Indiana sales tax",
+      countryCode: "US",
+      components: [
+        {
+          name: "Exempt",
+          authority: "Indiana Department of Revenue",
+          taxPercent: 0
+        }
+      ]
+    },
+    {
+      name: "Use Tax 7%",
+      calculationType: "Reverse Charge",
+      reportingCategory: "Reverse Charge",
+      countryCode: "US",
+      state: "IN",
+      components: [
+        {
+          name: "Indiana Use Tax",
+          authority: "Indiana Department of Revenue",
+          taxPercent: 7
+        }
+      ]
+    }
+  ],
   costCenters: COST_CENTERS,
   noQuoteReasons: NO_QUOTE_REASONS,
   contractors: CONTRACTORS,

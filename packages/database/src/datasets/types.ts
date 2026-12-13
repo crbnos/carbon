@@ -33,6 +33,8 @@ export type ProcedureStepSpec = {
   maxValue?: number;
   listValues?: string[];
   fileTypes?: string[];
+  /** An Inspection step's named photos, in the order the operator takes them. */
+  photoCaptures?: { label: string; required: boolean }[];
 };
 
 export type ProcedureSpec = {
@@ -87,8 +89,12 @@ export type CustomerSpec = {
   currencyCode?: string;
   /** Defaults to Net 30. */
   paymentTerm?: string;
+  /** A `FoundationData.taxCodes` name, written to `customerTax.taxCodeId`. */
+  taxCode?: string;
   /** Omitted = the dataset-wide `foundation.partyAddress*`. */
   address?: PartyAddressSpec;
+  /** Omitted = the company default. */
+  partNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
 };
 
 export type SupplierSpec = {
@@ -106,6 +112,8 @@ export type SupplierSpec = {
   paymentTerm?: string;
   /** Omitted = the dataset-wide `foundation.partyAddress*`. */
   address?: PartyAddressSpec;
+  /** Omitted = the company default. */
+  partNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
 };
 
 export type ContactSpec = {
@@ -198,6 +206,14 @@ export type PrinterRouteSpec = {
   name: string;
   format: string;
   printerUrl: string;
+  /**
+   * Make the route the plant's default printer (Settings → Printing). Every
+   * context at the plant inherits it, so travelers and finished-good labels
+   * reach it; the kanban context does not auto-print, since a kanban card
+   * cannot print on this route's label media. Other locations' assignments
+   * are kept. Off for the onboarding demos: their printer URLs are fake.
+   */
+  plantDefault?: boolean;
 };
 
 export type ContractorAgencySpec = {
@@ -228,8 +244,48 @@ export type MaterialTaxonomySpec = {
   dimensions: { name: string; form: string; isMetric?: boolean }[];
 };
 
+/** A non-admin role and its module grants. */
+export type RoleSpec = {
+  name: string;
+  grants: {
+    module: Database["public"]["Enums"]["module"];
+    level: "None" | "View" | "Create" | "Edit" | "Full";
+  }[];
+};
+
+export type TaxAuthoritySpec = { name: string };
+
+export type TaxCodeSpec = {
+  name: string;
+  description?: string;
+  calculationType?: "Normal" | "Reverse Charge";
+  reportingCategory?:
+    | "Standard"
+    | "Reduced"
+    | "Zero-Rated"
+    | "Exempt"
+    | "Reverse Charge"
+    | "Export"
+    | "Out of Scope";
+  invoiceMessage?: string;
+  /** Alpha-2, e.g. "US". */
+  countryCode: string;
+  state?: string;
+  components: Array<{
+    name: string;
+    /** A `taxAuthorities` name. */
+    authority: string;
+    /** As people write it: 6.25 means 6.25%. */
+    taxPercent: number;
+    /** As people write it: 100 means fully recoverable. Defaults to 0. */
+    recoverablePercent?: number;
+  }>;
+};
+
 export type FoundationData = {
   departments: string[];
+  /** Roles besides Admin, so the access screens show a role with grants. */
+  roles: RoleSpec[];
   abilities: string[];
   processes: ProcessSpec[];
   workCenters: WorkCenterSpec[];
@@ -247,6 +303,8 @@ export type FoundationData = {
   workCenterProcessLinks: Array<[string, string]>;
   customerTypes: string[];
   supplierTypes: string[];
+  taxAuthorities: TaxAuthoritySpec[];
+  taxCodes: TaxCodeSpec[];
   costCenters: string[];
   noQuoteReasons: string[];
   contractors: ContractorSpec[];
@@ -282,6 +340,14 @@ export type FoundationData = {
   partyAddressStateProvince: string;
   partyAddressPostalCode: string;
   partyAddressCountryCode: string;
+  /** Line-flow company settings. */
+  lineFlow?: LineFlowSpec;
+};
+
+export type LineFlowSpec = {
+  travelerLabels: boolean;
+  requireTrackedMaterialsIssued: boolean;
+  autoPickingListOnRelease: boolean;
 };
 
 export type ItemType =
@@ -359,7 +425,15 @@ export type BomLineSpec = {
   order: number;
   methodType?: MethodType;
   kit?: boolean;
+  /** The `order` of a bop operation in the same method; written as `methodOperationId`. */
+  operation?: number;
 };
+
+/**
+ * A work instruction's paragraphs. A `{ item }` is the readableId of a part
+ * the operator can open from the text, written as an `@` mention.
+ */
+export type WorkInstructionSpec = (string | { item: string })[][];
 
 export type BopOperationSpec = {
   /** key into ctx.refs.processes */
@@ -379,6 +453,11 @@ export type BopOperationSpec = {
   operationUnitCost?: number;
   /** key into ctx.refs.misc, e.g. "procedure:TVAC Qualification Test" */
   procedure?: string;
+  /**
+   * Refused beside `procedure`: a job copies the procedure instead, so the
+   * instruction would never show.
+   */
+  workInstruction?: WorkInstructionSpec;
   tools?: { tool: string; quantity: number }[];
   parameters?: { key: string; value: string }[];
   /** Required on (and only on) an "Inspection" operation. */
@@ -566,7 +645,8 @@ export type ItemsData = {
   customerParts: CustomerPartSpec[];
   priceOverrides: PriceOverrideSpec[];
   pricingRules: PricingRuleSpec[];
-  configuration: ConfigurationSpec;
+  /** Null only on a walkthrough dataset (`Dataset.walkthrough`). */
+  configuration: ConfigurationSpec | null;
   revisionLadder: RevisionLadderSpec[];
   inspectionPlans: InspectionPlanSpec[];
   enforcementRules: EnforcementRuleSpec[];
@@ -596,6 +676,8 @@ export type OpeningStockSpec = {
 
 export type TrackedStockSpec = {
   item: string;
+  /** When set, tier 03 writes the opening ledger of this item at this shelf per lot. */
+  shelf?: string;
   entities: Array<{
     readableId: string;
     quantity: number;
@@ -633,6 +715,8 @@ export type KanbanItemSpec = {
   /** Transfer kanbans only, with toShelf. */
   fromShelf?: string;
   toShelf?: string;
+  /** Transfer kanbans only. */
+  replenishmentLevel?: number;
 };
 
 export type InventoryCountLineSpec = {
@@ -701,8 +785,10 @@ export type InventoryData = {
   warehouseTransfers: WarehouseTransferSpec[];
 };
 
-// The stored columns on quoteLinePrice — every net* and converted* column is
-// GENERATED ALWAYS from these.
+/**
+ * The stored columns on quoteLinePrice — every net* and converted* column is
+ * GENERATED ALWAYS from these.
+ */
 export type PriceBreak = {
   quantity: number;
   unitPrice: number;
@@ -1215,7 +1301,8 @@ export type ReceiptSpec = {
   status: string;
   /**
    * Required when Posted; dates the header and ledger. Posted mirrors post-receipt:
-   * one Purchase Receipt ledger row per line into its toShelf. Voided writes none.
+   * one Purchase Receipt ledger row per line (per unit on a line with units)
+   * into its toShelf. Voided writes none.
    */
   postedOffset?: DayOffset;
   lines: {
@@ -1226,6 +1313,7 @@ export type ReceiptSpec = {
     receivedQuantity: number;
     unitPrice: number;
     requiresBatchTracking?: boolean;
+    requiresSerialTracking?: boolean;
     /** Required on a Posted line with receivedQuantity > 0. */
     toShelf?: string;
     /**
@@ -1234,6 +1322,12 @@ export type ReceiptSpec = {
      */
     lotNumber?: string;
     lotExpiresOffset?: DayOffset;
+    /**
+     * Tracked entities a Posted line mints instead of one lotNumber: a Serial
+     * item's units (quantity 1 each) or several lots of a Batch item. Each gets
+     * its own ledger row; the quantities sum to receivedQuantity.
+     */
+    units?: { readableId: string; quantity: number }[];
   }[];
 };
 
@@ -1255,8 +1349,10 @@ export type PurchaseInvoiceSpec = {
   }[];
 };
 
-// `direct` orders are written before the RFQ; `winningQuote` orders are written
-// after it, from the quote that won — the array order is the insertion order.
+/**
+ * `direct` orders are written before the RFQ; `winningQuote` orders are written
+ * after it, from the quote that won — the array order is the insertion order.
+ */
 export type PurchaseOrderSpec =
   | {
       source: "direct";
@@ -1332,7 +1428,11 @@ export type PurchasingData = {
   rfqQuotes: RfqQuoteSpec[];
   rfqWinningQuote: string;
   rfqOrderQuantity: number;
-  rfqHeader: RfqHeaderSpec;
+  /**
+   * Null only on a walkthrough dataset: tier 05 then seeds no RFQ, and
+   * rfqLines, rfqQuotes and the winning-quote orders must be empty.
+   */
+  rfqHeader: RfqHeaderSpec | null;
   lifecycleRfqs: LifecycleRfqSpec[];
   purchaseOrders: PurchaseOrderSpec[];
   standaloneSupplierQuotes: StandaloneSupplierQuoteSpec[];
@@ -1342,10 +1442,12 @@ export type PurchasingData = {
   supplierBankAccounts: (BankAccountSpec & { supplier: string })[];
 };
 
-// Every non-deprecated jobStatus, each one hanging off a real salesOrderLine, so
-// the sales order → job link is exercised at every stage of the lifecycle.
-// "Overdue" / "Due Today" are deliberately absent: they are deprecated stored
-// statuses that the UI derives from dueDate instead.
+/**
+ * Every non-deprecated jobStatus, each one hanging off a real salesOrderLine, so
+ * the sales order → job link is exercised at every stage of the lifecycle.
+ * "Overdue" / "Due Today" are deliberately absent: they are deprecated stored
+ * statuses that the UI derives from dueDate instead.
+ */
 export type JobDeadlineType =
   | "No Deadline"
   | "ASAP"
@@ -1414,6 +1516,8 @@ export type JobSpec = {
    * from `startOffset` 07:00 — the estimates-vs-actuals KPI compares the two.
    */
   loggedTime?: { startOffset: DayOffset; efficiency: number };
+  /** Serial items only: one readableId per unit, as `assignSerialNumbers` numbers them. */
+  serials?: string[];
 };
 
 export type ShiftEventSpec = {
@@ -1431,6 +1535,21 @@ export type GenealogyInputSpec = {
   item: string;
   readableId: string;
   quantity: number;
+  /**
+   * Ref of the Posted receipt whose line minted this lot/serial. Tier 06 then
+   * consumes that entity (with a Job Consumption ledger row) instead of
+   * creating an already-consumed one with no purchase history.
+   */
+  receipt?: string;
+};
+
+export type ProductionRecordInputSpec = {
+  /** ctx.refs.items key; a component on the record job item's BOM. */
+  item: string;
+  readableId: string;
+  quantity: number;
+  /** Ref of the Posted receipt whose line minted this lot. */
+  receipt: string;
 };
 
 export type GenealogyAssemblySpec = {
@@ -1563,18 +1682,44 @@ export type PickingListSpec = {
   lines: PickingListLineSpec[];
 };
 
+/**
+ * A "need material" call from the floor (MES). Written on the job operation at
+ * `operationOrder` (1-based root position), at that operation's work center and
+ * the job's location. A Resolved row is resolved by the applying user.
+ */
+export type MaterialRequestSpec = {
+  job: string;
+  operationOrder: number;
+  item?: string;
+  /** How much of `item` is asked for. */
+  quantity?: number;
+  note?: string;
+  status: "Open" | "Resolved" | "Dismissed" | "Cancelled";
+  /** Why a Dismissed request was dismissed. */
+  dismissedReason?: string;
+};
+
 export type ProductionData = {
   jobs: JobSpec[];
   /** Production-event blocks, indexed by operation position — not shift rows. */
   shifts: ShiftEventSpec[][];
   genealogyInputs: GenealogyInputSpec[];
-  genealogyAssembly: GenealogyAssemblySpec;
+  /**
+   * Lots the productionRecordJobKey job consumed, each minted by a Posted
+   * receipt line, so its Production Record lists their purchases. A lot drawn
+   * whole is Consumed; a partial draw leaves the rest Available.
+   */
+  productionRecordInputs: ProductionRecordInputSpec[];
+  /** Null only on a walkthrough dataset, as are the other job stories below. */
+  genealogyAssembly: GenealogyAssemblySpec | null;
   /** JobSpec.key whose operations get production events. */
-  eventsJobKey: string;
+  eventsJobKey: string | null;
+  /** JobSpec.key of the Completed job that gets a Confirmed Production Record. */
+  productionRecordJobKey: string | null;
   /** JobSpec.key the as-built genealogy hangs off. */
-  genealogyJobKey: string;
+  genealogyJobKey: string | null;
   /** Open Setup event (null endTime) on the events job; use the op overridden to "In Progress". */
-  openEvent: { operationOrder: number };
+  openEvent: { operationOrder: number } | null;
   /**
    * An Active batch; members are unstarted root operations of different
    * released jobs on one process. `running` is its batch timer today, on the
@@ -1584,9 +1729,10 @@ export type ProductionData = {
   batch: {
     members: { job: string; order: number }[];
     running: { type: "Setup" | "Labor" | "Machine"; startTimeOfDay: string };
-  };
-  rework: ReworkSpec;
+  } | null;
+  rework: ReworkSpec | null;
   pickingLists: PickingListSpec[];
+  materialRequests: MaterialRequestSpec[];
 };
 
 export type NonConformanceTaskStatus =
@@ -1869,11 +2015,13 @@ export type QualityData = {
   risks: RiskSpec[];
 };
 
-// The change type drives what the tier does to the item's methods, so it is a
-// closed union, not a free string.
+/**
+ * The change type drives what the tier does to the item's methods, so it is a
+ * closed union, not a free string.
+ */
 export type ChangeType = "Version" | "Revision" | "New Part";
 
-// The engineering edits a Revision applies to its draft method, in order.
+/** The engineering edits a Revision applies to its draft method, in order. */
 export type BomLineEditSpec =
   | { op: "delete"; component: string }
   | { op: "setQuantity"; component: string; quantity: number }
@@ -1943,10 +2091,12 @@ export type ChangeOrderData = {
   changeOrders: ChangeOrderSpec[];
 };
 
-// Every fixed asset status the UI branches on, so the docs screenshots aren't
-// dead ends: Draft is the ONLY status /x/fixed-asset/:id/register accepts
-// (the loader redirects away otherwise), and the Sell modal requires Active or
-// Fully Depreciated.
+/**
+ * Every fixed asset status the UI branches on, so the docs screenshots aren't
+ * dead ends: Draft is the ONLY status /x/fixed-asset/:id/register accepts
+ * (the loader redirects away otherwise), and the Sell modal requires Active or
+ * Fully Depreciated.
+ */
 export type FixedAssetSpec = {
   key: string;
   className: string;
@@ -2005,9 +2155,11 @@ export type JournalLineDimensionSpec = {
   value: string;
 };
 
-// amount is the class-signed natural balance the journalEntries view decodes:
-// positive on a debit-normal class (Asset/Expense) is a debit, positive on a
-// credit-normal class (Liability/Equity/Revenue) is a credit.
+/**
+ * amount is the class-signed natural balance the journalEntries view decodes:
+ * positive on a debit-normal class (Asset/Expense) is a debit, positive on a
+ * credit-normal class (Liability/Equity/Revenue) is a credit.
+ */
 export type JournalLineSpec = JournalLineAccount & {
   description: string;
   amount: number;
@@ -2590,6 +2742,8 @@ export type SerialSequenceSpec = {
    * seeded serial of the item that fits prefix + counter + suffix.
    */
   next: number;
+  serialNumberTiming?: "jobCreation" | "jobRelease" | "production";
+  printLabelOnCompletion?: boolean;
 };
 
 /** As the print-job task leaves it. */
@@ -2673,7 +2827,9 @@ export type WorkflowRunSpec = {
   }[];
 };
 
-// A factory, not a constant: the definitions name ids that only exist once the seed has run.
+/**
+ * A factory, not a constant: the definitions name ids that only exist once the seed has run.
+ */
 export type WorkflowData = {
   build: (refs: { ownerId: string; issueTypeId: string }) => SeedWorkflow[];
   runs: WorkflowRunSpec[];
@@ -2720,25 +2876,41 @@ export type PlanningData = {
   buyItemIds: string[];
   makeItemIds: string[];
   demandProjections: DemandProjectionSpec[];
-  demandOrder: DemandOrderSpec;
+  /** Null only on a walkthrough dataset: no sales order, so no demand. */
+  demandOrder: DemandOrderSpec | null;
   hq: HqPlanningSpec;
 };
 
-// Must stay in step with DATASETS in index.ts — a key with no dataset is unusable.
+/**
+ * Must stay in step with DATASETS in index.ts — a key with no dataset is unusable.
+ */
 export type DatasetKey =
   | "satellite"
   | "robotics"
   | "precision"
   | "motor"
+  | "motor-line"
   | "defense";
 
-// One industry story's worth of data. The tiers hold the insertion logic; a
-// Dataset holds everything that differs between stories.
+/**
+ * One industry story's worth of data. The tiers hold the insertion logic; a
+ * Dataset holds everything that differs between stories.
+ */
 export type Dataset = {
   key: DatasetKey;
   label: string;
   /** industry.id this dataset backs, or null for dev-only datasets. */
   industryId: string | null;
+  /**
+   * Industry folder for bundled assets (CAD model, thumbnails); defaults to
+   * `industryId`. Lets a dev-only dataset reuse an industry's assets.
+   */
+  assetIndustryId?: string;
+  /**
+   * A dev-only single-product dataset: only the structural rules run and
+   * coverage floors skip it. Never set with an `industryId`.
+   */
+  walkthrough?: boolean;
   foundation: FoundationData;
   items: ItemsData;
   inventory: InventoryData;
@@ -2753,8 +2925,10 @@ export type Dataset = {
   planning: PlanningData;
 };
 
-// Ids collected as tiers run, so a later tier can reference an earlier one's
-// rows by a stable human key instead of re-querying.
+/**
+ * Ids collected as tiers run, so a later tier can reference an earlier one's
+ * rows by a stable human key instead of re-querying.
+ */
 export type SeedRefs = {
   locations: Record<string, string>;
   shelves: Record<string, string>;
@@ -2831,7 +3005,9 @@ export function emptyRefs(): SeedRefs {
 
 export type Resolved = { companyId: string; userId: string };
 
-// Returns null when the email is unknown — the caller bootstraps in that case.
+/**
+ * Returns null when the email is unknown — the caller bootstraps in that case.
+ */
 export async function resolveCompany(
   client: PoolClient,
   email: string
@@ -2849,7 +3025,7 @@ export async function resolveCompany(
   return row ? { companyId: row.companyId, userId: row.userId } : null;
 }
 
-// Falls back to UTC when the company has no timezone set.
+/** Falls back to UTC when the company has no timezone set. */
 export async function resolveCompanyTimeZone(
   client: PoolClient,
   companyId: string
@@ -2862,7 +3038,9 @@ export async function resolveCompanyTimeZone(
   return row?.timezone ?? "UTC";
 }
 
-// Everything the tiers assume about the company is validated here, before BEGIN.
+/**
+ * Everything the tiers assume about the company is validated here, before BEGIN.
+ */
 export async function buildCtx(
   client: PoolClient,
   companyId: string,

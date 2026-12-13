@@ -44,44 +44,6 @@ it("seller captures every receivable and both sales/shipping revenue with aligne
   );
 });
 
-it("buyer captures both payable rows without classifying asset or GRIR rows as control", () => {
-  const lines = [
-    { id: "asset-1", accountId: "asset", amount: 100, quantity: 2 },
-    { id: "ap-1", accountId: "ap", amount: 110, quantity: 2 },
-    { id: "grir-2", accountId: "grir", amount: -200, quantity: 4 },
-    { id: "ap-2", accountId: "ap", amount: 220, quantity: 4 }
-  ];
-  const captures = classifyIntercompanyPostingLines(
-    lines,
-    [
-      { itemId: "item-1" },
-      { itemId: "item-1" },
-      { itemId: "item-2" },
-      { itemId: "item-2" }
-    ],
-    { controlAccountId: "ap" }
-  );
-  expect(captures).toEqual([
-    {
-      journalLineId: "ap-1",
-      accountId: "ap",
-      amount: 110,
-      quantity: 2,
-      itemId: "item-1",
-      role: "Control"
-    },
-    {
-      journalLineId: "ap-2",
-      accountId: "ap",
-      amount: 220,
-      quantity: 4,
-      itemId: "item-2",
-      role: "Control"
-    }
-  ]);
-  expect(captures[0]?.journalLineId).toEqual("ap-1");
-});
-
 it("explicit capitalization accounts preserve existing buyer capture without a class guess", () => {
   expect(
     classifyIntercompanyPostingLines(

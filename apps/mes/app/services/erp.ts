@@ -19,7 +19,7 @@ import {
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Server-only. Client components import the services that call this, so the

@@ -116,7 +116,7 @@ describe("unpackBackupArchive", () => {
           { name: "tables/item.1.ndjson.gz", body: "x" }
         ])
       )
-    ).resolves.toBeTruthy();
+    ).resolves.toMatchObject({ assetErrors: 0 });
   });
 
   it("removes the half-written folder when a listed table is missing", async () => {

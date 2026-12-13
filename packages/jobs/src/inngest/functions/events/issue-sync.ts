@@ -5,7 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { isSyncedEntityType } from "@carbon/ee/issue-sync";
 import { deleteLinks, pushRecords } from "@carbon/ee/issue-sync.server";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { z } from "zod";
 import { inngest } from "../../client";
 

@@ -65,7 +65,7 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   externalLink: ["documentId"],
   indirectExpenseStatement: ["dimensionValueId"],
   indirectPoolAccount: ["dimensionValueId"],
-  inspection: ["sourceDocumentId", "sourceDocumentLineId"],
+  inspection: ["acceptedUnitIds", "sourceDocumentId", "sourceDocumentLineId"],
   intercompanyEliminationLine: ["accountId", "itemId", "journalLineId"],
   intercompanyTransaction: ["documentId"],
   inventoryCountLine: [
@@ -93,6 +93,7 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   notification: ["documentId"],
   notificationDelivery: ["documentId"],
   periodCloseTask: ["evidenceJournalId"],
+  plannedOrder: ["planningSegmentId"],
   planningAction: [
     "fromProjectId",
     "planningSegmentId",
@@ -102,7 +103,6 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   ],
   pricingRule: ["customerIds", "customerTypeIds", "itemIds"],
   printJob: ["sourceDocumentId"],
-  printerRoute: ["templateId"],
   projectChangeRequestComment: ["targetId"],
   projectChangeRequestItem: ["targetId"],
   projectChangeRequestView: ["targetId"],
@@ -133,6 +133,7 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   storageUnit: ["storageTypeIds"],
   supplierLedger: ["documentId"],
   supplierPartPrice: ["sourceDocumentId"],
+  taxLedger: ["documentId", "documentLineId"],
   timesheetEntryRevision: ["timesheetEntryId"],
   trackedActivity: ["sourceDocumentId"],
   trackedEntity: ["sourceDocumentId"],
@@ -140,6 +141,16 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   workCenterLoad: ["jobOperationId"],
   workflowRun: ["causedByRunId", "rootRunId", "triggerRecordId"]
 } satisfies IdRefColumns;
+
+/**
+ * The columns that hold row ids inside a JSON value or a longer text
+ * (`receipt:<id>`), which a foreign restore rewrites wherever they stand.
+ */
+export const EMBEDDED_ID_COLUMNS: Partial<Record<string, string>> = {
+  journalLine: "documentLineReference",
+  trackedActivity: "attributes",
+  trackedEntity: "attributes"
+};
 
 /**
  * The ID_REF_COLUMNS that only ever hold a tenant row's id. On a foreign

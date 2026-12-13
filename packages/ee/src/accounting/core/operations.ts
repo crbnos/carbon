@@ -2,9 +2,13 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
-import { isUniqueViolation, quoteFilterValue } from "@carbon/utils";
+import { type Database, fetchAllRecords } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
 import { SYNC_OPERATION_ALLOWED_TRANSITIONS } from "./models";
 import type {
   SyncOperation,
@@ -33,17 +37,6 @@ export const SYNC_OPERATION_STALE_IN_FLIGHT_MS = 10 * 60_000;
 
 const DEFAULT_CLAIM_LIMIT = 20;
 const DEFAULT_PAGE_SIZE = 25;
-
-/**
- * Live operations hold the partial unique index on
- * (companyId, integration, entityType, entityId, direction): a new enqueue
- * for the same tuple is absorbed instead of creating a duplicate row.
- */
-export function isLiveSyncOperationStatus(
-  status: SyncOperationStatus
-): boolean {
-  return status === "Pending" || status === "In Flight";
-}
 
 /**
  * Only machine re-triggers (event/webhook) respect the completed-row
@@ -246,7 +239,7 @@ export async function enqueueSyncOperation(
     .single();
 
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       // A concurrent enqueue won the race on one of the unique indexes —
       // absorb by returning whichever row now holds it
       const byKey = await getOperationByIdempotencyKey(client, op);
@@ -338,7 +331,7 @@ export async function insertTerminalSyncOperation(
     .single();
 
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       const byKey = await getOperationByIdempotencyKey(client, op);
       if (byKey.data) return byKey;
 
@@ -546,32 +539,118 @@ export async function getSyncOperationsByIds(
 }
 
 /**
+ * The entities among `operations` (claimed rows of one entity type and
+ * direction) that an earlier push attempt may already have created remotely:
+ * the row was claimed before (a Retry or a stale reclaim), or another row for
+ * the same entity was (the reconciler enqueues a new row after a failure, or
+ * when a Completed push left no mapping). Only these need a provider's
+ * recovery read before their create.
+ */
+export async function getAttemptedEntityIds(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    integration: string;
+    operations: Array<
+      Pick<
+        SyncOperation,
+        "id" | "entityType" | "entityId" | "direction" | "attemptCount"
+      >
+    >;
+  }
+): Promise<{ data: Set<string>; error: string | null }> {
+  const attempted = new Set(
+    args.operations
+      .filter((operation) => operation.attemptCount > 1)
+      .map((operation) => operation.entityId)
+  );
+  const firstAttempts = args.operations.filter(
+    (operation) => !attempted.has(operation.entityId)
+  );
+  const first = firstAttempts[0];
+  if (!first) return { data: attempted, error: null };
+
+  // Paged: an entity re-enqueued many times has many rows, and a read cut
+  // at the row cap would treat the entities past it as never attempted.
+  const earlier = await fetchAllRecords<{ entityId: string }>(() =>
+    syncOperationTable(client)
+      .select("entityId")
+      .eq("companyId", args.companyId)
+      .eq("integration", args.integration)
+      .eq("entityType", first.entityType)
+      .eq("direction", first.direction)
+      .in(
+        "entityId",
+        firstAttempts.map((operation) => operation.entityId)
+      )
+      .not(
+        "id",
+        "in",
+        `(${firstAttempts.map((operation) => quoteFilterValue(operation.id)).join(",")})`
+      )
+      .gt("attemptCount", 0)
+      .order("id")
+  );
+  if (earlier.error) return { data: attempted, error: earlier.error.message };
+
+  for (const row of earlier.data) attempted.add(row.entityId);
+  return { data: attempted, error: null };
+}
+
+/**
+ * The attempt a write speaks for: the operation as its claim returned it. A
+ * stale reclaim moves `attemptCount` on, so an attempt still running after its
+ * row was reclaimed writes nothing, instead of overwriting the newer attempt's
+ * outcome.
+ */
+export type SyncOperationAttempt = Pick<
+  SyncOperation,
+  "id" | "companyId" | "attemptCount"
+>;
+
+/**
+ * Apply `patch` to the operation only while `attempt` still holds it: its
+ * attemptCount is still the one the claim stamped. Every claim, the stale
+ * reclaim included, moves it on; a Retry does not, and needs no fence since
+ * only a closed row can be retried. Returns `data: null` (and no error) when
+ * a newer attempt owns the row.
+ */
+async function updateHeldOperation(
+  client: SupabaseClient<Database>,
+  attempt: SyncOperationAttempt,
+  patch: Record<string, unknown>
+): Promise<{ data: SyncOperation | null; error: string | null }> {
+  const updated = await syncOperationTable(client)
+    .update(patch)
+    .eq("id", attempt.id)
+    .eq("companyId", attempt.companyId)
+    .eq("attemptCount", attempt.attemptCount)
+    .select("*");
+
+  if (updated.error) return { data: null, error: updated.error.message };
+  return {
+    data: ((updated.data ?? []) as SyncOperation[])[0] ?? null,
+    error: null
+  };
+}
+
+/**
  * Replace an operation's metadata without touching its status — for
  * callers that need to persist progression on an "In Flight" operation
  * where completeOperation/failOperation don't apply (they always
  * transition the status). Same replace-not-merge metadata contract as
- * those two.
+ * those two, and the same attempt fence.
  */
 export async function updateOperationMetadata(
   client: SupabaseClient<Database>,
-  args: {
-    id: string;
-    companyId: string;
+  args: SyncOperationAttempt & {
     metadata: Record<string, unknown>;
   }
 ): Promise<{ data: SyncOperation | null; error: string | null }> {
-  const updated = await syncOperationTable(client)
-    .update({
-      metadata: args.metadata,
-      updatedAt: new Date().toISOString()
-    })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .select("*")
-    .single();
-
-  if (updated.error) return { data: null, error: updated.error.message };
-  return { data: updated.data as SyncOperation, error: null };
+  return updateHeldOperation(client, args, {
+    metadata: args.metadata,
+    updatedAt: new Date().toISOString()
+  });
 }
 
 /**
@@ -584,32 +663,22 @@ export async function updateOperationMetadata(
  */
 export async function completeOperation(
   client: SupabaseClient<Database>,
-  args: {
-    id: string;
-    companyId: string;
+  args: SyncOperationAttempt & {
     externalId?: string;
     metadata?: Record<string, unknown>;
   }
 ): Promise<{ data: SyncOperation | null; error: string | null }> {
   const now = new Date().toISOString();
 
-  const updated = await syncOperationTable(client)
-    .update({
-      status: "Completed",
-      completedAt: now,
-      errorCode: null,
-      errorMessage: null,
-      updatedAt: now,
-      ...(args.externalId ? { externalId: args.externalId } : {}),
-      ...(args.metadata !== undefined ? { metadata: args.metadata } : {})
-    })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .select("*")
-    .single();
-
-  if (updated.error) return { data: null, error: updated.error.message };
-  return { data: updated.data as SyncOperation, error: null };
+  return updateHeldOperation(client, args, {
+    status: "Completed",
+    completedAt: now,
+    errorCode: null,
+    errorMessage: null,
+    updatedAt: now,
+    ...(args.externalId ? { externalId: args.externalId } : {}),
+    ...(args.metadata !== undefined ? { metadata: args.metadata } : {})
+  });
 }
 
 /**
@@ -622,32 +691,20 @@ export async function completeOperation(
  */
 export async function failOperation(
   client: SupabaseClient<Database>,
-  args: {
-    id: string;
-    companyId: string;
+  args: SyncOperationAttempt & {
     errorCode?: string;
     errorMessage: string;
     warning?: boolean;
     metadata?: Record<string, unknown>;
   }
 ): Promise<{ data: SyncOperation | null; error: string | null }> {
-  const now = new Date().toISOString();
-
-  const updated = await syncOperationTable(client)
-    .update({
-      status: args.warning ? "Warning" : "Failed",
-      errorCode: args.errorCode ?? null,
-      errorMessage: args.errorMessage,
-      updatedAt: now,
-      ...(args.metadata !== undefined ? { metadata: args.metadata } : {})
-    })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .select("*")
-    .single();
-
-  if (updated.error) return { data: null, error: updated.error.message };
-  return { data: updated.data as SyncOperation, error: null };
+  return updateHeldOperation(client, args, {
+    status: args.warning ? "Warning" : "Failed",
+    errorCode: args.errorCode ?? null,
+    errorMessage: args.errorMessage,
+    updatedAt: new Date().toISOString(),
+    ...(args.metadata !== undefined ? { metadata: args.metadata } : {})
+  });
 }
 
 /**
@@ -697,13 +754,82 @@ export async function getAccountsBlockingSync(
   const remaining = [...accountIds].filter((id) => !mappedSet.has(id));
   if (remaining.length === 0) return { data: [], error: null };
 
+  // Only this company's chart: a parked operation can name an account the
+  // company cannot map (one copied from another company), and the caller may
+  // see other groups' accounts. Listing it offered a mapping the save refuses.
+  const company = await client
+    .from("company")
+    .select("companyGroupId")
+    .eq("id", args.companyId)
+    .single();
+  if (company.error) return { data: null, error: company.error.message };
+  if (!company.data.companyGroupId) return { data: [], error: null };
+
   const accounts = await client
     .from("account")
     .select("id, number, name")
+    .eq("companyGroupId", company.data.companyGroupId)
     .in("id", remaining)
     .order("number", { ascending: true });
   if (accounts.error) return { data: null, error: accounts.error.message };
   return { data: accounts.data ?? [], error: null };
+}
+
+/**
+ * Hand claimed operations back as Pending when a rate limit or dead grant
+ * stopped the drain, in one update, so its retry claims them at once instead
+ * of after `SYNC_OPERATION_STALE_IN_FLIGHT_MS`. `attemptCount` stays: the
+ * attempt may have created the remote document, and `getAttemptedEntityIds`
+ * reads it. A rate-limited claim is counted in `metadata.rateLimitedClaims`
+ * instead, which `countedAttempts` takes off before the attempt cap: a limit
+ * that lasts is not the operation's failure. Only a row still In Flight at the
+ * attempt the drain claimed is released, never one it already closed.
+ */
+export async function releaseOperations(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    operations: Array<Pick<SyncOperation, "id" | "attemptCount">>;
+    rateLimited: boolean;
+  }
+): Promise<number> {
+  if (args.operations.length === 0) return 0;
+  const released = await db
+    .updateTable("accountingSyncOperation")
+    .set({
+      status: "Pending",
+      updatedAt: new Date().toISOString(),
+      ...(args.rateLimited
+        ? {
+            metadata: sql`coalesce("metadata", '{}'::jsonb) || jsonb_build_object('rateLimitedClaims', coalesce(("metadata"->>'rateLimitedClaims')::int, 0) + 1)`
+          }
+        : {})
+    })
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", accountingSyncOperationStatus.from("Pending"))
+    .where("status", "=", "In Flight")
+    .where((eb) =>
+      eb.or(
+        args.operations.map((operation) =>
+          eb.and([
+            eb("id", "=", operation.id),
+            eb("attemptCount", "=", operation.attemptCount)
+          ])
+        )
+      )
+    )
+    .executeTakeFirst();
+  return Number(released.numUpdatedRows);
+}
+
+/** Claims that count toward the attempt cap: the rate-limited ones do not. */
+export function countedAttempts(
+  operation: Pick<SyncOperation, "attemptCount" | "metadata">
+): number {
+  const rateLimited = operation.metadata?.rateLimitedClaims;
+  return (
+    operation.attemptCount - (typeof rateLimited === "number" ? rateLimited : 0)
+  );
 }
 
 /**
@@ -718,29 +844,67 @@ export async function getAccountsBlockingSync(
  */
 export async function skipOperation(
   client: SupabaseClient<Database>,
-  args: {
-    id: string;
-    companyId: string;
+  args: SyncOperationAttempt & {
     reason: string;
   }
 ): Promise<{ data: SyncOperation | null; error: string | null }> {
   const now = new Date().toISOString();
 
-  const updated = await syncOperationTable(client)
-    .update({
-      status: "Skipped",
-      errorCode: null,
-      errorMessage: args.reason,
-      completedAt: now,
-      updatedAt: now
-    })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .select("*")
-    .single();
+  return updateHeldOperation(client, args, {
+    status: "Skipped",
+    errorCode: null,
+    errorMessage: args.reason,
+    completedAt: now,
+    updatedAt: now
+  });
+}
 
-  if (updated.error) return { data: null, error: updated.error.message };
-  return { data: updated.data as SyncOperation, error: null };
+/** The record an operation syncs: at most one live (Pending or In Flight) row each. */
+type SyncRecordKey = {
+  integration: string;
+  entityType: string;
+  entityId: string;
+  direction: string;
+};
+
+const syncRecordKey = (operation: SyncRecordKey) =>
+  [
+    operation.integration,
+    operation.entityType,
+    operation.entityId,
+    operation.direction
+  ].join("|");
+
+/**
+ * Which selected operations a retry moves back to Pending. A record has at
+ * most one live row (`accountingSyncOperation_live_uq`), so one already
+ * queued is not queued again, and of several selected rows for one record
+ * only the newest is. The rest are `alreadyQueued`: the record syncs anyway.
+ * A selected row that is itself live is in neither list: the status update
+ * refuses it with its own reason.
+ */
+export function planSyncOperationRetry(args: {
+  selected: Array<SyncRecordKey & { id: string; createdAt: string }>;
+  live: Array<SyncRecordKey & { id: string }>;
+}): { retry: string[]; alreadyQueued: string[] } {
+  const queued = new Set(args.live.map(syncRecordKey));
+  const liveIds = new Set(args.live.map((operation) => operation.id));
+  const newestFirst = [...args.selected].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  const retry: string[] = [];
+  const alreadyQueued: string[] = [];
+  for (const operation of newestFirst) {
+    if (liveIds.has(operation.id)) continue;
+    const key = syncRecordKey(operation);
+    if (queued.has(key)) {
+      alreadyQueued.push(operation.id);
+      continue;
+    }
+    queued.add(key);
+    retry.push(operation.id);
+  }
+  return { retry, alreadyQueued };
 }
 
 /**

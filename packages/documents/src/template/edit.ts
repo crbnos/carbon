@@ -4,13 +4,17 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
+import type { PartNumberDisplay } from "../utils/part-number";
+import { BLOCK_META } from "./blockMeta";
+import { extensionSupport, withFixedPlaces } from "./defaults";
 import { lockedTokens } from "./mergeFields";
 import type {
   DocumentBlock,
   DocumentTemplate,
-  DocumentTemplateType
+  DocumentTemplateType,
+  HeaderParts
 } from "./schema";
-import { valueEditsSchema } from "./schema";
+import { blockSchema, headerPartsSchema, valueEditsSchema } from "./schema";
 import { getTextEntries } from "./texts";
 import type { TextEntry } from "./texts/types";
 import { type TextProblem, validateTemplateText } from "./texts/validate";
@@ -21,15 +25,48 @@ import { isEmptyValueEdits } from "./values";
  * Only the changes are kept, in the template's own shape, so a word the document
  * did not change still follows the template. Stored in `documentEdit`.
  */
+/**
+ * A block's own printed fields for this document (`OWN_EDIT_FIELDS`). Null
+ * clears the template's: the Terms block then prints the company's terms.
+ */
+const ownEditShape = {
+  content: z.any().optional(),
+  title: z.string().nullable().optional(),
+  rows: z
+    .array(z.object({ label: z.string(), value: z.string() }))
+    .nullable()
+    .optional(),
+  label: z.string().nullable().optional(),
+  value: z.string().nullable().optional()
+};
+
 export const blockEditSchema = z.object({
   text: z.record(z.string(), z.string()).optional(),
   /** Texts this document hides, or shows, against the template's hidden list. */
   hide: z.array(z.string()).optional(),
   show: z.array(z.string()).optional(),
   visible: z.boolean().optional(),
-  /** The Terms block's own rich text for this document. */
-  content: z.any().optional()
+  ...ownEditShape
 });
+
+type OwnEditField = keyof typeof ownEditShape;
+
+/** The fields a block prints from its own settings, which one document can change. */
+const OWN_EDIT_FIELDS: Partial<
+  Record<DocumentBlock["type"], readonly OwnEditField[]>
+> = {
+  terms: ["content"],
+  richText: ["title", "content"],
+  keyValue: ["title", "rows"],
+  field: ["label", "value"],
+  customField: ["label", "value"]
+};
+
+export function ownEditFields(
+  type: DocumentBlock["type"]
+): readonly OwnEditField[] {
+  return OWN_EDIT_FIELDS[type] ?? [];
+}
 
 export const documentEditSchema = z.object({
   /** Keyed by the template's block id (a built-in block's id is its type). */
@@ -39,7 +76,12 @@ export const documentEditSchema = z.object({
       text: z.record(z.string(), z.string()).optional(),
       hide: z.array(z.string()).optional(),
       show: z.array(z.string()).optional(),
-      valueEdits: valueEditsSchema.optional()
+      valueEdits: valueEditsSchema.optional(),
+      /** Sections only this document has, whole. */
+      added: z.array(blockSchema).optional(),
+      /** Every block id in print order; set only when it differs from the template's. */
+      order: z.array(z.string()).optional(),
+      headerOptions: headerPartsSchema.optional()
     })
     .default({})
 });
@@ -51,6 +93,12 @@ export type DocumentEdit = z.infer<typeof documentEditSchema> & {
    * has no column for them: a save writes them to the record.
    */
   notes?: JSONContent | null;
+  /**
+   * The modal's unsaved display choice for every line, for a preview or
+   * download only. `documentEdit` has no column for it: a save writes it to
+   * the document's lines.
+   */
+  partNumberDisplay?: PartNumberDisplay;
 };
 
 /** The documents one record can edit; labels belong to an item, not a document. */
@@ -65,7 +113,8 @@ export const DOCUMENT_EDIT_TYPES = [
   "packingSlip",
   "stockTransfer",
   "jobTraveler",
-  "issue"
+  "issue",
+  "productionRecord"
 ] as const satisfies readonly DocumentTemplateType[];
 
 export type DocumentEditType = (typeof DOCUMENT_EDIT_TYPES)[number];
@@ -124,6 +173,33 @@ function hiddenWith(
   return [...new Set([...kept, ...(change.hide ?? [])])];
 }
 
+/** The template's blocks and this document's added ones, in this document's order. */
+function orderedBlocks(
+  templateBlocks: DocumentBlock[],
+  { added = [], order }: Pick<DocumentEdit["settings"], "added" | "order">
+): DocumentBlock[] {
+  const all = [...templateBlocks, ...added];
+  if (!order) return all;
+  const byId = new Map(all.map((block) => [block.id, block]));
+  const result = [...new Set(order)].flatMap((id) => byId.get(id) ?? []);
+  const placed = new Set(result.map((block) => block.id));
+  templateBlocks.forEach((block, index) => {
+    if (placed.has(block.id)) return;
+    // A block the template gained after this order was saved: after its template neighbour.
+    const before = templateBlocks
+      .slice(0, index)
+      .reverse()
+      .find((b) => placed.has(b.id));
+    const at = before ? result.findIndex((b) => b.id === before.id) + 1 : 0;
+    result.splice(at, 0, block);
+    placed.add(block.id);
+  });
+  for (const block of added) if (!placed.has(block.id)) result.push(block);
+  const header = result.find((block) => block.type === "header");
+  const body = result.filter((block) => block !== header);
+  return withFixedPlaces(header ? [header, ...body] : body);
+}
+
 /** The template as this one document prints it. */
 export function applyDocumentEdit<
   T extends Pick<DocumentTemplate, "blocks" | "settings">
@@ -131,18 +207,22 @@ export function applyDocumentEdit<
   if (!edit) return template;
   return {
     ...template,
-    blocks: template.blocks.map((original) => {
+    blocks: orderedBlocks(template.blocks, edit.settings).map((original) => {
       const block = forPrinting(original, edit);
       const change = edit.blocks[block.id];
       if (!change) return block;
-      const next = {
+      const next: Record<string, unknown> = {
         ...block,
         text: { ...block.text, ...change.text },
         hidden: hiddenWith(block.hidden, change),
-        visible: change.visible ?? block.visible
+        // A block the editor offers no switch for prints, whatever the edit says.
+        visible:
+          BLOCK_META[block.type].hideable === false ||
+          (change.visible ?? block.visible)
       };
-      if (block.type === "terms" && change.content !== undefined) {
-        return { ...next, content: change.content ?? undefined };
+      for (const field of ownEditFields(block.type)) {
+        if (change[field] !== undefined)
+          next[field] = change[field] ?? undefined;
       }
       return next as DocumentBlock;
     }),
@@ -150,7 +230,8 @@ export function applyDocumentEdit<
       ...template.settings,
       text: { ...template.settings.text, ...edit.settings.text },
       hidden: hiddenWith(template.settings.hidden, edit.settings),
-      valueEdits: edit.settings.valueEdits
+      valueEdits: edit.settings.valueEdits,
+      headerOptions: edit.settings.headerOptions
     }
   };
 }
@@ -176,6 +257,11 @@ function hiddenChange(
     ...(hide.length > 0 ? { hide } : {}),
     ...(show.length > 0 ? { show } : {})
   };
+}
+
+/** An own field to compare; an emptied title or label is the same as none. */
+function ownJson(value: unknown) {
+  return JSON.stringify(value === "" ? null : (value ?? null));
 }
 
 /** Only the words, toggles and terms that differ from the template. */
@@ -213,14 +299,15 @@ export function diffDocumentEdit(
     );
     if (text) change.text = text;
     if (block.visible !== after.visible) change.visible = after.visible;
-    if (
-      block.type === "terms" &&
-      after.type === "terms" &&
-      JSON.stringify(block.content ?? null) !==
-        JSON.stringify(after.content ?? null)
-    ) {
-      // Null: the template's terms are cleared here, and the company's print.
-      change.content = after.content ?? null;
+    if (after.type === block.type) {
+      const before = block as Record<string, unknown>;
+      const edited = after as Record<string, unknown>;
+      for (const field of ownEditFields(block.type)) {
+        if (ownJson(before[field]) !== ownJson(edited[field])) {
+          // Null: the template's is cleared here (Terms then prints the company's).
+          change[field] = edited[field] ?? null;
+        }
+      }
     }
     if (Object.keys(change).length > 0) blocks[block.id] = change;
   }
@@ -237,6 +324,33 @@ export function diffDocumentEdit(
   if (text) settings.text = text;
   if (!isEmptyValueEdits(edited.settings.valueEdits)) {
     settings.valueEdits = edited.settings.valueEdits;
+  }
+  const templateIds = new Set(base.blocks.map((block) => block.id));
+  const added = edited.blocks.filter((block) => !templateIds.has(block.id));
+  if (added.length > 0) settings.added = added;
+  const draftIds = edited.blocks.map((block) => block.id);
+  // Compared as printed: the header always prints first, so a template listing
+  // the watermark before it must not read as a move.
+  const printedIds = (order: string[]) =>
+    orderedBlocks(base.blocks, { added, order }).map((block) => block.id);
+  const defaultIds = [...base.blocks, ...added].map((block) => block.id);
+  // A repeated id is kept so validateDocumentEdit refuses it.
+  if (
+    new Set(draftIds).size !== draftIds.length ||
+    JSON.stringify(printedIds(draftIds)) !==
+      JSON.stringify(printedIds(defaultIds))
+  ) {
+    settings.order = draftIds;
+  }
+  const headerOptions = Object.fromEntries(
+    Object.entries(edited.settings.headerOptions ?? {}).filter(
+      ([key, value]) =>
+        value !== undefined &&
+        value !== base.settings.headerOptions?.[key as keyof HeaderParts]
+    )
+  );
+  if (Object.keys(headerOptions).length > 0) {
+    settings.headerOptions = headerOptions;
   }
 
   return { blocks, settings };
@@ -259,22 +373,126 @@ export function validateDocumentEdit(
   edit: DocumentEdit
 ): TextProblem[] {
   const printed = applyDocumentEdit(template, edit);
+  return [
+    ...layoutProblems(documentType, template, edit),
+    ...hiddenBlockProblems(template, edit),
+    ...editTextProblems(documentType, template, edit, printed)
+  ];
+}
+
+/** The editor offers no switch for a block that must print; a crafted save is refused too. */
+function hiddenBlockProblems(
+  template: Pick<DocumentTemplate, "blocks">,
+  edit: DocumentEdit
+): TextProblem[] {
+  return Object.entries(edit.blocks).flatMap(([blockId, change]) => {
+    if (change.visible !== false) return [];
+    const type = template.blocks.find((block) => block.id === blockId)?.type;
+    if (!type || BLOCK_META[type].hideable) return [];
+    return [
+      {
+        blockId,
+        field: "visible",
+        code: "notHideable" as const,
+        message: `${BLOCK_META[type].label}: cannot be hidden`
+      }
+    ];
+  });
+}
+
+/** The editor adds only what the document prints, in a valid order; a crafted save is refused too. */
+function layoutProblems(
+  documentType: DocumentTemplateType,
+  template: Pick<DocumentTemplate, "blocks">,
+  edit: DocumentEdit
+): TextProblem[] {
+  const { added = [], order } = edit.settings;
+  const textOnly = extensionSupport(documentType) === "text";
+  const ids = new Set(template.blocks.map((block) => block.id));
+  const problem = (blockId: string, field: string, message: string) => ({
+    blockId,
+    field,
+    code: "invalidLayout" as const,
+    message
+  });
+  const problems: TextProblem[] = [];
+  for (const block of added) {
+    const { label, isBuiltIn } = BLOCK_META[block.type];
+    if (isBuiltIn) {
+      problems.push(
+        problem(block.id, "added", `${label}: cannot be added to one document`)
+      );
+    } else if (textOnly && block.type !== "field") {
+      problems.push(
+        problem(block.id, "added", `${label}: this document cannot print it`)
+      );
+    }
+    if (ids.has(block.id)) {
+      problems.push(
+        problem(block.id, "added", `${block.id}: another section has this id`)
+      );
+    }
+    ids.add(block.id);
+  }
+  const seen = new Set<string>();
+  for (const id of order ?? []) {
+    if (!ids.has(id) || seen.has(id)) {
+      problems.push(
+        problem(
+          "document",
+          "order",
+          `${id}: not a section of this document, or listed twice`
+        )
+      );
+    }
+    seen.add(id);
+  }
+  return problems;
+}
+
+function editTextProblems(
+  documentType: DocumentTemplateType,
+  template: Pick<DocumentTemplate, "blocks" | "settings">,
+  edit: DocumentEdit,
+  printed: Pick<DocumentTemplate, "blocks" | "settings">
+): TextProblem[] {
   return validateTemplateText({
     documentType,
     blocks: printed.blocks,
     settings: printed.settings
   }).filter(({ blockId, code, field }) => {
     if (code === "valueLocked") return true;
-    const change =
-      blockId === "document" ? edit.settings : edit.blocks[blockId];
-    return (
-      change?.text?.[field] !== undefined ||
-      change?.hide?.includes(field) === true ||
-      (field === "content" &&
-        change !== undefined &&
-        "content" in change &&
-        change.content !== undefined)
+    if (blockId === "document") {
+      return (
+        edit.settings.text?.[field] !== undefined ||
+        edit.settings.hide?.includes(field) === true
+      );
+    }
+    // A section this document added is the edit's own: each of its problems counts.
+    if (edit.settings.added?.some((block) => block.id === blockId)) return true;
+    const change = edit.blocks[blockId];
+    if (!change) return false;
+    // An own field's problem is named by the field, or by a piece of it ("rows.0.label").
+    const [head, index] = field.split(".");
+    const type = printed.blocks.find((b) => b.id === blockId)?.type;
+    const own = type ? ownEditFields(type).find((f) => f === head) : undefined;
+    if (
+      change.text?.[field] !== undefined ||
+      change.hide?.includes(field) === true
+    ) {
+      return true;
+    }
+    if (own === undefined || change[own] === undefined) return false;
+    if (own !== "rows") return true;
+    // A row the template also has keeps the template's problem, wherever
+    // the edit moved it.
+    const base = template.blocks.find((b) => b.id === blockId);
+    const baseRows = new Set(
+      (base?.type === "keyValue" ? base.rows : []).map((row) =>
+        JSON.stringify(row)
+      )
     );
+    return !baseRows.has(JSON.stringify(change.rows?.[Number(index)] ?? null));
   });
 }
 
@@ -300,6 +518,7 @@ export async function editToPrint(args: {
   draft:
     | (Pick<DocumentTemplate, "blocks" | "settings"> & {
         notes?: JSONContent | null;
+        partNumberDisplay?: PartNumberDisplay;
       })
     | null;
   readSaved: () => Promise<DocumentEdit | null>;
@@ -316,7 +535,13 @@ export async function editToPrint(args: {
   );
   return problems.length > 0
     ? { refused: problems.map((problem) => problem.message).join("\n") }
-    : { edit: { ...edit, notes: draft.notes } };
+    : {
+        edit: {
+          ...edit,
+          notes: draft.notes,
+          partNumberDisplay: draft.partNumberDisplay
+        }
+      };
 }
 
 /**

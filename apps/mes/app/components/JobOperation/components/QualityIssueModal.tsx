@@ -19,8 +19,8 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { qualityIssuePriority, qualityIssueValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { qualityIssuePriority, qualityIssueValidator } from "#/services/models";
+import { path } from "#/utils/path";
 
 export function QualityIssueModal({
   operationId,
@@ -83,7 +83,7 @@ function QualityIssueBody({
       defaultValues={{
         jobOperationId: operationId,
         description: "",
-        nonConformanceTypeId: issueTypes[0]?.id ?? "",
+        nonConformanceTypeId: "",
         priority: "Medium" as const,
         trackedEntityId: trackedEntityId ?? ""
       }}
@@ -104,6 +104,7 @@ function QualityIssueBody({
             name="nonConformanceTypeId"
             label={t`Issue Type`}
             size="lg"
+            autoSelectSingleOption
             options={issueTypes.map((type) => ({
               value: type.id,
               label: type.name

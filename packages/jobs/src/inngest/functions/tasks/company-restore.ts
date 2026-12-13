@@ -54,9 +54,264 @@ const restoreMarker = (
     identity: { restoreRunId: args.restoreRunId }
   });
 
+/** What a restore step reports to: the Inngest step's logger. */
+type Logger = Record<"info" | "warn" | "error", (...args: unknown[]) => void>;
+
+type RestoreRun = {
+  companyId: string;
+  userId: string;
+  filePath: string;
+  restoreRunId: string;
+  includeStorage: "none" | "all";
+};
+
+/**
+ * Writes the run's marker unless one exists. Its own step, so the restore can
+ * tell a marker the user removed (kept, dismissed, reverted during a retry
+ * backoff) from one never written.
+ */
+export async function claimCompanyRestore({
+  companyId,
+  userId,
+  filePath: name,
+  restoreRunId,
+  includeStorage
+}: RestoreRun) {
+  const marker = restoreMarker(getCarbonServiceRole(), {
+    companyId,
+    restoreRunId,
+    userId
+  });
+  if (!(await marker.read())) {
+    await startRun(marker, { filePath: name, includeStorage });
+  }
+}
+
+/**
+ * Replaces the company's data with a backup in place, after snapshotting it so
+ * a revert can undo it. The marker holds the snapshot until the restore is kept
+ * or reverted. A run already settled or resolved is skipped.
+ */
+export async function restoreCompanyFromBackup(
+  {
+    companyId,
+    userId,
+    filePath: name,
+    restoreRunId,
+    includeStorage
+  }: RestoreRun,
+  logger: Logger
+) {
+  const client = getCarbonServiceRole();
+  const db = getJobDatabaseClient();
+  const marker = restoreMarker(client, { companyId, restoreRunId, userId });
+
+  const existing = await marker.read();
+  const resume = resumeRun(existing);
+  if (resume === "skip") {
+    logger.info("Restore already settled or resolved, skipping", {
+      restoreRunId,
+      status: existing?.status ?? null
+    });
+    return { restoreRunId, skipped: true };
+  }
+
+  await startRun(marker, {
+    filePath: name,
+    includeStorage,
+    ...(existing?.startedAt ? { startedAt: existing.startedAt } : {})
+  });
+  const report = progressWriter(marker);
+
+  const listPresent = async () =>
+    includeStorage === "all"
+      ? new Set(
+          (await listCompanyFiles(client, companyId, companyId)).map(
+            (f) => f.path
+          )
+        )
+      : null;
+
+  // Files before `ready`, so the page reports complete only once the data
+  // and the files are in place. The data is committed by now: a storage
+  // error never fails the run over a loaded backup; it returns the note
+  // the ready run shows.
+  const MISSING_FILES =
+    "The data was restored, but some files could not be copied.";
+  const copyFiles = async (
+    backup: CompanyBackup,
+    present: Set<string> | null,
+    idRewrite: Map<string, string>
+  ): Promise<string | null> => {
+    if (!present) return null;
+    try {
+      const assets = {
+        files: backup.manifest.storage,
+        name,
+        sourceCompanyId: backup.manifest.sourceCompanyId,
+        companyId,
+        idRewrite
+      };
+      // Recorded before copying, so a revert can take back exactly the
+      // files this restore creates. A retry keeps an earlier attempt's.
+      const addedFiles = [
+        ...new Set([
+          ...(existing?.addedFiles ?? []),
+          ...assetTargets(assets)
+            .map((t) => t.target)
+            .filter((p) => !present.has(p))
+        ])
+      ];
+      await marker.write({ addedFiles });
+      const { failed } = await restoreAssetsFromBackup(
+        client,
+        assets,
+        (done, total) => report({ phase: "files", done, total })
+      );
+      return failed > 0 ? MISSING_FILES : null;
+    } catch (err) {
+      logger.error("Restore loaded the data but not its files", {
+        companyId,
+        restoreRunId,
+        error: err
+      });
+      return MISSING_FILES;
+    }
+  };
+
+  try {
+    if (resume === "finish") {
+      const catalog = await getCompanyTableCatalog(db);
+      const backup = await readBackupForLoad(client, companyId, name, catalog);
+      // An own restore loads ids verbatim (no rewrite), so its file phase
+      // repeats exactly. A foreign restore's ids were minted at random by
+      // the attempt that committed, and the paths they rewrite are lost.
+      const foreign = backup.manifest.sourceCompanyId !== companyId;
+      let note: string | null = null;
+      if (foreign && includeStorage === "all") {
+        note =
+          "The data was restored, but the job stopped before copying " +
+          "every file, and a restore from another company can't resume " +
+          "that. Some files may be missing.";
+        logger.warn("Resumed foreign restore without its files", {
+          companyId,
+          restoreRunId
+        });
+      } else {
+        note = await copyFiles(backup, await listPresent(), new Map());
+      }
+      await marker.write({ status: "ready", progress: null, error: note });
+      logger.info("Company restore resumed after its load committed", {
+        companyId,
+        restoreRunId
+      });
+      return { restoreRunId, resumed: true };
+    }
+
+    await requireBackupsEntitlement(companyId);
+    await assertNoPendingChange(client, companyId, { restoreRunId });
+
+    const catalog = await getCompanyTableCatalog(db);
+    const backup = await readBackupForLoad(client, companyId, name, catalog);
+    assertBackupImportable(catalog, backup);
+    const { targetGroupId, includeGroup } = await resolveRestoreScope(
+      client,
+      companyId
+    );
+
+    // A backup from ANOTHER company must re-stamp the chart of accounts onto
+    // this group, so it's only allowed when the group is this company's alone.
+    const foreign = backup.manifest.sourceCompanyId !== companyId;
+    if (foreign && !includeGroup) {
+      throw new Error(
+        !targetGroupId
+          ? "This backup is from a different company and carries a chart of " +
+              "accounts, but this company has no group to receive it."
+          : "This backup belongs to a different company. Restoring it " +
+              "replaces shared data (chart of accounts) used by the other " +
+              "companies in this group, so it's only allowed in a " +
+              "single-company environment."
+      );
+    }
+
+    // Referential-closure preflight — BEFORE the snapshot/wipe so a backup
+    // that would dangle a NOT-NULL FK fails with the complete list of gaps
+    // and leaves the company's data untouched, rather than throwing on the
+    // first bad row partway through the load. A company row's FK into shared
+    // substrate (global `material*`/currency rows the backup omits) is not a
+    // gap when the row exists in THIS target's seed — loadSubstrateIds probes
+    // the live target for exactly those ids so the guard doesn't false-flag
+    // them, while still catching a ref present in neither backup nor target.
+    const scan = await scanBackup(catalog, backup, { allIds: foreign });
+    const substrateIds = await loadSubstrateIds(
+      db,
+      catalog,
+      scan,
+      includeGroup
+        ? {}
+        : { liveGroup: { companyId, companyGroupId: targetGroupId } }
+    );
+    const closure = assertReferentiallyClosed(catalog, scan, substrateIds, {
+      groupLoaded: includeGroup
+    });
+    if (!closure.ok) {
+      throw new Error(`This backup can't be restored: ${closure.reason}`);
+    }
+
+    const snapshotPath = await takeSnapshot(client, db, marker, {
+      run: "restore",
+      runId: restoreRunId,
+      companyId,
+      userId,
+      record: { foreign, includeGroup },
+      onProgress: report
+    });
+
+    // Listed before the load, so a storage error here fails a run that
+    // has changed nothing yet.
+    const present = await listPresent();
+
+    // Atomic: if this throws, the company's data is untouched. A retry
+    // re-runs the wipe before the load, so it lands the same result. The
+    // marker's `applied` commits with the data.
+    const { rows, idRewrite } = await wipeAndLoad(db, catalog, backup, {
+      companyId,
+      remap: foreign ? { userId, substrateIds, scan } : null,
+      includeGroup,
+      targetGroupId,
+      onProgress: report,
+      markApplied: marker.markApplied
+    });
+
+    const note = await copyFiles(backup, present, idRewrite);
+
+    await marker.write({
+      status: "ready",
+      progress: null,
+      rows,
+      error: note
+    });
+    logger.info("Company restore complete — pending keep/revert", {
+      companyId,
+      restoreRunId,
+      rows,
+      foreign,
+      snapshotPath
+    });
+    return { restoreRunId, rows, snapshotPath };
+  } catch (err) {
+    logger.error("Company restore failed", {
+      companyId,
+      restoreRunId,
+      error: err
+    });
+    throw await failRun(marker, err);
+  }
+}
+
 /**
  * In-place restore. Snapshots the company's current data, wipes it, then loads
- * the backup. The marker holds the snapshot until the restore is kept or reverted.
+ * the backup.
  */
 export const companyRestoreFunction = inngest.createFunction(
   {
@@ -74,252 +329,52 @@ export const companyRestoreFunction = inngest.createFunction(
   },
   { event: "carbon/company-restore" },
   async ({ event, step, logger }) => {
-    const {
-      companyId,
-      userId,
-      filePath: name,
-      restoreRunId,
-      includeStorage
-    } = event.data;
-
-    // Its own step, so the work step below can tell a marker the user removed
-    // (kept, dismissed, reverted during a retry backoff) from one never written.
-    await step.run("claim-restore", async () => {
-      const marker = restoreMarker(getCarbonServiceRole(), {
-        companyId,
-        restoreRunId,
-        userId
-      });
-      if (!(await marker.read())) {
-        await startRun(marker, { filePath: name, includeStorage });
-      }
-    });
-
-    return await step.run("restore-company", async () => {
-      const client = getCarbonServiceRole();
-      const db = getJobDatabaseClient();
-      const marker = restoreMarker(client, { companyId, restoreRunId, userId });
-
-      const existing = await marker.read();
-      const resume = resumeRun(existing);
-      if (resume === "skip") {
-        logger.info("Restore already settled or resolved, skipping", {
-          restoreRunId,
-          status: existing?.status ?? null
-        });
-        return { restoreRunId, skipped: true };
-      }
-
-      await startRun(marker, {
-        filePath: name,
-        includeStorage,
-        ...(existing?.startedAt ? { startedAt: existing.startedAt } : {})
-      });
-      const report = progressWriter(marker);
-
-      const listPresent = async () =>
-        includeStorage === "all"
-          ? new Set(
-              (await listCompanyFiles(client, companyId, companyId)).map(
-                (f) => f.path
-              )
-            )
-          : null;
-
-      // Files before `ready`, so the page reports complete only once the data
-      // and the files are in place. The data is committed by now: a storage
-      // error never fails the run over a loaded backup; it returns the note
-      // the ready run shows.
-      const MISSING_FILES =
-        "The data was restored, but some files could not be copied.";
-      const copyFiles = async (
-        backup: CompanyBackup,
-        present: Set<string> | null,
-        idRewrite: Map<string, string>
-      ): Promise<string | null> => {
-        if (!present) return null;
-        try {
-          const assets = {
-            files: backup.manifest.storage,
-            name,
-            sourceCompanyId: backup.manifest.sourceCompanyId,
-            companyId,
-            idRewrite
-          };
-          // Recorded before copying, so a revert can take back exactly the
-          // files this restore creates. A retry keeps an earlier attempt's.
-          const addedFiles = [
-            ...new Set([
-              ...(existing?.addedFiles ?? []),
-              ...assetTargets(assets)
-                .map((t) => t.target)
-                .filter((p) => !present.has(p))
-            ])
-          ];
-          await marker.write({ addedFiles });
-          const { failed } = await restoreAssetsFromBackup(
-            client,
-            assets,
-            (done, total) => report({ phase: "files", done, total })
-          );
-          return failed > 0 ? MISSING_FILES : null;
-        } catch (err) {
-          logger.error("Restore loaded the data but not its files", {
-            companyId,
-            restoreRunId,
-            error: err instanceof Error ? err.message : String(err)
-          });
-          return MISSING_FILES;
-        }
-      };
-
-      try {
-        if (resume === "finish") {
-          const catalog = await getCompanyTableCatalog(db);
-          const backup = await readBackupForLoad(
-            client,
-            companyId,
-            name,
-            catalog
-          );
-          // An own restore loads ids verbatim (no rewrite), so its file phase
-          // repeats exactly. A foreign restore's ids were minted at random by
-          // the attempt that committed, and the paths they rewrite are lost.
-          const foreign = backup.manifest.sourceCompanyId !== companyId;
-          let note: string | null = null;
-          if (foreign && includeStorage === "all") {
-            note =
-              "The data was restored, but the job stopped before copying " +
-              "every file, and a restore from another company can't resume " +
-              "that. Some files may be missing.";
-            logger.warn("Resumed foreign restore without its files", {
-              companyId,
-              restoreRunId
-            });
-          } else {
-            note = await copyFiles(backup, await listPresent(), new Map());
-          }
-          await marker.write({ status: "ready", progress: null, error: note });
-          logger.info("Company restore resumed after its load committed", {
-            companyId,
-            restoreRunId
-          });
-          return { restoreRunId, resumed: true };
-        }
-
-        await requireBackupsEntitlement(companyId);
-        await assertNoPendingChange(client, companyId, { restoreRunId });
-
-        const catalog = await getCompanyTableCatalog(db);
-        const backup = await readBackupForLoad(
-          client,
-          companyId,
-          name,
-          catalog
-        );
-        assertBackupImportable(catalog, backup);
-        const { targetGroupId, includeGroup } = await resolveRestoreScope(
-          client,
-          companyId
-        );
-
-        // A backup from ANOTHER company must re-stamp the chart of accounts onto
-        // this group, so it's only allowed when the group is this company's alone.
-        const foreign = backup.manifest.sourceCompanyId !== companyId;
-        if (foreign && !includeGroup) {
-          throw new Error(
-            !targetGroupId
-              ? "This backup is from a different company and carries a chart of " +
-                  "accounts, but this company has no group to receive it."
-              : "This backup belongs to a different company. Restoring it " +
-                  "replaces shared data (chart of accounts) used by the other " +
-                  "companies in this group, so it's only allowed in a " +
-                  "single-company environment."
-          );
-        }
-
-        // Referential-closure preflight — BEFORE the snapshot/wipe so a backup
-        // that would dangle a NOT-NULL FK fails with the complete list of gaps
-        // and leaves the company's data untouched, rather than throwing on the
-        // first bad row partway through the load. A company row's FK into shared
-        // substrate (global `material*`/currency rows the backup omits) is not a
-        // gap when the row exists in THIS target's seed — loadSubstrateIds probes
-        // the live target for exactly those ids so the guard doesn't false-flag
-        // them, while still catching a ref present in neither backup nor target.
-        const scan = await scanBackup(catalog, backup, { allIds: foreign });
-        const substrateIds = await loadSubstrateIds(
-          db,
-          catalog,
-          scan,
-          includeGroup
-            ? {}
-            : { liveGroup: { companyId, companyGroupId: targetGroupId } }
-        );
-        const closure = assertReferentiallyClosed(catalog, scan, substrateIds, {
-          groupLoaded: includeGroup
-        });
-        if (!closure.ok) {
-          throw new Error(`This backup can't be restored: ${closure.reason}`);
-        }
-
-        const snapshotPath = await takeSnapshot(client, db, marker, {
-          run: "restore",
-          runId: restoreRunId,
-          companyId,
-          userId,
-          record: { foreign, includeGroup },
-          onProgress: report
-        });
-
-        // Listed before the load, so a storage error here fails a run that
-        // has changed nothing yet.
-        const present = await listPresent();
-
-        // Atomic: if this throws, the company's data is untouched. A retry
-        // re-runs the wipe before the load, so it lands the same result. The
-        // marker's `applied` commits with the data.
-        const { rows, idRewrite } = await wipeAndLoad(db, catalog, backup, {
-          companyId,
-          remap: foreign ? { userId, substrateIds, scan } : null,
-          includeGroup,
-          targetGroupId,
-          onProgress: report,
-          markApplied: marker.markApplied
-        });
-
-        const note = await copyFiles(backup, present, idRewrite);
-
-        await marker.write({
-          status: "ready",
-          progress: null,
-          rows,
-          error: note
-        });
-        logger.info("Company restore complete — pending keep/revert", {
-          companyId,
-          restoreRunId,
-          rows,
-          foreign,
-          snapshotPath
-        });
-        return { restoreRunId, rows, snapshotPath };
-      } catch (err) {
-        logger.error("Company restore failed", {
-          companyId,
-          restoreRunId,
-          error: err instanceof Error ? err.message : String(err)
-        });
-        throw await failRun(marker, err);
-      }
-    });
+    // Its own step: see claimCompanyRestore.
+    await step.run("claim-restore", () => claimCompanyRestore(event.data));
+    return await step.run("restore-company", () =>
+      restoreCompanyFromBackup(event.data, logger)
+    );
   }
 );
 
-/**
- * Keep an in-place restore, or dismiss a failed one: delete the snapshot and the
- * marker. No entitlement gate: it only resolves an already-gated restore, and a
- * lapsed entitlement must not strand the snapshot.
- */
+/** Keeps an in-place restore, or dismisses a failed one: deletes the snapshot
+ *  and the marker. */
+export async function keepCompanyRestore(
+  { companyId, restoreRunId }: { companyId: string; restoreRunId: string },
+  logger: Logger
+) {
+  const client = getCarbonServiceRole();
+  const kept = await keepRun(
+    client,
+    restoreMarker(client, { companyId, restoreRunId }),
+    companyId
+  );
+  logger.info("Company restore kept", { companyId, restoreRunId, kept });
+  return { restoreRunId, kept };
+}
+
+/** Undoes an in-place restore: wipes again and reloads the snapshot. */
+export async function revertCompanyRestore(
+  { companyId, restoreRunId }: { companyId: string; restoreRunId: string },
+  logger: Logger
+) {
+  const client = getCarbonServiceRole();
+  const result = await revertRun(
+    client,
+    getJobDatabaseClient(),
+    restoreMarker(client, { companyId, restoreRunId }),
+    companyId
+  );
+  logger.info("Company restore revert", {
+    companyId,
+    restoreRunId,
+    ...result
+  });
+  return { restoreRunId, ...result };
+}
+
+/** No entitlement gate: it only resolves an already-gated restore, and a
+ *  lapsed entitlement must not strand the snapshot. */
 export const companyRestoreFinalizeFunction = inngest.createFunction(
   {
     id: "company-restore-finalize",
@@ -327,26 +382,14 @@ export const companyRestoreFinalizeFunction = inngest.createFunction(
     concurrency: PER_COMPANY_CONCURRENCY
   },
   { event: "carbon/company-restore-finalize" },
-  async ({ event, step, logger }) => {
-    const { companyId, restoreRunId } = event.data;
-    return await step.run("finalize-restore", async () => {
-      const client = getCarbonServiceRole();
-      const kept = await keepRun(
-        client,
-        restoreMarker(client, { companyId, restoreRunId }),
-        companyId
-      );
-      logger.info("Company restore kept", { companyId, restoreRunId, kept });
-      return { restoreRunId, kept };
-    });
-  }
+  async ({ event, step, logger }) =>
+    await step.run("finalize-restore", () =>
+      keepCompanyRestore(event.data, logger)
+    )
 );
 
-/**
- * Undo an in-place restore: wipe again and reload the snapshot. No entitlement
- * gate (see finalize): a lapsed entitlement must not strand the company
- * mid-restore.
- */
+/** No entitlement gate (see finalize): a lapsed entitlement must not strand
+ *  the company mid-restore. */
 export const companyRestoreRevertFunction = inngest.createFunction(
   {
     id: "company-restore-revert",
@@ -362,22 +405,8 @@ export const companyRestoreRevertFunction = inngest.createFunction(
     }
   },
   { event: "carbon/company-restore-revert" },
-  async ({ event, step, logger }) => {
-    const { companyId, restoreRunId } = event.data;
-    return await step.run("revert-restore", async () => {
-      const client = getCarbonServiceRole();
-      const result = await revertRun(
-        client,
-        getJobDatabaseClient(),
-        restoreMarker(client, { companyId, restoreRunId }),
-        companyId
-      );
-      logger.info("Company restore revert", {
-        companyId,
-        restoreRunId,
-        ...result
-      });
-      return { restoreRunId, ...result };
-    });
-  }
+  async ({ event, step, logger }) =>
+    await step.run("revert-restore", () =>
+      revertCompanyRestore(event.data, logger)
+    )
 );

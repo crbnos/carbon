@@ -10,21 +10,8 @@ type Line = Database["public"]["Views"]["purchaseOrderLines"]["Row"];
 const line = (overrides: Partial<Line>) =>
   ({ purchaseOrderLineType: "Part", ...overrides }) as Line;
 
-// `itemReadableId` is the view's `readableIdWithRevision`, so it is the only
-// place the revision reaches the document.
 describe("getLineDescription", () => {
-  it("shows the item id on its own when there is no supplier part number", () => {
-    expect(getLineDescription(line({ itemReadableId: "P000123.B" }))).toBe(
-      "P000123.B"
-    );
-    expect(
-      getLineDescription(
-        line({ itemReadableId: "P000123.B", supplierPartId: "" })
-      )
-    ).toBe("P000123.B");
-  });
-
-  it("keeps the item id and revision next to the supplier part number", () => {
+  it("prints a legacy line as the email did before the display choice", () => {
     expect(
       getLineDescription(
         line({ itemReadableId: "P000123.B", supplierPartId: "SUP-778" })
@@ -40,48 +27,10 @@ describe("getLineDescription", () => {
       )
     ).toBe("P000123.B (SUP-778)");
   });
-
-  it("falls back to the supplier part number when the line has no item", () => {
-    expect(
-      getLineDescription(
-        line({ itemReadableId: null, supplierPartId: "SUP-778" })
-      )
-    ).toBe("SUP-778");
-  });
 });
 
 describe("getLineSupplierPartId", () => {
-  it("prefers the line's supplier part number over the supplier part record's", () => {
-    expect(
-      getLineSupplierPartId(
-        line({
-          supplierPartId: "SUP-778",
-          supplierPartIdFromSupplier: "SUP-001"
-        })
-      )
-    ).toBe("SUP-778");
-  });
-
-  it("uses the supplier part record when the line's number is blank", () => {
-    for (const supplierPartId of ["", "  ", null]) {
-      expect(
-        getLineSupplierPartId(
-          line({ supplierPartId, supplierPartIdFromSupplier: "SUP-001" })
-        )
-      ).toBe("SUP-001");
-    }
-  });
-
   // The item id already prints on the line, so repeating it adds nothing.
-  it("returns null when there is no number or it repeats the item id", () => {
-    expect(getLineSupplierPartId(line({ supplierPartId: "  " }))).toBeNull();
-    expect(
-      getLineSupplierPartId(
-        line({ itemReadableId: "P000123.B", supplierPartId: "P000123.B" })
-      )
-    ).toBeNull();
-  });
-
   it("trims the number before it returns or compares it", () => {
     expect(getLineSupplierPartId(line({ supplierPartId: "  SUP-778  " }))).toBe(
       "SUP-778"

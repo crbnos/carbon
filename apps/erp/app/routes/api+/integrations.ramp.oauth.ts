@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getAppUrl } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import { classify } from "@carbon/database/database-error";
 import { Ramp } from "@carbon/ee";
-import { rampOnInstall } from "@carbon/ee/ramp/hooks.server";
 import {
   buildRampClient,
   exchangeRampOAuthCode,
@@ -15,15 +15,16 @@ import {
   patchRampOAuthCredentials,
   resolveConnectedProviderName
 } from "@carbon/ee/ramp.server";
+import { rampOnInstall } from "@carbon/ee/ramp/hooks.server";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation, redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import type { IntegrationErrorCode } from "~/modules/settings/integration-errors";
-import { integrationErrorSearch } from "~/modules/settings/integration-errors";
+import type { IntegrationErrorCode } from "~/modules/settings/settings.utils";
+import { integrationErrorSearch } from "~/modules/settings/settings.utils";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
-// nodejs runtime: the code exchange uses the OAuth app's client secret.
+/** nodejs runtime: the code exchange uses the OAuth app's client secret. */
 export const config = {
   runtime: "nodejs"
 };
@@ -95,8 +96,8 @@ async function readAccountingConnectionProvider(
  * mapping happens afterwards in the integration's Details drawer.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { userId, companyId } = await requirePermissions(request, {
-    update: "settings"
+  const { userId, companyId } = await authorize(request, {
+    "settings.integrations": "Edit"
   });
 
   const url = new URL(request.url);
@@ -176,10 +177,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       updatedBy: userId
     });
   } catch (error) {
-    // The one-active-per-role trigger raises 23505. Ramp's authorization
+    // The one-active-per-role trigger raises a duplicate. Ramp's authorization
     // already succeeded at this point, so the honest report is "another spend
     // integration holds the slot", not a generic save failure.
-    if (isUniqueViolation(error)) {
+    if (classify(error)?.kind === "duplicate") {
       logger.error("Ramp connect refused — a spend integration is active", {
         companyId
       });

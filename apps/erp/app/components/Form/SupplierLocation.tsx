@@ -5,7 +5,7 @@
 import type { CreatableComboboxProps } from "@carbon/form";
 import { CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { formatAddress } from "@carbon/utils";
+import { formatAddress } from "@carbon/utils/address";
 import { useMemo, useRef } from "react";
 import { useDrawerItem } from "~/hooks";
 import type { getSupplierLocations } from "~/modules/purchasing/purchasing.service";

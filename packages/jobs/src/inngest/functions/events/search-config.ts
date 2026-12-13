@@ -19,7 +19,6 @@ export type SearchLookup = {
   global?: true;
 };
 
-// Configuration for each entity type's search indexing
 export type SearchEntityConfig = {
   entityType: string;
   getTitle: (record: Record<string, any>) => string;
@@ -30,7 +29,7 @@ export type SearchEntityConfig = {
   lookups?: SearchLookup[];
 };
 
-// Entity configurations matching the existing sync functions
+/** Entity configurations matching the existing sync functions */
 export const SEARCH_ENTITY_CONFIGS: Record<string, SearchEntityConfig> = {
   employee: {
     entityType: "employee",

@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import {
   Hidden,
   ValidatedForm,
@@ -34,7 +34,7 @@ import {
   Switch,
   toast
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -58,7 +58,6 @@ import {
 import { ProjectLabelsGrid } from "~/modules/projects/ui/Settings/ProjectLabelsGrid";
 import { ProjectStatesGrid } from "~/modules/projects/ui/Settings/ProjectStatesGrid";
 import { certificationTextsValidator } from "~/modules/settings/settings.models";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -71,12 +70,12 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { api, client, companyId } = await authorize(request, {
+    "settings.projects": "View"
   });
 
   const [companySettings, states, labels] = await Promise.all([
-    getCompanySettings(client, companyId),
+    api.settings.getCompanySettings({}),
     getProjectStates(client, companyId),
     getProjectLabels(client, companyId)
   ]);
@@ -93,10 +92,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }
   }
   if (!companySettings.data) {
-    logger.error("Failed to load company settings", {
-      companyId,
-      error: companySettings.error
-    });
     throw redirect(
       path.to.settings,
       await flash(
@@ -124,8 +119,8 @@ const SETTING_BY_INTENT = {
  * `{ error }` back; the buttons read `message`.
  */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "settings"
+  const { api, client, companyId, userId } = await authorize(request, {
+    "settings.projects": "Edit"
   });
 
   const formData = await request.formData();
@@ -165,7 +160,7 @@ export async function action({ request }: ActionFunctionArgs) {
       if (result.error) {
         return refuse(
           result.error,
-          result.error.code === "23505"
+          classify(result.error)?.kind === "duplicate"
             ? "A state with this name already exists"
             : "Failed to save the state"
         );
@@ -218,7 +213,7 @@ export async function action({ request }: ActionFunctionArgs) {
       if (result.error) {
         return refuse(
           result.error,
-          result.error.code === "23505"
+          classify(result.error)?.kind === "duplicate"
             ? "A label with this name already exists"
             : "Failed to save the label"
         );
@@ -237,7 +232,6 @@ export async function action({ request }: ActionFunctionArgs) {
         if (validation.error) return validationError(validation.error);
         texts = validation.data;
       }
-      const api = await carbon(request);
       const update = await api.settings.updateTimeSettings({
         timekeepingControls: enabled ? "DCAA" : "Standard",
         ...texts
@@ -266,7 +260,6 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   const field = SETTING_BY_INTENT[intent as keyof typeof SETTING_BY_INTENT];
-  const api = await carbon(request);
   const update = await api.settings.updateProjectSettings({
     [field]: formData.get("enabled") === "true"
   });
@@ -347,6 +340,7 @@ export default function ProjectsSettingsRoute() {
                 <Trans>Require approval of timesheets</Trans>
               </span>
               <Switch
+                aria-label={t`Require approval of timesheets`}
                 checked={companySettings.timesheetApprovalRequired ?? false}
                 onCheckedChange={(checked) =>
                   toggle("timesheetApproval", checked)
@@ -375,6 +369,7 @@ export default function ProjectsSettingsRoute() {
                 <Trans>Require an element on every project charge</Trans>
               </span>
               <Switch
+                aria-label={t`Require an element on every project charge`}
                 checked={companySettings.requireProjectElement ?? false}
                 onCheckedChange={(checked) => toggle("requireElement", checked)}
                 disabled={isToggling}
@@ -402,6 +397,7 @@ export default function ProjectsSettingsRoute() {
                 <Trans>Use DCAA controls</Trans>
               </span>
               <Switch
+                aria-label={t`Use DCAA controls`}
                 checked={isDcaa}
                 onCheckedChange={toggleGovernmentContracting}
                 disabled={isToggling}

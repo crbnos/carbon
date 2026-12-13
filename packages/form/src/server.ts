@@ -3,8 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { data } from "react-router";
-import type { FORM_DEFAULTS_FIELD } from "./internal/constants";
-import { formDefaultValuesKey } from "./internal/constants";
 import type { ValidatorError } from "./validation/types";
 
 /**
@@ -29,24 +27,9 @@ export function validationError(
   return data(
     {
       fieldErrors: error.fieldErrors,
-      subaction: error.subaction,
       repopulateFields,
       formId: error.formId
     },
     { status: 422, ...init }
   );
 }
-
-export type FormDefaults = {
-  [formDefaultsKey: `${typeof FORM_DEFAULTS_FIELD}_${string}`]: any;
-};
-
-// FIXME: Remove after https://github.com/egoist/tsup/issues/813 is fixed
-export type internal_FORM_DEFAULTS_FIELD = typeof FORM_DEFAULTS_FIELD;
-
-export const setFormDefaults = <DataType = any>(
-  formId: string,
-  defaultValues: Partial<DataType>
-): FormDefaults => ({
-  [formDefaultValuesKey(formId)]: defaultValues
-});

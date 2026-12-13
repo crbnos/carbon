@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { isInternalEmail } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
 import type { ActionFunctionArgs } from "react-router";
 import { signBackupStaging } from "~/modules/settings/settings.service";
 import { onboardingBackupPrefix } from "~/services/onboarding.server";
@@ -17,9 +17,13 @@ import { onboardingBackupPrefix } from "~/services/onboarding.server";
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, email } = await requirePermissions(request, {
-    allowPortalAccounts: true
-  });
+  const { userId, email } = await authorize(
+    request,
+    {},
+    // Onboarding acts on the user's own account: a portal-only user may
+    // still create a company of their own.
+    { allowPortalAccounts: true }
+  );
   if (!isInternalEmail(email)) {
     throw new Response("Forbidden", { status: 403 });
   }

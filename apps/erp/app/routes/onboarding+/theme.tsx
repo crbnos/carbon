@@ -20,8 +20,9 @@ import {
   useThemePreview,
   VStack
 } from "@carbon/react";
-import type { Theme } from "@carbon/utils";
-import { redirect, themes } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import type { Theme } from "@carbon/utils/themes";
+import { themes } from "@carbon/utils/themes";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -100,12 +101,12 @@ export default function OnboardingTheme() {
     applyThemeColors(t);
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     const t = themes.find((t) => t.name === theme);
     if (t) {
       applyThemeColors(t);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [mode]);
 
   const { next, previous } = useOnboarding();

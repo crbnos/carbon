@@ -12,9 +12,6 @@ import { generateHTML, isRichTextEmpty, RichTextView } from "./HTML";
 
 describe("RichTextView", () => {
   it("fills in the text when it hydrates the server's empty markup", () => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     const doc = {
       type: "doc",
       content: [
@@ -65,5 +62,34 @@ describe("rich text stored as a string", () => {
   it("treats an empty string as empty", () => {
     expect(generateHTML("" as never)).toBe("");
     expect(isRichTextEmpty("" as never)).toBe(true);
+  });
+});
+
+// The MES turns part mentions in a work instruction into buttons: they must
+// reach the page focusable, and stay plain everywhere else.
+describe("mentions", () => {
+  const doc = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "mention", attrs: { id: "item_1", label: "M4 Fastener" } }
+        ]
+      }
+    ]
+  };
+
+  it("renders focusable buttons when asked", () => {
+    const html = generateHTML(doc as never, { interactiveMentions: true });
+    expect(html).toContain('role="button"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('data-id="item_1"');
+  });
+
+  it("renders plain chips by default", () => {
+    const html = generateHTML(doc as never);
+    expect(html).not.toContain("role=");
+    expect(html).toContain('data-id="item_1"');
   });
 });

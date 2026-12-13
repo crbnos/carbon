@@ -13,22 +13,24 @@ import type {
   WarehouseTransferSpec
 } from "../../types.ts";
 
-// Opening inventory — realistic quantities for a contract machine shop.
-// Parts that are bought (Buy replenishment) get stock; Make parts do not.
-// Every `shelf` must match a ShelfSpec name in foundation.ts or the row is lost.
+/**
+ * Opening inventory — realistic quantities for a contract machine shop.
+ * Parts that are bought (Buy replenishment) get stock; Make parts do not.
+ * Every `shelf` must match a ShelfSpec name in foundation.ts or the row is lost.
+ */
 export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "HW-SHCS-M6", qty: 800, shelf: "B1-L1" },
   { item: "HW-SHCS-M10", qty: 500, shelf: "B1-L1" },
   { item: "HW-DOWEL-8", qty: 300, shelf: "B1-L2" },
   { item: "INS-HELI-M6", qty: 400, shelf: "B1-L2" },
-  { item: "BRG-DBL-6205", qty: 24, shelf: "B1-L3" },
+  { item: "BRG-DBL-6205", qty: 26, shelf: "B1-L3" },
   { item: "BRG-NDL-HK1512", qty: 30, shelf: "B1-L3" },
   { item: "SEAL-ORING-224", qty: 600, shelf: "B2-L1" },
   { item: "SPR-DIE-25", qty: 120, shelf: "B2-L1" },
   { item: "PIN-CLEVIS-12", qty: 90, shelf: "B2-L2" },
   { item: "BSH-BRZ-2012", qty: 140, shelf: "B2-L2" },
   { item: "CYL-HYD-40", qty: 6, shelf: "B2-L3" },
-  { item: "MAT-AL6061-BAR", qty: 626, shelf: "Bar-Stock" },
+  { item: "MAT-AL6061-BAR", qty: 629, shelf: "Bar-Stock" },
   { item: "MAT-AL5052-SHT", qty: 380, shelf: "Bar-Stock" },
   { item: "MAT-SS304-BAR", qty: 260, shelf: "Bar-Stock" },
   { item: "MAT-SS316-PLT", qty: 210, shelf: "Bar-Stock" },
@@ -38,10 +40,11 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "CN-DEBURR-MED", qty: 90, shelf: "B3-L1" }
 ];
 
-// Backs the tracked slice of the opening stock above.
+/** Backs the tracked slice of the opening stock above. */
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   {
     item: "BRG-DBL-6205",
+    shelf: "B1-L3",
     entities: [
       { readableId: "LOT-BRG-2611", quantity: 16 },
       { readableId: "LOT-BRG-2612", quantity: 8, expiresOffset: 30 },
@@ -50,6 +53,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   },
   {
     item: "CYL-HYD-40",
+    shelf: "B2-L3",
     entities: [
       { readableId: "CYL40-SN-0101", quantity: 1 },
       { readableId: "CYL40-SN-0102", quantity: 1 },
@@ -61,6 +65,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   },
   {
     item: "MAT-AL6061-BAR",
+    shelf: "Bar-Stock",
     entities: [
       { readableId: "LOT-AL6061-2610", quantity: 400 },
       { readableId: "LOT-AL6061-2611", quantity: 220 },
@@ -78,10 +83,26 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
         }
       }
     ]
+  },
+  {
+    item: "MAT-SS304-BAR",
+    shelf: "Bar-Stock",
+    entities: [
+      { readableId: "LOT-SS304-2610", quantity: 160 },
+      { readableId: "LOT-SS304-2611", quantity: 100 }
+    ]
+  },
+  {
+    item: "MAT-4140-BAR",
+    shelf: "Bar-Stock",
+    entities: [
+      { readableId: "LOT-4140-2610", quantity: 200 },
+      { readableId: "LOT-4140-2611", quantity: 140 }
+    ]
   }
 ];
 
-// LOT-BRG-2612 above expires in 30 days so the expiry chips show amber.
+/** LOT-BRG-2612 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
   { item: "BRG-DBL-6205", days: 365 }
 ];
@@ -185,7 +206,9 @@ export const INVENTORY_COUNTS: InventoryCountSpec[] = [
   }
 ];
 
-// Only the Completed move changes stock, so it's dated after the posted count above.
+/**
+ * Only the Completed move changes stock, so it's dated after the posted count above.
+ */
 export const STOCK_TRANSFERS: StockTransferSpec[] = [
   {
     key: "st-completed",
@@ -213,7 +236,7 @@ export const STOCK_TRANSFERS: StockTransferSpec[] = [
   }
 ];
 
-// HQ has no bins, so completed receipts land shelfless.
+/** HQ has no bins, so completed receipts land shelfless. */
 export const WAREHOUSE_TRANSFERS: WarehouseTransferSpec[] = [
   {
     key: "wt-completed",

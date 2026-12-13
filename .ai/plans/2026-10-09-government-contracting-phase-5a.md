@@ -1,11 +1,8 @@
 # Government Contracting Phase 5a — implementation plan
 
 **Spec:** .ai/specs/implemented/2026-10-09-government-contracting.md (Phase 5a: *an adequate system*)
-**Research:** .ai/research/government-contracting-layer.md
 **Branch:** projects-wbs-research-spec
 **Prerequisite:** these plans are done and committed:
-- `.ai/plans/2026-10-07-projects-phase-1a.md` and `.ai/plans/2026-10-08-projects-phase-1b.md` (`timesheetEntry`, `laborCategory`, `projectLedger.unallowable`, `post-timesheet`, `project-posting.ts`);
-- `.ai/plans/2026-10-09-field-service-phase-a.md`, Task 15 (the timesheet routes under `x+/timesheet`);
 - `.ai/plans/2026-10-09-project-billing-phase-4a.md` (`customerContractLine.fundedCost`, `fundedAmount`, `projectElementId`, `billingMethod`, the server function `create-project-billing-invoices`, the line billing drawer and its **Edit funding** modal).
 
 Task 1 checks each artifact. If one does not exist, STOP and report.
@@ -49,7 +46,7 @@ The spec leaves these points open. The plan decides them, and Task 34 records th
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/event-system.md`, `.claude/rules/csv-import-system.md` and `.claude/rules/projects-system.md` before Task 1.
+- Read `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/event-system.md`, `.claude/rules/csv-import-system.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files.
 - Never use JavaScript `Date`. Use `@internationalized/date` and the `datetime` helpers in `@carbon/utils`.
@@ -140,7 +137,6 @@ ls apps/erp/app/routes/x+/timesheet.tsx apps/erp/app/routes/x+/timesheet.update.
 **Depends on:** 1
 **Files:**
 - Create: `packages/database/supabase/migrations/<timestamp>_government-contracting-enums.sql`
-- Copy from (precedent): `.ai/plans/2026-10-09-field-service-phase-a.md` Task 1
 
 **Steps:**
 1. Run `pnpm db:migrate:new government-contracting-enums`.
@@ -1407,10 +1403,10 @@ pnpm db:check:datasets
 
 **Depends on:** 1–33
 **Files:**
-- Create: `.claude/rules/government-contracting.md` (with `paths:` for `packages/utils/src/timekeeping.ts`, `packages/utils/src/contract-funding.ts`, `packages/server-functions/src/save-timesheet-entry/**`, `packages/server-functions/src/submit-timesheet-week/**` and `apps/erp/app/modules/projects/ui/Timesheet/**`)
-- Modify: `.claude/rules/projects-system.md`, `.claude/rules/event-system.md` (the new sweep), `.claude/rules/csv-import-system.md` (the new table)
+- Create: `apps/erp/app/modules/projects/docs/government-contracting.md` (with `paths:` for `packages/utils/src/timekeeping.ts`, `packages/utils/src/contract-funding.ts`, `packages/server-functions/src/save-timesheet-entry/**`, `packages/server-functions/src/submit-timesheet-week/**` and `apps/erp/app/modules/projects/ui/Timesheet/**`)
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`, `.claude/rules/event-system.md` (the new sweep), `.claude/rules/csv-import-system.md` (the new table)
 - Modify: `packages/jobs/AGENTS.md`, `packages/server-functions/AGENTS.md`, `apps/erp/app/modules/projects/AGENTS.md`
-- Modify: `AGENTS.md` — a Task Router row: Government contracting (DCAA timekeeping, CLIN funding) → `.claude/rules/government-contracting.md`
+- Modify: `AGENTS.md` — a Task Router row: Government contracting (DCAA timekeeping, CLIN funding) → `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Create: `docs/content/docs/reference/government-contracting.mdx`
 - Modify: `.ai/specs/implemented/2026-10-09-government-contracting.md`
 
@@ -1436,8 +1432,7 @@ pnpm --filter @carbon/checks license-headers
 ## Task 35: Verify in the browser
 
 **Depends on:** 1–34
-**Files:**
-- Create: `.ai/playbooks/government-contracting-phase-5a.md` (written by `/test`)
+**Files:** none
 
 **Steps:**
 1. Run `/test` on a satellite dataset company with accounting on. Turn on DCAA mode in Settings → Timekeeping, with a window of 1 day and the timecard check on Block.
@@ -1453,12 +1448,10 @@ pnpm --filter @carbon/checks license-headers
    9. **Funding by ACRN:** funding actions of 50,000.00 and 30,000.00 make the line's funded cost 80,000.00. A Cost Plus invoice shows a separate amount per CLIN.
    10. **Labor transfer:** a moved entry needs a second approver. It shows on the labor transfers report.
    11. **Standard mode:** turn DCAA off. My Timesheet behaves as before, with no reason modal and no certification.
-3. Save the playbook to `.ai/playbooks/government-contracting-phase-5a.md`.
 
 **Verify:**
 ```bash
-ls .ai/playbooks/government-contracting-phase-5a.md
-# Expected: the file exists, and the /test run reports every step passed
+# Expected: the /test run reports every step passed
 ```
 
 **Out of scope:** Phases 5b, 5c and 5d.
@@ -1653,7 +1646,7 @@ ls .ai/playbooks/government-contracting-phase-5a.md
   7. The database test also checks that an unknown employee is a row error and a repeated row is skipped. Browser verification deferred. The new strings have an empty `msgstr` in the other locales; the branch-wide `/translate` run fills them.
 - Task 29:
   1. Steps 3.1 to 3.3 are one query, not one call per company: `companySettings` with `timekeepingControls = 'DCAA'`, `CROSS JOIN LATERAL get_missing_timesheet_days(company, company_today(company) - 1, …)`, and the employee's `user.fullName`. `company_today` is yesterday's base on the company's calendar in SQL, so the job reads no timezone and makes no query per company (the rule for the executor bans a query in a loop).
-  2. The events go out with `step.sendEvent` in chunks of 500 (`notify-missing-time-<n>`), not in one call. One send carries at most 512 KB (`.ai/lessons.md`), and a large company could exceed it in one send.
+  2. The events go out with `step.sendEvent` in chunks of 500 (`notify-missing-time-<n>`), not in one call. One send carries at most 512 KB, and a large company could exceed it in one send.
   3. A manager gets one notice per company and date that lists the names of their employees, sorted. An employee who is their own manager, or has no manager, gets only their own notice. `documentId` is the missed date. The text is the `body` ("No time entered for Oct 9, 2026"), and the content case reads nothing.
   4. `carbon/timesheet-missing-time.process` is declared in `packages/lib/src/events.ts`, beside the other pg_cron events. The plan does not list that file, but `inngest.createFunction` needs the event in the schema.
   5. The topic is General, the destinations are in-app and email (as `ContractFundingThreshold`), the topbar row has a clock icon, and both links open `path.to.timesheet`.
@@ -1693,7 +1686,7 @@ ls .ai/playbooks/government-contracting-phase-5a.md
   7. Browser verification deferred.
 - Task 33: `pnpm db:check:datasets` passes for all four datasets (satellite, robotics, precision, motor) with no change. No `COVERAGE` set in `validate.ts` is built from `timesheetEntryStatus`, so `Pending Employee Review` needs no `except` entry (step 2 does not apply). `pnpm db:check:backups` reports `packages/jobs/manifests/schema.json: restorable`. The task changes no code; this commit holds only the plan.
 - Task 34:
-  1. New rule `.claude/rules/government-contracting.md` (the `paths:` of the plan). `projects-system.md` points to it, notes the `unallowable` stamp and the charge restriction, and no longer names `submitTimesheetEntries`, which Task 16 removed. `event-system.md` names the new sweep; `csv-import-system.md` lists `payrollPeriodTotal` and describes its importer.
+  1. New rule `apps/erp/app/modules/projects/docs/government-contracting.md` (the `paths:` of the plan). `projects-system.md` points to it, notes the `unallowable` stamp and the charge restriction, and no longer names `submitTimesheetEntries`, which Task 16 removed. `event-system.md` names the new sweep; `csv-import-system.md` lists `payrollPeriodTotal` and describes its importer.
   2. `packages/jobs/AGENTS.md` (the `timesheet-missing-time` entry point), `packages/server-functions/AGENTS.md` (a 5a paragraph), `apps/erp/app/modules/projects/AGENTS.md` (the 5a tables, service functions and reports; the MES line now says the MES calls the 2 server functions), and the root Task Router row.
   3. `packages/database/AGENTS.md` gained the `./timesheet-readiness` row in the fix commit after Task 30.
   4. Docs: `docs/content/docs/reference/government-contracting.mdx`, in `reference/meta.json` and in the Projects group of `REFERENCE_GROUPS` (`docs/app/docs/layout.tsx`). `project-billing` was missing from every group, so it rendered ungrouped at the end of the sidebar; it now sits in the Projects group too. The page has one `<Screenshot>` slot (Settings → Timekeeping) and an `<AgentContext>` with the exact refusal texts.

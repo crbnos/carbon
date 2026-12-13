@@ -21,8 +21,9 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { path } from "~/utils/path";
-import RentalMoney from "./RentalMoney";
 import RentalStatus from "./RentalStatus";
 import type {
   RentalAgreement,
@@ -41,6 +42,7 @@ const RentalBillingPeriods = ({
   periods,
   invoiceLinks
 }: RentalBillingPeriodsProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
 
   const tierLabel = (unit: RentalBillingPeriod["rateUnitApplied"]) => {
@@ -129,9 +131,9 @@ const RentalBillingPeriods = ({
                     <Td className="text-right tabular-nums">{period.days}</Td>
                     <Td>{tierLabel(period.rateUnitApplied)}</Td>
                     <Td className="text-right">
-                      <RentalMoney
+                      <Money
                         value={period.amount}
-                        currencyCode={rentalAgreement.currencyCode}
+                        currency={rentalAgreement.currencyCode ?? baseCurrency}
                       />
                     </Td>
                     <Td>

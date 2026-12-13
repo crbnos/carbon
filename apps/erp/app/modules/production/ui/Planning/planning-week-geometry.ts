@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Pure geometry for the planning grid's Stock Availability strip. No JSX, no
-// lingui — unit-tested by apps/erp/test/planning-week-geometry.test.ts.
+// lingui — unit-tested by apps/erp/app/modules/production/ui/Planning/planning-week-geometry.test.ts.
 
 /**
  * Where the zero line sits and how tall each week's bar is, as PERCENTAGES of

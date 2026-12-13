@@ -2,8 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { DEFAULT_APP_ORIGIN, DEFAULT_MCP_ENDPOINT } from "@/components/api/config-constants";
+import {
+  DEFAULT_APP_ORIGIN,
+  DEFAULT_MCP_ENDPOINT
+} from "@/components/api/config-constants";
 import type { JsonSchemaNode } from "@/components/api/schema-table";
+import type { ToolClass } from "@/lib/tools-data";
 
 /**
  * Request samples for one Carbon API operation, in both transports it is reachable
@@ -36,7 +40,7 @@ export type SampleKey = `http.${HttpLang}` | "mcp";
 
 export const SAMPLE_KEYS: SampleKey[] = [
   ...HTTP_LANGS.map((l) => `http.${l}` as SampleKey),
-  "mcp",
+  "mcp"
 ];
 
 /** The shiki grammar to highlight each sample with. */
@@ -49,7 +53,7 @@ export const SAMPLE_GRAMMAR: Record<SampleKey, string> = {
   "http.java": "java",
   "http.php": "php",
   "http.ruby": "ruby",
-  mcp: "javascript",
+  mcp: "javascript"
 };
 
 /** Dropdown labels — the language's own spelling, not its key. */
@@ -73,7 +77,9 @@ function exampleArg(prop: unknown): unknown {
   const p = prop as JsonSchemaNode;
   if (Array.isArray(p.enum) && p.enum.length > 0) return p.enum[0];
   if (p.default !== undefined) return p.default;
-  const type = Array.isArray(p.type) ? p.type.find((t) => t !== "null") : p.type;
+  const type = Array.isArray(p.type)
+    ? p.type.find((t) => t !== "null")
+    : p.type;
   switch (type) {
     case "number":
     case "integer":
@@ -121,10 +127,17 @@ function indent(json: string, spaces: number): string {
   return json.split("\n").join(`\n${pad}`);
 }
 
+export const MCP_CALL_TOOL: Record<ToolClass, string> = {
+  READ: "call_read_tool",
+  WRITE: "call_write_tool",
+  DESTRUCTIVE: "call_destructive_tool"
+};
+
 export function buildOperationSamples(
   toolName: string,
   moduleSlug: string,
   schema: unknown,
+  classification: ToolClass,
   httpPath?: string
 ): Record<SampleKey, string> {
   const args = exampleArgs(schema);
@@ -136,8 +149,10 @@ export function buildOperationSamples(
   const curl = [
     `curl -X POST '${url}' \\`,
     `  -H 'Authorization: Bearer <api-key>' \\`,
-    hasArgs ? `  -H 'Content-Type: application/json' \\` : `  -H 'Content-Type: application/json'`,
-    ...(hasArgs ? [`  -d '${indent(body, 2)}'`] : []),
+    hasArgs
+      ? `  -H 'Content-Type: application/json' \\`
+      : `  -H 'Content-Type: application/json'`,
+    ...(hasArgs ? [`  -d '${indent(body, 2)}'`] : [])
   ].join("\n");
 
   const javascript = `const response = await fetch("${url}", {
@@ -164,10 +179,10 @@ response = requests.post(
 
 data = response.json()`;
 
-  // MCP reaches the same operation through the call_tool meta-tool, where the tool
-  // name keeps its module prefix.
+  // MCP reaches the same operation through the call tool of its classification,
+  // where the tool name keeps its module prefix.
   const mcp = `// POST ${DEFAULT_MCP_ENDPOINT}
-call_tool(${JSON.stringify({ name: toolName, arguments: args }, null, 2)})`;
+${MCP_CALL_TOOL[classification]}(${JSON.stringify({ name: toolName, arguments: args }, null, 2)})`;
 
   const go = `package main
 
@@ -266,7 +281,7 @@ data = JSON.parse(response.body)`;
     "http.java": java,
     "http.php": php,
     "http.ruby": ruby,
-    mcp,
+    mcp
   };
 }
 

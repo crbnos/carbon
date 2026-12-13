@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { Updateable } from "kysely";
 import { getJobDatabaseClient } from "../../../db";
 

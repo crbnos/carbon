@@ -50,8 +50,10 @@ const ICON: Record<string, ReactNode> = {
   controls: <LuSettings />
 };
 
-// Grouped secondary sidebar for /x/get-started, built from the package's page
-// registry. Carbon-only pages are filtered out for non-internal users.
+/**
+ * Grouped secondary sidebar for /x/get-started, built from the package's page
+ * registry. Carbon-only pages are filtered out for non-internal users.
+ */
 export function useImplementationSubmodules() {
   const { i18n } = useLingui();
   const { isInternal } = useFlags();

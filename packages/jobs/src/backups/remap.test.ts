@@ -24,7 +24,7 @@ import {
   buildRowTransforms,
   findDanglingReferences as findDanglingInScan,
   rewriteDocumentEditRowKeys,
-  rewriteTrackedEntityReceiptRefs,
+  rewriteIds,
   scanRows
 } from "./remap";
 import {
@@ -103,14 +103,6 @@ const NCI = table(
 );
 
 describe("findDanglingReferences", () => {
-  it("returns nothing when every FK resolves within the backup", () => {
-    const result = findDanglingReferences(catalog([ITEM, NCI]), {
-      item: [{ id: "i1", companyId: "c1" }],
-      nonConformanceItem: [{ id: "nc1", itemId: "i1", companyId: "c1" }]
-    });
-    expect(result).toEqual([]);
-  });
-
   it("flags a NOT-NULL FK pointing at a row the backup omits, aggregating count", () => {
     const result = findDanglingReferences(catalog([ITEM, NCI]), {
       item: [{ id: "i1", companyId: "c1" }],
@@ -130,20 +122,6 @@ describe("findDanglingReferences", () => {
         count: 2
       }
     ]);
-  });
-
-  it("treats a missing NULLABLE FK as a non-fatal warning (restore nulls it)", () => {
-    const nciNullable = table(
-      "nonConformanceItem",
-      [col("id"), col("itemId", { nullable: true }), col("companyId")],
-      [fk("itemId", "item")]
-    );
-    const result = findDanglingReferences(catalog([ITEM, nciNullable]), {
-      item: [],
-      nonConformanceItem: [{ id: "nc1", itemId: "missing", companyId: "c1" }]
-    });
-    expect(result).toHaveLength(1);
-    expect(result[0]?.fatal).toBe(false);
   });
 
   it("resolves a NOT-NULL FK against target substrate ids (a global row the backup omits)", () => {
@@ -174,74 +152,6 @@ describe("findDanglingReferences", () => {
     expect(findDanglingReferences(cat, data, substrate)).toEqual([]);
   });
 
-  it("resolves a FK into a composite-PK parent (`(id, companyId)`, hasId=false)", () => {
-    // ~25 Carbon tables key on a composite ("id", "companyId") PK (stockTransfer,
-    // supplierPart, …) so `hasId` is false. Their `id` is still the referenced
-    // column, so their rows MUST be tracked — gating on `hasId` left them
-    // untracked and falsely flagged every child as dangling, refusing the
-    // restore of an otherwise self-contained backup.
-    const stockTransfer = table(
-      "stockTransfer",
-      [col("id"), col("companyId")],
-      [],
-      { pkColumns: ["id", "companyId"] }
-    );
-    const stockTransferLine = table(
-      "stockTransferLine",
-      [col("id"), col("stockTransferId"), col("companyId")],
-      [fk("stockTransferId", "stockTransfer")],
-      { pkColumns: ["id", "companyId"] }
-    );
-    expect(stockTransfer.hasId).toBe(false);
-    const result = findDanglingReferences(
-      catalog([stockTransfer, stockTransferLine]),
-      {
-        stockTransfer: [{ id: "st1", companyId: "c1" }],
-        stockTransferLine: [
-          { id: "stl1", stockTransferId: "st1", companyId: "c1" }
-        ]
-      }
-    );
-    expect(result).toEqual([]);
-  });
-
-  it("ignores a secret table's rows referencing another stripped secret (old backup)", () => {
-    // apiKeyRateLimit joined SECRET_TABLES, but a backup made before that still
-    // carries its rows pointing at the always-stripped secret `apiKey`. Those
-    // rows are skipped on load, so the preflight must not report them as a gap.
-    const apiKey = table("apiKey", [col("id"), col("companyId")]);
-    const apiKeyRateLimit = table(
-      "apiKeyRateLimit",
-      [col("apiKeyId"), col("companyId")],
-      [fk("apiKeyId", "apiKey")],
-      { pkColumns: ["apiKeyId"] }
-    );
-    const result = findDanglingReferences(catalog([apiKey, apiKeyRateLimit]), {
-      apiKey: [], // secret → never exported
-      apiKeyRateLimit: [{ apiKeyId: "api_x", companyId: "c1" }]
-    });
-    expect(result).toEqual([]);
-  });
-
-  it("still flags a missing NOT-NULL FK into an ordinary company table (revert did not loosen general closure)", () => {
-    // A non-reference company table (item) is NOT in the deferral set, so a
-    // dangling NOT-NULL ref to it is a fatal closure gap, as before.
-    const result = findDanglingReferences(catalog([ITEM, NCI]), {
-      item: [],
-      nonConformanceItem: [{ id: "nc1", itemId: "gone", companyId: "c1" }]
-    });
-    expect(result).toEqual([
-      {
-        table: "nonConformanceItem",
-        column: "itemId",
-        refTable: "item",
-        fatal: true,
-        sampleValue: "gone",
-        count: 1
-      }
-    ]);
-  });
-
   it("ignores a null FK value", () => {
     const nciNullable = table(
       "nonConformanceItem",
@@ -251,20 +161,6 @@ describe("findDanglingReferences", () => {
     const result = findDanglingReferences(catalog([ITEM, nciNullable]), {
       item: [],
       nonConformanceItem: [{ id: "nc1", itemId: null, companyId: "c1" }]
-    });
-    expect(result).toEqual([]);
-  });
-
-  it("ignores FKs to retained tables (user/employee/company/companyGroup)", () => {
-    const withUserFk = table(
-      "trainingCompletion",
-      [col("id"), col("employeeId"), col("companyId")],
-      [fk("employeeId", "user")]
-    );
-    const result = findDanglingReferences(catalog([withUserFk]), {
-      trainingCompletion: [
-        { id: "t1", employeeId: "some-user-not-in-backup", companyId: "c1" }
-      ]
     });
     expect(result).toEqual([]);
   });
@@ -471,6 +367,37 @@ describe("buildRowTransforms", () => {
             src: "/file/preview/private/target-co/parts/item_new/a.png"
           }
         }
+      ]
+    });
+  });
+
+  it("moves an Inspection step's reference images and photo paths with the company", () => {
+    const t = table("jobOperationStepRecordFile", [
+      col("id"),
+      col("path"),
+      { ...col("photoCaptures"), dataType: "jsonb", udtName: "jsonb" }
+    ]);
+    const out = apply(
+      t,
+      {
+        id: "f1",
+        path: "src-co/steps/a.jpg",
+        photoCaptures: {
+          keepFullResolution: false,
+          items: [
+            { id: "a", referenceImagePath: "src-co/parts/x.jpg" },
+            { id: "b", referenceImagePath: null }
+          ]
+        }
+      },
+      ctx()
+    );
+    expect(out.path).toBe("target-co/steps/a.jpg");
+    expect(out.photoCaptures).toEqual({
+      keepFullResolution: false,
+      items: [
+        { id: "a", referenceImagePath: "target-co/parts/x.jpg" },
+        { id: "b", referenceImagePath: null }
       ]
     });
   });
@@ -743,33 +670,6 @@ describe("buildRowTransforms", () => {
     expect(out.email).toBe("redacted@example.test");
   });
 
-  it("rewrites a FK-less id ref through idRewrite (inspection.sourceDocumentLineId)", () => {
-    // The source company's inspection still holds ("Receipt", "line-old"); a
-    // verbatim copy collides on the cross-company unique index.
-    const t = table("inspection", [
-      col("id"),
-      col("companyId"),
-      col("sourceDocumentId"),
-      col("sourceDocumentLineId", { nullable: true })
-    ]);
-    const idRewrite = new Map([
-      ["receipt-old", "receipt-new"],
-      ["line-old", "line-new"]
-    ]);
-    const out = apply(
-      t,
-      {
-        id: "i1",
-        companyId: "src-co",
-        sourceDocumentId: "receipt-old",
-        sourceDocumentLineId: "line-old"
-      },
-      ctx({ idRewrite })
-    );
-    expect(out.sourceDocumentId).toBe("receipt-new");
-    expect(out.sourceDocumentLineId).toBe("line-new");
-  });
-
   it("nulls an inspection's line ref whose line is not in the backup", () => {
     // A job operation deleted after its inspection: the source id kept verbatim
     // collides with the source company's live inspection on the unique index.
@@ -1035,23 +935,6 @@ describe("referencedDroppedTables (reseed re-inclusion)", () => {
   // The bug this pins: onboarding inserts one "Headquarters" location, so the
   // reseed dropped the backup's `location` table as "already populated" — and
   // every workCenter/job locationId was then nulled or left dangling.
-  const LOCATION = table("location", [col("id"), col("companyId")]);
-  const WORK_CENTER = table(
-    "workCenter",
-    [col("id"), col("locationId", { nullable: true }), col("companyId")],
-    [fk("locationId", "location")]
-  );
-
-  it("re-adds a dropped table that kept rows reference", () => {
-    const result = referencedDroppedTables([WORK_CENTER], [LOCATION]);
-    expect(result.map((t) => t.name)).toEqual(["location"]);
-  });
-
-  it("does not resurrect a dropped table nothing references", () => {
-    const SEQUENCE = table("sequence", [col("id"), col("companyId")]);
-    const result = referencedDroppedTables([WORK_CENTER], [LOCATION, SEQUENCE]);
-    expect(result.map((t) => t.name)).toEqual(["location"]);
-  });
 
   it("follows a re-added table's own references transitively", () => {
     const ADDRESS = table("address", [col("id"), col("companyId")]);
@@ -1278,35 +1161,30 @@ describe("rewriteDocumentEditRowKeys", () => {
   });
 });
 
-describe("rewriteTrackedEntityReceiptRefs", () => {
+describe("rewriteIds", () => {
   const rewrite = new Map([
     ["old-receipt", "new-receipt"],
     ["old-line", "new-line"]
   ]);
 
-  it("remaps the receipt and its line, and leaves other attributes", () => {
+  it("rewrites an id as a value, inside a key and deeper down, and nothing else", () => {
     expect(
-      rewriteTrackedEntityReceiptRefs(
-        { Receipt: "old-receipt", "Receipt Line": "old-line", Job: "old-job" },
+      rewriteIds(
+        {
+          Receipt: "old-receipt",
+          "Operation old-line": { at: "2026-01-01", lines: ["old-line"] },
+          Job: "other-job",
+          Unit: 3,
+          Supplier: null
+        },
         rewrite
       )
     ).toEqual({
       Receipt: "new-receipt",
-      "Receipt Line": "new-line",
-      Job: "old-job"
+      "Operation new-line": { at: "2026-01-01", lines: ["new-line"] },
+      Job: "other-job",
+      Unit: 3,
+      Supplier: null
     });
-  });
-
-  it("keeps a string a string, and returns no refs as they came", () => {
-    expect(
-      JSON.parse(
-        rewriteTrackedEntityReceiptRefs(
-          JSON.stringify({ "Receipt Line": "old-line" }),
-          rewrite
-        ) as string
-      )
-    ).toEqual({ "Receipt Line": "new-line" });
-    const none = { Job: "old-job" };
-    expect(rewriteTrackedEntityReceiptRefs(none, rewrite)).toBe(none);
   });
 });

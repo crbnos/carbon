@@ -49,6 +49,16 @@ export async function loader() {
     })
   ]);
 
+  return healthResponse({ redisUp, databaseUp });
+}
+
+export function healthResponse({
+  redisUp,
+  databaseUp
+}: {
+  redisUp: boolean;
+  databaseUp: boolean;
+}): Response {
   const checks = {
     redis: redisUp ? "up" : "down",
     database: databaseUp ? "up" : "down"

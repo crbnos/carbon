@@ -26,7 +26,8 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Employee, Users } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
@@ -52,7 +53,7 @@ const ApprovalRuleForm = ({
   } = useUser();
   const currencyDecimals = useCurrencyDecimals(baseCurrencyCode);
   const isEditing = !!rule?.id;
-  const isDisabled = !permissions.can("update", "settings");
+  const isDisabled = !permissions.has({ "settings.approvalRules": "Edit" });
   const effectiveDocumentType = rule?.documentType || documentType;
   const defaultValues = rule
     ? {
@@ -79,6 +80,7 @@ const ApprovalRuleForm = ({
     <Drawer open={open} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "approvalRule")}
           validator={approvalRuleValidator}
           method="post"
           action={

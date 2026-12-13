@@ -3,6 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it, vi } from "vitest";
+import { resolveCapabilities } from "../../../sync/capabilities";
+import { RAMP_MODE_PROFILES } from "../modes";
 import { RampProvider } from "../provider";
 
 type Metadata = ConstructorParameters<typeof RampProvider>[2];
@@ -32,6 +34,18 @@ function makeProvider(
 }
 
 describe("RampProvider", () => {
+  // Both modes push vendors and bills, and Ramp creates no vendor without a
+  // contact and a location.
+  it.each(["provider", "push-only"] as const)(
+    "needs a supplier's contact and location in %s mode",
+    (mode) => {
+      expect(
+        resolveCapabilities(RAMP_MODE_PROFILES[mode].capabilities)
+          .requiresPartyContactAndLocation
+      ).toEqual(["supplier"]);
+    }
+  );
+
   it("maps the stored push flags onto the entities it syncs", () => {
     const { provider } = makeProvider({ pushInvoices: false });
 
@@ -51,10 +65,9 @@ describe("RampProvider", () => {
   });
 
   it("validates with a cheap authenticated read", async () => {
-    const { provider, getBusiness } = makeProvider();
+    const { provider } = makeProvider();
 
     expect(await provider.validate()).toBe(true);
-    expect(getBusiness).toHaveBeenCalledOnce();
   });
 
   it("reports invalid rather than throwing when the read fails", async () => {

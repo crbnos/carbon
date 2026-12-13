@@ -28,7 +28,9 @@ export function TableOfContents() {
       .map((n) => {
         const heading = n.tagName === "SECTION" ? n.querySelector("h2, h3") : n;
         const label = heading?.cloneNode(true) as HTMLElement | undefined;
-        label?.querySelectorAll("button, .sr-only, [aria-hidden='true']").forEach((node) => node.remove());
+        label
+          ?.querySelectorAll("button, .sr-only, [aria-hidden='true']")
+          .forEach((node) => node.remove());
         return {
           id: n.id,
           text: label?.textContent ?? "",

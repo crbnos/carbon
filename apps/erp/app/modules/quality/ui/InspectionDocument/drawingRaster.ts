@@ -10,7 +10,7 @@ import { closePdf, openPdf } from "@carbon/files/pdf";
 import {
   BALLOON_CALLOUT_STROKE,
   clippedBalloonToAnchorLine
-} from "@carbon/utils";
+} from "@carbon/utils/balloons";
 import { PDFDocument } from "pdf-lib";
 
 // ─── Anchor crop (vision analysis) ───────────────────────────────────────────

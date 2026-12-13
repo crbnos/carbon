@@ -1,7 +1,9 @@
 import { NotificationEmail } from "../NotificationEmail";
 
-// Preview fixture — mirrors what getNotificationContent builds for the
-// JobOperationMessage event. Not shipped (not exported from index.ts).
+/**
+ * Preview fixture — mirrors what getNotificationContent builds for the
+ * JobOperationMessage event. Not shipped (not exported from index.ts).
+ */
 export default function JobOperationMessagePreview() {
   return (
     <NotificationEmail
@@ -15,7 +17,8 @@ export default function JobOperationMessagePreview() {
       details={[
         {
           label: "Message",
-          value: "Deburr all edges"
+          value:
+            "Burr left on the second edge, please check before the next run"
         },
         {
           label: "Work center",

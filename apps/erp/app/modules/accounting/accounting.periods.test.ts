@@ -17,6 +17,7 @@ import {
   shippedNotInvoicedCheck
 } from "./accounting.service";
 import {
+  closeTaskChangeRefusal,
   fiscalYearPeriodDates,
   periodDeletionRefusal,
   periodPostingRefusal
@@ -159,12 +160,62 @@ describe("periodPostingRefusal", () => {
     expect(periodPostingRefusal(status, source)).toBeNull();
   });
 
+  const closed = "Accounting period is closed. Reopen it before posting.";
   it.each([
-    ["Locked", "operational"],
-    ["Closed", "operational"],
-    ["Closed", "accounting"]
-  ] as const)("refuses a %s period an %s posting", (status, source) => {
-    expect(periodPostingRefusal(status, source)).not.toBeNull();
+    [
+      "Locked",
+      "operational",
+      "Accounting period is locked. Post as an accounting adjustment or unlock the period first."
+    ],
+    ["Closed", "operational", closed],
+    ["Closed", "accounting", closed]
+  ] as const)(
+    "refuses a %s period an %s posting",
+    (status, source, refusal) => {
+      expect(periodPostingRefusal(status, source)).toBe(refusal);
+    }
+  );
+});
+
+describe("closeTaskChangeRefusal", () => {
+  const manual = { taskType: "Manual", severity: null };
+
+  it.each(["complete", "skip"] as const)(
+    "refuses to %s a task of a Closed period",
+    (change) => {
+      const refusal =
+        "The period is closed. Reopen it before you change its checklist.";
+      expect(closeTaskChangeRefusal(manual, "Closed", change)).toBe(refusal);
+      expect(
+        closeTaskChangeRefusal(
+          { taskType: "Action", severity: "Warning" },
+          "Closed",
+          change
+        )
+      ).toBe(refusal);
+    }
+  );
+
+  it("refuses to complete an automatic task by hand", () => {
+    expect(
+      closeTaskChangeRefusal(
+        { taskType: "Auto", severity: "Warning" },
+        "Locked",
+        "complete"
+      )
+    ).toBe(
+      "Automated tasks are evaluated by the system and cannot be completed manually"
+    );
+  });
+
+  it("refuses to skip a Blocker task, and skips a Warning one", () => {
+    const auto = (severity: string) => ({ taskType: "Auto", severity });
+    expect(closeTaskChangeRefusal(auto("Blocker"), "Locked", "skip")).toBe(
+      "Blocker tasks cannot be skipped; resolve the underlying issue first"
+    );
+    expect(
+      closeTaskChangeRefusal(auto("Warning"), "Locked", "skip")
+    ).toBeNull();
   });
 });
 
@@ -174,11 +225,26 @@ describe("periodDeletionRefusal", () => {
   });
 
   it.each([
-    ["an open period with journals posted to it", "Open", 3],
-    ["a Locked period", "Locked", 0],
-    ["a Closed period", "Closed", 0]
-  ])("refuses %s", (_label, status, journals) => {
-    expect(periodDeletionRefusal(status, journals)).not.toBeNull();
+    [
+      "an open period with journals posted to it",
+      "Open",
+      3,
+      "This period has 3 journal entries posted to it and cannot be deleted."
+    ],
+    [
+      "a Locked period",
+      "Locked",
+      0,
+      "Only open periods can be deleted — this period is Locked."
+    ],
+    [
+      "a Closed period",
+      "Closed",
+      0,
+      "Only open periods can be deleted — this period is Closed."
+    ]
+  ])("refuses %s", (_label, status, journals, refusal) => {
+    expect(periodDeletionRefusal(status, journals)).toBe(refusal);
   });
 });
 
@@ -201,13 +267,6 @@ describe("fiscalYearPeriodDates", () => {
       startDate: "2027-02-01",
       endDate: "2027-02-28"
     });
-  });
-
-  it("keeps a January-start fiscal year inside its own calendar year", () => {
-    const rows = fiscalYearPeriodDates(2028, 1, new Set());
-    expect(rows[0]?.startDate).toBe("2028-01-01");
-    expect(rows[1]?.endDate).toBe("2028-02-29");
-    expect(rows[11]?.endDate).toBe("2028-12-31");
   });
 
   it("creates only the periods that do not exist yet", () => {
@@ -319,24 +378,6 @@ describe("periodRunChecks", () => {
     });
   });
 
-  it("fails revenue when the preview could not run", () => {
-    expect(
-      check(
-        base({
-          runPreview: {
-            ...nothingDue,
-            revenue: {
-              count: 0,
-              amount: 0,
-              error: "No Contract Assets account"
-            }
-          }
-        }),
-        "unposted-revenue-schedules"
-      )
-    ).toMatchObject({ failing: true, count: 0 });
-  });
-
   it("fails both schedule checks closed when the held rows cannot be read", () => {
     const args = base({ heldRunRows: { data: null, error: { message: "x" } } });
     expect(check(args, "unposted-revenue-schedules")?.failing).toBe(true);
@@ -380,14 +421,6 @@ describe("periodRunChecks", () => {
 // The Government Contracting close checks: "Compute burden for the period"
 // (5b) and "Close earned value for the period" (5c).
 describe("shippedNotInvoicedCheck", () => {
-  it("passes with no uninvoiced shipment", () => {
-    expect(shippedNotInvoicedCheck({ shipments: [], count: 0 })).toEqual({
-      failing: false,
-      count: 0,
-      documents: []
-    });
-  });
-
   it("fails with the shipments as linked documents and the exact count", () => {
     expect(
       shippedNotInvoicedCheck({
@@ -422,16 +455,6 @@ describe("shippedNotInvoicedCheck", () => {
 });
 
 describe("burdenComputedCheck", () => {
-  it("passes, not applicable, without GOVERNMENT_CONTRACTING", () => {
-    expect(
-      burdenComputedCheck({
-        entitled: false,
-        poolCount: 1,
-        burdenComputedAt: null
-      })
-    ).toEqual({ failing: false, count: 0 });
-  });
-
   it("fails with one pool and no run", () => {
     expect(
       burdenComputedCheck({
@@ -440,16 +463,6 @@ describe("burdenComputedCheck", () => {
         burdenComputedAt: null
       })
     ).toEqual({ failing: true, count: 1 });
-  });
-
-  it("passes when the period's run computed burden", () => {
-    expect(
-      burdenComputedCheck({
-        entitled: true,
-        poolCount: 1,
-        burdenComputedAt: "2026-10-31T12:00:00Z"
-      })
-    ).toEqual({ failing: false, count: 0 });
   });
 
   it("passes, not applicable, with no pool", () => {

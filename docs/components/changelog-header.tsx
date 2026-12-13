@@ -7,7 +7,12 @@ import { ChangelogSubscribe } from "@/components/changelog-subscribe";
 
 function RssIcon() {
   return (
-    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4">
+    <svg
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+      className="size-4"
+    >
       <path
         fillRule="evenodd"
         clipRule="evenodd"

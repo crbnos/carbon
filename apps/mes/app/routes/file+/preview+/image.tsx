@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 // this route exists so we can apply some styles to the preview iframe
 const escapeAttribute = (value: string) =>
   value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export let loader = async ({ request }: LoaderFunctionArgs) => {
-  await requirePermissions(request, {
-    view: "documents"
+  await authorize(request, {
+    documents: "View"
   });
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);

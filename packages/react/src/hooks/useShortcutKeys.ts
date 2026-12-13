@@ -2,11 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getLogger } from "@carbon/logger";
 import { useCallback, useMemo, useRef } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useOperatingSystem } from "../OperatingSystem";
 import { hasOpenDialog } from "../utils/dialog";
 import { isEditableTarget } from "../utils/keyboard";
+import { markShortcutFired } from "../utils/shortcutOpen";
+
+const logger = getLogger("react", "shortcut-keys");
 
 export type Modifier = "alt" | "ctrl" | "meta" | "shift" | "mod";
 
@@ -256,7 +260,7 @@ export type ShortcutKeyMapEntry = {
  * canonicalized to the same form the library hands back to a handler, letting
  * one `useHotkeys` registration dispatch to many entries.
  */
-export function canonicalCombo(combo: string): string {
+function canonicalCombo(combo: string): string {
   const flags = { alt: 0, ctrl: 0, meta: 0, mod: 0, shift: 0 };
   const keys: string[] = [];
   for (const raw of combo.toLowerCase().split("+")) {
@@ -313,9 +317,9 @@ export function useShortcutKeyMap(
       for (const combo of resolveShortcutKeys(entry.shortcut, isMac)) {
         const canonical = canonicalCombo(combo);
         if (byCombo.has(canonical)) {
-          // biome-ignore lint/suspicious/noConsole: loud duplicate-combo warning is the point
-          console.warn(
-            `useShortcutKeyMap: duplicate combo "${combo}" (entry ${index}) — only fix is at the caller; duplicates are a bug, not a tiebreak.`
+          logger.warning(
+            "Duplicate shortcut combo; only the first runs, fix it at the caller",
+            { combo, entry: index }
           );
           continue;
         }
@@ -342,7 +346,10 @@ export function useShortcutKeyMap(
   const handler = useCallback(
     (event: KeyboardEvent, hotkey: MatchedHotkey) => {
       if (!guardsPass(event)) return;
-      byComboRef.current.get(canonicalMatchedHotkey(hotkey))?.action(event);
+      const entry = byComboRef.current.get(canonicalMatchedHotkey(hotkey));
+      if (!entry) return;
+      markShortcutFired();
+      entry.action(event);
     },
     [guardsPass]
   );
@@ -370,6 +377,7 @@ export function useShortcutKeys({
     keys,
     (event) => {
       if (guard && !guard(event)) return;
+      markShortcutFired();
       action(event);
     },
     {

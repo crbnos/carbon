@@ -41,7 +41,8 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { MODEL_RAW_KEEP_MAX_BYTES, requireAffected } from "@carbon/utils";
+import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils/const";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FileObject } from "@supabase/storage-js";
 import type { ChangeEvent } from "react";
@@ -80,8 +81,8 @@ const useJobDocuments = ({
   const { company } = useUser();
   const submit = useSubmit();
 
-  const canDelete = permissions.can("delete", "production");
-  const canUpdate = permissions.can("update", "production");
+  const canDelete = permissions.has({ "production.jobs": "Full" });
+  const canUpdate = permissions.has({ "production.jobs": "Edit" });
 
   const getPath = useCallback(
     (file: { name: string }, bucket: "job" | "parts" = "job") => {
@@ -148,7 +149,6 @@ const useJobDocuments = ({
     [t]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const download = useCallback(
     async (file: FileObject & { bucket?: string }) => {
       const bucket = file.bucket === "parts" ? "parts" : "job";
@@ -163,6 +163,7 @@ const useJobDocuments = ({
       }
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     []
   );
 
@@ -661,7 +662,7 @@ const JobDocumentForm = ({
 
   return (
     <File
-      isDisabled={!permissions.can("update", "production")}
+      isDisabled={!permissions.has({ "production.jobs": "Edit" })}
       leftIcon={<LuUpload />}
       onChange={(e) => uploadFiles(e)}
       multiple

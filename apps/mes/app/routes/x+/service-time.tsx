@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
-import { isServiceJobLocked, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
@@ -21,8 +22,8 @@ import {
   startServiceClock,
   stopServiceClock,
   updateServiceJobStatus
-} from "~/services/service.service";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "service-time");
 
@@ -34,7 +35,7 @@ const logger = getLogger("mes", "service-time");
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
 
   const formData = await request.formData();
   const action = formData.get("action") as "Start" | "Stop" | "Complete";
@@ -55,7 +56,7 @@ export async function action({ request }: ActionFunctionArgs) {
     .eq("companyId", companyId)
     .maybeSingle();
   if (!job.data) {
-    logger.warn("Service job not found in company", {
+    logger.warning("Service job not found in company", {
       companyId,
       serviceJobId,
       error: job.error
@@ -224,14 +225,14 @@ export async function action({ request }: ActionFunctionArgs) {
       userId
     });
     if (completed.error) {
-      logger.error("Failed to complete the service job", {
-        companyId,
-        serviceJobId,
-        error: completed.error
-      });
       return data(
         {},
-        await flash(request, error(completed.error, completed.error.message))
+        await flash(
+          request,
+          error(completed.error, "Failed to complete the service job", {
+            serviceJobId
+          })
+        )
       );
     }
 

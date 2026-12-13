@@ -8,19 +8,18 @@
 
 | Part | Plan | Was |
 |---|---|---|
-| I | Revenue recognition and rentals | `.ai/plans/implemented/2026-09-22-revenue-recognition-and-rentals.md` |
-| II | Rental invoice automation | `.ai/plans/2026-10-02-rental-invoice-automation.md` |
-| III | Contracts, Phase A | `.ai/plans/2026-10-03-contracts-phase-a.md` |
-| IV | Contracts setup wizard and Phase B revenue | `.ai/plans/2026-10-04-contracts-wizard-phase-b.md` |
-| V | Period runs hardening | `.ai/plans/2026-10-04-period-runs-hardening.md` |
-| VI | Close wizard run preview | `.ai/plans/2026-10-04-close-wizard-run-preview.md` |
+| I | Revenue recognition and rentals | — |
+| II | Rental invoice automation | — |
+| III | Contracts, Phase A | — |
+| IV | Contracts setup wizard and Phase B revenue | — |
+| V | Period runs hardening | — |
+| VI | Close wizard run preview | — |
 
 # Part I — Revenue recognition and rentals
 
-> Was `.ai/plans/implemented/2026-09-22-revenue-recognition-and-rentals.md` ("Revenue Recognition Core + Rental Fleet — implementation plan"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the plan "Revenue Recognition Core + Rental Fleet — implementation plan", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 **Spec:** `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I
-**Research:** .ai/research/2026-09-21-sell-vs-rent-rental-revenue-recognition.md
 **Branch:** revenue-recognition-rentals-spec (rebase onto `origin/main` first — Task 1)
 
 Four phases, one plan. Phase A (recognition core) and Phase B (fleet bridge + Make to Asset) are independent of each other; Phase C needs both; Phase D needs C. Tasks marked **parallel-safe** touch disjoint files and may run as concurrent subagents.
@@ -40,7 +39,7 @@ Four phases, one plan. Phase A (recognition core) and Phase B (fleet bridge + Ma
 - Task 10: `post-sales-invoice`'s catch block reset the invoice to Draft on ANY throw, including a refused VOID. With the new "reverse the recognition journal first" refusal that became a likely path leaving a posted invoice displayed as Draft, so the reset is now guarded to `type !== "void"` (same file, three lines). Pre-existing void throws benefit too.
 - Task 10 (follow-up, not changed): an intercompany invoice with a deferred line lands its revenue leg on Deferred Revenue, which `classifyIntercompanyPostingLines` does not treat as a Revenue-role line, so the IC Revenue elimination captures less for dated lines. Record on #1058 when rentals/rev-rec meet intercompany.
 - Task 15: the monthly proposal cron is `0 12 1 * *`, not the planned `0 6 1 * *` — at 06:00 UTC on the 1st a company west of UTC−6 is still on the last day of the prior month, so `priorMonthEnd(today)` would name the month before the one that just closed. At noon UTC every inhabited zone is past its month boundary.
-- Tasks 5, 9, 10: `deno check` of `seed-company`, `convert` and `post-sales-invoice` reports pre-existing errors at HEAD (11 / 56 / 43, in shared lib files and long-standing implicit-any sites). The gate used is "identical normalized error set vs a HEAD copy checked from the same directory", per `.ai/lessons.md` on own-file error deltas.
+- Tasks 5, 9, 10: `deno check` of `seed-company`, `convert` and `post-sales-invoice` reports pre-existing errors at HEAD (11 / 56 / 43, in shared lib files and long-standing implicit-any sites). The gate used is "identical normalized error set vs a HEAD copy checked from the same directory".
 - Task 28: `postAssetRegistration` (`accounting.server.ts`) gained an optional `status` so a construction-in-progress class registers as Under Construction with accounting on as well as off (the route already derived it; the poster hard-coded Active). `"Under Construction": "blue"` went into the shared `FIXED_ASSET_STATUS_COLOR_MAP` (`packages/utils`) rather than a local branch in the badge. Tasks 13/21 typecheck fallout closed here too: `"Asset Transfer"` appended to the hand-written `journalEntrySourceTypes` array and given an icon case.
 - Task 27: `x+/job+/$jobId.details.tsx` never renders `JobForm` (an existing job is edited field by field in `JobProperties`), so the plan's loader data for that route would have been dead; the asset target is set at creation (`new.tsx`, with `?fixedAssetClassId=` preselect) and the details action passes both fields through. Follow-up: a Complete To control in `JobProperties`. The TS2589 in `getActiveProductionEvents` (present since the fleet-bridge types regen, unrelated to any edit) is suppressed with the `// @ts-ignore TS2589` precedent from `purchasing.service.ts`.
 - Task 25: the non-serial guard is `<> 1` rather than `> 1` (a fractional quantity would price one asset above the job's WIP); a job attached to an asset outside a construction-in-progress class is refused so WIP never restates a live asset's basis; a serial job short of numbered units raises like the receipt path instead of capitalizing fewer units than completed. The journal target rides in `v_journal_source_type` / `v_journal_document_type` / `v_journal_description` so the three journal inserts stay verbatim. The fork's diff against `20260922050131` removes only the twelve rewritten anchor lines; the function's ACL is unchanged after the DROP + CREATE.
@@ -987,7 +986,7 @@ pnpm exec turbo run typecheck --filter=erp && pnpm run lint
 
 **Depends on:** 29
 **Files:**
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — replace `disposalAccountId` with the gain/loss columns (migration `20260717031529`); add Acquire path 3 (Make: `complete_job_to_inventory` job→asset), CIP (attach / complete / capitalize), transfers, `Under Construction`, fleet register, out of service, work-center link, `post-asset-transfer`; `paths:` gains `packages/database/supabase/functions/post-asset-transfer/**`
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — replace `disposalAccountId` with the gain/loss columns (migration `20260717031529`); add Acquire path 3 (Make: `complete_job_to_inventory` job→asset), CIP (attach / complete / capitalize), transfers, `Under Construction`, fleet register, out of service, work-center link, `post-asset-transfer`; `paths:` gains `packages/database/supabase/functions/post-asset-transfer/**`
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` (tables `fixedAssetTransfer`, `fixedAssetCipCost`, `fleetAssets`; new service functions), `apps/erp/app/modules/production/AGENTS.md` (job completion: newest migration name, the asset branch and its two guards), `apps/erp/app/modules/inventory/AGENTS.md` (the Capitalize row action)
 - Modify: `docs/content/docs/reference/fixed-assets.mdx` — new **Make** acquisition path, CIP, fleet register, out of service; update the callout that says Carbon keeps no link between a work center and an asset; use the `carbon-docs` skill
 - Modify: `packages/glossary/src/terms.ts` — `rental-fleet`, `construction-in-progress`, `make-to-asset`, `out-of-service`
@@ -1328,7 +1327,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** 43, 44
 **Files:**
-- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Rentals sub-area: tables, services, edge function, the `Rental` invoice line type, deposits), `apps/erp/app/modules/invoicing/AGENTS.md` (Rental lines, `payment.rentalAgreementId/salesOrderId`, `CUSTOMER_DEPOSIT_DESCRIPTION`), `apps/erp/app/modules/accounting/AGENTS.md` (accruals, utilization), `.claude/rules/fixed-asset-lifecycle.md` (fleet statuses On Rent/Reserved), `.claude/rules/accounting-sync-handlers.md` (note: a Rental invoice line has no item; provider mappers must send it as an account-costed line to the deferred-revenue account — Xero by account code; for QBO/Rillet run the plan-stage spike and, where a provider cannot represent it, exclude the document with a reason code and rely on the `Revenue Recognition` journals; record the outcome per provider)
+- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Rentals sub-area: tables, services, edge function, the `Rental` invoice line type, deposits), `apps/erp/app/modules/invoicing/AGENTS.md` (Rental lines, `payment.rentalAgreementId/salesOrderId`, `CUSTOMER_DEPOSIT_DESCRIPTION`), `apps/erp/app/modules/accounting/AGENTS.md` (accruals, utilization), `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` (fleet statuses On Rent/Reserved), `packages/ee/src/accounting/docs/accounting-sync-handlers.md` (note: a Rental invoice line has no item; provider mappers must send it as an account-costed line to the deferred-revenue account — Xero by account code; for QBO/Rillet run the plan-stage spike and, where a provider cannot represent it, exclude the document with a reason code and rely on the `Revenue Recognition` journals; record the outcome per provider)
 - Create: `docs/content/docs/reference/rental-agreements.mdx` + entry in `docs/content/docs/reference/meta.json` next to `sales-orders`; glossary terms `rental-agreement`, `on-rent`, `cycle-billing`, `best-rate`, `customer-deposit`, `contract-asset`, `deferred-revenue`
 - Copy from (precedent): `docs/content/docs/reference/sales-orders.mdx`, `fixed-assets.mdx` (StatusFlow component)
 
@@ -1518,7 +1517,7 @@ pnpm exec turbo run typecheck --filter=erp && pnpm run lint
 
 **Depends on:** 53, 54
 **Files:**
-- Modify: `docs/content/docs/reference/rental-agreements.mdx` (classification, sales-type commencement, purchase option, residual return), `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/accounting/AGENTS.md` (`rentalLeaseScheduleLine`, net investment report), `.claude/rules/accounting-sync-handlers.md` (`'Lease'` policy), glossary terms `sales-type-lease`, `net-investment-in-leases`, `purchase-option`
+- Modify: `docs/content/docs/reference/rental-agreements.mdx` (classification, sales-type commencement, purchase option, residual return), `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/accounting/AGENTS.md` (`rentalLeaseScheduleLine`, net investment report), `packages/ee/src/accounting/docs/accounting-sync-handlers.md` (`'Lease'` policy), glossary terms `sales-type-lease`, `net-investment-in-leases`, `purchase-option`
 - Modify: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I changelog — record the plan-level decisions 1–7 and any deviation found during execution; move to `.ai/specs/implemented/` only after Task 56 passes
 
 **Verify:**
@@ -1586,12 +1585,11 @@ quote. Terms stay in the center (no editable properties panel). Ships in the ren
 
 # Part II — Rental invoice automation
 
-> Was `.ai/plans/2026-10-02-rental-invoice-automation.md` ("Rental Invoice Automation — implementation plan"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the plan "Rental Invoice Automation — implementation plan", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 > Shared layer (2026-10-02): the automation built here is source-agnostic (`invoiceAutomation`, `packages/jobs/src/invoicing/`, `recurring-billing`, "Recurring invoicing" digest) so AR contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III) reuse it. Scope is unchanged: rentals only, no Stripe mode.
 
 **Spec:** `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part II
-**Research:** .ai/research/rental-invoice-automation.md
 **Branch:** revenue-recognition-rentals-spec (rentals are not on `main` yet; this builds on them)
 
 ### Plan-level decisions (fold into the spec changelog at close-out)
@@ -2420,14 +2418,13 @@ Use `/test` (needs `crbn up`; ask the user before starting it). Then:
 
 # Part III — Contracts, Phase A
 
-> Was `.ai/plans/2026-10-03-contracts-phase-a.md` ("Contracts, Phase A — implementation plan"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the plan "Contracts, Phase A — implementation plan", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 > Phase A of `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III ("Delivery phases"): contracts, lines, an invoice schedule you can edit, amendments, cancellation with a credit memo, renewal, contract types, discounts, *Billed through*, Create Contract from a sales order, the contract source in `recurring-billing`, contract holds, and the *Post and Send via Stripe* mode.
 > Phase B (separate plan, not here) builds the line-level revenue engine: `customerContractRevenue`, the contract branches of `post-sales-invoice` / `post-memo` that relieve Contract Assets, `synthesizeContractRevenue`, the posting effect of Even Period and *Recognize revenue from*, and the contract position view.
 
 **Spec:** `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III
 **Interview record:** .ai/runs/2026-10-02-contracts.md (Q1–Q11, U1–U4, G1–G9, Handoff "Split")
-**Research:** .ai/research/subscription-recurring-invoicing.md
 **Builds on:** Part II (shared recurring-invoicing layer, executed; only Task 21's email check is still pending)
 **Branch:** revenue-recognition-rentals-spec. Rentals and the shared layer are not on `main` yet, and this plan builds on both.
 
@@ -4033,7 +4030,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Modify: `packages/database/src/datasets/data/{satellite,robotics,precision,motor}/sales.ts`
 - Modify: `packages/database/src/datasets/tiers/04-sales.ts` — after the sales-return block (~L465)
 - Modify: `packages/database/src/datasets/coverage.ts` — floors
-- Copy from (precedent): the sales-return block in `04-sales.ts` (`nextSequence(ctx, "salesReturnOrder")`, `insertId`); `.claude/rules/onboarding-company-templates.md` (offsets, never `Date`)
+- Copy from (precedent): the sales-return block in `04-sales.ts` (`nextSequence(ctx, "salesReturnOrder")`, `insertId`); `packages/database/src/datasets/docs/onboarding-company-templates.md` (offsets, never `Date`)
 
 **Steps:**
 1. `ContractSpec`:
@@ -4104,7 +4101,6 @@ cd apps/erp && pnpm exec vitest run app/modules/sales test/list-select-columns.t
 **Steps:**
 1. The reference page covers concepts, lifecycle (`<StatusFlow entity="customerContract">`, if `StatusFlow` reads entities from a registry, register it there as rental agreements are), invoice schedule editing, amendments, cancellation, renewal, invoicing automation, and a Phase A callout that revenue follows invoice service periods.
 2. Regenerate the agent knowledge base with the command in `.claude/rules/agent-knowledge-base.md`.
-3. Add any durable lesson to `.ai/lessons.md` (`Context → Problem → Rule → Applies to`).
 
 **Verify:**
 ```bash
@@ -4149,7 +4145,7 @@ grep -c "PASS" .ai/runs/2026-10-02-contracts.md
 
 # Part IV — Contracts setup wizard and Phase B revenue
 
-> Was `.ai/plans/2026-10-04-contracts-wizard-phase-b.md` ("Contracts — setup wizard, editable schedules, Phase B revenue"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the plan "Contracts — setup wizard, editable schedules, Phase B revenue", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III (Phase A implemented; this plan is Phase B
 plus a UI change Brad asked for on 2026-10-04). FX facts: `.ai/research/contract-exchange-rates.md`.
@@ -4349,10 +4345,9 @@ Not committed: another session's uncommitted recalculate-run work shares `post-s
 
 # Part V — Period runs hardening
 
-> Was `.ai/plans/2026-10-04-period-runs-hardening.md` ("Period runs hardening (revenue recognition and depreciation) — implementation plan"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the plan "Period runs hardening (revenue recognition and depreciation) — implementation plan", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 **Spec:** none. The decisions come from the conversation of 2026-10-04. The table below lists them.
-**Research:** .ai/research/2026-10-04-netsuite-period-runs.md
 **Branch:** revenue-recognition-rentals-spec
 
 ### Decisions (Brad, 2026-10-04)
@@ -4982,7 +4977,7 @@ pnpm exec turbo run typecheck --filter=erp
 **Depends on:** Tasks 1–14
 **Files:**
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — the Revenue recognition paragraph and the functions list
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — `depreciationRunLine`, the routes list, and the "What a run should hold" bullet
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — `depreciationRunLine`, the routes list, and the "What a run should hold" bullet
 
 **Steps:**
 1. Describe D1 to D5 in each file, one or two sentences each.
@@ -4992,7 +4987,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Verify:**
 ```bash
-grep -c "reverseDepreciationRun\|deferredTaxJournalId" apps/erp/app/modules/accounting/AGENTS.md .claude/rules/fixed-asset-lifecycle.md
+grep -c "reverseDepreciationRun\|deferredTaxJournalId" apps/erp/app/modules/accounting/AGENTS.md apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md
 # Expected: at least 1 in each file
 ```
 
@@ -5026,7 +5021,7 @@ grep -c "reverseDepreciationRun\|deferredTaxJournalId" apps/erp/app/modules/acco
 
 # Part VI — Close wizard run preview
 
-> Was `.ai/plans/2026-10-04-close-wizard-run-preview.md` ("Close wizard asks the runs what is due — implementation plan"), merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
+> Was the plan "Close wizard asks the runs what is due — implementation plan", merged here verbatim on 2026-10-07. Decision, question and section numbers in this Part (D1, Q3, §2, Task 4) are its own.
 
 **Spec:** none. Decisions from the conversation of 2026-10-04 (below).
 **Builds on:** Part V (Recalculate, more than one run per period).
@@ -5127,7 +5122,7 @@ Name `preview-revenue-recognition-run`, `getPeriodRunPreview`, `createDepreciati
 
 ### Task 6: Verify in the browser
 
-Use the isolated session from `.ai/playbooks/period-runs.md`. Cases:
+Use an isolated session. Cases:
 1. The October close task shows the revenue due and Create run makes a Draft that holds it.
 2. A period with nothing due shows the tasks passing.
 3. Depreciation shows assets due for a period with no run.

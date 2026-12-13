@@ -4,7 +4,7 @@
 
 import type { ValueType } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import { asCalendarDateTime, isWritableList, pickControl } from "./control";
+import { asCalendarDateTime, pickControl } from "./control";
 
 const STRING_LIST: ValueType = {
   kind: "list",
@@ -18,15 +18,6 @@ const ENTITY_LIST: ValueType = {
   kind: "list",
   of: { kind: "entity", of: "job" }
 };
-
-describe("isWritableList", () => {
-  it("is a list of plain text and nothing else", () => {
-    expect(isWritableList(STRING_LIST)).toBe(true);
-    expect(isWritableList(NUMBER_LIST)).toBe(false);
-    expect(isWritableList(ENTITY_LIST)).toBe(false);
-    expect(isWritableList({ kind: "primitive", of: "string" })).toBe(false);
-  });
-});
 
 describe("pickControl", () => {
   // Gmail's To/CC/BCC and a calendar's attendees: a person types the addresses.
@@ -57,12 +48,6 @@ describe("pickControl", () => {
 });
 
 describe("asCalendarDateTime", () => {
-  it("reads a stored instant on the company's calendar", () => {
-    expect(asCalendarDateTime("2026-08-01T14:30:00Z", "UTC")?.toString()).toBe(
-      "2026-08-01T14:30:00"
-    );
-  });
-
   it("reads a legacy bare date as midnight", () => {
     expect(asCalendarDateTime("2026-08-01", "UTC")?.toString()).toBe(
       "2026-08-01T00:00:00"

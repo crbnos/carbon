@@ -22,6 +22,12 @@ declare module "@tanstack/react-table" {
     shrinkToFit?: boolean;
     icon?: ReactElement;
     renderTotal?: boolean;
+    // The number a footer total adds up for a row, when it is not the cell's
+    // value: an amount in each row's own currency, converted to one currency.
+    totalValue?: (row: TData) => number;
+    // The currency the footer total is in, so it renders as <Money>. A total
+    // without one renders through `formatter` as text.
+    totalCurrency?: string;
     formatter?: (
       val:
         | number
@@ -62,6 +68,8 @@ declare module "@tanstack/react-table" {
 }
 
 export type ColumnSizeMap = Map<string, { width: number; startX: number }>;
+
+export type ServerExportLinks = { csv: string; xlsx: string };
 
 /**
  * Turns on infinite scroll for a list whose loader pages with a cursor

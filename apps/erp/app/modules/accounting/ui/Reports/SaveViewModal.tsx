@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -15,8 +16,6 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect } from "react";
-import { useFetcher } from "react-router";
 import { Hidden, Input, Select, Submit } from "~/components/Form";
 import { useUser } from "~/hooks";
 import type { AnalyticsReportKey, PivotState } from "../../accounting.models";
@@ -61,21 +60,11 @@ const SaveViewBody = ({
 }: Omit<SaveViewModalProps, "open">) => {
   const { t } = useLingui();
   const { id: userId } = useUser();
-  const fetcher = useFetcher<{ fieldErrors?: Record<string, string> }>();
+  const fetcher = useAction({ onSuccess: () => onClose() });
 
   // Only the owner edits (RLS enforces this server-side too); a shared view
   // someone else created is saved as a new view instead.
   const isEditing = !!view && view.createdBy === userId;
-
-  useEffect(() => {
-    if (
-      fetcher.state === "loading" &&
-      fetcher.data != null &&
-      !fetcher.data.fieldErrors
-    ) {
-      onClose();
-    }
-  }, [fetcher.state, fetcher.data, onClose]);
 
   const visibilityOptions = reportViewVisibilities.map((visibility) => ({
     value: visibility,

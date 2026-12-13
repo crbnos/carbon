@@ -13,6 +13,7 @@ import {
   FormLabel,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useEffect, useMemo, useRef } from "react";
 import { useDrawerItem } from "~/hooks";
 import ToolForm from "~/modules/items/ui/Tools/ToolForm";
@@ -88,7 +89,11 @@ const Tool = ({ name, label, helperText, ...props }: ToolSelectProps) => {
 
   return (
     <>
-      <FormControl isInvalid={!!error} className="w-full">
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        className="w-full"
+      >
         {label && inlineField.showLabel && (
           <FormLabel isOptional={fieldIsOptional}>{label}</FormLabel>
         )}

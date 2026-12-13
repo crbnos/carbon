@@ -4,8 +4,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoaderFunctionArgs } from "react-router";
-import { BACKUP_SUMMARY_GROUPS } from "~/modules/settings/backups.areas";
 import { requireBackupAccess } from "~/modules/settings/settings.service";
+import { BACKUP_SUMMARY_GROUPS } from "~/modules/settings/settings.utils";
 
 async function countEntity(
   client: SupabaseClient,
@@ -22,11 +22,15 @@ async function countEntity(
   return count ?? 0;
 }
 
-// Lazy-loaded by the backup-contents popover (only when opened). Returns a
-// headline row count per entity, grouped, plus a grand total.
+/**
+ * Lazy-loaded by the backup-contents popover (only when opened). Returns a
+ * headline row count per entity, grouped, plus a grand total.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } =
-    await requireBackupAccess(request);
+  const { client, companyId, companyGroupId } = await requireBackupAccess(
+    request,
+    { access: "View" }
+  );
 
   // Keys and counts only — the popover owns the labels (msg descriptors it
   // resolves client-side), so no display copy crosses the wire. A failed count

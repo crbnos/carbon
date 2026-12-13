@@ -4,7 +4,7 @@
 
 // The order drawer's suggested-order dates: a start (order-by) date and a due
 // date one lead time apart. Pure — unit-tested by
-// apps/erp/test/suggested-order-dates.test.ts.
+// apps/erp/app/modules/production/ui/Planning/suggested-order-dates.test.ts.
 
 import { parseDate } from "@internationalized/date";
 

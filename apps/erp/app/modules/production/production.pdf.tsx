@@ -3,14 +3,28 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import type { JobTravelerMaterial } from "@carbon/documents/pdf";
+import {
+  type ProductionRecordColumnKey,
+  type ProductionRecordFormat,
+  type ProductionRecordSection,
+  type ProductionRecordValue,
+  productionRecordSections
+} from "@carbon/database/production-record";
+import type {
+  JobTravelerMaterial,
+  ProductionRecordPrint,
+  ProductionRecordPrintColumn,
+  ProductionRecordPrintTable,
+  ProductionRecordTableKey
+} from "@carbon/documents/pdf";
 import {
   buildJobTravelerVars,
   documentChrome,
   ensureFont,
   Footer,
   getSafeFontFamily,
-  JobTravelerPageContent
+  JobTravelerPageContent,
+  ProductionRecordPDF
 } from "@carbon/documents/pdf";
 import {
   collectSectionIds,
@@ -23,13 +37,11 @@ import {
 import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import {
-  flattenTree,
-  generateBomIds,
-  groupBy,
-  indexBy,
-  pluckUnique
-} from "@carbon/utils";
+import { indexBy, pluckUnique } from "@carbon/utils/arrays";
+import { flattenTree, generateBomIds } from "@carbon/utils/bom";
+import { datetime } from "@carbon/utils/datetime";
+import { formatQuantity } from "@carbon/utils/format";
+import { groupBy } from "@carbon/utils/object";
 import {
   Document,
   Page,
@@ -42,13 +54,17 @@ import {
   getCompanySettings,
   resolveSections
 } from "~/modules/settings/settings.service";
-import { getBase64ImageFromSupabase } from "~/modules/shared/shared.service";
+import {
+  getBase64ImageFromSupabase,
+  getCompanyTimeZone
+} from "~/modules/shared/shared.service";
 import {
   getJob,
   getJobOperationsByMethodIds,
   getTrackedEntityByJobId
 } from "./production.service";
 import { getJobMethodTree } from "./production.utils";
+import type { ProductionRecordPageData } from "./types";
 
 const logger = getLogger("erp", "production", "pdf");
 
@@ -384,4 +400,211 @@ function TravelerFooter({
       ofLabel={chrome.footerText.ofLabel}
     />
   );
+}
+
+/**
+ * What the production record PDF prints from: a saved version, or the live
+ * record (`selected` null). `jobId` is the job's row id, which keys its edit.
+ */
+export type ProductionRecordPrintSource = Pick<
+  ProductionRecordPageData,
+  "jobReadableId" | "record" | "selected" | "supersededBy"
+> & { jobId: string };
+
+// Ids, dates, units and figures take their own width; text shares the rest.
+const PRODUCTION_RECORD_COLUMN_SIZES: Record<
+  ProductionRecordColumnKey,
+  ProductionRecordPrintColumn["size"]
+> = {
+  date: "fit",
+  step: "fill",
+  item: "fit",
+  description: "fill",
+  batch: "fit",
+  unit: "fit",
+  quantity: "fit",
+  reason: "fill",
+  people: "fill",
+  equipment: "fill",
+  materials: "fill",
+  receipt: "fit",
+  purchaseOrder: "fit",
+  storageUnit: "fit"
+};
+
+const PRODUCTION_RECORD_TABLES: Record<
+  ProductionRecordSection["csvSection"],
+  ProductionRecordTableKey
+> = {
+  Materials: "materials",
+  Steps: "steps",
+  Scrap: "scrap",
+  Output: "output",
+  Purchases: "purchases"
+};
+
+/**
+ * A job's production record PDF. The file route and the Edit document preview
+ * both print through here. The live record and every version print the company
+ * template with the job's one edit.
+ */
+export async function renderProductionRecordPdf(
+  client: SupabaseClient<Database>,
+  {
+    companyId,
+    source,
+    locale,
+    edit,
+    valueCollector
+  }: {
+    companyId: string;
+    source: ProductionRecordPrintSource;
+    locale: string;
+    /** Draft edits to preview; omitted, the saved ones are read. */
+    edit?: DocumentEdit | null;
+    valueCollector?: ValueCollector;
+  }
+): Promise<{ body: Buffer; fileName: string }> {
+  const { jobId, jobReadableId, record, selected, supersededBy } = source;
+
+  const [company, timeZone, template] = await Promise.all([
+    getCompany(client, companyId),
+    getCompanyTimeZone(client, companyId),
+    getPrintedTemplate(
+      client,
+      { companyId, documentType: "productionRecord", documentId: jobId },
+      edit
+    )
+  ]);
+  if (company.error) {
+    logger.error("Failed to load the production record PDF", {
+      companyId,
+      jobReadableId,
+      error: company.error
+    });
+    throw new Error("The production record could not be printed");
+  }
+
+  const sections = await resolveSections(
+    client,
+    companyId,
+    collectSectionIds(template)
+  );
+  await ensureFont(template.settings.fontFamily);
+
+  const day = (instant: string | null | undefined) =>
+    instant ? datetime.businessDay(instant, timeZone).toString() : "";
+  const text = (
+    format: ProductionRecordFormat,
+    value: ProductionRecordValue
+  ): string => {
+    if (value === null) return "";
+    if (Array.isArray(value)) return value.join(", ");
+    if (format === "quantity") return formatQuantity(Number(value), locale);
+    if (format === "days") return value === 1 ? "1 day" : `${value} days`;
+    return String(value);
+  };
+
+  const { job } = record;
+  const identification: ProductionRecordPrint["identification"] = {
+    company: record.company.name,
+    address: record.company.address.join(", "),
+    taxId: record.company.taxId ?? "",
+    vatNumber: record.company.vatNumber ?? "",
+    job: job.jobId,
+    item: [job.item, job.itemName].filter(Boolean).join(" "),
+    quantity:
+      `${formatQuantity(job.quantity, locale)} ${job.unit ?? ""}`.trim(),
+    location: job.location ?? "",
+    startDate: job.startDate ?? "",
+    endDate: job.endDate ?? "",
+    durationDays: job.durationDays
+  };
+  const customFields = job.customFields.map((field) => ({
+    name: field.name,
+    value: field.value
+  }));
+
+  const tables = Object.fromEntries(
+    productionRecordSections(record).map((section) => [
+      PRODUCTION_RECORD_TABLES[section.csvSection],
+      {
+        columns: section.columns.map((column): ProductionRecordPrintColumn => ({
+          key: column.key,
+          size: PRODUCTION_RECORD_COLUMN_SIZES[column.key],
+          align: column.format === "quantity" ? "right" : "left",
+          holdsIds: column.format === "id"
+        })),
+        rows: section.rows.map((cells) =>
+          section.columns.map((column, i) =>
+            text(column.format, cells[i] ?? null)
+          )
+        )
+      }
+    ])
+  ) as Record<ProductionRecordTableKey, ProductionRecordPrintTable>;
+
+  const signOff: ProductionRecordPrint["signOff"] = {
+    reviewed: {
+      name: selected?.reviewedByName ?? "",
+      date: day(selected?.reviewedAt)
+    },
+    confirmed: {
+      name: selected?.confirmedByName ?? "",
+      date: day(selected?.confirmedAt)
+    }
+  };
+
+  const superseded: ProductionRecordPrint["superseded"] =
+    selected?.status !== "Superseded"
+      ? null
+      : supersededBy
+        ? {
+            version: supersededBy.version,
+            date: day(supersededBy.confirmedAt)
+          }
+        : { version: null, date: null };
+
+  const footerDocumentId = !selected
+    ? `${jobReadableId} · Live · Not confirmed ·`
+    : selected.status === "Reviewed"
+      ? `${jobReadableId} · v${selected.version} · Not confirmed ·`
+      : selected.status === "Superseded"
+        ? `${jobReadableId} · v${selected.version} · superseded${supersededBy ? ` by v${supersededBy.version}` : ""} ·`
+        : `${jobReadableId} · v${selected.version} · locked ${day(selected.confirmedAt)} ·`;
+  const fileVersion = selected ? `v${selected.version}` : "live";
+
+  const stream = await renderToStream(
+    <ProductionRecordPDF
+      company={company.data as any}
+      locale={locale}
+      template={template}
+      sections={sections}
+      valueCollector={valueCollector}
+      footerDocumentId={footerDocumentId}
+      version={selected?.version ?? null}
+      identification={identification}
+      customFields={customFields}
+      correctionReason={selected?.correctionReason ?? null}
+      superseded={superseded}
+      tables={tables}
+      signOff={signOff}
+    />
+  );
+
+  const body: Buffer = await new Promise((resolve, reject) => {
+    const buffers: Uint8Array[] = [];
+    stream.on("data", (data) => {
+      buffers.push(data);
+    });
+    stream.on("end", () => {
+      resolve(Buffer.concat(buffers));
+    });
+    stream.on("error", reject);
+  });
+
+  return {
+    body,
+    fileName: `${jobReadableId} production record ${fileVersion}.pdf`
+  };
 }

@@ -2,12 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  distinctItemText,
-  formatCityStatePostalCode,
-  formatDate,
-  formatQuantity
-} from "@carbon/utils";
+import { formatCityStatePostalCode } from "@carbon/utils/address";
+import { formatDate } from "@carbon/utils/date";
+import { formatQuantity } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import type { LineMergeToken, MergeToken } from "../../../template";
 import { getCountryName } from "../../../utils/shared";
 import { companyVars, str } from "../textVars";

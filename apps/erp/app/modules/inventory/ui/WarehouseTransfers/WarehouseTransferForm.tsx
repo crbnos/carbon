@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import {
@@ -39,12 +40,13 @@ const WarehouseTransferForm = ({
   const isEditing = !!initialValues.id;
   const isLocked = isWarehouseTransferLocked(warehouseTransfer?.status);
   const canEdit = isEditing
-    ? permissions.can("update", "inventory") &&
+    ? permissions.has({ "inventory.warehouseTransfers": "Edit" }) &&
       ["Draft"].includes(warehouseTransfer?.status ?? "")
-    : permissions.can("create", "inventory");
+    : permissions.has({ "inventory.warehouseTransfers": "Create" });
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "warehouseTransfer")}
       validator={warehouseTransferValidator}
       method="post"
       defaultValues={initialValues}

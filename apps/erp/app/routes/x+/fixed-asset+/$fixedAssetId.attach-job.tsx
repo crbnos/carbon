@@ -3,31 +3,28 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { fixedAssetAttachJobValidator } from "~/modules/accounting/accounting.models";
-import {
-  getFixedAsset,
-  invokeAssetTransfer
-} from "~/modules/accounting/accounting.service";
+import { invokeAssetTransfer } from "~/modules/accounting/accounting.service";
 import { FixedAssetAttachJobForm } from "~/modules/accounting/ui/FixedAssets";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
+  const { client, companyId, api } = await authorize(request, {
+    "accounting.assets": "View"
   });
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) throw notFound("fixedAssetId not found");
 
-  const asset = await getFixedAsset(client, fixedAssetId, companyId);
+  const asset = await api.accounting.getFixedAsset({ id: fixedAssetId });
   if (asset.error) {
     throw redirect(
       path.to.fixedAssets,
@@ -53,9 +50,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  // The jobs the function accepts: open, not for a sales order, and not
-  // already building an asset. There is no production service for this
-  // shape, so the filter lives here.
+  // The jobs the function accepts: open, not for a sales order, not
+  // consuming to a project, and not already building an asset. There is no
+  // production service for this shape, so the filter lives here.
   const jobs = await client
     .from("job")
     .select(
@@ -65,6 +62,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     .is("salesOrderLineId", null)
     .is("fixedAssetClassId", null)
     .is("fixedAssetId", null)
+    .eq("consumeToProject", false)
     .not("status", "in", "(Completed,Cancelled,Closed)")
     .order("jobId");
 
@@ -94,8 +92,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "accounting"
+  const { client, companyId, userId } = await authorize(request, {
+    "accounting.assets": "Create"
   });
 
   const { fixedAssetId } = params;
@@ -121,13 +119,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (result.error) {
     throw redirect(
       path.to.fixedAsset(fixedAssetId),
-      await flash(
-        request,
-        error(
-          result.error,
-          getErrorMessage(result.error, "Failed to attach the job")
-        )
-      )
+      await flash(request, error(result.error, "Failed to attach the job"))
     );
   }
 

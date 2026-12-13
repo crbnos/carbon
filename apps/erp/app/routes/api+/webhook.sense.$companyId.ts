@@ -11,11 +11,13 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getIntegration } from "~/modules/settings/settings.service";
 
-// Needs node:crypto for the constant-time HMAC comparison in
-// verifySenseWebhook.
+/**
+ * Needs node:crypto for the constant-time HMAC comparison in
+ * verifySenseWebhook.
+ */
 export const config = { runtime: "nodejs" };
 
-const logger = getLogger("erp", "webhook-sense");
+const logger = getLogger("erp", "webhook", "sense");
 
 export async function loader({ params }: LoaderFunctionArgs) {
   if (!params.companyId) {
@@ -76,7 +78,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       secret
     })
   ) {
-    logger.warn("Sense webhook rejected", {
+    logger.warning("Sense webhook rejected", {
       companyId,
       reason: secret ? "invalid-signature" : "no-stored-secret"
     });

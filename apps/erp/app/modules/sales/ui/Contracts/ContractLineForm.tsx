@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidatedForm } from "@carbon/form";
+import { useCarbon } from "@carbon/auth";
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
+import { round } from "@carbon/database/precision";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Button,
   ChoiceCardGroup,
@@ -16,8 +19,7 @@ import {
   ModalCardProvider,
   ModalCardTitle
 } from "@carbon/react";
-import type { ContractBillingBasis } from "@carbon/utils";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -36,12 +38,21 @@ import {
   Input,
   Item,
   Number,
+  NumberControlled,
   Select,
   SelectControlled,
-  Submit
+  Submit,
+  TaxCode
 } from "~/components/Form";
+import { useTaxCodeRateOn } from "~/components/Form/RecoverableTax";
 import { ConfirmDelete } from "~/components/Modals";
-import { useCurrencyDecimals, usePermissions, useRouteData } from "~/hooks";
+import {
+  useCompanyToday,
+  useCurrencyDecimals,
+  usePermissions,
+  useRouteData,
+  useUser
+} from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
 import { useItems } from "~/stores";
@@ -67,21 +78,6 @@ import type { ContractRouteData } from "./types";
 type ContractLineFormValues = z.infer<typeof customerContractLineValidator>;
 
 type LineStep = "line" | "pricing" | "dates";
-
-/** A line's tax, in percent points. */
-function TaxPercent() {
-  const { t } = useLingui();
-  return (
-    <Number
-      name="taxPercent"
-      label={t`Tax (%)`}
-      minValue={0}
-      maxValue={100}
-      step={INPUT_STEP.percent}
-      formatOptions={INPUT_FORMAT.percentPoints}
-    />
-  );
-}
 
 type ContractLineFormProps = {
   /** Discount and tax in percent points (10 = 10%), as the form posts them. */
@@ -117,6 +113,8 @@ const ContractLineForm = ({
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
+  const { carbon } = useCarbon();
+  const { company } = useUser();
   const currencyDecimals = useCurrencyDecimals(currencyCode);
 
   const isEditing = initialValues.id !== undefined;
@@ -139,6 +137,12 @@ const ContractLineForm = ({
     items.find((item) => item.id === itemId)?.type === "Part";
   const [revenueType, setRevenueType] = useState(initialValues.revenueType);
   const [startDate, setStartDate] = useState(initialValues.startDate);
+  // Percent points (0–100), as the field types it.
+  const [taxPercent, setTaxPercent] = useState(initialValues.taxPercent ?? 0);
+  const [taxCodeId, setTaxCodeId] = useState(initialValues.taxCodeId ?? "");
+  // A picked code's rate on the line's start date, not today's.
+  const companyToday = useCompanyToday();
+  const taxCodeRateOn = useTaxCodeRateOn(startDate || companyToday);
   const [lineItemNumber, setLineItemNumber] = useState(
     initialValues.lineItemNumber ?? ""
   );
@@ -232,10 +236,70 @@ const ContractLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.can("update", "sales")
-      : !permissions.can("create", "sales"));
+      ? !permissions.has({ "sales.serviceContracts": "Edit" })
+      : !permissions.has({ "sales.serviceContracts": "Create" }));
   const canDelete =
-    isEditing && !isLocked && permissions.can("delete", "sales");
+    isEditing &&
+    !isLocked &&
+    permissions.has({ "sales.serviceContracts": "Full" });
+
+  // A non-taxable item takes no tax.
+  const itemAutofill = useAutofillQuery({
+    key: ["contract-line-item", itemId],
+    enabled: Boolean(itemId),
+    query: async () => {
+      const { data, error } = await carbon
+        .from("item")
+        .select("taxable")
+        .eq("id", itemId)
+        .eq("companyId", company.id)
+        .maybeSingle();
+      if (error) throw error;
+      return { taxable: data?.taxable ?? null };
+    },
+    values: { taxCodeId, taxPercent },
+    fields: (item) => {
+      const takesNoTax = item.taxable === false;
+      return {
+        taxCodeId: takesNoTax ? "" : undefined,
+        taxPercent: takesNoTax ? 0 : undefined
+      };
+    },
+    onFill: (patch) => {
+      if (patch.taxCodeId !== undefined) setTaxCodeId(patch.taxCodeId);
+      if (patch.taxPercent !== undefined) setTaxPercent(patch.taxPercent);
+    }
+  });
+
+  // The line's tax code and its percent, in percent points. Picking a code
+  // sets the percent to its rate on the line's start date.
+  const taxFields = (
+    <>
+      <TaxCode
+        name="taxCodeId"
+        label={t`Tax Code`}
+        value={taxCodeId}
+        onChange={(option) => {
+          setTaxCodeId(option?.value ?? "");
+          // A code's rate is a 0–1 fraction; this field types percent points.
+          if (option)
+            setTaxPercent(
+              round((taxCodeRateOn(option.value) ?? option.rate) * 100)
+            );
+        }}
+      />
+      <NumberControlled
+        name="taxPercent"
+        label={t`Tax (%)`}
+        value={taxPercent}
+        onChange={setTaxPercent}
+        minValue={0}
+        maxValue={100}
+        step={INPUT_STEP.percent}
+        formatOptions={INPUT_FORMAT.percentPoints}
+      />
+    </>
+  );
 
   const minDate = startDate ? safeParseDate(startDate) : undefined;
   const lineName = title ?? t`Line`;
@@ -263,6 +327,7 @@ const ContractLineForm = ({
       label: isBilling ? t`Billing & funding` : t`Price`,
       fields: [
         "rate",
+        "taxCodeId",
         "taxPercent",
         "projectElementId",
         "feePercent",
@@ -404,6 +469,7 @@ const ContractLineForm = ({
                         isProject ? ["Part", "Service"] : undefined
                       }
                       isReadOnly={isLocked}
+                      isLoading={itemAutofill.isFetching}
                       onChange={(option) => setItemId(option?.value ?? "")}
                     />
                     {isProject && isGovernmentContracting && (
@@ -505,7 +571,7 @@ const ContractLineForm = ({
                           projectId={projectId}
                           currencyCode={currencyCode}
                         />
-                        <TaxPercent />
+                        {taxFields}
                       </FormGroup>
                       <FormGroup
                         title={t`Funding`}
@@ -547,7 +613,7 @@ const ContractLineForm = ({
                           currencyDecimals
                         )}
                       />
-                      <TaxPercent />
+                      {taxFields}
                     </FormGroup>
                   ) : (
                     <>
@@ -602,7 +668,7 @@ const ContractLineForm = ({
                           label={t`Discount Ends On`}
                           minValue={minDate}
                         />
-                        <TaxPercent />
+                        {taxFields}
                       </FormGroup>
                     </>
                   )}

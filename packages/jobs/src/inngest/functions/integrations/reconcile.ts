@@ -4,7 +4,7 @@
 
 /**
  * v5 reconciler decision core (spec:
- * .ai/specs/2026-08-12-accounting-sync-reconciler-unification.md, D1).
+ * .ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md, D1).
  *
  * ONE pure, state-shaped answer to "what should happen for this entity right
  * now?" — subsuming the decision logic that previously lived in five places

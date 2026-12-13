@@ -6,6 +6,7 @@ import type { Plugin, PluginOption } from "vite";
 
 export function applyDotenvToProcessEnv(mode: string, appDir: string): void;
 export function clientOnlyAlias(specifier: string, file: string): Plugin;
+export function serverOnly(packages: string[]): Plugin;
 export function dropStalledHmrClients(): Plugin;
 export function assetModuleUrl(code: string): string | null;
 export function listDatasetAssetFiles(
@@ -26,7 +27,11 @@ export function extractIcons(
   names: Iterable<string>
 ): string;
 
+/** A literal map for the demo artwork's glob, not a module per file. */
+export function datasetAssets(): Plugin;
 export function linguiWithoutIdQuery<T>(plugins: T[]): T[];
+/** Lingui's macros in `.ts` modules only: a component test mocks them itself. */
+export function moduleMacrosOnly(plugins: Plugin[]): Plugin[];
 
 export type CarbonOptions = {
   /** What Vite hands the config function; needed for `precompress`. */
@@ -40,6 +45,9 @@ export type CarbonOptions = {
   splitServer?: boolean;
   /** Write a Brotli `.br` beside each client asset (not on Vercel). */
   precompress?: boolean;
+  /** Files to transform when the dev server starts, in a cloud container
+   *  only (scripts/cloud-dev.sh); paths relative to the app. */
+  cloudWarmup?: { ssrFiles?: string[]; clientFiles?: string[] };
 };
 
 /** Every Carbon app's own Vite plugins; React Router and Tailwind stay separate. */

@@ -18,6 +18,7 @@ import {
   LuContainer,
   LuCreditCard,
   LuDollarSign,
+  LuHash,
   LuLayoutList,
   LuPencil,
   LuQrCode,
@@ -38,8 +39,9 @@ import {
 import { Enumerable } from "~/components/Enumerable";
 import { useLineItemRows } from "~/components/LineItemRows";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { purchaseInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
 import type { PurchaseInvoiceListItem } from "~/modules/invoicing/types";
@@ -66,6 +68,7 @@ const PurchaseInvoicesTable = memo(
     const permissions = usePermissions();
     const navigate = useNavigate();
     const currencyFormatter = useCurrencyFormatter();
+    const baseCurrency = useBaseCurrency();
 
     const [selectedPurchaseInvoice, setSelectedPurchaseInvoice] =
       useState<PurchaseInvoiceListItem | null>(null);
@@ -73,6 +76,10 @@ const PurchaseInvoicesTable = memo(
 
     const [people] = usePeople();
     const [suppliers] = useSuppliers();
+    const supplierNames = useMemo(
+      () => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])),
+      [suppliers]
+    );
     const customColumns =
       useCustomColumns<PurchaseInvoiceListItem>("purchaseInvoice");
 
@@ -111,6 +118,8 @@ const PurchaseInvoicesTable = memo(
           ),
           meta: {
             mobile: "P3",
+            exportValue: (row) =>
+              supplierNames.get(row.supplierId ?? "") ?? row.supplierId,
             filter: {
               type: "static",
               options: suppliers?.map((supplier) => ({
@@ -128,6 +137,9 @@ const PurchaseInvoicesTable = memo(
             <SupplierAvatar supplierId={row.original.invoiceSupplierId} />
           ),
           meta: {
+            exportValue: (row) =>
+              supplierNames.get(row.invoiceSupplierId ?? "") ??
+              row.invoiceSupplierId,
             filter: {
               type: "static",
               options: suppliers?.map((supplier) => ({
@@ -136,6 +148,16 @@ const PurchaseInvoicesTable = memo(
               }))
             },
             icon: <LuContainer />
+          }
+        },
+        {
+          id: "glCodes",
+          header: t`GL Codes`,
+          cell: ({ row }) => row.original.glCodes,
+          enableSorting: false,
+          meta: {
+            exportValue: (row) => row.glCodes,
+            icon: <LuHash />
           }
         },
         {
@@ -194,11 +216,17 @@ const PurchaseInvoicesTable = memo(
         },
         {
           accessorKey: "orderTotal",
-          header: t`Order Total`,
-          cell: (item) => currencyFormatter.format(item.getValue<number>()),
+          header: t`Invoice Total`,
+          cell: (item) => (
+            <Money
+              value={item.getValue<number | null>() ?? 0}
+              currency={baseCurrency}
+            />
+          ),
           meta: {
             mobile: "P2",
             icon: <LuDollarSign />,
+            totalCurrency: baseCurrency,
             formatter: currencyFormatter.format,
             renderTotal: true
           }
@@ -206,9 +234,15 @@ const PurchaseInvoicesTable = memo(
         {
           accessorKey: "balance",
           header: t`Balance`,
-          cell: (item) => currencyFormatter.format(item.getValue<number>()),
+          cell: (item) => (
+            <Money
+              value={item.getValue<number | null>() ?? 0}
+              currency={baseCurrency}
+            />
+          ),
           meta: {
             icon: <LuDollarSign />,
+            totalCurrency: baseCurrency,
             formatter: currencyFormatter.format,
             renderTotal: true
           }
@@ -352,8 +386,10 @@ const PurchaseInvoicesTable = memo(
       customColumns,
       hasMultiplePurchaseOrders,
       people,
+      supplierNames,
       suppliers,
-      t
+      t,
+      baseCurrency
     ]);
 
     const renderContextMenu = useMemo(() => {
@@ -361,7 +397,9 @@ const PurchaseInvoicesTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.can("view", "invoicing")}
+            disabled={
+              !permissions.has({ "invoicing.purchaseInvoices": "View" })
+            }
             onClick={() => navigate(path.to.purchaseInvoice(row.id!))}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -370,7 +408,8 @@ const PurchaseInvoicesTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              row.status !== "Draft" || !permissions.can("delete", "invoicing")
+              row.status !== "Draft" ||
+              !permissions.has({ "invoicing.purchaseInvoices": "Full" })
             }
             destructive
             onClick={() => {
@@ -399,6 +438,11 @@ const PurchaseInvoicesTable = memo(
           data={data}
           {...lineItemRows}
           infinite={infinite}
+          serverExport={{
+            csv: `${path.to.invoicingPurchasing}.csv`,
+            xlsx: `${path.to.invoicingPurchasing}.xlsx`
+          }}
+          withCsvExport={false}
           defaultColumnPinning={{
             left: ["invoiceId"]
           }}
@@ -414,7 +458,7 @@ const PurchaseInvoicesTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.can("create", "invoicing") && (
+            permissions.has({ "invoicing.purchaseInvoices": "Create" }) && (
               <New
                 label={t`Purchase Invoice`}
                 to={path.to.newPurchaseInvoice}

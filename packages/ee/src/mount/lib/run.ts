@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import { patchIntegrationState } from "../../integrations/secrets";
@@ -246,7 +246,7 @@ async function listForMessage(
   try {
     return await read();
   } catch (error) {
-    logger.warn("Failed to list Mount options for a settings message", {
+    logger.warning("Failed to list Mount options for a settings message", {
       companyId,
       error
     });

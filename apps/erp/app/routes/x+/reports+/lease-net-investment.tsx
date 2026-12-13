@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
+import { round } from "@carbon/database/precision";
 import { cn, DatePicker, HStack, VStack } from "@carbon/react";
-import { datetime, formatDate, round } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -14,17 +16,16 @@ import { useMemo } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { Table } from "~/components";
-import { useCurrencyFormatter, useUrlParams } from "~/hooks";
+import Money from "~/components/Money";
+import { useBaseCurrency, useUrlParams } from "~/hooks";
 import type { LeaseNetInvestmentRow } from "~/modules/accounting/accounting.service";
-import { getLeaseNetInvestment } from "~/modules/accounting/accounting.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
 export const handle: Handle = {
   breadcrumb: msg`Net Investment in Leases`,
-  to: path.to.leaseNetInvestment,
-  module: "accounting"
+  to: path.to.leaseNetInvestment
 };
 
 // A bad bookmark must not 500 — an unparseable `asOf` falls back to today.
@@ -38,9 +39,8 @@ function parseAsOf(raw: string | null): string | null {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { client, companyId, api } = await authorize(request, {
+    "accounting.reporting": "View"
   });
 
   const url = new URL(request.url);
@@ -48,7 +48,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     parseAsOf(url.searchParams.get("asOf")) ??
     datetime.today(await getCompanyTimeZone(client, companyId)).toString();
 
-  const report = await getLeaseNetInvestment(client, companyId, { asOf });
+  const report = await api.accounting.getLeaseNetInvestment({ asOf });
   // A failed query must surface, not render as "no leases".
   if (report.error) {
     throw new Error(report.error.message);
@@ -100,7 +100,7 @@ export default function LeaseNetInvestmentRoute() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
 
   // The service rows plus a grand-total row. Accumulate at full precision and
   // round once, at this display boundary.
@@ -135,7 +135,7 @@ export default function LeaseNetInvestmentRoute() {
 
   const columns = useMemo<ColumnDef<DisplayRow>[]>(() => {
     const money = (value: number | null) =>
-      value === null ? "" : currencyFormatter.format(value);
+      value === null ? "" : <Money value={value} currency={baseCurrency} />;
     const moneyCell =
       (pick: (row: DisplayRow) => number | null) =>
       ({ row }: { row: { original: DisplayRow } }) => (
@@ -246,7 +246,7 @@ export default function LeaseNetInvestmentRoute() {
         meta: { exportValue: (row: DisplayRow) => row.closingTarget }
       }
     ];
-  }, [t, locale, fiscalYears, currencyFormatter]);
+  }, [t, locale, fiscalYears, baseCurrency]);
 
   const filters = (
     <HStack>

@@ -20,7 +20,11 @@ function absoluteUrl(href: string | undefined): string | undefined {
   return href?.startsWith("/") ? `${SITE.url}${href}` : href;
 }
 
-function el(tag: string, props: Record<string, unknown> | null, ...kids: ReactNode[]) {
+function el(
+  tag: string,
+  props: Record<string, unknown> | null,
+  ...kids: ReactNode[]
+) {
   return createElement(tag, props, ...kids);
 }
 
@@ -32,24 +36,46 @@ export const FEED_COMPONENTS = {
     createElement(Fragment, null, el("h3", null, title), children),
 
   // Same shape the page gives it: a titled section, not a collapsed aside.
-  Callout: ({ title, children }: Props & { type?: string; title?: ReactNode }) =>
-    el("blockquote", null, title ? el("p", null, el("strong", null, title)) : null, children),
+  Callout: ({
+    title,
+    children
+  }: Props & { type?: string; title?: ReactNode }) =>
+    el(
+      "blockquote",
+      null,
+      title ? el("p", null, el("strong", null, title)) : null,
+      children
+    ),
 
   Steps: ({ children }: Props) => el("ol", null, children),
   Step: ({ children }: Props) => el("li", null, children),
 
   Cards: ({ children }: Props) => el("ul", null, children),
-  Card: ({ title, href, children }: Props & { title?: ReactNode; href?: string }) =>
+  Card: ({
+    title,
+    href,
+    children
+  }: Props & { title?: ReactNode; href?: string }) =>
     el(
       "li",
       null,
-      href ? el("a", { href: absoluteUrl(href) }, el("strong", null, title)) : el("strong", null, title),
+      href
+        ? el("a", { href: absoluteUrl(href) }, el("strong", null, title))
+        : el("strong", null, title),
       children ? el(Fragment as never, null, " — ", children) : null
     ),
 
   // `label` is the alt text; an unfilled slot has no image to send, so only its
   // caption travels rather than a dangling <img>.
-  Screenshot: ({ src, label, caption }: { src?: string; label: string; caption?: string }) =>
+  Screenshot: ({
+    src,
+    label,
+    caption
+  }: {
+    src?: string;
+    label: string;
+    caption?: string;
+  }) =>
     el(
       "figure",
       null,
@@ -66,5 +92,5 @@ export const FEED_COMPONENTS = {
     el("em", null, `(Available on the ${plan} plan)`),
 
   // Glossary tooltips are page-only; the word itself is what matters.
-  Term: ({ children }: Props) => createElement(Fragment, null, children),
+  Term: ({ children }: Props) => createElement(Fragment, null, children)
 };

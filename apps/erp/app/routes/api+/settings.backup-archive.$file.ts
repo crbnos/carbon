@@ -12,7 +12,7 @@ import {
 
 /** Download a backup as a self-contained `.carbon.tar.gz`. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await requireBackupAccess(request);
+  const { companyId } = await requireBackupAccess(request, { access: "View" });
 
   const name = params.file ?? "";
   if (!isUserBackupName(name)) {

@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A process's FKs cascade
+// (procedures, its ability and through it the work centers requiring it), so
+// deleteProcess must refuse while anything uses it, including a reference that
+// lands while the delete runs.
+
+import { createServiceContext } from "@carbon/api/service-fn.server";
+import { insertCompany, seed } from "@tests/helpers/company";
+import { type Db, testId } from "@tests/helpers/database";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
+import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import { Client } from "pg";
+import { describe, vi } from "vitest";
+import * as resources from "~/modules/resources/resources.server";
+
+const client = getTestServiceRoleClient();
+
+const prefix = testId();
+const companyId = `${prefix}-company`;
+const groupId = `${prefix}-group`;
+const createdBy = "system";
+
+let db: Db;
+
+const ctx = () =>
+  createServiceContext({
+    actor: { type: "system", onBehalfOf: "system" },
+    company: { id: companyId, groupId },
+    caller: client,
+    system: () => client,
+    pg: () => db,
+    kv: () => {
+      throw new Error("No operation here reads the cache");
+    }
+  });
+
+/** A process with an ability, as `requiresAbility` creates it. */
+async function processWithAbility(name: string) {
+  const processId = `${prefix}-${name}`;
+  await seed({ db }, async (trx) => {
+    await trx
+      .insertInto("process")
+      .values({
+        id: processId,
+        name: `${prefix} ${name}`,
+        defaultStandardFactor: "Minutes/Piece",
+        requiresAbility: true,
+        companyId,
+        createdBy
+      })
+      .execute();
+    await trx
+      .insertInto("ability")
+      .values({ id: `${processId}-ability`, processId, companyId, createdBy })
+      .execute();
+  });
+  return { processId, abilityId: `${processId}-ability` };
+}
+
+const exists = async (
+  table: "process" | "workCenter" | "procedure",
+  id: string
+) => {
+  const row = await sql<{ n: number }>`
+    SELECT count(*)::int AS n FROM ${sql.id(table)} WHERE "id" = ${id}`.execute(
+    db
+  );
+  return row.rows[0]?.n === 1;
+};
+
+test.beforeAll(async ({ db: connection }) => {
+  if (!client) return;
+  db = connection;
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, {
+      prefix,
+      companyId,
+      groupId
+    });
+  });
+});
+
+describe("deleteProcess", () => {
+  test("refuses a process a procedure uses and keeps the procedure", async () => {
+    const { processId } = await processWithAbility("procedure");
+    const procedureId = `${prefix}-procedure`;
+    await db
+      .insertInto("procedure")
+      .values({
+        id: procedureId,
+        name: `${prefix} procedure`,
+        processId,
+        companyId,
+        createdBy
+      })
+      .execute();
+
+    const result = await resources.deleteProcess(ctx(), { processId });
+
+    expect(result.error?.category).toBe("conflict");
+    expect(await exists("process", processId)).toBe(true);
+    expect(await exists("procedure", procedureId)).toBe(true);
+  });
+
+  test("deletes a process nothing uses, with its work center links", async () => {
+    const { processId } = await processWithAbility("unused");
+    const workCenterId = `${prefix}-wc-linked`;
+    await db
+      .insertInto("workCenter")
+      .values({ id: workCenterId, name: workCenterId, companyId, createdBy })
+      .execute();
+    await db
+      .insertInto("workCenterProcess")
+      .values({ workCenterId, processId, companyId, createdBy })
+      .execute();
+
+    const result = await resources.deleteProcess(ctx(), { processId });
+
+    expect(result.error).toBeNull();
+    expect(await exists("process", processId)).toBe(false);
+    expect(await exists("workCenter", workCenterId)).toBe(true);
+  });
+
+  test("refuses when a work center requiring its ability commits during the delete", async () => {
+    const { processId, abilityId } = await processWithAbility("race");
+    const workCenterId = `${prefix}-wc-race`;
+
+    // A second session inserts the work center and holds its transaction open:
+    // the insert key-share locks the ability row, not the process row.
+    const other = new Client({ connectionString: process.env.SUPABASE_DB_URL });
+    await other.connect();
+    try {
+      await other.query("BEGIN");
+      await other.query(`SET LOCAL "app.sync_in_progress" = 'true'`);
+      await other.query(
+        `INSERT INTO "workCenter" ("id", "name", "requiredAbilityId", "companyId", "createdBy")
+         VALUES ($1, $1, $2, $3, $4)`,
+        [workCenterId, abilityId, companyId, createdBy]
+      );
+
+      const pending = resources.deleteProcess(ctx(), { processId });
+      await waitForBlockedBackend(other);
+      await other.query("COMMIT");
+
+      const result = await pending;
+      expect(result.error?.category).toBe("conflict");
+      expect(await exists("process", processId)).toBe(true);
+      expect(await exists("workCenter", workCenterId)).toBe(true);
+    } finally {
+      await other.end();
+    }
+  });
+});
+
+/** Wait until some backend is queued on a lock this session holds. */
+async function waitForBlockedBackend(holder: Client) {
+  const { rows } = await holder.query<{ pid: number }>(
+    "SELECT pg_backend_pid() AS pid"
+  );
+  const pid = rows[0]!.pid;
+  await vi.waitUntil(
+    async () => {
+      const blocked = await holder.query(
+        "SELECT 1 FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid))",
+        [pid]
+      );
+      return blocked.rowCount;
+    },
+    { timeout: 15_000, interval: 50 }
+  );
+}

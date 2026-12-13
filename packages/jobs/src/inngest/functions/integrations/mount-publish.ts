@@ -16,7 +16,7 @@ import {
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import z from "zod";
 /**
  * Mount publish sweep — the "Push customers / suppliers / parts" actions on
@@ -123,7 +123,7 @@ export const mountPublishFunction = inngest.createFunction(
         );
 
         if (result.status === "inactive") {
-          log.warn("Mount integration missing or inactive", { companyId });
+          log.warning("Mount integration missing or inactive", { companyId });
           return { skipped: "integration-inactive" as const };
         }
 

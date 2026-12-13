@@ -9,7 +9,7 @@ import {
   REALTIME_TABLES
 } from "@carbon/database/realtime-tables";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import { NonRetriableError } from "inngest";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import type { JobDatabase } from "../db";
@@ -20,8 +20,10 @@ import {
   type SearchEvent,
   toIndexRow
 } from "../inngest/functions/events/search-config";
+import { clearCompanyAccessCaches } from "./access-cache";
 import type { Catalog, ColumnInfo, TableInfo } from "./catalog";
 import { groupConflictClause, rebuildDerivedGroups } from "./derived-groups";
+import { refreshReceiptInspectionStatuses } from "./derived-receipts";
 import { bindValue, type CompanyBackup, tableRows } from "./format";
 import {
   assertWipeSafe,
@@ -265,7 +267,7 @@ export async function assertLoadedInScope(
     });
   }
   if (cleared.length > 0) {
-    log.warn("Load cleared references to records outside this company", {
+    log.warning("Load cleared references to records outside this company", {
       companyId,
       cleared
     });
@@ -353,8 +355,9 @@ export async function rebuildSearchIndex(
 /**
  * Run a bulk load of one company's data in a single transaction, with triggers
  * and FK checks off where this connection may turn them off. Then do what the
- * triggers would have done: rebuild the derived groups, and tell open clients
- * that every list changed.
+ * triggers would have done: rebuild the derived groups and the receipts'
+ * inspection statuses, tell open clients that every list changed, and drop the
+ * company's cached access.
  */
 export async function bulkLoad<T>(
   db: Kysely<KyselyDatabase>,
@@ -363,19 +366,22 @@ export async function bulkLoad<T>(
 ): Promise<T> {
   const replicaMode = await canSetReplicationRole(db);
   if (!replicaMode) {
-    log.warn(
+    log.warning(
       "session_replication_role unavailable: loading with triggers and FK " +
         "enforcement on, relying on topological order",
       { companyId }
     );
   }
 
-  return db.transaction().execute(async (trx) => {
+  const loaded = await db.transaction().execute(async (trx) => {
     if (replicaMode) {
       await sql`SET LOCAL session_replication_role = 'replica'`.execute(trx);
     }
     // Loaded stock is not a goods-in move out of an inspection hold.
     await sql`SET LOCAL app.inspection_release = 'on'`.execute(trx);
+    // The triggers that fill a document line's part number display choice
+    // leave a backup's values as they are, also when replica mode is off.
+    await sql`SET LOCAL app.backup_load = 'on'`.execute(trx);
 
     // The company's groups before the load: memberships survive an own
     // restore, and any left pointing at a group that doesn't come back go.
@@ -392,6 +398,7 @@ export async function bulkLoad<T>(
       companyId,
       groupsBefore.map((g) => g.id)
     );
+    await refreshReceiptInspectionStatuses(trx, companyId);
     await rebuildSearchIndex(trx, companyId);
 
     // With triggers off nothing logged the change: a null row id tells a client
@@ -424,6 +431,10 @@ export async function bulkLoad<T>(
     }
     return result;
   });
+  // The access rows were written with triggers off, so the cached claims and
+  // API keys still answer from the old ones.
+  await clearCompanyAccessCaches(db, companyId);
+  return loaded;
 }
 
 /**
@@ -595,10 +606,13 @@ export async function wipeAndLoad(
         targetGroupId
       );
       if (dangling.length > 0) {
-        log.warn("Restore: removed identity rows left dangling by the wipe", {
-          companyId,
-          deleted: dangling
-        });
+        log.warning(
+          "Restore: removed identity rows left dangling by the wipe",
+          {
+            companyId,
+            deleted: dangling
+          }
+        );
       }
     }
     if (opts.markApplied) {

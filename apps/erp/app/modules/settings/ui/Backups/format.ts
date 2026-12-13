@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { RowsByTable } from "@carbon/jobs/backups";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 

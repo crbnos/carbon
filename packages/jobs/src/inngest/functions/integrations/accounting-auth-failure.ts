@@ -11,10 +11,14 @@ import type { Database } from "@carbon/database";
 import { AccountingAuthError } from "@carbon/ee/accounting";
 import { redis } from "@carbon/kv";
 import { trigger } from "@carbon/lib/trigger";
+import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GetStepTools } from "inngest";
 import type { inngest } from "../../client";
+import { toInngestRetry } from "./accounting-sync-operations";
+
+const logger = getLogger("jobs", "accounting-auth-failure");
 
 const AUTH_FAILURE_NOTIFY_TTL_SECONDS = 24 * 60 * 60;
 const AUTH_FAILURE_COUNTER_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -49,10 +53,11 @@ async function notifyIntegration(args: {
       recipient: { type: "user", userId: recipientId }
     });
   } catch (notifyError) {
-    console.error(
-      `[ACCOUNTING SYNC] ${companyId}/${providerId}: failed to send notification`,
-      notifyError
-    );
+    logger.error("Failed to send the auth-failure notification", {
+      companyId,
+      providerId,
+      error: notifyError
+    });
   }
 }
 
@@ -117,10 +122,11 @@ export async function recordIntegrationAuthFailure(
     });
     return "notified";
   } catch (error) {
-    console.error(
-      `[ACCOUNTING SYNC] ${companyId}/${providerId}: failed to record auth failure`,
+    logger.error("Failed to record the auth failure", {
+      companyId,
+      providerId,
       error
-    );
+    });
     return "muted";
   }
 }
@@ -144,6 +150,10 @@ export type IsolatedStepOutcome<T> =
  * the failure is counted and the configurer is told), and a tenant that
  * exhausts its retries must not fail the run for every tenant after it
  * (`error` is returned and the loop continues).
+ *
+ * `countAuthFailure: false` leaves a dead grant out of the auto-disable count:
+ * for a run on every event, whose bursts would reach the threshold, sized for
+ * the crons, in minutes. The crons still count it and tell the configurer.
  */
 export async function runIsolatedCompanyStep<T>(args: {
   step: Pick<GetStepTools<typeof inngest>, "run">;
@@ -151,8 +161,9 @@ export async function runIsolatedCompanyStep<T>(args: {
   id: string;
   target: CompanySweepTarget;
   fn: () => Promise<T>;
+  countAuthFailure?: boolean;
 }): Promise<IsolatedStepOutcome<T>> {
-  const { step, client, id, target, fn } = args;
+  const { step, client, id, target, fn, countAuthFailure = true } = args;
   try {
     // Step output is JSON-serialised on replay; the summaries here are plain
     // JSON already, so the round-trip is the identity.
@@ -162,10 +173,17 @@ export async function runIsolatedCompanyStep<T>(args: {
         // A successful pass proves the grant is alive again
         await redis
           .del(authFailureCounterKey(target.companyId, target.providerId))
-          .catch(() => {});
+          .catch((error) =>
+            logger.warning("Failed to clear the auth failure counter", {
+              companyId: target.companyId,
+              providerId: target.providerId,
+              error
+            })
+          );
         return result;
       } catch (error) {
         if (error instanceof AccountingAuthError) {
+          if (!countAuthFailure) return { authFailed: error.message };
           const outcome = await recordIntegrationAuthFailure(client, {
             companyId: target.companyId,
             providerId: target.providerId,
@@ -173,14 +191,17 @@ export async function runIsolatedCompanyStep<T>(args: {
           });
           return { authFailed: `${outcome}: ${error.message}` };
         }
-        throw error;
+        throw toInngestRetry(error);
       }
     })) as IsolatedStepOutcome<T>;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(
-      `[ACCOUNTING SYNC] ${target.companyId}/${target.providerId}: ${id} failed after retries: ${message}`
-    );
+    logger.error("Accounting sync step failed after retries", {
+      companyId: target.companyId,
+      providerId: target.providerId,
+      stepId: id,
+      error
+    });
     return { error: message };
   }
 }

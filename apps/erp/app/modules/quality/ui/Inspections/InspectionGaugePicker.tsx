@@ -26,7 +26,7 @@ import {
 } from "react-icons/lu";
 import { GaugeCalibrationStatus } from "../Gauge/GaugeStatus";
 
-// A row of the `gauges` view (every column is nullable on a view).
+/** A row of the `gauges` view (every column is nullable on a view). */
 export type GaugeOption = {
   id: string | null;
   gaugeId: string | null;

@@ -6,8 +6,10 @@ import type {
   GenealogyAssemblySpec,
   GenealogyInputSpec,
   JobSpec,
+  MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -331,8 +333,10 @@ export const JOBS: JobSpec[] = [
   }
 ];
 
-// Two recent shifts, nine and eight days before the anchor. One group per
-// operation, in operation order.
+/**
+ * Two recent shifts, nine and eight days before the anchor. One group per
+ * operation, in operation order.
+ */
 export const SHIFTS: ShiftEventSpec[][] = [
   [
     {
@@ -382,15 +386,57 @@ export const SHIFTS: ShiftEventSpec[][] = [
   ]
 ];
 
-// Tracked components consumed into the first arm. Item, lot/serial id, and how
-// many of that lot went in — three 750W motors is what one ROB-2000 rolls up to.
+/**
+ * Tracked components consumed into the first arm. Item, lot/serial id, and how
+ * many of that lot went in — three 750W motors is what one ROB-2000 rolls up to.
+ */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL6061-BIL", readableId: "LOT-AL6061-2606", quantity: 22 },
-  { item: "MAT-AL6061-BIL", readableId: "LOT-AL6061-2607", quantity: 17 },
-  { item: "ENC-ABS-19", readableId: "LOT-ENC-2606", quantity: 5 },
-  { item: "MOT-AC-750W", readableId: "MOT750-SN-0041", quantity: 1 },
-  { item: "MOT-AC-750W", readableId: "MOT750-SN-0042", quantity: 1 },
-  { item: "MOT-AC-750W", readableId: "MOT750-SN-0043", quantity: 1 }
+  {
+    item: "MAT-AL6061-BIL",
+    readableId: "LOT-AL6061-2606",
+    quantity: 22,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-AL6061-BIL",
+    readableId: "LOT-AL6061-2607",
+    quantity: 17,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ENC-ABS-19",
+    readableId: "LOT-ENC-2606",
+    quantity: 5,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MOT-AC-750W",
+    readableId: "MOT750-SN-0041",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MOT-AC-750W",
+    readableId: "MOT750-SN-0042",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MOT-AC-750W",
+    readableId: "MOT750-SN-0043",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
+];
+
+/** Purchased lots the production record job consumed. Four boards at an eighth of a jar each. */
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-SOLDER-PST",
+    readableId: "LOT-SAC305-2606",
+    quantity: 0.5,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
@@ -465,12 +511,55 @@ export const PICKING_LISTS: PickingListSpec[] = [
   }
 ];
 
+/**
+ * Calls from the floor on the in-progress job: one still waiting at the
+ * running operation, one answered yesterday, a duplicate of it dismissed, and
+ * one its operator cancelled.
+ */
+export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
+  {
+    job: "in-progress",
+    operationOrder: 2,
+    item: "CN-GREASE-EP",
+    quantity: 1,
+    note: "Kit 2 came up short on CN-GREASE-EP — need one cartridge at the arm assembly cell for the J2 bearing.",
+    status: "Open"
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "FST-M8-SS",
+    quantity: 8,
+    note: "Short 8 x M8 stainless screws for the base flange — please bring a bag to the cell.",
+    status: "Resolved"
+  },
+  {
+    job: "in-progress",
+    operationOrder: 2,
+    item: "FST-M8-SS",
+    quantity: 8,
+    note: "Need M8 screws for the base flange.",
+    status: "Dismissed",
+    dismissedReason: "Duplicate of the earlier request; that bag was delivered."
+  },
+  {
+    job: "in-progress",
+    operationOrder: 2,
+    item: "FST-M8-SS",
+    quantity: 1,
+    note: "Asked for the wrong size; the operator cancelled it.",
+    status: "Cancelled"
+  }
+];
+
 export const roboticsProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-io-pcb",
   genealogyJobKey: "in-progress",
   // Must match the operation overridden to In Progress.
   openEvent: { operationOrder: 2 },
@@ -488,5 +577,6 @@ export const roboticsProduction: ProductionData = {
     targetOperationOrder: 1,
     triggeredAtOperationOrder: 2
   },
-  pickingLists: PICKING_LISTS
+  pickingLists: PICKING_LISTS,
+  materialRequests: MATERIAL_REQUESTS
 };

@@ -45,10 +45,12 @@ export async function getInspectionSamplingPlans(
     .eq("companyId", companyId);
 }
 
-// The gauges an inspection lot's view needs: every Active gauge (the
-// selectable options — Inactive gauges are retired and never offered, the
-// engine refuses them too) plus any gauge already recorded on this lot, even
-// if it has since been retired, so the record keeps showing its readable id.
+/**
+ * The gauges an inspection lot's view needs: every Active gauge (the
+ * selectable options — Inactive gauges are retired and never offered, the
+ * engine refuses them too) plus any gauge already recorded on this lot, even
+ * if it has since been retired, so the record keeps showing its readable id.
+ */
 export async function getInspectionGauges(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -103,9 +105,11 @@ export async function getIssueTypesList(
     .order("name");
 }
 
-// The drawing pane needs the document's display name, its PDF preview URL (or
-// the model of a plan made from PMI), and the balloon coordinates. This is a simplified read of what the ERP
-// quality module assembles via mapInspectionDocument/mapBalloon.
+/**
+ * The drawing pane needs the document's display name, its PDF preview URL (or
+ * the model of a plan made from PMI), and the balloon coordinates. This is a simplified read of what the ERP
+ * quality module assembles via mapInspectionDocument/mapBalloon.
+ */
 export async function getInspectionDocumentWithBalloons(
   client: SupabaseClient<Database>,
   inspectionDocumentId: string
@@ -163,9 +167,11 @@ export async function getInspectionDocumentWithBalloons(
   };
 }
 
-// Every open inspection of the company (all sources), newest first, for the
-// Inspections queue. Closed lots (Passed / Failed / Partial / Cancelled) are
-// left out.
+/**
+ * Every open inspection of the company (all sources), newest first, for the
+ * Inspections queue. Closed lots (Passed / Failed / Partial / Cancelled) are
+ * left out.
+ */
 export async function getOpenInspections(
   client: SupabaseClient<Database>,
   companyId: string
@@ -183,8 +189,10 @@ export async function getOpenInspections(
   );
 }
 
-// The job operations Job Operation lots inspect: their work center and
-// assignee decide where and for whom the lot is listed.
+/**
+ * The job operations Job Operation lots inspect: their work center and
+ * assignee decide where and for whom the lot is listed.
+ */
 export async function getInspectionJobOperations(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -200,9 +208,11 @@ export async function getInspectionJobOperations(
   );
 }
 
-// The receipt lines Receipt lots inspect, with their receipt: a voided
-// receipt's lot leaves the queue, and the line's location (else the
-// receipt's) decides which operators see it.
+/**
+ * The receipt lines Receipt lots inspect, with their receipt: a voided
+ * receipt's lot leaves the queue, and the line's location (else the
+ * receipt's) decides which operators see it.
+ */
 export async function getInspectionReceiptLines(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -218,8 +228,10 @@ export async function getInspectionReceiptLines(
   );
 }
 
-// The tracked entities a manual inspection covers — the only units its
-// samples may be taken from.
+/**
+ * The tracked entities a manual inspection covers — the only units its
+ * samples may be taken from.
+ */
 export async function getManualInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   inspectionId: string,

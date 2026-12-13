@@ -26,7 +26,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -82,6 +82,7 @@ import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { itemTrackingTypes } from "../../items.models";
 import type { MaterialListItem } from "../../types";
+import { ITEM_LIST_EXPORT_VALUES } from "../item-list-export";
 
 type MaterialsTableProps = {
   data: MaterialListItem[];
@@ -167,13 +168,13 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
           icon: <LuBookMarked />,
           // The accessor is the raw item id — export the readable id
           // the cell shows instead of a UUID.
-          exportValue: (row) => row.readableIdWithRevision ?? null
+          exportValue: ITEM_LIST_EXPORT_VALUES.id
         }
       },
       exportOnlyColumn<MaterialListItem>({
         id: "itemName",
         header: t`Item Name`,
-        value: (row) => row.name ?? null
+        value: ITEM_LIST_EXPORT_VALUES.itemName
       }),
       {
         accessorKey: "description",
@@ -735,7 +736,7 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "parts")}
+            disabled={!permissions.has({ "parts.materials": "Full" })}
             onClick={() => {
               setSelectedItem(row);
               deleteItemModal.onOpen();
@@ -774,18 +775,20 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
           }
         ]}
         primaryAction={
-          permissions.can("create", "parts") && (
+          permissions.has({ "parts.materials": "Create" }) && (
             <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                leftIcon={<LuGroup />}
-                className="max-md:hidden"
-                asChild
-              >
-                <Link to={path.to.itemPostingGroups}>
-                  <Trans>Item Groups</Trans>
-                </Link>
-              </Button>
+              {permissions.has({ "parts.itemGroups": "View" }) && (
+                <Button
+                  variant="secondary"
+                  leftIcon={<LuGroup />}
+                  className="max-md:hidden"
+                  asChild
+                >
+                  <Link to={path.to.itemPostingGroups}>
+                    <Trans>Item Groups</Trans>
+                  </Link>
+                </Button>
+              )}
               <New label={t`Material`} to={path.to.newMaterial} />
             </div>
           )

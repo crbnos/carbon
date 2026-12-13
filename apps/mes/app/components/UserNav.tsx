@@ -27,7 +27,8 @@ import {
   useRouteData,
   useSidebar
 } from "@carbon/react";
-import { modeValidator, ROOT_ACTION_SAVE } from "@carbon/utils";
+import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
+import { modeValidator } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import {
@@ -42,11 +43,12 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { useFetcher, useNavigation, useSubmit } from "react-router";
-import { useUser } from "~/hooks";
-import type { action } from "~/root";
-import type { Location } from "~/services/types";
-import type { PinnedInUser } from "~/types";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import { useConsolePinAction } from "#/hooks/useConsolePinAction";
+import type { action } from "#/root";
+import type { Location } from "#/services/types";
+import type { PinnedInUser } from "#/types";
+import { path } from "#/utils/path";
 
 type UserNavProps = {
   consoleEnabled?: boolean;
@@ -112,6 +114,7 @@ export function useUserNav({
   const modePreference = useModePreference();
 
   const fetcher = useFetcher<typeof action>();
+  const { submit: submitPinChange } = useConsolePinAction();
 
   const onModeChange = (value: string) => {
     const parsed = modeValidator.shape.mode.safeParse(value);
@@ -125,7 +128,7 @@ export function useUserNav({
   const switchCompany = useSwitchCompany();
 
   const switchOperator = () => {
-    fetcher.submit(null, { method: "POST", action: path.to.consolePinOut });
+    submitPinChange(null, path.to.consolePinOut);
   };
 
   const toggleConsoleMode = () => {
@@ -145,9 +148,9 @@ export function useUserNav({
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
-      pinnedInUser &&
-      sessionUserId &&
-      pinnedInUser.userId !== sessionUserId
+    pinnedInUser &&
+    sessionUserId &&
+    pinnedInUser.userId !== sessionUserId
   );
   const showingOperator = isOperatorPinnedIn ? pinnedInUser : null;
   const displayName = showingOperator ? showingOperator.name : stationName;
@@ -315,13 +318,12 @@ export function UserNav({
             <>
               {consoleEnabled && (
                 // The item itself is the toggle; the switch only shows its state.
+                // The menu closes on select: left open under the operator
+                // picker, its modal layer swallowed the picker's first tap.
                 <DropdownMenuItem
                   role="menuitemcheckbox"
                   aria-checked={consoleMode}
-                  onSelect={(e) => {
-                    e.preventDefault();
-                    toggleConsoleMode();
-                  }}
+                  onSelect={toggleConsoleMode}
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-center justify-start">

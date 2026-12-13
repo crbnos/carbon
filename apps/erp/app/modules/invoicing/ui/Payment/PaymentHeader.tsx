@@ -10,6 +10,7 @@ import {
   MENU_ITEM_SHORTCUTS,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCheckCheck, LuTicketX, LuTrash } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
@@ -49,8 +50,8 @@ const PaymentHeader = () => {
   const status = payment.status;
   const isDraft = status === "Draft";
   const isPosted = status === "Posted";
-  const canMutate = permissions.can("update", "invoicing");
-  const canDelete = permissions.can("delete", "invoicing");
+  const canMutate = permissions.has({ "invoicing.payments": "Edit" });
+  const canDelete = permissions.has({ "invoicing.payments": "Full" });
 
   return (
     <>
@@ -118,7 +119,7 @@ const PaymentHeader = () => {
               )}
               <DocumentForceDeleteMenuItem
                 forceDelete={routeData}
-                canDelete={canDelete}
+                status={status ?? "Draft"}
                 onClick={forceDeleteModal.onOpen}
               />
             </>
@@ -127,6 +128,7 @@ const PaymentHeader = () => {
         actions={
           isDraft ? (
             <Button
+              data-testid={getTestId("action", "payment.post")}
               leftIcon={<LuCheckCheck />}
               variant="primary"
               isLoading={post.state !== "idle"}
@@ -168,6 +170,8 @@ const PaymentHeader = () => {
           documentId={payment.id}
           readableId={payment.paymentId ?? payment.id}
           status={status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={isPosted && canMutate ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

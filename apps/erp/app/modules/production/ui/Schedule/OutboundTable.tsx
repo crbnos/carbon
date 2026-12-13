@@ -4,7 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import { Badge, Combobox, cn, HStack, VStack } from "@carbon/react";
-import { distinctItemText, formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

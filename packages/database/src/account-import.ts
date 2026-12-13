@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The chart of accounts import (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+// The chart of accounts import (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 // Two files: the customer's chart of accounts (what exists) and the default
 // accounts (which customer account each default role and fixed asset class
 // account uses). The Carbon account behind a default becomes the customer
@@ -14,9 +14,9 @@
 // `planAccountImport` is pure, so the review page and the apply server
 // function compute the same plan. The reads live in ./account-import-reads.
 
+import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "./accounting-cutover.ts";
 import type { AccountDefaultColumn } from "./accounting-cutover/shared.ts";
 import { ACCOUNT_DEFAULT_COLUMNS } from "./accounting-cutover/shared.ts";
-import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "./accounting-cutover.ts";
 import { Constants } from "./constants.ts";
 import { hasDefaultFallback } from "./journal-posting-status.ts";
 import type { AccountClass } from "./ledger.ts";
@@ -79,8 +79,8 @@ export const ROLE_NAMES = {
   intercompanyReceivablesAccount: "Intercompany Receivables",
   intercompanyPayablesAccount: "Intercompany Payables",
   leaseLiabilityAccount: "Lease Liabilities",
-  salesTaxPayableAccount: "Sales Tax Payable",
-  purchaseTaxPayableAccount: "Purchase Tax Payable",
+  taxReceivedAccount: "Tax Received",
+  taxPaidAccount: "Tax Paid",
   reverseChargeSalesTaxPayableAccount: "Reverse Charge Sales Tax",
   deferredTaxLiabilityAccountId: "Deferred Tax Liability",
   retainedEarningsAccount: "Retained Earnings",
@@ -151,14 +151,13 @@ export type AccountReference = { table: string; column: string } & (
 );
 
 /**
- * Every foreign key to `account` other than `accountDefault` and
- * `fixedAssetClass` (both set from the default accounts file) and
- * `account.parentId` (leaves have no children). The apply-account-import
- * live-database test compares this list with the catalog, so a new account
- * column fails that test until it is classified here. The references with no
- * foreign key are read and moved by hand: `intercompanyEliminationLine`,
- * `externalIntegrationMapping` and `companyIntegration.metadata`
- * (account-import-reads.ts, apply-account-import).
+ * Every foreign key to `account` other than UNCLASSIFIED_ACCOUNT_REFERENCES.
+ * The apply-account-import live-database test compares this list with the
+ * catalog, so a new account column fails that test until it is classified
+ * here. The references with no foreign key are read and moved by hand:
+ * `intercompanyEliminationLine`, `externalIntegrationMapping` and
+ * `companyIntegration.metadata` (account-import-reads.ts,
+ * apply-account-import).
  *
  * `indirectPoolAccount.accountId` repoints after the apply removes the rows a
  * merge would make duplicates (same pool, account, dimension value and role),
@@ -167,6 +166,8 @@ export type AccountReference = { table: string; column: string } & (
 export const REFERENCE_POLICY: readonly AccountReference[] = [
   { table: "shippingMethod", column: "carrierAccountId", policy: "repoint" },
   { table: "purchaseOrderLine", column: "accountId", policy: "repoint" },
+  // A rejected amendment can restore this saved line after the import.
+  { table: "purchaseOrderLineVersion", column: "accountId", policy: "repoint" },
   { table: "salesOrderLine", column: "accountId", policy: "repoint" },
   { table: "supplierQuoteLine", column: "accountId", policy: "repoint" },
   // A Posted row's journal stays on the old account, so only Planned rows
@@ -197,6 +198,12 @@ export const REFERENCE_POLICY: readonly AccountReference[] = [
   { table: "payment", column: "bankAccount", policy: "repoint" },
   { table: "memo", column: "reasonAccount", policy: "repoint" },
   {
+    table: "taxCodeComponent",
+    column: "taxReceivedAccountId",
+    policy: "repoint"
+  },
+  { table: "taxCodeComponent", column: "taxPaidAccountId", policy: "repoint" },
+  {
     table: "journalLine",
     column: "accountId",
     policy: "repoint-if-parent-status",
@@ -213,6 +220,18 @@ export const REFERENCE_POLICY: readonly AccountReference[] = [
   { table: "indirectPoolAccount", column: "accountId", policy: "repoint" },
   // A period's statement is a snapshot.
   { table: "indirectExpenseStatement", column: "accountId", policy: "history" }
+];
+
+/**
+ * Foreign keys to `account` REFERENCE_POLICY leaves out, each a table or a
+ * `table.column`: `accountDefault` and `fixedAssetClass` are set from the
+ * default accounts file, and `account.parentId` is never merged (leaves have
+ * no children).
+ */
+export const UNCLASSIFIED_ACCOUNT_REFERENCES: readonly string[] = [
+  "accountDefault",
+  "fixedAssetClass",
+  "account.parentId"
 ];
 
 /** The `fixedAssetClass` columns that name an account. All NOT NULL. */
@@ -279,6 +298,7 @@ const CLASS_OF_TYPE: Record<AccountType, AccountClass> = {
   Investments: "Asset",
   "Accounts Payable": "Liability",
   "Other Current Liability": "Liability",
+  "Credit Card": "Liability",
   "Long Term Liability": "Liability",
   Tax: "Liability",
   "Equity - No Close": "Equity",

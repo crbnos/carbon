@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import {
   DropdownMenuIcon,
   DropdownMenuItem,
@@ -15,8 +16,10 @@ import type { ComponentProps, ReactNode } from "react";
 import {
   LuGitPullRequestArrow,
   LuPackageSearch,
+  LuShoppingCart,
   LuTrash
 } from "react-icons/lu";
+import { useNavigate } from "react-router";
 import { useAuditLog } from "~/components/AuditLog";
 import { DetailsTopbar } from "~/components/Layout";
 import { RecordHeader } from "~/components/Layout/RecordHeader";
@@ -59,6 +62,7 @@ const ItemRecordHeader = ({
   const { t } = useLingui();
   const { company } = useUser();
   const permissions = usePermissions();
+  const navigate = useNavigate();
   const deleteModal = useDisclosure();
   const changeNoticeModal = useDisclosure();
   const requestQuoteModal = useDisclosure();
@@ -85,8 +89,7 @@ const ItemRecordHeader = ({
       <DropdownMenuSeparator />
       <DropdownMenuItem
         disabled={
-          !permissions.can("create", "purchasing") ||
-          !permissions.can("view", "purchasing") ||
+          !permissions.has({ "purchasing.rfqs": "Create" }) ||
           !permissions.is("employee")
         }
         onClick={requestQuoteModal.onOpen}
@@ -94,10 +97,21 @@ const ItemRecordHeader = ({
         <DropdownMenuIcon icon={<LuPackageSearch />} />
         <Trans>Request Quote</Trans>
       </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={!permissions.is("employee")}
+        onClick={() =>
+          navigate(
+            `${path.to.newPurchaseRequisition}?${new URLSearchParams({ itemId })}`
+          )
+        }
+      >
+        <DropdownMenuIcon icon={<LuShoppingCart />} />
+        <Trans>Request Purchase</Trans>
+      </DropdownMenuItem>
       {withChangeNotice && (
         <>
           <DropdownMenuItem
-            disabled={!permissions.can("create", "parts")}
+            disabled={!permissions.has({ "parts.changeNotices": "Create" })}
             onClick={changeNoticeModal.onOpen}
           >
             <DropdownMenuIcon icon={<LuGitPullRequestArrow />} />
@@ -109,7 +123,8 @@ const ItemRecordHeader = ({
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.can("delete", "parts") || !permissions.is("employee")
+          !permissions.has(anyOf(ITEM_PAGES, "Full")) ||
+          !permissions.is("employee")
         }
         destructive
         onClick={deleteModal.onOpen}

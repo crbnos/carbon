@@ -21,7 +21,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { PROJECT_PEG_STATE_COLOR_MAP } from "@carbon/utils";
+import { PROJECT_PEG_STATE_COLOR_MAP } from "@carbon/utils/status-colors";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment } from "react";
@@ -54,7 +54,8 @@ export default function ProjectPegging({
   const { projectId } = useParams();
   if (!projectId) throw new Error("projectId not found");
   const permissions = usePermissions();
-  const canOverride = permissions.can("update", "projects") && !asOfDate;
+  const canOverride =
+    permissions.has({ "projects.projects": "Edit" }) && !asOfDate;
   const formatQuantity = useQuantityFormatter();
   const [, setParams] = useUrlParams();
   const navigate = useNavigate();

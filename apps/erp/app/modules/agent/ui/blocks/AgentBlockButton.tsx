@@ -4,7 +4,7 @@
 
 import { Button } from "@carbon/react";
 import { useState } from "react";
-import { buttonBlock } from "../../agent.blocks";
+import { buttonBlock } from "../../agent.models";
 import { useAgentActions } from "../AgentActionsContext";
 
 export function AgentBlockButton({ input }: { input: unknown }) {

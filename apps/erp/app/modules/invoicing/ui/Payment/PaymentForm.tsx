@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import type { z } from "zod";
@@ -24,8 +25,15 @@ import {
   Supplier,
   TextArea
 } from "~/components/Form";
-import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import {
+  useCurrencyDecimals,
+  useCurrencyFormatter,
+  usePermissions,
+  useUser
+} from "~/hooks";
+import type { AccountClass } from "~/modules/accounting/types";
+import {
+  CARD_ACCOUNT_TYPE,
   type DepositDocument,
   isPaymentLocked,
   paymentValidator
@@ -37,11 +45,18 @@ import {
   paymentKindFields
 } from "./payment-logic";
 
-// Builds the "new payment" URL pre-filled from an invoice. side "ar" seeds the
-// customer (→ Receipt); "ap" seeds the supplier (→ Disbursement). Lives with the
-// PaymentForm (the form on the page these links open) rather than in
-// invoicing.models.ts, which must stay free of the `~/utils/path` import so the
-// model unit tests don't pull in the Lingui-macro glossary via @carbon/auth.
+// A supplier can also be paid by credit card. Module constants keep the
+// picker's filter stable across renders.
+const ASSET_CLASSES: AccountClass[] = ["Asset"];
+const CARD_TYPES = [CARD_ACCOUNT_TYPE];
+
+/**
+ * Builds the "new payment" URL pre-filled from an invoice. side "ar" seeds the
+ * customer (→ Receipt); "ap" seeds the supplier (→ Disbursement). Lives with the
+ * PaymentForm (the form on the page these links open) rather than in
+ * invoicing.models.ts, which must stay free of the `~/utils/path` import so the
+ * model unit tests don't pull in the Lingui-macro glossary via @carbon/auth.
+ */
 export function getPayInvoiceHref(args: {
   side: "ar" | "ap";
   partyId: string | null | undefined;
@@ -56,9 +71,11 @@ export function getPayInvoiceHref(args: {
   )}&amount=${encodeURIComponent(String(args.balance ?? 0))}`;
 }
 
-// Builds the "apply credit" URL: a $0 receipt/payment for the party, so the
-// settlement composer opens with no cash and the party's posted credits ready to
-// apply. No invoiceId (that would seed a cash amount from the invoice balance).
+/**
+ * Builds the "apply credit" URL: a $0 receipt/payment for the party, so the
+ * settlement composer opens with no cash and the party's posted credits ready to
+ * apply. No invoiceId (that would seed a cash amount from the invoice balance).
+ */
 export function getApplyCreditHref(args: {
   side: "ar" | "ap";
   partyId: string | null | undefined;
@@ -103,6 +120,9 @@ type PaymentFormProps = {
   // their open balances server-side). Drives the workbench "pay N invoices"
   // hand-off as well as the single-invoice "Pay Invoice" link.
   seedInvoiceIds?: string[];
+  // The deposit or prepayment already held for the seed invoices' orders, which
+  // the seeded total leaves out. In the seeded currency.
+  heldAdvance?: number;
   // Documents the "Deposit for" picker offers. Omitted = no picker (the saved
   // ids still round-trip through the hidden fields).
   depositDocuments?: DepositDocument[];
@@ -118,6 +138,7 @@ type PaymentFormProps = {
 const PaymentForm = ({
   initialValues,
   seedInvoiceIds,
+  heldAdvance = 0,
   depositDocuments,
   financingRequestId
 }: PaymentFormProps) => {
@@ -130,10 +151,11 @@ const PaymentForm = ({
     )
   );
   const currencyDecimals = useCurrencyDecimals(currencyCode);
+  const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
   const permissions = usePermissions();
   const isEditing = Boolean(initialValues.id);
   const isLocked = isPaymentLocked(initialValues.status);
-  const canMutate = permissions.can("update", "invoicing");
+  const canMutate = permissions.has({ "invoicing.payments": "Edit" });
 
   const initialKind = initialPaymentKind(initialValues);
   const [paymentKind, setPaymentKind] = useState(initialKind);
@@ -149,6 +171,14 @@ const PaymentForm = ({
   const [customerId, setCustomerId] = useState(initialValues.customerId ?? "");
   const [supplierId, setSupplierId] = useState(initialValues.supplierId ?? "");
   const partyId = isCustomer ? customerId : isSupplier ? supplierId : "";
+  // The advance was netted for the payment as it was seeded: it says nothing
+  // about another party, type or currency.
+  const netsHeldAdvance =
+    heldAdvance > 0 &&
+    paymentKind === initialKind &&
+    currencyCode === initialValues.currencyCode &&
+    partyId ===
+      (isSupplier ? initialValues.supplierId : initialValues.customerId);
   const initialDeposit = initialValues.rentalAgreementId
     ? depositValue({
         kind: "rentalAgreement",
@@ -244,6 +274,7 @@ const PaymentForm = ({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "payment")}
       method="post"
       validator={paymentValidator}
       defaultValues={defaultValues}
@@ -362,26 +393,47 @@ const PaymentForm = ({
           name="totalAmount"
           label={t`Total Amount`}
           formatOptions={INPUT_FORMAT.money(currencyCode, currencyDecimals)}
+          helperText={
+            netsHeldAdvance
+              ? isSupplier
+                ? t`Net of ${currencyFormatter.format(heldAdvance)} already paid as a prepayment.`
+                : t`Net of ${currencyFormatter.format(heldAdvance)} already received as a deposit.`
+              : undefined
+          }
         />
         <Account
           name="bankAccount"
-          label={t`Bank / Cash Account`}
-          classes={["Asset"]}
+          label={
+            isSupplier ? t`Bank, Cash or Card Account` : t`Bank / Cash Account`
+          }
+          classes={ASSET_CLASSES}
+          includeTypes={isSupplier ? CARD_TYPES : undefined}
         />
         <Input name="reference" label={t`Reference`} />
         <CustomFormFields table="payment" />
       </div>
       <TextArea name="memo" label={t`Memo`} />
-      <div>
+      <div className="flex gap-2">
         <Submit
+          variant={isEditing && !isLocked ? "secondary" : undefined}
           isDisabled={
             isEditing
               ? isLocked || !canMutate
-              : !permissions.can("create", "invoicing")
+              : !permissions.has({ "invoicing.payments": "Create" })
           }
         >
           <Trans>Save</Trans>
         </Submit>
+        {isEditing && !isLocked && (
+          <Submit
+            name="intent"
+            value="post"
+            shortcut={false}
+            isDisabled={!canMutate}
+          >
+            <Trans>Save and Post</Trans>
+          </Submit>
+        )}
       </div>
     </ValidatedForm>
   );

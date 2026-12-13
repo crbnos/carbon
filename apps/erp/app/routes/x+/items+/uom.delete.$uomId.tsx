@@ -3,17 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { database } from "@carbon/database/postgrest";
 import { useRouteDialog } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
 import {
   deleteUnitOfMeasure,
-  getUnitOfMeasure,
   getUnitOfMeasureUsage
 } from "~/modules/items/items.service";
 import { getParams, path } from "~/utils/path";
@@ -30,14 +30,12 @@ function describeUsage(usage: { tableName: string; count: number }[]) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "parts"
-  });
+  const { api } = await authorize(request, { "parts.units": "View" });
 
   const { uomId } = params;
   if (!uomId) throw notFound("uomId not found");
 
-  const unitOfMeasure = await getUnitOfMeasure(client, uomId, companyId);
+  const unitOfMeasure = await api.items.getUnitOfMeasure({ id: uomId });
   if (unitOfMeasure.error) {
     throw redirect(
       `${path.to.uoms}?${getParams(request)}`,
@@ -49,7 +47,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   // Checked up front so the modal can explain before the DB guard has to.
-  const usage = await getUnitOfMeasureUsage(client, uomId);
+  const usage = await api.items.getUnitOfMeasureUsage({ id: uomId });
   if (usage.error) {
     throw redirect(
       `${path.to.uoms}?${getParams(request)}`,
@@ -67,9 +65,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "parts"
-  });
+  const { client } = await authorize(request, { "parts.units": "Full" });
 
   const { uomId } = params;
   if (!uomId) {
@@ -80,8 +76,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // Re-checked: the code may have been put on a document while the modal was open.
-  const usage = await getUnitOfMeasureUsage(client, uomId);
-  if (usage.error) {
+  const db = database(client);
+  const usage = await getUnitOfMeasureUsage(db, uomId);
+  if (usage.isErr()) {
     throw redirect(
       path.to.uoms,
       await flash(
@@ -91,7 +88,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const inUse = usage.data ?? [];
+  const inUse = usage.value;
   if (inUse.length > 0) {
     throw redirect(
       path.to.uoms,
@@ -105,17 +102,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const { error: deleteTypeError } = await deleteUnitOfMeasure(client, uomId);
-  if (deleteTypeError) {
+  const deleted = await deleteUnitOfMeasure(db, uomId);
+  if (deleted.isErr()) {
     throw redirect(
       path.to.uoms,
       await flash(
         request,
         // The trigger's refusal names the referencing tables — show it.
-        error(
-          deleteTypeError,
-          deleteTypeError.message || "Failed to delete unit of measure"
-        )
+        error(deleted.error, "Failed to delete unit of measure")
       )
     );
   }

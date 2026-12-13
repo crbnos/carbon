@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import {
@@ -32,19 +32,19 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { OperationsList } from "~/components";
-import type { Column, DisplaySettings, Item } from "~/components/Kanban";
-import { Kanban } from "~/components/Kanban";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { userContext } from "~/context";
+import { OperationsList } from "#/components";
+import type { Column, DisplaySettings, Item } from "#/components/Kanban";
+import { Kanban } from "#/components/Kanban";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { userContext } from "#/context";
 import {
   getJobOperationsAssignedToEmployee,
   getJobProjects,
   getWorkCentersByCompany
-} from "~/services/operations.service";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
+} from "#/services/operations.service";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
 
 export const handle: Handle = {
   realtime: ["jobOperation", "productionEvent"]
@@ -55,7 +55,7 @@ const log = getLogger("mes");
 export const meta: MetaFunction = () => pageMeta("Assigned to Me");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
 
   const serviceRole = getCarbonServiceRole();
   const locationId = context.get(userContext)?.locationId;

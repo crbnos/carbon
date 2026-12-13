@@ -1,6 +1,6 @@
 ---
 title: From project to cash
-description: A project contract bills the work charged to a Contract project, and the monthly revenue run earns it.
+description: A project contract bills the work charged to a Contract WIP project, and the monthly revenue run earns it.
 label: "(I)"
 index: 0
 flow: project-to-cash
@@ -23,17 +23,17 @@ A service contract refuses a Time & Materials or Cost Plus line, and a project c
 
 ## Set up the project
 
-A project contract bills a project whose <Term>cost treatment</Term> is **Contract**. Set it in the project's Overview, under **More → Accounting → Cost treatment**. Every charge to a Contract project then posts to the project's Cost Account, else to the **Project WIP** default account, until the revenue run moves it to cost of goods sold. The [projects reference](/docs/reference/projects#cost-treatment) covers the other treatments.
+A project contract bills a project whose <Term>cost treatment</Term> is **Contract WIP**. Set it in the project's Overview, under **More → Accounting → Cost treatment**. Every charge to a Contract WIP project then posts to the project's Cost Account, else to the **Project WIP** default account, until the revenue run moves it to cost of goods sold. The [projects reference](/docs/reference/projects#cost-treatment) covers the other treatments.
 
-Next, mark the <Term>billing element</Term>. Open the element that holds the study's work, and turn on **Billing element** in its **Work** properties. The switch shows only on a Contract project. A line bills the work charged to its billing element and to every element below it, so one switch covers the whole study.
+Next, mark the <Term>billing element</Term>. Open the element that holds the study's work, and turn on **Billing element** in its **Work** properties. The switch shows only on a Contract WIP project. A line bills the work charged to its billing element and to every element below it, so one switch covers the whole study.
 
 Last, give each <Term>labor category</Term> a **Bill Rate** in its **Rates** grid, at **Projects → Labor Categories**. A Time & Materials line prices an hour at the line's own rate for the employee, then its rate for the category, then the category's bill rate. An hour with no rate at all waits **"On Hold"** with the reason "No bill rate".
 
-<Callout tone="blue" badge="BILLING SHOWS FIRST" title="A Contract project shows its Billing page before any contract exists.">
-**Billing** shows under **Costs** in the sidebar of every Contract project. With no project contract, the page says "No project contract bills this project" and offers **New Project Contract**, with the project already picked. The Overview's **Needs attention** card shows the same row.
+<Callout tone="blue" badge="BILLING SHOWS FIRST" title="A Contract WIP project shows its Billing page before any contract exists.">
+**Billing** shows under **Costs** in the sidebar of every Contract WIP project. With no project contract, the page says "No project contract bills this project" and offers **New Project Contract**, with the project already picked. The Overview's **Needs attention** card shows the same row.
 </Callout>
 
-<Screenshot label="Project Billing page of a Contract project with no project contract: the empty state with a New Project Contract button" caption="Before a contract exists, the Billing page says what is missing and starts one." />
+<Screenshot label="Project Billing page of a Contract WIP project with no project contract: the empty state with a New Project Contract button" caption="Before a contract exists, the Billing page says what is missing and starts one." />
 
 ## Create the project contract
 
@@ -54,7 +54,7 @@ The Review step links each gap to where you fix it. A red gap keeps **Confirm** 
 
 - no line;
 - a Time & Materials or Cost Plus line with no billing element, or with an element not marked as a billing element;
-- a project whose cost treatment is not Contract;
+- a project whose cost treatment is not Contract WIP;
 - a contract currency other than the base currency;
 - billing events that do not add up to their line's price.
 

@@ -12,7 +12,7 @@ import {
   HStack,
   Status
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
 import { LuCheckCheck, LuSave } from "react-icons/lu";
@@ -30,7 +30,8 @@ import {
   TextArea
 } from "~/components/Form";
 import ExchangeRate from "~/components/Form/ExchangeRate";
-import { useCurrencyDecimals, useCurrencyFormatter, useUser } from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, useUser } from "~/hooks";
 import type { DimensionWithValues } from "~/modules/accounting/ui/JournalEntries/types";
 import { path } from "~/utils/path";
 import type { reimbursementUpdateValidator } from "../../invoicing.models";
@@ -79,8 +80,6 @@ const ReimbursementEditForm = ({
   const currencyCode = initialValues.currencyCode;
   const isForeignCurrency = currencyCode !== company.baseCurrencyCode;
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
-
   // The header amount is local state so the line editor's balance check
   // follows a live edit rather than the value the page loaded with.
   const [headerAmount, setHeaderAmount] = useState(initialValues.amount);
@@ -141,7 +140,7 @@ const ReimbursementEditForm = ({
           </CardTitle>
           <HStack spacing={2} className="shrink-0">
             <span className="text-sm text-muted-foreground tabular-nums">
-              {currencyFormatter.format(totals.total)}
+              <Money value={totals.total} currency={currencyCode} />
             </span>
             {totals.isBalanced ? (
               <Status color="green">{t`Balanced`}</Status>

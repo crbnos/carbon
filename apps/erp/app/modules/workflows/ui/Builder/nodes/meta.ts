@@ -9,7 +9,7 @@ import type {
 } from "@carbon/ee/workflows";
 import { cardsOf, integrationStepId } from "@carbon/ee/workflows";
 import { WORKFLOW_LABELS } from "@carbon/ee/workflows/labels";
-import { OPERATOR_LABELS } from "@carbon/utils";
+import { OPERATOR_LABELS } from "@carbon/utils/rules";
 import type { IconType } from "react-icons";
 import {
   LuCalculator,

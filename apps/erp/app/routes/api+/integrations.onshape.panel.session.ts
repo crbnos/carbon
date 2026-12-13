@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  authorizePanel,
   deletePanelSession,
   panelSessionTokenFromRequest,
-  requireOnshapePanelPermissions,
   switchPanelSessionCompany
 } from "@carbon/ee/onshape/panel-session.server";
 import { getLogger } from "@carbon/logger";
@@ -44,7 +44,7 @@ export async function action({ request }: ActionFunctionArgs) {
 /** Moves the panel to another company and answers the new token. */
 async function switchCompany(request: Request) {
   const { client, companyId, userId, email, ssoProviderId } =
-    await requireOnshapePanelPermissions(request, {});
+    await authorizePanel(request);
   const token = panelSessionTokenFromRequest(request);
 
   const parsed = switchSchema.safeParse(await request.json().catch(() => null));
@@ -67,7 +67,7 @@ async function switchCompany(request: Request) {
 
   const target = choices.data.find(({ id }) => id === parsed.data.companyId);
   if (!target) {
-    logger.warn("Refused an Onshape panel company switch", {
+    logger.warning("Refused an Onshape panel company switch", {
       companyId,
       userId,
       targetCompanyId: parsed.data.companyId
@@ -86,12 +86,15 @@ async function switchCompany(request: Request) {
     ssoProviderId
   });
   if (gate !== "open") {
-    logger.warn("An account gate held back an Onshape panel company switch", {
-      companyId,
-      userId,
-      targetCompanyId: target.id,
-      gate
-    });
+    logger.warning(
+      "An account gate held back an Onshape panel company switch",
+      {
+        companyId,
+        userId,
+        targetCompanyId: target.id,
+        gate
+      }
+    );
     return gate === "setup-required"
       ? data(
           {

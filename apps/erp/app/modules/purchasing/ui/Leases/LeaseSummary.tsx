@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -11,12 +12,13 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { formatPercent, round } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { DateTime, SupplierAvatar } from "~/components";
+import { DateTime } from "~/components";
 import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { LesseeClassificationBadge } from "./LesseeClassificationBadge";
 import type {
   Lease,
@@ -53,6 +55,7 @@ const LeaseSummary = ({
   payments,
   schedule
 }: LeaseSummaryProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { locale } = useLocale();
   const currencyCode = lease.currencyCode;
@@ -117,7 +120,6 @@ const LeaseSummary = ({
             )}
           </div>
           <div className="flex flex-col gap-1 items-end shrink-0">
-            <SupplierAvatar supplierId={lease.supplierId ?? null} />
             <span className="text-xs text-muted-foreground tracking-tight whitespace-nowrap">
               <DateTime value={lease.commencementDate} variant="date" />
               {" – "}
@@ -142,7 +144,7 @@ const LeaseSummary = ({
               <Fact label={<Trans>Payment</Trans>}>
                 <Money
                   value={lease.paymentAmount}
-                  currencyCode={currencyCode}
+                  currency={currencyCode ?? baseCurrency}
                 />{" "}
                 <span className="text-muted-foreground">
                   {frequency}, {timing}
@@ -195,19 +197,28 @@ const LeaseSummary = ({
                   <span>
                     <Trans>Initial Liability:</Trans>
                   </span>
-                  <Money value={initialLiability} currencyCode={currencyCode} />
+                  <Money
+                    value={initialLiability}
+                    currency={currencyCode ?? baseCurrency}
+                  />
                 </HStack>
                 <HStack className="justify-between text-sm text-muted-foreground w-full">
                   <span>
                     <Trans>Net Right-of-Use Asset:</Trans>
                   </span>
-                  <Money value={netRou} currencyCode={currencyCode} />
+                  <Money
+                    value={netRou}
+                    currency={currencyCode ?? baseCurrency}
+                  />
                 </HStack>
                 <HStack className="justify-between text-xl font-semibold w-full">
                   <span>
                     <Trans>Lease Liability:</Trans>
                   </span>
-                  <Money value={liability} currencyCode={currencyCode} />
+                  <Money
+                    value={liability}
+                    currency={currencyCode ?? baseCurrency}
+                  />
                 </HStack>
                 <p className="text-xs text-muted-foreground w-full">
                   {lastPosted ? (
@@ -230,7 +241,7 @@ const LeaseSummary = ({
                 <span className="flex items-center gap-2">
                   <Money
                     value={nextPaymentAmount}
-                    currencyCode={currencyCode}
+                    currency={currencyCode ?? baseCurrency}
                   />
                   <DateTime value={nextDueDate} variant="date" />
                 </span>

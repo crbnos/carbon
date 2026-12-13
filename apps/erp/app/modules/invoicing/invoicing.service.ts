@@ -3,14 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  ForbiddenError,
   InvalidInputError,
   NotFoundError,
   ServerFnError
 } from "@carbon/api/errors";
-import type { PermissionRule } from "@carbon/api/permissions";
+import { type PermissionRule, rowRule } from "@carbon/api/permissions";
+import { backdatedPostingDateInput } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { withStripe } from "@carbon/api/stock-stripes";
-import { SUPABASE_URL } from "@carbon/auth";
+import { withStripe, loadProjectStock } from "@carbon/api/stock-stripes";
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
 import {
@@ -20,17 +21,37 @@ import {
   getCompanyTimeZone,
   journalReference
 } from "@carbon/database";
+import {
+  assertCurrencyDecimals,
+  assertExchangeRate,
+  toBaseAmount,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   DOCUMENT_JOURNAL_STATUSES,
   OPEN_ITEM_JOURNAL_STATUSES,
-  PRE_CUTOVER_JOURNAL_STATUSES
+  PRE_CUTOVER_JOURNAL_STATUSES,
+  REVERSE_CHARGE_TAX_POSTING_DESCRIPTION,
+  TAX_PAID_POSTING_DESCRIPTION,
+  CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION,
+  CUSTOMER_DEPOSIT_DESCRIPTION,
+  DEPOSIT_DESCRIPTIONS,
+  depositAppliedDescription,
+  depositDescription,
+  onAccountCreditDescription,
+  PAYABLE_POSTING_DESCRIPTIONS,
+  RECEIVABLE_POSTING_DESCRIPTIONS,
+  REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
+  SUPPLIER_PREPAYMENT_APPLIED_DESCRIPTION,
+  SUPPLIER_PREPAYMENT_DESCRIPTION
 } from "@carbon/database/accounting-posting";
 import {
   type Kysely,
   type KyselyDatabase,
   type KyselyTx,
-  withTransaction
+  withTransaction,
+  type KyselyDatabase as DB
 } from "@carbon/database/client";
 import {
   addMovement,
@@ -58,8 +79,38 @@ import {
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import type { AccountClass, AccountType } from "@carbon/database/ledger";
-import { accountTypeFromClass, isAccountClass } from "@carbon/database/ledger";
+import {
+  accountTypeFromClass,
+  debitSigned,
+  isAccountClass
+} from "@carbon/database/ledger";
+import {
+  customerContractInvoiceStatus,
+  fixedAssetStatus,
+  forceDeleteRequestStatus,
+  inspectionStatus,
+  leasePaymentStatus,
+  memoStatus,
+  paymentStatus,
+  projectBillableItemStatus,
+  purchaseInvoiceStatus,
+  purchaseOrderStatus,
+  receiptStatus,
+  rentalAgreementLineStatus,
+  rentalBillingPeriodStatus,
+  salesInvoiceStatus,
+  salesOrderStatus,
+  serviceJobStatus,
+  shipmentStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
+import {
+  createAutomaticPaymentRequest,
+  fitPaymentRequestsToBalance,
+  PaymentRequestRefusal,
+  releasePaymentRequestsOfPayment
+} from "@carbon/database/payment-requests";
 import type { MemoJournalLine } from "@carbon/database/posting";
 import {
   type BuildPaymentJournalInput,
@@ -68,6 +119,14 @@ import {
   type PaymentJournalFeeInput,
   type PaymentJournalLine
 } from "@carbon/database/posting";
+import {
+  applyRate,
+  distributeRoundingResidual,
+  EPSILON,
+  equals,
+  round,
+  SCALE
+} from "@carbon/database/precision";
 import { withInspectionRelease } from "@carbon/database/quality";
 import type * as rows from "@carbon/database/rows";
 import {
@@ -80,15 +139,39 @@ import {
   updateRows,
   updateRowsById
 } from "@carbon/database/rows";
+import { withSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
 import type {
   SalesPostingAccount,
   SalesPostingJournalLine,
   SalesRevenueLeg
 } from "@carbon/database/sales-posting-amounts";
-import { getNextSequence } from "@carbon/database/sequence";
+import {
+  allocateSalesHeaderShipping,
+  buildSalesPostingLines,
+  calculateSalesIntercompanyAmount,
+  roundSalesPostingAmounts,
+  type SalesPostingMetadata
+} from "@carbon/database/sales-posting-amounts";
+import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
+import {
+  type ComponentTax,
+  chargedTaxPercent,
+  effectiveTaxPercent,
+  purchaseLineTaxParts,
+  recoverableTax,
+  splitLineTax,
+  type TaxCodeInput
+} from "@carbon/database/tax-components";
+import {
+  buildTaxLedgerRows,
+  negateTaxLedgerRows,
+  type TaxLedgerDocument,
+  type TaxLedgerRow
+} from "@carbon/database/tax-ledger";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
-import { isCompanyAdmin } from "@carbon/ee/approvals.server";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
+import { getAdminApprovers } from "@carbon/ee/approvals.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import {
   dedupeViolations,
@@ -97,6 +180,7 @@ import {
 } from "@carbon/ee/rules.server";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import {
   loadSalesInvoiceDocument,
   renderSalesInvoicePdf
@@ -116,33 +200,18 @@ import {
   sendPostedSalesInvoiceViaStripe,
   toStripeInvoiceLines
 } from "@carbon/stripe/send-sales-invoice.server";
-import type { Violation } from "@carbon/utils";
+import { credit, debit } from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
+import { calculateDueDate } from "@carbon/utils/calculate-due-date";
+import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { classifyIntercompanyPostingLines } from "@carbon/utils/intercompany-capture";
+import { isBillableLeaseStatus } from "@carbon/utils/lease-math";
+import { unchecked } from "@carbon/utils/object";
 import {
-  addDays,
   allocateDepositRefund,
   allocatePaymentFunding,
-  allocateSalesHeaderShipping,
-  allocateVarianceAcrossLayers,
-  applyRate,
-  assertCurrencyDecimals,
-  assertExchangeRate,
-  buildSalesPostingLines,
-  CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION,
-  CUSTOMER_DEPOSIT_DESCRIPTION,
-  calculateDueDate,
-  calculateSalesIntercompanyAmount,
-  chunkArray,
-  classifyIntercompanyPostingLines,
-  credit,
-  DEPOSIT_DESCRIPTIONS,
-  datetime,
-  debit,
-  depositAppliedDescription,
-  depositDescription,
-  distributeRoundingResidual,
-  EMAIL_ATTACHMENT_URL_SECONDS,
-  EPSILON,
-  equals,
   type FundingConsumptionRow,
   type FundingPaymentRow,
   type FundingRequest,
@@ -150,39 +219,36 @@ import {
   type FundingScopeIds,
   type FundingSource,
   fundingScopeOf,
-  getBillableQuantity,
-  getRemainingQuantityToInvoice,
   HistoricalDepositReconciliationError,
   invoiceRemainingAmounts,
-  isBillableLeaseStatus,
   isEffectiveSettlement,
+  isPendingSettlement,
   type LegacyDepositRefund,
-  onAccountCreditDescription,
-  PAYABLE_POSTING_DESCRIPTIONS,
-  RECEIVABLE_POSTING_DESCRIPTIONS,
-  REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
-  type ReceiptLayerLike,
   reduceInvoiceSettlements,
   remainingFundingSources,
-  requireAffected,
   reserveLegacyDepositRefunds,
-  round,
-  roundSalesPostingAmounts,
-  type SalesPostingMetadata,
-  type ScheduleRow,
-  type SettlementBalanceRow,
-  SUPPLIER_PREPAYMENT_APPLIED_DESCRIPTION,
-  SUPPLIER_PREPAYMENT_DESCRIPTION,
-  searchFilter,
-  spreadStraightLine,
-  toBaseAmount,
-  toDocumentAmount,
-  unchecked,
+  type SettlementBalanceRow
+} from "@carbon/utils/payment-funding";
+import {
+  allocateVarianceAcrossLayers,
+  type ReceiptLayerLike,
   type VarianceAllocation
-} from "@carbon/utils";
+} from "@carbon/utils/purchase-cost-adjustment";
+import { requireAffected } from "@carbon/utils/require-affected";
+import {
+  addDays,
+  type ScheduleRow,
+  spreadStraightLine
+} from "@carbon/utils/revenue-schedule";
+import type { Violation } from "@carbon/utils/rules";
+import {
+  getBillableQuantity,
+  getRemainingQuantityToInvoice
+} from "@carbon/utils/short-close";
+import { searchFilter } from "@carbon/utils/supabase";
 import { endOfMonth, parseDate } from "@internationalized/date";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Selectable, Transaction } from "kysely";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { Insertable, Selectable, Transaction, Updateable } from "kysely";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
@@ -203,13 +269,19 @@ import {
 import {
   buildProjectCipRow,
   reverseProjectCipRows,
-  writeProjectCipRows
-} from "~/modules/projects/project-cip";
-import {
+  writeProjectCipRows,
   buildProjectLedgerRow,
   insertProjectLedgerRows,
-  reverseProjectLedgerRows
-} from "~/modules/projects/project-posting";
+  reverseProjectLedgerRows,
+  assertChargeable,
+  isUnallowableCharge,
+  loadProjectPostingContexts,
+  loadUnallowableAccountIds,
+  ProjectChargeError,
+  projectPostingKey,
+  resolveProjectPostingAccount,
+  resolveProjectTreatment
+} from "~/modules/projects/projects.service";
 import {
   PURCHASE_ORDER_RELEASED_STATUSES,
   purchaseOrderStatusAfterReversal
@@ -218,7 +290,6 @@ import {
   deletePurchaseInvoiceReleasingLeases,
   type ForceDeleteReversalAccounting,
   forceDeleteReceiptRefusal,
-  getCompanyAdminIds,
   getPurchaseOrderFundsRefusal,
   getSupplierPayment,
   getSupplierShipping,
@@ -239,8 +310,11 @@ import {
 } from "~/modules/sales/sales.service";
 import { getCompanySettings } from "~/modules/settings/settings.service";
 import {
+  type ForceDeleteApproval,
   type ForceDeleteDocumentType,
-  forceDeleteNotificationId
+  forceDeleteApproval,
+  forceDeleteNotificationId,
+  NO_FORCE_DELETE_APPROVAL
 } from "~/modules/shared/shared.models";
 import {
   type AverageCostChange,
@@ -248,9 +322,12 @@ import {
   applyAverageCostChanges,
   assertNoMigrationClearing,
   assertPostable,
+  backdatedPostingDate,
   bookAdjustment,
   calculateCOGS,
+  confirmInvoicePostingPeriod,
   copyJournalLineDimensions,
+  currencyDecimals,
   documentJournalLines,
   FixedAssetWrites,
   getCompanyTimeZone as getCachedCompanyTimeZone,
@@ -261,25 +338,46 @@ import {
   journalLineDimensionRows,
   loadContractPositions,
   loadPartyDimensions,
+  loadTaxAccountClasses,
+  loadTaxCodes,
+  loadTaxCodesInForce,
   lockContractPositions,
+  lockOrderLines,
+  lockOrderLinesAsRead,
+  lockPostable,
+  negateDocumentTaxLedger,
   PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR,
   partyDimensionValues,
   partyDimensionValuesFrom,
+  pastInvoicePostingDate,
+  purchaseTaxLedgerLines,
+  refuseClosedPostingPeriod,
+  refuseLineRateMismatches,
   refuseUnlessOwned,
   refuseVoidBeforeCutover,
+  resolveAccountingPeriod,
   resolveInventoryAccount,
   SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR,
   salesInvoiceStandIns,
+  salesTaxLedgerLines,
   samePosition,
   signedCreditAmount,
-  syncDraftRecognitionRuns
+  syncDraftRecognitionRuns,
+  taxCodesInForceOn,
+  voidPostingDate,
+  withPurchaseTax,
+  designatedApproverId,
+  invokeCreate,
+  invokePosting,
+  updateSortOrder
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
 import { searchTerms, withSearchLines } from "~/utils/search";
 import { ruleError, sanitize } from "~/utils/supabase";
-import { getExchangeRate } from "../accounting/accounting.service";
+import { getExchangeRate, getTaxCode } from "../accounting/accounting.service";
+import { toTaxCodeInput } from "../accounting/accounting.utils";
 import { getEmployeeJob } from "../people/people.service";
 import { OPEN_PURCHASE_ORDER_STATUSES } from "../purchasing/purchasing.models";
 import { OPEN_SALES_ORDER_STATUSES } from "../sales/sales.models";
@@ -287,10 +385,7 @@ import {
   getCustomerPayment,
   getCustomerShipping
 } from "../sales/sales.service";
-import { isEmailableContact } from "../settings/party-contact";
 import * as sharedPostings from "../shared/shared.service";
-import { invokeCreate, invokePosting } from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
 import type {
   ChargeStatusType,
   ChargeType,
@@ -309,18 +404,23 @@ import type {
   salesInvoiceValidator
 } from "./invoicing.models";
 import {
+  CARD_ACCOUNT_TYPE,
   type DepositDocument,
   isPurchaseInvoiceLocked,
   isSalesInvoiceLocked,
   paymentJournalDifference,
+  purchaseInvoiceRoundingAmount,
+  purchaseInvoiceSupplierChange,
+  purchaseLineAccountClasses,
+  salesInvoiceCustomerChange,
   type stripeCustomerActions
 } from "./invoicing.models";
 import {
-  type InvoiceProjectCharges,
-  loadInvoiceProjectCharges
-} from "./project-charges";
-import type { StripeCustomerSources } from "./stripe-customer.mapper";
-import { buildStripeCustomerInput } from "./stripe-customer.mapper";
+  ORDER_LINE_CHARGE_FIELDS,
+  resolveMemoTaxAmounts,
+  type SalesInvoicePostFacts,
+  type StoredMemoTax
+} from "./invoicing.utils";
 
 const logger = getLogger("erp", "invoicing");
 
@@ -328,7 +428,7 @@ const PURCHASE_INVOICES_LIST_COLUMNS =
   "id,invoiceId,supplierId,invoiceSupplierId,supplierReference,purchaseOrderIds,purchaseOrderReadableIds,postingDate,dateIssued,dateDue,datePaid,balance,assignee,createdBy,createdAt,updatedBy,updatedAt,customFields,companyId,thumbnailPath,itemType,orderTotal,status,paymentTermName" as const;
 
 const SALES_INVOICES_LIST_COLUMNS =
-  "id,invoiceId,status,customerId,customerReference,invoiceCustomerId,postingDate,dateIssued,dateDue,datePaid,balance,assignee,companyId,customFields,createdAt,createdBy,updatedAt,updatedBy,thumbnailPath,itemType,invoiceTotal,paymentTermName,needsReview,automationHoldReason,sendError,sentAt" as const;
+  "id,invoiceId,status,customerId,customerReference,invoiceCustomerId,postingDate,dateIssued,dateDue,datePaid,balance,assignee,companyId,customFields,createdAt,createdBy,updatedAt,updatedBy,thumbnailPath,itemType,invoiceTotal,paymentTermName,needsReview,automationHoldReason,sendError,sentAt,customerName,invoiceCustomerName" as const;
 
 /**
  * Compute an invoice's Due Date from its Issue Date and Payment Term.
@@ -800,6 +900,30 @@ export async function getSalesInvoices(
   return query;
 }
 
+export async function getSalesInvoiceCustomerNames(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  invoiceIds: string[]
+) {
+  return client.rpc("get_sales_invoice_customer_names", {
+    company_id: companyId,
+    invoice_ids: invoiceIds
+  });
+}
+
+export async function getInvoiceLineGlCodes(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  invoiceType: "sales" | "purchase",
+  invoiceIds: string[]
+) {
+  return client.rpc("get_invoice_line_gl_codes", {
+    company_id: companyId,
+    invoice_type: invoiceType,
+    invoice_ids: invoiceIds
+  });
+}
+
 export async function getSalesInvoiceShipment(
   client: SupabaseClient<Database>,
   salesInvoiceId: string
@@ -834,6 +958,314 @@ export async function getSalesInvoiceLine(
     .single();
 }
 
+/** Invoice statuses whose quantity `quantityToInvoice` does not count yet. */
+const UNPOSTED_INVOICE_STATUSES = new Set(["Draft", "Pending"]);
+
+/**
+ * What a draft sales invoice's post checks (`salesInvoicePostChecks`) read
+ * beyond the invoice: each order line it bills (ordered, left to invoice,
+ * what other unposted invoices bill, whether a contract bills it, and each
+ * flat charge with what others already billed of it), each order's shipping
+ * no other invoice bills, and today's rate for the invoice's currency.
+ * "Other" means every non-voided invoice of the order but this one, drafts
+ * included, counted as `billedSalesOrderCharges` counts them when an order
+ * is invoiced.
+ *
+ * The order and contract tables need `sales_view`, which an invoicing user
+ * may not hold, so the caller passes the service role rather than tie the
+ * checks to a second module's permission; every read is scoped to the
+ * company. It reads only the orders, order lines and contract lines of the
+ * order lines this invoice's own lines link to, from ids the server loaded,
+ * never from the request, and returns only whether a contract bills each
+ * one: keep it that way, since whatever it returns reaches the browser.
+ */
+export async function getSalesInvoicePostFacts(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  invoiceId: string,
+  currencyCode: string | null,
+  lines: { salesOrderId: string | null; salesOrderLineId: string | null }[]
+): Promise<
+  | { data: SalesInvoicePostFacts; error: null }
+  | { data: null; error: PostgrestError }
+> {
+  const orderIds = [
+    ...new Set(lines.flatMap((line) => line.salesOrderId ?? []))
+  ];
+  const orderLineIds = [
+    ...new Set(lines.flatMap((line) => line.salesOrderLineId ?? []))
+  ];
+  const none = { data: [], error: null };
+
+  const [rate, orderLines, contractLines, orders, orderShipments, otherLines] =
+    await Promise.all([
+      currencyCode
+        ? getExchangeRate(client, companyId, currencyCode)
+        : Promise.resolve({ data: null, error: null }),
+      // Every id list is batched (`fetchAllByIds`): one too long for a single
+      // `.in()` fails at the gateway, and the checks would silently go.
+      orderLineIds.length > 0
+        ? fetchAllByIds<{
+            id: string;
+            unitPrice: number | null;
+            saleQuantity: number | null;
+            quantityToInvoice: number | null;
+            addOnCost: number | null;
+            nonTaxableAddOnCost: number | null;
+            shippingCost: number | null;
+          }>(orderLineIds, (batch) =>
+            client
+              .from("salesOrderLine")
+              .select(
+                "id, unitPrice, saleQuantity, quantityToInvoice, addOnCost, nonTaxableAddOnCost, shippingCost"
+              )
+              .in("id", batch)
+              .eq("companyId", companyId)
+              .order("id")
+          )
+        : Promise.resolve(none),
+      // The order lines a contract made from the order still bills: one that
+      // ended before it billed leaves the line to an invoice.
+      orderLineIds.length > 0
+        ? fetchAllByIds<{
+            salesOrderLineId: string | null;
+            customerContract: { status: string };
+          }>(orderLineIds, (batch) =>
+            client
+              .from("customerContractLine")
+              .select(
+                "salesOrderLineId, customerContract!customerContractLine_contract_fkey!inner(status)"
+              )
+              .in("salesOrderLineId", batch)
+              .in("customerContract.status", ["Draft", "Active"])
+              .eq("companyId", companyId)
+              .order("id")
+          )
+        : Promise.resolve(none),
+      orderIds.length > 0
+        ? fetchAllByIds<{ id: string; salesOrderId: string }>(
+            orderIds,
+            (batch) =>
+              client
+                .from("salesOrder")
+                .select("id, salesOrderId")
+                .in("id", batch)
+                .eq("companyId", companyId)
+                .order("id")
+          )
+        : Promise.resolve(none),
+      orderIds.length > 0
+        ? fetchAllByIds<{ id: string; shippingCost: number | null }>(
+            orderIds,
+            (batch) =>
+              client
+                .from("salesOrderShipment")
+                .select("id, shippingCost")
+                .in("id", batch)
+                .eq("companyId", companyId)
+                .order("id")
+          )
+        : Promise.resolve(none),
+      // Every line of the orders' other invoices: paged, since a long-running
+      // order can pass the 1,000 rows one read returns.
+      orderIds.length > 0
+        ? fetchAllByIds<{
+            invoiceId: string;
+            salesOrderId: string | null;
+            salesOrderLineId: string | null;
+            quantity: number | null;
+            addOnCost: number | null;
+            nonTaxableAddOnCost: number | null;
+            shippingCost: number | null;
+            salesInvoice: { status: string };
+          }>(orderIds, (batch) =>
+            client
+              .from("salesInvoiceLine")
+              .select(
+                "invoiceId, salesOrderId, salesOrderLineId, quantity, addOnCost, nonTaxableAddOnCost, shippingCost, salesInvoice!salesInvoiceLine_invoiceId_fkey!inner(status)"
+              )
+              .in("salesOrderId", batch)
+              .neq("invoiceId", invoiceId)
+              .neq("salesInvoice.status", "Voided")
+              .eq("companyId", companyId)
+              .order("id")
+          )
+        : Promise.resolve(none)
+    ]);
+  const failed =
+    orderLines.error ??
+    contractLines.error ??
+    orders.error ??
+    orderShipments.error ??
+    otherLines.error;
+  if (failed) return { data: null, error: failed as PostgrestError };
+
+  const billingLines = otherLines.data ?? [];
+  const otherInvoiceIds = [
+    ...new Set(billingLines.map((line) => line.invoiceId))
+  ];
+  const otherShipments =
+    otherInvoiceIds.length > 0
+      ? await fetchAllByIds<{ id: string; shippingCost: number | null }>(
+          otherInvoiceIds,
+          (batch) =>
+            client
+              .from("salesInvoiceShipment")
+              .select("id, shippingCost")
+              .in("id", batch)
+              .eq("companyId", companyId)
+              .order("id")
+        )
+      : none;
+  if (otherShipments.error) return { data: null, error: otherShipments.error };
+
+  const billedByLine = new Map<
+    string,
+    Record<(typeof ORDER_LINE_CHARGE_FIELDS)[number], number> & {
+      unpostedQuantity: number;
+      invoices: Set<string>;
+    }
+  >();
+  for (const line of billingLines) {
+    if (!line.salesOrderLineId) continue;
+    const billed = billedByLine.get(line.salesOrderLineId) ?? {
+      addOnCost: 0,
+      nonTaxableAddOnCost: 0,
+      shippingCost: 0,
+      unpostedQuantity: 0,
+      invoices: new Set<string>()
+    };
+    billed.invoices.add(line.invoiceId);
+    for (const field of ORDER_LINE_CHARGE_FIELDS) {
+      billed[field] += line[field] ?? 0;
+    }
+    // A posted invoice's quantity is in `quantityToInvoice` already; a Draft's
+    // and a Pending one's (its post still running) is not.
+    if (UNPOSTED_INVOICE_STATUSES.has(line.salesInvoice.status)) {
+      billed.unpostedQuantity += line.quantity ?? 0;
+    }
+    billedByLine.set(line.salesOrderLineId, billed);
+  }
+
+  // An invoice's own shipping counts against every order it bills from.
+  const shippingByInvoice = new Map(
+    (otherShipments.data ?? []).map((row) => [row.id, row.shippingCost ?? 0])
+  );
+  const billedShippingByOrder = new Map<string, number>();
+  const counted = new Set<string>();
+  for (const line of billingLines) {
+    if (!line.salesOrderId) continue;
+    const key = `${line.salesOrderId}:${line.invoiceId}`;
+    if (counted.has(key)) continue;
+    counted.add(key);
+    billedShippingByOrder.set(
+      line.salesOrderId,
+      (billedShippingByOrder.get(line.salesOrderId) ?? 0) +
+        (shippingByInvoice.get(line.invoiceId) ?? 0)
+    );
+  }
+
+  const contractBilled = new Set(
+    (contractLines.data ?? []).flatMap((line) => line.salesOrderLineId ?? [])
+  );
+
+  const orderShippingById = new Map(
+    (orderShipments.data ?? []).map((row) => [row.id, row.shippingCost ?? 0])
+  );
+
+  if (rate.error) {
+    logger.warning("Could not read today's exchange rate for the post checks", {
+      companyId,
+      invoiceId,
+      currencyCode,
+      error: rate.error
+    });
+  }
+
+  return {
+    data: {
+      orderLines: (orderLines.data ?? []).map((line) => {
+        const billed = billedByLine.get(line.id);
+        return {
+          salesOrderLineId: line.id,
+          // Null when the order line was never priced: not an agreed $0.
+          unitPrice: line.unitPrice,
+          orderedQuantity: line.saleQuantity ?? 0,
+          remainingQuantity: line.quantityToInvoice ?? 0,
+          unpostedQuantity: billed?.unpostedQuantity ?? 0,
+          otherInvoices: billed?.invoices.size ?? 0,
+          billedByContract: contractBilled.has(line.id),
+          charges: {
+            addOnCost: {
+              charge: line.addOnCost ?? 0,
+              billed: billed?.addOnCost ?? 0
+            },
+            nonTaxableAddOnCost: {
+              charge: line.nonTaxableAddOnCost ?? 0,
+              billed: billed?.nonTaxableAddOnCost ?? 0
+            },
+            shippingCost: {
+              charge: line.shippingCost ?? 0,
+              billed: billed?.shippingCost ?? 0
+            }
+          }
+        };
+      }),
+      // The invoice's shipping covers the orders in this order: a stable one,
+      // so the same invoice always names the same order.
+      orders: [...(orders.data ?? [])]
+        .sort((a, b) => a.salesOrderId.localeCompare(b.salesOrderId))
+        .map((order) => ({
+          salesOrderId: order.id,
+          readableId: order.salesOrderId,
+          unbilledShipping: Math.max(
+            0,
+            (orderShippingById.get(order.id) ?? 0) -
+              (billedShippingByOrder.get(order.id) ?? 0)
+          )
+        })),
+      // A missing rate is an error from `get_exchange_rate`, never 1: the
+      // check then decides nothing rather than guess.
+      currentExchangeRate: rate.error ? null : rate.data
+    },
+    error: null
+  };
+}
+
+/**
+ * Updates a purchase invoice's header, only while it is a Draft: the status
+ * is in the UPDATE's own WHERE, so a post's claim (Draft to Pending) and this
+ * write take the row one after the other, and the later one sees the other.
+ * A header that changed no row is refused as posted when the invoice is there.
+ */
+async function updateDraftPurchaseInvoiceHeader(
+  client: SupabaseClient<Database>,
+  id: string,
+  values: Database["public"]["Tables"]["purchaseInvoice"]["Update"]
+) {
+  const updated = await requireAffected(
+    client
+      .from("purchaseInvoice")
+      .update(values)
+      .eq("id", id)
+      .eq("status", "Draft")
+      .select("id")
+  );
+  if (updated.error?.code !== NOT_APPLIED_CODE) return updated;
+  const current = await client
+    .from("purchaseInvoice")
+    .select("id")
+    .eq("id", id)
+    .maybeSingle();
+  if (current.error) return { data: null, error: current.error };
+  return {
+    data: null,
+    error: current.data
+      ? ruleError(POSTED_PURCHASE_INVOICE_ERROR)
+      : updated.error
+  };
+}
+
 export async function updatePurchaseInvoiceExchangeRate(
   client: SupabaseClient<Database>,
   data: {
@@ -842,21 +1274,12 @@ export async function updatePurchaseInvoiceExchangeRate(
     updatedBy: string;
   }
 ) {
-  const update = {
-    id: data.id,
+  return updateDraftPurchaseInvoiceHeader(client, data.id, {
     exchangeRate: data.exchangeRate,
-    exchangeRateUpdatedAt: new Date().toISOString(),
+    exchangeRateUpdatedAt: datetime.timestamp(),
     updatedBy: data.updatedBy,
-    updatedAt: new Date().toISOString()
-  };
-
-  return requireAffected(
-    client
-      .from("purchaseInvoice")
-      .update(update)
-      .eq("id", update.id)
-      .select("id")
-  );
+    updatedAt: datetime.timestamp()
+  });
 }
 
 export async function updateSalesInvoiceExchangeRate(
@@ -901,7 +1324,7 @@ export async function insertPurchaseInvoice(
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
     supplierShippingCost?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; invoiceId: string } | null;
@@ -1036,19 +1459,26 @@ export async function updatePurchaseInvoice(
     dateDue?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
-  }
+    customFields?: NonNullable<Json>;
+  },
+  /** Write only while the invoice is still a Draft, else refuse. */
+  options: { draftOnly?: boolean } = {}
 ): Promise<{
   data: { id: string } | null;
-  error: import("@supabase/supabase-js").PostgrestError | null;
+  error: { code: string; message: string } | null;
 }> {
   const { id, ...rest } = input;
+  const values = { ...sanitize(rest), updatedAt: datetime.timestamp() };
+  if (options.draftOnly) {
+    const result = await updateDraftPurchaseInvoiceHeader(client, id, values);
+    if (result.error || !result.data?.[0]) {
+      return { data: null, error: result.error };
+    }
+    return { data: { id: result.data[0].id }, error: null };
+  }
   const result = await client
     .from("purchaseInvoice")
-    .update({
-      ...sanitize(rest),
-      updatedAt: datetime.timestamp()
-    })
+    .update(values)
     .eq("id", id)
     .select("id")
     .single();
@@ -1066,13 +1496,13 @@ export async function upsertPurchaseInvoice(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof purchaseInvoiceValidator>, "id" | "invoiceId"> & {
         id: string;
         invoiceId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // Shipping cost belongs to purchaseInvoiceDelivery, not the invoice row.
@@ -1180,23 +1610,42 @@ export async function upsertPurchaseInvoice(
  * Updates an invoice's delivery. The row is created with the invoice and
  * shares its id, so there is nothing to insert here.
  */
-export async function upsertPurchaseInvoiceDelivery(
-  client: SupabaseClient<Database>,
-  purchaseInvoiceDelivery: z.infer<typeof purchaseInvoiceDeliveryValidator> & {
-    companyId: string;
-    updatedBy: string;
-    customFields?: Json;
-  }
+export type DraftPurchaseInvoiceDeliveryUpdate = z.infer<
+  typeof purchaseInvoiceDeliveryValidator
+> & {
+  companyId: string;
+  updatedBy: string;
+  customFields?: NonNullable<Json>;
+};
+
+/** Updates a Draft purchase invoice's delivery (its shipping cost is part of
+ *  the invoice's amount), under the invoice's lock. */
+export function updateDraftPurchaseInvoiceDelivery(
+  db: Kysely<KyselyDatabase>,
+  purchaseInvoiceDelivery: DraftPurchaseInvoiceDeliveryUpdate
 ) {
   // The company scopes the row; it is never written to it.
-  const { companyId, ...delivery } = purchaseInvoiceDelivery;
-  return client
-    .from("purchaseInvoiceDelivery")
-    .update(sanitize(delivery))
-    .eq("id", delivery.id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
+  const { companyId, id, ...delivery } = purchaseInvoiceDelivery;
+  return writeDraftPurchaseInvoice(
+    db,
+    { companyId, invoiceId: id },
+    async (trx) => {
+      const updated = await trx
+        .updateTable("purchaseInvoiceDelivery")
+        .set({
+          ...sanitize(delivery),
+          updatedAt: datetime.timestamp()
+        })
+        .where("id", "=", id)
+        .where("companyId", "=", companyId)
+        .returning("id")
+        .executeTakeFirst();
+      if (!updated) {
+        throw new NotFoundError("Purchase invoice delivery not found");
+      }
+      return updated;
+    }
+  );
 }
 
 export async function upsertPurchaseInvoiceLine(
@@ -1205,12 +1654,12 @@ export async function upsertPurchaseInvoiceLine(
     | (Omit<z.infer<typeof purchaseInvoiceLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof purchaseInvoiceLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // Only `create-lease-invoices` links a line to a lease payment row, when
@@ -1229,7 +1678,8 @@ export async function upsertPurchaseInvoiceLine(
   const existing = await client
     .from("purchaseInvoiceLine")
     .select("sortOrder")
-    .eq("invoiceId", line.invoiceId);
+    .eq("invoiceId", line.invoiceId)
+    .eq("companyId", line.companyId);
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -1241,6 +1691,158 @@ export async function upsertPurchaseInvoiceLine(
     .insert([{ ...line, sortOrder: maxSortOrder + 1 }])
     .select("id")
     .single();
+}
+
+/** The refusal of a write to a purchase invoice that is no longer a Draft:
+ *  its journal booked what it said then. The routes say the same before they
+ *  call. */
+export const POSTED_PURCHASE_INVOICE_ERROR =
+  "Cannot modify a confirmed purchase invoice.";
+
+type PurchaseInvoiceLineTable = KyselyDatabase["purchaseInvoiceLine"];
+
+export type DraftPurchaseInvoiceLineInsert =
+  Insertable<PurchaseInvoiceLineTable> & {
+    invoiceId: string;
+    companyId: string;
+  };
+
+/** Without the generated columns, which the types let no write name. */
+export type DraftPurchaseInvoiceLineUpdate = Omit<
+  Updateable<PurchaseInvoiceLineTable>,
+  | "extendedPrice"
+  | "shippingCost"
+  | "supplierExtendedPrice"
+  | "taxAmount"
+  | "totalAmount"
+  | "unitPrice"
+> & {
+  id: string;
+  invoiceId: string;
+  companyId: string;
+};
+
+/**
+ * Runs `write` (to the invoice's lines or delivery) in one transaction that
+ * holds the purchase invoice's row FOR SHARE, and only while the invoice is a
+ * Draft. A post claims the invoice (Draft to Pending) with an UPDATE, which
+ * waits for this lock, and reads the lines after its claim: a row written
+ * here is in the post, or the write reads the claim and is refused. A status
+ * read outside the write's transaction lets a write land after the post has
+ * read the invoice, and the journal never books it. FOR SHARE, not FOR KEY
+ * SHARE, which an UPDATE of the status does not wait on; two such writes do
+ * not wait on each other.
+ */
+async function writeDraftPurchaseInvoice<T>(
+  db: Kysely<KyselyDatabase>,
+  invoice: { companyId: string; invoiceId: string },
+  write: (trx: Transaction<KyselyDatabase>) => Promise<T>
+): Promise<T> {
+  return withTransaction(db, async (trx) => {
+    const row = await trx
+      .selectFrom("purchaseInvoice")
+      .select("status")
+      .where("id", "=", invoice.invoiceId)
+      .where("companyId", "=", invoice.companyId)
+      .forShare()
+      .executeTakeFirst();
+    if (!row) throw new NotFoundError("Purchase invoice not found");
+    if (isPurchaseInvoiceLocked(row.status)) {
+      throw new ServerFnError(POSTED_PURCHASE_INVOICE_ERROR, 422);
+    }
+    return write(trx);
+  });
+}
+
+/** Adds a line to a Draft purchase invoice, after its last line. Only
+ *  `create-lease-invoices` links a line to a lease payment row, when it bills
+ *  the row: a caller cannot claim one, which would stay Pending and be billed
+ *  again. */
+export function insertDraftPurchaseInvoiceLine(
+  db: Kysely<KyselyDatabase>,
+  { leasePaymentId: _leasePaymentId, ...line }: DraftPurchaseInvoiceLineInsert
+) {
+  return writeDraftPurchaseInvoice(db, line, (trx) =>
+    trx
+      .insertInto("purchaseInvoiceLine")
+      .values((eb) => ({
+        ...line,
+        sortOrder: eb
+          .selectFrom("purchaseInvoiceLine")
+          .select(sql<number>`coalesce(max("sortOrder"), 0) + 1`.as("next"))
+          .where("invoiceId", "=", line.invoiceId)
+          .where("companyId", "=", line.companyId)
+      }))
+      .returning("id")
+      .executeTakeFirstOrThrow()
+  );
+}
+
+/** Updates a line of a Draft purchase invoice. The line must be on the
+ *  invoice named: the write is conditional on it, so the invoice it locks is
+ *  the line's own. A field sent as undefined is cleared; an edit keeps the
+ *  stored lease payment link. */
+export function updateDraftPurchaseInvoiceLine(
+  db: Kysely<KyselyDatabase>,
+  {
+    id,
+    invoiceId,
+    companyId,
+    leasePaymentId: _leasePaymentId,
+    ...fields
+  }: DraftPurchaseInvoiceLineUpdate
+) {
+  return writeDraftPurchaseInvoice(
+    db,
+    { companyId, invoiceId },
+    async (trx) => {
+      const updated = await trx
+        .updateTable("purchaseInvoiceLine")
+        .set({ ...sanitize(fields), updatedAt: datetime.timestamp() })
+        .where("id", "=", id)
+        .where("invoiceId", "=", invoiceId)
+        .where("companyId", "=", companyId)
+        .returning("id")
+        .executeTakeFirst();
+      if (!updated) throw new NotFoundError("Purchase invoice line not found");
+      return updated;
+    }
+  );
+}
+
+/** Gives Comment lines of a Draft purchase invoice their item, as Part
+ *  lines, in one statement. */
+export function mapDraftPurchaseInvoiceLines(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    invoiceId: string;
+    userId: string;
+    itemByLine: Map<string, string>;
+  }
+) {
+  const [first, ...rest] = [...args.itemByLine];
+  if (!first) return Promise.resolve();
+  return writeDraftPurchaseInvoice(db, args, async (trx) => {
+    await trx
+      .updateTable("purchaseInvoiceLine")
+      .set((eb) => {
+        let itemId = eb.case().when("id", "=", first[0]).then(first[1]);
+        for (const [lineId, lineItemId] of rest) {
+          itemId = itemId.when("id", "=", lineId).then(lineItemId);
+        }
+        return {
+          itemId: itemId.end(),
+          invoiceLineType: "Part",
+          updatedBy: args.userId,
+          updatedAt: datetime.timestamp()
+        };
+      })
+      .where("companyId", "=", args.companyId)
+      .where("invoiceId", "=", args.invoiceId)
+      .where("id", "in", [...args.itemByLine.keys()])
+      .execute();
+  });
 }
 
 export async function updatePurchaseInvoiceLineOrder(
@@ -1260,6 +1862,12 @@ export async function updatePurchaseInvoiceLineOrder(
   });
 }
 
+/**
+ * Inserts a sales invoice with its opportunity and shipment. Sales owns
+ * `opportunity`, so pass the system client as `system` once the caller's
+ * invoicing permission has passed: the opportunity is written with it,
+ * scoped to `input.companyId`.
+ */
 export async function insertSalesInvoice(
   client: SupabaseClient<Database>,
   input: {
@@ -1279,8 +1887,9 @@ export async function insertSalesInvoice(
     dateDue?: string;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
-  }
+    customFields?: NonNullable<Json>;
+  },
+  system: SupabaseClient<Database> = client
 ): Promise<{
   data: { id: string; invoiceId: string } | null;
   error: import("@supabase/supabase-js").PostgrestError | null;
@@ -1308,7 +1917,7 @@ export async function insertSalesInvoice(
 
   const [opportunity, customerPayment, customerShipping, salesPerson] =
     await Promise.all([
-      client
+      system
         .from("opportunity")
         .insert({
           companyId: input.companyId,
@@ -1420,7 +2029,7 @@ export async function updateSalesInvoice(
     dateDue?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -1450,13 +2059,13 @@ export async function upsertSalesInvoice(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesInvoiceValidator>, "id" | "invoiceId"> & {
         id: string;
         invoiceId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in salesInvoice) {
@@ -1568,7 +2177,7 @@ export async function upsertSalesInvoiceShipment(
   salesInvoiceShipment: z.infer<typeof salesInvoiceShipmentValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   // The company scopes the row; it is never written to it.
@@ -1589,12 +2198,12 @@ export async function upsertSalesInvoiceLine(
     | (Omit<z.infer<typeof salesInvoiceLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesInvoiceLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // salesInvoiceLine has no purchase order columns.
@@ -1632,7 +2241,8 @@ export async function upsertSalesInvoiceLine(
   const existing = await client
     .from("salesInvoiceLine")
     .select("sortOrder")
-    .eq("invoiceId", line.invoiceId);
+    .eq("invoiceId", line.invoiceId)
+    .eq("companyId", line.companyId);
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -1677,9 +2287,11 @@ export async function getPayment(
   return query.single();
 }
 
-// Newest first by the sequential paymentId (PAY-yyyy-mm-NNNNNN), matching the
-// sales/purchase invoice lists (invoiceId desc), so the most recently created
-// payment is at the top (paymentDate ties otherwise).
+/**
+ * Newest first by the sequential paymentId (PAY-yyyy-mm-NNNNNN), matching the
+ * sales/purchase invoice lists (invoiceId desc), so the most recently created
+ * payment is at the top (paymentDate ties otherwise).
+ */
 export const PAYMENTS_PAGING: Paging = {
   defaultSorts: [{ column: "paymentId", ascending: false }]
 };
@@ -1742,8 +2354,10 @@ export async function getCharge(
     .single();
 }
 
-// Newest first by the sequential chargeId (CHG-yyyy-mm-NNNNNN), mirroring the
-// payments' paymentId desc default.
+/**
+ * Newest first by the sequential chargeId (CHG-yyyy-mm-NNNNNN), mirroring the
+ * payments' paymentId desc default.
+ */
 export const CHARGES_PAGING: Paging = {
   defaultSorts: [{ column: "chargeId", ascending: false }]
 };
@@ -1791,8 +2405,10 @@ export async function getReimbursement(
     .single();
 }
 
-// Newest first by the sequential reimbursementId (REIMB-yyyy-mm-NNNNNN),
-// mirroring the charges' chargeId desc default.
+/**
+ * Newest first by the sequential reimbursementId (REIMB-yyyy-mm-NNNNNN),
+ * mirroring the charges' chargeId desc default.
+ */
 export const REIMBURSEMENTS_PAGING: Paging = {
   defaultSorts: [{ column: "reimbursementId", ascending: false }]
 };
@@ -1883,7 +2499,7 @@ export async function updateReimbursement(
   reimbursement: z.infer<typeof reimbursementUpdateValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { id, companyId, ...update } = reimbursement;
@@ -2016,9 +2632,11 @@ export async function getInvoiceSettlements(
   );
 }
 
-// A settlement against an invoice can be sourced by either a cash payment or a
-// credit/debit memo — both are invoiceSettlement rows. The panel shows them
-// together, so the source is a tagged union.
+/**
+ * A settlement against an invoice can be sourced by either a cash payment or a
+ * credit/debit memo — both are invoiceSettlement rows. The panel shows them
+ * together, so the source is a tagged union.
+ */
 export type InvoiceSettlementSource =
   | {
       type: "payment";
@@ -2049,12 +2667,16 @@ export type InvoiceSettlementForInvoice = {
   sourceExchangeRate: number | null;
   appliedDate: string;
   source: InvoiceSettlementSource;
+  /** Applied by a Draft payment: it takes effect when the payment posts. */
+  pending: boolean;
 };
 
-// Posted settlements against a specific invoice — BOTH cash payments and applied
-// credit/debit memos. Used by the "Applied" panel on the sales/purchase invoice
-// detail page. Page the embedded parents with their applications so large histories
-// retain every source without oversized ID lookups.
+/**
+ * Posted settlements, and those pending a Draft payment's post, against a specific invoice — BOTH cash payments and applied
+ * credit/debit memos. Used by the "Applied" panel on the sales/purchase invoice
+ * detail page. Page the embedded parents with their applications so large histories
+ * retain every source without oversized ID lookups.
+ */
 export async function getInvoiceSettlementsForInvoice(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -2112,17 +2734,16 @@ export async function getInvoiceSettlementsForInvoice(
 
   const merged: InvoiceSettlementForInvoice[] = [];
   for (const a of apps.data ?? []) {
-    if (
-      !isEffectiveSettlement({
-        paymentId: a.paymentId,
-        memoId: a.memoId,
-        appliedViaPaymentId: a.appliedViaPaymentId,
-        paymentStatus: a.payment?.status ?? null,
-        memoStatus: a.memo?.status ?? null,
-        viaStatus: a.appliedViaPayment?.status ?? null
-      })
-    )
-      continue;
+    const effectiveness = {
+      paymentId: a.paymentId,
+      memoId: a.memoId,
+      appliedViaPaymentId: a.appliedViaPaymentId,
+      paymentStatus: a.payment?.status ?? null,
+      memoStatus: a.memo?.status ?? null,
+      viaStatus: a.appliedViaPayment?.status ?? null
+    };
+    const pending = isPendingSettlement(effectiveness);
+    if (!pending && !isEffectiveSettlement(effectiveness)) continue;
     let source: InvoiceSettlementSource | null = null;
     if (a.paymentId && a.payment) {
       const p = a.payment;
@@ -2158,13 +2779,14 @@ export async function getInvoiceSettlementsForInvoice(
       targetExchangeRate: Number(a.targetExchangeRate),
       sourceExchangeRate: Number(a.sourceExchangeRate),
       appliedDate: a.appliedDate,
-      source
+      source,
+      pending
     });
   }
 
   const bySource = new Map<string, InvoiceSettlementForInvoice>();
   for (const row of merged) {
-    const key = `${row.source.type}:${row.source.id}:${row.appliedDate}`;
+    const key = `${row.source.type}:${row.source.id}:${row.appliedDate}:${row.pending}`;
     const previous = bySource.get(key);
     if (!previous) {
       bySource.set(key, { ...row });
@@ -2190,14 +2812,16 @@ export async function getInvoiceSettlementsForInvoice(
   return { data: [...bySource.values()], error: null };
 }
 
-// Where a posted credit/debit memo's balance went — the documents it has been
-// applied to. The reverse of the invoice "Payments" panel: drives the "Applied To"
-// card on the memo detail page so you can see at a glance which invoices a memo
-// settled without opening each one. Target is a tagged union (sales/purchase
-// invoice, another memo when refunding a balance-increasing memo, or a
-// reimbursement — the fourth settlement target column, kept here so the union
-// stays total even though nothing writes a memo-sourced reimbursement
-// settlement today).
+/**
+ * Where a posted credit/debit memo's balance went — the documents it has been
+ * applied to. The reverse of the invoice "Payments" panel: drives the "Applied To"
+ * card on the memo detail page so you can see at a glance which invoices a memo
+ * settled without opening each one. Target is a tagged union (sales/purchase
+ * invoice, another memo when refunding a balance-increasing memo, or a
+ * reimbursement — the fourth settlement target column, kept here so the union
+ * stays total even though nothing writes a memo-sourced reimbursement
+ * settlement today).
+ */
 export type MemoApplication = {
   id: string;
   appliedAmount: number;
@@ -2510,8 +3134,10 @@ export async function getSettlementRelatedItems(
   };
 }
 
-// Open sales invoices for a customer (active status and a positive
-// balance). Drives the apply table on the AR payment detail.
+/**
+ * Open sales invoices for a customer (active status and a positive
+ * balance). Drives the apply table on the AR payment detail.
+ */
 export async function getOpenSalesInvoicesForCustomer(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3629,12 +4255,12 @@ export async function upsertPayment(
         paymentId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof paymentValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in payment) {
@@ -3659,6 +4285,8 @@ export async function upsertPayment(
     .from("payment")
     .update({
       ...sanitize(payment),
+      // An edit may fix why the last post failed; the next post says again.
+      postError: null,
       customerId: payment.customerId ?? null,
       supplierId: payment.supplierId ?? null,
       salesOrderId: payment.salesOrderId ?? null,
@@ -3675,20 +4303,53 @@ export async function upsertPayment(
     .single();
 }
 
-// RLS DELETE policy on payment restricts to status='Draft'.
+/** RLS DELETE policy on payment restricts to status='Draft'. */
 export async function deletePayment(
-  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   id: string,
   companyId: string
 ) {
   return requireAffected(
-    client
-      .from("payment")
-      .delete()
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id")
+    db
+      .transaction()
+      .execute(async (trx) => {
+        // Only a Draft is deleted (as the RLS policy has it); its own
+        // settlements cascade.
+        const data = await trx
+          .deleteFrom("payment")
+          .where("id", "=", id)
+          .where("companyId", "=", companyId)
+          .where("status", "=", "Draft")
+          .returning("id")
+          .execute();
+        if (data.length > 0) await releasePaymentMappings(trx, companyId, id);
+        return { data, error: null as unknown };
+      })
+      .catch((error: unknown) => ({ data: null, error }))
   );
+}
+
+/**
+ * Removes the integration mappings that name a payment being deleted: its
+ * provider payment, alone or as `<id>:<settlement key>`, and the Ramp card
+ * transactions it claimed (`<id>:<transaction id>`). A mapping left behind
+ * blocks the provider from restaging it, and keeps a claimed card
+ * transaction from ever being booked.
+ */
+export async function releasePaymentMappings(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  paymentId: string
+): Promise<void> {
+  const prefix = `${paymentId.replace(/[\\%_]/g, "\\$&")}:%`;
+  await trx
+    .deleteFrom("externalIntegrationMapping")
+    .where("companyId", "=", companyId)
+    .where("entityType", "in", ["payment", "cardBillPayment"])
+    .where((eb) =>
+      eb.or([eb("entityId", "=", paymentId), eb("entityId", "like", prefix)])
+    )
+    .execute();
 }
 
 export async function upsertInvoiceSettlement(
@@ -3717,7 +4378,7 @@ export async function upsertInvoiceSettlement(
     .single();
 }
 
-// RLS DELETE policy requires parent payment.status='Draft'.
+/** RLS DELETE policy requires parent payment.status='Draft'. */
 export async function deleteInvoiceSettlement(
   client: SupabaseClient<Database>,
   id: string
@@ -4687,9 +5348,11 @@ export async function getMemo(
   return query.single();
 }
 
-// Newest first by creation date (not the readable memoId — Credit and Debit
-// share the table but use separate CR-/DR- sequences, so a memoId sort
-// interleaves them oddly).
+/**
+ * Newest first by creation date (not the readable memoId — Credit and Debit
+ * share the table but use separate CR-/DR- sequences, so a memoId sort
+ * interleaves them oddly).
+ */
 export const MEMOS_PAGING: Paging = {
   defaultSorts: [{ column: "createdAt", ascending: false }]
 };
@@ -4744,28 +5407,139 @@ export async function upsertMemo(
     | (Omit<z.infer<typeof memoValidator>, "id" | "memoId"> & {
         memoId: string;
         companyId: string;
+        companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof memoValidator>, "id"> & {
         id: string;
+        companyId: string;
+        companyGroupId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
-) {
-  if ("createdBy" in memo) {
+): Promise<{
+  data: { id: string; memoId: string } | null;
+  error: import("@supabase/supabase-js").PostgrestError | null;
+}> {
+  const { companyGroupId, netAmount, taxCodeId, amount, ...rest } = memo;
+
+  // An update keeps the tax the memo already stores unless its code changes;
+  // read it before deciding.
+  let stored: StoredMemoTax | null = null;
+  if (!("createdBy" in memo)) {
+    const existing = await client
+      .from("memo")
+      .select("amount, taxAmount, taxCodeId")
+      .eq("id", memo.id)
+      .eq("companyId", memo.companyId)
+      .single();
+    if (existing.error) return { data: null, error: existing.error };
+    stored = {
+      amount: Number(existing.data.amount ?? 0),
+      taxAmount: Number(existing.data.taxAmount ?? 0),
+      taxCodeId: existing.data.taxCodeId ?? null
+    };
+  }
+
+  const amounts = await memoTaxAmounts(client, {
+    companyId: memo.companyId,
+    companyGroupId,
+    currencyCode: memo.currencyCode,
+    memoDate: memo.memoDate,
+    netAmount,
+    taxCodeId,
+    amount,
+    stored
+  });
+  if ("error" in amounts) {
+    return {
+      data: null,
+      error: {
+        message: amounts.error
+      } as import("@supabase/supabase-js").PostgrestError
+    };
+  }
+  const values = { ...rest, ...amounts };
+
+  if ("createdBy" in values) {
     return client
       .from("memo")
-      .insert([sanitize(memo)])
+      .insert([sanitize(values)])
       .select("id, memoId")
       .single();
   }
+  const { companyId, ...update } = values;
   return client
     .from("memo")
-    .update(sanitize(memo))
-    .eq("id", memo.id)
+    .update(sanitize(update))
+    .eq("id", update.id)
+    .eq("companyId", companyId)
     .select("id, memoId")
     .single();
+}
+
+/**
+ * The stored amounts of a memo (spec "Memo tax"). The tax is computed here,
+ * forward from the net — a tax sent by a client is never trusted, and tax is
+ * never worked out backwards from a gross. `amount` is the gross on AR or AP.
+ * Which rate applies, and when a gross-only update is refused, is decided by
+ * `resolveMemoTaxAmounts`.
+ */
+async function memoTaxAmounts(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    currencyCode: string;
+    memoDate: string;
+    netAmount: number | undefined;
+    taxCodeId: string | undefined;
+    amount: number | undefined;
+    stored: StoredMemoTax | null;
+  }
+): Promise<
+  | { amount: number; taxAmount: number; taxCodeId: string | null }
+  | { error: string }
+> {
+  const taxCodeId = args.taxCodeId || null;
+
+  const currency = await getCurrencyByCode(
+    client,
+    args.companyGroupId,
+    args.currencyCode
+  );
+  if (currency.error || currency.data?.decimalPlaces == null) {
+    return {
+      error: `Currency ${args.currencyCode} has no decimal places configured`
+    };
+  }
+
+  let codeRate = 0;
+  if (taxCodeId && args.netAmount !== undefined) {
+    const taxCode = await getTaxCode(client, taxCodeId);
+    if (taxCode.error || taxCode.data?.companyId !== args.companyId) {
+      return { error: "Tax code not found" };
+    }
+    // The charged rate: 0 for a Reverse Charge code, which only posting
+    // self-assesses.
+    codeRate = chargedTaxPercent(toTaxCodeInput(taxCode.data), args.memoDate);
+  }
+
+  const resolved = resolveMemoTaxAmounts({
+    stored: args.stored,
+    netAmount: args.netAmount,
+    amount: args.amount,
+    taxCodeId,
+    codeRate,
+    decimals: currency.data.decimalPlaces
+  });
+  if ("error" in resolved) return resolved;
+  return {
+    amount: resolved.amount,
+    taxAmount: resolved.taxAmount,
+    taxCodeId
+  };
 }
 
 // RLS DELETE policy on memo restricts to status='Draft'.
@@ -5003,15 +5777,11 @@ export async function getCompanyHasOpenCredits(
   }
 }
 
-// Apply posted credits to invoices — additive insert of memo-sourced
-// invoiceSettlement rows (the credits half of the "Receive Payment" composer).
-// GL-neutral (the memos already posted their own journals), so no journal here;
-// caps are validated under FOR UPDATE locks. Each application matches the memo's
-// exchange rate to the invoice's (v1 requires equal rates — no cross-rate FX on
-// credit application).
-// The credit applications currently staged on a (Draft) payment — drives the
-// composer's pre-fill so a staged credit stays visible and editable instead of
-// silently vanishing from the available list.
+/**
+ * The credit applications currently staged on a (Draft) payment — drives the
+ * composer's pre-fill so a staged credit stays visible and editable instead of
+ * silently vanishing from the available list.
+ */
 export async function getStagedCreditsForPayment(
   client: SupabaseClient<Database>,
   paymentId: string,
@@ -5058,6 +5828,14 @@ export async function getStagedCreditsForPayment(
   return { data, error: null };
 }
 
+/**
+ * Apply posted credits to invoices — additive insert of memo-sourced
+ * invoiceSettlement rows (the credits half of the "Receive Payment" composer).
+ * GL-neutral (the memos already posted their own journals), so no journal here;
+ * caps are validated under FOR UPDATE locks. Each application matches the memo's
+ * exchange rate to the invoice's (v1 requires equal rates — no cross-rate FX on
+ * credit application).
+ */
 export async function applyCreditsToInvoices(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -5290,7 +6068,7 @@ export async function getApTieOut(
     .single();
 }
 
-export async function getArOpenByCustomer(
+export function getArOpenByCustomer(
   client: SupabaseClient<Database>,
   companyId: string,
   asOfDate: string
@@ -5301,7 +6079,7 @@ export async function getArOpenByCustomer(
   });
 }
 
-export async function getApOpenBySupplier(
+export function getApOpenBySupplier(
   client: SupabaseClient<Database>,
   companyId: string,
   asOfDate: string
@@ -5319,7 +6097,49 @@ export type AgingOptions = {
   bucketDays?: [number, number, number];
 };
 
-export async function getArAging(
+function parseBuckets(raw: string | null): [number, number, number] {
+  const parts = (raw ?? "").split(",").map((n) => Number.parseInt(n, 10));
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n) && n > 0)) {
+    return [parts[0], parts[1], parts[2]];
+  }
+  return [30, 60, 90];
+}
+
+/** A `YYYY-MM-DD` calendar date, or null for anything else. */
+function parseIsoDate(raw: string | null): string | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  try {
+    return parseDate(raw).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The AR/AP aging pages, the receivables/payables workbenches and their CSV
+ * downloads all read the same three query params, so they parse them here:
+ * `asOfDate` (default: today in the company's time zone), `agingMethod` and
+ * `bucketDays` ("30,60,90"). A bad value falls back to the default — a stale
+ * bookmark must not 500.
+ */
+export async function getAgingParams(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  request: Request
+) {
+  const url = new URL(request.url);
+  const asOfDate =
+    parseIsoDate(url.searchParams.get("asOfDate")) ??
+    datetime.today(await getCompanyTimeZone(client, companyId)).toString();
+  const agingMethod: "dueDate" | "documentDate" =
+    url.searchParams.get("agingMethod") === "documentDate"
+      ? "documentDate"
+      : "dueDate";
+  const bucketDays = parseBuckets(url.searchParams.get("bucketDays"));
+  return { asOfDate, agingMethod, bucketDays };
+}
+
+export function getArAging(
   client: SupabaseClient<Database>,
   companyId: string,
   asOfDate: string,
@@ -5336,7 +6156,7 @@ export async function getArAging(
   });
 }
 
-export async function getApAging(
+export function getApAging(
   client: SupabaseClient<Database>,
   companyId: string,
   asOfDate: string,
@@ -5352,13 +6172,89 @@ export async function getApAging(
     _bucket3: b3
   });
 }
-// Documents a payment can be a deposit for — or a refund of: every open sales
-// order and Draft/Active rental agreement (a new customer deposit), every open
-// purchase order (a new supplier prepayment), plus every document a posted
-// deposit already references (a refund of a Closed agreement's deposit, of a
-// completed order's prepayment) and any ids the caller must keep listed. Loaded
-// company-wide with the party on each row because the form's party can change
-// before the payment is saved; the picker narrows to that party.
+
+/**
+ * What Draft payments apply to each purchase invoice, in base: the invoice is
+ * paid by it only once the payment posts. A memo counts when it is Posted and
+ * applied through a Draft payment.
+ */
+export async function getApPendingPayments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+): Promise<Map<string, number>> {
+  // Driven from the few Draft payments (a partial index), joined to their
+  // settlements by each indexed column, so no company-wide settlement scan.
+  const settled = [
+    "appliedAmount",
+    "discountAmount",
+    "writeOffAmount",
+    "targetPurchaseInvoiceId"
+  ] as const;
+  const cash = db
+    .selectFrom("payment as p")
+    .innerJoin("invoiceSettlement as s", (join) =>
+      join
+        .onRef("s.paymentId", "=", "p.id")
+        .onRef("s.companyId", "=", "p.companyId")
+    )
+    .select(settled.map((column) => `s.${column}` as const))
+    .where("p.companyId", "=", companyId)
+    .where("p.status", "=", "Draft")
+    .where("s.targetPurchaseInvoiceId", "is not", null);
+  const memos = db
+    .selectFrom("payment as p")
+    .innerJoin("invoiceSettlement as s", (join) =>
+      join
+        .onRef("s.appliedViaPaymentId", "=", "p.id")
+        .onRef("s.companyId", "=", "p.companyId")
+    )
+    .innerJoin("memo as m", (join) =>
+      join
+        .onRef("m.id", "=", "s.memoId")
+        .onRef("m.companyId", "=", "s.companyId")
+    )
+    .select(settled.map((column) => `s.${column}` as const))
+    .where("p.companyId", "=", companyId)
+    .where("p.status", "=", "Draft")
+    .where("m.status", "=", "Posted")
+    .where("s.targetPurchaseInvoiceId", "is not", null);
+  const rows = await db
+    .selectFrom(cash.unionAll(memos).as("pending"))
+    .select([
+      "pending.targetPurchaseInvoiceId as invoiceId",
+      sql<number>`SUM(pending."appliedAmount" + pending."discountAmount" + pending."writeOffAmount")`.as(
+        "pendingInBase"
+      )
+    ])
+    .groupBy("pending.targetPurchaseInvoiceId")
+    .execute();
+  return new Map(
+    rows.map((row) => [row.invoiceId!, Number(row.pendingInBase)])
+  );
+}
+
+export function getAgingUnappliedPayments(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  asOfDate: string,
+  side: "ar" | "ap"
+) {
+  return client.rpc("get_aging_unapplied_payments", {
+    _company_id: companyId,
+    _as_of_date: asOfDate,
+    _side: side
+  });
+}
+
+/**
+ * Documents a payment can be a deposit for — or a refund of: every open sales
+ * order and Draft/Active rental agreement (a new customer deposit), every open
+ * purchase order (a new supplier prepayment), plus every document a posted
+ * deposit already references (a refund of a Closed agreement's deposit, of a
+ * completed order's prepayment) and any ids the caller must keep listed. Loaded
+ * company-wide with the party on each row because the form's party can change
+ * before the payment is saved; the picker narrows to that party.
+ */
 export async function getDepositDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -5693,66 +6589,137 @@ export async function unlockedSalesInvoice(
   return null;
 }
 
+// Both tables hold `status`, the party currency and the audit columns; a cast
+// to one of them only names a table for supabase-js and Kysely.
 type InvoiceTable = "salesInvoice" | "purchaseInvoice";
 
 /** The dates a posted invoice still takes; every other field needs a Draft. */
 const POSTED_INVOICE_FIELDS = ["dateIssued", "dateDue", "datePaid"];
 
-/** Why `field` cannot be set on these invoices, or null when it can. */
-export async function refuseLockedInvoices(
-  ctx: ServiceContext,
-  table: InvoiceTable,
-  ids: string[],
-  field: string,
-  message: string
-) {
-  if (POSTED_INVOICE_FIELDS.includes(field)) return null;
-  // Both tables hold `status`; the cast only names one for supabase-js.
-  const invoices = await ctx.asCaller.supabase
-    .from(table as "salesInvoice")
-    .select("status")
-    .in("id", ids)
-    .eq("companyId", ctx.company.id);
-  if (invoices.error) {
-    return ctx.error("internal", "Failed to load the invoices", invoices.error);
+/** The refusal of a field a posted invoice no longer takes. */
+const LOCKED_INVOICE_MESSAGES: Record<InvoiceTable, string> = {
+  salesInvoice: "Cannot modify a locked sales invoice.",
+  purchaseInvoice: "Cannot modify a confirmed purchase invoice."
+};
+
+/** The party field of each kind of invoice, which brings its currency. */
+const INVOICE_PARTIES: Record<
+  InvoiceTable,
+  {
+    partyField: string;
+    partyTable: "customer" | "supplier";
+    partyChange: (
+      partyId: string,
+      currency: Parameters<typeof salesInvoiceCustomerChange>[1]
+    ) => Record<string, unknown>;
+    message: string;
   }
-  return invoices.data.some((invoice) => isSalesInvoiceLocked(invoice.status))
-    ? ctx.error("rule", message)
-    : null;
-}
+> = {
+  salesInvoice: {
+    partyField: "invoiceCustomerId",
+    partyTable: "customer",
+    partyChange: salesInvoiceCustomerChange,
+    message: "Invoice customer is required"
+  },
+  purchaseInvoice: {
+    partyField: "invoiceSupplierId",
+    partyTable: "supplier",
+    partyChange: purchaseInvoiceSupplierChange,
+    message: "Invoice supplier is required"
+  }
+};
 
 /**
- * Write one field on invoices of either kind. A new issue date or payment
- * term on a single invoice recomputes its due date (with several, nothing is
- * written); a new currency brings today's exchange rate; an empty value
- * clears the field.
+ * The id fields an invoice field write takes, and the table each names. Their
+ * foreign keys name the id alone, so they accept another company's row.
  */
-export async function writeInvoiceField(
+const INVOICE_FIELD_REFERENCES: Partial<
+  Record<string, Parameters<typeof refuseUnlessOwned>[1]>
+> = {
+  paymentTermId: "paymentTerm",
+  locationId: "location",
+  invoiceCustomerContactId: "customerContact",
+  invoiceCustomerLocationId: "customerLocation",
+  invoiceSupplierContactId: "supplierContact",
+  invoiceSupplierLocationId: "supplierLocation",
+  supplierId: "supplier"
+};
+
+/**
+ * Set one field on invoices of either kind. The party field (invoice customer
+ * or supplier) cannot be cleared, must be the company's and brings its
+ * currency; any other field takes the columns `invoiceFieldChanges` gives.
+ * The issue, due and paid dates are written on posted invoices too; every
+ * other field only on Drafts (`writeDraftInvoices`). A sales invoice's
+ * customer is `changeSalesInvoiceCustomer`'s.
+ */
+export async function updateInvoiceField(
   ctx: ServiceContext,
   table: InvoiceTable,
   { ids, field, value }: { ids: string[]; field: string; value?: string | null }
 ) {
-  const client = ctx.asCaller.supabase;
-  const companyId = ctx.company.id;
-  let changes: Record<string, unknown> = { [field]: value || null };
+  const party = INVOICE_PARTIES[table];
+  if (field === party.partyField) {
+    if (!value) return ctx.error("validation", party.message);
+    const currency = await partyCurrency(ctx, party.partyTable, value);
+    if (currency instanceof Error) return currency;
+    return writeDraftInvoices(
+      ctx,
+      table,
+      ids,
+      party.partyChange(value, currency)
+    );
+  }
 
-  if (field === "dateIssued" || field === "paymentTermId") {
-    if (ids.length !== 1) return { ids };
-    const invoice = await client
-      .from(table as "salesInvoice")
-      .select("dateIssued, paymentTermId")
-      .eq("id", ids[0]!)
-      .eq("companyId", companyId)
-      .single();
-    const dateDue = await computeInvoiceDateDue(client, {
-      dateIssued: field === "dateIssued" ? value : invoice.data?.dateIssued,
-      paymentTermId:
-        field === "paymentTermId" ? value : invoice.data?.paymentTermId,
-      companyId
-    });
-    if (dateDue) changes = { ...changes, dateDue };
-  } else if (field === "currencyCode" && value) {
-    const rate = await getExchangeRate(client, companyId, value);
+  const changes = await invoiceFieldChanges(ctx, table, ids, field, value);
+  if (changes instanceof Error) return changes;
+  if (POSTED_INVOICE_FIELDS.includes(field)) {
+    return writeInvoiceDates(ctx, table, ids, changes);
+  }
+  return writeDraftInvoices(ctx, table, ids, changes);
+}
+
+/**
+ * The columns one field write sets, or why it is refused. A new issue date
+ * or payment term recomputes the due date, so it takes one invoice; a new
+ * currency brings today's exchange rate; an empty value clears the field,
+ * except the issue date. An id must name a row of this company.
+ */
+async function invoiceFieldChanges(
+  ctx: ServiceContext,
+  table: InvoiceTable,
+  ids: string[],
+  field: string,
+  value?: string | null
+) {
+  // The panels' issue date is required: a cleared one would keep the due
+  // date it set.
+  if (field === "dateIssued" && !value) {
+    return ctx.error("validation", "Invoice date is required");
+  }
+  // Each invoice's due date follows its own issue date and term.
+  const [invoiceId] = ids;
+  const setsDueDate = field === "dateIssued" || field === "paymentTermId";
+  if (setsDueDate && (ids.length !== 1 || !invoiceId)) {
+    return ctx.error(
+      "validation",
+      "Set the issue date or payment term on one invoice at a time"
+    );
+  }
+  const reference = INVOICE_FIELD_REFERENCES[field];
+  if (value && reference) {
+    const refused = await refuseUnlessOwned(ctx, reference, { id: value });
+    if (refused) return refused;
+  }
+  if (invoiceId && (field === "dateIssued" || field === "paymentTermId")) {
+    return dueDateChanges(ctx, table, invoiceId, field, value);
+  }
+  if (field === "currencyCode" && value) {
+    const rate = await getExchangeRate(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      value
+    );
     if (rate.error) {
       return ctx.error(
         "internal",
@@ -5760,10 +6727,58 @@ export async function writeInvoiceField(
         rate.error
       );
     }
-    changes = { currencyCode: value, exchangeRate: rate.data };
+    return { currencyCode: value, exchangeRate: rate.data };
   }
+  return { [field]: value || null };
+}
 
-  const update = await client
+/** A new issue date or payment term, with the due date they give. */
+async function dueDateChanges(
+  ctx: ServiceContext,
+  table: InvoiceTable,
+  invoiceId: string,
+  field: "dateIssued" | "paymentTermId",
+  value?: string | null
+) {
+  const companyId = ctx.company.id;
+  const invoice = await ctx.asCaller.supabase
+    .from(table as "salesInvoice")
+    .select("dateIssued, paymentTermId")
+    .eq("id", invoiceId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (invoice.error) {
+    return ctx.error("internal", "Failed to load the invoice", invoice.error);
+  }
+  if (!invoice.data) {
+    return ctx.error("notFound", "None of the invoices was found");
+  }
+  const changes = { [field]: value || null };
+  // Read the term as the system: the write is gated on invoicing, and the
+  // term table needs accounting, sales or purchasing view, without which
+  // the term would read as missing and the due date fall back to Net 30.
+  // The read is scoped by companyId.
+  const dateDue = await computeInvoiceDateDue(ctx.asSystem.supabase, {
+    dateIssued: field === "dateIssued" ? value : invoice.data.dateIssued,
+    paymentTermId:
+      field === "paymentTermId" ? value : invoice.data.paymentTermId,
+    companyId
+  });
+  return dateDue ? { ...changes, dateDue } : changes;
+}
+
+/**
+ * Write a date a posted invoice still takes, with the caller's client. The
+ * invoices it reached; none is a refusal: the ids are not the company's, or
+ * the caller's RLS hides them.
+ */
+async function writeInvoiceDates(
+  ctx: ServiceContext,
+  table: InvoiceTable,
+  ids: string[],
+  changes: Record<string, unknown>
+) {
+  const update = await ctx.asCaller.supabase
     .from(table as "salesInvoice")
     .update(
       unchecked({
@@ -5773,26 +6788,150 @@ export async function writeInvoiceField(
       })
     )
     .in("id", ids)
-    .eq("companyId", companyId);
+    .eq("companyId", ctx.company.id)
+    .select("id");
   if (update.error) {
     return ctx.error("internal", "Failed to update the invoices", update.error);
   }
-  return { ids };
+  if (update.data.length === 0) {
+    return ctx.error("notFound", "None of the invoices was found");
+  }
+  return { ids: update.data.map((row) => row.id) };
 }
 
-/** A party's currency at today's rate, or null when it has none. */
+/**
+ * Lock the company's invoices among `ids` `FOR UPDATE`, in id order, inside
+ * `tx`'s transaction: their ids, or the refusal when none is found or any is
+ * no longer a Draft. A post that claimed one first keeps the invoice it
+ * posts.
+ */
+async function lockDraftInvoices(
+  tx: ServiceContext,
+  table: InvoiceTable,
+  ids: string[]
+) {
+  const invoices = await tx.asSystem.pg
+    .selectFrom(table as "salesInvoice")
+    .select(["id", "status"])
+    .where("id", "in", ids)
+    .where("companyId", "=", tx.company.id)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  if (invoices.length === 0) {
+    return tx.error("notFound", "None of the invoices was found");
+  }
+  if (invoices.some((invoice) => isSalesInvoiceLocked(invoice.status))) {
+    return tx.error("rule", LOCKED_INVOICE_MESSAGES[table]);
+  }
+  return invoices.map((invoice) => invoice.id);
+}
+
+/**
+ * Write `changes` on invoices that are still Draft (`lockDraftInvoices`), as
+ * the system. One transaction, so a refusal writes none of them.
+ */
+async function writeDraftInvoices(
+  ctx: ServiceContext,
+  table: InvoiceTable,
+  ids: string[],
+  changes: Record<string, unknown>
+) {
+  if (ids.length === 0) {
+    return ctx.error("notFound", "None of the invoices was found");
+  }
+  const settled = await ctx.transaction(async (tx) => {
+    const reached = await lockDraftInvoices(tx, table, ids);
+    if (reached instanceof Error) return reached;
+    await tx.asSystem.pg
+      .updateTable(table as "salesInvoice")
+      .set(
+        unchecked({
+          ...changes,
+          updatedBy: ctx.auditUserId,
+          updatedAt: datetime.timestamp()
+        })
+      )
+      .where("id", "in", reached)
+      .where("companyId", "=", ctx.company.id)
+      .execute();
+    return { ids: reached };
+  });
+  if (settled.error) return settled.error;
+  return settled.data;
+}
+
+/**
+ * Set the customer of sales invoices that are still Draft
+ * (`lockDraftInvoices`), and clear the ship-to of each whose customer
+ * changes: a ship-to is one of the old customer's locations, which sales
+ * rules would otherwise evaluate. One transaction, so a failed write keeps
+ * both.
+ */
+export async function changeSalesInvoiceCustomer(
+  ctx: ServiceContext,
+  { ids, customerId }: { ids: string[]; customerId: string }
+) {
+  const companyId = ctx.company.id;
+  if (ids.length === 0) {
+    return ctx.error("notFound", "None of the invoices was found");
+  }
+  const audit = {
+    updatedBy: ctx.auditUserId,
+    updatedAt: datetime.timestamp()
+  };
+  const settled = await ctx.transaction(async (tx) => {
+    const reached = await lockDraftInvoices(tx, "salesInvoice", ids);
+    if (reached instanceof Error) return reached;
+    const db = tx.asSystem.pg;
+    // Read under the lock just taken.
+    const customers = await db
+      .selectFrom("salesInvoice")
+      .select(["id", "customerId"])
+      .where("id", "in", reached)
+      .where("companyId", "=", companyId)
+      .execute();
+    const changed = customers
+      .filter((invoice) => invoice.customerId !== customerId)
+      .map((invoice) => invoice.id);
+    if (changed.length > 0) {
+      await db
+        .updateTable("salesInvoiceShipment")
+        .set({ customerLocationId: null, ...audit })
+        .where("id", "in", changed)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+    await db
+      .updateTable("salesInvoice")
+      .set({ customerId, ...audit })
+      .where("id", "in", reached)
+      .where("companyId", "=", companyId)
+      .execute();
+    return { ids: reached };
+  });
+  if (settled.error) return settled.error;
+  return settled.data;
+}
+
+/**
+ * A party's currency at today's rate, or null when it has none. Refused when
+ * the party is not this company's.
+ */
 export async function partyCurrency(
   ctx: ServiceContext,
   table: "customer" | "supplier",
   id: string
 ) {
   const client = ctx.asCaller.supabase;
-  const party = await client
+  // Read as the system: the write is gated on invoicing, and the party tables
+  // need sales or purchasing view, which would hide the party.
+  const party = await ctx.asSystem.supabase
     .from(table as "customer")
     .select("currencyCode")
     .eq("id", id)
     .eq("companyId", ctx.company.id)
-    .single();
+    .maybeSingle();
   if (party.error) {
     return ctx.error(
       "internal",
@@ -5800,6 +6939,7 @@ export async function partyCurrency(
       party.error
     );
   }
+  if (!party.data) return ctx.error("notFound", `The ${table} was not found`);
   if (!party.data.currencyCode) return null;
   const rate = await getExchangeRate(
     client,
@@ -5985,17 +7125,38 @@ export async function preflightStripeSend(
  * a failure stamps `sendError` on the invoice (so it shows "Not sent" with a
  * Send retry, as invoice automation does) and is returned as the warning.
  */
+type SendPostedSalesInvoiceArgs = {
+  invoiceId: string;
+  notification: "Email" | "Stripe" | null;
+  customerContact?: string;
+  cc?: string[];
+  stripeSend: StripeSendContext | null;
+  stripeDueDate?: string;
+  locale: string;
+};
+
+/**
+ * Files the posted invoice's PDF and, when asked, emails it or sends it
+ * through Stripe. A send runs under the invoice's send lock, as the
+ * recurring-billing job's and invoice-automate's sends do, so a person's
+ * Post with Email and an automatic send never both reach the customer.
+ */
 export async function sendPostedSalesInvoice(
   ctx: ServiceContext,
-  args: {
-    invoiceId: string;
-    notification: "Email" | "Stripe" | null;
-    customerContact?: string;
-    cc?: string[];
-    stripeSend: StripeSendContext | null;
-    stripeDueDate?: string;
-    locale: string;
-  }
+  args: SendPostedSalesInvoiceArgs
+): Promise<string | null> {
+  if (!args.notification) return fileAndSendPostedSalesInvoice(ctx, args);
+  const sent = await withSalesInvoiceSendLock(
+    ctx.asSystem.pg,
+    { companyId: ctx.company.id, invoiceId: args.invoiceId },
+    () => fileAndSendPostedSalesInvoice(ctx, args)
+  );
+  return sent.locked ? sent.result : "This invoice is already being sent";
+}
+
+async function fileAndSendPostedSalesInvoice(
+  ctx: ServiceContext,
+  args: SendPostedSalesInvoiceArgs
 ): Promise<string | null> {
   const { invoiceId, notification, locale } = args;
   const serviceRole = ctx.asSystem.supabase;
@@ -6045,6 +7206,10 @@ export async function sendPostedSalesInvoice(
     });
     return "Failed to get sales invoice";
   }
+  // Read under the send lock: another sender may have finished first.
+  if (notification && salesInvoice.data?.sentAt) {
+    return "This invoice has already been sent";
+  }
 
   let filed: {
     path: string;
@@ -6054,11 +7219,11 @@ export async function sendPostedSalesInvoice(
   try {
     const document = await loadSalesInvoiceDocument({
       client: serviceRole,
+      taxClient: serviceRole,
       companyId,
       companyGroupId: ctx.company.groupId,
       invoiceId,
-      locale,
-      storageUrl: SUPABASE_URL ?? ""
+      locale
     });
     const file = await renderSalesInvoicePdf(document.pdfProps);
     const fileName = storedDocumentPdfName(
@@ -6547,11 +7712,6 @@ export async function loadReimbursement(
 }
 type ServiceRole = ReturnType<typeof getCarbonServiceRole>;
 
-export type { StripeCustomerSources };
-// The pure Carbon → Stripe field mapping lives in its own module so it can be
-// unit tested without this file's database and Stripe imports.
-export { buildStripeCustomerInput };
-
 /**
  * Gather every table a Stripe customer is assembled from.
  *
@@ -6961,16 +8121,22 @@ export async function linkStripeCustomerForBilling({
       companyId
     );
     if (contact.data && !contact.data.contact?.email) {
-      const update = await updateCustomerContact(serviceRole, {
+      const updated = await updateCustomerContact(db, companyId, {
         contactId: contact.data.contactId,
-        companyId,
         contact: {
           firstName: contact.data.contact?.firstName ?? "",
           lastName: contact.data.contact?.lastName ?? "",
           email: contactEmail
         }
+      }).catch((error: unknown) => {
+        logger.error("Billing contact email not saved", {
+          companyId,
+          contactId: contact.data.contactId,
+          error
+        });
+        return null;
       });
-      if (update.error) {
+      if (!updated) {
         return { ok: false, message: "the contact email could not be saved" };
       }
     }
@@ -7390,7 +8556,7 @@ export function planSalesInvoiceAccounts(
     receivables.intercompany,
     defaults.salesAccount,
     shippingAccountId,
-    defaults.salesTaxPayableAccount
+    defaults.taxReceivedAccount
   );
 
   // A dated line with no deferral account refuses to post rather than book
@@ -7648,7 +8814,7 @@ export function resolveSalesInvoiceAccounts(
       receivables: account(receivablesAccountId(intercompany)),
       sales: account(plan.defaults.salesAccount),
       shipping: account(plan.shippingAccountId),
-      tax: account(plan.defaults.salesTaxPayableAccount),
+      tax: account(plan.defaults.taxReceivedAccount),
       serviceRevenue: serviceJob?.serviceRevenue ?? null
     }),
     deferredRevenue,
@@ -7711,6 +8877,7 @@ export type SalesInvoiceLine = Pick<
   | "addOnCost"
   | "nonTaxableAddOnCost"
   | "taxPercent"
+  | "taxCodeId"
   | "salesOrderLineId"
   | "methodType"
   | "locationId"
@@ -7727,7 +8894,8 @@ export type SalesInvoiceLine = Pick<
   // Read by the service job book only (`planServiceJobRevenue`).
   Partial<
     Pick<Tables["salesInvoiceLine"]["Row"], "serviceJobId" | "sortOrder">
-  >;
+  > &
+  Partial<Pick<Tables["salesInvoiceLine"]["Row"], "taxesShipping">>;
 
 /** The line types that sell an item. */
 export const ITEM_LINE_TYPES: ReadonlySet<string> = new Set([
@@ -7756,6 +8924,59 @@ export function isDirectItemLine(line: SalesInvoiceLine): boolean {
     line.customerContractLineId === null &&
     line.methodType !== "Make to Order"
   );
+}
+
+/** An untracked direct invoice line that takes stock out. */
+type DirectStockDraw = {
+  /** The line's ledger row; its bin is set once the bin is chosen. */
+  ledger: Database["public"]["Tables"]["itemLedger"]["Insert"];
+  lineId: string;
+  itemId: string;
+  locationId: string | null;
+  storageUnitId: string | null;
+  quantity: number;
+};
+
+/**
+ * The bin each untracked direct invoice line ships from, by line id: the bin
+ * the line names, else one that holds its common stock
+ * (`shipmentSourceBinChooser`, as a sales order shipment line takes one).
+ * Quarantine and lineside units are never guessed, and lines are planned in
+ * order, so two lines of one item do not count the same stock. Locks the
+ * draws first, so two postings never plan from the same on-hand. Call it
+ * inside the posting transaction.
+ */
+async function directInvoiceSourceBins(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string,
+  draws: DirectStockDraw[]
+): Promise<Map<string, string | null>> {
+  const bins = new Map<string, string | null>();
+  if (draws.length === 0) return bins;
+  const locationIds = [
+    ...new Set(
+      draws.map((draw) => draw.locationId).filter((id): id is string => !!id)
+    )
+  ].sort();
+  // One lock per location: an invoice ships from one or two.
+  for (const locationId of locationIds) {
+    await sharedPostings.lockUntrackedDraws(trx, {
+      companyId,
+      locationId,
+      itemIds: draws
+        .filter((draw) => draw.locationId === locationId)
+        .map((draw) => draw.itemId)
+    });
+  }
+  // A negative line puts stock back: it keeps the bin it names.
+  const outgoing = draws.filter((draw) => draw.quantity > 0);
+  const choose = await sharedPostings.shipmentSourceBinChooser(trx, {
+    companyId,
+    lines: outgoing.filter((draw) => !draw.storageUnitId),
+    inspectionHolds: "all"
+  });
+  for (const draw of outgoing) bins.set(draw.lineId, choose(draw));
+  return bins;
 }
 
 /**
@@ -7928,6 +9149,10 @@ export type SalesInvoiceJournalFacts = {
   lines: readonly SalesInvoiceLine[];
   /** The header shipping of each line (`allocateSalesHeaderShipping`). */
   headerShipping: ReadonlyMap<string, number>;
+  /** The lines' tax codes, each with the components in force on the
+   *  invoice's tax point (`loadTaxCodesInForce`). A line with no code posts
+   *  one tax leg. */
+  taxCodes?: ReadonlyMap<string, TaxCodeInput>;
   items: ReadonlyMap<
     string,
     Pick<Tables["item"]["Row"], "itemTrackingType" | "replenishmentSystem">
@@ -8195,9 +9420,34 @@ export function buildSalesInvoiceJournal(
     if (line.invoiceLineType === "Comment") continue;
     const revenue = facts.revenue(line);
     const metadata = lineMetadata(facts, line);
+    const taxCode = line.taxCodeId
+      ? facts.taxCodes?.get(line.taxCodeId)
+      : undefined;
+    const taxComponents = taxCode?.components ?? [];
     const postingLine = {
       ...line,
-      allocatedHeaderShipping: facts.headerShipping.get(line.id) ?? 0
+      allocatedHeaderShipping: facts.headerShipping.get(line.id) ?? 0,
+      // The line's snapshot of its code's "taxes shipping", as the
+      // salesInvoices view reads it.
+      taxesShipping: line.taxesShipping ?? false
+    };
+    const lineCharges = {
+      ...charges,
+      componentTax: new Map(
+        taxComponents.flatMap((component) => {
+          if (!component.taxReceivedAccountId) return [];
+          // The accounts were read by the company group, so a named account
+          // that is missing belongs to another group. Falling back to the
+          // default would split the GL from the tax ledger.
+          const account = accounts.account(component.taxReceivedAccountId);
+          if (!account) {
+            throw new Error(
+              `Tax component ${component.name} names a Tax Received account outside this company group`
+            );
+          }
+          return [[component.id, account] as const];
+        })
+      )
     };
     const context = {
       companyId,
@@ -8226,7 +9476,8 @@ export function buildSalesInvoiceJournal(
                 : line.invoiceLineType
           },
           context,
-          accounts: charges,
+          accounts: lineCharges,
+          taxComponents,
           revenueLegs: revenue.book === "legs" ? revenue.legs : undefined,
           metadata
         });
@@ -8243,7 +9494,8 @@ export function buildSalesInvoiceJournal(
         const built = buildSalesPostingLines({
           line: postingLine,
           context,
-          accounts: charges,
+          accounts: lineCharges,
+          taxComponents,
           deferredRevenueAccount: deferredRevenue,
           metadata
         });
@@ -8296,7 +9548,8 @@ export function buildSalesInvoiceJournal(
         const built = buildSalesPostingLines({
           line: postingLine,
           context,
-          accounts: charges,
+          accounts: lineCharges,
+          taxComponents,
           revenueLegs: plan.revenueLegs,
           metadata
         });
@@ -8401,7 +9654,8 @@ export function buildSalesInvoiceJournal(
         const built = buildSalesPostingLines({
           line: postingLine,
           context,
-          accounts: charges,
+          accounts: lineCharges,
+          taxComponents,
           metadata,
           disposal:
             wasShipped && disposal
@@ -8504,7 +9758,8 @@ export function buildSalesInvoiceJournal(
         const built = buildSalesPostingLines({
           line: postingLine,
           context,
-          accounts: charges,
+          accounts: lineCharges,
+          taxComponents,
           revenueLegs: plan.revenueLegs,
           metadata
         });
@@ -9032,34 +10287,400 @@ export function leaseSettlementJournalLines(
   });
 }
 const postSalesInvoiceLogger = getLogger(
-  "server-functions",
+  "erp",
+  "invoicing",
   "post-sales-invoice"
 );
 
 export const postSalesInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
-  invoiceId: z.string()
+  invoiceId: z.string(),
+  postingDate: backdatedPostingDateInput,
+  expectedDueDate: z.iso.date().optional()
 });
+
+/** What a backdated invoice may not do: what it bills, moves or changes holds its own date. */
+function refuseBackdatedInvoice(invoice: {
+  billsOrderLine: boolean;
+  billsLeaseRentalServiceOrProject: boolean;
+  schedulesRevenue: boolean;
+  movesStock: boolean;
+  changesAsset: boolean;
+}): void {
+  if (invoice.billsOrderLine) {
+    throw new InvalidInputError("A backdated post cannot bill an order line.");
+  }
+  if (invoice.billsLeaseRentalServiceOrProject) {
+    throw new InvalidInputError(
+      "A backdated post cannot bill a lease, a rental, a service job or a project."
+    );
+  }
+  if (invoice.schedulesRevenue) {
+    throw new InvalidInputError(
+      "A backdated post cannot defer revenue or bill a customer contract."
+    );
+  }
+  if (invoice.movesStock) {
+    throw new InvalidInputError(
+      "A backdated post cannot move stock. Use a line with no stock effect."
+    );
+  }
+  if (invoice.changesAsset) {
+    throw new InvalidInputError(
+      "A backdated post cannot acquire or dispose of a fixed asset."
+    );
+  }
+}
+
+/**
+ * What an invoice posted on a past date after accounting is enabled may do:
+ * bill sales order lines, as revenue on the day it was issued. Stock, assets,
+ * schedules and leases keep their own dates, so an invoice that touches them
+ * posts today. Its order's shipment books the cost on the shipment's date.
+ */
+function refusePastDatedSalesInvoice(invoice: {
+  billsOrderLine: boolean;
+  billsLeaseRentalServiceOrProject: boolean;
+  schedulesRevenue: boolean;
+  movesStock: boolean;
+  changesAsset: boolean;
+}): void {
+  if (!invoice.billsOrderLine) {
+    throw new InvalidInputError(
+      "Accounting is enabled. Only an invoice that bills a sales order can post on a past date; post this invoice today."
+    );
+  }
+  if (invoice.billsLeaseRentalServiceOrProject) {
+    throw new InvalidInputError(
+      "An invoice that bills a lease, a rental, a service job or a project posts today."
+    );
+  }
+  if (invoice.schedulesRevenue) {
+    throw new InvalidInputError(
+      "An invoice that defers revenue or bills a customer contract posts today."
+    );
+  }
+  if (invoice.movesStock) {
+    throw new InvalidInputError(
+      "An invoice with a line that ships stock posts today. Ship the order on its own date, and invoice the order lines on theirs."
+    );
+  }
+  if (invoice.changesAsset) {
+    throw new InvalidInputError(
+      "An invoice that sells a fixed asset posts today."
+    );
+  }
+}
+
+/** The due date of the posted invoice. During posting, hold both the
+ * invoice's term assignment and the term definition through the write. */
+async function salesInvoicePostingDueDate(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    invoiceId: string;
+    companyId: string;
+    dateIssued: string;
+    mode: "preview" | "post" | "opening";
+    expectedDueDate?: string;
+  }
+): Promise<string> {
+  const invoice = await db
+    .selectFrom("salesInvoice")
+    .select(["paymentTermId", "dateDue"])
+    .where("companyId", "=", args.companyId)
+    .where("id", "=", args.invoiceId)
+    .$if(args.mode !== "preview", (q) => q.forUpdate())
+    .executeTakeFirst();
+  if (!invoice) throw new NotFoundError("Sales invoice not found");
+
+  const term = invoice.paymentTermId
+    ? await db
+        .selectFrom("paymentTerm")
+        .select(["daysDue", "calculationMethod"])
+        .where("companyId", "=", args.companyId)
+        .where("id", "=", invoice.paymentTermId)
+        .$if(args.mode !== "preview", (q) => q.forShare())
+        .executeTakeFirst()
+    : undefined;
+  const dateDue =
+    (args.mode === "opening" && invoice.dateDue) ||
+    calculateDueDate(args.dateIssued, term);
+  if (!dateDue)
+    throw new InvalidInputError("Cannot calculate the invoice due date.");
+  if (args.expectedDueDate && args.expectedDueDate !== dateDue) {
+    throw new ServerFnError(
+      `The invoice due date changed from ${args.expectedDueDate} to ${dateDue}. Review the updated due date before posting.`,
+      409
+    );
+  }
+  return dateDue;
+}
+
+/**
+ * What posting a sales invoice on `postingDate` would be refused for, without
+ * posting: the date rules (`pastInvoicePostingDate`), the period, and the lines
+ * that keep an invoice on today's date. Posting checks the effects again
+ * and holds the selected period open until commit.
+ *
+ * @throws InvalidInputError, ForbiddenError as the post would refuse.
+ */
+export async function previewSalesInvoicePostingDate(
+  ctx: ServiceContext,
+  args: { invoiceId: string; postingDate: string; expectedDueDate?: string }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const dates = async () => ({
+    postingDate: args.postingDate,
+    dateDue: await salesInvoicePostingDueDate(db, {
+      invoiceId: args.invoiceId,
+      companyId,
+      dateIssued: args.postingDate,
+      mode: "preview",
+      expectedDueDate: args.expectedDueDate
+    })
+  });
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+  const postingStatus = await journalPostingStatus(db, companyId);
+  if (args.postingDate === today) {
+    if (postingStatus === "Posted") {
+      await refuseClosedPostingPeriod(db, companyId, today);
+    }
+    return dates();
+  }
+  if (postingStatus !== "Posted") {
+    throw new InvalidInputError(
+      "Accounting is not enabled, so an invoice posts on today's date here."
+    );
+  }
+  const postingDate = await pastInvoicePostingDate(ctx, db, {
+    requested: args.postingDate,
+    today,
+    postingStatus
+  });
+  if (!postingDate) return dates();
+  await refuseClosedPostingPeriod(db, companyId, postingDate);
+
+  const lines = await db
+    .selectFrom("salesInvoiceLine as line")
+    .leftJoin("item", (join) =>
+      join
+        .onRef("item.companyId", "=", "line.companyId")
+        .onRef("item.id", "=", "line.itemId")
+    )
+    .leftJoin("salesInvoiceShipment as delivery", (join) =>
+      join
+        .onRef("delivery.companyId", "=", "line.companyId")
+        .onRef("delivery.id", "=", "line.invoiceId")
+    )
+    .selectAll("line")
+    .select([
+      "item.itemTrackingType",
+      "delivery.shippingCost as headerShipping"
+    ])
+    .where("line.companyId", "=", companyId)
+    .where("line.invoiceId", "=", args.invoiceId)
+    .execute();
+  const projectCharge = await db
+    .selectFrom("projectBillableItem as charge")
+    .innerJoin("salesInvoiceLine as line", (join) =>
+      join
+        .onRef("line.id", "=", "charge.salesInvoiceLineId")
+        .onRef("line.companyId", "=", "charge.companyId")
+    )
+    .select("charge.id")
+    .where("line.companyId", "=", companyId)
+    .where("line.invoiceId", "=", args.invoiceId)
+    .limit(1)
+    .executeTakeFirst();
+
+  // The journal creates a recognition schedule only for a nonzero deferred
+  // sales leg. Use its shipping allocation and rounding for the same answer.
+  const deferredLines = lines.filter(deferredServicePeriod);
+  const allocations = deferredLines.length
+    ? allocateSalesHeaderShipping(lines, lines[0]?.headerShipping ?? 0)
+    : new Map<string, number>();
+  refusePastDatedSalesInvoice({
+    billsOrderLine: lines.some((line) => line.salesOrderLineId !== null),
+    billsLeaseRentalServiceOrProject:
+      !!projectCharge ||
+      lines.some(
+        (line) =>
+          line.invoiceLineType === "Rental" ||
+          line.rentalAgreementLineId !== null ||
+          line.serviceJobId !== null
+      ),
+    schedulesRevenue:
+      lines.some((line) => line.customerContractLineId !== null) ||
+      deferredLines.some(
+        (line) =>
+          roundSalesPostingAmounts({
+            ...line,
+            allocatedHeaderShipping: allocations.get(line.id) ?? 0
+          }).salesRevenueBase !== 0
+      ),
+    movesStock: lines.some(
+      (line) =>
+        (line.invoiceLineType !== "Service" && isDirectItemLine(line)) ||
+        (line.salesOrderLineId === null &&
+          line.itemId !== null &&
+          (line.itemTrackingType ?? "Inventory") === "Inventory")
+    ),
+    changesAsset: lines.some((line) => line.invoiceLineType === "Fixed Asset")
+  });
+  // Issued on the posting date, its tax is that day's: the post refuses a
+  // line rated on another day.
+  await refuseLineRateMismatches(db, {
+    companyId,
+    lines,
+    taxCodes: await loadTaxCodesInForce(db, {
+      companyId,
+      taxCodeIds: lines.map((line) => line.taxCodeId),
+      taxPointDate: postingDate,
+      document: "sales invoice"
+    }),
+    taxPointDate: postingDate,
+    document: "sales invoice"
+  });
+  return dates();
+}
+
+/**
+ * The issue date of a backdated invoice: the stored one, unless it is after the
+ * date the invoice posts on (creating an invoice defaults it to today).
+ */
+function backdatedIssueDate(
+  dateIssued: string | null,
+  postingDate: string
+): string {
+  return dateIssued &&
+    parseDate(dateIssued).compare(parseDate(postingDate)) <= 0
+    ? dateIssued
+    : postingDate;
+}
 
 const RECOGNIZED_REVENUE_VOID_ERROR =
   "Invoice has recognized revenue; reverse the revenue recognition or lease run that posted it first";
 
 export const postSalesInvoicePermission = {
-  update: "invoicing"
+  "invoicing.salesInvoices": "Edit"
 } satisfies PermissionRule<z.output<typeof postSalesInvoiceInput>>;
+
+export const SALES_INVOICE_SETTLED_VOID_ERROR =
+  "Cannot void a sales invoice with payments or credits applied. Reverse them first.";
+export const PURCHASE_INVOICE_SETTLED_VOID_ERROR =
+  "Cannot void a purchase invoice with payments or credits applied. Reverse them first.";
+
+/** Whether a posted payment or memo settles the invoice: a settlement row
+ *  whose payment is Posted, or whose memo is Posted (and, applied through a
+ *  payment, that payment too) — the rows the invoice views sum. Any such row
+ *  counts, whatever its amount and whatever the invoice's status: the views
+ *  show Paid or Partially Paid only for a positive sum on an invoice not in
+ *  a base status such as Credit Note Issued, so a row netting to zero or a
+ *  Credit Note Issued invoice would pass a check on the view. */
+export async function invoiceHasPostedSettlement(
+  db: Kysely<KyselyDatabase>,
+  side: "sales" | "purchase",
+  companyId: string,
+  invoiceId: string
+): Promise<boolean> {
+  const settlement = await db
+    .selectFrom("invoiceSettlement as s")
+    .leftJoin("payment as p", (join) =>
+      join
+        .onRef("p.id", "=", "s.paymentId")
+        .onRef("p.companyId", "=", "s.companyId")
+    )
+    .leftJoin("memo as m", (join) =>
+      join
+        .onRef("m.id", "=", "s.memoId")
+        .onRef("m.companyId", "=", "s.companyId")
+    )
+    .leftJoin("payment as vp", (join) =>
+      join
+        .onRef("vp.id", "=", "s.appliedViaPaymentId")
+        .onRef("vp.companyId", "=", "s.companyId")
+    )
+    .select("s.id")
+    .where("s.companyId", "=", companyId)
+    .where(
+      side === "sales" ? "s.targetSalesInvoiceId" : "s.targetPurchaseInvoiceId",
+      "=",
+      invoiceId
+    )
+    .where((eb) =>
+      eb.or([
+        eb("p.status", "=", "Posted"),
+        eb.and([
+          eb("m.status", "=", "Posted"),
+          eb.or([
+            eb("s.appliedViaPaymentId", "is", null),
+            eb("vp.status", "=", "Posted")
+          ])
+        ])
+      ])
+    )
+    .limit(1)
+    .executeTakeFirst();
+  return settlement !== undefined;
+}
+
+/** A stored Paid or Partially Paid status. Payment posting never writes it,
+ *  but an accounting sync does (a Xero bill or invoice marked PAID there), so
+ *  it refuses a void as a posted settlement does. */
+export function isPaidStatus(status: string | null | undefined): boolean {
+  return status === "Paid" || status === "Partially Paid";
+}
+
+/** Refuses the void of an invoice that a posted payment or memo settles, or
+ *  whose stored status is Paid, so no settlement is left against a voided
+ *  invoice. Read under the invoice lock, which payment posting also takes. */
+async function refuseVoidOfSettledInvoice(
+  trx: Kysely<KyselyDatabase>,
+  side: "sales" | "purchase",
+  invoice: { companyId: string; invoiceId: string; status: string | undefined }
+): Promise<void> {
+  if (
+    isPaidStatus(invoice.status) ||
+    (await invoiceHasPostedSettlement(
+      trx,
+      side,
+      invoice.companyId,
+      invoice.invoiceId
+    ))
+  ) {
+    throw new InvalidInputError(
+      side === "sales"
+        ? SALES_INVOICE_SETTLED_VOID_ERROR
+        : PURCHASE_INVOICE_SETTLED_VOID_ERROR
+    );
+  }
+}
 
 /** Posts or voids a sales invoice: its ledger, cost and journal rows, atomically. */
 export async function postSalesInvoice(
   ctx: ServiceContext,
   raw: z.input<typeof postSalesInvoiceInput>
 ) {
-  const { type, invoiceId } = postSalesInvoiceInput.parse(raw);
+  const {
+    type,
+    invoiceId,
+    expectedDueDate,
+    postingDate: requestedPostingDate
+  } = postSalesInvoiceInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  postSalesInvoiceLogger.info({ type, invoiceId, userId, companyId });
+  postSalesInvoiceLogger.info("Posting a sales invoice", {
+    type,
+    invoiceId,
+    userId,
+    companyId
+  });
   if (type === "post")
     await assertPostable(db, "salesInvoice", invoiceId, companyId);
   try {
@@ -9131,6 +10752,35 @@ export async function postSalesInvoice(
 
     switch (type) {
       case "post": {
+        // Before accounting is enabled a past date loads an opening invoice
+        // (`backdatedPostingDate`). After it, a past date is the day an
+        // order's invoice was really issued: it books, issues and dates the
+        // invoice on that day, in that day's open period.
+        const backdatedTo =
+          postingStatus === "Posted"
+            ? null
+            : backdatedPostingDate(ctx, {
+                requested: requestedPostingDate,
+                today,
+                postingStatus
+              });
+        const pastSalesDate =
+          postingStatus === "Posted"
+            ? await pastInvoicePostingDate(ctx, db, {
+                requested: requestedPostingDate,
+                today,
+                postingStatus
+              })
+            : null;
+        const postingDate = backdatedTo ?? pastSalesDate ?? today;
+        const requestedPeriodDate =
+          postingStatus === "Posted" ? requestedPostingDate : undefined;
+        if (requestedPeriodDate) {
+          await refuseClosedPostingPeriod(db, companyId, requestedPeriodDate);
+        }
+        const dateIssued = backdatedTo
+          ? backdatedIssueDate(invoiceHeader.dateIssued, backdatedTo)
+          : postingDate;
         const headerShippingAllocations = allocateSalesHeaderShipping(
           salesInvoiceLines.data,
           shippingCost
@@ -9200,6 +10850,9 @@ export async function postSalesInvoice(
           "shipmentId"
         >[] = [];
 
+        // The untracked lines that take stock out, each with its ledger row:
+        // their bins are chosen inside the transaction.
+        const directStockDraws: DirectStockDraw[] = [];
         const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
           [];
 
@@ -9417,11 +11070,76 @@ export async function postSalesInvoice(
             )
           )
         );
+        // The lines' tax codes on the invoice's tax point (the date issued,
+        // when its rates were taken), and their own Tax Received accounts,
+        // which load with the defaults. An invoice posted on a past date is
+        // issued on it, so its tax falls under that day's components; a line
+        // rated on another day is refused below.
+        const taxPointDate =
+          backdatedTo || pastSalesDate
+            ? dateIssued
+            : (invoiceHeader.dateIssued ?? today);
+        const taxCodes = await loadTaxCodesInForce(db, {
+          companyId,
+          taxCodeIds: salesInvoiceLines.data.map(
+            (line: InvoiceLineRecord) => line.taxCodeId
+          ),
+          taxPointDate,
+          document: "sales invoice"
+        });
+        // A line rated on another date (an order's, or before the date
+        // issued changed) would file its tax under the wrong components.
+        await refuseLineRateMismatches(db, {
+          companyId,
+          lines: salesInvoiceLines.data,
+          taxCodes,
+          taxPointDate,
+          document: "sales invoice"
+        });
+        // What the tax ledger snapshots: the customer's exemption and the
+        // lines' non-taxable items.
+        const invoiceItemIds = [
+          ...new Set(
+            salesInvoiceLines.data
+              .map((line: InvoiceLineRecord) => line.itemId)
+              .filter((id: string | null): id is string => !!id)
+          )
+        ];
+        const [customerTaxRecord, nonTaxableItems] = await Promise.all([
+          invoiceHeader.customerId
+            ? db
+                .selectFrom("customerTax")
+                .select([
+                  "taxExempt",
+                  "taxExemptionReason",
+                  "taxExemptionCertificateNumber"
+                ])
+                .where("customerId", "=", invoiceHeader.customerId)
+                .where("companyId", "=", companyId)
+                .executeTakeFirst()
+            : undefined,
+          invoiceItemIds.length > 0
+            ? db
+                .selectFrom("item")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("id", "in", invoiceItemIds)
+                .where("taxable", "=", false)
+                .execute()
+            : []
+        ]);
+        const taxAccountIds = [...taxCodes.values()].flatMap((code) =>
+          code.components.flatMap((component) =>
+            component.taxReceivedAccountId
+              ? [component.taxReceivedAccountId]
+              : []
+          )
+        );
         const postingAccounts = await many(
           db,
           "account",
           {
-            id: accountPlan.accountIds,
+            id: [...accountPlan.accountIds, ...taxAccountIds],
             companyGroupId: companyGroupId!
           },
           {
@@ -9710,6 +11428,7 @@ export async function postSalesInvoice(
           intercompanyPartnerId,
           lines: salesInvoiceLines.data,
           headerShipping: headerShippingAllocations,
+          taxCodes,
           items: new Map(items.data.map((item) => [item.id, item])),
           postingGroups: new Map(
             itemCosts.data.map((cost) => [cost.itemId, cost.itemPostingGroupId])
@@ -9767,6 +11486,7 @@ export async function postSalesInvoice(
             shipmentLineInserts.push({
               itemId: invoiceLine.itemId!,
               lineId: invoiceLine.id,
+              partNumberDisplay: invoiceLine.partNumberDisplay,
               orderQuantity: invoiceLine.quantity,
               outstandingQuantity: invoiceLine.quantity,
               shippedQuantity: invoiceLine.quantity,
@@ -9783,20 +11503,78 @@ export async function postSalesInvoice(
             items.data.find((item) => item.id === invoiceLine.itemId)
               ?.itemTrackingType ?? "Inventory";
           if (itemTrackingType === "Inventory") {
-            itemLedgerInserts.push({
-              postingDate: today,
+            const ledger: Database["public"]["Tables"]["itemLedger"]["Insert"] =
+              {
+                postingDate,
+                itemId: invoiceLine.itemId!,
+                quantity: round(-invoiceLine.quantity),
+                locationId: invoiceLine.locationId,
+                storageUnitId: invoiceLine.storageUnitId,
+                entryType: "Negative Adjmt.",
+                documentType: "Sales Shipment",
+                documentId: invoiceHeader.id ?? undefined,
+                externalDocumentId:
+                  invoiceHeader.customerReference ?? undefined,
+                createdBy: userId,
+                companyId
+              };
+            itemLedgerInserts.push(ledger);
+            directStockDraws.push({
+              ledger,
+              lineId: invoiceLine.id,
               itemId: invoiceLine.itemId!,
-              quantity: round(-invoiceLine.quantity),
               locationId: invoiceLine.locationId,
               storageUnitId: invoiceLine.storageUnitId,
-              entryType: "Negative Adjmt.",
-              documentType: "Sales Shipment",
-              documentId: invoiceHeader.id ?? undefined,
-              externalDocumentId: invoiceHeader.customerReference ?? undefined,
-              createdBy: userId,
-              companyId
+              quantity: invoiceLine.quantity
             });
           }
+        }
+
+        // The stocked lines with no sales order: each relieves its cost below.
+        const directInvoiceItems = salesInvoiceLines.data.filter(
+          (line) =>
+            line.salesOrderLineId === null &&
+            line.itemId &&
+            line.invoiceLineType !== "Rental" &&
+            !billedServiceLineIds.has(line.id) &&
+            (items.data.find((item) => item.id === line.itemId)
+              ?.itemTrackingType ?? "Inventory") === "Inventory"
+        );
+
+        const datedEffects = {
+          billsOrderLine: salesOrderLineIds.length > 0,
+          billsLeaseRentalServiceOrProject:
+            rentalInvoiceLines.length > 0 || billedServiceLineIds.size > 0,
+          // Their schedule rows and contract movements hold their own dates.
+          schedulesRevenue:
+            journal.deferrals.length > 0 ||
+            journal.contractMovements.length > 0,
+          movesStock:
+            shipmentLineInserts.length > 0 ||
+            itemLedgerInserts.length > 0 ||
+            directInvoiceItems.length > 0,
+          changesAsset:
+            journal.directDisposals.length > 0 ||
+            journal.shippedDisposals.length > 0 ||
+            salesInvoiceLines.data.some(
+              (line) => line.invoiceLineType === "Fixed Asset"
+            )
+        };
+        if (backdatedTo) refuseBackdatedInvoice(datedEffects);
+        if (pastSalesDate) {
+          refusePastDatedSalesInvoice({
+            ...datedEffects,
+            billsLeaseRentalServiceOrProject:
+              datedEffects.billsLeaseRentalServiceOrProject ||
+              salesInvoiceLines.data.some(
+                (line) => line.rentalAgreementLineId !== null
+              ),
+            schedulesRevenue:
+              datedEffects.schedulesRevenue ||
+              salesInvoiceLines.data.some(
+                (line) => line.customerContractLineId !== null
+              )
+          });
         }
 
         // An exercised purchase option sells the unit to the lessee. It is a
@@ -9815,13 +11593,28 @@ export async function postSalesInvoice(
         ];
 
         // A Provisional journal has no accounting period.
+        // Hold an explicitly chosen date's period open until commit.
         const accountingPeriodId =
-          postingStatus === "Posted"
-            ? await getCurrentAccountingPeriod(companyId, db, today)
+          postingStatus === "Posted" && !requestedPeriodDate
+            ? await getCurrentAccountingPeriod(companyId, db, postingDate)
             : null;
 
         await db.transaction().execute(async (trx) => {
           await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+          const periodId = requestedPeriodDate
+            ? await confirmInvoicePostingPeriod(
+                trx,
+                companyId,
+                requestedPeriodDate
+              )
+            : accountingPeriodId;
+          await lockOrderLinesAsRead(
+            trx,
+            "salesOrderLine",
+            companyId,
+            salesOrderLines,
+            "A sales order line changed while this invoice was posting. Post the invoice again."
+          );
           // The movements above were computed from positions read before
           // this transaction; refuse if another writer moved one since.
           if (contractPositionsRead.size > 0) {
@@ -9836,6 +11629,30 @@ export async function postSalesInvoice(
                 );
               }
             }
+          }
+
+          // A line with no bin ships from a bin that holds its stock, never
+          // from "no storage unit" while a bin holds it. Its shipment line
+          // and ledger row both name that bin, so the void puts the stock
+          // back where it came from (it reverses the ledger rows).
+          const sourceBins = await directInvoiceSourceBins(
+            trx,
+            companyId,
+            directStockDraws
+          );
+          const sourceBinOf = (lineId: string, named: string | null) =>
+            sourceBins.has(lineId) ? (sourceBins.get(lineId) ?? null) : named;
+          for (const line of shipmentLineInserts) {
+            line.storageUnitId = sourceBinOf(
+              line.lineId!,
+              line.storageUnitId ?? null
+            );
+          }
+          for (const draw of directStockDraws) {
+            draw.ledger.storageUnitId = sourceBinOf(
+              draw.lineId,
+              draw.ledger.storageUnitId ?? null
+            );
           }
 
           if (shipmentLineInserts.length > 0) {
@@ -9873,7 +11690,7 @@ export async function postSalesInvoice(
                   customerId: invoiceHeader.customerId,
                   externalDocumentId: invoiceHeader.customerReference,
                   status: "Posted",
-                  postingDate: today,
+                  postingDate,
                   postedBy: userId,
                   invoiced: true,
                   opportunityId: invoiceHeader.opportunityId,
@@ -9966,26 +11783,13 @@ export async function postSalesInvoice(
               })
               .where("id", "=", salesOrderId)
               .where("companyId", "=", companyId)
+              .where("status", "in", salesOrderStatus.from(status))
               .execute();
           }
 
           // Calculate COGS for direct invoice items (no sales order)
-          const directInvoiceItems = salesInvoiceLines.data.filter(
-            (line) =>
-              line.salesOrderLineId === null &&
-              line.itemId &&
-              line.invoiceLineType !== "Rental" &&
-              !billedServiceLineIds.has(line.id)
-          );
-
           for (const directLine of directInvoiceItems) {
             if (!directLine.itemId) continue;
-
-            const itemTrackingType =
-              items.data.find((item) => item.id === directLine.itemId)
-                ?.itemTrackingType ?? "Inventory";
-
-            if (itemTrackingType !== "Inventory") continue;
 
             // A direct invoice ships common stock only (Projects Phase 2a).
             const cogsResult = await calculateCOGS(trx, {
@@ -10017,7 +11821,7 @@ export async function postSalesInvoice(
                   remainingQuantity: 0,
                   projectId: null,
                   companyId,
-                  postingDate: today
+                  postingDate
                 })
                 .execute();
             }
@@ -10037,9 +11841,9 @@ export async function postSalesInvoice(
               .insertInto("journal")
               .values({
                 journalEntryId,
-                accountingPeriodId,
+                accountingPeriodId: periodId,
                 description: `Sales Invoice ${invoiceHeader.invoiceId}`,
-                postingDate: today,
+                postingDate,
                 companyId,
                 sourceType: "Sales Invoice",
                 status: postingStatus,
@@ -10060,6 +11864,39 @@ export async function postSalesInvoice(
               )
               .returning(["id"])
               .execute();
+
+            const taxLedgerRows = buildTaxLedgerRows({
+              companyId,
+              createdBy: userId,
+              source: "Sales",
+              documentType: "Sales Invoice",
+              documentId: invoiceId,
+              journalId: journalResult.id,
+              postingDate,
+              customerId: invoiceHeader.customerId,
+              currencyCode: invoiceCurrencyCode,
+              exchangeRate: invoiceExchangeRate,
+              currencyDecimals: invoiceCurrencyDecimals,
+              sign: 1,
+              lines: salesTaxLedgerLines({
+                lines: salesInvoiceLines.data,
+                headerShipping: headerShippingAllocations,
+                taxCodes,
+                nonTaxableItemIds: new Set(
+                  nonTaxableItems.map((item) => item.id)
+                ),
+                exemption: customerTaxRecord?.taxExempt
+                  ? {
+                      reason: customerTaxRecord.taxExemptionReason,
+                      certificateNumber:
+                        customerTaxRecord.taxExemptionCertificateNumber
+                    }
+                  : null
+              })
+            });
+            if (taxLedgerRows.length > 0) {
+              await trx.insertInto("taxLedger").values(taxLedgerRows).execute();
+            }
 
             const journalLineDimensionInserts = journalLineDimensionRows({
               journalLineIds: journalLineResults.map((line) => line.id),
@@ -10114,7 +11951,7 @@ export async function postSalesInvoice(
                   journal.contractMovements.map(({ movement, ...entry }) => ({
                     ...entry,
                     entryType: "Invoice" as const,
-                    postingDate: today,
+                    postingDate,
                     deferredAmount: movement.deferredAmount,
                     deferredBase: movement.deferredBase,
                     assetAmount: movement.assetAmount,
@@ -10197,7 +12034,11 @@ export async function postSalesInvoice(
               .where("companyId", "=", companyId)
               .where("id", "in", soldAgreementLineIds)
               .where("lessorClassification", "=", "Sale")
-              .where("status", "=", "On Rent")
+              .where(
+                "status",
+                "in",
+                rentalAgreementLineStatus.from("Sold", ["On Rent"])
+              )
               .executeTakeFirst();
             if (Number(sold.numUpdatedRows) !== soldAgreementLineIds.length) {
               throw new Error(
@@ -10404,28 +12245,33 @@ export async function postSalesInvoice(
               .execute();
           }
           if (journal.directDisposals.length > 0) {
-            await trx
+            const disposedIds = new Set(
+              journal.directDisposals.map((entry) => entry.assetId)
+            );
+            const disposed = await trx
               .updateTable("fixedAsset")
               .set({
                 status: "Disposed",
-                disposalDate: today,
+                disposalDate: postingDate,
                 disposalMethod: "Sale",
                 updatedBy: userId
               })
-              .where(
-                "id",
-                "in",
-                journal.directDisposals.map((entry) => entry.assetId)
-              )
+              .where("id", "in", [...disposedIds])
               .where("companyId", "=", companyId)
-              .execute();
+              .where("status", "in", fixedAssetStatus.from("Disposed"))
+              .executeTakeFirst();
+            if (Number(disposed.numUpdatedRows) !== disposedIds.size) {
+              throw new InvalidInputError(
+                fixedAssetStatus.refusal(null, "Disposed")
+              );
+            }
             await trx
               .insertInto("fixedAssetDisposal")
               .values(
                 journal.directDisposals.map((entry) => ({
                   fixedAssetId: entry.assetId,
                   disposalMethod: "Sale" as const,
-                  disposalDate: today,
+                  disposalDate: postingDate,
                   saleProceeds: entry.saleProceeds,
                   netBookValueAtDisposal: entry.netBookValue,
                   gainLoss: entry.gainLoss,
@@ -10436,30 +12282,35 @@ export async function postSalesInvoice(
               .execute();
           }
 
-          // Posting stamps dateIssued with today, so recompute dateDue from
-          // the payment term to keep it consistent with the new issue date.
-          // With no payment term the invoice still gets one, via Net 30.
-          const paymentTerm = invoiceHeader.paymentTermId
-            ? await trx
-                .selectFrom("paymentTerm")
-                .select(["daysDue", "calculationMethod"])
-                .where("id", "=", invoiceHeader.paymentTermId)
-                .where("companyId", "=", companyId)
-                .executeTakeFirst()
-            : undefined;
-          const dateDue = calculateDueDate(today, paymentTerm);
+          const dateDue = await salesInvoicePostingDueDate(trx, {
+            invoiceId,
+            companyId,
+            dateIssued,
+            mode: backdatedTo ? "opening" : "post",
+            expectedDueDate
+          });
 
-          await trx
+          const submitted = await trx
             .updateTable("salesInvoice")
             .set({
-              dateIssued: today,
-              ...(dateDue ? { dateDue } : {}),
-              postingDate: today,
+              dateIssued,
+              dateDue,
+              postingDate,
               status: "Submitted"
             })
             .where("id", "=", invoiceId)
             .where("companyId", "=", companyId)
-            .execute();
+            .where(
+              "status",
+              "in",
+              salesInvoiceStatus.from("Submitted", ["Draft", "Pending"])
+            )
+            .executeTakeFirst();
+          if (!submitted.numUpdatedRows) {
+            throw new InvalidInputError(
+              salesInvoiceStatus.refusal(null, "Submitted")
+            );
+          }
         });
         break;
       }
@@ -10473,57 +12324,27 @@ export async function postSalesInvoice(
           invoiceHeader.postingDate,
           SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR
         );
-        // Get journal entries to reverse
-        const journalEntries = await documentJournalLines(db, companyId, {
-          documentId: invoiceId,
-          documentType: "Invoice"
-        });
-
-        // A Rental line's revenue legs reference the rental agreement, not the
-        // invoice, so the query above misses them; a contract line's
-        // revenue legs (and FX reclass) reference the contract. They share
-        // the posting journal and the journal line reference of their
-        // invoice line's AR leg, which is how they are found.
         const rentalLineIds = salesInvoiceLines.data
           .filter((line) => line.invoiceLineType === "Rental")
           .map((line) => line.id);
         const contractInvoiceLines = salesInvoiceLines.data.filter(
           (line) => !!line.customerContractLineId
         );
-        type JournalLineRecord = rows.Tables["journalLine"]["Row"];
-        let rentalJournalEntries: JournalLineRecord[] = [];
-        if (
-          (rentalLineIds.length > 0 || contractInvoiceLines.length > 0) &&
-          journalEntries.length > 0
-        ) {
-          const journalIds = [
-            ...new Set(
-              journalEntries.map((entry: JournalLineRecord) => entry.journalId)
-            )
-          ];
-          const references = [
-            ...new Set(
-              journalEntries
-                .map((entry: JournalLineRecord) => entry.journalLineReference)
-                .filter(
-                  (reference: string | null): reference is string => !!reference
-                )
-            )
-          ];
-          rentalJournalEntries = await documentJournalLines(db, companyId, {
-            documentType: ["Rental Agreement", "Contract"],
-            journalId: journalIds,
-            journalLineReference: references
-          });
-        }
 
         // Get shipments created from this invoice
-        const { data: invoiceShipments } = await many(
+        const shipments = await many(
           db,
           "shipment",
-          { sourceDocument: "Sales Invoice", sourceDocumentId: invoiceId },
+          {
+            sourceDocument: "Sales Invoice",
+            sourceDocumentId: invoiceId,
+            companyId
+          },
           { columns: ["id"] }
         );
+        if (shipments.error)
+          throw new Error("Failed to fetch invoice shipments");
+        const invoiceShipments = shipments.data;
 
         const salesOrderLinesBySalesOrderLineId = salesOrderLines.reduce<
           Record<string, Database["public"]["Tables"]["salesOrderLine"]["Row"]>
@@ -10592,55 +12413,94 @@ export async function postSalesInvoice(
             throw new InvalidInputError(RECOGNIZED_REVENUE_VOID_ERROR);
           }
         }
-
-        // Create reversing journal entries
-        const reversedJournalEntries = [
-          ...journalEntries,
-          ...rentalJournalEntries
-        ];
-        const reversingJournalEntries: Omit<
-          rows.Tables["journalLine"]["Insert"],
-          "journalId"
-        >[] = reversedJournalEntries.map((entry) => ({
-          accountId: entry.accountId,
-          // A reversed stand-in line names the same default, so the enable
-          // re-points both sides together.
-          accountDefaultRole: entry.accountDefaultRole,
-          description: `VOID: ${entry.description}`,
-          // A reversal is a sign flip of an already-posted value, which is
-          // exact — no rounding to do.
-          amount: -entry.amount,
-          quantity: -entry.quantity,
-          ...(entry.documentType === "Rental Agreement" ||
-          entry.documentType === "Contract"
-            ? {
-                documentType: entry.documentType,
-                documentId: entry.documentId
-              }
-            : {
-                documentType: "Invoice" as const,
-                documentId: invoiceHeader.id
-              }),
-          externalDocumentId: entry.externalDocumentId,
-          documentLineReference: entry.documentLineReference,
-          journalLineReference: entry.journalLineReference,
-          companyId
-        }));
+        // Whether the void writes schedule rows or contract positions, and so
+        // needs the company's position lock: a contract, rental or service
+        // line (whose accruals it unbills), or a schedule row of a line. The
+        // rows an invoice owns are written when it posts, so this stays true.
+        const holdsSchedules =
+          contractInvoiceLines.length > 0 ||
+          rentalLineIds.length > 0 ||
+          salesInvoiceLines.data.some((line) => !!line.serviceJobId) ||
+          (invoiceLineIds.length > 0 &&
+            (await db
+              .selectFrom("revenueRecognitionSchedule")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("salesInvoiceLineId", "in", invoiceLineIds)
+              .limit(1)
+              .executeTakeFirst()) !== undefined);
 
         // Create reversing item ledger entries
         const reversingItemLedgerEntries: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
           [];
 
-        const { data: originalItemLedgerEntries } = await many(
-          db,
-          "itemLedger",
-          { documentId: invoiceId, documentType: "Sales Shipment" }
-        );
+        const originalItemLedger = await many(db, "itemLedger", {
+          documentId: invoiceId,
+          documentType: "Sales Shipment",
+          companyId
+        });
+        if (originalItemLedger.error)
+          throw new Error("Failed to fetch item ledger entries");
+        const originalItemLedgerEntries = originalItemLedger.data;
+        let voidDate = today;
+        // Only standalone open AR is corrected on its own date. Keep a stock
+        // or operational invoice's journal and subledgers together on today.
+        if (
+          postingStatus === "Provisional" &&
+          invoiceHeader.postingDate &&
+          invoiceHeader.postingDate !== today &&
+          !originalItemLedgerEntries.length &&
+          invoiceShipments.length === 0 &&
+          salesOrderLineIds.length === 0 &&
+          rentalLineIds.length === 0 &&
+          !salesInvoiceLines.data.some(
+            (line) =>
+              line.serviceJobId || line.invoiceLineType === "Fixed Asset"
+          )
+        ) {
+          // Costs, billable items and revenue schedules can exist without
+          // an item movement. Use what the invoice actually posted.
+          const postedLineIds = db
+            .selectFrom("salesInvoiceLine")
+            .select("id")
+            .where("invoiceId", "=", invoiceId)
+            .where("companyId", "=", companyId);
+          const operationalRow = await db
+            .selectFrom("costLedger")
+            .select("id")
+            .where("documentId", "=", invoiceId)
+            .where("documentType", "=", "Sales Shipment")
+            .where("companyId", "=", companyId)
+            .unionAll(
+              db
+                .selectFrom("projectBillableItem")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("salesInvoiceLineId", "in", postedLineIds)
+            )
+            .unionAll(
+              db
+                .selectFrom("revenueRecognitionSchedule")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("salesInvoiceLineId", "in", postedLineIds)
+            )
+            .unionAll(
+              db
+                .selectFrom("customerContractLedgerEntry")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("salesInvoiceLineId", "in", postedLineIds)
+            )
+            .limit(1)
+            .executeTakeFirst();
+          if (!operationalRow) voidDate = invoiceHeader.postingDate;
+        }
 
         if (originalItemLedgerEntries) {
           originalItemLedgerEntries.forEach((entry) => {
             reversingItemLedgerEntries.push({
-              postingDate: today,
+              postingDate: voidDate,
               itemId: entry.itemId,
               quantity: -entry.quantity,
               locationId: entry.locationId,
@@ -10663,11 +12523,108 @@ export async function postSalesInvoice(
         // A Provisional journal has no accounting period.
         const accountingPeriodId =
           postingStatus === "Posted"
-            ? await getCurrentAccountingPeriod(companyId, db, today)
+            ? await getCurrentAccountingPeriod(companyId, db, voidDate)
             : null;
 
         await db.transaction().execute(async (trx) => {
           await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+          // Locked before the journal is read, as a line account change locks
+          // it before it adds lines: those are reversed with the rest, never
+          // left on a voided invoice.
+          const locked = await trx
+            .selectFrom("salesInvoice")
+            .select("status")
+            .where("id", "=", invoiceId)
+            .where("companyId", "=", companyId)
+            .forUpdate()
+            .executeTakeFirst();
+          if (locked?.status === "Voided") {
+            throw new InvalidInputError("Sales invoice is already voided");
+          }
+          await refuseVoidOfSettledInvoice(trx, "sales", {
+            companyId,
+            invoiceId,
+            status: locked?.status
+          });
+          if (locked && !salesInvoiceStatus.can(locked.status, "Voided")) {
+            throw new InvalidInputError(
+              salesInvoiceStatus.refusal(locked.status, "Voided")
+            );
+          }
+          await lockOrderLinesAsRead(
+            trx,
+            "salesOrderLine",
+            companyId,
+            salesOrderLines,
+            "A sales order line changed while this invoice was voiding. Void the invoice again."
+          );
+          const journalEntries = await documentJournalLines(trx, companyId, {
+            documentId: invoiceId,
+            documentType: "Invoice"
+          });
+
+          // A Rental line's revenue legs reference the rental agreement, not
+          // the invoice, so the query above misses them; a contract line's
+          // revenue legs (and FX reclass) reference the contract. They share
+          // the posting journal and the journal line reference of their
+          // invoice line's AR leg, which is how they are found.
+          const rentalJournalEntries =
+            (rentalLineIds.length > 0 || contractInvoiceLines.length > 0) &&
+            journalEntries.length > 0
+              ? await documentJournalLines(trx, companyId, {
+                  documentType: ["Rental Agreement", "Contract"],
+                  journalId: [
+                    ...new Set(journalEntries.map((entry) => entry.journalId))
+                  ],
+                  journalLineReference: [
+                    ...new Set(
+                      journalEntries
+                        .map((entry) => entry.journalLineReference)
+                        .filter((reference): reference is string => !!reference)
+                    )
+                  ]
+                })
+              : [];
+
+          const reversedJournalEntries = [
+            ...journalEntries,
+            ...rentalJournalEntries
+          ];
+          const reversingJournalEntries: Omit<
+            rows.Tables["journalLine"]["Insert"],
+            "journalId"
+          >[] = reversedJournalEntries.map((entry) => ({
+            accountId: entry.accountId,
+            // A reversed stand-in line names the same default, so the enable
+            // re-points both sides together.
+            accountDefaultRole: entry.accountDefaultRole,
+            description: `VOID: ${entry.description}`,
+            // A reversal is a sign flip of an already-posted value, which is
+            // exact — no rounding to do.
+            amount: -entry.amount,
+            quantity: -entry.quantity,
+            ...(entry.documentType === "Rental Agreement" ||
+            entry.documentType === "Contract"
+              ? {
+                  documentType: entry.documentType,
+                  documentId: entry.documentId
+                }
+              : {
+                  documentType: "Invoice" as const,
+                  documentId: invoiceHeader.id
+                }),
+            externalDocumentId: entry.externalDocumentId,
+            documentLineReference: entry.documentLineReference,
+            journalLineReference: entry.journalLineReference,
+            companyId
+          }));
+
+          // The position lock before any schedule row, as a recognition
+          // proposal and a run's Recalculate, Post, Reverse and Delete take it
+          // before they touch the run or its schedule rows. Taken after them,
+          // a void holding a Draft run's row deadlocked with that run.
+          if (holdsSchedules) await lockContractPositions(trx, companyId);
+
           if (invoiceLineIds.length > 0) {
             // Re-checked under lock: a run may have posted since the check
             // above, and its rows must never be dropped. Every row left is
@@ -10744,6 +12701,7 @@ export async function postSalesInvoice(
               })
               .where("companyId", "=", companyId)
               .where("salesInvoiceLineId", "in", rentalLineIds)
+              .where("status", "in", rentalBillingPeriodStatus.from("Pending"))
               .execute();
             await trx
               .updateTable("rentalAgreementCharge")
@@ -10776,7 +12734,11 @@ export async function postSalesInvoice(
                 .set({ status: "On Rent", updatedBy: userId, updatedAt })
                 .where("companyId", "=", companyId)
                 .where("id", "in", soldAgreementLineIds)
-                .where("status", "=", "Sold")
+                .where(
+                  "status",
+                  "in",
+                  rentalAgreementLineStatus.from("On Rent", ["Sold"])
+                )
                 .execute();
             }
           }
@@ -10809,6 +12771,11 @@ export async function postSalesInvoice(
             })
             .where("companyId", "=", companyId)
             .where("salesInvoiceId", "=", invoiceId)
+            .where(
+              "status",
+              "in",
+              customerContractInvoiceStatus.from("Planned")
+            )
             .execute();
 
           // A project billing or service order invoice: its billable items
@@ -10826,7 +12793,11 @@ export async function postSalesInvoice(
               })
               .where("companyId", "=", companyId)
               .where("salesInvoiceLineId", "in", invoiceLineIds)
-              .where("status", "=", "Billed")
+              .where(
+                "status",
+                "in",
+                projectBillableItemStatus.from("Unbilled", ["Billed"])
+              )
               .execute();
           }
 
@@ -10848,7 +12819,11 @@ export async function postSalesInvoice(
               updatedAt: datetime.timestamp()
             })
             .where("companyId", "=", companyId)
-            .where("status", "=", "Invoiced")
+            .where(
+              "status",
+              "in",
+              serviceJobStatus.from("Completed", ["Invoiced"])
+            )
             .where((eb) =>
               voidedServiceJobIds.length > 0
                 ? eb.or([
@@ -10930,6 +12905,7 @@ export async function postSalesInvoice(
               })
               .where("id", "=", salesOrderId)
               .where("companyId", "=", companyId)
+              .where("status", "in", salesOrderStatus.from(status))
               .execute();
           }
 
@@ -10944,7 +12920,8 @@ export async function postSalesInvoice(
             "journalId"
           >[] = [];
           if (contractInvoiceLines.length > 0) {
-            await lockContractPositions(trx, companyId);
+            // The position lock is held (holdsSchedules): taken above, before
+            // the schedule rows.
             const invoiceEntries = await trx
               .selectFrom("customerContractLedgerEntry")
               .select([
@@ -10998,7 +12975,7 @@ export async function postSalesInvoice(
                   customerContractId: entry.customerContractId,
                   customerContractLineId: entry.customerContractLineId,
                   entryType: "Void",
-                  postingDate: today,
+                  postingDate: voidDate,
                   salesInvoiceLineId: entry.salesInvoiceLineId,
                   ...movement,
                   companyId,
@@ -11067,7 +13044,7 @@ export async function postSalesInvoice(
                 journalEntryId: voidJournalEntryId,
                 accountingPeriodId,
                 description: `VOID Sales Invoice ${invoiceHeader.invoiceId}`,
-                postingDate: today,
+                postingDate: voidDate,
                 companyId,
                 sourceType: "Sales Invoice",
                 status: postingStatus,
@@ -11103,6 +13080,15 @@ export async function postSalesInvoice(
               }))
             });
 
+            await negateDocumentTaxLedger(trx, {
+              companyId,
+              documentType: "Sales Invoice",
+              documentId: invoiceId,
+              journalId: voidJournalResult.id,
+              postingDate: voidDate,
+              createdBy: userId
+            });
+
             if (contractVoidEntries.length > 0) {
               await trx
                 .insertInto("customerContractLedgerEntry")
@@ -11127,22 +13113,22 @@ export async function postSalesInvoice(
 
           // Delete invoice-created shipments
           if (invoiceShipments && invoiceShipments.length > 0) {
-            const shipmentUpdates: {
-              id: string;
-              data: Database["public"]["Tables"]["shipment"]["Update"];
-            }[] = [];
-            for (const shipment of invoiceShipments) {
-              shipmentUpdates.push({
-                id: shipment.id,
-                data: {
-                  invoiced: false,
-                  status: "Voided",
-                  updatedAt: today,
-                  updatedBy: userId
-                }
-              });
-            }
-            await updateRowsById(trx, "shipment", companyId, shipmentUpdates);
+            await trx
+              .updateTable("shipment")
+              .set({
+                invoiced: false,
+                status: "Voided",
+                updatedAt: today,
+                updatedBy: userId
+              })
+              .where(
+                "id",
+                "in",
+                invoiceShipments.map((shipment) => shipment.id)
+              )
+              .where("companyId", "=", companyId)
+              .where("status", "in", shipmentStatus.from("Voided"))
+              .execute();
           }
 
           // Remove invoiced flag from related shipment if it exists
@@ -11167,6 +13153,7 @@ export async function postSalesInvoice(
             })
             .where("id", "=", invoiceId)
             .where("companyId", "=", companyId)
+            .where("status", "in", salesInvoiceStatus.from("Voided"))
             .execute();
         });
 
@@ -11185,7 +13172,11 @@ export async function postSalesInvoice(
         db,
         "salesInvoice",
         { status: "Draft" },
-        { id: invoiceId, companyId }
+        {
+          id: invoiceId,
+          companyId,
+          status: [...salesInvoiceStatus.from("Draft", ["Pending"])]
+        }
       );
     }
     throw err;
@@ -11197,6 +13188,156 @@ export type MemoRow = Selectable<KyselyDatabase["memo"]>;
 export type MemoJournalLineWithRole = MemoJournalLine & {
   accountDefaultRole: OptionalDefaultRole | null;
 };
+
+/** How a memo's tax posts (`planMemoTax`). */
+export type MemoTaxPlan = {
+  netAmount: number;
+  /** Base amount through Tax Received (all of a customer memo's tax) or Tax
+   *  Paid (a supplier memo's recoverable share, summed from `parts`, so the
+   *  GL moves exactly what the ledger records). */
+  taxToAccountBase: number;
+  /** The tax split by the code's components: the memo's own tax, or the
+   *  tax a Reverse Charge supplier memo self-assesses. */
+  parts: ComponentTax[];
+  /** A supplier memo on a Reverse Charge code: `parts` is self-assessed tax,
+   *  owed to the authority on the reverse-charge account. */
+  selfAssessed: boolean;
+  /** All of the self-assessed tax, base; 0 unless `selfAssessed`. */
+  selfAssessedBase: number;
+};
+
+/**
+ * How a memo's tax posts (spec "Memo tax"). `amount` is the gross on AR or
+ * AP and `taxAmount` the tax inside it, both in document currency.
+ * - A customer memo moves all of its tax through Tax Received.
+ * - A supplier memo moves only the recoverable share through Tax Paid and
+ *   leaves the rest in the reason leg.
+ * - A supplier memo on a Reverse Charge code carries no tax, but reverses
+ *   (or adds) the tax its bill self-assessed, as the purchase invoice does.
+ * - With no code a supplier memo moves no tax, as a legacy purchase line
+ *   folded its tax into cost.
+ * `taxCode` carries only the components in force on the memo's tax point. A
+ * coded memo is split even at 0 tax, so its ledger rows name the authority.
+ * Shared by the posting and the pre-cutover rebuild, so both build the same
+ * journal.
+ */
+export function planMemoTax(args: {
+  isAR: boolean;
+  amount: number;
+  taxAmount: number;
+  exchangeRate: number;
+  decimals: number;
+  taxCode: TaxCodeInput | undefined;
+}): MemoTaxPlan {
+  const { isAR, amount, taxAmount, exchangeRate, decimals, taxCode } = args;
+  const netAmount = round(amount - taxAmount, decimals);
+  const base = toBaseAmount(netAmount, exchangeRate);
+  const none = { selfAssessed: false, selfAssessedBase: 0 };
+  if (!taxCode || taxCode.components.length === 0) {
+    return {
+      netAmount,
+      taxToAccountBase:
+        isAR && taxAmount > 0 ? toBaseAmount(taxAmount, exchangeRate) : 0,
+      parts: [],
+      ...none
+    };
+  }
+  if (!isAR && taxCode.calculationType === "Reverse Charge") {
+    const parts =
+      purchaseLineTaxParts({ base, taxAmount: 0, code: taxCode })
+        .selfAssessedParts ?? [];
+    return {
+      netAmount,
+      taxToAccountBase: recoverableTax(parts),
+      parts,
+      selfAssessed: true,
+      selfAssessedBase: parts.reduce((total, part) => total + part.taxAmount, 0)
+    };
+  }
+  const lineTax = taxAmount > 0 ? toBaseAmount(taxAmount, exchangeRate) : 0;
+  const parts = splitLineTax({
+    base,
+    lineTax,
+    components: taxCode.components,
+    scale: SCALE
+  });
+  return {
+    netAmount,
+    taxToAccountBase: isAR ? lineTax : recoverableTax(parts),
+    parts,
+    ...none
+  };
+}
+
+/**
+ * The tax-ledger input of a coded or taxed memo: one line at its net. A
+ * customer credit and a supplier debit reverse tax the invoice recorded, so
+ * they write negative; the other two add to it. Shared by the posting and
+ * the cutover backfill.
+ */
+export function memoTaxLedger(args: {
+  memo: {
+    id: string;
+    direction: "Credit" | "Debit";
+    currencyCode: string;
+    taxCodeId: string | null;
+  };
+  isAR: boolean;
+  partyId: string;
+  exchangeRate: number;
+  taxAmount: number;
+  plan: MemoTaxPlan;
+  taxCode: TaxCodeInput | undefined;
+}): TaxLedgerDocument {
+  const { memo, isAR, partyId, exchangeRate, plan } = args;
+  return {
+    source: isAR ? "Sales" : "Purchase",
+    documentType: "Memo",
+    documentId: memo.id,
+    customerId: isAR ? partyId : null,
+    supplierId: isAR ? null : partyId,
+    currencyCode: memo.currencyCode,
+    exchangeRate,
+    sign: (memo.direction === "Credit") === isAR ? -1 : 1,
+    lines: [
+      {
+        documentLineId: null,
+        taxCodeId: memo.taxCodeId,
+        taxableBase: toBaseAmount(plan.netAmount, exchangeRate),
+        components: plan.parts,
+        taxPercent: args.taxCode
+          ? effectiveTaxPercent(args.taxCode.components)
+          : 0,
+        taxAmount: plan.selfAssessed
+          ? plan.selfAssessedBase
+          : toBaseAmount(args.taxAmount, exchangeRate),
+        exempt: null,
+        selfAssessed: plan.selfAssessed
+      }
+    ]
+  };
+}
+
+/**
+ * A memo's tax legs (`buildMemoJournal` `taxLegs`): one per component, on
+ * the component's own Tax Received (customer) or Tax Paid (supplier)
+ * account, weighted by the tax the ledger records for it, so each account
+ * moves as its ledger rows do. Empty for a memo with no code.
+ */
+export function memoTaxLegs(
+  parts: ComponentTax[],
+  isAR: boolean
+): Array<{ accountId: string | null; weight: number }> {
+  return parts
+    .map((part) => ({
+      accountId:
+        (isAR
+          ? part.component.taxReceivedAccountId
+          : part.component.taxPaidAccountId) ?? null,
+      weight: isAR ? part.taxAmount : part.recoverableAmount
+    }))
+    .filter((leg) => leg.weight !== 0);
+}
 
 /** A credit memo that credits a contract or a rental agreement. */
 export function isContractOrRentalCredit(memo: MemoRow): boolean {
@@ -11386,6 +13527,8 @@ export type PostMemoArgs = {
   companyId: string;
   userId: string;
   today: string;
+  /** The date the caller asked a post to take (`backdatedPostingDate`). */
+  requestedPostingDate?: { ctx: ServiceContext; date: string };
 };
 
 /** The endpoint's commit boundary. Headers, defaults and account classes come from this transaction. */
@@ -11394,6 +13537,7 @@ export function postMemoTransaction(
   args: PostMemoArgs
 ): Promise<{ journalId: string | null }> {
   const { type, memoId, companyId, userId, today } = args;
+  const requested = type === "post" ? args.requestedPostingDate : undefined;
   return db.transaction().execute(async (trx) => {
     const memo = await trx
       .selectFrom("memo")
@@ -11404,6 +13548,12 @@ export function postMemoTransaction(
       .executeTakeFirst();
     if (!memo) throw new NotFoundError("Memo not found");
     if (type === "post" && memo.status === "Posted") {
+      if (requested && requested.date !== memo.postingDate) {
+        throw new ServerFnError(
+          `This memo is already posted on ${memo.postingDate}. To post it on another date, void it and create a replacement draft.`,
+          409
+        );
+      }
       return { journalId: memo.journalId };
     }
     if (type === "void" && memo.status === "Voided") {
@@ -11417,13 +13567,42 @@ export function postMemoTransaction(
     // Provisional journal has no accounting period.
     const cutoverDate = await readAccountingCutoverDate(trx, companyId);
     const postingStatus = postingStatusFor(cutoverDate);
+    const backdatedTo = requested
+      ? backdatedPostingDate(requested.ctx, {
+          requested: requested.date,
+          today,
+          postingStatus
+        })
+      : null;
+    if (
+      backdatedTo &&
+      (memo.salesReturnOrderId || memo.purchaseReturnOrderId)
+    ) {
+      throw new InvalidInputError(
+        "A backdated post cannot credit a return order."
+      );
+    }
+    // Their schedule rows and contract movements hold their own dates.
+    if (backdatedTo && (memo.customerContractId || memo.rentalAgreementId)) {
+      throw new InvalidInputError(
+        "A backdated post cannot credit a rental or a customer contract."
+      );
+    }
+    const postingDate =
+      type === "post"
+        ? (backdatedTo ?? today)
+        : voidPostingDate({
+            documentPostingDate: memo.postingDate,
+            today,
+            postingStatus
+          });
     const timestamp = datetime.timestamp();
     let accountingPeriodId: string | null = null;
     if (postingStatus === "Posted") {
       accountingPeriodId = await getCurrentAccountingPeriod(
         companyId,
         trx,
-        today
+        postingDate
       );
       const period = await trx
         .selectFrom("accountingPeriod")
@@ -11492,7 +13671,7 @@ export function postMemoTransaction(
               ),
               accountingPeriodId,
               description: `VOID Memo ${memo.memoId}`,
-              postingDate: today,
+              postingDate,
               companyId,
               sourceType:
                 memo.direction === "Credit" ? "Credit Memo" : "Debit Memo",
@@ -11511,6 +13690,14 @@ export function postMemoTransaction(
         const rebuilt = await rebuildMemoJournal(trx, memo, postingStatus);
         const reversedId = await insertVoidJournal();
         journalId = reversedId;
+        await negateDocumentTaxLedger(trx, {
+          companyId,
+          documentType: "Memo",
+          documentId: memoId,
+          journalId: reversedId,
+          postingDate,
+          createdBy: userId
+        });
         const lines = await trx
           .insertInto("journalLine")
           .values(
@@ -11578,6 +13765,14 @@ export function postMemoTransaction(
         }
         const reversedId = await insertVoidJournal();
         journalId = reversedId;
+        await negateDocumentTaxLedger(trx, {
+          companyId,
+          documentType: "Memo",
+          documentId: memoId,
+          journalId: reversedId,
+          postingDate,
+          createdBy: userId
+        });
         const lines = await trx
           .insertInto("journalLine")
           .values(
@@ -11645,6 +13840,7 @@ export function postMemoTransaction(
           })
           .where("companyId", "=", companyId)
           .where("memoId", "=", memoId)
+          .where("status", "in", rentalBillingPeriodStatus.from("Pending"))
           .execute();
       }
       await trx
@@ -11658,6 +13854,7 @@ export function postMemoTransaction(
         })
         .where("id", "=", memoId)
         .where("companyId", "=", companyId)
+        .where("status", "in", memoStatus.from("Voided", ["Posted"]))
         .execute();
       return { journalId };
     }
@@ -11696,6 +13893,30 @@ export function postMemoTransaction(
     if (company.baseCurrencyCode === memo.currencyCode && exchangeRate !== 1) {
       throw new Error("Base-currency memo must use exchange rate 1");
     }
+    // The tax inside the memo (spec "Memo tax"): `amount` is the gross on AR
+    // or AP, `taxAmount` the tax the form computed forward from the net. The
+    // code splits on the memo's tax point, its memo date; a coded memo with
+    // no component in force then is refused, whatever its tax.
+    const memoTax = Number(memo.taxAmount ?? 0);
+    const memoTaxCode = memo.taxCodeId
+      ? (
+          await loadTaxCodesInForce(trx, {
+            companyId,
+            taxCodeIds: [memo.taxCodeId],
+            taxPointDate: memo.memoDate,
+            document: "memo"
+          })
+        ).get(memo.taxCodeId)
+      : undefined;
+    const memoTaxPlan = planMemoTax({
+      isAR,
+      amount,
+      taxAmount: memoTax,
+      exchangeRate,
+      decimals: currency.decimalPlaces,
+      taxCode: memoTaxCode
+    });
+    const { netAmount, taxToAccountBase, parts: memoTaxParts } = memoTaxPlan;
     const party = isAR
       ? await trx
           .selectFrom("customer")
@@ -11740,7 +13961,7 @@ export function postMemoTransaction(
             memoId,
             companyId,
             customerContractId: memo.customerContractId,
-            amount,
+            amount: netAmount,
             exchangeRate
           })
         : null;
@@ -11753,7 +13974,7 @@ export function postMemoTransaction(
             memoId,
             companyId,
             rentalAgreementId: memo.rentalAgreementId,
-            amount,
+            amount: netAmount,
             decimals: currency.decimalPlaces
           })
         : null;
@@ -11798,11 +14019,27 @@ export function postMemoTransaction(
         );
       }
     }
+    const memoTaxAccountId = isAR
+      ? defaults.taxReceivedAccount
+      : defaults.taxPaidAccount;
+    const memoTaxLegAccounts =
+      taxToAccountBase > 0 ? memoTaxLegs(memoTaxParts, isAR) : [];
+    const reverseChargeAccountId = memoTaxPlan.selfAssessedBase
+      ? defaults.reverseChargeSalesTaxPayableAccount
+      : null;
+    if (memoTaxPlan.selfAssessedBase && !reverseChargeAccountId) {
+      throw new InvalidInputError(
+        "Set the Reverse Charge Sales Tax account default before posting a memo on a reverse charge code"
+      );
+    }
     const accountIds = [
       ...new Set(
         [
           controlAccountId,
           reasonAccountId,
+          ...(taxToAccountBase > 0 ? [memoTaxAccountId] : []),
+          ...memoTaxLegAccounts.map((leg) => leg.accountId),
+          reverseChargeAccountId,
           ...contractLegs.map((leg) => leg.accountId)
         ].filter((id): id is string => !!id)
       )
@@ -11846,6 +14083,22 @@ export function postMemoTransaction(
       reasonAccountClass: reason.class,
       reasonAmountBase,
       varianceAccountId: defaults.purchaseVarianceAccount,
+      taxAmount: memoTax,
+      taxAmountBase: taxToAccountBase,
+      taxAccountId: memoTaxAccountId,
+      taxAccountClass: accounts.find((a) => a.id === memoTaxAccountId)?.class,
+      taxLegs: memoTaxLegAccounts.map((leg) => ({
+        ...leg,
+        accountClass: accounts.find((a) => a.id === leg.accountId)?.class
+      })),
+      selfAssessed: reverseChargeAccountId
+        ? {
+            amountBase: memoTaxPlan.selfAssessedBase,
+            accountId: reverseChargeAccountId,
+            accountClass: accounts.find((a) => a.id === reverseChargeAccountId)
+              ?.class
+          }
+        : undefined,
       reasonDescription: memo.purchaseReturnOrderId
         ? "Goods Received Not Invoiced"
         : contractCredit || rentalCredit
@@ -11874,7 +14127,7 @@ export function postMemoTransaction(
         journalEntryId: await getNextSequence(trx, "journalEntry", companyId),
         accountingPeriodId,
         description: `${memo.direction} Memo ${memo.memoId}`,
-        postingDate: today,
+        postingDate,
         companyId,
         sourceType: memo.direction === "Credit" ? "Credit Memo" : "Debit Memo",
         status: postingStatus,
@@ -11894,6 +14147,25 @@ export function postMemoTransaction(
       )
       .returning("id")
       .execute();
+    if (memoTax > 0 || memoTaxCode) {
+      const memoLedgerRows = buildTaxLedgerRows({
+        ...memoTaxLedger({
+          memo: { ...memo, taxCodeId: memo.taxCodeId ?? null },
+          isAR,
+          partyId,
+          exchangeRate,
+          taxAmount: memoTax,
+          plan: memoTaxPlan,
+          taxCode: memoTaxCode
+        }),
+        companyId,
+        createdBy: userId,
+        journalId: journal.id,
+        postingDate,
+        currencyDecimals: currency.decimalPlaces
+      });
+      await trx.insertInto("taxLedger").values(memoLedgerRows).execute();
+    }
     if (rentalCredit && rentalCredit.scheduleRows.length > 0) {
       await trx
         .insertInto("revenueRecognitionSchedule")
@@ -11923,7 +14195,7 @@ export function postMemoTransaction(
             customerContractId: memo.customerContractId!,
             customerContractLineId: lineId,
             entryType: "Credit Memo" as const,
-            postingDate: today,
+            postingDate,
             memoId,
             journalId: journal.id,
             deferredAmount: movement.deferredAmount,
@@ -11959,7 +14231,7 @@ export function postMemoTransaction(
       .updateTable("memo")
       .set({
         status: "Posted",
-        postingDate: today,
+        postingDate,
         journalId,
         // A stand-in is not the memo's reason account; the enable re-points
         // the line, and the memo keeps none, as before the cutover.
@@ -11971,6 +14243,7 @@ export function postMemoTransaction(
       })
       .where("id", "=", memoId)
       .where("companyId", "=", companyId)
+      .where("status", "in", memoStatus.from("Posted", ["Draft"]))
       .execute();
     return { journalId };
   });
@@ -12218,6 +14491,8 @@ export const MEMO_CREDIT_VOID_BEFORE_CUTOVER_ERROR =
 export type RebuiltMemoJournal = {
   lines: MemoJournalLineWithRole[];
   dimensions: { dimensionId: string; valueId: string }[];
+  /** The memo's tax-ledger input; null for a memo with no tax. */
+  taxLedger: TaxLedgerDocument | null;
 };
 
 /**
@@ -12327,16 +14602,58 @@ export async function rebuildMemoJournals(
       reasonAccountDefaultRole: reason.accountDefaultRole
     };
   });
+  // Memo tax plans exactly as the posting did (planMemoTax): the codes on
+  // each memo's tax point (its memo date) and each currency's precision,
+  // read once.
+  const taxedMemos = memos.filter(
+    (memo) => Number(memo.taxAmount ?? 0) > 0 || memo.taxCodeId
+  );
+  const taxCodes = await loadTaxCodes(
+    trx,
+    companyId,
+    taxedMemos.map((memo) => memo.taxCodeId),
+    null
+  );
   const reasonAccounts = await trx
     .selectFrom("account")
     .select(["id", "class"])
-    .where("id", "in", [...new Set(plans.map((plan) => plan.reasonAccountId))])
+    .where("id", "in", [
+      ...new Set(
+        [
+          ...plans.map((plan) => plan.reasonAccountId),
+          defaults.taxReceivedAccount,
+          defaults.taxPaidAccount,
+          defaults.reverseChargeSalesTaxPayableAccount,
+          ...[...taxCodes.values()].flatMap((code) =>
+            code.components.flatMap((component) => [
+              component.taxReceivedAccountId,
+              component.taxPaidAccountId
+            ])
+          )
+        ].filter((id): id is string => !!id)
+      )
+    ])
     .where("companyGroupId", "=", companyGroupId)
     .execute();
   const classByAccount = new Map(
     reasonAccounts.map((row) => [row.id, row.class])
   );
   const carriedCosts = await supplierReturnCarriedCosts(trx, memos, companyId);
+  const currencyCodes = [
+    ...new Set(taxedMemos.map((memo) => memo.currencyCode).filter(Boolean))
+  ] as string[];
+  const decimalsByCurrency = new Map(
+    currencyCodes.length > 0
+      ? (
+          await trx
+            .selectFrom("currency")
+            .select(["code", "decimalPlaces"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("code", "in", currencyCodes)
+            .execute()
+        ).map((row) => [row.code, row.decimalPlaces ?? 2])
+      : []
+  );
   const dimensions = await loadPartyDimensions(trx, companyGroupId);
 
   return plans.map((plan) => {
@@ -12345,6 +14662,30 @@ export async function rebuildMemoJournals(
     if (!reasonClass) {
       throw new Error(
         "Memo accounts must be active posting accounts in this company group with the correct control class"
+      );
+    }
+    const memoTax = Number(memo.taxAmount ?? 0);
+    const taxCode = memo.taxCodeId
+      ? taxCodesInForceOn(taxCodes, {
+          taxCodeIds: [memo.taxCodeId],
+          taxPointDate: memo.memoDate,
+          document: `Memo ${memo.memoId}`
+        }).get(memo.taxCodeId)
+      : undefined;
+    const taxPlan = planMemoTax({
+      isAR,
+      amount: Number(memo.amount),
+      taxAmount: memoTax,
+      exchangeRate: Number(memo.exchangeRate),
+      decimals: decimalsByCurrency.get(memo.currencyCode ?? "") ?? 2,
+      taxCode
+    });
+    const reverseChargeAccountId = taxPlan.selfAssessedBase
+      ? defaults.reverseChargeSalesTaxPayableAccount
+      : null;
+    if (taxPlan.selfAssessedBase && !reverseChargeAccountId) {
+      throw new InvalidInputError(
+        "Set the Reverse Charge Sales Tax account default before posting a memo on a reverse charge code"
       );
     }
     const { lines } = buildMemoJournal({
@@ -12362,6 +14703,28 @@ export async function rebuildMemoJournals(
       varianceAccountId: defaults.purchaseVarianceAccount,
       reasonDescription: memo.purchaseReturnOrderId
         ? "Goods Received Not Invoiced"
+        : undefined,
+      taxAmount: memoTax,
+      taxAmountBase: taxPlan.taxToAccountBase,
+      taxAccountId: isAR
+        ? defaults.taxReceivedAccount
+        : defaults.taxPaidAccount,
+      taxAccountClass: classByAccount.get(
+        (isAR ? defaults.taxReceivedAccount : defaults.taxPaidAccount) ?? ""
+      ),
+      taxLegs: (taxPlan.taxToAccountBase > 0
+        ? memoTaxLegs(taxPlan.parts, isAR)
+        : []
+      ).map((leg) => ({
+        ...leg,
+        accountClass: leg.accountId ? classByAccount.get(leg.accountId) : null
+      })),
+      selfAssessed: reverseChargeAccountId
+        ? {
+            amountBase: taxPlan.selfAssessedBase,
+            accountId: reverseChargeAccountId,
+            accountClass: classByAccount.get(reverseChargeAccountId)
+          }
         : undefined
     });
     assertNoMigrationClearing(lines, defaults.migrationClearingAccount);
@@ -12375,7 +14738,19 @@ export async function rebuildMemoJournals(
         isAR,
         partyId,
         typeId: typeByParty.get(partyId) ?? null
-      })
+      }),
+      taxLedger:
+        (memoTax > 0 || taxCode) && memo.currencyCode
+          ? memoTaxLedger({
+              memo: { ...memo, currencyCode: memo.currencyCode },
+              isAR,
+              partyId,
+              exchangeRate: Number(memo.exchangeRate),
+              taxAmount: memoTax,
+              plan: taxPlan,
+              taxCode
+            })
+          : null
     };
   });
 }
@@ -12525,19 +14900,24 @@ export function planRentalCredit(args: {
 }
 export const postMemoInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
-  memoId: z.string()
+  memoId: z.string(),
+  postingDate: backdatedPostingDateInput
 });
 
-export const postMemoPermission = {
-  update: "invoicing"
-} satisfies PermissionRule<z.output<typeof postMemoInput>>;
+export const postMemoPermission = rowRule("memo", "Edit", {
+  id: "memoId"
+}) satisfies PermissionRule<z.output<typeof postMemoInput>>;
 
 /** Posts or voids a credit/debit memo and its journal, atomically. */
 export async function postMemo(
   ctx: ServiceContext,
   raw: z.input<typeof postMemoInput>
 ) {
-  const { type, memoId } = postMemoInput.parse(raw);
+  const {
+    type,
+    memoId,
+    postingDate: requestedPostingDate
+  } = postMemoInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
@@ -12590,7 +14970,10 @@ export async function postMemo(
     memoId,
     userId,
     companyId,
-    today
+    today,
+    requestedPostingDate: requestedPostingDate
+      ? { ctx, date: requestedPostingDate }
+      : undefined
   });
   return { success: true, ...result };
 }
@@ -12655,8 +15038,8 @@ export function paymentKind(
     isDeposit: isAR
       ? Boolean(
           payment.rentalAgreementId ??
-            payment.salesOrderId ??
-            payment.customerContractId
+          payment.salesOrderId ??
+          payment.customerContractId
         )
       : !isReimbursement && Boolean(payment.purchaseOrderId),
     partyId,
@@ -12704,6 +15087,27 @@ export function paymentKind(
 
 export type PaymentKind = ReturnType<typeof paymentKind>;
 
+/**
+ * The class of the account a payment moves its money through, or null when
+ * the payment cannot use it. Any Asset account can; a supplier payment can
+ * also use a Credit Card account, which is a liability.
+ */
+export function paymentAccountClass(
+  account: { class: string | null; accountType: string | null },
+  kind: Pick<PaymentKind, "isAR" | "isReimbursement">
+): "Asset" | "Liability" | null {
+  if (account.class === "Asset") return "Asset";
+  if (
+    account.class === "Liability" &&
+    account.accountType === CARD_ACCOUNT_TYPE &&
+    !kind.isAR &&
+    !kind.isReimbursement
+  ) {
+    return "Liability";
+  }
+  return null;
+}
+
 const TARGET_DESCRIPTIONS = [
   ...new Set<string>([
     REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
@@ -12715,7 +15119,7 @@ const TARGET_DESCRIPTIONS = [
 /** The control lines of the targets, for every payment kind; filter them
  *  per payment with `foldTargetControls`. */
 export function readTargetControlLines(
-  trx: Trx,
+  trx: Kysely<KyselyDatabase>,
   companyId: string,
   targetIds: string[]
 ) {
@@ -12971,9 +15375,9 @@ export async function readPaymentParties(
   };
 }
 
-/** The classes of the payment discount accounts, for the discount line's
- *  natural-balance sign. */
-export async function readDiscountAccountClasses(
+/** The classes of the payment discount, realized FX and rounding accounts,
+ *  for the natural-balance sign of their lines. */
+export async function readPaymentAccountClasses(
   trx: Trx,
   companyGroupId: string,
   defaults: journalInputAccountDefaults
@@ -12982,7 +15386,10 @@ export async function readDiscountAccountClasses(
     ...new Set(
       [
         defaults.customerPaymentDiscountAccount,
-        defaults.supplierPaymentDiscountAccount
+        defaults.supplierPaymentDiscountAccount,
+        defaults.realizedExchangeGainAccount,
+        defaults.realizedExchangeLossAccount,
+        defaults.roundingAccount
       ].filter((id): id is string => !!id)
     )
   ];
@@ -13050,9 +15457,52 @@ export type PaymentApplication = {
 };
 
 /**
+ * The accounts a payment's Rounding line may not book to. Something outside
+ * the ledger holds each one's balance: the customer, supplier and employee
+ * subledgers hold the control and prepayment accounts, and the bank holds the
+ * account the payment moves cash through. A Rounding line would move the
+ * account away from it.
+ */
+export function roundingRefusedAccounts(
+  defaults: Pick<
+    journalInputAccountDefaults,
+    | "receivablesAccount"
+    | "payablesAccount"
+    | "intercompanyReceivablesAccount"
+    | "intercompanyPayablesAccount"
+    | "employeeReimbursementsPayableAccount"
+    | "prepaymentAccount"
+    | "supplierPrepaymentAccount"
+  >,
+  input: Pick<BuildPaymentJournalInput, "bankAccount" | "applications"> & {
+    accounts: Pick<BuildPaymentJournalInput["accounts"], "controlAccountId">;
+  }
+): Set<string> {
+  return new Set(
+    [
+      defaults.receivablesAccount,
+      defaults.payablesAccount,
+      defaults.intercompanyReceivablesAccount,
+      defaults.intercompanyPayablesAccount,
+      defaults.employeeReimbursementsPayableAccount,
+      defaults.prepaymentAccount,
+      defaults.supplierPrepaymentAccount,
+      input.bankAccount,
+      // A target or source can sit on an account no default names any more.
+      input.accounts.controlAccountId,
+      ...input.applications.flatMap((application) => [
+        application.targetControlAccountId,
+        application.sourceControlAccountId
+      ])
+    ].filter((id): id is string => Boolean(id))
+  );
+}
+
+/**
  * Builds the payment's journal from what the posting resolves: the lines,
- * each with its stand-in role, and the applications and accounts the
- * builder took (the posting checks their classes).
+ * each with its stand-in role, the applications and accounts the builder
+ * took, and the realized FX and rounding it booked (the posting checks their
+ * classes).
  *
  * A line takes a stand-in role from what it books, not from its account, so
  * two empty defaults on one payment keep their own roles even when both
@@ -13072,18 +15522,26 @@ export function assemblePaymentJournal(args: {
     accountId: string;
     accountDefaultRole: OptionalDefaultRole | null;
   };
-  discountClasses: Map<string, string | null>;
+  accountClasses: Map<string, string | null>;
   targets: TargetControls;
   sources: SourceControls;
   applications: PaymentApplication[];
   /** The current cash the funding allocation left unapplied, in base. */
   newOnAccountBase: number;
+  /** The payment currency's `currency.decimalPlaces`. */
+  currencyDecimals: number;
   fee?: PaymentJournalFeeInput;
   legacyCustomerDepositRefund?: boolean;
   journalLineReference: string;
+  /** The class of `payment.bankAccount` (`paymentAccountClass`). */
+  bankAccountClass: "Asset" | "Liability";
 }): {
   lines: PaymentJournalLineWithRole[];
   input: BuildPaymentJournalInput;
+  /** Realized FX (+gain / −loss): the builder's `totalFxImpact`. */
+  totalFxImpact: number;
+  /** Rounding (+gain / −loss): the builder's `totalRoundingImpact`. */
+  totalRoundingImpact: number;
 } {
   const {
     payment,
@@ -13091,7 +15549,7 @@ export function assemblePaymentJournal(args: {
     companyId,
     defaults,
     control,
-    discountClasses,
+    accountClasses,
     targets,
     sources
   } = args;
@@ -13101,11 +15559,11 @@ export function assemblePaymentJournal(args: {
   // The discount account's class signs the discount line by its natural
   // balance (customer discount -> Revenue/contra-revenue; supplier discount
   // -> Expense/contra-COGS).
-  if (discountAccountId && !discountClasses.has(discountAccountId)) {
+  if (discountAccountId && !accountClasses.has(discountAccountId)) {
     throw new Error("Failed to fetch the payment discount account class");
   }
   const discountAccountClass = discountAccountId
-    ? (discountClasses.get(discountAccountId) ?? null)
+    ? (accountClasses.get(discountAccountId) ?? null)
     : null;
   const applications = args.applications.map((application) => {
     const target = application[kind.targetColumn];
@@ -13132,9 +15590,11 @@ export function assemblePaymentJournal(args: {
     totalAmount: Number(payment.totalAmount),
     exchangeRate: Number(payment.exchangeRate),
     bankAccount: payment.bankAccount,
+    bankAccountClass: args.bankAccountClass,
     journalLineReference: args.journalLineReference,
     applications,
     newOnAccountBase: args.newOnAccountBase,
+    currencyDecimals: args.currencyDecimals,
     legacyCustomerDepositRefund: args.legacyCustomerDepositRefund,
     fee: args.fee,
     accounts: {
@@ -13148,7 +15608,13 @@ export function assemblePaymentJournal(args: {
         ? defaults.customerWriteOffAccount
         : defaults.supplierWriteOffAccount,
       fxGainAccountId: defaults.realizedExchangeGainAccount,
-      fxLossAccountId: defaults.realizedExchangeLossAccount
+      fxLossAccountId: defaults.realizedExchangeLossAccount,
+      fxGainAccountClass:
+        accountClasses.get(defaults.realizedExchangeGainAccount) ?? null,
+      fxLossAccountClass:
+        accountClasses.get(defaults.realizedExchangeLossAccount) ?? null,
+      roundingAccountId: defaults.roundingAccount,
+      roundingAccountClass: accountClasses.get(defaults.roundingAccount) ?? null
     },
     isDeposit: kind.isDeposit,
     depositAccountId: kind.isAR
@@ -13193,9 +15659,23 @@ export function assemblePaymentJournal(args: {
     }
     return null;
   };
+  const built = buildPaymentJournal(input);
+  // The builder signs the Rounding line by its account's class, so any class
+  // balances. Refused here, the rule also holds for a journal built again
+  // from stored settlements, which posts with today's Rounding Account.
+  if (
+    built.totalRoundingImpact !== 0 &&
+    roundingRefusedAccounts(defaults, input).has(defaults.roundingAccount)
+  ) {
+    throw new InvalidInputError(
+      "Set an account other than a bank, receivables, payables or prepayment account as the Rounding Account in Account Defaults."
+    );
+  }
   return {
     input,
-    lines: buildPaymentJournal(input).lines.map((line) => ({
+    totalFxImpact: built.totalFxImpact,
+    totalRoundingImpact: built.totalRoundingImpact,
+    lines: built.lines.map((line) => ({
       ...line,
       accountDefaultRole: roleOf(line)
     }))
@@ -13262,6 +15742,122 @@ function principal(value: number | null, label: string): number {
   return Number(value);
 }
 
+/**
+ * Locks the accounting period that holds `date` and returns its id. A closed
+ * or locked period is refused by name, with `remedy` appended.
+ */
+async function lockOpenPeriodFor(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string,
+  date: string,
+  remedy: string
+): Promise<string> {
+  const period = await trx
+    .selectFrom("accountingPeriod")
+    .select([
+      sql<string>`"startDate"::text`.as("startDate"),
+      "closeStatus",
+      "closedAt"
+    ])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", date)
+    .where("endDate", ">=", date)
+    .orderBy("startDate")
+    .forUpdate()
+    .executeTakeFirst();
+  if (period && (period.closeStatus !== "Open" || period.closedAt !== null)) {
+    const name = new Date(`${period.startDate}T00:00:00Z`).toLocaleString(
+      "en-US",
+      { month: "long", year: "numeric", timeZone: "UTC" }
+    );
+    const state =
+      period.closeStatus === "Locked" && period.closedAt === null
+        ? "locked"
+        : "closed";
+    throw new InvalidInputError(
+      `${date} is in the ${name} accounting period, which is ${state}. ${remedy}`
+    );
+  }
+  // Creates the period when none holds the date yet.
+  return getCurrentAccountingPeriod(companyId, trx, date);
+}
+
+/**
+ * Prior credit is counted as it stands today. A void or a force delete
+ * releases the credit a payment consumed, with a journal dated the day it
+ * ran, so on an earlier date that credit was still spent. A payment dated
+ * before such a release cannot draw on the party's prior credit.
+ */
+async function refuseCreditReleasedAfter(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    paymentId: string;
+    party: { customerId: string } | { supplierId: string };
+    currencyCode: string;
+    postingDate: string;
+  }
+): Promise<void> {
+  const { companyId, postingDate } = args;
+  const release = await trx
+    .selectFrom("payment as p")
+    .innerJoin("journalLine as l", (join) =>
+      join
+        .onRef("l.documentId", "=", "p.id")
+        .onRef("l.companyId", "=", "p.companyId")
+    )
+    .innerJoin("journal as j", (join) =>
+      join
+        .onRef("j.id", "=", "l.journalId")
+        .onRef("j.companyId", "=", "l.companyId")
+    )
+    .select(sql<string | null>`max(j."postingDate")::text`.as("releasedOn"))
+    .where("p.companyId", "=", companyId)
+    .where((eb) =>
+      "customerId" in args.party
+        ? eb("p.customerId", "=", args.party.customerId)
+        : eb("p.supplierId", "=", args.party.supplierId)
+    )
+    .where("p.currencyCode", "=", args.currencyCode)
+    .where("p.id", "!=", args.paymentId)
+    .where("l.documentType", "=", "Payment")
+    .where("j.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+    .where("j.postingDate", ">", postingDate)
+    // A payment's own journals are its posting, a void and a force delete's
+    // unapply; an invoice that spends a prepayment writes its own source.
+    .where("j.sourceType", "=", "Payment")
+    .where((eb) =>
+      eb.or([
+        eb("p.journalId", "is", null),
+        eb("j.id", "!=", eb.ref("p.journalId"))
+      ])
+    )
+    .executeTakeFirst();
+  if (release?.releasedOn) {
+    throw new InvalidInputError(
+      `Prior credit was released on ${release.releasedOn} by a voided or unapplied payment, after the payment date ${postingDate}. Date the payment on or after ${release.releasedOn} to use it.`
+    );
+  }
+}
+
+/**
+ * A payment cannot settle a document that posted after its payment date: the
+ * settlement and its journal would predate what they settle.
+ */
+function refuseDocumentsAfter(
+  documents: { postingDate: string | null }[],
+  postingDate: string
+): void {
+  const later = documents.find(
+    (document) => document.postingDate && document.postingDate > postingDate
+  );
+  if (later) {
+    throw new InvalidInputError(
+      `A document this payment settles posted on ${later.postingDate}, after the payment date ${postingDate}. Date the payment on or after ${later.postingDate}.`
+    );
+  }
+}
+
 /** The endpoint's single commit boundary; every monetary snapshot is read under locks. */
 export function postPaymentTransaction(
   db: Kysely<KyselyDatabase>,
@@ -13311,33 +15907,28 @@ export function postPaymentTransaction(
       throw new Error(`Cannot ${type} payment in status ${payment.status}`);
     }
 
+    const postingDate = type === "post" ? payment.paymentDate : today;
+    if (type === "post" && isBeforeCutover(postingDate, cutoverDate)) {
+      throw new InvalidInputError(
+        `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
+      );
+    }
+
     // Every payment posts a journal: Provisional before the company's
     // accounting cutover, Posted after it. FOR SHARE holds the cutover until
     // commit. A Provisional journal has no accounting period.
     const timestamp = datetime.timestamp();
-    let accountingPeriodId: string | null = null;
-    if (postingStatus === "Posted") {
-      accountingPeriodId = await getCurrentAccountingPeriod(
-        companyId,
-        trx,
-        today
-      );
-      // The reader also checks period status, but the row lock protects the
-      // posting against a concurrent close/lock after that read.
-      const period = await trx
-        .selectFrom("accountingPeriod")
-        .select(["id", "closeStatus"])
-        .where("id", "=", accountingPeriodId)
-        .where("companyId", "=", companyId)
-        .forShare()
-        .executeTakeFirst();
-      if (
-        !period ||
-        period.closeStatus === "Closed" ||
-        period.closeStatus === "Locked"
-      )
-        throw new Error("Accounting period is closed or locked");
-    }
+    const accountingPeriodId =
+      postingStatus === "Posted"
+        ? await lockOpenPeriodFor(
+            trx,
+            companyId,
+            postingDate,
+            type === "post"
+              ? "Reopen it or change the payment date."
+              : "Reopen it before voiding."
+          )
+        : null;
 
     if (type === "void") {
       const scope = fundingScopeOf(payment);
@@ -13387,29 +15978,32 @@ export function postPaymentTransaction(
         );
       }
       let reversalId: string | null = null;
-      const insertVoidJournal = async () =>
-        (
-          await trx
-            .insertInto("journal")
-            .values({
-              journalEntryId: await getNextSequence(
-                trx,
-                "journalEntry",
-                companyId
-              ),
+      const insertVoidJournals = async (dates: string[]) => {
+        const entryIds = await getNextSequences(
+          trx,
+          "journalEntry",
+          companyId,
+          dates.length
+        );
+        return trx
+          .insertInto("journal")
+          .values(
+            dates.map((date, index) => ({
+              journalEntryId: entryIds[index]!,
               accountingPeriodId,
               description: `VOID Payment ${payment.paymentId}`,
-              postingDate: today,
+              postingDate: date,
               companyId,
-              sourceType: "Payment",
+              sourceType: "Payment" as const,
               status: postingStatus,
               postedAt: timestamp,
               postedBy: userId,
               createdBy: userId
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow()
-        ).id;
+            }))
+          )
+          .returning(["id", "postingDate"])
+          .execute();
+      };
       // Before the cutover the payment's own journal is Superseded, and the
       // opening journal carries what the payment left open. The void builds
       // the payment's posting again and negates it, today, so it nets those
@@ -13425,7 +16019,8 @@ export function postPaymentTransaction(
           postingStatus
         );
         if (rebuilt.lines.length) {
-          reversalId = await insertVoidJournal();
+          const [journal] = await insertVoidJournals([today]);
+          reversalId = journal!.id;
           const lines = await trx
             .insertInto("journalLine")
             .values(
@@ -13468,6 +16063,13 @@ export function postPaymentTransaction(
               .onRef("journal.companyId", "=", "journalLine.companyId")
           )
           .selectAll("journalLine")
+          // Activation can supersede the payment and promote a later unapply.
+          // Pair each provisional reversal with its source date.
+          .select((eb) =>
+            postingStatus === "Provisional"
+              ? eb.ref("journal.postingDate").as("reversalDate")
+              : eb.val(today).as("reversalDate")
+          )
           // Every journal line of the payment: its posting, and any unapply
           // a force delete posted since (`unapplyForceDeleteSettlements`).
           .where("journalLine.documentType", "=", "Payment")
@@ -13477,13 +16079,22 @@ export function postPaymentTransaction(
           .orderBy("journalLine.id")
           .execute();
         if (original.length) {
-          const reversedId = await insertVoidJournal();
-          reversalId = reversedId;
+          const dates = [...new Set(original.map((line) => line.reversalDate))];
+          const journals = await insertVoidJournals(dates);
+          const journalByDate = new Map(
+            journals.map((row) => [row.postingDate, row.id])
+          );
+          const paymentLine = original.find(
+            (line) => line.journalId === payment.journalId
+          );
+          reversalId = journalByDate.get(
+            (paymentLine ?? original[0]!).reversalDate
+          )!;
           const lines = await trx
             .insertInto("journalLine")
             .values(
               original.map((line) => ({
-                journalId: reversedId,
+                journalId: journalByDate.get(line.reversalDate)!,
                 accountId: line.accountId,
                 amount: -Number(line.amount),
                 quantity: line.quantity,
@@ -13538,7 +16149,14 @@ export function postPaymentTransaction(
         })
         .where("id", "=", paymentId)
         .where("companyId", "=", companyId)
+        .where("status", "in", paymentStatus.from("Voided", ["Posted"]))
         .execute();
+      // The requests it settled are unpaid again, with the void or not at all.
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId
+      });
       return { journalId: reversalId };
     }
 
@@ -13655,7 +16273,8 @@ export function postPaymentTransaction(
               "currencyCode",
               "exchangeRate",
               "amount",
-              "payableAccountId"
+              "payableAccountId",
+              "postingDate"
             ])
             .where("companyId", "=", companyId)
             .where("id", "in", targetIds)
@@ -13679,7 +16298,8 @@ export function postPaymentTransaction(
                     "customerId as partyId",
                     "status",
                     "currencyCode",
-                    "exchangeRate"
+                    "exchangeRate",
+                    "postingDate"
                   ])
                   .where("companyId", "=", companyId)
                   .where("id", "in", targetIds)
@@ -13693,7 +16313,8 @@ export function postPaymentTransaction(
                     "supplierId as partyId",
                     "status",
                     "currencyCode",
-                    "exchangeRate"
+                    "exchangeRate",
+                    "postingDate"
                   ])
                   .where("companyId", "=", companyId)
                   .where("id", "in", targetIds)
@@ -13739,6 +16360,7 @@ export function postPaymentTransaction(
       throw new NotFoundError(
         "Payment target invoice not found in this company"
       );
+    refuseDocumentsAfter(invoices, postingDate);
     const totalById = new Map(
       totals.map((row) => [row.id, Number(row.totalAmount)])
     );
@@ -13868,6 +16490,7 @@ export function postPaymentTransaction(
     if (memos.length !== memoIds.length) {
       throw new NotFoundError("Staged memo not found in this company");
     }
+    refuseDocumentsAfter(memos, postingDate);
     const memoConsumption = memoIds.length
       ? (
           await settlementQuery(trx, companyId)
@@ -13989,6 +16612,8 @@ export function postPaymentTransaction(
             .where(isAR ? "customerId" : "supplierId", "=", partyId)
             .where("currencyCode", "=", payment.currencyCode)
             .where("id", "!=", paymentId)
+            // Credit posted after the payment date did not exist yet.
+            .where("postingDate", "<=", postingDate)
             .orderBy("id")
             .forUpdate()
             .execute();
@@ -14105,7 +16730,7 @@ export function postPaymentTransaction(
     const allocation = allocatePaymentFunding({
       currentPayment: {
         paymentId,
-        postingDate: today,
+        postingDate,
         exchangeRate: Number(payment.exchangeRate),
         remainingDocument: Number(payment.totalAmount),
         remainingBase: toBaseAmount(
@@ -14175,13 +16800,41 @@ export function postPaymentTransaction(
         };
       });
     }
+    if (normalized.some((application) => application.sourcePaymentId)) {
+      await refuseCreditReleasedAfter(trx, {
+        companyId,
+        paymentId,
+        party: isAR ? { customerId: partyId } : { supplierId: partyId },
+        currencyCode: payment.currencyCode,
+        postingDate
+      });
+    }
+    const paidThrough = await trx
+      .selectFrom("account")
+      .select(["class", "accountType"])
+      .where("id", "=", payment.bankAccount)
+      .where("companyGroupId", "=", company.companyGroupId)
+      .where("active", "=", true)
+      .where("isGroup", "=", false)
+      .executeTakeFirst();
+    const bankAccountClass = paidThrough
+      ? paymentAccountClass(paidThrough, kind)
+      : null;
+    if (!bankAccountClass) {
+      throw new InvalidInputError(
+        isAR || isReimbursement
+          ? "Pay from an active Asset account, such as a bank or cash account"
+          : "Pay from an active Asset account, such as a bank or cash account, or a Credit Card account"
+      );
+    }
     const assembled = assemblePaymentJournal({
+      bankAccountClass,
       payment,
       kind,
       companyId,
       defaults,
       control: paymentControlAccount(kind, party, defaults, postingStatus),
-      discountClasses: await readDiscountAccountClasses(
+      accountClasses: await readPaymentAccountClasses(
         trx,
         company.companyGroupId,
         defaults
@@ -14192,18 +16845,35 @@ export function postPaymentTransaction(
       newOnAccountBase: isDepositRefund
         ? 0
         : allocation.sourceRemainders[0]!.remainingBase,
+      currencyDecimals: decimals,
       fee,
       journalLineReference: nanoid()
     });
     const { accounts } = assembled.input;
     const journalLines = assembled.lines;
-    const expectedAccountClasses: Array<[string | null | undefined, string]> = [
-      [payment.bankAccount, "Asset"],
+    // One account set as both FX defaults may be Revenue or Expense: either
+    // class takes a gain and a loss. Two accounts keep their own class.
+    const fxClasses = (expected: AccountClass): readonly AccountClass[] =>
+      accounts.fxGainAccountId === accounts.fxLossAccountId
+        ? ["Revenue", "Expense"]
+        : [expected];
+    const expectedAccountClasses: Array<
+      [string | null | undefined, string | readonly string[]]
+    > = [
+      [payment.bankAccount, bankAccountClass],
       [accounts.controlAccountId, isAR ? "Asset" : "Liability"],
       [accounts.discountAccountId, isAR ? "Revenue" : "Expense"],
       [accounts.writeOffAccountId, isAR ? "Expense" : "Revenue"],
-      [accounts.fxGainAccountId, "Revenue"],
-      [accounts.fxLossAccountId, "Expense"],
+      // An FX default is held to its class only when this journal books its
+      // line.
+      [
+        assembled.totalFxImpact > 0 ? accounts.fxGainAccountId : null,
+        fxClasses("Revenue")
+      ],
+      [
+        assembled.totalFxImpact < 0 ? accounts.fxLossAccountId : null,
+        fxClasses("Expense")
+      ],
       [fee?.accountId, "Expense"]
     ];
     // A customer deposit is a liability; a supplier prepayment an asset.
@@ -14253,13 +16923,21 @@ export function postPaymentTransaction(
       .where("active", "=", true)
       .where("isGroup", "=", false)
       .execute();
-    if (
-      postingAccounts.length !== accountIds.length ||
-      postingAccounts.find((account) => account.id === payment.bankAccount)
-        ?.class !== "Asset"
-    ) {
+    if (postingAccounts.length !== accountIds.length) {
+      // Only a payment that leaves a rounding difference books to the
+      // Rounding Account, so the refusal names it.
+      if (
+        assembled.totalRoundingImpact !== 0 &&
+        !postingAccounts.some(
+          (account) => account.id === accounts.roundingAccountId
+        )
+      ) {
+        throw new InvalidInputError(
+          "Set an active posting account as the Rounding Account in Account Defaults."
+        );
+      }
       throw new Error(
-        "Payment accounts must be active posting accounts in this company group, with an Asset bank account"
+        "Payment accounts must be active posting accounts in this company group"
       );
     }
     const classById = new Map(
@@ -14278,7 +16956,9 @@ export function postPaymentTransaction(
           id &&
           !standInAccounts.has(id) &&
           classById.has(id) &&
-          classById.get(id) !== expected
+          !(typeof expected === "string"
+            ? classById.get(id) === expected
+            : expected.includes(classById.get(id)!))
       )
     ) {
       throw new Error("Payment account class does not match its posting role");
@@ -14298,7 +16978,7 @@ export function postPaymentTransaction(
             ...application,
             paymentId,
             companyId,
-            appliedDate: today,
+            appliedDate: postingDate,
             createdBy: userId
           }))
         )
@@ -14307,7 +16987,7 @@ export function postPaymentTransaction(
     // One set-based UPDATE preserves memo row identities and avoids query-per-row writes.
     if (normalizedMemos.length) {
       await sql`UPDATE "invoiceSettlement" s SET "appliedAmount"=v."appliedAmount", "sourceAmount"=v."sourceAmount",
-        "sourceExchangeRate"=v."sourceExchangeRate", "targetExchangeRate"=v."targetExchangeRate", "fxGainLossAmount"=0, "appliedDate"=${today}::date, "updatedBy"=${userId}
+        "sourceExchangeRate"=v."sourceExchangeRate", "targetExchangeRate"=v."targetExchangeRate", "fxGainLossAmount"=0, "appliedDate"=${postingDate}::date, "updatedBy"=${userId}
         FROM jsonb_to_recordset(${JSON.stringify(
           normalizedMemos
         )}::jsonb) AS v(id text,"appliedAmount" numeric,"sourceAmount" numeric,"sourceExchangeRate" numeric,"targetExchangeRate" numeric)
@@ -14321,7 +17001,7 @@ export function postPaymentTransaction(
         journalEntryId: await getNextSequence(trx, "journalEntry", companyId),
         accountingPeriodId,
         description: `Payment ${payment.paymentId}`,
-        postingDate: today,
+        postingDate,
         companyId,
         sourceType: "Payment",
         status: postingStatus,
@@ -14369,7 +17049,8 @@ export function postPaymentTransaction(
       .updateTable("payment")
       .set({
         status: "Posted",
-        postingDate: today,
+        postingDate,
+        postError: null,
         journalId,
         postedAt: timestamp,
         postedBy: userId,
@@ -14378,7 +17059,18 @@ export function postPaymentTransaction(
       })
       .where("id", "=", paymentId)
       .where("companyId", "=", companyId)
+      .where("status", "in", paymentStatus.from("Posted", ["Draft"]))
       .execute();
+    // The invoices owe less now: a request for the old balance must not
+    // reach Ramp as a second bill.
+    if (targetColumn === "targetPurchaseInvoiceId") {
+      await fitPaymentRequestsToBalance(trx, {
+        companyId,
+        userId,
+        paymentId,
+        purchaseInvoiceIds: targetIds
+      });
+    }
     return { journalId };
   });
 }
@@ -14466,10 +17158,37 @@ export async function rebuildPaymentJournals(
     throw new Error("Accounting defaults are required before posting");
   }
   const partyOf = await readPaymentParties(trx, companyId, kinds);
-  const discountClasses = await readDiscountAccountClasses(
+  const accountClasses = await readPaymentAccountClasses(
     trx,
     companyGroupId,
     defaults
+  );
+  // A card account is a liability; every other payment account an asset.
+  const cardAccountIds = new Set(
+    (
+      await trx
+        .selectFrom("account")
+        .select("id")
+        .where("companyGroupId", "=", companyGroupId)
+        .where("id", "in", [
+          ...new Set(payments.map((payment) => payment.bankAccount))
+        ])
+        .where("class", "=", "Liability")
+        .execute()
+    ).map((account) => account.id)
+  );
+
+  const decimalsByCurrency = new Map(
+    (
+      await trx
+        .selectFrom("currency")
+        .select(["code", "decimalPlaces"])
+        .where("companyGroupId", "=", companyGroupId)
+        .where("code", "in", [
+          ...new Set(payments.map((payment) => payment.currencyCode))
+        ])
+        .execute()
+    ).map((currency) => [currency.code, currency.decimalPlaces])
   );
 
   const settlements = await trx
@@ -14582,13 +17301,23 @@ export async function rebuildPaymentJournals(
       fxGainLossAmount: Number(row.fxGainLossAmount)
     }));
 
+    const currencyDecimals = decimalsByCurrency.get(payment.currencyCode);
+    if (currencyDecimals === undefined) {
+      // A run builds many payments: the refusal names the currency to add.
+      throw new Error(
+        `Payment currency ${payment.currencyCode} decimal places are not configured`
+      );
+    }
     const { lines } = assemblePaymentJournal({
+      bankAccountClass: cardAccountIds.has(payment.bankAccount)
+        ? "Liability"
+        : "Asset",
       payment,
       kind,
       companyId,
       defaults,
       control: paymentControlAccount(kind, party, defaults, postingStatus),
-      discountClasses,
+      accountClasses,
       targets: foldTargetControls(
         kind,
         targetLines.filter((line) => ownTargets.has(line.documentId))
@@ -14605,6 +17334,7 @@ export async function rebuildPaymentJournals(
         applications,
         kind.cashIn
       ),
+      currencyDecimals,
       fee: feeByPaymentId.get(payment.id),
       legacyCustomerDepositRefund:
         payment.status !== "Draft" &&
@@ -14675,6 +17405,7 @@ const PAYMENT_BUILDER_DESCRIPTIONS = new Set([
   "Accounts Payable (credit applied)",
   "Realized FX Gain",
   "Realized FX Loss",
+  "Rounding",
   onAccountCreditDescription(true),
   onAccountCreditDescription(false),
   CUSTOMER_DEPOSIT_DESCRIPTION,
@@ -14747,7 +17478,7 @@ export const postPaymentInput = z.object({
 });
 
 export const postPaymentPermission = {
-  update: "invoicing"
+  "invoicing.payments": "Edit"
 } satisfies PermissionRule<z.output<typeof postPaymentInput>>;
 
 /** Posts or voids a payment: settlements, funding and its journal, atomically. */
@@ -14764,15 +17495,33 @@ export async function postPayment(
     .today(await getCompanyTimeZone(db, companyId))
     .toString();
 
-  const result = await postPaymentTransaction(db, {
-    type,
-    paymentId,
-    companyId,
-    userId,
-    today,
-    fee
-  });
-  return { success: true, ...result };
+  try {
+    const result = await postPaymentTransaction(db, {
+      type,
+      paymentId,
+      companyId,
+      userId,
+      today,
+      fee
+    });
+    return { success: true, ...result };
+  } catch (error) {
+    // The transaction rolled back, so the reason is kept on the Draft outside
+    // it, for the payment page to show until a post succeeds.
+    if (type === "post") {
+      await db
+        .updateTable("payment")
+        .set({
+          postError:
+            error instanceof Error ? error.message : "The payment did not post"
+        })
+        .where("id", "=", paymentId)
+        .where("companyId", "=", companyId)
+        .where("status", "=", "Draft")
+        .execute();
+    }
+    throw error;
+  }
 }
 type Enums = Database["public"]["Enums"];
 
@@ -15020,6 +17769,8 @@ export type PurchaseInvoiceAccountDefaults = Pick<
   | "workInProgressAccount"
   | "rawMaterialsAccount"
   | "finishedGoodsAccount"
+  | "taxPaidAccount"
+  | "reverseChargeSalesTaxPayableAccount"
 >;
 
 /** What the journal reads of a line's item. */
@@ -15056,8 +17807,9 @@ export type InvoicedPurchaseOrderLine = {
   quantityReceived: number;
   /** What the invoices before this one invoiced. */
   quantityInvoiced: number;
-  /** The receipts, in the order they were posted. */
-  receiptGroups: { quantity: number; cost: number }[];
+  /** The receipts, in the order they were posted. `postingDate` is read
+   *  only by the past-date rule (`loadPurchaseDateLines`). */
+  receiptGroups: { quantity: number; cost: number; postingDate?: string }[];
   /** A PO line for a job operation (outside processing). */
   isOutsideProcessing: boolean;
   processId: string | null;
@@ -15076,6 +17828,10 @@ type LineBase = {
     | "nominalBaseCost"
     | "totalBaseCost"
     | "inventoryUnitCost"
+    | "payableBaseCost"
+    | "payableUnitCost"
+    | "selfAssessedTaxBase"
+    | "taxLegs"
   >;
 };
 
@@ -15106,7 +17862,10 @@ export type PurchaseInvoicePostingLine = LineBase &
     | {
         kind: "glAccount";
         purchaseOrderLineId: string | null;
-        account: { id: string; name: string };
+        /** The debit is signed by its class, so a balance sheet account (an
+         *  Equity draw, a Liability paid down) balances. An account with no
+         *  class posts as an expense, as every G/L line once did. */
+        account: { id: string; name: string; class: AccountClass | null };
         costCenterId: string | null;
         projectId: string | null;
         projectElementId?: string | null;
@@ -15141,6 +17900,15 @@ export type BuildPurchaseInvoicePostingLinesInput = {
   };
   /** The invoice's lines in order, comments left out. */
   lines: PurchaseInvoicePostingLine[];
+  /**
+   * The class of each tax account a line can post to (Tax Paid defaults and
+   * components, the reverse charge account). A company may keep one VAT
+   * control account for both directions, so Tax Paid is not always an asset
+   * (spec "Accounts"); the legs are signed by the real class. An account
+   * missing here is taken as its usual class (Tax Paid an asset, reverse
+   * charge a liability).
+   */
+  taxAccountClasses?: ReadonlyMap<string, string>;
   /** The project charges of the invoice's lines (`loadInvoiceProjectCharges`).
    *  Absent: no line is charged to a project. */
   projectCharges?: InvoiceProjectCharges | null;
@@ -15217,15 +17985,23 @@ type Clearing = {
   receiptCost: number;
   invoiceCost: number;
   variance: number;
+  /** The latest posting date of the receipts cleared, when they carry one. */
+  receivedOn: string | null;
   usesLayers: boolean;
 };
 
 /** The received units no earlier invoice cleared, costed at their receipts:
  *  skip the units invoiced before, cost the next ones. */
 function clearReceipts(
-  line: Extract<PurchaseInvoicePostingLine, { kind: "ordered" }>
-): Clearing | null {
-  const { amounts, purchaseOrderLine } = line;
+  amounts: Pick<
+    PurchasePostingAmounts,
+    "inventoryQuantity" | "inventoryUnitCost"
+  >,
+  purchaseOrderLine: Pick<
+    InvoicedPurchaseOrderLine,
+    "quantityReceived" | "quantityInvoiced" | "receiptGroups"
+  >
+): Omit<Clearing, "usesLayers"> | null {
   const { quantityReceived, quantityInvoiced } = purchaseOrderLine;
   const quantity = Math.max(
     0,
@@ -15238,6 +18014,7 @@ function clearReceipts(
   let receiptCost = 0;
   let counted = 0;
   let cleared = 0;
+  let receivedOn: string | null = null;
   for (const group of purchaseOrderLine.receiptGroups) {
     if (!group.quantity) continue;
     const unitCost = group.cost / group.quantity;
@@ -15249,6 +18026,13 @@ function clearReceipts(
     receiptCost += taken * unitCost;
     counted += group.quantity;
     cleared += taken;
+    if (
+      taken > 0 &&
+      group.postingDate &&
+      (!receivedOn || group.postingDate > receivedOn)
+    ) {
+      receivedOn = group.postingDate;
+    }
   }
   const invoiceCost = quantity * amounts.inventoryUnitCost;
   return {
@@ -15256,10 +18040,7 @@ function clearReceipts(
     receiptCost,
     invoiceCost,
     variance: invoiceCost - receiptCost,
-    usesLayers: usesReceiptLayers(
-      line.item,
-      purchaseOrderLine.isOutsideProcessing
-    )
+    receivedOn
   };
 }
 
@@ -15356,8 +18137,15 @@ export function buildPurchaseInvoicePostingLines(
   const writeUpVarianceByItem = new Map<string, number>();
   for (const line of input.lines) {
     if (line.kind !== "ordered") continue;
-    const clearing = clearReceipts(line);
-    if (!clearing) continue;
+    const cleared = clearReceipts(line.amounts, line.purchaseOrderLine);
+    if (!cleared) continue;
+    const clearing: Clearing = {
+      ...cleared,
+      usesLayers: usesReceiptLayers(
+        line.item,
+        line.purchaseOrderLine.isOutsideProcessing
+      )
+    };
     // A line its receipt charged to a project has no layers: its whole
     // variance goes to the account the receipt debited.
     if (
@@ -15437,7 +18225,11 @@ export function buildPurchaseInvoicePostingLines(
   });
 
   for (const line of input.lines) {
-    const { inventoryQuantity: quantity, totalBaseCost: total } = line.amounts;
+    const {
+      inventoryQuantity: quantity,
+      totalBaseCost: total,
+      payableBaseCost: payableTotal
+    } = line.amounts;
 
     switch (line.kind) {
       case "direct": {
@@ -15513,7 +18305,7 @@ export function buildPurchaseInvoicePostingLines(
               }
             : meta
         );
-        push(payable(total, quantity, { journalLineReference }), meta);
+        push(payable(payableTotal, quantity, { journalLineReference }), meta);
         break;
       }
 
@@ -15768,7 +18560,14 @@ export function buildPurchaseInvoicePostingLines(
               journalLineIndex: inventoryVarianceLineIndex ?? ppvLineIndex
             });
           }
-          push(payable(clearing.invoiceCost, clearing.quantity, keys), meta);
+          push(
+            payable(
+              clearing.quantity * line.amounts.payableUnitCost,
+              clearing.quantity,
+              keys
+            ),
+            meta
+          );
         }
 
         // Units not yet received accrue GR/IR. A service is never received,
@@ -15831,10 +18630,14 @@ export function buildPurchaseInvoicePostingLines(
               : meta
           );
           push(
-            payable(accrualCost, quantityToAccrue, {
-              ...keys,
-              ...(isService ? {} : { accrual: true })
-            }),
+            payable(
+              quantityToAccrue * line.amounts.payableUnitCost,
+              quantityToAccrue,
+              {
+                ...keys,
+                ...(isService ? {} : { accrual: true })
+              }
+            ),
             meta
           );
         }
@@ -15909,7 +18712,7 @@ export function buildPurchaseInvoicePostingLines(
             meta
           );
         }
-        push(payable(total, quantity, keys), meta);
+        push(payable(payableTotal, quantity, keys), meta);
         break;
       }
 
@@ -15957,12 +18760,17 @@ export function buildPurchaseInvoicePostingLines(
             description: glProjectCharge
               ? "Project Account"
               : line.account.name,
-            amount: round(debit("asset", total)),
+            amount: round(
+              debitSigned(
+                glProjectCharge ? "Expense" : (line.account.class ?? "Expense"),
+                total
+              )
+            ),
             ...keys
           },
           meta
         );
-        push(payable(total, quantity, keys), meta);
+        push(payable(payableTotal, quantity, keys), meta);
         break;
       }
 
@@ -16011,8 +18819,84 @@ export function buildPurchaseInvoicePostingLines(
             meta
           );
         }
-        push(payable(total, quantity, keys), meta);
+        push(payable(payableTotal, quantity, keys), meta);
         break;
+      }
+    }
+
+    // Recoverable tax goes to Tax Paid (the component's account, else the
+    // default); self-assessed tax is owed to the authority, not the supplier.
+    const recoverable = line.amounts.taxLegs.filter(
+      (leg) => !equals(leg.part.recoverableAmount, 0)
+    );
+    if (
+      recoverable.length > 0 ||
+      !equals(line.amounts.selfAssessedTaxBase, 0)
+    ) {
+      const taxMeta: Dimensions = {
+        supplierTypeId,
+        itemPostingGroupId: null,
+        itemId: null,
+        locationId: line.locationId,
+        costCenterId: null,
+        projectId: null,
+        processId: null,
+        fixedAssetClassId: null
+      };
+      const keys = {
+        quantity: round(quantity),
+        documentLineReference: null,
+        journalLineReference: nanoid()
+      };
+      for (const leg of recoverable) {
+        const accountId =
+          leg.part.component.taxPaidAccountId ?? accounts.taxPaidAccount;
+        if (!accountId) {
+          throw new InvalidInputError(
+            "Set the Tax Paid account default before posting recoverable tax"
+          );
+        }
+        push(
+          {
+            accountId,
+            description: TAX_PAID_POSTING_DESCRIPTION,
+            amount: round(
+              debit(
+                accountTypeFromClass(
+                  input.taxAccountClasses?.get(accountId) ?? "Asset"
+                ),
+                leg.part.recoverableAmount
+              )
+            ),
+            ...keys
+          },
+          taxMeta
+        );
+      }
+      if (!equals(line.amounts.selfAssessedTaxBase, 0)) {
+        if (!accounts.reverseChargeSalesTaxPayableAccount) {
+          throw new InvalidInputError(
+            "Set the Reverse Charge Sales Tax account default before posting a reverse charge"
+          );
+        }
+        push(
+          {
+            accountId: accounts.reverseChargeSalesTaxPayableAccount,
+            description: REVERSE_CHARGE_TAX_POSTING_DESCRIPTION,
+            amount: round(
+              credit(
+                accountTypeFromClass(
+                  input.taxAccountClasses?.get(
+                    accounts.reverseChargeSalesTaxPayableAccount
+                  ) ?? "Liability"
+                ),
+                line.amounts.selfAssessedTaxBase
+              )
+            ),
+            ...keys
+          },
+          taxMeta
+        );
       }
     }
   }
@@ -16032,6 +18916,20 @@ export type PurchasePostingLine = {
   /** Supplier-currency fields used only for the existing pretax IC matching basis. */
   supplierUnitPrice?: number | null;
   supplierShippingCost?: number | null;
+  /** The supplier's tax (`taxAmount`) split by tax code component
+   *  (`splitLineTax`, base). Its recoverable share goes to Tax Paid instead
+   *  of cost. Empty or absent: all of `taxAmount` is cost, as before. */
+  taxParts?: ComponentTax[];
+  /** Tax the company self-assesses on a Reverse Charge code (the supplier
+   *  charged none), split by component. Its recoverable share goes to Tax
+   *  Paid, the rest to cost, and the whole to the reverse-charge account. */
+  selfAssessedParts?: ComponentTax[];
+};
+
+export type PurchaseTaxLeg = {
+  part: ComponentTax;
+  /** Charged by the supplier (in AP) or self-assessed (reverse charge). */
+  selfAssessed: boolean;
 };
 
 export type PurchasePostingAmounts = {
@@ -16039,10 +18937,23 @@ export type PurchasePostingAmounts = {
   inventoryQuantity: number;
   nominalBaseCost: number;
   headerShippingBase: number;
+  /** Cost: net, shipping, header freight and the tax that is not
+   *  recoverable. Inventory, expense and acquisition take this. */
   totalBaseCost: number;
   inventoryUnitCost: number;
+  /** What AP owes: the cost plus the recoverable tax the supplier charged,
+   *  less self-assessed tax (never owed to the supplier). */
+  payableBaseCost: number;
+  payableUnitCost: number;
+  /** The recoverable tax, to Tax Paid. */
+  recoverableTaxBase: number;
+  /** All self-assessed tax, to the reverse-charge account. */
+  selfAssessedTaxBase: number;
+  taxLegs: PurchaseTaxLeg[];
   intercompanyDocumentAmount: number;
 };
+
+const sum = (values: number[]) => values.reduce((t, v) => t + v, 0);
 
 /** Both the PO counter and invoice quantity are in purchase units. */
 export function getInvoicedPurchaseQuantityAfterVoid(
@@ -16072,7 +18983,18 @@ export function calculatePurchasePostingAmounts(input: {
       );
     }
     const nominal = line.quantity * (line.unitPrice ?? 0);
-    const cost = nominal + (line.shippingCost ?? 0) + (line.taxAmount ?? 0);
+    const charged = line.taxParts ?? [];
+    const selfAssessed = line.selfAssessedParts ?? [];
+    const recoverableCharged = sum(charged.map((p) => p.recoverableAmount));
+    const recoverableSelf = sum(selfAssessed.map((p) => p.recoverableAmount));
+    const nonRecoverableSelf = sum(
+      selfAssessed.map((p) => p.nonRecoverableAmount)
+    );
+    // Header freight is weighted on the gross line, as before recoverable tax
+    // existed, so a company with no recoverable code allocates exactly as
+    // today.
+    const gross = nominal + (line.shippingCost ?? 0) + (line.taxAmount ?? 0);
+    const cost = gross - recoverableCharged + nonRecoverableSelf;
     const inventoryQuantity = line.quantity * factor;
     const intercompanyDocumentAmount =
       line.quantity * (line.supplierUnitPrice ?? 0) +
@@ -16084,15 +19006,39 @@ export function calculatePurchasePostingAmounts(input: {
     ) {
       throw new Error(`Purchase line ${line.id} amounts must be finite`);
     }
-    return { nominal, cost, inventoryQuantity, intercompanyDocumentAmount };
+    return {
+      nominal,
+      gross,
+      cost,
+      inventoryQuantity,
+      intercompanyDocumentAmount,
+      recoverableCharged,
+      recoverableSelf,
+      nonRecoverableSelf,
+      selfAssessedTotal: sum(selfAssessed.map((p) => p.taxAmount)),
+      taxLegs: [
+        ...charged.map((part) => ({ part, selfAssessed: false })),
+        ...selfAssessed.map((part) => ({ part, selfAssessed: true }))
+      ]
+    };
   });
-  const totalLinesCost = costs.reduce((sum, row) => sum + row.cost, 0);
+  const totalLinesCost = costs.reduce((total, row) => total + row.gross, 0);
   let allocatedHeader = 0;
   return lines.map((line, index) => {
-    const { nominal, cost, inventoryQuantity, intercompanyDocumentAmount } =
-      costs[index]!;
+    const {
+      nominal,
+      gross,
+      cost,
+      inventoryQuantity,
+      intercompanyDocumentAmount,
+      recoverableCharged,
+      recoverableSelf,
+      nonRecoverableSelf,
+      selfAssessedTotal,
+      taxLegs
+    } = costs[index]!;
     const weight =
-      totalLinesCost === 0 ? 1 / lines.length : cost / totalLinesCost;
+      totalLinesCost === 0 ? 1 / lines.length : gross / totalLinesCost;
     // Reconcile the final share to the converted header, so all posted shares
     // retain the total even when an equal allocation crosses internal precision.
     const headerShippingBase = round(
@@ -16104,6 +19050,9 @@ export function calculatePurchasePostingAmounts(input: {
     // Generated line fields are already base; only supplier header freight is
     // converted. These same amounts fund AP, inventory/expense and acquisition.
     const totalBaseCost = round(cost + headerShippingBase);
+    const payableBaseCost = round(
+      totalBaseCost + recoverableCharged - nonRecoverableSelf
+    );
     return {
       id: line.id,
       inventoryQuantity,
@@ -16112,25 +19061,39 @@ export function calculatePurchasePostingAmounts(input: {
       totalBaseCost,
       inventoryUnitCost:
         inventoryQuantity === 0 ? 0 : totalBaseCost / inventoryQuantity,
+      payableBaseCost,
+      payableUnitCost:
+        inventoryQuantity === 0 ? 0 : payableBaseCost / inventoryQuantity,
+      recoverableTaxBase: round(recoverableCharged + recoverableSelf),
+      selfAssessedTaxBase: round(selfAssessedTotal),
+      taxLegs,
       intercompanyDocumentAmount
     };
   });
 }
 const postPurchaseInvoiceLogger = getLogger(
-  "server-functions",
+  "erp",
+  "invoicing",
   "post-purchase-invoice"
 );
 
 type JournalLineRow = Database["public"]["Tables"]["journalLine"]["Row"];
 
+/** What the receipt helpers read of a receipt journal line. */
+type ReceiptJournalLine = Pick<
+  JournalLineRow,
+  "journalId" | "accrual" | "quantity" | "amount" | "description"
+>;
+
 /** A PO line's receipts as its receipt journals record them: consecutive
  *  lines of one journal and accrual flag are one receipt, costed by its first
  *  line. */
 function receiptGroups(
-  receiptLines: JournalLineRow[]
-): { quantity: number; cost: number }[] {
-  const groups: { quantity: number; cost: number }[] = [];
-  let previous: JournalLineRow | undefined;
+  receiptLines: ReceiptJournalLine[],
+  postingDateByJournalId?: ReadonlyMap<string, string>
+): InvoicedPurchaseOrderLine["receiptGroups"] {
+  const groups: InvoicedPurchaseOrderLine["receiptGroups"] = [];
+  let previous: ReceiptJournalLine | undefined;
   for (const line of receiptLines) {
     if (
       !previous ||
@@ -16139,7 +19102,8 @@ function receiptGroups(
     ) {
       groups.push({
         quantity: line.quantity,
-        cost: Math.abs(line.amount ?? 0)
+        cost: Math.abs(line.amount ?? 0),
+        postingDate: postingDateByJournalId?.get(line.journalId)
       });
     }
     previous = line;
@@ -16149,7 +19113,7 @@ function receiptGroups(
 
 /** What the receipts of a fixed asset's PO line booked: its acquisition
  *  debits, else its GR/IR credits. */
-function fixedAssetReceiptCost(receiptLines: JournalLineRow[]): number {
+function fixedAssetReceiptCost(receiptLines: ReceiptJournalLine[]): number {
   let receiptCost = 0;
   for (const entry of receiptLines) {
     if (
@@ -16175,26 +19139,452 @@ function fixedAssetReceiptCost(receiptLines: JournalLineRow[]): number {
 export const postPurchaseInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   invoiceId: z.string(),
-  skipReceiptPost: z.boolean().optional()
+  skipReceiptPost: z.boolean().optional(),
+  postingDate: backdatedPostingDateInput,
+  /** today: when the requested date cannot be used, post today instead of refusing. */
+  ifDateRefused: z.enum(["today"]).optional()
 });
 
 export const postPurchaseInvoicePermission = {
-  update: "invoicing"
+  "invoicing.purchaseInvoices": "Edit"
 } satisfies PermissionRule<z.output<typeof postPurchaseInvoiceInput>>;
+
+type PurchaseInvoiceLineRow =
+  Database["public"]["Tables"]["purchaseInvoiceLine"]["Row"];
+type PurchaseOrderLineRow =
+  Database["public"]["Tables"]["purchaseOrderLine"]["Row"];
+
+/** A PO line's quantities, in inventory units. */
+function inventoryQuantities(
+  purchaseOrderLine:
+    | Pick<
+        PurchaseOrderLineRow,
+        "quantityReceived" | "quantityInvoiced" | "conversionFactor"
+      >
+    | undefined
+) {
+  return {
+    quantityReceived:
+      (purchaseOrderLine?.quantityReceived ?? 0) *
+      (purchaseOrderLine?.conversionFactor ?? 1),
+    quantityInvoiced:
+      (purchaseOrderLine?.quantityInvoiced ?? 0) *
+      (purchaseOrderLine?.conversionFactor ?? 1)
+  };
+}
+
+/** The receipt journal lines of the PO lines that hold received units no
+ *  invoice has cleared, by PO line. */
+async function loadUninvoicedReceiptLines(
+  db: Kysely<DB>,
+  companyId: string,
+  purchaseOrderLines: Pick<
+    PurchaseOrderLineRow,
+    "id" | "quantityReceived" | "quantityInvoiced"
+  >[]
+): Promise<Record<string, JournalLineRow[]>> {
+  const journalLines = await documentJournalLines(db, companyId, {
+    documentLineReference: purchaseOrderLines
+      .filter(
+        (line) => (line.quantityReceived ?? 0) > (line.quantityInvoiced ?? 0)
+      )
+      .map((line) => journalReference.to.receipt(line.id))
+  });
+  const byPurchaseOrderLine: Record<string, JournalLineRow[]> = {};
+  for (const journalLine of journalLines) {
+    // A "receipt:" reference always carries the line id after the colon.
+    const [type, purchaseOrderLineId] = (
+      journalLine.documentLineReference ?? ""
+    ).split(":") as [string, string];
+    if (type === "receipt") {
+      (byPurchaseOrderLine[purchaseOrderLineId] ??= []).push(journalLine);
+    }
+  }
+  return byPurchaseOrderLine;
+}
+
+/**
+ * Each line's posting amounts, with its tax split by its code's components
+ * on the invoice's tax point: the recoverable share leaves cost for Tax
+ * Paid, and a Reverse Charge code self-assesses tax the supplier did not
+ * charge.
+ */
+async function loadPurchasePostingAmounts(
+  db: Kysely<DB>,
+  args: {
+    companyId: string;
+    lines: PurchaseInvoiceLineRow[];
+    taxPointDate: string;
+    exchangeRate: number;
+    supplierShippingCost: number;
+  }
+) {
+  const taxCodes = await loadTaxCodesInForce(db, {
+    companyId: args.companyId,
+    taxCodeIds: args.lines.map((line) => line.taxCodeId),
+    taxPointDate: args.taxPointDate,
+    document: "purchase invoice"
+  });
+  return {
+    taxCodes,
+    amountsByLineId: new Map(
+      calculatePurchasePostingAmounts({
+        lines: withPurchaseTax(args.lines, taxCodes),
+        exchangeRate: args.exchangeRate,
+        supplierShippingCost: args.supplierShippingCost
+      }).map((amounts) => [amounts.id, amounts])
+    )
+  };
+}
+
+/** The part of an invoice line the past-date rule reads. */
+type PurchaseDateLine = Pick<
+  PurchaseInvoiceLineRow,
+  "invoiceLineType" | "projectId" | "purchaseOrderLineId"
+> & {
+  /** The received units a line of goods on a PO line clears, as the post
+   *  costs them; null when it clears none. */
+  clearing: Pick<Clearing, "variance" | "receivedOn"> | null;
+};
+
+/** A line of goods: an item line other than a Service, which is never received. */
+const isGoodsLine = (line: Pick<PurchaseInvoiceLineRow, "invoiceLineType">) =>
+  isItemLineType(line.invoiceLineType) && line.invoiceLineType !== "Service";
+
+/**
+ * The lines as the past-date rule reads them. The post and the date check
+ * both call this, so they clear the same receipts at the same cost.
+ *
+ * @param received - Called only when a line of goods is on a PO line: the
+ *   invoice's posting amounts on its tax point, its PO lines, and their
+ *   receipt journal lines (`loadUninvoicedReceiptLines`).
+ */
+async function loadPurchaseDateLines(
+  db: Kysely<DB>,
+  companyId: string,
+  invoiceLines: Pick<
+    PurchaseInvoiceLineRow,
+    "id" | "invoiceLineType" | "projectId" | "purchaseOrderLineId"
+  >[],
+  received: () => Promise<{
+    amountsByLineId: ReadonlyMap<
+      string,
+      Pick<PurchasePostingAmounts, "inventoryQuantity" | "inventoryUnitCost">
+    >;
+    purchaseOrderLines: Pick<
+      PurchaseOrderLineRow,
+      "id" | "quantityReceived" | "quantityInvoiced" | "conversionFactor"
+    >[];
+    receiptLines: Record<string, ReceiptJournalLine[]>;
+  }>
+): Promise<PurchaseDateLine[]> {
+  const clearings = new Map<string, PurchaseDateLine["clearing"]>();
+  const ordered = invoiceLines.filter(
+    (line) => isGoodsLine(line) && !!line.purchaseOrderLineId
+  );
+  if (ordered.length > 0) {
+    const { amountsByLineId, purchaseOrderLines, receiptLines } =
+      await received();
+    const receiptLinesOf = (line: (typeof ordered)[number]) =>
+      receiptLines[line.purchaseOrderLineId as string] ?? [];
+    const journals = await many(
+      db,
+      "journal",
+      {
+        id: [
+          ...new Set(
+            ordered.flatMap((line) =>
+              receiptLinesOf(line).map((receiptLine) => receiptLine.journalId)
+            )
+          )
+        ],
+        companyId
+      },
+      { columns: ["id", "postingDate"] }
+    );
+    if (journals.error) throw new Error("Failed to fetch receipt journals");
+    const postingDateByJournalId = new Map(
+      journals.data.map((journal) => [journal.id, journal.postingDate])
+    );
+    const purchaseOrderLineById = new Map(
+      purchaseOrderLines.map((purchaseOrderLine) => [
+        purchaseOrderLine.id,
+        purchaseOrderLine
+      ])
+    );
+    for (const line of ordered) {
+      const amounts = amountsByLineId.get(line.id);
+      if (!amounts) continue;
+      clearings.set(
+        line.id,
+        clearReceipts(amounts, {
+          ...inventoryQuantities(
+            purchaseOrderLineById.get(line.purchaseOrderLineId ?? "")
+          ),
+          receiptGroups: receiptGroups(
+            receiptLinesOf(line),
+            postingDateByJournalId
+          )
+        })
+      );
+    }
+  }
+  return invoiceLines.map((line) => ({
+    invoiceLineType: line.invoiceLineType,
+    projectId: line.projectId,
+    purchaseOrderLineId: line.purchaseOrderLineId,
+    clearing: clearings.get(line.id) ?? null
+  }));
+}
+
+/**
+ * What keeps a purchase invoice on today's date once accounting is enabled:
+ * a record the post writes that holds its own date. A line of goods with no
+ * PO line receives stock, one priced apart from its receipt changes the
+ * receipt's cost, and a fixed asset, a lease and a project charge each write
+ * their own. A line of goods on a PO line otherwise only clears or accrues
+ * GR/IR, so it may post on the day the supplier issued the invoice, like an
+ * expense, service or G/L line, but never before a receipt it clears.
+ */
+export function pastDatedPurchaseInvoiceRefusal(
+  lines: PurchaseDateLine[],
+  pastDate: string
+): string | null {
+  if (lines.some((line) => line.invoiceLineType === "Fixed Asset")) {
+    return "An invoice that buys a fixed asset posts today.";
+  }
+  if (lines.some((line) => line.invoiceLineType === "Lease")) {
+    return "An invoice that pays a lease posts today.";
+  }
+  if (lines.some((line) => !!line.projectId)) {
+    return "An invoice that charges a project posts today.";
+  }
+  const goods = lines.filter(isGoodsLine);
+  if (goods.some((line) => !line.purchaseOrderLineId)) {
+    return "An invoice with a line that receives stock posts today.";
+  }
+  if (
+    goods.some(
+      (line) => Math.abs(line.clearing?.variance ?? 0) > VARIANCE_THRESHOLD
+    )
+  ) {
+    return "An invoice whose price differs from its receipt changes inventory cost, so it posts today.";
+  }
+  const receivedOn = goods
+    .flatMap((line) => line.clearing?.receivedOn ?? [])
+    .sort()
+    .at(-1);
+  if (receivedOn && receivedOn > pastDate) {
+    return `An invoice posts on or after the day its goods were received (${receivedOn}).`;
+  }
+  return null;
+}
+
+/** Why a purchase invoice does not post on the date asked for. */
+export type RefusedPurchasePostingDate = {
+  reason: string;
+  /** date: the date itself (malformed, after today, before the cutover, a
+   *  locked or closed period). line: a line that keeps today's date.
+   *  permission: the caller lacks Edit on Journal Entries. disabled:
+   *  accounting is not enabled. */
+  rule: "date" | "line" | "permission" | "disabled";
+};
+
+/**
+ * The past date a purchase invoice posts on once accounting is enabled, or
+ * null when it posts today: the one answer the post and the date check share.
+ * A past date passes the date rules (`pastInvoicePostingDate`), an open
+ * period, and the lines (`pastDatedPurchaseInvoiceRefusal`). Today's own date
+ * needs its period open. Before accounting is enabled no date but today is
+ * accepted: the post decides an opening invoice itself (`backdatedPostingDate`).
+ *
+ * @param args.lines - Called with the past date, only when it passed every
+ *   other rule (`loadPurchaseDateLines`).
+ * @returns With `ifDateRefused`, `refused` in place of a throw: the invoice
+ *   posts today, whose period must be open.
+ * @throws InvalidInputError, ForbiddenError for a refused date, without
+ *   `ifDateRefused`; InvalidInputError when today's period is locked or closed.
+ */
+export async function resolvePurchasePostingDate(
+  ctx: Pick<ServiceContext, "can" | "company">,
+  db: Kysely<DB>,
+  args: {
+    requested: string | null | undefined;
+    today: string;
+    cutoverDate: string | null;
+    lines: (pastDate: string) => Promise<PurchaseDateLine[]>;
+    ifDateRefused?: "today";
+  }
+): Promise<{ pastDate: string | null; refused?: RefusedPurchasePostingDate }> {
+  const { requested, today, cutoverDate, ifDateRefused } = args;
+  const companyId = ctx.company.id;
+  const postingStatus = postingStatusFor(cutoverDate);
+  const enabled = postingStatus === "Posted";
+  if (!requested || requested === today) {
+    if (requested && enabled) {
+      await refuseClosedPostingPeriod(db, companyId, today);
+    }
+    return { pastDate: null };
+  }
+  let rule: RefusedPurchasePostingDate["rule"] = enabled ? "date" : "disabled";
+  try {
+    if (!enabled) {
+      throw new InvalidInputError(
+        "Accounting is not enabled, so an invoice posts on today's date here."
+      );
+    }
+    const pastDate = await pastInvoicePostingDate(ctx, db, {
+      requested,
+      today,
+      postingStatus,
+      cutoverDate
+    });
+    if (pastDate) await refuseClosedPostingPeriod(db, companyId, pastDate);
+    rule = "line";
+    const refusal = pastDatedPurchaseInvoiceRefusal(
+      await args.lines(requested),
+      requested
+    );
+    if (refusal) throw new InvalidInputError(refusal);
+    return { pastDate };
+  } catch (error) {
+    const isRefusal =
+      error instanceof InvalidInputError || error instanceof ForbiddenError;
+    if (!ifDateRefused || !isRefusal) throw error;
+    if (error instanceof ForbiddenError) rule = "permission";
+    if (enabled) await refuseClosedPostingPeriod(db, companyId, today);
+    return { pastDate: null, refused: { reason: error.message, rule } };
+  }
+}
+
+/**
+ * The day a purchase invoice would post on, without posting
+ * (`resolvePurchasePostingDate`). Posting checks again and holds the selected
+ * period open until commit.
+ *
+ * @returns `refusedDate` when `ifDateRefused` moved the post to today.
+ * @throws InvalidInputError, ForbiddenError as the post would refuse.
+ */
+export async function previewPurchaseInvoicePostingDate(
+  ctx: ServiceContext,
+  args: { invoiceId: string; postingDate: string; ifDateRefused?: "today" }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+  const { pastDate, refused } = await resolvePurchasePostingDate(ctx, db, {
+    requested: args.postingDate,
+    today,
+    cutoverDate: await readAccountingCutoverDate(db, companyId),
+    ifDateRefused: args.ifDateRefused,
+    lines: async (pastDate) => {
+      const { invoiceId } = args;
+      const invoiceLines = await many(db, "purchaseInvoiceLine", {
+        invoiceId,
+        companyId
+      });
+      if (invoiceLines.error) throw new Error("Failed to fetch invoice lines");
+      // The reads the post makes, with its arguments.
+      return loadPurchaseDateLines(
+        db,
+        companyId,
+        invoiceLines.data,
+        async () => {
+          const [invoice, delivery, purchaseOrderLines] = await inOrder([
+            () =>
+              maybeSingle(
+                db,
+                "purchaseInvoice",
+                { id: invoiceId, companyId },
+                { columns: ["dateIssued", "exchangeRate"] }
+              ),
+            () =>
+              single(
+                db,
+                "purchaseInvoiceDelivery",
+                { companyId, id: invoiceId },
+                { columns: ["supplierShippingCost"] }
+              ),
+            () =>
+              many(
+                db,
+                "purchaseOrderLine",
+                {
+                  id: [
+                    ...new Set(
+                      invoiceLines.data.flatMap(
+                        (line) => line.purchaseOrderLineId ?? []
+                      )
+                    )
+                  ],
+                  companyId
+                },
+                {
+                  columns: [
+                    "id",
+                    "quantityReceived",
+                    "quantityInvoiced",
+                    "conversionFactor"
+                  ]
+                }
+              )
+          ]);
+          if (invoice.error || delivery.error || purchaseOrderLines.error) {
+            throw new Error("Failed to fetch the purchase invoice");
+          }
+          if (!invoice.data)
+            throw new NotFoundError("Purchase invoice not found");
+          const { amountsByLineId } = await loadPurchasePostingAmounts(db, {
+            companyId,
+            lines: invoiceLines.data,
+            taxPointDate: invoice.data.dateIssued ?? pastDate,
+            exchangeRate: invoice.data.exchangeRate ?? 1,
+            supplierShippingCost: delivery.data.supplierShippingCost ?? 0
+          });
+          return {
+            amountsByLineId,
+            purchaseOrderLines: purchaseOrderLines.data,
+            receiptLines: await loadUninvoicedReceiptLines(
+              db,
+              companyId,
+              purchaseOrderLines.data
+            )
+          };
+        }
+      );
+    }
+  });
+  return {
+    postingDate: pastDate ?? today,
+    ...(refused ? { refusedDate: refused } : {})
+  };
+}
 
 /** Posts or voids a purchase invoice: receipts, cost, ledger and journal rows. */
 export async function postPurchaseInvoice(
   ctx: ServiceContext,
   raw: z.input<typeof postPurchaseInvoiceInput>
 ) {
-  const { type, invoiceId, skipReceiptPost } =
-    postPurchaseInvoiceInput.parse(raw);
+  const {
+    type,
+    invoiceId,
+    skipReceiptPost,
+    postingDate: requestedPostingDate,
+    ifDateRefused
+  } = postPurchaseInvoiceInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  postPurchaseInvoiceLogger.info({ type, invoiceId, userId, skipReceiptPost });
+  postPurchaseInvoiceLogger.info("Posting a purchase invoice", {
+    type,
+    invoiceId,
+    userId,
+    skipReceiptPost
+  });
   const fixedAssetWrites = new FixedAssetWrites();
   if (type === "post")
     await assertPostable(db, "purchaseInvoice", invoiceId, companyId);
@@ -16207,7 +19597,8 @@ export async function postPurchaseInvoice(
     // accounting cutover, Posted after it. Read here to decide whether to
     // resolve a period, and again inside each transaction, where FOR SHARE
     // holds the status until commit.
-    const postingStatus = await journalPostingStatus(db, companyId);
+    const cutoverDate = await readAccountingCutoverDate(db, companyId);
+    const postingStatus = postingStatusFor(cutoverDate);
 
     if (type === "void") {
       // The client is service-role: authorization proved the caller may
@@ -16236,16 +19627,7 @@ export async function postPurchaseInvoice(
         PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR
       );
 
-      if (
-        invoice.data.status === "Paid" ||
-        invoice.data.status === "Partially Paid"
-      ) {
-        throw new Error(
-          "Cannot void a purchase invoice with payments applied. Reverse the payment first."
-        );
-      }
-
-      const [originalItemLedger, originalJournalLines, originalCostLedger] =
+      const [originalItemLedger, postedJournalLines, originalCostLedger] =
         await inOrder([
           () => many(db, "itemLedger", { documentId: invoiceId, companyId }),
           () =>
@@ -16271,6 +19653,27 @@ export async function postPurchaseInvoice(
       });
       if (invoiceLinesVoid.error)
         throw new Error("Failed to fetch purchase invoice lines");
+
+      // Receipt-backed invoices can write price adjustments without moving
+      // any units. Their cost reversal and their journal must both stay on
+      // today's date, as for other operational invoices.
+      const standalonePayable =
+        originalItemLedger.data.length === 0 &&
+        originalCostLedger.data.length === 0 &&
+        invoiceLinesVoid.data.every(
+          (line) =>
+            !line.purchaseOrderLineId &&
+            line.invoiceLineType !== "Lease" &&
+            line.invoiceLineType !== "Fixed Asset" &&
+            !line.projectId
+        );
+      const voidDate = standalonePayable
+        ? voidPostingDate({
+            documentPostingDate: invoice.data.postingDate,
+            today,
+            postingStatus
+          })
+        : today;
 
       // A Fixed Asset line that posted into Construction in Progress wrote a
       // CIP cost row; voiding removes those rows and takes their amount back
@@ -16498,31 +19901,9 @@ export async function postPurchaseInvoice(
         purchaseOrderStatusUpdatesVoid[purchaseOrderId] = status;
       }
 
-      const reversingJournalLines: Omit<
-        Database["public"]["Tables"]["journalLine"]["Insert"],
-        "journalId"
-      >[] = originalJournalLines.map((entry) => ({
-        accountId: entry.accountId,
-        // A reversed stand-in line names the same default, so the enable
-        // re-points both sides together.
-        accountDefaultRole: entry.accountDefaultRole,
-        accrual: entry.accrual,
-        description: `VOID: ${entry.description}`,
-        // A reversal is a sign flip of an already-posted value, which is
-        // exact — no rounding to do.
-        amount: -entry.amount,
-        quantity: -entry.quantity,
-        documentType: entry.documentType,
-        documentId: entry.documentId,
-        externalDocumentId: entry.externalDocumentId,
-        documentLineReference: entry.documentLineReference,
-        journalLineReference: entry.journalLineReference,
-        companyId
-      }));
-
       const reversingItemLedger: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
         originalItemLedger.data.map((entry) => ({
-          postingDate: today,
+          postingDate: voidDate,
           itemId: entry.itemId,
           quantity: -entry.quantity,
           locationId: entry.locationId,
@@ -16591,7 +19972,8 @@ export async function postPurchaseInvoice(
       const receivedItemIdsVoid = new Set(
         originalItemLedger.data.map((entry) => entry.itemId)
       );
-      const averageCostChangesVoid: AverageCostChange[] = [
+      // The journal's write-ups are added under the invoice lock below.
+      const stockAverageCostChangesVoid: AverageCostChange[] = [
         ...originalItemLedger.data.map((entry) => ({
           itemId: entry.itemId,
           quantity: -Number(entry.quantity),
@@ -16607,17 +19989,7 @@ export async function postPurchaseInvoice(
                 }
               ]
             : []
-        ),
-        ...originalJournalLines.flatMap((entry) => {
-          const itemId = entry.documentLineReference
-            ? itemIdByLineReferenceVoid.get(entry.documentLineReference)
-            : undefined;
-          return itemId &&
-            entry.accountId &&
-            inventoryAccountsVoid.has(entry.accountId)
-            ? [{ itemId, quantity: 0, value: -Number(entry.amount) }]
-            : [];
-        })
+        )
       ];
 
       const reversingCostLedger: Database["public"]["Tables"]["costLedger"]["Insert"][] =
@@ -16635,17 +20007,90 @@ export async function postPurchaseInvoice(
           supplierId: entry.supplierId,
           projectId: entry.projectId,
           companyId,
-          postingDate: today
+          postingDate: voidDate
         }));
 
-      // A Provisional journal has no accounting period.
+      // A Provisional journal has no accounting period. Whether the void
+      // writes a journal can be read here: a line account change adds lines
+      // only to a posting that has some.
       const accountingPeriodIdVoid =
-        postingStatus === "Posted" && reversingJournalLines.length > 0
-          ? await getCurrentAccountingPeriod(companyId, db, today)
+        postingStatus === "Posted" && postedJournalLines.length > 0
+          ? await getCurrentAccountingPeriod(companyId, db, voidDate)
           : null;
 
       await db.transaction().execute(async (trx) => {
         await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+        // Locked before the journal is read, as a line account change locks
+        // it before it adds lines: those are reversed with the rest, never
+        // left on a voided invoice.
+        const locked = await trx
+          .selectFrom("purchaseInvoice")
+          .select("status")
+          .where("id", "=", invoiceId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (locked?.status === "Voided") {
+          throw new InvalidInputError("Purchase invoice is already voided");
+        }
+        await refuseVoidOfSettledInvoice(trx, "purchase", {
+          companyId,
+          invoiceId,
+          status: locked?.status
+        });
+        if (locked && !purchaseInvoiceStatus.can(locked.status, "Voided")) {
+          throw new InvalidInputError(
+            purchaseInvoiceStatus.refusal(locked.status, "Voided")
+          );
+        }
+        // Every line of the orders: the order's status is set from them.
+        await lockOrderLinesAsRead(
+          trx,
+          "purchaseOrderLine",
+          companyId,
+          purchaseOrderLinesVoid.data,
+          "A purchase order line changed while this invoice was voiding. Void the invoice again."
+        );
+        const originalJournalLines = await documentJournalLines(
+          trx,
+          companyId,
+          { documentId: invoiceId, documentType: "Invoice" }
+        );
+        const reversingJournalLines: Omit<
+          Database["public"]["Tables"]["journalLine"]["Insert"],
+          "journalId"
+        >[] = originalJournalLines.map((entry) => ({
+          accountId: entry.accountId,
+          // A reversed stand-in line names the same default, so the enable
+          // re-points both sides together.
+          accountDefaultRole: entry.accountDefaultRole,
+          accrual: entry.accrual,
+          description: `VOID: ${entry.description}`,
+          // A reversal is a sign flip of an already-posted value, which is
+          // exact — no rounding to do.
+          amount: -entry.amount,
+          quantity: -entry.quantity,
+          documentType: entry.documentType,
+          documentId: entry.documentId,
+          externalDocumentId: entry.externalDocumentId,
+          documentLineReference: entry.documentLineReference,
+          journalLineReference: entry.journalLineReference,
+          companyId
+        }));
+        const averageCostChangesVoid: AverageCostChange[] = [
+          ...stockAverageCostChangesVoid,
+          ...originalJournalLines.flatMap((entry) => {
+            const itemId = entry.documentLineReference
+              ? itemIdByLineReferenceVoid.get(entry.documentLineReference)
+              : undefined;
+            return itemId &&
+              entry.accountId &&
+              inventoryAccountsVoid.has(entry.accountId)
+              ? [{ itemId, quantity: 0, value: -Number(entry.amount) }]
+              : [];
+          })
+        ];
+
         await updateRowsById(
           trx,
           "purchaseOrderLine",
@@ -16677,7 +20122,11 @@ export async function postPurchaseInvoice(
             .set({ status })
             .where("id", "in", ids)
             .where("companyId", "=", companyId)
-            .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+            .where(
+              "status",
+              "in",
+              purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+            )
             .execute();
         }
 
@@ -16710,7 +20159,7 @@ export async function postPurchaseInvoice(
               journalEntryId: voidJournalEntryId,
               accountingPeriodId: accountingPeriodIdVoid,
               description: `VOID Purchase Invoice ${invoice.data!.invoiceId}`,
-              postingDate: today,
+              postingDate: voidDate,
               companyId,
               sourceType: "Purchase Invoice",
               status: postingStatus,
@@ -16752,6 +20201,15 @@ export async function postPurchaseInvoice(
               })
             )
           });
+
+          await negateDocumentTaxLedger(trx, {
+            companyId,
+            documentType: "Purchase Invoice",
+            documentId: invoiceId,
+            journalId,
+            postingDate: voidDate,
+            createdBy: userId
+          });
         }
 
         // Before the reversing item ledger rows: on-hand as it stood.
@@ -16772,7 +20230,7 @@ export async function postPurchaseInvoice(
           companyId,
           documentType: "Purchase Invoice",
           documentId: invoiceId,
-          postingDate: today,
+          postingDate: voidDate,
           userId,
           reversalLineIds: reversalByOriginal
         });
@@ -16787,6 +20245,17 @@ export async function postPurchaseInvoice(
           await trx
             .insertInto("costLedger")
             .values(reversingCostLedger)
+            .execute();
+          // A reversed layer feeds no later issue.
+          await trx
+            .updateTable("costLedger")
+            .set({ remainingQuantity: 0 })
+            .where(
+              "id",
+              "in",
+              plainCostLedgerVoid.map((entry) => entry.id)
+            )
+            .where("companyId", "=", companyId)
             .execute();
         }
 
@@ -16822,7 +20291,7 @@ export async function postPurchaseInvoice(
                 supplierId: child.supplierId,
                 projectId: child.projectId,
                 companyId,
-                postingDate: today
+                postingDate: voidDate
               })
               .execute();
           }
@@ -16857,7 +20326,7 @@ export async function postPurchaseInvoice(
                 supplierId: layer.supplierId,
                 projectId: layer.projectId,
                 companyId,
-                postingDate: today
+                postingDate: voidDate
               })
               .execute();
             await trx
@@ -16886,6 +20355,7 @@ export async function postPurchaseInvoice(
             })
             .where("purchaseInvoiceLineId", "in", leaseLineIds)
             .where("companyId", "=", companyId)
+            .where("status", "in", leasePaymentStatus.from("Pending"))
             .execute();
         }
 
@@ -16898,6 +20368,7 @@ export async function postPurchaseInvoice(
           })
           .where("id", "=", invoiceId)
           .where("companyId", "=", companyId)
+          .where("status", "in", purchaseInvoiceStatus.from("Voided"))
           .execute();
       });
 
@@ -16960,6 +20431,17 @@ export async function postPurchaseInvoice(
     if (purchaseInvoiceLines.error)
       throw new Error("Failed to fetch receipt lines");
 
+    // Before accounting is enabled a past date loads an opening invoice
+    // (`backdatedPostingDate`), unless the caller would rather post today.
+    const opening = postingStatus !== "Posted" && !ifDateRefused;
+    const backdatedTo = opening
+      ? backdatedPostingDate(ctx, {
+          requested: requestedPostingDate,
+          today,
+          postingStatus
+        })
+      : null;
+
     // Funds are released only against approved, released purchase orders
     // whose totals are within their approved amounts. Here, not in the
     // service function, so every caller of the posting (the Ramp bill sync
@@ -16991,15 +20473,6 @@ export async function postPurchaseInvoice(
     for (const dim of dimensions.data ?? []) {
       if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
     }
-
-    const amountsByLineId = new Map(
-      calculatePurchasePostingAmounts({
-        lines: purchaseInvoiceLines.data,
-        exchangeRate: purchaseInvoice.data.exchangeRate ?? 1,
-        supplierShippingCost:
-          purchaseInvoiceDelivery.data.supplierShippingCost ?? 0
-      }).map((amounts) => [amounts.id, amounts])
-    );
 
     const itemIds = purchaseInvoiceLines.data.reduce<string[]>(
       (acc, invoiceLine) => {
@@ -17049,6 +20522,75 @@ export async function postPurchaseInvoice(
     if (purchaseOrderLines.error)
       throw new Error("Failed to fetch purchase order lines");
     if (supplier.error) throw new Error("Failed to fetch supplier");
+
+    const journalLinesByPurchaseOrderLine = await loadUninvoicedReceiptLines(
+      db,
+      companyId,
+      purchaseOrderLines.data
+    );
+
+    // The amounts on a tax point (the date issued, else the posting date),
+    // read once for each: the date rule costs the invoice on the date asked
+    // for, and the post on the date it takes.
+    const invoiceDateIssued = purchaseInvoice.data.dateIssued;
+    const amountInputs = {
+      companyId,
+      lines: purchaseInvoiceLines.data,
+      exchangeRate: purchaseInvoice.data.exchangeRate ?? 1,
+      supplierShippingCost:
+        purchaseInvoiceDelivery.data.supplierShippingCost ?? 0
+    };
+    const amountsByTaxPoint = new Map<
+      string,
+      ReturnType<typeof loadPurchasePostingAmounts>
+    >();
+    const amountsOn = (taxPointDate: string) => {
+      const amounts =
+        amountsByTaxPoint.get(taxPointDate) ??
+        loadPurchasePostingAmounts(db, { ...amountInputs, taxPointDate });
+      amountsByTaxPoint.set(taxPointDate, amounts);
+      return amounts;
+    };
+
+    // After accounting is enabled, a past date is the day the supplier issued
+    // the invoice: it books in that day's open period. Decided here, from the
+    // receipts the journal clears and before any row that carries the date.
+    const { pastDate, refused: refusedDate } = opening
+      ? { pastDate: null, refused: undefined }
+      : await resolvePurchasePostingDate(ctx, db, {
+          requested: requestedPostingDate,
+          today,
+          cutoverDate,
+          ifDateRefused,
+          lines: (requestedDate) =>
+            loadPurchaseDateLines(
+              db,
+              companyId,
+              purchaseInvoiceLines.data,
+              async () => ({
+                amountsByLineId: (
+                  await amountsOn(invoiceDateIssued ?? requestedDate)
+                ).amountsByLineId,
+                purchaseOrderLines: purchaseOrderLines.data,
+                receiptLines: journalLinesByPurchaseOrderLine
+              })
+            )
+        });
+    const postingDate = backdatedTo ?? pastDate ?? today;
+    // A date the caller chose and the post keeps: its period is held open
+    // until commit.
+    const requestedPeriodDate =
+      postingStatus === "Posted" && !refusedDate
+        ? requestedPostingDate
+        : undefined;
+    // The supplier's own date is kept; an invoice with none takes the past
+    // date it posts on.
+    const dateIssued = backdatedTo
+      ? backdatedIssueDate(invoiceDateIssued, backdatedTo)
+      : (invoiceDateIssued ?? pastDate);
+    const { taxCodes, amountsByLineId } = await amountsOn(
+      dateIssued ?? postingDate
+    );
 
     // Detect the buyer side of an intercompany transaction. The sister supplier
     // row carries intercompanyCompanyId when both companies belong to a group.
@@ -17175,42 +20717,6 @@ export async function postPurchaseInvoice(
       return acc;
     }, {});
 
-    const receiptReferences = purchaseOrderLines.data.reduce<string[]>(
-      (acc, purchaseOrderLine) => {
-        if (
-          (purchaseOrderLine.quantityReceived ?? 0) >
-          (purchaseOrderLine.quantityInvoiced ?? 0)
-        ) {
-          acc.push(journalReference.to.receipt(purchaseOrderLine.id));
-        }
-        return acc;
-      },
-      []
-    );
-    const journalLines = await documentJournalLines(db, companyId, {
-      documentLineReference: receiptReferences
-    });
-
-    const journalLinesByPurchaseOrderLine = journalLines.reduce<
-      Record<string, Database["public"]["Tables"]["journalLine"]["Row"][]>
-    >((acc, journalEntry) => {
-      // A "receipt:" reference always carries the line id after the colon.
-      const [type, purchaseOrderLineId] = (
-        journalEntry.documentLineReference ?? ""
-      ).split(":") as [string, string];
-      if (type === "receipt") {
-        if (
-          acc[purchaseOrderLineId] &&
-          Array.isArray(acc[purchaseOrderLineId])
-        ) {
-          acc[purchaseOrderLineId].push(journalEntry);
-        } else {
-          acc[purchaseOrderLineId] = [journalEntry];
-        }
-      }
-      return acc;
-    }, {});
-
     // Get account defaults (once for all lines)
     const accountDefaults = await getDefaultPostingGroup(db, companyId);
     if (accountDefaults.error || !accountDefaults.data) {
@@ -17247,20 +20753,6 @@ export async function postPurchaseInvoice(
         costingMethod: itemCost?.costingMethod ?? "FIFO"
       };
     };
-    /** A PO line's quantities, in inventory units. */
-    const inventoryQuantities = (
-      purchaseOrderLine:
-        | Database["public"]["Tables"]["purchaseOrderLine"]["Row"]
-        | undefined
-    ) => ({
-      quantityReceived:
-        (purchaseOrderLine?.quantityReceived ?? 0) *
-        (purchaseOrderLine?.conversionFactor ?? 1),
-      quantityInvoiced:
-        (purchaseOrderLine?.quantityInvoiced ?? 0) *
-        (purchaseOrderLine?.conversionFactor ?? 1)
-    });
-
     // The receipt layers a received line's variance may write up, read once
     // for the invoice: the layers of the line's item on the receipts of its
     // PO line, and the on-hand quantity of an item whose receipts wrote none.
@@ -17404,7 +20896,7 @@ export async function postPurchaseInvoice(
             db,
             "account",
             { companyGroupId: companyGroupId!, id: glAccountIds },
-            { columns: ["id", "name", "isGroup"] }
+            { columns: ["id", "name", "class", "isGroup"] }
           )
         : [];
 
@@ -17468,7 +20960,7 @@ export async function postPurchaseInvoice(
     const projectCharges = await loadInvoiceProjectCharges(db, companyId, {
       invoiceLines: purchaseInvoiceLines.data,
       purchaseOrderLines: purchaseOrderLines.data,
-      postingDate: today
+      postingDate
     });
 
     // Lease lines: the leases, payment rows and lease accounts they name.
@@ -17616,6 +21108,11 @@ export async function postPurchaseInvoice(
       accounts: accountDefaults.data,
       payables,
       lines: postingLines,
+      taxAccountClasses: await loadTaxAccountClasses(db, {
+        companyId,
+        defaults: accountDefaults.data,
+        taxCodes
+      }),
       projectCharges
     });
     const journalLineInserts = posting.lines.map(
@@ -17638,7 +21135,7 @@ export async function postPurchaseInvoice(
         const item = items.data.find((item) => item.id === invoiceLine.itemId);
         const itemTrackingType = item?.itemTrackingType ?? "Inventory";
 
-        postPurchaseInvoiceLogger.debug({
+        postPurchaseInvoiceLogger.debug("Resolved the invoice line item", {
           invoiceLineItemId: invoiceLine.itemId,
           foundItem: item,
           itemTrackingType,
@@ -17683,7 +21180,7 @@ export async function postPurchaseInvoice(
               value: totalLineCostWithWeightedShipping
             });
             itemLedgerInserts.push({
-              postingDate: today,
+              postingDate,
               itemId: invoiceLine.itemId!,
               quantity: round(invoiceLineQuantityInInventoryUnit),
               locationId: invoiceLine.locationId,
@@ -17718,7 +21215,7 @@ export async function postPurchaseInvoice(
               supplierId: purchaseInvoice.data?.supplierId,
               projectId: directStockStripe,
               companyId,
-              postingDate: today
+              postingDate
             });
           }
           continue;
@@ -17761,7 +21258,7 @@ export async function postPurchaseInvoice(
             supplierId: purchaseInvoice.data?.supplierId,
             projectId: entry.projectId ?? null,
             companyId,
-            postingDate: today
+            postingDate
           });
         }
 
@@ -17794,7 +21291,7 @@ export async function postPurchaseInvoice(
             supplierId: purchaseInvoice.data?.supplierId,
             projectId: projectCharges.stockStripe(invoiceLine.id),
             companyId,
-            postingDate: today
+            postingDate
           });
         }
         continue;
@@ -17823,7 +21320,7 @@ export async function postPurchaseInvoice(
               sourceDocumentId: invoiceId,
               sourceDocumentLineId: invoiceLine.id,
               amount: round(variance),
-              costDate: today,
+              costDate: postingDate,
               companyId,
               createdBy: userId
             });
@@ -17844,12 +21341,12 @@ export async function postPurchaseInvoice(
         updatedBy: userId
       };
       if (!assetRecord.acquisitionDate) {
-        updateData.acquisitionDate = today;
+        updateData.acquisitionDate = postingDate;
       }
       // A CIP asset does not depreciate until it is capitalized, so its
       // depreciation start date stays null and it goes Under Construction.
       if (!isConstructionInProgress && !assetRecord.depreciationStartDate) {
-        updateData.depreciationStartDate = today;
+        updateData.depreciationStartDate = postingDate;
       }
       if (assetRecord.status === "Draft") {
         updateData.status = isConstructionInProgress
@@ -17870,17 +21367,47 @@ export async function postPurchaseInvoice(
           sourceDocumentId: invoiceId,
           sourceDocumentLineId: invoiceLine.id,
           amount: round(totalLineCostWithWeightedShipping),
-          costDate: today,
+          costDate: postingDate,
           companyId,
           createdBy: userId
         });
       }
     }
 
+    if (backdatedTo) {
+      refuseBackdatedInvoice({
+        billsOrderLine: purchaseInvoiceLines.data.some(
+          (line) => !!line.purchaseOrderLineId
+        ),
+        // A lease line settles a lease payment row, and a project charge
+        // posts to the project's ledger; both hold their own dates.
+        billsLeaseRentalServiceOrProject:
+          purchaseInvoiceLines.data.some(
+            (line) => line.invoiceLineType === "Lease"
+          ) ||
+          posting.projectDrafts.some((draft) => !draft.fixedAssetId) ||
+          (posting.projectDrafts.length === 0 &&
+            purchaseInvoiceLines.data.some((line) => !!line.projectId)),
+        schedulesRevenue: false,
+        movesStock:
+          receiptLineInserts.length > 0 ||
+          itemLedgerInserts.length > 0 ||
+          costLedgerInserts.length > 0,
+        // A line charged to a Capitalize project raises its asset's cost.
+        changesAsset:
+          fixedAssetWrites.staged ||
+          posting.projectDrafts.some((draft) => !!draft.fixedAssetId) ||
+          purchaseInvoiceLines.data.some(
+            (line) => line.invoiceLineType === "Fixed Asset"
+          )
+      });
+    }
+
     // A Provisional journal has no accounting period.
-    const accountingPeriodId =
-      postingStatus === "Posted"
-        ? await getCurrentAccountingPeriod(companyId, db, today)
+    // Hold an explicitly chosen date's period open until commit.
+    const currentPeriodId =
+      postingStatus === "Posted" && !requestedPeriodDate
+        ? await getCurrentAccountingPeriod(companyId, db, postingDate)
         : null;
 
     const createdReceiptIds: string[] = [];
@@ -17892,7 +21419,11 @@ export async function postPurchaseInvoice(
       .filter((id): id is string => Boolean(id));
 
     await db.transaction().execute(async (trx) => {
+      await lockPostable(trx, "purchaseInvoice", invoiceId, companyId);
       await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+      const accountingPeriodId = requestedPeriodDate
+        ? await confirmInvoicePostingPeriod(trx, companyId, requestedPeriodDate)
+        : currentPeriodId;
 
       // The gate above ran before this transaction. Lock the invoice's orders
       // and check again: an edit that sent one back to approval in between
@@ -17933,6 +21464,13 @@ export async function postPurchaseInvoice(
           throw new ServerFnError(lockedFundsRefused.message, 422);
         }
       }
+      await lockOrderLinesAsRead(
+        trx,
+        "purchaseOrderLine",
+        companyId,
+        purchaseOrderLines.data,
+        "A purchase order line changed while this invoice was posting. Post the invoice again."
+      );
 
       await fixedAssetWrites.apply(trx, companyId);
       if (receiptLineInserts.length > 0) {
@@ -17969,7 +21507,7 @@ export async function postPurchaseInvoice(
               externalDocumentId: purchaseInvoice.data!.supplierReference,
               supplierId: purchaseInvoice.data!.supplierId,
               status: skipReceiptPost ? "Draft" : "Posted",
-              postingDate: skipReceiptPost ? null : today,
+              postingDate: skipReceiptPost ? null : postingDate,
               postedBy: skipReceiptPost ? null : userId,
               invoiced: true,
               companyId,
@@ -18059,7 +21597,11 @@ export async function postPurchaseInvoice(
           })
           .where("id", "=", purchaseOrderId)
           .where("companyId", "=", companyId)
-          .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+          .where(
+            "status",
+            "in",
+            purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+          )
           .execute();
       }
 
@@ -18078,7 +21620,7 @@ export async function postPurchaseInvoice(
             journalEntryId,
             accountingPeriodId,
             description: `Purchase Invoice ${purchaseInvoice.data?.invoiceId}`,
-            postingDate: today,
+            postingDate,
             companyId,
             sourceType: "Purchase Invoice",
             status: postingStatus,
@@ -18104,6 +21646,43 @@ export async function postPurchaseInvoice(
           .returning(["id"])
           .execute();
         invoiceJournalLineIds = journalLineResults.map((jl) => jl.id);
+
+        // The tax ledger: one row per line per component, from the same
+        // split the journal posted (the amounts' tax legs).
+        const ledgerCurrencyCode =
+          purchaseInvoice.data?.currencyCode ??
+          (
+            await trx
+              .selectFrom("company")
+              .select("baseCurrencyCode")
+              .where("id", "=", companyId)
+              .executeTakeFirstOrThrow()
+          ).baseCurrencyCode;
+        const taxLedgerRows = buildTaxLedgerRows({
+          companyId,
+          createdBy: userId,
+          source: "Purchase",
+          documentType: "Purchase Invoice",
+          documentId: invoiceId,
+          journalId,
+          postingDate,
+          supplierId: purchaseInvoice.data?.supplierId ?? null,
+          currencyCode: ledgerCurrencyCode,
+          exchangeRate: purchaseInvoice.data?.exchangeRate ?? 1,
+          currencyDecimals: await currencyDecimals(
+            trx,
+            companyId,
+            ledgerCurrencyCode
+          ),
+          sign: 1,
+          lines: purchaseTaxLedgerLines(
+            purchaseInvoiceLines.data,
+            amountsByLineId
+          )
+        });
+        if (taxLedgerRows.length > 0) {
+          await trx.insertInto("taxLedger").values(taxLedgerRows).execute();
+        }
 
         if (dimensionMap.size > 0) {
           const journalLineDimensionInserts = journalLineDimensionRows({
@@ -18313,7 +21892,7 @@ export async function postPurchaseInvoice(
               companyId,
               projectId: draft.projectId,
               projectElementId: draft.projectElementId,
-              postingDate: today,
+              postingDate,
               costType: draft.costType,
               documentType: "Purchase Invoice",
               documentId: invoiceId,
@@ -18347,7 +21926,7 @@ export async function postPurchaseInvoice(
               sourceDocumentId: invoiceId,
               sourceDocumentLineId: draft.invoiceLineId,
               amount: draft.amount,
-              costDate: today,
+              costDate: postingDate,
               journalId: invoiceJournalId
             })
           )
@@ -18402,35 +21981,57 @@ export async function postPurchaseInvoice(
           : undefined;
       const dateDue = purchaseInvoice.data?.dateDue
         ? null
-        : calculateDueDate(
-            purchaseInvoice.data?.dateIssued ?? today,
-            paymentTerm
-          );
+        : calculateDueDate(dateIssued ?? postingDate, paymentTerm);
 
       await trx
         .updateTable("purchaseInvoice")
         .set({
           ...(dateDue ? { dateDue } : {}),
-          postingDate: today,
+          ...(backdatedTo || pastDate ? { dateIssued } : {}),
+          postingDate,
           status: "Open"
         })
         .where("id", "=", invoiceId)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseInvoiceStatus.from("Open", ["Draft", "Pending"])
+        )
         .execute();
+
+      // In this transaction, after the invoice is Open: a failed post leaves
+      // no request behind. The Ramp sweep picks a Ready request up after
+      // commit; nothing here calls Ramp.
+      await createAutomaticPaymentRequest(trx, {
+        companyId,
+        userId,
+        invoiceId,
+        dueDate: purchaseInvoice.data?.dateDue ?? dateDue ?? null,
+        purchaseOrderIds: [...new Set(invoicePurchaseOrderIds)]
+      });
     });
 
     return {
       success: true,
-      receiptIds: createdReceiptIds
+      receiptIds: createdReceiptIds,
+      postingDate,
+      refusedDate
     };
   } catch (err) {
-    // A failed VOID leaves the invoice Posted: its rows still stand.
+    // A failed VOID leaves the invoice Posted: its rows still stand. Only
+    // from Pending: a second post refused because the first one won must
+    // leave it Open.
     if (type !== "void") {
       await updateRows(
         db,
         "purchaseInvoice",
         { status: "Draft" },
-        { id: invoiceId, companyId }
+        {
+          id: invoiceId,
+          companyId,
+          status: [...purchaseInvoiceStatus.from("Draft", ["Pending"])]
+        }
       );
     }
     throw err;
@@ -18946,7 +22547,7 @@ export async function deleteForceDeleteDocument(
         .where("companyId", "=", companyId)
         .where("sourceDocument", "=", "Purchase Invoice")
         .where("sourceDocumentId", "=", document.id)
-        .where("status", "=", "Posted")
+        .where("status", "in", receiptStatus.from("Voided", ["Posted"]))
         .execute();
       await deletePurchaseInvoiceReleasingLeases(trx, {
         companyId,
@@ -18983,11 +22584,18 @@ export async function deleteForceDeleteDocument(
           ])
         )
         .execute();
+      // A payment request it settled is unpaid again (and its FK released).
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId: document.id
+      });
       await trx
         .deleteFrom("payment")
         .where("id", "=", document.id)
         .where("companyId", "=", companyId)
         .execute();
+      await releasePaymentMappings(trx, companyId, document.id);
       return;
     }
     case "receipt": {
@@ -19085,7 +22693,7 @@ export async function claimForceDeleteRequest(
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
     .where("documentType", "=", documentType)
-    .where("requestedBy", "<>", userId)
+    .where("status", "in", forceDeleteRequestStatus.from("Approving"))
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -19116,7 +22724,11 @@ export async function releaseExpiredForceDeleteClaim(
     .set({ status: "Pending", decidedBy: null, decidedAt: null })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      forceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedAt", "<", sql<string>`now() - interval '10 minutes'`)
     .execute();
 }
@@ -19141,7 +22753,11 @@ export async function releaseForceDeleteClaim(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      forceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedBy", "=", userId)
     .execute();
 }
@@ -19158,6 +22774,7 @@ export type DocumentForceDeleteRequest = {
   claimExpired: boolean;
   reason: string;
   requestedBy: string;
+  approverId: string | null;
   requestedAt: string;
   documentStatus: string;
 };
@@ -19183,6 +22800,7 @@ export async function getPendingForceDeleteRequest(
       "requestedBy",
       "requestedAt",
       "documentStatus",
+      designatedApproverId("documentForceDelete", "forceDeleteRequest.id"),
       sql<boolean>`coalesce("decidedAt" < now() - interval '10 minutes', false)`.as(
         "claimExpired"
       )
@@ -19209,20 +22827,22 @@ export async function notifyDocumentForceDelete(
     documentType,
     documentId,
     requestId,
-    requestedBy
+    requestedBy,
+    approverIds
   }: {
     event: "Requested" | "Approved" | "Rejected";
     documentType: ForceDeleteDocumentType;
     documentId: string;
     requestId: string;
     requestedBy: string;
+    approverIds?: string[];
   }
 ) {
   const companyId = ctx.company.id;
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.pg, companyId)).filter(
+        ? adminApprovalApproverIds(approverIds ?? [], requestedBy).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId
@@ -19275,7 +22895,7 @@ export async function auditDocumentForceDelete(
       }
     ]);
   } catch (err) {
-    logger.warn("audit write skipped for a force delete", { error: err });
+    logger.error("audit write skipped for a force delete", { error: err });
   }
 }
 
@@ -19295,23 +22915,37 @@ export async function getDocumentForceDeleteData(
   }
 ): Promise<{
   isAdmin: boolean;
+  forceDeleteApproval: ForceDeleteApproval;
   forceDeleteRequest: DocumentForceDeleteRequest | null;
 }> {
   // The override is an extra on the page: a failed lookup leaves it off
   // rather than failing the document's page.
   try {
-    const [isAdmin, forceDeleteRequest] = await Promise.all([
-      isCompanyAdmin(client, args.companyId, args.userId),
+    const [{ names, isAdmin }, forceDeleteRequest] = await Promise.all([
+      getAdminApprovers(client, args.companyId, args.userId),
       getPendingForceDeleteRequest(db, args)
     ]);
-    return { isAdmin, forceDeleteRequest };
+    return {
+      isAdmin,
+      forceDeleteApproval: forceDeleteApproval(
+        names,
+        forceDeleteRequest?.requestedBy ?? args.userId,
+        args.userId,
+        forceDeleteRequest?.approverId
+      ),
+      forceDeleteRequest
+    };
   } catch (error) {
     logger.error("Failed to load the force delete override", {
       documentType: args.documentType,
       documentId: args.documentId,
       error
     });
-    return { isAdmin: false, forceDeleteRequest: null };
+    return {
+      isAdmin: false,
+      forceDeleteApproval: NO_FORCE_DELETE_APPROVAL,
+      forceDeleteRequest: null
+    };
   }
 }
 
@@ -19492,6 +23126,24 @@ export async function reverseDocumentByJournal(
           reversingLineId: ids[index]!
         }))
       });
+      // The invoice's tax-ledger rows, negated with its journal, as a void
+      // negates them.
+      if (
+        document.documentType === "salesInvoice" ||
+        document.documentType === "purchaseInvoice"
+      ) {
+        await negateDocumentTaxLedger(tx as Trx, {
+          companyId,
+          documentType:
+            document.documentType === "salesInvoice"
+              ? "Sales Invoice"
+              : "Purchase Invoice",
+          documentId: document.id,
+          journalId: id,
+          postingDate: today,
+          createdBy: userId
+        });
+      }
     }
     if (beforeCutover) {
       await reverseBeforeCutover(tx, {
@@ -19825,7 +23477,7 @@ async function reverseDocumentStock(
         .where("companyId", "=", companyId)
         .where("sourceDocument", "=", "Receipt")
         .where("sourceDocumentId", "=", document.id)
-        .where("status", "<>", "Cancelled")
+        .where("status", "in", inspectionStatus.from("Cancelled"))
         .execute();
     }
     if (rows.length === 0) return;
@@ -19959,7 +23611,16 @@ async function reverseDocumentStock(
         .set({ quantity: 0, status: "Consumed" })
         .where("companyId", "=", companyId)
         .where("id", "in", trackedIds)
-        .where("status", "not in", ["Scrapped", "Rejected"])
+        .where(
+          "status",
+          "in",
+          trackedEntityStatus.from("Consumed", [
+            "Available",
+            "Reserved",
+            "On Hold",
+            "Consumed"
+          ])
+        )
         .execute();
       await tx
         .updateTable("trackedEntity")
@@ -20062,6 +23723,14 @@ async function restorePurchaseOrderInvoiced(
     .where("purchaseOrderLineId", "is not", null)
     .execute();
   if (invoiceLines.length === 0) return;
+  // The orders before every line of them, as each writer of the lines'
+  // counters takes them.
+  await lockOrderLines(
+    tx as Kysely<KyselyDatabase>,
+    "purchaseOrderLine",
+    companyId,
+    invoiceLines.map((line) => line.purchaseOrderLineId as string)
+  );
   const orderLines = await tx
     .selectFrom("purchaseOrderLine")
     .selectAll()
@@ -20077,6 +23746,7 @@ async function restorePurchaseOrderInvoiced(
           invoiceLines.map((line) => line.purchaseOrderLineId as string)
         )
     )
+    .orderBy("id")
     .forUpdate()
     .execute();
   const invoicedByLine = new Map<string, number>();
@@ -20135,7 +23805,11 @@ async function restorePurchaseOrderInvoiced(
       .set({ status, updatedBy: userId, updatedAt: now })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+      .where(
+        "status",
+        "in",
+        purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+      )
       .execute();
   }
 }
@@ -20171,6 +23845,14 @@ async function restoreSalesOrderInvoiced(
       .where("salesOrderLineId", "is not", null)
       .execute()
   ]);
+  // The orders before every line of them and before their shipments, as an
+  // invoice post takes them.
+  await lockOrderLines(
+    tx as Kysely<KyselyDatabase>,
+    "salesOrderLine",
+    companyId,
+    invoiceLines.map((line) => line.salesOrderLineId as string)
+  );
 
   await tx
     .updateTable("shipment")
@@ -20183,6 +23865,7 @@ async function restoreSalesOrderInvoiced(
     .where("companyId", "=", companyId)
     .where("sourceDocument", "=", "Sales Invoice")
     .where("sourceDocumentId", "=", invoiceId)
+    .where("status", "in", shipmentStatus.from("Voided"))
     .execute();
   if (invoice?.shipmentId) {
     await tx
@@ -20213,6 +23896,7 @@ async function restoreSalesOrderInvoiced(
         .where("l.companyId", "=", companyId)
         .where("l.id", "in", [...invoicedByLine.keys()])
     )
+    .orderBy("id")
     .forUpdate()
     .execute();
   const updated = orderLines.map((line) => {
@@ -20280,6 +23964,7 @@ async function restoreSalesOrderInvoiced(
       .set({ status, updatedBy: userId, updatedAt: now })
       .where("id", "=", salesOrderId)
       .where("companyId", "=", companyId)
+      .where("status", "in", salesOrderStatus.from(status))
       .execute();
   }
 }
@@ -20550,4 +24235,3732 @@ export async function reverseRecognizedRevenue(
       .execute();
     return schedules.length;
   });
+}
+
+/** Role readers (`classifyAccountingPostingRole`) match descriptions exactly,
+ *  so the prefixed change lines take no role. */
+export const LINE_ACCOUNT_CHANGE_PREFIX = "Account change: ";
+
+export const LINE_ACCOUNT_CHANGE_BEFORE_CUTOVER_ERROR =
+  "This invoice is from before your accounting cutover. Record a journal entry to correct it instead.";
+
+export type InvoiceLineLeg = {
+  id: string;
+  accountId: string | null;
+  accountClass: AccountClass | null;
+  /** Natural-balance signed, as stored. */
+  amount: number;
+  quantity: number;
+  description: string | null;
+  documentType: Database["public"]["Enums"]["journalLineDocumentType"] | null;
+  documentId: string | null;
+  externalDocumentId: string | null;
+  documentLineReference: string | null;
+  journalLineReference: string;
+  accountDefaultRole: string | null;
+  postingDate: string;
+  dimensions: Readonly<Record<string, string>>;
+};
+
+export type InvoiceLinePositionTarget = {
+  accountId: string;
+  quantity: number;
+  documentLineReference: string | null;
+  /** Debit-signed: a revenue credit is negative. */
+  amount: number;
+  dimensions: Readonly<Record<string, string | null>>;
+};
+
+export type InvoiceLinePosition = {
+  /** The group's leg on the account; the change copies its keys and dimensions. */
+  leg: InvoiceLineLeg & { accountId: string; accountClass: AccountClass };
+  /** What the group holds on the account, debit-signed. */
+  amount: number;
+  postingDate: string;
+  /** Every leg of the group, on any account. */
+  groupLegIds: string[];
+  /** The other accounts the group holds an amount on (shipping, tax, AR). */
+  otherAccountIds: string[];
+};
+
+const legValue = (leg: InvoiceLineLeg) =>
+  leg.accountClass ? debitSigned(leg.accountClass, Number(leg.amount)) : 0;
+
+/** A position, or why there is none: no group holds the line's amount on
+ *  the account (`missing`), or several do and nothing tells them apart
+ *  (`ambiguous`). */
+export type InvoiceLinePositionMatch =
+  | { position: InvoiceLinePosition; refusal: null }
+  | { position: null; refusal: "missing" | "ambiguous" };
+
+/**
+ * The `journalLineReference` group holding the line's amount on
+ * `target.accountId`. No journal line links to its invoice line, so the group
+ * is matched on what the posting copies from the line (quantity, order line
+ * reference, dimensions) and on the amount the posting computed, and must
+ * still hold that amount there. Every group is checked the same way, a sole
+ * one too: a group that differs is another line's.
+ */
+export function findInvoiceLinePosition(
+  legs: readonly InvoiceLineLeg[],
+  target: InvoiceLinePositionTarget
+): InvoiceLinePositionMatch {
+  const missing = { position: null, refusal: "missing" } as const;
+  if (equals(target.amount, 0)) return missing;
+  const onAccount = (leg: InvoiceLineLeg) =>
+    leg.accountId === target.accountId && leg.accountClass !== null;
+
+  // Net of the posting, every change into and out of the group, and a void.
+  const held = new Map<string, number>();
+  for (const leg of legs) {
+    if (!onAccount(leg)) continue;
+    held.set(
+      leg.journalLineReference,
+      round((held.get(leg.journalLineReference) ?? 0) + legValue(leg))
+    );
+  }
+
+  // A dimension the leg lacks was inactive or empty when it posted.
+  const matchesDimensions = (leg: InvoiceLineLeg) =>
+    Object.entries(target.dimensions).every(
+      ([entityType, value]) =>
+        !(entityType in leg.dimensions) ||
+        leg.dimensions[entityType] === (value ?? undefined)
+    );
+
+  const groups = new Set<string>();
+  const candidates = legs.filter((leg) => {
+    if (!onAccount(leg)) return false;
+    if (leg.description?.startsWith("VOID: ")) return false;
+    if (!equals(Number(leg.quantity), round(target.quantity))) return false;
+    if ((leg.documentLineReference ?? null) !== target.documentLineReference) {
+      return false;
+    }
+    if (!matchesDimensions(leg)) return false;
+    const value = legValue(leg);
+    if (!equals(value, target.amount)) return false;
+    if (!equals(held.get(leg.journalLineReference) ?? 0, value)) return false;
+    if (groups.has(leg.journalLineReference)) return false;
+    groups.add(leg.journalLineReference);
+    return true;
+  });
+  if (candidates.length > 1) return { position: null, refusal: "ambiguous" };
+  const leg = candidates[0];
+  if (!leg?.accountId || !leg.accountClass) return missing;
+
+  const group = legs.filter(
+    (row) => row.journalLineReference === leg.journalLineReference
+  );
+  const others = new Map<string, number>();
+  for (const row of group) {
+    if (!row.accountId || row.accountId === target.accountId) continue;
+    others.set(
+      row.accountId,
+      round((others.get(row.accountId) ?? 0) + legValue(row))
+    );
+  }
+  return {
+    position: {
+      leg: { ...leg, accountId: leg.accountId, accountClass: leg.accountClass },
+      amount: held.get(leg.journalLineReference) ?? 0,
+      postingDate: group
+        .map((row) => row.postingDate)
+        .reduce((a, b) => (b < a ? b : a)),
+      groupLegIds: group.map((row) => row.id),
+      otherAccountIds: [...others]
+        .filter(([, value]) => !equals(value, 0))
+        .map(([accountId]) => accountId)
+    },
+    refusal: null
+  };
+}
+
+/** Refuses a new account another leg of the line's posting holds an amount
+ *  on (a sales line's shipping account, say): the group would then hold both
+ *  there, and no later read could tell the line's share apart. */
+export function lineAccountChangeTargetRefusal(
+  position: Pick<InvoiceLinePosition, "otherAccountIds">,
+  to: { id: string; number: string | null; name: string | null }
+): string | null {
+  if (!position.otherAccountIds.includes(to.id)) return null;
+  const label = [to.number, to.name].filter(Boolean).join(" ") || to.id;
+  return `This line's posting already has another amount on ${label}, so the line cannot move there. Choose another account.`;
+}
+
+export type LineAccountChangeLine = Omit<
+  Database["public"]["Tables"]["journalLine"]["Insert"],
+  "id" | "journalId"
+>;
+
+/** Both lines carry the group's document keys, so a void of the invoice
+ *  reverses them with the posting, and a later change finds the new line as
+ *  it found the posting. */
+export function buildLineAccountChangeLines(
+  position: InvoiceLinePosition,
+  to: { accountId: string; accountClass: AccountClass },
+  companyId: string
+): LineAccountChangeLine[] {
+  const { leg, amount } = position;
+  const keys = {
+    description: `${LINE_ACCOUNT_CHANGE_PREFIX}${leg.description ?? ""}`,
+    documentType: leg.documentType,
+    documentId: leg.documentId,
+    externalDocumentId: leg.externalDocumentId,
+    documentLineReference: leg.documentLineReference,
+    journalLineReference: leg.journalLineReference,
+    companyId
+  };
+  return [
+    {
+      ...keys,
+      accountId: leg.accountId,
+      // A stand-in line's role goes with its reversal, as a void's does.
+      accountDefaultRole: leg.accountDefaultRole,
+      amount: debitSigned(leg.accountClass, -amount),
+      quantity: -Number(leg.quantity)
+    },
+    {
+      ...keys,
+      accountId: to.accountId,
+      amount: debitSigned(to.accountClass, amount),
+      quantity: Number(leg.quantity)
+    }
+  ];
+}
+
+type PeriodNameFields = {
+  fiscalYear: number | null;
+  periodNumber: number | null;
+  startDate: string;
+  endDate: string;
+};
+
+/** "FY2026 · Period 3", as the period close screen names a period. */
+export function accountingPeriodName(period: PeriodNameFields): string {
+  return period.fiscalYear && period.periodNumber
+    ? `FY${period.fiscalYear} · Period ${period.periodNumber}`
+    : `${period.startDate} to ${period.endDate}`;
+}
+
+/** Why a posted invoice cannot be changed in its period, or null when the
+ *  period is Open. `action` finishes "Reopen it before …". */
+export function lineAccountChangePeriodRefusal(
+  period: PeriodNameFields & {
+    closeStatus: string;
+    closedAt: string | Date | null;
+  },
+  action = "changing the account"
+): string | null {
+  const name = accountingPeriodName(period);
+  if (period.closeStatus === "Closed" || period.closedAt) {
+    return `Accounting period ${name} is closed. Reopen it before ${action}.`;
+  }
+  if (period.closeStatus === "Locked") {
+    return `Accounting period ${name} is locked. Unlock it before ${action}.`;
+  }
+  return null;
+}
+
+export const changeInvoiceLineAccountInput = z.object({
+  side: z.enum(["sales", "purchase"]),
+  invoiceId: z.string().min(1),
+  lineId: z.string().min(1),
+  accountId: z.string().min(1)
+});
+
+const LINE_ACCOUNT_SIDES = {
+  sales: {
+    label: "Sales Invoice",
+    sourceType: "Sales Invoice",
+    accountClasses: ["Revenue"]
+  },
+  purchase: {
+    label: "Purchase Invoice",
+    sourceType: "Purchase Invoice",
+    accountClasses: purchaseLineAccountClasses
+  }
+} as const;
+
+const isPostedInvoice = (invoice: {
+  status: string;
+  postingDate: string | null;
+}) =>
+  !!invoice.postingDate &&
+  !["Draft", "Pending", "Voided"].includes(invoice.status);
+
+type LineAccountFacts = {
+  invoice: {
+    id: string;
+    invoiceId: string;
+    status: string;
+    postingDate: string | null;
+  };
+  /** The accounts the line's amount may sit on, in the order to look. */
+  accountIds: string[];
+  target: Omit<InvoiceLinePositionTarget, "accountId">;
+};
+
+async function salesLineAccountFacts(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  invoiceId: string,
+  lineId: string,
+  lock: boolean
+): Promise<LineAccountFacts> {
+  const invoice = await db
+    .selectFrom("salesInvoice")
+    .select(["id", "invoiceId", "status", "postingDate"])
+    .where("id", "=", invoiceId)
+    .where("companyId", "=", companyId)
+    .$if(lock, (query) => query.forUpdate())
+    .executeTakeFirst();
+  if (!invoice) throw new NotFoundError("Sales invoice not found");
+
+  const [lines, shipment] = await inOrder([
+    () => many(db, "salesInvoiceLine", { invoiceId, companyId }),
+    () =>
+      maybeSingle(
+        db,
+        "salesInvoiceShipment",
+        { companyId, id: invoiceId },
+        { columns: ["shippingCost"] }
+      )
+  ]);
+  if (lines.error) throw new Error("Failed to fetch sales invoice lines");
+  if (shipment.error) throw new Error("Failed to fetch sales invoice shipment");
+  const line = lines.data.find((row) => row.id === lineId);
+  if (!line) throw new NotFoundError("Sales invoice line not found");
+  if (line.invoiceLineType === "Comment") {
+    throw new InvalidInputError("A comment line posts nothing to change.");
+  }
+  if (postingLineRevenue(line).book !== "sales") {
+    throw new InvalidInputError(
+      "Only a line whose revenue posted to the Sales account can change account. Deferred, contract, rental, service job and fixed asset lines post through accounts their schedules and assets read."
+    );
+  }
+
+  const allocations = allocateSalesHeaderShipping(
+    lines.data,
+    shipment.data?.shippingCost ?? 0
+  );
+  const amounts = roundSalesPostingAmounts({
+    ...line,
+    allocatedHeaderShipping: allocations.get(line.id) ?? 0
+  });
+  return {
+    invoice: {
+      ...invoice,
+      postingDate: invoice.postingDate ? String(invoice.postingDate) : null
+    },
+    accountIds: line.accountId ? [line.accountId] : [],
+    target: {
+      quantity: line.quantity,
+      documentLineReference: line.salesOrderLineId
+        ? journalReference.to.salesInvoice(line.salesOrderLineId)
+        : null,
+      amount: debitSigned("Revenue", amounts.salesRevenueBase),
+      dimensions: {
+        Item: line.itemId ?? null,
+        Location: line.locationId ?? null,
+        Project: line.projectId ?? null
+      }
+    }
+  };
+}
+
+async function purchaseLineAccountFacts(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  invoiceId: string,
+  lineId: string,
+  lock: boolean
+): Promise<LineAccountFacts> {
+  const invoice = await db
+    .selectFrom("purchaseInvoice")
+    .select([
+      "id",
+      "invoiceId",
+      "status",
+      "postingDate",
+      "dateIssued",
+      "exchangeRate"
+    ])
+    .where("id", "=", invoiceId)
+    .where("companyId", "=", companyId)
+    .$if(lock, (query) => query.forUpdate())
+    .executeTakeFirst();
+  if (!invoice) throw new NotFoundError("Purchase invoice not found");
+
+  const [lines, delivery] = await inOrder([
+    () => many(db, "purchaseInvoiceLine", { invoiceId, companyId }),
+    () =>
+      maybeSingle(
+        db,
+        "purchaseInvoiceDelivery",
+        { companyId, id: invoiceId },
+        { columns: ["supplierShippingCost"] }
+      )
+  ]);
+  if (lines.error) throw new Error("Failed to fetch purchase invoice lines");
+  if (delivery.error) {
+    throw new Error("Failed to fetch purchase invoice delivery");
+  }
+  const line = lines.data.find((row) => row.id === lineId);
+  if (!line) throw new NotFoundError("Purchase invoice line not found");
+  if (line.invoiceLineType !== "G/L Account" || !line.accountId) {
+    throw new InvalidInputError(
+      "Only a G/L Account line can change account. Item, fixed asset and lease lines post through inventory, asset and lease accounts."
+    );
+  }
+
+  // Split the lines' tax as the posting did, on the invoice's tax point:
+  // the recoverable share went to Tax Paid, not to the line's account.
+  const taxPoint = invoice.dateIssued ?? invoice.postingDate;
+  const taxCodes = await loadTaxCodes(
+    db,
+    companyId,
+    lines.data.map((row) => row.taxCodeId),
+    taxPoint ? String(taxPoint) : null
+  );
+  const amounts = calculatePurchasePostingAmounts({
+    lines: withPurchaseTax(lines.data, taxCodes),
+    exchangeRate: invoice.exchangeRate ?? 1,
+    supplierShippingCost: delivery.data?.supplierShippingCost ?? 0
+  }).find((row) => row.id === line.id);
+  if (!amounts) throw new Error("Failed to compute the line's posted amount");
+  return {
+    invoice: {
+      ...invoice,
+      postingDate: invoice.postingDate ? String(invoice.postingDate) : null
+    },
+    accountIds: [line.accountId],
+    target: {
+      quantity: amounts.inventoryQuantity,
+      documentLineReference: line.purchaseOrderLineId
+        ? journalReference.to.purchaseInvoice(line.purchaseOrderLineId)
+        : null,
+      // The posting debits the line's account.
+      amount: round(amounts.totalBaseCost),
+      dimensions: {
+        Location: line.locationId ?? null,
+        CostCenter: line.costCenterId ?? null,
+        Project: line.projectId ?? null,
+        ProjectElement: line.projectElementId ?? null
+      }
+    }
+  };
+}
+
+async function invoiceLineLegs(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  invoiceId: string,
+  sourceType: "Sales Invoice" | "Purchase Invoice"
+): Promise<InvoiceLineLeg[]> {
+  const rows = await db
+    .selectFrom("journalLine")
+    .innerJoin("journal", (join) =>
+      join
+        .onRef("journal.id", "=", "journalLine.journalId")
+        .onRef("journal.companyId", "=", "journalLine.companyId")
+    )
+    .leftJoin("account", "account.id", "journalLine.accountId")
+    .select([
+      "journalLine.id",
+      "journalLine.accountId",
+      "journalLine.amount",
+      "journalLine.quantity",
+      "journalLine.description",
+      "journalLine.documentType",
+      "journalLine.documentId",
+      "journalLine.externalDocumentId",
+      "journalLine.documentLineReference",
+      "journalLine.journalLineReference",
+      "journalLine.accountDefaultRole",
+      sql<string>`"journal"."postingDate"::text`.as("postingDate"),
+      "account.class as accountClass"
+    ])
+    .where("journalLine.companyId", "=", companyId)
+    .where("journalLine.documentType", "=", "Invoice")
+    .where("journalLine.documentId", "=", invoiceId)
+    .where("journal.sourceType", "=", sourceType)
+    .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+    .execute();
+  if (rows.length === 0) return [];
+
+  const dimensionRows = await db
+    .selectFrom("journalLineDimension")
+    .innerJoin("dimension", "dimension.id", "journalLineDimension.dimensionId")
+    .select([
+      "journalLineDimension.journalLineId",
+      "journalLineDimension.valueId",
+      "dimension.entityType"
+    ])
+    .where("journalLineDimension.companyId", "=", companyId)
+    .where(
+      "journalLineDimension.journalLineId",
+      "in",
+      rows.map((row) => row.id)
+    )
+    .execute();
+  const dimensions = new Map<string, Record<string, string>>();
+  for (const row of dimensionRows) {
+    const values = dimensions.get(row.journalLineId) ?? {};
+    values[row.entityType] = row.valueId;
+    dimensions.set(row.journalLineId, values);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    accountClass: isAccountClass(row.accountClass) ? row.accountClass : null,
+    amount: Number(row.amount),
+    quantity: Number(row.quantity),
+    dimensions: dimensions.get(row.id) ?? {}
+  }));
+}
+
+/**
+ * Tries the line's own account, then, for a sales line, every account the
+ * posting credited as its Sales Account. Sales posting never reads the line's
+ * account (convert copies the order line's into it), so it holds the amount
+ * only once a change moved it there.
+ */
+export function locateInvoiceLinePosition(
+  legs: readonly InvoiceLineLeg[],
+  side: "sales" | "purchase",
+  lineAccountIds: readonly string[],
+  target: Omit<InvoiceLinePositionTarget, "accountId">
+): InvoiceLinePositionMatch {
+  const accountIds = new Set(lineAccountIds);
+  if (side === "sales") {
+    for (const leg of legs) {
+      if (leg.description === "Sales Account" && leg.accountId) {
+        accountIds.add(leg.accountId);
+      }
+    }
+  }
+  for (const accountId of accountIds) {
+    const match = findInvoiceLinePosition(legs, { ...target, accountId });
+    // A tie on any account ends the search: the line's group may be either.
+    if (match.refusal !== "missing") return match;
+  }
+  return { position: null, refusal: "missing" };
+}
+
+const LINE_POSITION_REFUSALS = {
+  missing:
+    "This line's posted amount could not be found on its account, so it cannot change account. Record a journal entry to correct it instead.",
+  ambiguous:
+    "Another line of this invoice posted the same amount with the same quantity and dimensions, so this line's posting cannot be told apart from it. Record a journal entry to correct it instead."
+} as const;
+
+/** Runs every refusal that does not depend on the new account. `lock` reads
+ *  the invoice FOR UPDATE: pass it only inside the change's transaction. */
+async function readInvoiceLinePosition(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  args: { side: "sales" | "purchase"; invoiceId: string; lineId: string },
+  lock: boolean
+): Promise<{ facts: LineAccountFacts; position: InvoiceLinePosition }> {
+  const { side, invoiceId, lineId } = args;
+  const facts =
+    side === "sales"
+      ? await salesLineAccountFacts(db, companyId, invoiceId, lineId, lock)
+      : await purchaseLineAccountFacts(db, companyId, invoiceId, lineId, lock);
+  if (!isPostedInvoice(facts.invoice)) {
+    throw new InvalidInputError(
+      facts.invoice.status === "Voided"
+        ? "A voided invoice's lines cannot change account."
+        : "Only a posted invoice's lines can change account. Edit the line while the invoice is a Draft."
+    );
+  }
+  // Before the cutover another system kept the books: the invoice's journal
+  // was superseded by the opening balance.
+  await refuseVoidBeforeCutover(
+    db,
+    companyId,
+    facts.invoice.postingDate,
+    LINE_ACCOUNT_CHANGE_BEFORE_CUTOVER_ERROR
+  );
+
+  // The project ledger holds a charged line's cost against the project's
+  // account, which replaced the line's own.
+  const projectCharge = await db
+    .selectFrom("projectLedger")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("documentId", "=", invoiceId)
+    .where("documentLineId", "=", lineId)
+    .executeTakeFirst();
+  if (projectCharge) {
+    throw new InvalidInputError(
+      "This line is charged to a project, which posted it to the project's account. Record a journal entry to correct it instead."
+    );
+  }
+
+  const legs = await invoiceLineLegs(
+    db,
+    companyId,
+    invoiceId,
+    LINE_ACCOUNT_SIDES[side].sourceType
+  );
+  const match = locateInvoiceLinePosition(
+    legs,
+    side,
+    facts.accountIds,
+    facts.target
+  );
+  if (!match.position) {
+    throw new InvalidInputError(LINE_POSITION_REFUSALS[match.refusal]);
+  }
+  const { position } = match;
+
+  const eliminated = await db
+    .selectFrom("intercompanyEliminationLine")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("journalLineId", "in", position.groupLegIds)
+    .executeTakeFirst();
+  if (eliminated) {
+    throw new InvalidInputError(
+      "Intercompany eliminations read this line's posted account, so it cannot change. Record a journal entry to correct it instead."
+    );
+  }
+
+  return { facts, position };
+}
+
+export const invoiceLinePostedAccountInput = z.object({
+  side: z.enum(["sales", "purchase"]),
+  invoiceId: z.string().min(1),
+  lineId: z.string().min(1)
+});
+
+export type InvoiceLinePostedAccount = {
+  invoiceId: string;
+  lineId: string;
+  accountId: string;
+  accountNumber: string | null;
+  accountName: string | null;
+  /** The amount on the account, unsigned. */
+  amount: number;
+  postingDate: string;
+};
+
+/** The journal match `changeInvoiceLineAccount` moves, never the line's
+ *  `accountId`; refused with the change's own messages. */
+export async function getInvoiceLinePostedAccount(
+  ctx: ServiceContext,
+  raw: z.input<typeof invoiceLinePostedAccountInput>
+): Promise<InvoiceLinePostedAccount> {
+  const args = invoiceLinePostedAccountInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const { position } = await readInvoiceLinePosition(
+    db,
+    ctx.company.id,
+    args,
+    false
+  );
+  const account = await db
+    .selectFrom("account")
+    .select(["number", "name"])
+    .where("id", "=", position.leg.accountId)
+    .where("companyGroupId", "=", ctx.company.groupId)
+    .executeTakeFirst();
+  return {
+    invoiceId: args.invoiceId,
+    lineId: args.lineId,
+    accountId: position.leg.accountId,
+    accountNumber: account?.number ?? null,
+    accountName: account?.name ?? null,
+    amount: Math.abs(position.amount),
+    postingDate: position.postingDate
+  };
+}
+
+/** One journal dated on the original posting, in its period, which must be
+ *  Open; then the line records the new account. */
+export async function changeInvoiceLineAccount(
+  ctx: ServiceContext,
+  raw: z.input<typeof changeInvoiceLineAccountInput>
+) {
+  const { side, invoiceId, lineId, accountId } =
+    changeInvoiceLineAccountInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const { label, sourceType, accountClasses } = LINE_ACCOUNT_SIDES[side];
+
+  const postingStatus = await journalPostingStatus(db, companyId);
+
+  return db.transaction().execute(async (trx) => {
+    await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+    // Reads the invoice FOR UPDATE: a second change, or a void, waits.
+    const { facts, position } = await readInvoiceLinePosition(
+      trx,
+      companyId,
+      { side, invoiceId, lineId },
+      true
+    );
+
+    const to = await trx
+      .selectFrom("account")
+      .select(["id", "number", "name", "class", "active", "isGroup"])
+      .where("id", "=", accountId)
+      .where("companyGroupId", "=", ctx.company.groupId)
+      .executeTakeFirst();
+    const toClass = accountClasses.find((c) => c === to?.class);
+    if (!to || !to.active || to.isGroup || !toClass) {
+      throw new InvalidInputError(
+        `Choose an active ${new Intl.ListFormat("en", { type: "disjunction" }).format(accountClasses)} account that is not a group.`
+      );
+    }
+    if (position.leg.accountId === to.id) {
+      throw new InvalidInputError(
+        "The line is already posted to this account."
+      );
+    }
+    const targetRefusal = lineAccountChangeTargetRefusal(position, to);
+    if (targetRefusal) throw new InvalidInputError(targetRefusal);
+
+    // A Provisional journal has no period.
+    const postingDate = position.postingDate;
+    let accountingPeriodId: string | null = null;
+    if (postingStatus === "Posted") {
+      const period = await trx
+        .selectFrom("accountingPeriod")
+        .select([
+          "closeStatus",
+          "closedAt",
+          "fiscalYear",
+          "periodNumber",
+          sql<string>`"startDate"::text`.as("startDate"),
+          sql<string>`"endDate"::text`.as("endDate")
+        ])
+        .where("companyId", "=", companyId)
+        .where("startDate", "<=", postingDate)
+        .where("endDate", ">=", postingDate)
+        .orderBy("startDate")
+        // FOR UPDATE, as `resolveAccountingPeriod` locks it next: two
+        // changes that each held a share lock would deadlock on the upgrade.
+        .forUpdate()
+        .executeTakeFirst();
+      const refusal = period ? lineAccountChangePeriodRefusal(period) : null;
+      if (refusal) throw new InvalidInputError(refusal);
+      accountingPeriodId = (
+        await resolveAccountingPeriod(trx, companyId, postingDate, "historical")
+      ).id;
+    }
+
+    const lines = buildLineAccountChangeLines(
+      position,
+      { accountId: to.id, accountClass: toClass },
+      companyId
+    );
+    const journalEntryId = await getNextSequence(
+      trx,
+      "journalEntry",
+      companyId
+    );
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId,
+        accountingPeriodId,
+        description: `Account change ${label} ${facts.invoice.invoiceId}`,
+        postingDate,
+        companyId,
+        sourceType,
+        status: postingStatus,
+        postedAt: datetime.timestamp(),
+        postedBy: userId,
+        createdBy: userId
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const lineIds = await allocateJournalLineIds(trx, lines.length);
+    await trx
+      .insertInto("journalLine")
+      .values(
+        lines.map((line, index) => ({
+          ...line,
+          id: lineIds[index]!,
+          journalId: journal.id,
+          createdBy: userId
+        }))
+      )
+      .execute();
+    // Both lines take the posted line's dimensions. One call each: the helper
+    // maps an original line to a single copy.
+    for (const changeLineId of lineIds) {
+      await copyJournalLineDimensions(trx, {
+        companyId,
+        reversals: [
+          { originalLineId: position.leg.id, reversingLineId: changeLineId }
+        ]
+      });
+    }
+
+    const lineUpdate = {
+      accountId: to.id,
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    };
+    const recorded =
+      side === "sales"
+        ? await trx
+            .updateTable("salesInvoiceLine")
+            .set(lineUpdate)
+            .where("id", "=", lineId)
+            .where("invoiceId", "=", invoiceId)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst()
+        : await trx
+            .updateTable("purchaseInvoiceLine")
+            .set(lineUpdate)
+            .where("id", "=", lineId)
+            .where("invoiceId", "=", invoiceId)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst();
+    if (Number(recorded.numUpdatedRows) !== 1) {
+      throw new Error("Failed to record the line's new account");
+    }
+
+    return {
+      invoiceId,
+      lineId,
+      journalId: journal.id,
+      journalEntryId,
+      fromAccountId: position.leg.accountId,
+      toAccountId: to.id,
+      amount: Math.abs(position.amount),
+      postingDate
+    };
+  });
+}
+
+export const ROUNDING_LINE_DESCRIPTION = "Rounding";
+
+export const adjustPurchaseInvoiceRoundingInput = z.object({
+  invoiceId: z.string().min(1),
+  targetTotal: z.number().finite()
+});
+
+export const ROUNDING_BEFORE_CUTOVER_ERROR =
+  "This invoice is from before your accounting cutover. Record a journal entry to correct it instead.";
+
+/** Statuses whose lines are never changed for rounding. */
+const ROUNDING_REFUSED_STATUSES: Record<string, string> = {
+  Pending: "The invoice is being posted. Try again in a moment.",
+  Voided: "A voided invoice cannot be adjusted for rounding."
+};
+
+/**
+ * Brings a purchase invoice's total to `targetTotal` (the amount the supplier
+ * actually charged) with one G/L line on the company's default rounding
+ * account. The invoice's other lines, inventory lines included, keep their
+ * prices, so receipts and purchase orders are untouched. Setting the same
+ * total again changes nothing; a total the other lines already match removes
+ * the rounding line.
+ *
+ * On a posted invoice it also posts the change as one journal, dated on the
+ * invoice's posting date in its period (which must be Open): the rounding
+ * account against the invoice's own Accounts Payable account, keyed to the
+ * invoice, so payments and balances read the new total and a void reverses
+ * it. A decrease is refused when it would take the total below what is
+ * already paid.
+ */
+export async function adjustPurchaseInvoiceRounding(
+  ctx: ServiceContext,
+  raw: z.input<typeof adjustPurchaseInvoiceRoundingInput>
+) {
+  const { invoiceId, targetTotal } =
+    adjustPurchaseInvoiceRoundingInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const postingStatus = await journalPostingStatus(db, companyId);
+
+  return withTransaction(db, async (trx) => {
+    // FOR UPDATE: a void locks the invoice before it reads the journal it
+    // reverses, so it reverses an adjustment that committed first.
+    const invoice = await trx
+      .selectFrom("purchaseInvoice")
+      .select([
+        "id",
+        "invoiceId",
+        "status",
+        "currencyCode",
+        "exchangeRate",
+        sql<string | null>`"postingDate"::text`.as("postingDate")
+      ])
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!invoice) throw new NotFoundError("Purchase invoice not found");
+    const refusedStatus = invoice.status
+      ? ROUNDING_REFUSED_STATUSES[invoice.status]
+      : undefined;
+    if (refusedStatus) throw new InvalidInputError(refusedStatus);
+    const posted = invoice.status !== "Draft";
+    if (posted) {
+      // A posted invoice's adjustment posts a journal.
+      if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+        throw new ForbiddenError(
+          "Adjusting a posted invoice needs Edit on Journal Entries."
+        );
+      }
+      await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+      await refuseVoidBeforeCutover(
+        trx,
+        companyId,
+        invoice.postingDate,
+        ROUNDING_BEFORE_CUTOVER_ERROR
+      );
+    }
+
+    const [defaults, decimals, lines, delivery] = await Promise.all([
+      trx
+        .selectFrom("accountDefault")
+        .select("roundingAccount")
+        .where("companyId", "=", companyId)
+        .executeTakeFirst(),
+      sharedPostings.currencyDecimals(trx, companyId, invoice.currencyCode),
+      trx
+        .selectFrom("purchaseInvoiceLine")
+        .select([
+          "id",
+          "invoiceLineType",
+          "accountId",
+          "description",
+          "purchaseOrderLineId",
+          "quantity",
+          "unitPrice",
+          "shippingCost",
+          "taxAmount",
+          "sortOrder"
+        ])
+        .where("invoiceId", "=", invoiceId)
+        .where("companyId", "=", companyId)
+        .execute(),
+      trx
+        .selectFrom("purchaseInvoiceDelivery")
+        .select("supplierShippingCost")
+        .where("id", "=", invoiceId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst()
+    ]);
+
+    const roundingAccountId = defaults?.roundingAccount;
+    if (!roundingAccountId) {
+      throw new InvalidInputError(
+        "Set a Rounding Account in the account defaults first."
+      );
+    }
+
+    // The account alone is not enough: a company may use its rounding
+    // account for ordinary expense lines, which this must never rewrite.
+    const isRoundingLine = (line: (typeof lines)[number]) =>
+      line.invoiceLineType === "G/L Account" &&
+      line.accountId === roundingAccountId &&
+      line.description === ROUNDING_LINE_DESCRIPTION &&
+      !line.purchaseOrderLineId;
+    const roundingLines = lines.filter(isRoundingLine);
+    if (roundingLines.length > 1) {
+      throw new InvalidInputError(
+        "The invoice has more than one line on the rounding account. Remove all but one first."
+      );
+    }
+    const roundingLine = roundingLines[0];
+
+    // The same arithmetic as the `purchaseInvoices` view's document total,
+    // which balances and settlements read: base line amounts (each at its own
+    // rate) plus header freight, converted back at the invoice's rate.
+    const rate = Number(invoice.exchangeRate);
+    let baseWithoutRounding =
+      Number(delivery?.supplierShippingCost ?? 0) / (rate === 0 ? 1 : rate);
+    for (const line of lines) {
+      if (line === roundingLine) continue;
+      baseWithoutRounding +=
+        Number(line.quantity) * Number(line.unitPrice ?? 0) +
+        Number(line.shippingCost ?? 0) +
+        Number(line.taxAmount ?? 0);
+    }
+    const totalWithoutRounding = baseWithoutRounding * rate;
+
+    const result = purchaseInvoiceRoundingAmount(
+      totalWithoutRounding,
+      targetTotal,
+      decimals
+    );
+    if ("refusal" in result) throw new InvalidInputError(result.refusal);
+    const { amount } = result;
+
+    // What the posting booked for the rounding line, in base currency, and
+    // what it books now: a posted invoice moves by the difference.
+    const previousBase = roundingLine
+      ? Number(roundingLine.quantity) * Number(roundingLine.unitPrice ?? 0)
+      : 0;
+    const nextBase = amount / (rate === 0 ? 1 : rate);
+
+    if (amount === 0) {
+      if (roundingLine) {
+        await trx
+          .deleteFrom("purchaseInvoiceLine")
+          .where("id", "=", roundingLine.id)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
+    } else if (roundingLine) {
+      await trx
+        .updateTable("purchaseInvoiceLine")
+        .set({
+          quantity: 1,
+          supplierUnitPrice: amount,
+          supplierShippingCost: 0,
+          supplierTaxAmount: 0,
+          taxPercent: 0,
+          exchangeRate: invoice.exchangeRate,
+          updatedBy: userId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("id", "=", roundingLine.id)
+        .where("companyId", "=", companyId)
+        .execute();
+    } else {
+      const sortOrder =
+        lines.reduce((max, line) => Math.max(max, line.sortOrder ?? 0), 0) + 1;
+      await trx
+        .insertInto("purchaseInvoiceLine")
+        .values({
+          invoiceId,
+          companyId,
+          invoiceLineType: "G/L Account",
+          accountId: roundingAccountId,
+          description: ROUNDING_LINE_DESCRIPTION,
+          quantity: 1,
+          supplierUnitPrice: amount,
+          supplierShippingCost: 0,
+          supplierTaxAmount: 0,
+          taxPercent: 0,
+          exchangeRate: invoice.exchangeRate,
+          sortOrder,
+          createdBy: userId
+        })
+        .execute();
+    }
+
+    if (!posted) return { amount };
+
+    const journal = await postPurchaseInvoiceRoundingJournal(trx, {
+      companyId,
+      companyGroupId: ctx.company.groupId,
+      userId,
+      invoice: {
+        id: invoice.id,
+        invoiceId: invoice.invoiceId,
+        postingDate: invoice.postingDate
+      },
+      roundingAccountId,
+      previousBase,
+      nextBase,
+      postingStatus
+    });
+    return { amount, ...journal };
+  });
+}
+
+/** The posting's own signs for a G/L line and its payable: a debit to the
+ *  rounding account (signed by its class) against a credit to payables. An
+ *  amount below zero reverses both. Lines carry the payable's document keys
+ *  and share one `journalLineReference`, as a posted G/L line does. */
+export function buildRoundingJournalLines(args: {
+  amount: number;
+  rounding: { accountId: string; name: string; accountClass: AccountClass };
+  payable: {
+    accountId: string;
+    accountDefaultRole: string | null;
+    externalDocumentId: string | null;
+  };
+  invoiceId: string;
+  companyId: string;
+  journalLineReference: string;
+}) {
+  const keys = {
+    quantity: 1,
+    documentType: "Invoice" as const,
+    documentId: args.invoiceId,
+    externalDocumentId: args.payable.externalDocumentId,
+    documentLineReference: null,
+    journalLineReference: args.journalLineReference,
+    companyId: args.companyId
+  };
+  return [
+    {
+      ...keys,
+      accountId: args.rounding.accountId,
+      description: args.rounding.name,
+      amount: debitSigned(args.rounding.accountClass, args.amount)
+    },
+    {
+      ...keys,
+      accountId: args.payable.accountId,
+      accountDefaultRole: args.payable.accountDefaultRole,
+      // Role readers find payables by this description.
+      description: "Accounts Payable",
+      amount: debitSigned("Liability", -args.amount)
+    }
+  ];
+}
+
+/** Posts the change in a posted invoice's rounding line. Refuses a closed or
+ *  locked period, and a decrease below what is already paid. */
+async function postPurchaseInvoiceRoundingJournal(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    userId: string;
+    invoice: { id: string; invoiceId: string; postingDate: string | null };
+    roundingAccountId: string;
+    previousBase: number;
+    nextBase: number;
+    postingStatus: Awaited<ReturnType<typeof journalPostingStatus>>;
+  }
+): Promise<{ journalId?: string; journalEntryId?: string }> {
+  const { companyId, userId, invoice } = args;
+  const company = await trx
+    .selectFrom("company")
+    .select("baseCurrencyCode")
+    .where("id", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const baseDecimals = await sharedPostings.currencyDecimals(
+    trx,
+    companyId,
+    company.baseCurrencyCode
+  );
+  const delta = round(args.nextBase - args.previousBase, baseDecimals);
+  if (delta === 0) return {};
+
+  const postingDate = invoice.postingDate;
+  if (!postingDate) throw new Error("The posted invoice has no posting date");
+
+  const lines = await documentJournalLines(trx, companyId, {
+    documentId: invoice.id,
+    documentType: "Invoice"
+  });
+  const payable = lines.find((line) => line.description === "Accounts Payable");
+  if (!payable) {
+    throw new InvalidInputError(
+      "The invoice has no posted Accounts Payable line to adjust."
+    );
+  }
+
+  if (delta < 0) {
+    // A decrease cannot take the total below what payments and memos have
+    // already settled.
+    const totals = await trx
+      .selectFrom("purchaseInvoices")
+      .select(["balance"])
+      .where("id", "=", invoice.id)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (Number(totals?.balance ?? 0) + delta < 0) {
+      throw new InvalidInputError(
+        "The invoice is already paid past the lower total. Use a credit memo instead."
+      );
+    }
+  }
+
+  const rounding = await trx
+    .selectFrom("account")
+    .select(["id", "name", "class"])
+    .where("id", "=", args.roundingAccountId)
+    .where("companyGroupId", "=", args.companyGroupId)
+    .executeTakeFirstOrThrow();
+  if (!isAccountClass(rounding.class)) {
+    throw new InvalidInputError("The Rounding Account has no class.");
+  }
+
+  // A Provisional journal has no period.
+  let accountingPeriodId: string | null = null;
+  if (args.postingStatus === "Posted") {
+    const period = await trx
+      .selectFrom("accountingPeriod")
+      .select([
+        "closeStatus",
+        "closedAt",
+        "fiscalYear",
+        "periodNumber",
+        sql<string>`"startDate"::text`.as("startDate"),
+        sql<string>`"endDate"::text`.as("endDate")
+      ])
+      .where("companyId", "=", companyId)
+      .where("startDate", "<=", postingDate)
+      .where("endDate", ">=", postingDate)
+      .orderBy("startDate")
+      .forUpdate()
+      .executeTakeFirst();
+    const refusal = period
+      ? lineAccountChangePeriodRefusal(period, "adjusting the invoice")
+      : null;
+    if (refusal) throw new InvalidInputError(refusal);
+    accountingPeriodId = (
+      await resolveAccountingPeriod(trx, companyId, postingDate, "historical")
+    ).id;
+  }
+
+  const journalEntryId = await getNextSequence(trx, "journalEntry", companyId);
+  const journal = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId,
+      accountingPeriodId,
+      description: `Rounding Purchase Invoice ${invoice.invoiceId}`,
+      postingDate,
+      companyId,
+      sourceType: "Purchase Invoice",
+      status: args.postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+
+  const journalLines = buildRoundingJournalLines({
+    amount: delta,
+    rounding: {
+      accountId: rounding.id,
+      name: rounding.name,
+      accountClass: rounding.class
+    },
+    payable: {
+      accountId: payable.accountId!,
+      accountDefaultRole: payable.accountDefaultRole,
+      externalDocumentId: payable.externalDocumentId
+    },
+    invoiceId: invoice.id,
+    companyId,
+    journalLineReference: nanoid()
+  });
+  const lineIds = await allocateJournalLineIds(trx, journalLines.length);
+  await trx
+    .insertInto("journalLine")
+    .values(
+      journalLines.map((line, index) => ({
+        ...line,
+        id: lineIds[index]!,
+        journalId: journal.id,
+        createdBy: userId
+      }))
+    )
+    .execute();
+  // Both lines take the payable's dimensions (supplier type, location).
+  for (const lineId of lineIds) {
+    await copyJournalLineDimensions(trx, {
+      companyId,
+      reversals: [{ originalLineId: payable.id, reversingLineId: lineId }]
+    });
+  }
+
+  return { journalId: journal.id, journalEntryId };
+}
+
+export const changePurchaseInvoicePostingDateInput = z.object({
+  invoiceId: z.string().min(1),
+  postingDate: z.iso.date()
+});
+
+/** Statuses whose posting date is never moved. */
+const POSTING_DATE_CHANGE_REFUSED_STATUSES: Record<string, string> = {
+  Draft: "The invoice is not posted. Post it on the date you want.",
+  Pending: "The invoice is being posted. Try again in a moment.",
+  Voided: "A voided invoice cannot change its posting date."
+};
+
+export const POSTING_DATE_CHANGE_BEFORE_CUTOVER_ERROR =
+  "This invoice is from before your accounting cutover. Record a journal entry to correct it instead.";
+
+type PostedJournalLine = Selectable<KyselyDatabase["journalLine"]>;
+
+/**
+ * The two line sets that move a posting to another day: `leaving` negates
+ * each line on the day the invoice is on, `arriving` books each line again as
+ * it was. Both keep the line's description and document keys: a reader that
+ * sums the invoice's lines by description (a payment reads what its payable
+ * carries from the "Accounts Payable" lines) then nets the day it left to
+ * zero and finds the amount once, on the new day.
+ */
+export function buildPostingDateChangeLines(lines: PostedJournalLine[]) {
+  const copy = (line: PostedJournalLine) => ({
+    accountId: line.accountId,
+    accountDefaultRole: line.accountDefaultRole,
+    accrual: line.accrual,
+    documentType: line.documentType,
+    documentId: line.documentId,
+    externalDocumentId: line.externalDocumentId,
+    documentLineReference: line.documentLineReference,
+    journalLineReference: line.journalLineReference,
+    companyId: line.companyId
+  });
+  return {
+    leaving: lines.map((line) => ({
+      ...copy(line),
+      description: line.description,
+      amount: -line.amount,
+      quantity: -line.quantity
+    })),
+    arriving: lines.map((line) => ({
+      ...copy(line),
+      description: line.description,
+      amount: line.amount,
+      quantity: line.quantity
+    }))
+  };
+}
+
+/** The Open period of `date`, locked until commit, or null for a Provisional
+ *  journal, which has no period.
+ *  @throws InvalidInputError when the period is Locked or Closed. */
+async function lockOpenPostingPeriod(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    date: string;
+    postingStatus: Awaited<ReturnType<typeof journalPostingStatus>>;
+  }
+): Promise<string | null> {
+  if (args.postingStatus !== "Posted") return null;
+  const period = await trx
+    .selectFrom("accountingPeriod")
+    .select([
+      "closeStatus",
+      "closedAt",
+      "fiscalYear",
+      "periodNumber",
+      sql<string>`"startDate"::text`.as("startDate"),
+      sql<string>`"endDate"::text`.as("endDate")
+    ])
+    .where("companyId", "=", args.companyId)
+    .where("startDate", "<=", args.date)
+    .where("endDate", ">=", args.date)
+    .orderBy("startDate")
+    .forUpdate()
+    .executeTakeFirst();
+  const refusal = period
+    ? lineAccountChangePeriodRefusal(period, "changing the posting date")
+    : null;
+  if (refusal) throw new InvalidInputError(refusal);
+  return (
+    await resolveAccountingPeriod(trx, args.companyId, args.date, "historical")
+  ).id;
+}
+
+/** One of a posting date change's two journals: its lines with the
+ *  dimensions of the lines they copy, and its tax ledger rows. */
+async function postPostingDateChangeJournal(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    postingStatus: Awaited<ReturnType<typeof journalPostingStatus>>;
+    invoiceNumber: string;
+    postingDate: string;
+    accountingPeriodId: string | null;
+    lines: ReturnType<typeof buildPostingDateChangeLines>[
+      | "leaving"
+      | "arriving"];
+    originalLineIds: string[];
+    taxRows: (stamp: {
+      journalId: string;
+      postingDate: string;
+      createdBy: string;
+    }) => TaxLedgerRow[];
+  }
+): Promise<void> {
+  const { companyId, userId, postingDate } = args;
+  const journal = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId: await getNextSequence(trx, "journalEntry", companyId),
+      accountingPeriodId: args.accountingPeriodId,
+      description: `Posting date change Purchase Invoice ${args.invoiceNumber}`,
+      postingDate,
+      companyId,
+      sourceType: "Purchase Invoice",
+      status: args.postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  const lineIds = await allocateJournalLineIds(trx, args.lines.length);
+  await trx
+    .insertInto("journalLine")
+    .values(
+      args.lines.map((line, index) => ({
+        ...line,
+        id: lineIds[index]!,
+        journalId: journal.id,
+        createdBy: userId
+      }))
+    )
+    .execute();
+  await copyJournalLineDimensions(trx, {
+    companyId,
+    reversals: args.originalLineIds.map((originalLineId, index) => ({
+      originalLineId,
+      reversingLineId: lineIds[index]!
+    }))
+  });
+  const taxRows = args.taxRows({
+    journalId: journal.id,
+    postingDate,
+    createdBy: userId
+  });
+  if (taxRows.length > 0) {
+    await trx.insertInto("taxLedger").values(taxRows).execute();
+  }
+}
+
+/**
+ * Moves a posted purchase invoice to another posting date. Posted journals
+ * are never edited: one journal takes the invoice's lines off the day it is
+ * on, another books them on the new day, and the tax ledger moves with them.
+ * The invoice keeps its number, status, due date, settlements, payment
+ * requests and Ramp bill.
+ *
+ * The date passes the rules of a post on that date
+ * (`previewPurchaseInvoicePostingDate`); both periods must be Open.
+ *
+ * @throws InvalidInputError for an invoice that is not posted, the date it is
+ *   already on, a date the post would refuse, a Locked or Closed period, an
+ *   invoice that moved stock or cost, charged a project or is read by an
+ *   intercompany elimination, or a date after its first payment.
+ * @throws ForbiddenError without Edit on Journal Entries.
+ */
+export async function changePurchaseInvoicePostingDate(
+  ctx: ServiceContext,
+  raw: z.input<typeof changePurchaseInvoicePostingDateInput>
+) {
+  const { invoiceId, postingDate: requested } =
+    changePurchaseInvoicePostingDateInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenError(
+      "Changing a posting date needs Edit on Journal Entries."
+    );
+  }
+  // The post's own date rules. They read outside the transaction, as the
+  // post's first check does; the periods are locked again below.
+  const [postingStatus, { postingDate }] = await Promise.all([
+    journalPostingStatus(db, companyId),
+    previewPurchaseInvoicePostingDate(ctx, {
+      invoiceId,
+      postingDate: requested
+    })
+  ]);
+
+  return withTransaction(db, async (trx) => {
+    await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+    // FOR UPDATE: a void, a rounding adjustment or a line account change
+    // waits, so the lines read below are every line the invoice has.
+    const invoice = await trx
+      .selectFrom("purchaseInvoice")
+      .select([
+        "id",
+        "invoiceId",
+        "status",
+        sql<string | null>`"postingDate"::text`.as("postingDate")
+      ])
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!invoice) throw new NotFoundError("Purchase invoice not found");
+    const refusedStatus = invoice.status
+      ? POSTING_DATE_CHANGE_REFUSED_STATUSES[invoice.status]
+      : undefined;
+    if (refusedStatus) throw new InvalidInputError(refusedStatus);
+    const previousPostingDate = invoice.postingDate;
+    if (!previousPostingDate) {
+      throw new InvalidInputError(POSTING_DATE_CHANGE_REFUSED_STATUSES.Draft!);
+    }
+    if (previousPostingDate === postingDate) {
+      throw new InvalidInputError(
+        `The invoice is already posted on ${postingDate}.`
+      );
+    }
+    await refuseVoidBeforeCutover(
+      trx,
+      companyId,
+      previousPostingDate,
+      POSTING_DATE_CHANGE_BEFORE_CUTOVER_ERROR
+    );
+
+    // Rows that carry a date of their own, which this change does not move.
+    const [stock, cost, project, firstSettlement] = await Promise.all([
+      trx
+        .selectFrom("itemLedger")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("documentId", "=", invoiceId)
+        .limit(1)
+        .executeTakeFirst(),
+      trx
+        .selectFrom("costLedger")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("documentId", "=", invoiceId)
+        .where("documentType", "in", ["Purchase Invoice", "Purchase Receipt"])
+        .limit(1)
+        .executeTakeFirst(),
+      trx
+        .selectFrom("projectLedger")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("documentId", "=", invoiceId)
+        .limit(1)
+        .executeTakeFirst(),
+      trx
+        .selectFrom("invoiceSettlement")
+        .select(sql<string | null>`min("appliedDate")::text`.as("appliedDate"))
+        .where("companyId", "=", companyId)
+        .where("targetPurchaseInvoiceId", "=", invoiceId)
+        .executeTakeFirst()
+    ]);
+    if (stock || cost) {
+      throw new InvalidInputError(
+        "This invoice moved stock or cost on its posting date, so its date cannot change."
+      );
+    }
+    if (project) {
+      throw new InvalidInputError(
+        "This invoice is charged to a project on its posting date, so its date cannot change."
+      );
+    }
+    const firstPaid = firstSettlement?.appliedDate?.slice(0, 10);
+    if (firstPaid && postingDate > firstPaid) {
+      throw new InvalidInputError(
+        `The invoice was first paid on ${firstPaid}. Choose a posting date on or before it.`
+      );
+    }
+
+    // The lines on the day the invoice is on: an earlier move left lines on
+    // other days, which already net to zero there.
+    const documentLines = await documentJournalLines(trx, companyId, {
+      documentId: invoiceId,
+      documentType: "Invoice"
+    });
+    const journalIds = [...new Set(documentLines.map((l) => l.journalId))];
+    const journalsOnDate =
+      journalIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("journal")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", journalIds)
+            .where("postingDate", "=", previousPostingDate)
+            .execute();
+    const onDate = new Set(journalsOnDate.map((journal) => journal.id));
+    const lines = documentLines.filter((line) => onDate.has(line.journalId));
+
+    if (lines.length > 0) {
+      const eliminated = await trx
+        .selectFrom("intercompanyEliminationLine")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where(
+          "journalLineId",
+          "in",
+          lines.map((line) => line.id)
+        )
+        .limit(1)
+        .executeTakeFirst();
+      if (eliminated) {
+        throw new InvalidInputError(
+          "Intercompany eliminations read this invoice's posted lines, so its date cannot change."
+        );
+      }
+
+      // Earlier day first: two changes then lock the periods in one order.
+      const [firstDate, secondDate] = [previousPostingDate, postingDate].sort();
+      const firstPeriodId = await lockOpenPostingPeriod(trx, {
+        companyId,
+        date: firstDate!,
+        postingStatus
+      });
+      const secondPeriodId = await lockOpenPostingPeriod(trx, {
+        companyId,
+        date: secondDate!,
+        postingStatus
+      });
+      const periodIdOf = (date: string) =>
+        date === firstDate ? firstPeriodId : secondPeriodId;
+
+      const { leaving, arriving } = buildPostingDateChangeLines(lines);
+      const taxRows = (
+        await trx
+          .selectFrom("taxLedger")
+          .selectAll()
+          .where("companyId", "=", companyId)
+          .where("documentType", "=", "Purchase Invoice")
+          .where("documentId", "=", invoiceId)
+          .where("postingDate", "=", previousPostingDate)
+          .execute()
+      ).map(
+        ({ id: _id, createdAt: _createdAt, updatedBy: _updatedBy, ...row }) =>
+          row
+      ) as TaxLedgerRow[];
+      const journal = {
+        companyId,
+        userId,
+        postingStatus,
+        invoiceNumber: invoice.invoiceId,
+        originalLineIds: lines.map((line) => line.id)
+      };
+      await postPostingDateChangeJournal(trx, {
+        ...journal,
+        postingDate: previousPostingDate,
+        accountingPeriodId: periodIdOf(previousPostingDate),
+        lines: leaving,
+        taxRows: (stamp) => negateTaxLedgerRows(taxRows, stamp)
+      });
+      await postPostingDateChangeJournal(trx, {
+        ...journal,
+        postingDate,
+        accountingPeriodId: periodIdOf(postingDate),
+        lines: arriving,
+        taxRows: (stamp) => taxRows.map((row) => ({ ...row, ...stamp }))
+      });
+    }
+
+    const moved = await trx
+      .updateTable("purchaseInvoice")
+      .set({ postingDate, updatedBy: userId, updatedAt: datetime.timestamp() })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .executeTakeFirst();
+    if (!moved) throw new Error("Failed to record the new posting date");
+
+    return { invoiceId, previousPostingDate, postingDate };
+  });
+}
+
+// Posting a pre-cutover purchase invoice to the GL.
+//
+// An invoice posted before the accounting cutover whose lines were priced
+// after it has a payable in the sub-ledger and none in the GL: the enable
+// superseded its journal and took no payable for it into the opening
+// journal, and a price entered later wrote no journal. Its payments are then
+// refused for want of a control line. This posts the journal Carbon's own
+// posting would write for it today, through the same builder: the PO lines as
+// they stood before this invoice, the receipts and cost layers as they are.
+
+/** The journal description's suffix, after "Purchase Invoice <number>". */
+export const LEDGER_POSTING_DESCRIPTION_SUFFIX = "(posted after cutover)";
+
+export const purchaseInvoiceLedgerPostingInput = z.object({
+  invoiceId: z.string().min(1),
+  postingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date is required"),
+  /** The account for value the opening balance already holds; the company's
+   *  Migration Clearing account when absent. */
+  openingOffsetAccountId: z.string().min(1).optional()
+});
+
+export type PurchaseInvoiceLedgerGap =
+  | {
+      eligible: true;
+      cutoverDate: string;
+      /** The first day on or after the cutover in a period still Open. */
+      defaultPostingDate: string;
+      /** The offset for value the opening balance holds, unless one is
+       *  chosen: the company's Migration Clearing account. */
+      defaultOffsetAccountId: string | null;
+    }
+  | { eligible: false; reason: string };
+
+/** Why the period of `postingDate` refuses the journal, or null. A journal
+ *  before the cutover's first period has none to check; the posting's
+ *  `resolveAccountingPeriod` decides it. `forUpdate` holds the period
+ *  against a close while the posting writes. */
+async function ledgerPostingPeriodRefusal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  postingDate: string,
+  forUpdate = false
+): Promise<string | null> {
+  let query = db
+    .selectFrom("accountingPeriod")
+    .select([
+      "closeStatus",
+      "closedAt",
+      "fiscalYear",
+      "periodNumber",
+      sql<string>`"startDate"::text`.as("startDate"),
+      sql<string>`"endDate"::text`.as("endDate")
+    ])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", postingDate)
+    .where("endDate", ">=", postingDate)
+    .orderBy("startDate");
+  if (forUpdate) query = query.forUpdate();
+  const period = await query.executeTakeFirst();
+  return period
+    ? lineAccountChangePeriodRefusal(period, "posting the invoice")
+    : null;
+}
+
+/** The first day on or after the cutover whose period is Open: the cutover
+ *  itself when its period is, else the start of the first Open period after
+ *  it. The cutover when no period after it is Open (the posting refuses). */
+async function firstOpenLedgerDate(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  cutoverDate: string
+): Promise<string> {
+  const periods = await db
+    .selectFrom("accountingPeriod")
+    .select([
+      "closeStatus",
+      "closedAt",
+      sql<string>`"startDate"::text`.as("startDate")
+    ])
+    .where("companyId", "=", companyId)
+    .where("endDate", ">=", cutoverDate)
+    .orderBy("startDate")
+    .execute();
+  const open = periods.find(
+    (period) => period.closeStatus === "Open" && !period.closedAt
+  );
+  if (!open) return cutoverDate;
+  return open.startDate > cutoverDate ? open.startDate : cutoverDate;
+}
+
+const LEDGER_JOURNAL_SOURCES = ["Purchase Invoice", "Opening Balance"];
+
+/**
+ * Whether a purchase invoice is one this posting is for: Open with nothing
+ * applied, posted before the cutover, not settled outside Carbon at the
+ * enable, with an amount, and no payable in any journal (the test the
+ * payment posting refuses on, so a second run finds one and stops).
+ */
+export async function purchaseInvoiceLedgerGap(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  invoiceId: string
+): Promise<PurchaseInvoiceLedgerGap> {
+  // One read decides most invoices: the stored status (not the view's, which
+  // says Overdue for an Open invoice past due), the posting date and the
+  // cutover. A page load pays only this.
+  const invoice = await db
+    .selectFrom("purchaseInvoice as invoice")
+    .innerJoin(
+      "companySettings as settings",
+      "settings.id",
+      "invoice.companyId"
+    )
+    .leftJoin("accountingCutoverIgnoredInvoice as ignored", (join) =>
+      join
+        .onRef("ignored.invoiceId", "=", "invoice.id")
+        .onRef("ignored.companyId", "=", "invoice.companyId")
+    )
+    .leftJoin(
+      "accountDefault as defaults",
+      "defaults.companyId",
+      "invoice.companyId"
+    )
+    .select([
+      "invoice.status",
+      sql<string | null>`"invoice"."postingDate"::text`.as("postingDate"),
+      sql<string | null>`"settings"."accountingCutoverDate"::text`.as(
+        "cutoverDate"
+      ),
+      "ignored.invoiceId as ignoredInvoiceId",
+      "defaults.migrationClearingAccount"
+    ])
+    .where("invoice.id", "=", invoiceId)
+    .where("invoice.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!invoice) throw new NotFoundError("Purchase invoice not found");
+  const { cutoverDate } = invoice;
+  if (!cutoverDate) {
+    return { eligible: false, reason: "Accounting has no cutover yet." };
+  }
+  if (invoice.status !== "Open") {
+    return {
+      eligible: false,
+      reason: "Only an Open invoice with no payment applied can be posted."
+    };
+  }
+  if (
+    !invoice.postingDate ||
+    !isBeforeCutover(invoice.postingDate, cutoverDate)
+  ) {
+    return {
+      eligible: false,
+      reason:
+        "Only an invoice posted before the accounting cutover can be posted this way."
+    };
+  }
+  if (invoice.ignoredInvoiceId) {
+    return {
+      eligible: false,
+      reason: "The cutover recorded this invoice as settled before it."
+    };
+  }
+
+  const [amounts, controls, defaultPostingDate] = await Promise.all([
+    db
+      .selectFrom("purchaseInvoices")
+      .select(["status", "orderTotal"])
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow(),
+    readTargetControlLines(db, companyId, [invoiceId]),
+    firstOpenLedgerDate(db, companyId, cutoverDate)
+  ]);
+  const total = Number(amounts.orderTotal ?? 0);
+  if (Math.abs(total) <= EPSILON) {
+    return { eligible: false, reason: "The invoice has no amount to post." };
+  }
+  // The view's status, not its balance: the balance is rounded to the
+  // invoice's currency, so it differs from the total with nothing applied.
+  if (amounts.status === "Partially Paid" || amounts.status === "Paid") {
+    return {
+      eligible: false,
+      reason: "A payment or memo is applied to the invoice."
+    };
+  }
+  const hasPayable = controls.some(
+    (line) =>
+      line.documentType === "Invoice" &&
+      (PAYABLE_POSTING_DESCRIPTIONS as readonly string[]).includes(
+        line.description ?? ""
+      ) &&
+      LEDGER_JOURNAL_SOURCES.includes(line.sourceType ?? "")
+  );
+  if (hasPayable) {
+    return {
+      eligible: false,
+      reason: "The invoice's payable is already in the GL."
+    };
+  }
+  return {
+    eligible: true,
+    cutoverDate,
+    defaultPostingDate,
+    defaultOffsetAccountId: invoice.migrationClearingAccount ?? null
+  };
+}
+
+/** A layer the variance never writes to: units received before the cutover
+ *  of an item that had none left at it. */
+const NO_OPENING_LAYER = "no-opening-layer";
+
+type LedgerOffsetAccount = { id: string; name: string; class: AccountClass };
+
+type PurchaseInvoiceLedgerPlan = {
+  invoice: {
+    id: string;
+    invoiceId: string;
+    supplierId: string | null;
+    supplierReference: string | null;
+  };
+  /** The journal lines, with their dimensions, in order. */
+  lines: PurchaseInvoiceJournalLine[];
+  /** Adjustment rows on cost layers, and the Average cost changes. */
+  costLedgerInserts: Insertable<KyselyDatabase["costLedger"]>[];
+  averageCostChanges: { itemId: string; quantity: number; value: number }[];
+  /** Each asset's new cost, and whether a Draft asset goes Active. */
+  assetWrites: {
+    assetId: string;
+    acquisitionCost: number;
+    activate: boolean;
+  }[];
+  dimensionIdByEntity: Map<string, string>;
+  /** Some of the invoice is value the opening balance already holds. */
+  hasOpeningValue: boolean;
+};
+
+/** No plan yet: part of the invoice is value the opening balance holds, and
+ *  neither the request nor the company names the account to offset it. */
+type OffsetAccountRequired = { offsetAccountRequired: true };
+
+const OFFSET_ACCOUNT_REQUIRED_MESSAGE =
+  "Part of this invoice is already in the opening balance. Choose the account to offset it against.";
+
+/**
+ * The journal and sub-ledger rows of posting `invoiceId` to the GL on
+ * `postingDate`. Reads only; the preview and the posting share it.
+ */
+async function planPurchaseInvoiceLedgerPosting(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    invoiceId: string;
+    cutoverDate: string;
+    postingDate: string;
+    openingOffsetAccountId?: string;
+  }
+): Promise<PurchaseInvoiceLedgerPlan | OffsetAccountRequired> {
+  const { companyId, invoiceId, cutoverDate, postingDate } = args;
+  const refuse = (message: string): never => {
+    throw new InvalidInputError(message);
+  };
+
+  // Two rounds of reads: the invoice, its lines and the company's defaults,
+  // then everything the lines name.
+  const [invoice, lines, defaults, dimensions] = await Promise.all([
+    db
+      .selectFrom("purchaseInvoice as invoice")
+      .leftJoin("supplier", (join) =>
+        join
+          .onRef("supplier.id", "=", "invoice.supplierId")
+          .onRef("supplier.companyId", "=", "invoice.companyId")
+      )
+      .leftJoin("purchaseInvoiceDelivery as delivery", (join) =>
+        join
+          .onRef("delivery.id", "=", "invoice.id")
+          .onRef("delivery.companyId", "=", "invoice.companyId")
+      )
+      .select([
+        "invoice.id",
+        "invoice.invoiceId",
+        "invoice.supplierId",
+        "invoice.supplierReference",
+        "invoice.exchangeRate",
+        "supplier.supplierTypeId",
+        "supplier.intercompanyCompanyId",
+        "delivery.supplierShippingCost"
+      ])
+      .where("invoice.id", "=", invoiceId)
+      .where("invoice.companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("purchaseInvoiceLine")
+      .select([
+        "id",
+        "invoiceLineType",
+        "quantity",
+        "conversionFactor",
+        "unitPrice",
+        "shippingCost",
+        "taxAmount",
+        "supplierUnitPrice",
+        "supplierShippingCost",
+        "taxCodeId",
+        "projectId",
+        "purchaseOrderLineId",
+        "itemId",
+        "assetId",
+        "accountId",
+        "locationId",
+        "costCenterId"
+      ])
+      .where("invoiceId", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .where("invoiceLineType", "!=", "Comment")
+      .orderBy("createdAt")
+      .orderBy("id")
+      .execute(),
+    getDefaultPostingGroup(db, companyId),
+    db
+      .selectFrom("dimension")
+      .select(["id", "entityType"])
+      .where("companyGroupId", "=", args.companyGroupId)
+      .where("active", "=", true)
+      .execute()
+  ]);
+  if (!invoice) throw new NotFoundError("Purchase invoice not found");
+  if (defaults.error || !defaults.data) {
+    throw new Error("Failed to read the account defaults");
+  }
+  const accountDefaults = defaults.data;
+  if (invoice.intercompanyCompanyId) {
+    refuse("An intercompany invoice cannot be posted this way.");
+  }
+
+  // What this posting does not handle.
+  const seenPurchaseOrderLines = new Set<string>();
+  for (const line of lines) {
+    if (line.taxCodeId) {
+      refuse("A line with a tax code cannot be posted this way.");
+    }
+    if (line.invoiceLineType === "Lease") {
+      refuse("A lease line cannot be posted this way.");
+    }
+    if (line.projectId) {
+      refuse("A line charged to a project cannot be posted this way.");
+    }
+    if (isItemLineType(line.invoiceLineType) && !line.purchaseOrderLineId) {
+      refuse(
+        "A line received with the invoice (no purchase order) cannot be posted this way."
+      );
+    }
+    if (line.purchaseOrderLineId) {
+      if (seenPurchaseOrderLines.has(line.purchaseOrderLineId)) {
+        refuse("Two lines bill the same purchase order line.");
+      }
+      seenPurchaseOrderLines.add(line.purchaseOrderLineId);
+    }
+  }
+
+  // No line has a tax code (refused above), so there is no tax to split.
+  const amountsByLineId = new Map(
+    calculatePurchasePostingAmounts({
+      lines,
+      exchangeRate: Number(invoice.exchangeRate ?? 1),
+      supplierShippingCost: Number(invoice.supplierShippingCost ?? 0)
+    }).map((amounts) => [amounts.id, amounts])
+  );
+  // The builder posts nothing for a line of no quantity, or a negative one,
+  // and comment lines take no amount: Payables would not hold what is owed,
+  // and the invoice cannot be voided to post it again.
+  if (amountsByLineId.size === 0) {
+    refuse("The invoice has no line to post its amount on.");
+  }
+  for (const amounts of amountsByLineId.values()) {
+    if (
+      amounts.inventoryQuantity <= EPSILON &&
+      Math.abs(amounts.payableBaseCost) > 0.005
+    ) {
+      refuse(
+        "A line has an amount, or a share of the shipping cost, but no quantity. Give it a quantity or move its amount to another line."
+      );
+    }
+  }
+
+  const itemIds = [
+    ...new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])))
+  ];
+  const purchaseOrderLineIds = [...seenPurchaseOrderLines];
+  const assetIds = [
+    ...new Set(
+      lines.flatMap((line) =>
+        line.invoiceLineType === "Fixed Asset" && line.assetId
+          ? [line.assetId]
+          : []
+      )
+    )
+  ];
+  const glAccountIds = [
+    ...new Set(
+      lines.flatMap((line) =>
+        line.invoiceLineType === "G/L Account" && line.accountId
+          ? [line.accountId]
+          : []
+      )
+    )
+  ];
+  const hasItems = itemIds.length > 0;
+  const hasOrderLines = purchaseOrderLineIds.length > 0;
+
+  const [
+    items,
+    itemCosts,
+    purchaseOrderLines,
+    assets,
+    glAccounts,
+    invoicedBeforeRows,
+    receipts,
+    receiptJournalLines,
+    receiptLayers,
+    openingLayers,
+    onHand
+  ] = await Promise.all([
+    hasItems
+      ? db
+          .selectFrom("item")
+          .select(["id", "itemTrackingType", "replenishmentSystem"])
+          .where("companyId", "=", companyId)
+          .where("id", "in", itemIds)
+          .execute()
+      : [],
+    hasItems
+      ? db
+          .selectFrom("itemCost")
+          .select(["itemId", "itemPostingGroupId", "costingMethod"])
+          .where("companyId", "=", companyId)
+          .where("itemId", "in", itemIds)
+          .execute()
+      : [],
+    hasOrderLines
+      ? db
+          .selectFrom("purchaseOrderLine")
+          .select([
+            "id",
+            "quantityReceived",
+            "receivedComplete",
+            "jobOperationId",
+            "planningGroupId"
+          ])
+          .where("companyId", "=", companyId)
+          .where("id", "in", purchaseOrderLineIds)
+          .execute()
+      : [],
+    assetIds.length
+      ? db
+          .selectFrom("fixedAsset as asset")
+          .innerJoin("fixedAssetClass as class", (join) =>
+            join
+              .onRef("class.id", "=", "asset.fixedAssetClassId")
+              .onRef("class.companyId", "=", "asset.companyId")
+          )
+          .select([
+            "asset.id",
+            "asset.status",
+            "asset.acquisitionCost",
+            "asset.locationId",
+            "asset.fixedAssetClassId",
+            "class.assetAccountId",
+            "class.isConstructionInProgress"
+          ])
+          .where("asset.companyId", "=", companyId)
+          .where("asset.id", "in", assetIds)
+          .execute()
+      : [],
+    glAccountIds.length
+      ? db
+          .selectFrom("account")
+          .select(["id", "name", "class", "isGroup"])
+          .where("companyGroupId", "=", args.companyGroupId)
+          .where("id", "in", glAccountIds)
+          .execute()
+      : [],
+    // What other posted invoices invoiced on each PO line before this one, in
+    // posting order (the legacy builder's rule), in inventory units.
+    hasOrderLines
+      ? db
+          .selectFrom("purchaseInvoiceLine as line")
+          .innerJoin("purchaseInvoice as other", (join) =>
+            join
+              .onRef("other.id", "=", "line.invoiceId")
+              .onRef("other.companyId", "=", "line.companyId")
+          )
+          .innerJoin("purchaseInvoice as this", (join) =>
+            join
+              .on("this.id", "=", invoiceId)
+              .onRef("this.companyId", "=", "line.companyId")
+          )
+          .select((eb) => [
+            "line.purchaseOrderLineId",
+            eb.fn
+              .sum<number>(
+                eb(
+                  "line.quantity",
+                  "*",
+                  eb.fn.coalesce("line.conversionFactor", eb.lit(1))
+                )
+              )
+              .as("quantity")
+          ])
+          .where("line.companyId", "=", companyId)
+          .where("line.purchaseOrderLineId", "in", purchaseOrderLineIds)
+          .where("other.status", "not in", ["Draft", "Pending", "Voided"])
+          .where(
+            sql<boolean>`(coalesce("other"."postingDate", '-infinity'::date), "other"."createdAt", "other"."id" COLLATE "C") < (coalesce("this"."postingDate", '-infinity'::date), "this"."createdAt", "this"."id" COLLATE "C")`
+          )
+          .groupBy("line.purchaseOrderLineId")
+          .execute()
+      : [],
+    // Each PO line's posted receipts, split at the cutover below.
+    hasOrderLines
+      ? db
+          .selectFrom("receiptLine as line")
+          .innerJoin("receipt", (join) =>
+            join
+              .onRef("receipt.id", "=", "line.receiptId")
+              .onRef("receipt.companyId", "=", "line.companyId")
+          )
+          .select([
+            "line.lineId",
+            "line.receiptId",
+            "line.receivedQuantity",
+            sql<string>`"receipt"."postingDate"::text`.as("postingDate")
+          ])
+          .where("line.companyId", "=", companyId)
+          .where("receipt.status", "=", "Posted")
+          .where("receipt.sourceDocument", "=", "Purchase Order")
+          .where("line.lineId", "in", purchaseOrderLineIds)
+          .where("line.receivedQuantity", ">", 0)
+          .execute()
+      : [],
+    // The receipt journals of each PO line, in the order they were posted. A
+    // receipt from before the cutover has a Superseded journal, so only those
+    // on or after it are here; the opening journal holds the GR/IR the
+    // cutover left open, which this posting does not clear.
+    hasOrderLines
+      ? db
+          .selectFrom("journalLine")
+          .innerJoin("journal", (join) =>
+            join
+              .onRef("journal.id", "=", "journalLine.journalId")
+              .onRef("journal.companyId", "=", "journalLine.companyId")
+          )
+          .select([
+            "journalLine.journalId",
+            "journalLine.accrual",
+            "journalLine.quantity",
+            "journalLine.amount",
+            "journalLine.description",
+            "journalLine.documentLineReference",
+            "journal.sourceType"
+          ])
+          .where("journalLine.companyId", "=", companyId)
+          .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+          .where(
+            "journalLine.documentLineReference",
+            "in",
+            purchaseOrderLineIds.map((id) => journalReference.to.receipt(id))
+          )
+          .orderBy("journal.postingDate")
+          .orderBy("journal.createdAt")
+          .orderBy("journal.id")
+          .orderBy("journalLine.createdAt")
+          .orderBy("journalLine.id")
+          .execute()
+      : [],
+    // The cost layers of the PO lines' receipts on or after the cutover.
+    hasItems && hasOrderLines
+      ? db
+          .selectFrom("costLedger")
+          .select([
+            "id",
+            "documentId",
+            "itemId",
+            "quantity",
+            "remainingQuantity",
+            "projectId"
+          ])
+          .where("companyId", "=", companyId)
+          .where("documentType", "=", "Purchase Receipt")
+          .where("itemId", "in", itemIds)
+          .where("adjustment", "=", false)
+          .where("documentId", "in", (eb) =>
+            eb
+              .selectFrom("receiptLine as line")
+              .innerJoin("receipt", (join) =>
+                join
+                  .onRef("receipt.id", "=", "line.receiptId")
+                  .onRef("receipt.companyId", "=", "line.companyId")
+              )
+              .select("line.receiptId")
+              .where("line.companyId", "=", companyId)
+              .where("line.lineId", "in", purchaseOrderLineIds)
+              .where("line.receivedQuantity", ">", 0)
+              .where("receipt.status", "=", "Posted")
+              .where("receipt.sourceDocument", "=", "Purchase Order")
+              .where("receipt.postingDate", ">=", cutoverDate)
+          )
+          .orderBy("postingDate")
+          .orderBy("createdAt")
+          .execute()
+      : [],
+    // Each item's opening layers, less the units still on them that earlier
+    // postings like this one wrote up: what leaves stock takes those first.
+    hasItems
+      ? db
+          .selectFrom("costLedger as layer")
+          .select((eb) => [
+            "layer.id",
+            "layer.itemId",
+            "layer.quantity",
+            "layer.remainingQuantity",
+            "layer.cost",
+            "layer.projectId",
+            eb
+              .selectFrom("costLedger as child")
+              .select((child) =>
+                child.fn
+                  .coalesce(
+                    child.fn.sum<number>("child.remainingQuantity"),
+                    child.lit(0)
+                  )
+                  .as("q")
+              )
+              .whereRef("child.appliesToCostLedgerId", "=", "layer.id")
+              .whereRef("child.companyId", "=", "layer.companyId")
+              .where("child.documentType", "=", "Purchase Invoice")
+              .as("writtenUp")
+          ])
+          .where("layer.companyId", "=", companyId)
+          .where("layer.itemId", "in", itemIds)
+          .where("layer.documentType", "=", "Purchase Receipt")
+          .where("layer.documentId", "is", null)
+          .where("layer.adjustment", "=", false)
+          .where("layer.postingDate", "=", cutoverDate)
+          .orderBy("layer.createdAt")
+          .orderBy("layer.id")
+          .execute()
+      : [],
+    // On hand, for the Average items only: every line passes layers, so the
+    // posting reads it for nothing else.
+    hasItems
+      ? db
+          .selectFrom("itemLedger")
+          .select((eb) => [
+            "itemId",
+            eb.fn.sum<number>("quantity").as("quantity")
+          ])
+          .where("companyId", "=", companyId)
+          .where("itemId", "in", (eb) =>
+            eb
+              .selectFrom("itemCost")
+              .select("itemId")
+              .where("companyId", "=", companyId)
+              .where("itemId", "in", itemIds)
+              .where("costingMethod", "=", "Average")
+          )
+          .groupBy("itemId")
+          .execute()
+      : []
+  ]);
+
+  const itemById = new Map(items.map((row) => [row.id, row]));
+  const itemCostByItem = new Map(itemCosts.map((row) => [row.itemId, row]));
+  const purchaseOrderLineById = new Map(
+    purchaseOrderLines.map((row) => [row.id, row])
+  );
+  const assetById = new Map(assets.map((row) => [row.id, row]));
+  const glAccountById = new Map(glAccounts.map((row) => [row.id, row]));
+  const itemOf = (itemId: string | null): PurchaseInvoiceItem => {
+    const item = itemId ? itemById.get(itemId) : undefined;
+    const itemCost = itemId ? itemCostByItem.get(itemId) : undefined;
+    return {
+      itemId,
+      itemTrackingType: item?.itemTrackingType ?? null,
+      replenishmentSystem: item?.replenishmentSystem ?? null,
+      itemPostingGroupId: itemCost?.itemPostingGroupId ?? null,
+      costingMethod: itemCost?.costingMethod ?? "FIFO"
+    };
+  };
+  const purchaseOrderLineOf = (id: string | null) =>
+    id ? purchaseOrderLineById.get(id) : undefined;
+  for (const purchaseOrderLine of purchaseOrderLines) {
+    if (purchaseOrderLine.jobOperationId) {
+      refuse("An outside processing line cannot be posted this way.");
+    }
+    if (purchaseOrderLine.planningGroupId) {
+      refuse("A line for a planning group cannot be posted this way.");
+    }
+  }
+
+  const invoicedBefore = new Map(
+    invoicedBeforeRows.map((row) => [
+      row.purchaseOrderLineId!,
+      Number(row.quantity ?? 0)
+    ])
+  );
+
+  const received = new Map<
+    string,
+    { before: number; after: number; afterReceiptIds: Set<string> }
+  >();
+  for (const row of receipts) {
+    if (!row.lineId) continue;
+    const entry = received.get(row.lineId) ?? {
+      before: 0,
+      after: 0,
+      afterReceiptIds: new Set<string>()
+    };
+    // Already in inventory units, unlike the order's and the invoice's.
+    const quantity = Number(row.receivedQuantity);
+    if (isBeforeCutover(row.postingDate, cutoverDate)) entry.before += quantity;
+    else {
+      entry.after += quantity;
+      entry.afterReceiptIds.add(row.receiptId);
+    }
+    received.set(row.lineId, entry);
+  }
+
+  const receiptLinesByPurchaseOrderLine = new Map<
+    string,
+    ReceiptJournalLine[]
+  >();
+  for (const { sourceType, ...line } of receiptJournalLines) {
+    const purchaseOrderLineId = (line.documentLineReference ?? "").split(
+      ":"
+    )[1];
+    if (!purchaseOrderLineId) continue;
+    if (sourceType === "Opening Balance") {
+      if (Math.abs(Number(line.amount ?? 0)) > EPSILON) {
+        refuse(
+          "The opening balance still holds GR/IR for a line of this invoice. Correct it with a journal entry instead."
+        );
+      }
+      continue;
+    }
+    const list = receiptLinesByPurchaseOrderLine.get(purchaseOrderLineId) ?? [];
+    list.push(line);
+    receiptLinesByPurchaseOrderLine.set(purchaseOrderLineId, list);
+  }
+
+  const onHandByItem = new Map(
+    onHand.map((row) => [row.itemId, Number(row.quantity ?? 0)])
+  );
+  const openingLeft = new Map(
+    openingLayers.map((layer) => [
+      layer.id,
+      Math.max(
+        0,
+        Number(layer.remainingQuantity ?? 0) - Number(layer.writtenUp ?? 0)
+      )
+    ])
+  );
+  const openingLayersByItem = Map.groupBy(
+    openingLayers,
+    (layer) => layer.itemId
+  );
+  const receiptLayersByItem = Map.groupBy(
+    receiptLayers,
+    (layer) => layer.itemId
+  );
+  /** An item's value per unit in the opening balance. */
+  const openingUnitCost = (itemId: string) => {
+    const layers = openingLayersByItem.get(itemId) ?? [];
+    const quantity = layers.reduce(
+      (sum, layer) => sum + Number(layer.quantity),
+      0
+    );
+    const cost = layers.reduce((sum, layer) => sum + Number(layer.cost), 0);
+    return quantity > EPSILON ? cost / quantity : 0;
+  };
+
+  // The posting lines, and per ordered line the opening value its received
+  // units carry (cleared against the offset account, not GR/IR).
+  const postingLines: PurchaseInvoicePostingLine[] = [];
+  const openingValueByLine = new Map<string, number>();
+  const fixedAssetLines = new Map<
+    string,
+    { assetId: string; received: boolean }
+  >();
+  for (const line of lines) {
+    const amounts = amountsByLineId.get(line.id);
+    if (!amounts) throw new Error("Failed to compute the line's amounts");
+    const base = {
+      id: line.id,
+      invoiceLineType: line.invoiceLineType,
+      locationId: line.locationId ?? null,
+      amounts
+    };
+
+    if (isItemLineType(line.invoiceLineType)) {
+      const purchaseOrderLineId = line.purchaseOrderLineId!;
+      const item = itemOf(line.itemId ?? null);
+      const before = invoicedBefore.get(purchaseOrderLineId) ?? 0;
+      const receipt = received.get(purchaseOrderLineId) ?? {
+        before: 0,
+        after: 0,
+        afterReceiptIds: new Set<string>()
+      };
+      const itemOpening = openingLayersByItem.get(line.itemId ?? "") ?? [];
+      // A line no receipt brought in is taken as stock the cutover counted:
+      // the opening balance valued it.
+      // A service is never received: the builder expenses it.
+      const neverReceived =
+        line.invoiceLineType !== "Service" &&
+        receipt.before + receipt.after <= EPSILON;
+      if (neverReceived && itemOpening.length === 0) {
+        refuse(
+          "A line has no receipt and its item had no stock at the cutover. Receive it first."
+        );
+      }
+      // A receipt to come costs its units at the average of the line's
+      // accruals, the cutover's at no price among them, so it would not clear
+      // an accrual posted here. With no receipt to come, the accrual stands.
+      if (
+        line.invoiceLineType !== "Service" &&
+        !neverReceived &&
+        !purchaseOrderLineOf(purchaseOrderLineId)?.receivedComplete &&
+        before + amounts.inventoryQuantity - receipt.before - receipt.after >
+          EPSILON
+      ) {
+        refuse("Part of a line has not been received yet. Receive it first.");
+      }
+      const openingQuantity = neverReceived
+        ? before + amounts.inventoryQuantity
+        : receipt.before;
+      const unitCost = line.itemId ? openingUnitCost(line.itemId) : 0;
+      const groups: { quantity: number; cost: number }[] = [];
+      if (openingQuantity > EPSILON) {
+        groups.push({
+          quantity: openingQuantity,
+          cost: openingQuantity * unitCost
+        });
+      }
+      const afterGroups = receiptGroups(
+        receiptLinesByPurchaseOrderLine.get(purchaseOrderLineId) ?? []
+      );
+      const grouped = afterGroups.reduce(
+        (sum, group) => sum + group.quantity,
+        0
+      );
+      groups.push(...afterGroups);
+      // A receipt that posted no journal (at no cost) still holds its units.
+      if (receipt.after - grouped > EPSILON) {
+        groups.push({ quantity: receipt.after - grouped, cost: 0 });
+      }
+
+      // The opening units this line clears: the received units come in
+      // receipt order, the opening ones first, after what was invoiced before.
+      const openingCleared = Math.max(
+        0,
+        Math.min(amounts.inventoryQuantity, openingQuantity - before)
+      );
+      openingValueByLine.set(line.id, openingCleared * unitCost);
+
+      // The opening units still on hand take their share into the opening
+      // layers, oldest first; the rest were used, and their share is PPV.
+      const layersForLine: ReceiptLayerLike[] = [];
+      let toCover = openingCleared;
+      for (const layer of itemOpening) {
+        if (toCover <= EPSILON) break;
+        const left = openingLeft.get(layer.id) ?? 0;
+        const taken = Math.min(toCover, left);
+        if (taken <= EPSILON) continue;
+        layersForLine.push({
+          id: layer.id,
+          quantity: taken,
+          remainingQuantity: taken,
+          projectId: layer.projectId
+        });
+        openingLeft.set(layer.id, left - taken);
+        toCover -= taken;
+      }
+      if (toCover > EPSILON) {
+        layersForLine.push({
+          id: NO_OPENING_LAYER,
+          quantity: toCover,
+          remainingQuantity: 0
+        });
+      }
+      for (const layer of receiptLayersByItem.get(line.itemId ?? "") ?? []) {
+        if (layer.documentId && receipt.afterReceiptIds.has(layer.documentId)) {
+          layersForLine.push({
+            id: layer.id,
+            quantity: Number(layer.quantity),
+            remainingQuantity: Number(layer.remainingQuantity ?? 0),
+            projectId: layer.projectId
+          });
+        }
+      }
+      // Never empty: an empty list would make a new layer for the on-hand.
+      if (layersForLine.length === 0) {
+        layersForLine.push({
+          id: NO_OPENING_LAYER,
+          quantity: 0,
+          remainingQuantity: 0
+        });
+      }
+
+      postingLines.push({
+        ...base,
+        kind: "ordered",
+        item,
+        purchaseOrderLine: {
+          purchaseOrderLineId,
+          quantityReceived: neverReceived
+            ? openingQuantity
+            : receipt.before + receipt.after,
+          quantityInvoiced: before,
+          receiptGroups: groups,
+          isOutsideProcessing: false,
+          processId: null,
+          planningGroupId: null,
+          coverage: {
+            receiptLayers: layersForLine,
+            onHandQuantity: line.itemId
+              ? (onHandByItem.get(line.itemId) ?? 0)
+              : 0
+          }
+        }
+      });
+      continue;
+    }
+
+    switch (line.invoiceLineType) {
+      case "Fixed Asset": {
+        const asset = line.assetId ? assetById.get(line.assetId) : undefined;
+        if (!asset) refuse("A fixed asset line has no asset selected.");
+        if (asset!.isConstructionInProgress) {
+          refuse("A construction in progress asset cannot be posted this way.");
+        }
+        // Its disposal took its cost off the books: cost added now would stay.
+        if (asset!.status === "Disposed") {
+          refuse("An asset that is disposed cannot be posted this way.");
+        }
+        const purchaseOrderLine = purchaseOrderLineOf(line.purchaseOrderLineId);
+        const wasReceived =
+          Number(purchaseOrderLine?.quantityReceived ?? 0) > 0;
+        const receiptLines = line.purchaseOrderLineId
+          ? (receiptLinesByPurchaseOrderLine.get(line.purchaseOrderLineId) ??
+            [])
+          : [];
+        if (wasReceived && receiptLines.length === 0) {
+          refuse(
+            "A fixed asset received before the cutover is in the opening fixed assets. Correct it with a journal entry instead."
+          );
+        }
+        fixedAssetLines.set(line.id, {
+          assetId: asset!.id,
+          received: wasReceived
+        });
+        postingLines.push({
+          ...base,
+          kind: "fixedAsset",
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          purchaseOrderLineLocationId: null,
+          assetLocationId: asset!.locationId ?? null,
+          fixedAssetClassId: asset!.fixedAssetClassId,
+          acquisition: wasReceived
+            ? { receiptCost: fixedAssetReceiptCost(receiptLines) }
+            : { assetAccountId: asset!.assetAccountId }
+        });
+        break;
+      }
+      case "G/L Account": {
+        const account = line.accountId
+          ? glAccountById.get(line.accountId)
+          : undefined;
+        if (!account) throw new Error("Failed to fetch account");
+        if (account.isGroup) refuse("Cannot post to a group account");
+        postingLines.push({
+          ...base,
+          kind: "glAccount",
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          account: {
+            id: account.id,
+            name: account.name,
+            class: isAccountClass(account.class) ? account.class : null
+          },
+          costCenterId: line.costCenterId ?? null,
+          projectId: null
+        });
+        break;
+      }
+      default:
+        refuse(`A ${line.invoiceLineType} line cannot be posted this way.`);
+    }
+  }
+
+  const posting = buildPurchaseInvoicePostingLines({
+    invoice: {
+      id: invoice.id,
+      supplierId: invoice.supplierId,
+      supplierReference: invoice.supplierReference
+    },
+    supplierTypeId: invoice.supplierTypeId ?? null,
+    accounts: accountDefaults,
+    payables: {
+      accountId: accountDefaults.payablesAccount,
+      accountDefaultRole: null
+    },
+    lines: postingLines
+  });
+
+  // The lines are checked above; this holds the builder to them. A payment
+  // finds the payable by these descriptions.
+  const owed = [...amountsByLineId.values()].reduce(
+    (sum, amounts) => sum + amounts.payableBaseCost,
+    0
+  );
+  const payable = posting.lines.reduce(
+    (sum, line) =>
+      (PAYABLE_POSTING_DESCRIPTIONS as readonly string[]).includes(
+        line.description ?? ""
+      )
+        ? sum + Number(line.amount ?? 0)
+        : sum,
+    0
+  );
+  if (posting.lines.length === 0 || Math.abs(payable - owed) > 0.005) {
+    refuse(
+      `The journal would credit Accounts Payable ${round(payable)}, not the ${round(owed)} the invoice owes, so it cannot be posted this way.`
+    );
+  }
+
+  // The opening value clears against the offset account; GR/IR keeps the rest.
+  const openingTotal = [...openingValueByLine.values()].reduce(
+    (a, b) => a + b,
+    0
+  );
+  let offset: LedgerOffsetAccount | null = null;
+  if (openingTotal > 0.005) {
+    const offsetId =
+      args.openingOffsetAccountId ?? accountDefaults.migrationClearingAccount;
+    if (!offsetId) return { offsetAccountRequired: true };
+    const row = await db
+      .selectFrom("account")
+      .select(["id", "name", "class", "isGroup"])
+      .where("id", "=", offsetId!)
+      .where("companyGroupId", "=", args.companyGroupId)
+      .executeTakeFirst();
+    if (!row || row.isGroup || !isAccountClass(row.class)) {
+      refuse("The offset account cannot be posted to.");
+    }
+    offset = {
+      id: row!.id,
+      name: row!.name,
+      class: row!.class as AccountClass
+    };
+  }
+
+  // At most one line per PO line (refused above).
+  const lineByPurchaseOrderLine = new Map(
+    lines.flatMap((line) =>
+      line.purchaseOrderLineId
+        ? [[line.purchaseOrderLineId, line] as const]
+        : []
+    )
+  );
+  const journalLines: PurchaseInvoiceJournalLine[] = [];
+  for (const journalLine of posting.lines) {
+    const purchaseOrderLineId = (journalLine.documentLineReference ?? "").split(
+      ":"
+    )[1];
+    const invoiceLine = purchaseOrderLineId
+      ? lineByPurchaseOrderLine.get(purchaseOrderLineId)
+      : undefined;
+    const openingValue = invoiceLine
+      ? (openingValueByLine.get(invoiceLine.id) ?? 0)
+      : 0;
+    if (
+      offset &&
+      journalLine.description === "GR/IR Clearing" &&
+      // The units still to be received accrue under the same description.
+      !journalLine.accrual &&
+      openingValue > 0.005
+    ) {
+      const receiptCost =
+        posting.receivedVariances.get(invoiceLine!.id)?.receiptCost ?? 0;
+      const grir = round(debit("liability", receiptCost - openingValue));
+      if (Math.abs(grir) > 0.005)
+        journalLines.push({ ...journalLine, amount: grir });
+      journalLines.push({
+        ...journalLine,
+        accountId: offset.id,
+        description: offset.name,
+        amount: round(debitSigned(offset.class, openingValue))
+      });
+      continue;
+    }
+    // A fixed asset's price variance is part of its cost (as the register
+    // takes it), so it debits the asset's account, not PPV.
+    const fixedAsset = invoiceLine
+      ? fixedAssetLines.get(invoiceLine.id)
+      : undefined;
+    if (fixedAsset && journalLine.description === "Purchase Price Variance") {
+      const asset = assetById.get(fixedAsset.assetId)!;
+      journalLines.push({
+        ...journalLine,
+        accountId: asset.assetAccountId,
+        description: "Fixed Asset Acquisition"
+      });
+      continue;
+    }
+    journalLines.push(journalLine);
+  }
+
+  // The sub-ledger: write-ups of the covered layers, Average cost changes,
+  // and each asset's cost.
+  const costLedgerInserts: Insertable<KyselyDatabase["costLedger"]>[] = [];
+  const averageCostChanges: PurchaseInvoiceLedgerPlan["averageCostChanges"] =
+    [];
+  for (const line of lines) {
+    const variance = posting.receivedVariances.get(line.id);
+    if (!variance || !line.itemId || fixedAssetLines.has(line.id)) continue;
+    if (variance.selfHealQuantity > 0) {
+      throw new Error("A line's variance would make a new cost layer");
+    }
+    if (Math.abs(variance.allocation.inventoryShare) > VARIANCE_THRESHOLD) {
+      averageCostChanges.push({
+        itemId: line.itemId,
+        quantity: 0,
+        value: round(variance.allocation.inventoryShare)
+      });
+    }
+    for (const entry of variance.allocation.perLayer) {
+      if (entry.costLedgerId === NO_OPENING_LAYER) continue;
+      costLedgerInserts.push({
+        itemLedgerType: "Purchase",
+        costLedgerType: "Direct Cost",
+        adjustment: true,
+        appliesToCostLedgerId: entry.costLedgerId,
+        documentType: "Purchase Invoice",
+        documentId: invoice.id,
+        externalDocumentId: invoice.supplierReference ?? undefined,
+        itemId: line.itemId,
+        quantity: round(entry.appliedQuantity),
+        nominalCost: round(entry.adjustmentCost),
+        cost: round(entry.adjustmentCost),
+        remainingQuantity: round(entry.appliedQuantity),
+        supplierId: invoice.supplierId,
+        projectId: entry.projectId ?? null,
+        companyId,
+        postingDate
+      });
+    }
+  }
+
+  // Each asset's new cost: what the journal debits its account for each of
+  // its lines (the whole amount when unreceived, else the variance), added
+  // to its cost as read under the post's lock.
+  const assetWrites = new Map<
+    string,
+    PurchaseInvoiceLedgerPlan["assetWrites"][number]
+  >();
+  for (const [lineId, { assetId, received: wasReceived }] of fixedAssetLines) {
+    const asset = assetById.get(assetId)!;
+    const debited = round(
+      wasReceived
+        ? (posting.receivedVariances.get(lineId)?.allocation.ppvShare ?? 0)
+        : amountsByLineId.get(lineId)!.totalBaseCost
+    );
+    const write = assetWrites.get(assetId) ?? {
+      assetId,
+      acquisitionCost: Number(asset.acquisitionCost ?? 0),
+      activate: false
+    };
+    write.acquisitionCost = round(write.acquisitionCost + debited);
+    write.activate ||= !wasReceived && asset.status === "Draft";
+    assetWrites.set(assetId, write);
+  }
+
+  const dimensionIdByEntity = new Map<string, string>();
+  for (const dimension of dimensions) {
+    if (dimension.entityType)
+      dimensionIdByEntity.set(dimension.entityType, dimension.id);
+  }
+
+  return {
+    invoice: {
+      id: invoice.id,
+      invoiceId: invoice.invoiceId,
+      supplierId: invoice.supplierId,
+      supplierReference: invoice.supplierReference
+    },
+    lines: journalLines,
+    costLedgerInserts,
+    averageCostChanges,
+    assetWrites: [...assetWrites.values()],
+    dimensionIdByEntity,
+    hasOpeningValue: offset !== null
+  };
+}
+
+/** Debits less credits of a journal's lines, by their accounts' classes. */
+async function ledgerPlanImbalance(
+  db: Kysely<KyselyDatabase>,
+  companyGroupId: string,
+  lines: PurchaseInvoiceJournalLine[]
+) {
+  const accounts = await db
+    .selectFrom("account")
+    .select(["id", "name", "number", "class"])
+    .where("companyGroupId", "=", companyGroupId)
+    .where("id", "in", [...new Set(lines.map((line) => line.accountId!))])
+    .execute();
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  let net = 0;
+  for (const line of lines) {
+    const account = byId.get(line.accountId!);
+    const sign =
+      account?.class === "Asset" || account?.class === "Expense" ? 1 : -1;
+    net += sign * Number(line.amount ?? 0);
+  }
+  return { net: round(net), byId };
+}
+
+export type PurchaseInvoiceLedgerPreview = {
+  lines: {
+    accountId: string;
+    accountNumber: string | null;
+    accountName: string;
+    description: string;
+    debit: number;
+    credit: number;
+  }[];
+  /** Value the opening balance already holds, cleared against the offset. */
+  hasOpeningValue: boolean;
+  /** Part of the invoice is value the opening balance holds, and no offset
+   *  account was given or set as the company's Migration Clearing default:
+   *  `lines` is empty until one is given. */
+  offsetAccountRequired: boolean;
+};
+
+/** Debit or credit of a natural-signed amount on an account of `cls`. */
+function debitCredit(cls: string | null | undefined, amount: number) {
+  const debitValue = cls === "Asset" || cls === "Expense" ? amount : -amount;
+  return debitValue >= 0
+    ? { debit: round(debitValue), credit: 0 }
+    : { debit: 0, credit: round(-debitValue) };
+}
+
+/** What `postPurchaseInvoiceToLedger` would post, one line per account and
+ *  description. Writes nothing. */
+export async function previewPurchaseInvoiceLedgerPosting(
+  ctx: ServiceContext,
+  raw: z.input<typeof purchaseInvoiceLedgerPostingInput>
+): Promise<PurchaseInvoiceLedgerPreview> {
+  const input = purchaseInvoiceLedgerPostingInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const gap = await purchaseInvoiceLedgerGap(db, companyId, input.invoiceId);
+  if (!gap.eligible) throw new InvalidInputError(gap.reason);
+  if (isBeforeCutover(input.postingDate, gap.cutoverDate)) {
+    throw new InvalidInputError(
+      `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
+    );
+  }
+  // The period the posting would refuse, said before the post. An eligible
+  // invoice means a cutover, so journals post into periods.
+  const refusal = await ledgerPostingPeriodRefusal(
+    db,
+    companyId,
+    input.postingDate
+  );
+  if (refusal) throw new InvalidInputError(refusal);
+  const plan = await planPurchaseInvoiceLedgerPosting(db, {
+    companyId,
+    companyGroupId: ctx.company.groupId,
+    invoiceId: input.invoiceId,
+    cutoverDate: gap.cutoverDate,
+    postingDate: input.postingDate,
+    openingOffsetAccountId: input.openingOffsetAccountId
+  });
+  if ("offsetAccountRequired" in plan) {
+    return { lines: [], hasOpeningValue: true, offsetAccountRequired: true };
+  }
+  const { byId } = await ledgerPlanImbalance(
+    db,
+    ctx.company.groupId,
+    plan.lines
+  );
+  const grouped = new Map<
+    string,
+    { accountId: string; description: string; amount: number }
+  >();
+  for (const line of plan.lines) {
+    const key = `${line.accountId}\u0000${line.description ?? ""}`;
+    const entry = grouped.get(key) ?? {
+      accountId: line.accountId!,
+      description: line.description ?? "",
+      amount: 0
+    };
+    entry.amount += Number(line.amount ?? 0);
+    grouped.set(key, entry);
+  }
+  return {
+    lines: [...grouped.values()]
+      .filter((entry) => Math.abs(entry.amount) > 0.005)
+      .map((entry) => {
+        const account = byId.get(entry.accountId);
+        return {
+          accountId: entry.accountId,
+          accountNumber: account?.number ?? null,
+          accountName: account?.name ?? entry.accountId,
+          description: entry.description,
+          ...debitCredit(account?.class, entry.amount)
+        };
+      })
+      // Debits first, then credits, each by account number.
+      .sort(
+        (a, b) =>
+          Number(b.debit > 0) - Number(a.debit > 0) ||
+          (a.accountNumber ?? "").localeCompare(b.accountNumber ?? "")
+      ),
+    hasOpeningValue: plan.hasOpeningValue,
+    offsetAccountRequired: false
+  };
+}
+
+/**
+ * Locks what the post reads and writes beyond the invoice: its items'
+ * opening cost layers, so two posts cannot write up the same units, and its
+ * assets, whose cost it adds to. Each in its own statement before the plan
+ * reads them: a read in the statement that takes the lock still sees the
+ * rows as they were before it waited. NO KEY UPDATE, so rows that reference
+ * them can still be inserted.
+ */
+async function lockLedgerPostingRows(
+  trx: Trx,
+  args: { companyId: string; invoiceId: string; cutoverDate: string }
+) {
+  const { companyId, invoiceId } = args;
+  await trx
+    .selectFrom("costLedger")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("itemId", "in", (eb) =>
+      eb
+        .selectFrom("purchaseInvoiceLine")
+        .select("itemId")
+        .where("companyId", "=", companyId)
+        .where("invoiceId", "=", invoiceId)
+        .where("itemId", "is not", null)
+        .$narrowType<{ itemId: string }>()
+    )
+    .where("documentType", "=", "Purchase Receipt")
+    .where("documentId", "is", null)
+    .where("adjustment", "=", false)
+    .where("postingDate", "=", args.cutoverDate)
+    .orderBy("id")
+    .forNoKeyUpdate()
+    .execute();
+  await trx
+    .selectFrom("fixedAsset")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "in", (eb) =>
+      eb
+        .selectFrom("purchaseInvoiceLine")
+        .select("assetId")
+        .where("companyId", "=", companyId)
+        .where("invoiceId", "=", invoiceId)
+        .where("assetId", "is not", null)
+        .$narrowType<{ assetId: string }>()
+    )
+    .orderBy("id")
+    .forNoKeyUpdate()
+    .execute();
+}
+
+/**
+ * Posts a purchase invoice from before the accounting cutover, whose amount
+ * never reached the GL, as Carbon's posting would post it today (see
+ * `planPurchaseInvoiceLedgerPosting`): one journal on `postingDate`, on or
+ * after the cutover in an Open period, with its payable keyed to the
+ * invoice, plus the write-ups of the cost layers and the assets' costs. The
+ * invoice itself is not changed.
+ */
+export async function postPurchaseInvoiceToLedger(
+  ctx: ServiceContext,
+  raw: z.input<typeof purchaseInvoiceLedgerPostingInput>
+) {
+  const input = purchaseInvoiceLedgerPostingInput.parse(raw);
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenError(
+      "Posting an invoice to the GL needs Edit on Journal Entries."
+    );
+  }
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const postingStatus = await journalPostingStatus(db, companyId);
+
+  return withTransaction(db, async (trx) => {
+    // FOR UPDATE: a second post, a payment or a void of this invoice waits.
+    await trx
+      .selectFrom("purchaseInvoice")
+      .select("id")
+      .where("id", "=", input.invoiceId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+    const gap = await purchaseInvoiceLedgerGap(trx, companyId, input.invoiceId);
+    if (!gap.eligible) throw new InvalidInputError(gap.reason);
+    if (isBeforeCutover(input.postingDate, gap.cutoverDate)) {
+      throw new InvalidInputError(
+        `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
+      );
+    }
+
+    // A Provisional journal has no period.
+    let accountingPeriodId: string | null = null;
+    if (postingStatus === "Posted") {
+      const refusal = await ledgerPostingPeriodRefusal(
+        trx,
+        companyId,
+        input.postingDate,
+        true
+      );
+      if (refusal) throw new InvalidInputError(refusal);
+      accountingPeriodId = (
+        await resolveAccountingPeriod(
+          trx,
+          companyId,
+          input.postingDate,
+          "historical"
+        )
+      ).id;
+    }
+
+    await lockLedgerPostingRows(trx, {
+      companyId,
+      invoiceId: input.invoiceId,
+      cutoverDate: gap.cutoverDate
+    });
+    const plan = await planPurchaseInvoiceLedgerPosting(trx, {
+      companyId,
+      companyGroupId: ctx.company.groupId,
+      invoiceId: input.invoiceId,
+      cutoverDate: gap.cutoverDate,
+      postingDate: input.postingDate,
+      openingOffsetAccountId: input.openingOffsetAccountId
+    });
+    if ("offsetAccountRequired" in plan) {
+      throw new InvalidInputError(OFFSET_ACCOUNT_REQUIRED_MESSAGE);
+    }
+    const { net } = await ledgerPlanImbalance(
+      trx,
+      ctx.company.groupId,
+      plan.lines
+    );
+    if (Math.abs(net) > 0.005) {
+      throw new Error(`The invoice's journal does not balance (${net})`);
+    }
+
+    const journalEntryId = await getNextSequence(
+      trx,
+      "journalEntry",
+      companyId
+    );
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId,
+        accountingPeriodId,
+        description: `Purchase Invoice ${plan.invoice.invoiceId} ${LEDGER_POSTING_DESCRIPTION_SUFFIX}`,
+        postingDate: input.postingDate,
+        companyId,
+        sourceType: "Purchase Invoice",
+        status: postingStatus,
+        postedAt: datetime.timestamp(),
+        postedBy: userId,
+        createdBy: userId
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    const lineIds = await allocateJournalLineIds(trx, plan.lines.length);
+    await trx
+      .insertInto("journalLine")
+      .values(
+        plan.lines.map(({ dimensions: _dimensions, ...line }, index) => ({
+          ...line,
+          id: lineIds[index]!,
+          journalId: journal.id,
+          companyId,
+          createdBy: userId
+        }))
+      )
+      .execute();
+    if (plan.dimensionIdByEntity.size > 0) {
+      const dimensionRows = journalLineDimensionRows({
+        journalLineIds: lineIds,
+        lines: plan.lines,
+        dimensionIdByEntity: plan.dimensionIdByEntity,
+        companyId
+      });
+      if (dimensionRows.length > 0) {
+        await trx
+          .insertInto("journalLineDimension")
+          .values(dimensionRows)
+          .execute();
+      }
+    }
+
+    if (plan.costLedgerInserts.length > 0) {
+      await trx
+        .insertInto("costLedger")
+        .values(plan.costLedgerInserts)
+        .execute();
+    }
+    await applyAverageCostChanges(trx, {
+      companyId,
+      changes: plan.averageCostChanges
+    });
+    for (const write of plan.assetWrites) {
+      await trx
+        .updateTable("fixedAsset")
+        .set({
+          acquisitionCost: write.acquisitionCost,
+          ...(write.activate
+            ? {
+                status: "Active" as const,
+                acquisitionDate: sql<string>`coalesce("acquisitionDate", ${input.postingDate}::date)`,
+                depreciationStartDate: sql<string>`coalesce("depreciationStartDate", ${input.postingDate}::date)`
+              }
+            : {}),
+          updatedBy: userId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("id", "=", write.assetId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    return {
+      invoiceId: plan.invoice.id,
+      journalId: journal.id,
+      journalEntryId,
+      postingDate: input.postingDate
+    };
+  });
+}
+
+// --- Payment requests (operation helpers) ---------------------------------
+
+export function asPaymentRequestTarget(t: {
+  purchaseInvoiceId?: string;
+  purchaseOrderId?: string;
+}) {
+  return t.purchaseInvoiceId
+    ? { purchaseInvoiceId: t.purchaseInvoiceId }
+    : { purchaseOrderId: t.purchaseOrderId! };
+}
+
+/** Runs `fn` in one transaction; a refusal rolls back and returns as a rule error. */
+export async function inPaymentRequestTx<R>(
+  ctx: ServiceContext,
+  fn: (db: ServiceContext["asSystem"]["pg"]) => Promise<R>
+) {
+  const settled = await ctx.transaction(async (tx) => {
+    try {
+      return await fn(tx.asSystem.pg);
+    } catch (err) {
+      if (err instanceof PaymentRequestRefusal) {
+        return ctx.error("rule", err.message);
+      }
+      throw err;
+    }
+  });
+  return settled.error ? settled.error : settled.data;
+}
+
+/**
+ * After a request becomes Ready, start the Ramp sync instead of waiting for
+ * the hourly sweep. Best effort: the sweep selects Ready requests anyway, so a
+ * lost trigger delays a bill and loses nothing.
+ */
+export async function queueRampPaymentRequestPush(
+  ctx: ServiceContext,
+  /** Queue only when this invoice now holds a Ready request. */
+  only?: { purchaseInvoiceId: string }
+) {
+  try {
+    let query = ctx.asSystem.pg
+      .selectFrom("companyIntegration as ci")
+      .select("ci.id")
+      .where("ci.id", "=", "ramp")
+      .where("ci.companyId", "=", ctx.company.id)
+      .where("ci.active", "=", true);
+    if (only) {
+      query = query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("paymentRequest as r")
+            .select("r.id")
+            .where("r.companyId", "=", ctx.company.id)
+            .where("r.purchaseInvoiceId", "=", only.purchaseInvoiceId)
+            .where("r.status", "=", "Ready")
+        )
+      );
+    }
+    const ramp = await query.executeTakeFirst();
+    if (ramp) {
+      await trigger("ramp-sync", {
+        companyId: ctx.company.id,
+        reason: "payment-request"
+      });
+    }
+  } catch (err) {
+    logger.warning("Failed to queue the Ramp sync for a payment request", {
+      companyId: ctx.company.id,
+      error: err
+    });
+  }
+}
+
+/** Queues the Ramp push when `result` is a Ready request (not a refusal). */
+export async function afterPaymentRequestWrite<R>(
+  ctx: ServiceContext,
+  result: R
+) {
+  if ((result as { status?: string } | null)?.status === "Ready") {
+    await queueRampPaymentRequestPush(ctx);
+  }
+  return result;
+}
+
+// Stripe customer mapping
+
+// Type-only imports on purpose: they are erased at build, so this pure mapper
+// loads nothing of `sales.service.ts`, and its unit test none of that module's
+// dependencies.
+/**
+ * Stripe caps a metadata value at 500 characters and rejects the whole request
+ * over it — a long tag list would otherwise fail the customer create rather
+ * than being quietly trimmed.
+ */
+const METADATA_VALUE_LIMIT = 500;
+
+export type StripeCustomerSources = {
+  customer: NonNullable<Awaited<ReturnType<typeof getCustomer>>["data"]>;
+  contact: Awaited<ReturnType<typeof getCustomerContact>>["data"];
+  billingLocation: Awaited<ReturnType<typeof getCustomerLocation>>["data"];
+  customerTax: Awaited<ReturnType<typeof getCustomerTax>>["data"];
+};
+
+function clampMetadata(value: string | null | undefined): string {
+  if (!value) return "";
+  return value.slice(0, METADATA_VALUE_LIMIT);
+}
+
+/**
+ * Carbon's `taxExempt` + `taxExemptionReason` → Stripe's single `tax_exempt`.
+ *
+ * An export sale is zero-rated with the liability shifted to the buyer, which
+ * is Stripe's `"reverse"` — not a blanket exemption. Every other Carbon reason
+ * (Resale, Government, Nonprofit, Agriculture, Industrial, Medical,
+ * Educational, Religious, Other) is an ordinary `"exempt"`.
+ */
+export function toStripeTaxExempt(
+  taxExempt: boolean | null | undefined,
+  reason: string | null | undefined
+): "none" | "exempt" | "reverse" {
+  if (!taxExempt) return "none";
+  return reason === "Export" ? "reverse" : "exempt";
+}
+
+/**
+ * Flatten Carbon's customer graph into Stripe's single-object shape.
+ *
+ * Pure so the mapping can be tested without a database or a Stripe account.
+ * `emailOverride` carries an address the user typed into the post modal for a
+ * contact that had none — it has already been written back to `contact.email`
+ * by then, but the row in hand is the pre-update read.
+ *
+ * Returns null when the customer cannot be billed at all (no name, or no email
+ * for Stripe to send the invoice to), so the caller has one thing to check.
+ */
+export function buildStripeCustomerInput(
+  sources: StripeCustomerSources,
+  emailOverride?: string
+): ConnectCustomerInput | null {
+  const { customer, contact, billingLocation, customerTax } = sources;
+
+  if (!customer.name) return null;
+
+  const email = emailOverride ?? contact?.contact?.email ?? undefined;
+  if (!email) return null;
+
+  // `customerContact` is the join row — the person's details hang off the
+  // embedded `contact`, never off the join row itself.
+  const person = contact?.contact;
+  // The `customers` view derives `phone` from the primary contact already; the
+  // selected contact's own numbers are the better answer when it does not.
+  const phone =
+    customer.phone ?? person?.workPhone ?? person?.mobilePhone ?? undefined;
+
+  // Address fields likewise hang off the embedded `address`, not the
+  // `customerLocation` join row. `countryCode` is ISO 3166-1 alpha-2 by
+  // construction — it is a foreign key to `country("alpha2")` — so it needs no
+  // normalization before Stripe sees it.
+  const address = billingLocation?.address
+    ? {
+        line1: billingLocation.address.addressLine1 ?? undefined,
+        line2: billingLocation.address.addressLine2 ?? undefined,
+        city: billingLocation.address.city ?? undefined,
+        state: billingLocation.address.stateProvince ?? undefined,
+        postal_code: billingLocation.address.postalCode ?? undefined,
+        country: billingLocation.address.countryCode ?? undefined
+      }
+    : undefined;
+
+  return {
+    name: customer.name,
+    email,
+    phone,
+    website: customer.website,
+    readableId: customer.readableId,
+    address,
+    taxExempt: toStripeTaxExempt(
+      customerTax?.taxExempt,
+      customerTax?.taxExemptionReason
+    ),
+    metadata: {
+      carbon_customer_id: clampMetadata(customer.id),
+      carbon_company_id: clampMetadata(customer.companyId),
+      carbon_readable_id: clampMetadata(customer.readableId),
+      carbon_status: clampMetadata(customer.status) || "unknown",
+      carbon_type: clampMetadata(customer.type) || "unknown",
+      // A fraction in [0, 1], not a percent. Carried for traceability only —
+      // Stripe computes tax per line item from the invoice's own rates.
+      carbon_tax_percent: (customer.taxPercent ?? 0).toString(),
+      carbon_tags: clampMetadata(customer.tags?.join(",") ?? "")
+    }
+  };
+}
+
+// Project charges
+
+// The project charges of a purchase invoice: which lines debit a project
+// account, and which purchase order lines were already charged to a project
+// by their receipt (so the invoice writes only the price variance).
+// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points).
+
+export type InvoiceProjectCharge = {
+  projectId: string;
+  projectElementId: string | null;
+  /** The project account the line debits. */
+  accountId: string;
+  /** The asset a Capitalize line builds, else null. */
+  fixedAssetId: string | null;
+  postCapitalization: boolean;
+  /** `isUnallowableCharge` for `accountId`. */
+  unallowable: boolean;
+};
+
+type ChargeableInvoiceLine = {
+  id: string;
+  purchaseOrderLineId: string | null;
+  projectId: string | null;
+  projectElementId: string | null;
+  /** A G/L Account line's own account, which the project account replaces. */
+  accountId?: string | null;
+};
+
+type ChargeablePurchaseOrderLine = {
+  id: string;
+  projectId: string | null;
+  projectElementId: string | null;
+  planningGroupId?: string | null;
+};
+
+export type InvoiceProjectCharges = {
+  /**
+   * The project account an invoice line debits, or null when the line has no
+   * project or its project is Statistical (today's posting, plus the Project
+   * tag). Refuses a project or element that takes no postings.
+   */
+  forLine(invoiceLineId: string): InvoiceProjectCharge | null;
+  /**
+   * The charge a receipt of this purchase order line already wrote to the
+   * project, or null. Such a line's invoice writes only its price variance,
+   * to the account the receipt debited.
+   */
+  chargedAtReceipt(purchaseOrderLineId: string): InvoiceProjectCharge | null;
+  /**
+   * The stock stripe an invoice line's goods enter: its charge number's
+   * project when that project has project stock, else null (common stock).
+   */
+  stockStripe(invoiceLineId: string): string | null;
+  /**
+   * The project a receipt of this purchase order line charged at receipt
+   * while the goods entered its project stock (Charge at receipt), or null.
+   * The invoice adjusts the stock's layers, and the project's ledger gets
+   * the price variance as well.
+   */
+  stockChargedAtReceipt(purchaseOrderLineId: string): {
+    projectId: string;
+    projectElementId: string | null;
+    unallowable: boolean;
+    /** Where the variance of units already consumed goes; null keeps it in PPV. */
+    consumedCharge: InvoiceProjectCharge | null;
+  } | null;
+  /**
+   * The project account the consumed price variance of a member stripe's
+   * layer goes to (Projects Phase 3: a PO line made for a planning group),
+   * on the project root. Null for a Statistical project, whose share stays in
+   * the variance account.
+   */
+  stripeVarianceCharge(projectId: string): InvoiceProjectCharge | null;
+};
+
+/**
+ * Loads the project charges of an invoice in one query plus one
+ * `loadProjectPostingContexts` call: the receipts' projectLedger rows of the
+ * invoice's purchase order lines, then the posting contexts. A line's charge
+ * number is its own, else its purchase order line's.
+ */
+export async function loadInvoiceProjectCharges(
+  db: Kysely<DB>,
+  companyId: string,
+  args: {
+    invoiceLines: ChargeableInvoiceLine[];
+    purchaseOrderLines: ChargeablePurchaseOrderLine[];
+    postingDate: string;
+  }
+): Promise<InvoiceProjectCharges> {
+  const purchaseOrderLineById = new Map(
+    args.purchaseOrderLines.map((line) => [line.id, line])
+  );
+  const refByInvoiceLineId = new Map<
+    string,
+    { projectId: string; projectElementId: string | null }
+  >();
+  for (const line of args.invoiceLines) {
+    if (line.projectId) {
+      refByInvoiceLineId.set(line.id, {
+        projectId: line.projectId,
+        projectElementId: line.projectElementId
+      });
+      continue;
+    }
+    const purchaseOrderLine = line.purchaseOrderLineId
+      ? purchaseOrderLineById.get(line.purchaseOrderLineId)
+      : undefined;
+    if (purchaseOrderLine?.projectId) {
+      refByInvoiceLineId.set(line.id, {
+        projectId: purchaseOrderLine.projectId,
+        projectElementId: purchaseOrderLine.projectElementId
+      });
+    }
+  }
+
+  const purchaseOrderLineIds = [
+    ...new Set(
+      args.invoiceLines
+        .map((line) => line.purchaseOrderLineId)
+        .filter((id): id is string => Boolean(id))
+    )
+  ];
+
+  const receiptRows =
+    purchaseOrderLineIds.length === 0
+      ? []
+      : await db
+          .selectFrom("projectLedger")
+          .innerJoin("receiptLine", (join) =>
+            join
+              .onRef("receiptLine.id", "=", "projectLedger.documentLineId")
+              .onRef("receiptLine.companyId", "=", "projectLedger.companyId")
+          )
+          .leftJoin(
+            "journalLine",
+            "journalLine.id",
+            "projectLedger.journalLineId"
+          )
+          .select([
+            "receiptLine.lineId",
+            "projectLedger.projectId",
+            "projectLedger.projectElementId",
+            "journalLine.accountId"
+          ])
+          .where("projectLedger.companyId", "=", companyId)
+          .where("projectLedger.documentType", "=", "Purchase Receipt")
+          .where("projectLedger.reversalOfId", "is", null)
+          .where("receiptLine.lineId", "in", purchaseOrderLineIds)
+          .orderBy("projectLedger.createdAt", "asc")
+          .execute();
+
+  // The latest receipt of a line decides.
+  const receiptRowByLineId = new Map(
+    receiptRows
+      .filter((row) => row.lineId)
+      .map((row) => [row.lineId as string, row])
+  );
+
+  // The stripes of the receipt layers of grouped PO lines (Projects Phase 3):
+  // a member's consumed share of a price variance goes to its project.
+  const groupedPurchaseOrderLineIds = purchaseOrderLineIds.filter(
+    (id) => purchaseOrderLineById.get(id)?.planningGroupId
+  );
+  const stripeProjectIds =
+    groupedPurchaseOrderLineIds.length === 0
+      ? []
+      : (
+          await db
+            .selectFrom("costLedger")
+            .innerJoin("receiptLine", (join) =>
+              join
+                .onRef("receiptLine.receiptId", "=", "costLedger.documentId")
+                .onRef("receiptLine.companyId", "=", "costLedger.companyId")
+                .onRef("receiptLine.itemId", "=", "costLedger.itemId")
+            )
+            .select("costLedger.projectId")
+            .distinct()
+            .where("costLedger.companyId", "=", companyId)
+            .where("costLedger.documentType", "=", "Purchase Receipt")
+            .where("costLedger.projectId", "is not", null)
+            .where("receiptLine.lineId", "in", groupedPurchaseOrderLineIds)
+            .execute()
+        )
+          .map((row) => row.projectId)
+          .filter((id): id is string => Boolean(id));
+
+  const refs = [
+    ...refByInvoiceLineId.values(),
+    ...[...receiptRowByLineId.values()].map((row) => ({
+      projectId: row.projectId,
+      projectElementId: row.projectElementId
+    })),
+    ...stripeProjectIds.map((projectId) => ({
+      projectId,
+      projectElementId: null
+    }))
+  ];
+  const contexts = await loadProjectPostingContexts(db, companyId, refs);
+  // Projects with project stock (Projects Phase 2a). A receipt into project
+  // stock is the project's inventory, not a charge: its invoice adjusts the
+  // receipt's cost layers like any stocked receipt.
+  const projectStock = await loadProjectStock(
+    db,
+    companyId,
+    refs.map((ref) => ref.projectId)
+  );
+
+  const contextOf = (ref: {
+    projectId: string;
+    projectElementId: string | null;
+  }) => {
+    const context = contexts.get(
+      projectPostingKey(ref.projectId, ref.projectElementId)
+    );
+    if (!context) {
+      throw new ProjectChargeError(
+        "The project or element of an invoice line does not exist"
+      );
+    }
+    return context;
+  };
+
+  const unallowableLineAccounts = await loadUnallowableAccountIds(
+    db,
+    args.invoiceLines.map((line) => line.accountId)
+  );
+  const lineAccountById = new Map(
+    args.invoiceLines.map((line) => [line.id, line.accountId ?? ""])
+  );
+
+  const lineCharges = new Map<string, InvoiceProjectCharge | null>();
+
+  return {
+    forLine(invoiceLineId) {
+      if (lineCharges.has(invoiceLineId)) {
+        return lineCharges.get(invoiceLineId)!;
+      }
+      const ref = refByInvoiceLineId.get(invoiceLineId);
+      let charge: InvoiceProjectCharge | null = null;
+      if (ref) {
+        const context = contextOf(ref);
+        const { treatment, accountId, fixedAssetId, postCapitalization } =
+          resolveProjectPostingAccount(context, args.postingDate);
+        if (treatment !== "Statistical" && accountId) {
+          assertChargeable(context, "commitment");
+          charge = {
+            ...ref,
+            accountId,
+            fixedAssetId,
+            postCapitalization,
+            unallowable:
+              isUnallowableCharge(context, accountId) ||
+              unallowableLineAccounts.has(
+                lineAccountById.get(invoiceLineId) ?? ""
+              )
+          };
+        }
+      }
+      lineCharges.set(invoiceLineId, charge);
+      return charge;
+    },
+    stripeVarianceCharge(projectId) {
+      const ref = { projectId, projectElementId: null };
+      const context = contextOf(ref);
+      const { treatment, accountId, fixedAssetId, postCapitalization } =
+        resolveProjectPostingAccount(context, args.postingDate);
+      if (treatment === "Statistical" || !accountId) return null;
+      assertChargeable(context, "commitment");
+      return {
+        ...ref,
+        accountId,
+        fixedAssetId,
+        postCapitalization,
+        unallowable: isUnallowableCharge(context, accountId)
+      };
+    },
+    stockStripe(invoiceLineId) {
+      const ref = refByInvoiceLineId.get(invoiceLineId);
+      return ref && projectStock.has(ref.projectId) ? ref.projectId : null;
+    },
+    stockChargedAtReceipt(purchaseOrderLineId) {
+      const row = receiptRowByLineId.get(purchaseOrderLineId);
+      if (!row || !projectStock.has(row.projectId)) return null;
+      const ref = {
+        projectId: row.projectId,
+        projectElementId: row.projectElementId
+      };
+      const context = contextOf(ref);
+      // Consumed units left inventory for the project, so their variance is
+      // on the account their issue debited, as the treatment stands today.
+      const { treatment, accountId, fixedAssetId, postCapitalization } =
+        resolveProjectPostingAccount(context, args.postingDate);
+      return {
+        ...ref,
+        unallowable: isUnallowableCharge(context, row.accountId),
+        consumedCharge:
+          treatment !== "Statistical" && accountId
+            ? {
+                ...ref,
+                accountId,
+                fixedAssetId,
+                postCapitalization,
+                unallowable: isUnallowableCharge(context, accountId)
+              }
+            : null
+      };
+    },
+    chargedAtReceipt(purchaseOrderLineId) {
+      const row = receiptRowByLineId.get(purchaseOrderLineId);
+      if (!row) return null;
+      // Charge at receipt on a project with project stock: the goods are in
+      // the project's stock, so the invoice adjusts their layers.
+      if (projectStock.has(row.projectId)) return null;
+      const ref = {
+        projectId: row.projectId,
+        projectElementId: row.projectElementId
+      };
+      const context = contextOf(ref);
+      // A Capitalize variance follows its asset now: the CIP account while
+      // it is Under Construction, its class account once it is in service.
+      if (resolveProjectTreatment(context, args.postingDate) === "Capitalize") {
+        const resolved = resolveProjectPostingAccount(
+          context,
+          args.postingDate
+        );
+        return {
+          ...ref,
+          accountId: resolved.accountId!,
+          fixedAssetId: resolved.fixedAssetId,
+          postCapitalization: resolved.postCapitalization,
+          unallowable: isUnallowableCharge(context, resolved.accountId)
+        };
+      }
+      const noAsset = { fixedAssetId: null, postCapitalization: false };
+      if (row.accountId) {
+        return {
+          ...ref,
+          accountId: row.accountId,
+          ...noAsset,
+          unallowable: isUnallowableCharge(context, row.accountId)
+        };
+      }
+      // Posted with accounting off: resolve the account now.
+      const { accountId } = resolveProjectPostingAccount(
+        context,
+        args.postingDate
+      );
+      return accountId
+        ? {
+            ...ref,
+            accountId,
+            ...noAsset,
+            unallowable: isUnallowableCharge(context, accountId)
+          }
+        : null;
+    }
+  };
 }

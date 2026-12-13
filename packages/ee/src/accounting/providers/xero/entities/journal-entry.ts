@@ -3,7 +3,9 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { getLogger } from "@carbon/logger";
 import { getAccountMappings } from "../../../core/account-mapping";
+import type { RemoteCreateKey } from "../../../core/create-key";
 import {
   buildDimensionValueMappingEntityId,
   buildDimensionValueMappingLookup,
@@ -31,12 +33,16 @@ import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
+  type RemoteUpsertOutcome,
   type ShouldSyncContext,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseDotnetDate, type Xero } from "../models";
 import { parseXeroTrackingTarget, type XeroProvider } from "../provider";
+
+const logger = getLogger("ee", "accounting", "xero");
 
 /**
  * JournalEntrySyncer — pushes Posted Carbon journals (`journal` +
@@ -108,6 +114,51 @@ export type XeroJournalDimensionArgs = {
   optionIdsByValue: ReadonlyMap<string, string>;
 };
 
+/** Appended to a Narration, before the original date, when the lock date moved the push. */
+export const XERO_REDATED_NARRATION = " | original date ";
+
+/**
+ * Both Narrations an earlier push of the same journal may have used: with and
+ * without the redate suffix, since the lock date can move between attempts.
+ * `date` is the push date, which is the original date when no suffix is set.
+ */
+export function getXeroJournalNarrations(
+  narration: string,
+  date: string | undefined
+): string[] {
+  const [base = narration, original = date] = narration.split(
+    XERO_REDATED_NARRATION
+  );
+  return original
+    ? [base, `${base}${XERO_REDATED_NARRATION}${original}`]
+    : [base];
+}
+
+/**
+ * Create the journal in Xero once. Its Narration names it, so an attempt whose
+ * create reached Xero but whose link never did finds that journal here and
+ * returns it; Xero's six-minute `Idempotency-Key` covers only a quick retry.
+ * The lookup runs only when an earlier attempt may have created it
+ * (`mayExist`), so a first attempt is one POST.
+ */
+export async function createManualJournalOnce(
+  provider: XeroProvider,
+  data: Omit<Xero.ManualJournal, "UpdatedDateUTC">,
+  key: RemoteCreateKey,
+  mayExist: boolean
+): Promise<string> {
+  if (mayExist) {
+    const recovered = await provider.recoverManualJournal(
+      getXeroJournalNarrations(data.Narration, data.Date)
+    );
+    if (recovered) return recovered.ManualJournalID;
+  }
+
+  const { ManualJournalID: _unmapped, ...journal } = data;
+  const created = await provider.createManualJournal(journal, key);
+  return created.ManualJournalID;
+}
+
 export function mapJournalEntryToManualJournal(args: {
   journal: Accounting.JournalEntry;
   accountCodesById: ReadonlyMap<string, string>;
@@ -175,7 +226,7 @@ export function mapJournalEntryToManualJournal(args: {
     ? `Carbon reversal of ${journal.journalEntryId}`
     : `Carbon ${journal.journalEntryId} ${journal.id}`;
   if (args.redatedFromDate) {
-    narration += ` | original date ${args.redatedFromDate}`;
+    narration += `${XERO_REDATED_NARRATION}${args.redatedFromDate}`;
   }
 
   return {
@@ -518,7 +569,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
   // 5. SHOULD SYNC (skip-reason gate)
   // =================================================================
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<Accounting.JournalEntry, Xero.ManualJournal>
   ): Promise<boolean | string> {
     if (context.direction === "pull") {
@@ -636,7 +687,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
     if (preflight.droppedDimensionValues?.length) {
       // "drop" policy: pushed without these dimensions. The drain has no
       // success-metadata channel yet, so the record lives in the logs.
-      console.warn("[JournalEntrySyncer] dropped unmapped dimension values", {
+      logger.warning("Journal entry push dropped unmapped dimension values", {
         journalId: local.id,
         droppedDimensionValues: preflight.droppedDimensionValues
       });
@@ -688,27 +739,26 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
     data: Omit<Xero.ManualJournal, "UpdatedDateUTC">,
     localId: string
   ): Promise<string> {
-    const existingRemoteId = await this.getRemoteId(localId);
-    const created = await this.xeroProvider.createManualJournal(
-      existingRemoteId ? { ...data, ManualJournalID: existingRemoteId } : data
+    return createManualJournalOnce(
+      this.xeroProvider,
+      data,
+      this.createKey(localId),
+      this.mayExistRemotely(localId)
     );
-    return created.ManualJournalID;
   }
 
+  /**
+   * One journal per POST keeps each journal's idempotency its own; journal
+   * volumes per drain are small (claim limit 20). Unused while
+   * `pushBatchToAccounting` pushes journals one at a time.
+   */
   protected async upsertRemoteBatch(
     data: Array<{
       localId: string;
       payload: Omit<Xero.ManualJournal, "UpdatedDateUTC">;
     }>
-  ): Promise<Map<string, string>> {
-    const result = new Map<string, string>();
-    // One journal per POST keeps per-journal idempotency simple; journal
-    // volumes per drain are small (claim limit 20)
-    for (const { localId, payload } of data) {
-      const remoteId = await this.upsertRemote(payload, localId);
-      result.set(localId, remoteId);
-    }
-    return result;
+  ): Promise<Map<string, RemoteUpsertOutcome>> {
+    return this.upsertRemoteEach(data);
   }
 
   // =================================================================
@@ -723,7 +773,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
    * lastSyncedAt bailout with a hard skip-when-mapped: posted journals are
    * immutable, so an existing mapping means the push already happened.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -792,8 +842,9 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
-        console.error("[JournalEntrySyncer] pre-flight failure", {
+        logger.error("Journal entry pre-flight failure", {
           entityId,
           ...err.failure
         });
@@ -805,7 +856,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
         };
       }
 
-      console.error("[JournalEntrySyncer] push failed", { entityId, err });
+      logger.error("Journal entry push failed", { entityId, error: err });
       return {
         status: "error",
         action: "none",
@@ -823,26 +874,17 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
    * posting sync). Journals arrive in claim-sized batches (≤20), so a
    * sequential loop costs nothing.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    return this.pushEach(entityIds);
   }
 
   // =================================================================
   // 10. PULL WORKFLOW - Not supported (push-only)
   // =================================================================
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -852,7 +894,9 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",

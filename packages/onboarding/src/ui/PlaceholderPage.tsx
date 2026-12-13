@@ -5,9 +5,11 @@
 import { Trans } from "@lingui/react/macro";
 import { LuHardHat } from "react-icons/lu";
 
-// Stub content for hub pages not yet built (everything beyond Start Here in P1).
-// The full IA shows in the sidebar; each page lands here until its real route
-// is implemented (P2–P4).
+/**
+ * Stub content for hub pages not yet built (everything beyond Start Here in P1).
+ * The full IA shows in the sidebar; each page lands here until its real route
+ * is implemented (P2–P4).
+ */
 export function PlaceholderPage({ title }: { title: string }) {
   return (
     <div className="w-full h-full flex flex-col items-center justify-center text-center gap-3 p-8">

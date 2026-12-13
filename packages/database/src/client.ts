@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getLogger } from "@carbon/logger";
 import {
+  type DatabaseConnection,
   type Driver,
   Kysely,
   type KyselyConfig,
@@ -14,7 +16,10 @@ import {
 } from "kysely";
 import type { KyselifyDatabase } from "kysely-supabase";
 import * as pg from "pg";
+import { toDatabaseError } from "./database-error";
 import type { Database as SupabaseDatabase } from "./types";
+
+const logger = getLogger("database");
 
 export type KyselyDatabase = KyselifyDatabase<SupabaseDatabase>;
 export type DB = KyselyDatabase;
@@ -149,7 +154,17 @@ function createPostgresConnectionPool(connections: number): pg.Pool {
   // pg-pool purges the broken client before emitting 'error'; the listener
   // exists because an unlistened EventEmitter 'error' crashes the process.
   pool.on("error", (err) => {
-    console.error("postgres pool: idle client error", err);
+    logger.error("Postgres pool idle client error", { error: err });
+  });
+  // pg-pool listens only while a client is idle. A client in use whose server
+  // ends the session (a send lock's idle_in_transaction_session_timeout, a
+  // pooler restart) emits 'error' to no one, which stops the process. The code
+  // using it still sees the failure: its queries fail, and the pool discards
+  // the client when it is released.
+  pool.on("connect", (client) => {
+    client.on("error", (err) => {
+      logger.warning("Postgres connection lost while in use", { error: err });
+    });
   });
   return pool;
 }
@@ -158,8 +173,36 @@ interface PgDriverConstructor {
   new (config: PostgresDialectConfig): Driver;
 }
 
+const MAPPED = Symbol("errors mapped");
+
+// A query's error leaves the connection as a DatabaseError. Kysely gives
+// plugins only results, so the connection is where errors can be caught; the
+// driver reuses connections, so each is changed once.
+function mapErrors(connection: DatabaseConnection): DatabaseConnection {
+  const marked = connection as DatabaseConnection & { [MAPPED]?: true };
+  if (marked[MAPPED]) return connection;
+  const execute = connection.executeQuery.bind(connection);
+  const stream = connection.streamQuery.bind(connection);
+  marked.executeQuery = async (query) => {
+    try {
+      return await execute(query);
+    } catch (error) {
+      throw toDatabaseError(error, { from: "pg" });
+    }
+  };
+  marked.streamQuery = async function* (query, chunkSize) {
+    try {
+      yield* stream(query, chunkSize);
+    } catch (error) {
+      throw toDatabaseError(error, { from: "pg" });
+    }
+  };
+  marked[MAPPED] = true;
+  return connection;
+}
+
 export function getPostgresClient<D = KyselyDatabase>(
-  pool: pg.Pool,
+  pool: PostgresDialectConfig["pool"],
   driver: PgDriverConstructor,
   log?: KyselyConfig["log"]
 ): Kysely<D> {
@@ -167,7 +210,19 @@ export function getPostgresClient<D = KyselyDatabase>(
     log,
     dialect: {
       createAdapter: () => new PostgresAdapter(),
-      createDriver: () => new driver({ pool }),
+      createDriver: () => {
+        const instance = new driver({ pool });
+        const acquire = instance.acquireConnection.bind(instance);
+        // A failure to connect at all is the database's too.
+        instance.acquireConnection = async () => {
+          try {
+            return mapErrors(await acquire());
+          } catch (error) {
+            throw toDatabaseError(error, { from: "pg" });
+          }
+        };
+        return instance;
+      },
       createIntrospector: (db: Kysely<unknown>) => new PostgresIntrospector(db),
       createQueryCompiler: () => new PostgresQueryCompiler()
     }

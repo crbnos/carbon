@@ -9,7 +9,8 @@ import {
   Button,
   InputOTP,
   InputOTPGroup,
-  InputOTPSlot
+  InputOTPSlot,
+  useShortcutKeys
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
@@ -21,10 +22,18 @@ import {
   useRef,
   useState
 } from "react";
-import { LuCheck, LuLoader, LuLogOut, LuSearch, LuX } from "react-icons/lu";
-import { useFetcher } from "react-router";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
+import {
+  LuCheck,
+  LuLoader,
+  LuLogOut,
+  LuMonitorOff,
+  LuSearch,
+  LuX
+} from "react-icons/lu";
+import { useConsolePinAction } from "#/hooks/useConsolePinAction";
+import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
+import { usePeople } from "#/stores";
+import { path } from "#/utils/path";
 
 const RECENT_KEY_PREFIX = "console-recent-";
 const MAX_RECENT = 5;
@@ -101,24 +110,42 @@ export function PinInOverlay({
   const [pinError, setPinError] = useState<string | null>(null);
   const pinLabelId = useId();
   const pinErrorId = useId();
-  const searchRef = useRef<HTMLInputElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   useInertOutside(overlayRef);
 
-  const pinInFetcher = useFetcher<{ error?: string }>();
-  const pinOutFetcher = useFetcher();
+  const { action: pinInFetcher, submit: submitPinInAction } =
+    useConsolePinAction({
+      onSuccess: (result) => {
+        if (result.success) onDismiss?.();
+      },
+      onError: (result) => {
+        if (result.error) setPinError(result.error);
+        setPin("");
+      }
+    });
+  const { action: pinOutFetcher, submit: submitPinOutAction } =
+    useConsolePinAction();
+  const { action: exitFetcher, submit: submitExitAction } =
+    useConsolePinAction();
 
   const recentIds = useMemo(() => getRecentOperators(companyId), [companyId]);
   const isPinning = pinInFetcher.state !== "idle";
+  const changingPin =
+    isPinning || pinOutFetcher.state !== "idle" || exitFetcher.state !== "idle";
 
-  useEffect(() => {
-    if (!dismissable) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onDismiss?.();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [dismissable, onDismiss]);
+  // Leaving console mode needs no PIN (`console.toggle`), so the picker must
+  // offer it: without it, a terminal with no one to pin in is stuck here.
+  const exitConsoleMode = () => {
+    const formData = new FormData();
+    formData.append("consoleMode", "false");
+    submitExitAction(formData, path.to.consoleToggle);
+  };
+
+  useShortcutKeys({
+    shortcut: DISMISS_PIN_OVERLAY_SHORTCUT,
+    action: () => onDismiss?.(),
+    disabled: !dismissable || changingPin
+  });
 
   const submitPinIn = useCallback(
     (person: Person, pinValue: string) => {
@@ -127,25 +154,10 @@ export function PinInOverlay({
       // The server looks up name and avatar itself; only the id is trusted.
       formData.append("userId", person.id);
       if (pinValue) formData.append("pin", pinValue);
-      pinInFetcher.submit(formData, {
-        method: "POST",
-        action: path.to.consolePinIn
-      });
+      submitPinInAction(formData, path.to.consolePinIn);
     },
-    [companyId, pinInFetcher]
+    [companyId, submitPinInAction]
   );
-
-  useEffect(() => {
-    if (pinInFetcher.state === "idle" && pinInFetcher.data?.error) {
-      setPinError(pinInFetcher.data.error);
-      setPin("");
-    }
-  }, [pinInFetcher.state, pinInFetcher.data]);
-
-  // Focus search on mount
-  useEffect(() => {
-    searchRef.current?.focus();
-  }, []);
 
   const stationUser = useMemo(
     () => (sessionUserId ? people.find((p) => p.id === sessionUserId) : null),
@@ -182,28 +194,6 @@ export function PinInOverlay({
     return { recent, others, all: sorted };
   }, [people, search, recentIds, locationEmployeeIds, sessionUserId]);
 
-  // Track if we've submitted a pin-in attempt
-  const hasSubmittedPinIn = useRef(false);
-
-  // Watch for successful pin-in completion
-  useEffect(() => {
-    if (
-      pinInFetcher.state === "submitting" ||
-      pinInFetcher.state === "loading"
-    ) {
-      hasSubmittedPinIn.current = true;
-    }
-    if (
-      hasSubmittedPinIn.current &&
-      pinInFetcher.state === "idle" &&
-      !pinInFetcher.data?.error
-    ) {
-      // Fetcher completed without error — cookie is set, dismiss overlay
-      hasSubmittedPinIn.current = false;
-      onDismiss?.();
-    }
-  }, [pinInFetcher.state, pinInFetcher.data, onDismiss]);
-
   const handlePinComplete = useCallback(
     (value: string) => {
       if (selectedPerson && value.length === 4) {
@@ -215,17 +205,17 @@ export function PinInOverlay({
   );
 
   const handleBackdropClick = useCallback(() => {
-    if (dismissable) onDismiss?.();
-  }, [dismissable, onDismiss]);
+    if (dismissable && !changingPin) onDismiss?.();
+  }, [dismissable, changingPin, onDismiss]);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: backdrop click-to-dismiss; Escape and the labelled close button do the same
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop click-to-dismiss; Escape and the labelled close button do the same
     <div
       ref={overlayRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
       onClick={handleBackdropClick}
     >
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops clicks inside the dialog from reaching the dismissing backdrop */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- stops clicks inside the dialog from reaching the dismissing backdrop */}
       <div
         role="dialog"
         aria-modal="true"
@@ -241,6 +231,7 @@ export function PinInOverlay({
           <button
             type="button"
             onClick={onDismiss}
+            disabled={changingPin}
             aria-label={t`Close`}
             className="absolute top-2.5 right-2.5 z-10 rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
@@ -248,176 +239,193 @@ export function PinInOverlay({
           </button>
         )}
 
-        {/* Search */}
-        <div className="flex items-center gap-3 border-b px-4 py-3">
-          <LuSearch className="h-4 w-4 text-muted-foreground shrink-0" />
-          <input
-            ref={searchRef}
-            type="text"
-            placeholder={t`Search operators...`}
-            aria-label={t`Search operators`}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setSelectedPerson(null);
-              setPin("");
-              setPinError(null);
-            }}
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground pr-8"
-          />
-        </div>
-
-        {/* Operator list */}
-        <div className="max-h-[240px] overflow-y-auto">
-          {operatorList.all.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              {search ? <Trans>No results</Trans> : <Trans>No operators</Trans>}
-            </div>
-          ) : (
-            <div className="py-1">
-              {operatorList.recent.length > 0 && (
-                <>
-                  <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
-                    <Trans>Recent</Trans>
-                  </p>
-                  {operatorList.recent.map((person) => (
-                    <OperatorRow
-                      key={person.id}
-                      person={person}
-                      isSelected={selectedPerson?.id === person.id}
-                      onSelect={(p) => {
-                        setSelectedPerson(
-                          selectedPerson?.id === p.id ? null : p
-                        );
-                        setPin("");
-                        setPinError(null);
-                      }}
-                    />
-                  ))}
-                  {operatorList.others.length > 0 && (
-                    <div className="mx-4 my-1 border-t" />
-                  )}
-                </>
-              )}
-              {operatorList.others.map((person) => (
-                <OperatorRow
-                  key={person.id}
-                  person={person}
-                  isSelected={selectedPerson?.id === person.id}
-                  onSelect={(p) => {
-                    setSelectedPerson(selectedPerson?.id === p.id ? null : p);
-                    setPin("");
-                    setPinError(null);
-                  }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Station user option — for exiting console mode */}
-        {stationUser && !search && (
-          <div className="border-t">
-            <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
-              <Trans>Station User</Trans>
-            </p>
-            <OperatorRow
-              person={stationUser}
-              isSelected={selectedPerson?.id === stationUser.id}
-              onSelect={(p) => {
-                setSelectedPerson(selectedPerson?.id === p.id ? null : p);
+        {/* While a pin-in, pin-out or exit is in flight, nothing else can be
+            started: a pin-in racing an exit would set a pin-in cookie after
+            console mode is already off. */}
+        <fieldset disabled={changingPin} className="m-0 min-w-0 border-0 p-0">
+          {/* Search */}
+          <div className="flex items-center gap-3 border-b px-4 py-3">
+            <LuSearch className="h-4 w-4 text-muted-foreground shrink-0" />
+            <input
+              type="text"
+              autoFocus
+              placeholder={t`Search operators...`}
+              aria-label={t`Search operators`}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSelectedPerson(null);
                 setPin("");
                 setPinError(null);
               }}
+              className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground pr-8"
             />
           </div>
-        )}
 
-        {/* PIN input — below station user, above footer */}
-        {selectedPerson && (
-          <div className="border-t px-4 py-3">
-            <div className="flex flex-col items-center gap-2">
-              <p id={pinLabelId} className="text-xs text-muted-foreground">
-                <Trans>Enter PIN for {selectedPerson.name}</Trans>
-              </p>
-              <div className="flex items-center gap-3">
-                <InputOTP
-                  maxLength={4}
-                  value={pin}
-                  onChange={(value) => {
-                    setPin(value);
-                    setPinError(null);
-                  }}
-                  onComplete={handlePinComplete}
-                  disabled={isPinning}
-                  autoFocus
-                  aria-labelledby={pinLabelId}
-                  aria-invalid={pinError ? true : undefined}
-                  aria-describedby={pinError ? pinErrorId : undefined}
-                  containerClassName="[&_[data-slot=input-otp-slot]]:text-[0rem]"
-                >
-                  <InputOTPGroup>
-                    <InputOTPSlot
-                      index={0}
-                      className={
-                        pin[0] ? "before:content-['●'] before:text-sm" : ""
-                      }
-                    />
-                    <InputOTPSlot
-                      index={1}
-                      className={
-                        pin[1] ? "before:content-['●'] before:text-sm" : ""
-                      }
-                    />
-                    <InputOTPSlot
-                      index={2}
-                      className={
-                        pin[2] ? "before:content-['●'] before:text-sm" : ""
-                      }
-                    />
-                    <InputOTPSlot
-                      index={3}
-                      className={
-                        pin[3] ? "before:content-['●'] before:text-sm" : ""
-                      }
-                    />
-                  </InputOTPGroup>
-                </InputOTP>
-                {isPinning && (
-                  <LuLoader className="h-4 w-4 animate-spin text-muted-foreground" />
+          {/* Operator list */}
+          <div className="max-h-[240px] overflow-y-auto">
+            {operatorList.all.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                {search ? (
+                  <Trans>No results</Trans>
+                ) : (
+                  <Trans>No operators</Trans>
                 )}
               </div>
-              {pinError && (
-                <p
-                  id={pinErrorId}
-                  role="alert"
-                  className="text-xs text-destructive"
-                >
-                  {pinError}
-                </p>
-              )}
-            </div>
+            ) : (
+              <div className="py-1">
+                {operatorList.recent.length > 0 && (
+                  <>
+                    <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
+                      <Trans>Recent</Trans>
+                    </p>
+                    {operatorList.recent.map((person) => (
+                      <OperatorRow
+                        key={person.id}
+                        person={person}
+                        isSelected={selectedPerson?.id === person.id}
+                        onSelect={(p) => {
+                          setSelectedPerson(
+                            selectedPerson?.id === p.id ? null : p
+                          );
+                          setPin("");
+                          setPinError(null);
+                        }}
+                      />
+                    ))}
+                    {operatorList.others.length > 0 && (
+                      <div className="mx-4 my-1 border-t" />
+                    )}
+                  </>
+                )}
+                {operatorList.others.map((person) => (
+                  <OperatorRow
+                    key={person.id}
+                    person={person}
+                    isSelected={selectedPerson?.id === person.id}
+                    onSelect={(p) => {
+                      setSelectedPerson(selectedPerson?.id === p.id ? null : p);
+                      setPin("");
+                      setPinError(null);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        )}
 
-        {hasPinnedUser && (
-          <div className="border-t px-3 py-2.5">
+          {/* Station user option — for exiting console mode */}
+          {stationUser && !search && (
+            <div className="border-t">
+              <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
+                <Trans>Station User</Trans>
+              </p>
+              <OperatorRow
+                person={stationUser}
+                isSelected={selectedPerson?.id === stationUser.id}
+                onSelect={(p) => {
+                  setSelectedPerson(selectedPerson?.id === p.id ? null : p);
+                  setPin("");
+                  setPinError(null);
+                }}
+              />
+            </div>
+          )}
+
+          {/* PIN input — below station user, above footer */}
+          {selectedPerson && (
+            <div className="border-t px-4 py-3">
+              <div className="flex flex-col items-center gap-2">
+                <p id={pinLabelId} className="text-xs text-muted-foreground">
+                  <Trans>Enter PIN for {selectedPerson.name}</Trans>
+                </p>
+                <div className="flex items-center gap-3">
+                  <InputOTP
+                    maxLength={4}
+                    value={pin}
+                    onChange={(value) => {
+                      setPin(value);
+                      setPinError(null);
+                    }}
+                    onComplete={handlePinComplete}
+                    disabled={changingPin}
+                    autoFocus
+                    aria-labelledby={pinLabelId}
+                    aria-invalid={pinError ? true : undefined}
+                    aria-describedby={pinError ? pinErrorId : undefined}
+                    containerClassName="[&_[data-slot=input-otp-slot]]:text-[0rem]"
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot
+                        index={0}
+                        className={
+                          pin[0] ? "before:content-['●'] before:text-sm" : ""
+                        }
+                      />
+                      <InputOTPSlot
+                        index={1}
+                        className={
+                          pin[1] ? "before:content-['●'] before:text-sm" : ""
+                        }
+                      />
+                      <InputOTPSlot
+                        index={2}
+                        className={
+                          pin[2] ? "before:content-['●'] before:text-sm" : ""
+                        }
+                      />
+                      <InputOTPSlot
+                        index={3}
+                        className={
+                          pin[3] ? "before:content-['●'] before:text-sm" : ""
+                        }
+                      />
+                    </InputOTPGroup>
+                  </InputOTP>
+                  {isPinning && (
+                    <LuLoader className="h-4 w-4 animate-spin text-muted-foreground" />
+                  )}
+                </div>
+                {pinError && (
+                  <p
+                    id={pinErrorId}
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
+                    {pinError}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </fieldset>
+
+        <div className="flex flex-col gap-1 border-t px-3 py-2.5">
+          {hasPinnedUser && (
             <Button
               variant="ghost"
               size="md"
               className="w-full text-destructive hover:text-destructive"
+              disabled={changingPin}
               onClick={() => {
-                pinOutFetcher.submit(null, {
-                  method: "POST",
-                  action: path.to.consolePinOut
-                });
+                submitPinOutAction(null, path.to.consolePinOut);
               }}
             >
-              <LuLogOut className="mr-2 h-4 w-4" />
+              <LuLogOut className="mr-2 h-4 w-4" aria-hidden />
               <Trans>Pin Out</Trans>
             </Button>
-          </div>
-        )}
+          )}
+          <Button
+            variant="ghost"
+            size="md"
+            className="w-full text-muted-foreground"
+            disabled={changingPin}
+            onClick={exitConsoleMode}
+          >
+            <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
+            <Trans>Exit console mode</Trans>
+          </Button>
+        </div>
       </div>
     </div>
   );

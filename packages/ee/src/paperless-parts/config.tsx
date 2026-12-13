@@ -2,11 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Copy, cn, Input, InputGroup, InputRightElement } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { cn } from "@carbon/react/cn";
+import { isBrowser } from "@carbon/utils/ssr";
 import type { SVGProps } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
+import { WebhookUrl } from "../integrations/webhook-url";
 
 export const PaperlessParts = defineIntegration({
   name: "Paperless Parts",
@@ -99,12 +100,7 @@ function SetupInstructions({ companyId }: { companyId: string }) {
         First, copy and paste the following URL into the Webhook URL field in
         your Paperless Parts account:
       </p>
-      <InputGroup className="mb-8">
-        <Input value={webhookUrl} />
-        <InputRightElement>
-          <Copy text={webhookUrl} />
-        </InputRightElement>
-      </InputGroup>
+      <WebhookUrl className="mb-8" url={webhookUrl} />
       <p className="text-sm text-muted-foreground">
         Next, copy the API Key and Webhook Signing Secret from your Paperless
         Parts account and paste them into the API Key and Webhook Signing Secret

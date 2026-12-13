@@ -5,6 +5,7 @@
 import { useAction } from "@carbon/query";
 import {
   Button,
+  DisabledReason,
   DropdownMenuIcon,
   DropdownMenuItem,
   Modal,
@@ -14,13 +15,13 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   toast,
   useDisclosure
 } from "@carbon/react";
-import { isServiceJobLocked, serviceJobPrimaryAction } from "@carbon/utils";
+import {
+  isServiceJobLocked,
+  serviceJobPrimaryAction
+} from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef } from "react";
 import {
@@ -87,7 +88,7 @@ const ServiceJobHeader = () => {
     job?.billingMethod === "Fixed Price" && job?.fixedPrice === null;
 
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "service");
+  const canUpdate = permissions.has({ "service.jobs": "Edit" });
   const cancelModal = useDisclosure();
   const sendModal = useDisclosure();
   const completeModal = useDisclosure();
@@ -178,8 +179,10 @@ const ServiceJobHeader = () => {
     !isBusy &&
     (status === "Open" || status === "In Progress" || status === "On Hold");
   const canInvoice =
-    permissions.can("update", "service") &&
-    permissions.can("create", "invoicing") &&
+    permissions.has({
+      "service.jobs": "Edit",
+      "invoicing.salesInvoices": "Create"
+    }) &&
     !isBusy &&
     status === "Completed" &&
     job?.coverage === "Billable";
@@ -278,20 +281,15 @@ const ServiceJobHeader = () => {
         <Trans>Reopen</Trans>
       </DropdownMenuItem>
       {hasWork ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* A disabled item fires no pointer events: the span does. */}
-            <span tabIndex={0} className="block">
-              <DropdownMenuItem destructive disabled>
-                <DropdownMenuIcon icon={<LuCircleX />} />
-                <Trans>Cancel Job</Trans>
-              </DropdownMenuItem>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="left">
-            <Trans>Remove the time entries and return the parts first.</Trans>
-          </TooltipContent>
-        </Tooltip>
+        <DisabledReason
+          className="block"
+          reason={t`Remove the time entries and return the parts first.`}
+        >
+          <DropdownMenuItem destructive disabled>
+            <DropdownMenuIcon icon={<LuCircleX />} />
+            <Trans>Cancel Job</Trans>
+          </DropdownMenuItem>
+        </DisabledReason>
       ) : (
         <DropdownMenuItem
           destructive

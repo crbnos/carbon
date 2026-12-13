@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { z } from "zod";
 
 /**
@@ -180,7 +180,13 @@ export const RampBillPaymentSchema = z
     payment_method: z.string().nullish(),
     effective_date: z.string().nullish(),
     payment_date: z.string().nullish(),
-    amount: z.union([RampCurrencyAmountSchema, z.number()]).optional()
+    amount: z.union([RampCurrencyAmountSchema, z.number()]).optional(),
+    // ApiPaymentDetailsResource: for a card payment, the Ramp transactions
+    // that paid the bill. Ramp marks the bill paid once one is matched.
+    details: z
+      .object({ transaction_ids: z.array(z.string()).nullish() })
+      .passthrough()
+      .nullish()
   })
   .passthrough();
 
@@ -197,6 +203,10 @@ export const RampBillSchema = z
     deep_link_url: z.string().nullish(),
     issued_at: z.string().nullish(),
     due_at: z.string().nullish(),
+    // The period the bill belongs to in Ramp, when its user set one.
+    // TODO: field name not yet confirmed against a live bill.
+    accounting_date: z.string().nullish(),
+    amount: z.union([RampCurrencyAmountSchema, z.number()]).optional(),
     currency_code: z.string().optional(),
     entity_id: z.string().nullish(),
     purchase_order_ids: z.array(z.string()).optional(),
@@ -449,6 +459,31 @@ function flatSyncFlagEnabled(
   return value !== "false" && value !== false;
 }
 
+const flatSyncFlags = (raw: Record<string, unknown>) => ({
+  pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
+  pullBills: flatSyncFlagEnabled(raw, "pullBills"),
+  pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
+  pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
+  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
+});
+
+/**
+ * The install mode and sync toggles of the stored `companyIntegration`
+ * metadata. That row holds no secrets, so the whole schema does not parse it;
+ * a gate that calls no Ramp API needs only these.
+ */
+export function readRampSyncGate(raw: unknown) {
+  const stored = (raw ?? {}) as Record<string, unknown>;
+  return {
+    syncMode: z
+      .enum(["provider", "push-only"])
+      .optional()
+      .catch(undefined)
+      .parse(stored.syncMode),
+    sync: flatSyncFlags(stored)
+  };
+}
+
 export const RampIntegrationMetadataSchema = z
   .object({
     credentials: RampCredentialsSchema,
@@ -483,19 +518,10 @@ export const RampIntegrationMetadataSchema = z
     sync: RampSyncFlagsSchema
   })
   .passthrough()
-  .transform((m) => {
-    const raw = m as Record<string, unknown>;
-    return {
-      ...m,
-      sync: {
-        pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
-        pullBills: flatSyncFlagEnabled(raw, "pullBills"),
-        pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
-        pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
-        pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
-      }
-    };
-  });
+  .transform((m) => ({
+    ...m,
+    sync: flatSyncFlags(m as Record<string, unknown>)
+  }));
 
 export type RampIntegrationMetadata = z.infer<
   typeof RampIntegrationMetadataSchema

@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   indirectPoolAccountValidator,
@@ -17,11 +16,10 @@ import {
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { usePermissions } from "~/hooks";
-import { getActiveDimensionsWithValues } from "~/modules/accounting/accounting.service";
 import type { IndirectPoolAccountRow } from "~/modules/accounting/ui/IndirectRates";
 import {
   IndirectPoolAccounts,
@@ -33,28 +31,25 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "indirect-pool");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    { view: "accounting", role: "employee" }
-  );
+  const { api, client, companyId } = await authorize(request, {
+    "accounting.indirectPools": "View"
+  });
 
   const { poolId } = params;
   if (!poolId) throw notFound("Pool ID was not found");
 
   const [pool, dimensions] = await Promise.all([
     getIndirectPool(client, poolId, companyId),
-    getActiveDimensionsWithValues(client, companyGroupId, companyId)
+    api.accounting.getActiveDimensionsWithValues({})
   ]);
 
   if (pool.error || !pool.data) {
-    logger.error("Failed to load an indirect pool", {
-      companyId,
-      poolId,
-      error: pool.error
-    });
     throw redirect(
       path.to.indirectPools,
-      await flash(request, error(pool.error, "Failed to load the pool"))
+      await flash(
+        request,
+        error(pool.error, "Failed to load the pool", { poolId })
+      )
     );
   }
   if (dimensions.error) {
@@ -90,7 +85,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   };
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
 
   if (intent === "account-add") {
     const validation = await validator(indirectPoolAccountValidator).validate(
@@ -194,7 +189,7 @@ export default function IndirectPoolRoute() {
         accounts={pool.accounts as IndirectPoolAccountRow[]}
         dimensions={dimensions}
         action={path.to.indirectPool(pool.id)}
-        isDisabled={!permissions.can("update", "accounting")}
+        isDisabled={!permissions.has({ "accounting.indirectPools": "Edit" })}
       />
     </IndirectPoolForm>
   );

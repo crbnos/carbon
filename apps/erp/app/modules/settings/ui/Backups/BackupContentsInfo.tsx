@@ -9,11 +9,13 @@ import { LuInfo, LuLoaderCircle } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import type { loader as summaryLoader } from "~/routes/api+/settings.backup-summary";
 import { path } from "~/utils/path";
-import { AREA_LABELS, BACKUP_SUMMARY_GROUPS } from "../../backups.areas";
+import { AREA_LABELS, BACKUP_SUMMARY_GROUPS } from "../../settings.utils";
 
-// "i" popover with a compact table of how much of what a backup carries.
-// Counts are lazy-loaded (head counts per entity) the first time it opens; the
-// API returns area keys and per-table counts, and the labels resolve here.
+/**
+ * "i" popover with a compact table of how much of what a backup carries.
+ * Counts are lazy-loaded (head counts per entity) the first time it opens; the
+ * API returns area keys and per-table counts, and the labels resolve here.
+ */
 export function BackupContentsInfo() {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);

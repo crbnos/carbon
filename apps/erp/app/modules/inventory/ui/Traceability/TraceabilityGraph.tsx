@@ -39,10 +39,10 @@ import {
   activityKindFor,
   entityStatusMeta
 } from "./metadata";
-import { NodeSearchDialog } from "./NodeSearchDialog";
 import { ActivityNode } from "./nodes/ActivityNode";
 import { EntityGroupNode } from "./nodes/EntityGroupNode";
 import { EntityNode } from "./nodes/EntityNode";
+import { NodeSearchDialog } from "./NodeSearchDialog";
 import { useTraceabilityStore } from "./store";
 import { type ActivityOrder, TraceabilityTable } from "./TraceabilityTable";
 import {
@@ -74,6 +74,11 @@ const EMPTY_NODES: LineageNode[] = [];
 const EMPTY_EDGES: LineageEdge[] = [];
 const EMPTY_ROOT_IDS: string[] = [];
 const EMPTY_MEMBER_MAP: Record<string, string> = {};
+
+// The theme's easing tokens, for the inline stylesheet below: a node that
+// moves eases in and out, a fade eases out.
+const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 type Props = {
   entities: TrackedEntity[];
@@ -162,7 +167,6 @@ function TraceabilityGraphInner({
   const probeCacheRef = useRef<Map<string, LineagePayload>>(new Map());
   const probedRef = useRef<Set<string>>(new Set());
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on payload identity change (loader refetch)
   useEffect(() => {
     resetStore(rootId);
     probeCacheRef.current = new Map();
@@ -621,15 +625,15 @@ function TraceabilityGraphInner({
     >
       <style>{`
         .trace-layout-animating .react-flow__node {
-          transition: transform 220ms cubic-bezier(0.645, 0.045, 0.355, 1);
+          transition: transform 220ms ${EASE_IN_OUT};
           will-change: transform;
         }
         .trace-fade-in {
-          transition: opacity 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
+          transition: opacity 150ms ${EASE_OUT};
         }
         .trace-edge-path {
-          transition: opacity 150ms cubic-bezier(0.215, 0.61, 0.355, 1),
-                      stroke-width 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
+          transition: opacity 150ms ${EASE_OUT},
+                      stroke-width 150ms ${EASE_OUT};
         }
         @media (prefers-reduced-motion: reduce) {
           .trace-layout-animating .react-flow__node { transition: none; }

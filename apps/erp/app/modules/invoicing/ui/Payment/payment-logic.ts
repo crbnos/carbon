@@ -6,16 +6,19 @@
 // invoices, apply credits, applications history).
 
 import {
+  toBaseAmount,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import { round } from "@carbon/database/precision";
+import {
   allocatePaymentFunding,
   type FundingRequest,
   type FundingScope,
+  type FundingScopeIds,
   type FundingSource,
   fundableDocumentAmounts,
-  fundingScopeCovers,
-  round,
-  toBaseAmount,
-  toDocumentAmount
-} from "@carbon/utils";
+  fundingScopeCovers
+} from "@carbon/utils/payment-funding";
 import type { getInvoiceSettlements } from "~/modules/invoicing/invoicing.service";
 
 // ---------------------------------------------------------------------------
@@ -80,11 +83,58 @@ export function paymentDocumentCurrency(
   return currencyCode || baseCurrencyCode || "USD";
 }
 
+/**
+ * How much of the invoices a new payment is seeded from is covered by advances
+ * already held for the orders they bill, in document currency: a supplier's
+ * prepayment for a purchase order, or a customer's deposit for a sales order.
+ * Such an advance can settle nothing but that order's invoices, so the
+ * payment's cash is seeded net of it and seeding the applications funds the
+ * rest from the party's prior payments, oldest first.
+ *
+ * Nothing else is netted. A rental deposit is refundable security and a
+ * contract deposit is liquidated at the contract's rate, so neither is applied
+ * in full by default; on-account credit funds any invoice, so using it is the
+ * user's choice.
+ */
+export function heldAdvanceCovering(
+  invoices: ReadonlyArray<FundingScopeIds & { cashDue: number }>,
+  sources: readonly FundingSource[],
+  currencyDecimals: number
+): number {
+  const advances = sources.filter(
+    (source) =>
+      source.scope?.type === "purchaseOrder" ||
+      source.scope?.type === "salesOrder"
+  );
+  if (advances.length === 0) return 0;
+  const covered = fundableDocumentAmounts({
+    // No cash yet: only the advances are on offer.
+    currentPayment: {
+      paymentId: "",
+      postingDate: "",
+      exchangeRate: 1,
+      remainingDocument: 0,
+      remainingBase: 0
+    },
+    priorSources: advances,
+    requests: invoices.map((invoice) => ({
+      ...invoice,
+      maximumDocument: invoice.cashDue
+    })),
+    currencyDecimals
+  });
+  return toDocumentAmount(
+    covered.reduce((sum, amount) => sum + amount, 0),
+    1,
+    currencyDecimals
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Apply to invoices / memos / reimbursements
 // ---------------------------------------------------------------------------
 
-// An open invoice for the payment's counterparty.
+/** An open invoice for the payment's counterparty. */
 export type OpenInvoice = {
   id: string;
   invoiceId: string;
@@ -119,7 +169,7 @@ export type ExistingApplication = {
   appliedDate: string;
 };
 
-// The invoice's read-only fields plus the editable selection state.
+/** The invoice's read-only fields plus the editable selection state. */
 export type ApplyRow = {
   sourceAmount: number;
   id: string;
@@ -141,7 +191,7 @@ export type ApplyRow = {
 
 export type AmountField = "appliedAmount" | "discountAmount" | "writeOffAmount";
 
-// Which kind of document the payment settles.
+/** Which kind of document the payment settles. */
 export type ApplyTargets = {
   isReceipt: boolean;
   isRefund: boolean;
@@ -451,7 +501,7 @@ export function buildApplications(
 // Apply available credits (memos)
 // ---------------------------------------------------------------------------
 
-// A posted, balance-reducing memo the party can apply to an open invoice.
+/** A posted, balance-reducing memo the party can apply to an open invoice. */
 export type AvailableCredit = {
   id: string;
   memoId: string;

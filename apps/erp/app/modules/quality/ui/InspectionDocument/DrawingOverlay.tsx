@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import {
   BALLOON_CALLOUT_STROKE,
-  clippedBalloonToAnchorLine,
-  round
-} from "@carbon/utils";
+  clippedBalloonToAnchorLine
+} from "@carbon/utils/balloons";
 import type { MutableRefObject } from "react";
 import { Circle, Group, Layer, Line, Rect, Stage, Text } from "react-konva";
 import type {

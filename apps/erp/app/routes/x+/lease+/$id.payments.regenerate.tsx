@@ -3,24 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getLogger } from "@carbon/logger";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { regenerateLeasePayments } from "~/modules/purchasing/purchasing.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path, requestReferrer } from "~/utils/path";
-
-const logger = getLogger("erp", "lease-payments-regenerate");
 
 /** Cuts a Draft lease's payment rows again from its terms, replacing every
  *  row (edited, added or deleted ones included). The rows are rounded to
  *  the lease currency's decimal places inside `regenerateLeasePayments`. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    update: "purchasing"
+  const { companyId, userId } = await authorize(request, {
+    "purchasing.leases": "Edit"
   });
 
   const { id } = params;
@@ -36,16 +33,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
       userId
     });
   } catch (err) {
-    logger.error("lease payment rows were not cut again", {
-      companyId,
-      leaseId: id,
-      error: err
-    });
     throw redirect(
       back,
       await flash(
         request,
-        error(err, getErrorMessage(err, "Failed to regenerate the payments"))
+        error(err, "Failed to regenerate the payments", {
+          leaseId: id
+        })
       )
     );
   }

@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
 import { useLoaderQuery } from "@carbon/query";
 import { Button, Checkbox, Spinner } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useCompanySettings } from "~/hooks/useCompanySettings";

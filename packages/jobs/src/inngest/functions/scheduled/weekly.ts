@@ -15,7 +15,10 @@ import {
   MAX_NOTIFICATION_DELIVERIES,
   NotificationEvent
 } from "@carbon/notifications";
-import { chunkArray, datetime, Edition, formatDate } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { Edition } from "@carbon/utils/types";
 import type { Kysely } from "kysely";
 import { render } from "react-email";
 import { getJobDatabaseClient } from "../../../db";

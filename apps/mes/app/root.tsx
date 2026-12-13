@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import "./zod.client";
-import { CONTROLLED_ENVIRONMENT, error, getBrowserEnv } from "@carbon/auth";
+import {
+  CONTROLLED_ENVIRONMENT,
+  error,
+  getBrowserEnv,
+  QUERY_DEVTOOLS
+} from "@carbon/auth";
 import { flashClientMiddleware } from "@carbon/auth/middleware/flash.client";
 import {
   flashHeadersContext,
@@ -27,37 +32,39 @@ import {
   useUiScale,
   ViewportProvider
 } from "@carbon/react";
+import { AppState } from "@carbon/react/AppState";
 import { DocumentHiddenMotion } from "@carbon/react/DocumentHidden";
 import { RootErrorBoundary } from "@carbon/react/ErrorBoundary";
 import { RouteAnnouncer } from "@carbon/react/RouteAnnouncer";
-import type { UiScale } from "@carbon/utils";
+import { faviconLinks } from "@carbon/utils/favicon";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { colorSchemeHintScript } from "@carbon/utils/mode";
+import { prefetchCacheMiddleware } from "@carbon/utils/prefetch";
+import { rootShouldRevalidate } from "@carbon/utils/revalidate";
+import { themeByName } from "@carbon/utils/themes";
+import { modeValidator, themeColorValidator } from "@carbon/utils/types";
+import type { UiScale } from "@carbon/utils/ui-scale";
 import {
-  colorSchemeHintScript,
   DENSITY_COOKIE,
   densityValidator,
-  getPreferenceHeaders,
-  getViewportHint,
-  modeValidator,
-  prefetchCacheMiddleware,
-  rootShouldRevalidate,
   TEXT_SIZE_COOKIE,
   textSizeValidator,
-  themeByName,
-  themeColorValidator,
   uiScaleStyle
-} from "@carbon/utils";
-import { faviconLinks } from "@carbon/utils/favicon";
+} from "@carbon/utils/ui-scale";
+import { getViewportHint } from "@carbon/utils/viewport";
 import { I18nProvider } from "@react-aria/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Analytics } from "@vercel/analytics/react";
+import { MotionConfig } from "motion/react";
 import type React from "react";
 import { useContext, useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   MetaFunction,
-  ShouldRevalidateFunction
+  ShouldRevalidateFunction,
+  LinksFunction
 } from "react-router";
 import {
   data,
@@ -70,20 +77,18 @@ import {
   useLoaderData
 } from "react-router";
 import SonnerStyle from "sonner/dist/styles.css?url";
-import { preloadCatalog, useCatalog } from "~/services/lingui";
+import { preloadCatalog, useCatalog } from "#/services/lingui";
 import {
   getMode,
   getUiScale,
   setMode,
   setUiScale
-} from "~/services/mode.server";
-import Background from "~/styles/background.css?url";
-import NProgress from "~/styles/nprogress.css?url";
-import Tailwind from "~/styles/tailwind.css?url";
-import { path } from "~/utils/path";
+} from "#/services/mode.server";
+import Background from "#/styles/background.css?url";
+import NProgress from "#/styles/nprogress.css?url";
+import Tailwind from "#/styles/tailwind.css?url";
 import "@carbon/lib/shims";
-import { MotionConfig } from "motion/react";
-import type { Route } from "./+types/root";
+import { path } from "#/utils/path";
 import { getTheme, setTheme } from "./services/theme.server";
 
 export const middleware = timedMiddleware({
@@ -105,7 +110,7 @@ export const clientMiddleware = [
   })
 ];
 
-export const links: Route.LinksFunction = () => [
+export const links: LinksFunction = () => [
   { rel: "stylesheet", href: Tailwind },
   { rel: "stylesheet", href: SonnerStyle },
   { rel: "stylesheet", href: Background },
@@ -121,9 +126,11 @@ export const meta: MetaFunction = () => {
   ];
 };
 
-// Root data is cookies + env + the flash result. A same-pathname GET (table
-// filter, sort, page, useRevalidator from realtime hooks) can change none of
-// it; actions still revalidate so the flash toast is surfaced.
+/**
+ * Root data is cookies + env + the flash result. A same-pathname GET (table
+ * filter, sort, page, useRevalidator from realtime hooks) can change none of
+ * it; actions still revalidate so the flash toast is surfaced.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = rootShouldRevalidate;
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
@@ -135,6 +142,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     CONTROLLED_ENVIRONMENT,
     ERP_URL,
     LOG_LEVEL,
+    QUERY_DEVTOOLS: queryDevtools,
     MES_URL,
     NODE_ENV,
     POSTHOG_API_HOST,
@@ -160,6 +168,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         CONTROLLED_ENVIRONMENT,
         ERP_URL,
         LOG_LEVEL,
+        QUERY_DEVTOOLS: queryDevtools,
         MES_URL,
         NODE_ENV,
         POSTHOG_API_HOST,
@@ -363,14 +372,15 @@ function Document({
 
 /**
  * The query devtools button floats over form controls, so a browser driven by
- * automation (`navigator.webdriver`) does not get it. Developers still do.
+ * automation (`navigator.webdriver`) does not get it. Developers still do,
+ * unless they set `QUERY_DEVTOOLS=false`.
  */
 function QueryDevtools() {
   const [automated, setAutomated] = useState(true);
   useEffect(() => {
     setAutomated(navigator.webdriver === true);
   }, []);
-  if (automated) return null;
+  if (automated || QUERY_DEVTOOLS === "false") return null;
   return <ReactQueryDevtools buttonPosition="bottom-right" />;
 }
 
@@ -421,6 +431,8 @@ export default function App() {
                     env={env}
                   >
                     <Outlet />
+                    {/* Tells end-to-end tests when the page is hydrated. */}
+                    <AppState />
                     {/* Says which page opened and moves focus to it on navigation. */}
                     <RouteAnnouncer />
                     {/* Closed menus and dialogs unmount at once in a hidden tab. */}
@@ -438,7 +450,7 @@ export default function App() {
   );
 }
 
-export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+export function ErrorBoundary({ error }: { error: unknown }) {
   // The ErrorBoundary renders in place of <App />, so it needs its own
   // <Document> shell (html/head/scripts + theme vars). The VOID//SYS screen is
   // dark by design, so force dark mode regardless of the user's preference.
@@ -449,6 +461,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
       <RootErrorBoundary error={error} />
+      {/* A test reads the page as idle once it shows the router's location. */}
+      <AppState />
     </Document>
   );
 }

@@ -34,7 +34,9 @@ function FaqItem({ q, a }: FaqEntry) {
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <p className="m-0 px-4 pb-3.5 text-ed-14 leading-[165%] text-ed-ink/70">{a}</p>
+          <p className="m-0 px-4 pb-3.5 text-ed-14 leading-[165%] text-ed-ink/70">
+            {a}
+          </p>
         </div>
       </div>
     </div>

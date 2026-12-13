@@ -49,7 +49,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { SUPPORT_EMAIL } from "@carbon/utils";
+import { SUPPORT_EMAIL } from "@carbon/utils/const";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComponentType, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -653,7 +653,7 @@ export function IntegrationForm({
 }: IntegrationFormProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const isDisabled = !permissions.can("update", "settings");
+  const isDisabled = !permissions.has({ "settings.integrations": "Edit" });
   const {
     company: { id: companyId }
   } = useUser();

@@ -15,16 +15,17 @@
 import type { NotNull, Selectable, Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
+import { classify } from "./database-error.ts";
 import {
   computeLotStatus,
   deriveSampleStatus,
   valuateMeasurement
 } from "./inspection-verdict.ts";
+import { inspectionSampleStatus, inspectionStatus } from "./lifecycle/index.ts";
 import {
   assertReceiptNotVoided,
   engineErrResult,
   errResult,
-  INSPECTION_CLOSED_STATUSES,
   type InspectionSource,
   isInspectionClosed,
   type Result
@@ -39,7 +40,6 @@ export {
   engineErrResult,
   errResult,
   type InspectionSource,
-  isDatabaseError,
   isInspectionClosed,
   type Result
 } from "./quality-core.ts";
@@ -79,8 +79,10 @@ export {
 } from "./quality-sampling.ts";
 export { valuateMeasurement };
 
-// Plain input shapes (structurally assignable from the apps' zod-inferred
-// validator types — zod stays app-side, the engine takes data).
+/**
+ * Plain input shapes (structurally assignable from the apps' zod-inferred
+ * validator types — zod stays app-side, the engine takes data).
+ */
 export type InspectionSampleInput = {
   inspectionId: string;
   // Optional: update an existing sample in place (the grid's "Overall result"
@@ -90,6 +92,8 @@ export type InspectionSampleInput = {
   // Optional: serial parts scan a discrete tracked entity; batch / inventory /
   // non-inventory parts record pass/fail without one.
   trackedEntityId?: string;
+  // Grid position of a new anonymous sample; ignored on update and for serial samples.
+  position?: number;
   // "Pending" registers a sample without a verdict (identify-only scan when an
   // inspection document drives per-feature measurements).
   status: "Pending" | "Passed" | "Failed";
@@ -109,6 +113,8 @@ export type InspectionMeasurementInput = {
   inspectionId: string;
   // Absent = create an anonymous sample (non-serial grid columns).
   sampleId?: string;
+  // Grid position of the anonymous sample this call creates; ignored otherwise.
+  position?: number;
   inspectionFeatureId: string;
   // Numeric string for Measurement features; empty clears the reading.
   value?: string;
@@ -118,6 +124,15 @@ export type InspectionMeasurementInput = {
   companyId: string;
   userId: string;
 };
+
+// A grid column the lot draws (it draws at most `lotSize`), else none, so a
+// sample never lands in a column that is not shown.
+function gridPosition(
+  position: number | undefined,
+  lotSize: number
+): number | null {
+  return position !== undefined && position < lotSize ? position : null;
+}
 
 async function lockOpenLot(
   trx: Transaction<KyselyDatabase>,
@@ -130,9 +145,8 @@ async function lockOpenLot(
     .select("status")
     .where("id", "=", inspectionId)
     .where("companyId", "=", companyId);
-  const lot = await (mode === "update"
-    ? query.forUpdate()
-    : query.forShare()
+  const lot = await (
+    mode === "update" ? query.forUpdate() : query.forShare()
   ).executeTakeFirst();
   if (!lot) throw new Error("Inspection not found");
   if (isInspectionClosed(lot.status)) throw new Error("Inspection is closed");
@@ -319,7 +333,8 @@ export async function upsertInspectionSample(
           "status",
           "sourceDocument",
           "sourceDocumentId",
-          "sourceDocumentLineId"
+          "sourceDocumentLineId",
+          "lotSize"
         ])
         .where("id", "=", sample.inspectionId)
         .where("companyId", "=", sample.companyId)
@@ -398,7 +413,13 @@ export async function upsertInspectionSample(
       } else {
         const inserted = await trx
           .insertInto("inspectionSample")
-          .values({ ...samplePayload, createdBy: sample.inspectedBy })
+          .values({
+            ...samplePayload,
+            position: trackedEntityId
+              ? null
+              : gridPosition(sample.position, inspection.lotSize),
+            createdBy: sample.inspectedBy
+          })
           .returning(["id"])
           .executeTakeFirstOrThrow();
         sampleId = inserted.id;
@@ -438,7 +459,7 @@ export async function upsertInspectionSample(
           })
           .where("id", "=", sample.inspectionId)
           .where("companyId", "=", sample.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 
@@ -455,11 +476,13 @@ export async function upsertInspectionSample(
 // 3. Measurements (document-driven lots)
 // -------------------------------------------------------------
 
-// Records one cell of the features x samples grid. Valuates the reading,
-// upserts the measurement, derives the sample's status from its required
-// measurements (strict: no override), applies serial-entity side effects on
-// status transitions (Receipt source only), and recomputes the non-terminal
-// lot status.
+/**
+ * Records one cell of the features x samples grid. Valuates the reading,
+ * upserts the measurement, derives the sample's status from its required
+ * measurements (strict: no override), applies serial-entity side effects on
+ * status transitions (Receipt source only), and recomputes the non-terminal
+ * lot status.
+ */
 export async function upsertInspectionMeasurement(
   db: Kysely<KyselyDatabase>,
   args: InspectionMeasurementInput
@@ -477,7 +500,13 @@ export async function upsertInspectionMeasurement(
     const result = await db.transaction().execute(async (trx) => {
       const inspection = await trx
         .selectFrom("inspection")
-        .select(["id", "status", "sourceDocument", "sourceDocumentId"])
+        .select([
+          "id",
+          "status",
+          "sourceDocument",
+          "sourceDocumentId",
+          "lotSize"
+        ])
         .where("id", "=", args.inspectionId)
         .where("companyId", "=", args.companyId)
         .executeTakeFirst();
@@ -494,17 +523,25 @@ export async function upsertInspectionMeasurement(
         args.inspectionId,
         "update"
       );
+      // A feature of the lot's plan: another plan's reading would judge its sample.
       const feature = await trx
         .selectFrom("inspectionFeature")
+        .innerJoin(
+          "inspectionSamplingPlan as plan",
+          "plan.inspectionFeatureId",
+          "inspectionFeature.id"
+        )
         .select([
-          "id",
+          "inspectionFeature.id",
           "type",
           "nominalValue",
           "tolerancePlus",
           "toleranceMinus"
         ])
-        .where("id", "=", args.inspectionFeatureId)
-        .where("companyId", "=", args.companyId)
+        .where("inspectionFeature.id", "=", args.inspectionFeatureId)
+        .where("inspectionFeature.companyId", "=", args.companyId)
+        .where("plan.inspectionId", "=", args.inspectionId)
+        .where("plan.companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!feature) throw new Error("Inspection feature not found");
 
@@ -534,6 +571,7 @@ export async function upsertInspectionMeasurement(
             inspectionId: args.inspectionId,
             trackedEntityId: null,
             status: "Pending",
+            position: gridPosition(args.position, inspection.lotSize),
             companyId: args.companyId,
             createdBy: args.userId
           })
@@ -626,6 +664,8 @@ export async function upsertInspectionMeasurement(
             updatedAt: nowIso
           })
           .where("id", "=", sample.id)
+          .where("companyId", "=", args.companyId)
+          .where("status", "in", inspectionSampleStatus.from(derivedStatus))
           .execute();
 
         if (
@@ -664,7 +704,7 @@ export async function upsertInspectionMeasurement(
           })
           .where("id", "=", args.inspectionId)
           .where("companyId", "=", args.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 
@@ -1069,7 +1109,7 @@ export async function getOrCreateJobOperationInspection(
     // Concurrent first-open race: the partial unique index on
     // (sourceDocument, sourceDocumentLineId) rejects the second insert with a
     // unique violation. The winner's lot is the lot.
-    if ((err as { code?: string })?.code === "23505") {
+    if (classify(err)?.kind === "duplicate") {
       const existing = await selectExisting();
       if (existing)
         return { data: { id: existing.id, created: false }, error: null };

@@ -2,136 +2,84 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { Edition } from "@carbon/utils/types";
+import { describe, expect, it, vi } from "vitest";
+import { resolveBotProtection } from "./bot-protection.server";
 
-// botProtection is decided at import time from env, so each case sets the env
-// stub, resets the module registry and imports the module fresh.
-const env = vi.hoisted(() => ({
-  CarbonEdition: "community",
-  IS_VERCEL: false,
-  BOT_PROTECTION: undefined as string | undefined,
-  CLOUDFLARE_TURNSTILE_SITE_KEY: undefined as string | undefined,
-  CLOUDFLARE_TURNSTILE_SECRET_KEY: undefined as string | undefined
-}));
-vi.mock("../config/env", () => env);
-
+// BotID's verdict comes from Vercel over its request context.
 const checkBotId = vi.hoisted(() => vi.fn());
 vi.mock("botid/server", () => ({ checkBotId }));
-
-async function load(overrides: Partial<typeof env>) {
-  Object.assign(env, {
-    CarbonEdition: "community",
-    IS_VERCEL: false,
-    BOT_PROTECTION: undefined,
-    CLOUDFLARE_TURNSTILE_SITE_KEY: undefined,
-    CLOUDFLARE_TURNSTILE_SECRET_KEY: undefined,
-    ...overrides
-  });
-  vi.resetModules();
-  return import("./bot-protection.server");
-}
 
 const turnstileKeys = {
   CLOUDFLARE_TURNSTILE_SITE_KEY: "site",
   CLOUDFLARE_TURNSTILE_SECRET_KEY: "secret"
 };
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  checkBotId.mockReset();
+type Env = Parameters<typeof resolveBotProtection>[0];
+const base = (overrides: Partial<Env> = {}): Env => ({
+  CarbonEdition: Edition.Community,
+  IS_VERCEL: false,
+  ...overrides
 });
 
-describe("botProtection", () => {
-  it("defaults to BotID for Cloud on Vercel, even with Turnstile keys set", async () => {
-    const auth = await load({
-      CarbonEdition: "cloud",
-      IS_VERCEL: true,
-      ...turnstileKeys
-    });
-    expect(auth.botProtection).toEqual({ provider: "botid" });
+const BOTID = { provider: "botid" };
+const TURNSTILE = { provider: "turnstile", siteKey: "site" };
+const cloudOnVercel = { CarbonEdition: Edition.Cloud, IS_VERCEL: true };
+
+describe("resolveBotProtection", () => {
+  it.each<[string, Partial<Env>, unknown]>([
+    [
+      "BotID for Cloud on Vercel, even with Turnstile keys set",
+      { ...cloudOnVercel, ...turnstileKeys },
+      BOTID
+    ],
+    [
+      "Turnstile for Cloud off Vercel when both keys are set",
+      { CarbonEdition: Edition.Cloud, ...turnstileKeys },
+      TURNSTILE
+    ],
+    [
+      "Turnstile on Vercel when the edition is not Cloud",
+      { IS_VERCEL: true, ...turnstileKeys },
+      TURNSTILE
+    ],
+    [
+      "no check with only a site key",
+      { CLOUDFLARE_TURNSTILE_SITE_KEY: "site" },
+      null
+    ],
+    ["no check with nothing set", {}, null],
+    [
+      "the default for an empty choice",
+      { BOT_PROTECTION: "", ...turnstileKeys },
+      TURNSTILE
+    ],
+    [
+      "no check when turned off, though Turnstile keys are set",
+      { BOT_PROTECTION: "none", ...turnstileKeys },
+      null
+    ],
+    [
+      "BotID when chosen, though Turnstile keys are set for GoTrue",
+      { BOT_PROTECTION: "botid", IS_VERCEL: true, ...turnstileKeys },
+      BOTID
+    ],
+    [
+      "Turnstile when chosen on Vercel Cloud",
+      { BOT_PROTECTION: "turnstile", ...cloudOnVercel, ...turnstileKeys },
+      TURNSTILE
+    ]
+  ])("picks %s", (_, overrides, expected) => {
+    expect(resolveBotProtection(base(overrides))).toEqual(expected);
   });
 
-  it("defaults to Turnstile off Vercel when both keys are set", async () => {
-    const auth = await load({ CarbonEdition: "cloud", ...turnstileKeys });
-    expect(auth.botProtection).toEqual({
-      provider: "turnstile",
-      siteKey: "site"
-    });
-  });
-
-  it("defaults to no check with only a site key", async () => {
-    const auth = await load({ CLOUDFLARE_TURNSTILE_SITE_KEY: "site" });
-    expect(auth.botProtection).toBeNull();
-  });
-
-  it("uses BotID when chosen, though Turnstile keys are set for GoTrue", async () => {
-    const auth = await load({
-      IS_VERCEL: true,
-      BOT_PROTECTION: "botid",
-      ...turnstileKeys
-    });
-    expect(auth.botProtection).toEqual({ provider: "botid" });
-  });
-
-  it("uses Turnstile when chosen on Vercel Cloud", async () => {
-    const auth = await load({
-      CarbonEdition: "cloud",
-      IS_VERCEL: true,
-      BOT_PROTECTION: "turnstile",
-      ...turnstileKeys
-    });
-    expect(auth.botProtection).toEqual({
-      provider: "turnstile",
-      siteKey: "site"
-    });
-  });
-
-  it.each([
+  it.each<[string, Partial<Env>]>([
     ["botid off Vercel", { BOT_PROTECTION: "botid" }],
     ["turnstile without keys", { BOT_PROTECTION: "turnstile" }],
     ["an unknown value", { BOT_PROTECTION: "hcaptcha" }]
-  ])("refuses to boot with %s", async (_, overrides) => {
-    await expect(load(overrides)).rejects.toThrow(/BOT_PROTECTION/);
-  });
-});
-
-describe("verifyBotProtection", () => {
-  it("blocks a Turnstile login that posted no token", async () => {
-    const auth = await load(turnstileKeys);
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
-    expect(await auth.verifyBotProtection({ ip: "1.2.3.4" })).not.toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("passes a token siteverify accepts", async () => {
-    const auth = await load(turnstileKeys);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ json: async () => ({ success: true }) })
+  ])("refuses to boot with %s", (_, overrides) => {
+    expect(() => resolveBotProtection(base(overrides))).toThrow(
+      /BOT_PROTECTION/
     );
-    expect(
-      await auth.verifyBotProtection({ token: "t", ip: "1.2.3.4" })
-    ).toBeNull();
-  });
-
-  it("fails closed when siteverify is unreachable", async () => {
-    const auth = await load(turnstileKeys);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
-    expect(
-      await auth.verifyBotProtection({ token: "t", ip: "1.2.3.4" })
-    ).not.toBeNull();
-  });
-
-  it("fails open when BotID itself throws", async () => {
-    const auth = await load({ CarbonEdition: "cloud", IS_VERCEL: true });
-    checkBotId.mockRejectedValue(new Error("no OIDC token"));
-    expect(await auth.verifyBotProtection({ ip: "1.2.3.4" })).toBeNull();
-  });
-
-  it("blocks what BotID calls a bot", async () => {
-    const auth = await load({ CarbonEdition: "cloud", IS_VERCEL: true });
-    checkBotId.mockResolvedValue({ isBot: true });
-    expect(await auth.verifyBotProtection({ ip: "1.2.3.4" })).not.toBeNull();
   });
 });

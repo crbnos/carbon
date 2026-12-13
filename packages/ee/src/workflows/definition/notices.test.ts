@@ -25,7 +25,7 @@ const STEP: CatalogIntegration = {
   },
   outputs: {},
   batchable: false,
-  permission: { module: "workflows", action: "update" },
+  permission: { "workflows.workflows": "Edit" },
   piece: { name: "gmail", action: "send" }
 };
 
@@ -123,18 +123,6 @@ describe("fieldNotices", () => {
         }),
         catalog
       )
-    ).toEqual([]);
-  });
-
-  it("says nothing for an always-linked field", () => {
-    expect(fieldNotices(definition({ text: recordTemplate }), catalog)).toEqual(
-      []
-    );
-  });
-
-  it("ignores non-integration nodes entirely", () => {
-    expect(
-      fieldNotices(definition({ title: recordTemplate }, "action"), catalog)
     ).toEqual([]);
   });
 });

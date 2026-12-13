@@ -10,6 +10,7 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  Badge,
   Button,
   Checkbox,
   HStack,
@@ -24,6 +25,9 @@ import {
   ModalOverlay,
   ModalTitle,
   toastError,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useDisclosure,
   useMount
 } from "@carbon/react";
@@ -31,6 +35,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import {
+  LuActivity,
   LuAlignLeft,
   LuBuilding2,
   LuCheck,
@@ -49,15 +54,16 @@ import { Enumerable } from "~/components/Enumerable";
 import { EnumerableGroup } from "~/components/EnumerableGroup";
 import { useProcesses } from "~/components/Form/Process";
 import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
-  useCurrencyFormatter,
   usePermissions,
   useUrlParams,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import type { WorkCenter } from "~/modules/resources/types";
+import type { WorkCenter, WorkCenterListRow } from "~/modules/resources/types";
 import { usePeople } from "~/stores";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
@@ -65,7 +71,7 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "workcenterstable");
 
 type WorkCentersTableProps = {
-  data: WorkCenter[];
+  data: WorkCenterListRow[];
   count: number;
   infinite: InfiniteOptions;
   departments: ListItem[];
@@ -99,7 +105,7 @@ const WorkCentersTable = memo(
     const [selectedWorkCenter, setSelectedWorkCenter] =
       useState<WorkCenter | null>(null);
 
-    const formatter = useCurrencyFormatter();
+    const baseCurrency = useBaseCurrency();
     const processes = useProcesses();
 
     const onActivate = (data: WorkCenter) => {
@@ -117,9 +123,9 @@ const WorkCentersTable = memo(
       activateModal.onClose();
     };
 
-    const customColumns = useCustomColumns<WorkCenter>("workCenter");
-    const columns = useMemo<ColumnDef<WorkCenter>[]>(() => {
-      const defaultColumns: ColumnDef<WorkCenter>[] = [
+    const customColumns = useCustomColumns<WorkCenterListRow>("workCenter");
+    const columns = useMemo<ColumnDef<WorkCenterListRow>[]>(() => {
+      const defaultColumns: ColumnDef<WorkCenterListRow>[] = [
         {
           accessorKey: "name",
           header: t`Work Center`,
@@ -145,6 +151,38 @@ const WorkCentersTable = memo(
           meta: {
             mobile: "P1",
             icon: <LuLocateFixed />
+          }
+        },
+        {
+          id: "status",
+          header: t`Machine Status`,
+          cell: ({ row }) => {
+            const occupants = row.original.occupants;
+            if (occupants.length === 0) {
+              return <Badge variant="green">{t`Free`}</Badge>;
+            }
+            return (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="cursor-help">
+                    <Badge variant="orange">{t`Busy`}</Badge>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  {occupants.map((occupant) => (
+                    <div key={occupant.productionEventId}>
+                      {occupant.jobReadableId} ·{" "}
+                      {occupant.isSensor
+                        ? t`Machine sensor`
+                        : occupant.employeeName}
+                    </div>
+                  ))}
+                </TooltipContent>
+              </Tooltip>
+            );
+          },
+          meta: {
+            icon: <LuActivity />
           }
         },
         {
@@ -244,7 +282,12 @@ const WorkCentersTable = memo(
           accessorKey: "laborRate",
           header: t`Labor Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.laborRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.laborRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -254,7 +297,12 @@ const WorkCentersTable = memo(
           accessorKey: "machineRate",
           header: t`Machine Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.machineRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.machineRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -264,7 +312,12 @@ const WorkCentersTable = memo(
           accessorKey: "overheadRate",
           header: t`Overhead Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.overheadRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.overheadRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -314,12 +367,11 @@ const WorkCentersTable = memo(
       locations,
       departments,
       people,
-      formatter,
       customColumns,
-      t
+      t,
+      baseCurrency
     ]);
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
     const renderContextMenu = useCallback<(row: WorkCenter) => JSX.Element>(
       (row) => (
         <>
@@ -334,7 +386,7 @@ const WorkCentersTable = memo(
           </MenuItem>
           {row.active ? (
             <MenuItem
-              disabled={!permissions.can("delete", "resources")}
+              disabled={!permissions.has({ "resources.workCenters": "Full" })}
               onClick={() => onDeactivate(row)}
             >
               <MenuIcon icon={<LuPower />} />
@@ -342,7 +394,7 @@ const WorkCentersTable = memo(
             </MenuItem>
           ) : (
             <MenuItem
-              disabled={!permissions.can("delete", "resources")}
+              disabled={!permissions.has({ "resources.workCenters": "Full" })}
               onClick={() => onActivate(row)}
             >
               <MenuIcon icon={<LuCheck />} />
@@ -352,7 +404,7 @@ const WorkCentersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "resources")}
+            disabled={!permissions.has({ "resources.workCenters": "Full" })}
             onClick={() => {
               navigate(
                 `${path.to.deleteWorkCenter(row.id!)}?${params?.toString()}`
@@ -365,12 +417,13 @@ const WorkCentersTable = memo(
         </>
       ),
 
+      // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
       [navigate, params, permissions]
     );
 
     return (
       <>
-        <Table<WorkCenter>
+        <Table<WorkCenterListRow>
           data={data}
           infinite={infinite}
           defaultColumnVisibility={defaultColumnVisibility}
@@ -383,7 +436,7 @@ const WorkCentersTable = memo(
             }
           ]}
           primaryAction={
-            permissions.can("update", "resources") && (
+            permissions.has({ "resources.workCenters": "Edit" }) && (
               <New label={t`Work Center`} to={`new?${params.toString()}`} />
             )
           }
@@ -488,7 +541,10 @@ function DeactivateWorkCenterBody({
       .eq("workCenterId", workCenter.id!)
       .eq("companyId", company?.id);
     if (error) {
-      logger.error(error);
+      logger.error("Failed to load the active operations of a work center", {
+        workCenterId: workCenter.id,
+        error
+      });
     }
 
     if (data) {

@@ -20,7 +20,7 @@ import { useMemo, useState } from "react";
 import { LuCircleAlert, LuInfo, LuTriangleAlert } from "react-icons/lu";
 import { useUser } from "~/hooks";
 import { DEFAULT_INCLUDE_STORAGE } from "~/modules/settings/settings.models";
-import { areaLabel, tableArea } from "../../backups.areas";
+import { areaLabel, tableArea } from "../../settings.utils";
 import type { CompanyBackupSummary } from "../../types";
 import { CONFIRM_WORD, disclosureState } from "./disclosure-state";
 import { formatBackupDate, formatBackupName } from "./format";

@@ -4,6 +4,7 @@
 
 import { assemblerCallbackToken } from "@carbon/api/internal-call";
 import type { Database, Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { findStorageObjectBuckets } from "@carbon/database/storage-objects";
 import {
   ASSEMBLER_JOB_CONCURRENCY,
@@ -11,6 +12,7 @@ import {
   ASSEMBLER_SERVICE_URL,
   ASSEMBLER_STORAGE_PUBLIC_URL,
   ERP_URL,
+  internalSupabaseUrl,
   PORT_API,
   SESSION_SECRET,
   SUPABASE_URL
@@ -49,16 +51,18 @@ export const assemblerAuthHeaders: Record<string, string> =
     ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
     : {};
 
-// One shared concurrency key for every assembler-backed function. It bounds
-// the steps that run at once (submits and polls, each a short request), so a
-// burst of uploads cannot take the account's concurrency from
-// the `event-queue` drainer. It does NOT bound the jobs in the service: a run
-// waiting in `waitForEvent` holds no slot (Inngest counts executing steps
-// only). The service bounds its own work by memory (`admission.rs`) and queues
-// the rest. Default 5: a per-function limit above the Inngest plan's account
-// concurrency fails app sync ("function has higher concurrency limits than
-// your plan"), and 5 is the smallest plan cap in play. Override via
-// ASSEMBLER_JOB_CONCURRENCY where the plan allows more.
+/**
+ * One shared concurrency key for every assembler-backed function. It bounds
+ * the steps that run at once (submits and polls, each a short request), so a
+ * burst of uploads cannot take the account's concurrency from
+ * the `event-queue` drainer. It does NOT bound the jobs in the service: a run
+ * waiting in `waitForEvent` holds no slot (Inngest counts executing steps
+ * only). The service bounds its own work by memory (`admission.rs`) and queues
+ * the rest. Default 5: a per-function limit above the Inngest plan's account
+ * concurrency fails app sync ("function has higher concurrency limits than
+ * your plan"), and 5 is the smallest plan cap in play. Override via
+ * ASSEMBLER_JOB_CONCURRENCY where the plan allows more.
+ */
 export const ASSEMBLER_CONCURRENCY: [
   { scope: "env"; key: string; limit: number }
 ] = [
@@ -183,13 +187,19 @@ export async function requireModelSourceBucket(
 }
 
 /**
- * Dev-only URL surgery on assembler-bound signed storage URLs. The portless
- * `.dev` proxy exists only on this machine (/etc/hosts + local CA), so: a LOCAL
- * assembler gets a direct `localhost:<kong>` rewrite (the proxy also times out
- * on multi-GB transfers), and a REMOTE assembler (staging Lambda) gets the
- * public tunnel origin when one is configured. No-op in prod/preview.
+ * A signed storage URL as the assembler must fetch it. On a cluster with an
+ * in-cluster address the assembler runs beside the server, so it gets
+ * `SUPABASE_INTERNAL_URL`.
+ *
+ * Otherwise only dev rewrites it. The portless `.dev` proxy exists only on this
+ * machine (/etc/hosts + local CA), so: a LOCAL assembler gets a direct
+ * `localhost:<kong>` rewrite (the proxy also times out on multi-GB transfers),
+ * and a REMOTE assembler (staging Lambda) gets the public tunnel origin when
+ * one is configured.
  */
 export function internalizeStorageUrl(url: string): string {
+  const internal = internalSupabaseUrl(url);
+  if (internal !== url) return internal;
   if (!SUPABASE_URL) return url;
   let publicHost: string;
   try {
@@ -296,7 +306,7 @@ export async function submitAssemblerJob(opts: {
   // step (and its concurrency slot) asleep in the meantime.
   if (response.status === 429) {
     const retryAfter = Number(response.headers.get("retry-after")) || 15;
-    logger.warn(`assembler /v1/${action} busy (429); retrying`, { jobId });
+    logger.warn("Assembler busy (429); retrying", { action, jobId });
     throw new RetryAfterError(
       `Assembler service busy for ${action}`,
       `${retryAfter}s`
@@ -427,10 +437,12 @@ async function cancelAssemblerJob(
   }
 }
 
-// The minimal Inngest step surface the router needs; keeps this module free of a
-// version-pinned Inngest type import while staying structurally compatible with
-// the real `step` tools. `run` returns `any` because Inngest wraps the result in
-// `Jsonify<T>` (not a bare `T`) — call sites annotate the awaited value.
+/**
+ * The minimal Inngest step surface the router needs; keeps this module free of a
+ * version-pinned Inngest type import while staying structurally compatible with
+ * the real `step` tools. `run` returns `any` because Inngest wraps the result in
+ * `Jsonify<T>` (not a bare `T`) — call sites annotate the awaited value.
+ */
 export type StepTools = {
   run: (id: string, fn: () => unknown) => Promise<any>;
   waitForEvent: (
@@ -508,18 +520,22 @@ export function decideJobStep(
       if (runningSince !== null && now - runningSince > maxWaitMs) {
         return {
           kind: "fail",
-          message: `assembler ${action} did not finish within ${maxWaitMs}ms of starting`
+          message: `assembler ${action} timed out: still ${outcome.status} ${minutes(now - runningSince)} min after it started (limit ${minutes(maxWaitMs)} min, ${minutes(now - submittedAt)} min since submit)`
         };
       }
       if (now - submittedAt > MAX_QUEUED_MS + maxWaitMs) {
         return {
           kind: "fail",
-          message: `assembler ${action} waited more than ${MAX_QUEUED_MS}ms for the service`
+          message: `assembler ${action} never started: still ${outcome.status} ${minutes(now - submittedAt)} min after submit (limit ${minutes(MAX_QUEUED_MS + maxWaitMs)} min)`
         };
       }
       return { kind: "wait", runningSince };
     }
   }
+}
+
+function minutes(ms: number): number {
+  return round(ms / 60_000, 0);
 }
 
 /**
@@ -547,7 +563,8 @@ export class AssemblerJobError extends NonRetriableError {
   readonly code?: string;
   constructor(message: string, code?: string) {
     super(message);
-    this.name = "AssemblerJobError";
+    // Keep the inherited name: Inngest falls back to `name === "NonRetriableError"`
+    // when `instanceof` fails across its two installed copies, else it retries.
     this.code = code;
   }
 }
@@ -708,7 +725,8 @@ export async function runAssemblerJob(
     resubmits += 1;
     runningSince = null;
     waits = 0;
-    logger.warn(`assembler ${action} resubmitted`, {
+    logger.warn("Assembler job resubmitted", {
+      action,
       jobId,
       reason: decision.reason,
       resubmits

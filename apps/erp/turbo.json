@@ -3,13 +3,22 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/locale/locales/*/erp.po",
+        "$TURBO_ROOT$/lingui.config.js"
+      ]
     },
     "test": {
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
     },
     "typecheck": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      // tests/ typechecks itself (@carbon/tests); the app's own tests import
+      // these helpers.
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tests/helpers/**/*.ts"],
+      "outputs": [".react-router/types/**", ".cache/typecheck.tsbuildinfo"]
     }
   }
 }

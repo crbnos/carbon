@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { isAccountInUse } from "@carbon/database/account-import-reads";
-import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
-import { getDatabaseErrorMessage, redirect } from "@carbon/utils";
+import { getDatabaseErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
@@ -20,21 +20,18 @@ import {
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "accounting/charts.delete");
-
 /** Shown when anything refers to the account; the database refuses it too. */
 const IN_USE_MESSAGE =
   "This account is used by documents, journals or default accounts, so it cannot be deleted.";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    { view: "accounting" }
-  );
+  const { companyGroupId, api } = await authorize(request, {
+    "accounting.chartOfAccounts": "View"
+  });
   const { accountId } = params;
   if (!accountId) throw notFound("accountId not found");
 
-  const account = await getAccount(client, accountId);
+  const account = await api.accounting.getAccount({ accountId });
   if (account.error) {
     throw redirect(
       path.to.chartOfAccounts,
@@ -51,14 +48,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       accountId
     );
   } catch (err) {
-    logger.error("Failed to check whether an account is in use", {
-      companyId,
-      accountId,
-      error: err
-    });
     throw redirect(
       path.to.chartOfAccounts,
-      await flash(request, error(err, "Failed to get account"))
+      await flash(request, error(err, "Failed to get account", { accountId }))
     );
   }
 
@@ -66,8 +58,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "accounting"
+  const { client } = await authorize(request, {
+    "accounting.chartOfAccounts": "Full"
   });
 
   const { accountId } = params;

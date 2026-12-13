@@ -36,9 +36,11 @@ function deps(): ExportDeps {
   };
 }
 
-// TODO(scale): this job runs inside the ERP containers (api+/inngest.ts) and shares
-// CPU with web requests. Move table export/bulk jobs to a dedicated worker service
-// before large tenants run many 100k-row exports at the same time.
+/**
+ * TODO(scale): this job runs inside the ERP containers (api+/inngest.ts) and shares
+ * CPU with web requests. Move table export/bulk jobs to a dedicated worker service
+ * before large tenants run many 100k-row exports at the same time.
+ */
 export const tableExportFunction = inngest.createFunction(
   {
     id: "table-export",

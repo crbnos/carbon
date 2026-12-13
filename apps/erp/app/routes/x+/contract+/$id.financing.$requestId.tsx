@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   financingApproveValidator,
@@ -11,30 +11,29 @@ import {
 } from "@carbon/ee/contract-financing";
 import {
   approveFinancingRequest,
-  FinancingError,
+  financingRefusal,
   getFinancingRequest,
   overrideRequestLine,
   submitFinancingRequest,
   withdrawFinancingRequest
 } from "@carbon/ee/contract-financing.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validationError, validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData, useParams } from "react-router";
+import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import ContractFinancingRequest from "~/modules/sales/ui/Contracts/ContractFinancingRequest.ee";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "contract-financing-request");
-
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "sales"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    // Both contract lists open the same contract page.
+    CONTRACT_READ_GATE
+  );
   const { id, requestId } = params;
   if (!id || !requestId) throw new Error("Could not find the request");
 
@@ -67,8 +66,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "sales"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.serviceContracts": "Edit"
   });
   const { id, requestId } = params;
   if (!id || !requestId) throw new Error("Could not find the request");
@@ -167,26 +166,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   } catch (err) {
     if (err instanceof Response) throw err;
-    if (
-      !(err instanceof FinancingError) &&
-      !(err instanceof EntitlementError)
-    ) {
-      logger.error("Failed to change the financing request", {
-        companyId,
-        requestId,
-        error: err
-      });
-    }
+    const refusal = financingRefusal(err);
     return data(
       { success: false },
       await flash(
         request,
-        error(
-          err,
-          err instanceof FinancingError
-            ? err.message
-            : "Failed to change the request"
-        )
+        refusal === null
+          ? error(err, "Failed to change the request", { requestId })
+          : error(null, refusal)
       )
     );
   }

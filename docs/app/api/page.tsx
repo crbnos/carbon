@@ -126,8 +126,8 @@ export default function ApiOverviewPage() {
         The <DocLink href="/api/data">Data API</DocLink> is the escape hatch —
         every table and view as a REST endpoint, for the rare case this surface
         doesn't cover. It skips the service layer, so a write there skips the
-        validation and recalculation with it. Reach for it when you know
-        exactly what the table touches.
+        validation and recalculation with it. Reach for it when you know exactly
+        what the table touches.
       </P>
 
       <ContentFooter next={{ label: "Connect over MCP", url: "/api/mcp" }} />

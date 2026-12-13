@@ -41,12 +41,12 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@carbon/react/Chart";
+import { formatDate } from "@carbon/utils/date";
 import {
-  formatDate,
   formatExchangeRate,
   INPUT_FORMAT,
   INPUT_STEP
-} from "@carbon/utils";
+} from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useCallback, useMemo } from "react";
@@ -106,8 +106,8 @@ const CurrencyForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "accounting")
-    : !permissions.can("create", "accounting");
+    ? !permissions.has({ "accounting.exchangeRates": "Edit" })
+    : !permissions.has({ "accounting.exchangeRates": "Create" });
 
   const chartConfig = useMemo<ChartConfig>(
     () => ({

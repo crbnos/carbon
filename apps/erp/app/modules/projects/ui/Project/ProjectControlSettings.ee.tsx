@@ -8,7 +8,7 @@ import {
   type MaterialMeasurementPoint
 } from "@carbon/ee/project-control";
 import { useAction } from "@carbon/query";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { createContext, useContext, useMemo } from "react";
 import { UpgradeOverlayRow } from "~/components/UpgradeOverlay";

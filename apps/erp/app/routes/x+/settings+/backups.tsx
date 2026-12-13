@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Settings → Backups (company export / in-place restore).
-
 import { assertIsPost, error, success } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -12,7 +11,6 @@ import {
   Hidden,
   Input,
   Submit,
-  useControlField,
   ValidatedForm,
   validationError,
   validator
@@ -34,7 +32,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { datetime, getErrorMessage } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -100,19 +99,20 @@ const exportValidator = z.object({
 const EXPORT_FORM_ID = "export-backup-form";
 
 /**
- * The Create-backup form's live values, read through the form store rather than
- * off the DOM. The skip-and-retry button lives outside that form (it is in the
- * failure banner) but must submit what the person currently has typed.
+ * The Create-backup form's current values, as the form would post them. The
+ * skip-and-retry button lives outside that form (it is in the failure banner)
+ * but must submit what the person currently has typed.
  */
-function useExportChoices(): { label: string; includeStorage: "none" | "all" } {
-  const [label] = useControlField<string>("label", EXPORT_FORM_ID);
-  const [includeStorage] = useControlField<"none" | "all">(
-    "includeStorage",
-    EXPORT_FORM_ID
-  );
+function readExportChoices(): {
+  label: string;
+  includeStorage: "none" | "all";
+} {
+  const form = document.getElementById(EXPORT_FORM_ID);
+  const data =
+    form instanceof HTMLFormElement ? new FormData(form) : new FormData();
   return {
-    label: label ?? "",
-    includeStorage: includeStorage ?? DEFAULT_INCLUDE_STORAGE.export
+    label: String(data.get("label") ?? ""),
+    includeStorage: data.get("includeStorage") === "all" ? "all" : "none"
   };
 }
 
@@ -566,7 +566,6 @@ export default function BackupsRoute() {
     (typeof visibleRestoreRuns)[number] | null
   >(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
-  const exportChoices = useExportChoices();
   // A failed run's label and include setting seed the form, so "Skip corrupted
   // rows and retry" reuses what that run asked for and the person can see it.
   // `defaultValues` is only read on mount, hence the key.
@@ -883,8 +882,7 @@ export default function BackupsRoute() {
                               fetcher.submit(
                                 {
                                   intent: "exportSkipCorrupted",
-                                  label: exportChoices.label,
-                                  includeStorage: exportChoices.includeStorage
+                                  ...readExportChoices()
                                 },
                                 { method: "post" }
                               )

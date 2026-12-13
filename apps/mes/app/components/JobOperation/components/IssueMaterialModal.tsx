@@ -14,6 +14,7 @@ import {
   Checkbox,
   Combobox as ComboboxBase,
   cn,
+  HStack,
   IconButton,
   Input,
   InputGroup,
@@ -42,14 +43,11 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
-import {
-  formatDate,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  SCALE_FORMAT,
-  type Violation
-} from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { Violation } from "@carbon/utils/rules";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
@@ -66,15 +64,26 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
-  getBatchNumbersForItem,
-  getSerialNumbersForItem,
+  getIssueLotsForItem,
   SuggestedAllocationLot
-} from "~/services/inventory.service";
-import { issueValidator } from "~/services/models";
-import type { JobMaterial, TrackedInput } from "~/services/types";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
+} from "#/services/inventory.service";
+import { issueValidator } from "#/services/models";
+import type { JobMaterial, TrackedInput } from "#/services/types";
+import { useItems } from "#/stores";
+import { path } from "#/utils/path";
+import {
+  addRow,
+  type BatchRow,
+  editRow,
+  removeRow,
+  type RowEdits,
+  type SerialRow,
+  shownRows
+} from "#/utils/trackedMaterials";
+import { parseTravelerCode } from "#/utils/traveler";
+import { ShortStockBadge } from "./Materials";
 import { ScrapEntityModal } from "./ScrapEntityModal";
 import type { ScrappableEntity } from "./ScrapTab";
 import { ScrapTab } from "./ScrapTab";
@@ -89,6 +98,11 @@ interface ItemDetails {
 }
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
+type InventoryBin = {
+  storageUnitId: string | null;
+  storageUnitName: string | null;
+  quantity: number;
+};
 
 type IssueMaterialModalProps = {
   operationId: string;
@@ -124,6 +138,12 @@ type IssueMaterialModalProps = {
   batchRemainingQuantity?: number;
   parentId?: string;
   parentIdIsSerialized?: boolean;
+  // The parent unit is complete at this operation (a finished unit looked
+  // back at): nothing is issued to it, but its parts can still be unconsumed.
+  issueBlocked?: boolean;
+  // Why it is blocked: the parent unit is on hold for an open quality issue,
+  // not complete here. Changes the notice's title only.
+  parentOnHold?: boolean;
   // Assembly view only: the step + 1-based unit the operator is on, stamped onto the
   // consume so issued quantities can be attributed per-unit/per-step even for a batch
   // parent (where all units share one lot entity). Omitted by the operation view.
@@ -142,7 +162,12 @@ export function IssueMaterialModal({
   return (
     <Modal open={open} onOpenChange={onClose}>
       <ModalContent>
-        <IssueMaterialBody onClose={onClose} {...props} />
+        {/* A scan can open another part while the dialog is open: start over. */}
+        <IssueMaterialBody
+          key={props.material?.id}
+          onClose={onClose}
+          {...props}
+        />
       </ModalContent>
     </Modal>
   );
@@ -162,6 +187,8 @@ function IssueMaterialBody({
   batchRemainingQuantity,
   parentId,
   parentIdIsSerialized,
+  issueBlocked = false,
+  parentOnHold = false,
   jobOperationStepId,
   unitNumber,
   trackedInputs = [],
@@ -178,6 +205,9 @@ function IssueMaterialBody({
   );
   const [itemDetails, setItemDetails] = useState<ItemDetails | null>(null);
   const [isLoadingItem, setIsLoadingItem] = useState(false);
+  const [inventoryMode, setInventoryMode] = useState<"issue" | "unissue">(
+    "issue"
+  );
 
   // Determine tracking type from material or item details
   const trackingType: TrackingType = useMemo(() => {
@@ -188,6 +218,17 @@ function IssueMaterialBody({
     }
     return itemDetails?.itemTrackingType ?? null;
   }, [material, itemDetails]);
+  const issuedQuantity = material?.quantityIssued ?? 0;
+  const canUnissue =
+    trackingType === "Inventory" && !!material?.id && issuedQuantity > 0;
+  const inventoryBins = useLoaderQuery<{
+    data: InventoryBin[];
+    error: unknown;
+  }>(
+    trackingType === "Inventory" && inventoryMode === "issue" && selectedItemId
+      ? path.to.api.issueInventoryBins(selectedItemId, operationId)
+      : null
+  );
 
   // Item options for the combobox
   const itemOptions = useMemo(() => {
@@ -261,19 +302,29 @@ function IssueMaterialBody({
           return {
             label,
             value: sn.id,
-            helper,
+            // One line under the lot: its bin, then its expiry.
+            helper: [sn.storageUnitName ?? t`Location not known`, helper]
+              .filter(Boolean)
+              .join(" · "),
             expirationDate: sn.expirationDate ?? null,
             isExpired: expired
           };
         }) ?? []
     );
-  }, [serialNumbers, isExpiryPast, formatExpiry, expiredEntityPolicy]);
+  }, [serialNumbers, isExpiryPast, formatExpiry, expiredEntityPolicy, t]);
 
   // Batch number state and options
   const { data: batchNumbers } = useBatchNumbers(
     trackingType === "Batch" ? selectedItemId : undefined,
     operationId
   );
+  // The lots a number is checked against, not here yet: a number scanned
+  // before they arrive (a scanner is faster than the list) has no verdict
+  // yet, and Issue waits for them.
+  const lotsLoading =
+    Boolean(selectedItemId) &&
+    ((trackingType === "Serial" && serialNumbers?.data === undefined) ||
+      (trackingType === "Batch" && batchNumbers?.data === undefined));
   const batchOptions = useMemo(() => {
     return (
       batchNumbers?.data
@@ -305,14 +356,17 @@ function IssueMaterialBody({
           return {
             label,
             value: bn.id,
-            helper,
+            // One line under the lot: its bin, then its expiry.
+            helper: [bn.storageUnitName ?? t`Location not known`, helper]
+              .filter(Boolean)
+              .join(" · "),
             availableQuantity: bn.quantity,
             expirationDate: bn.expirationDate ?? null,
             isExpired: expired
           };
         }) ?? []
     );
-  }, [batchNumbers, isExpiryPast, formatExpiry, expiredEntityPolicy]);
+  }, [batchNumbers, isExpiryPast, formatExpiry, expiredEntityPolicy, t]);
 
   // Unconsume options for batch
   const unconsumeOptions = useMemo(() => {
@@ -394,16 +448,21 @@ function IssueMaterialBody({
     batchRemainingQuantity
   ]);
 
-  // Serial numbers selection state
-  const [selectedSerialNumbers, setSelectedSerialNumbers] = useState<
-    Array<{ index: number; id: string }>
-  >(
-    // A batch material's quantity can be fractional (4.5 plate x 3 units), and
-    // Array() throws "Invalid array length" on a non-integer.
-    Array(Math.max(1, Math.ceil(initialQuantity)))
-      .fill("")
-      .map((_, index) => ({ index, id: "" }))
-  );
+  // The tab the operator chose. Until they choose one, it follows the lots
+  // filled in for them (`activeTab`, below).
+  const [chosenTab, setChosenTab] = useState<string | null>(null);
+
+  // What the operator set on the serial rows; the rows shown are derived below.
+  const [serialEdits, setSerialEdits] = useState<RowEdits<SerialRow>>(null);
+  // A sole usable serial is unambiguous: with one unit to issue and one unit
+  // on the shelf there is nothing to choose, so it is selected (derived, as
+  // for a sole batch below).
+  // Not once the requirement is met: the modal is then opened to take a unit
+  // back, and a pre-filled lot would be one tap from issuing a second one.
+  const stillNeeded =
+    !material ||
+    (material.quantityIssued ?? 0) <
+      (material.quantity ?? material.estimatedQuantity ?? Infinity);
   const [serialErrors, setSerialErrors] = useState<Record<number, string>>({});
   const [scrapEntityTarget, setScrapEntityTarget] = useState<{
     id: string;
@@ -415,17 +474,12 @@ function IssueMaterialBody({
     []
   );
 
-  // Batch numbers selection state
-  const [selectedBatchNumbers, setSelectedBatchNumbers] = useState<
-    Array<{ index: number; id: string; quantity: number }>
-  >([{ index: 0, id: "", quantity: initialQuantity }]);
+  // What the operator set on the batch rows; the rows shown are derived below.
+  const [batchEdits, setBatchEdits] = useState<RowEdits<BatchRow>>(null);
   const [batchErrors, setBatchErrors] = useState<Record<number, string>>({});
   const [unconsumedBatches, setUnconsumedBatches] = useState<
     Array<{ index: number; id: string }>
   >([{ index: 0, id: "" }]);
-
-  // Tab state
-  const [activeTab, setActiveTab] = useState("scan");
 
   // Pre-fill the selection with the picking list's recommendation (a default
   // only — fully editable below). Pre-selecting tracked entities is a
@@ -458,8 +512,8 @@ function IssueMaterialBody({
     | { quantityToPick?: number | null; quantityPicked?: number | null }
     | undefined;
   const hasPickingAllocation =
-    Number(pickedOverlay?.quantityToPick ?? 0) > 0 ||
-    Number(pickedOverlay?.quantityPicked ?? 0) > 0;
+    (pickedOverlay?.quantityToPick ?? 0) > 0 ||
+    (pickedOverlay?.quantityPicked ?? 0) > 0;
   // The genealogy safety gate: a seed is only trustworthy when the whole pick
   // provably belongs to ONE parent — the call site opted in (`allowPrefill`) and
   // the parent is a single entity (not a serialized multi-unit operation).
@@ -538,27 +592,21 @@ function IssueMaterialBody({
         : canSeedSuggestion
           ? suggestedAllocation
           : [];
-  const hasSeededSuggestionRef = useRef(false);
-  useEffect(() => {
-    if (hasSeededSuggestionRef.current) return;
-    if (!seedAllocation.length) return;
-    // Intersect the seed with what is actually still available before
-    // applying it. The picked allocation is NOT netted by consumption
-    // (pickingListLineTrackedEntity keeps the original picked qty, and a
-    // partial consumption splits the entity into a new id), so re-opening
-    // the modal after a partial issue would otherwise re-suggest lots that
-    // were already consumed. Consumed/unavailable entities drop out of the
-    // options lists, so waiting for those to resolve and filtering against
-    // them nets the seed correctly.
+  // The lots filled in, netted against what is still available. The picked
+  // allocation is NOT netted by consumption (pickingListLineTrackedEntity
+  // keeps the original picked qty, and a partial consumption splits the
+  // entity into a new id), so re-opening the modal after a partial issue
+  // would otherwise re-suggest lots that were already consumed.
+  // Consumed/unavailable entities drop out of the options lists, so nothing
+  // is filled in until those have loaded.
+  const seededLots = (() => {
+    if (issueBlocked) return [];
     if (trackingType === "Batch") {
-      if (batchNumbers?.data === undefined) return;
-      // Don't clobber a selection the operator already started if the (async)
-      // suggestion arrives after they picked.
-      if (selectedBatchNumbers.some((b) => b.id)) return;
+      if (batchNumbers?.data === undefined) return [];
       const availableById = new Map(
         batchOptions.map((o) => [o.value, o.availableQuantity])
       );
-      const lots = seedAllocation
+      return seedAllocation
         .map((lot) => ({
           ...lot,
           quantity: Math.min(
@@ -567,42 +615,123 @@ function IssueMaterialBody({
           )
         }))
         .filter((lot) => lot.quantity > 0);
-      hasSeededSuggestionRef.current = true;
-      if (!lots.length) return;
-      setSelectedBatchNumbers(
-        lots.map((lot, index) => ({
+    }
+    if (trackingType === "Serial") {
+      if (serialNumbers?.data === undefined) return [];
+      const availableIds = new Set(serialOptions.map((o) => o.value));
+      return seedAllocation.filter((lot) =>
+        availableIds.has(lot.trackedEntityId)
+      );
+    }
+    return [];
+  })();
+
+  // The Scan tab starts empty: only the Select tab is filled in for the
+  // operator, so a scan always records the lot in their hands. Lots filled
+  // in open the Select tab, unless the operator chose a tab or a lot.
+  const activeTab =
+    chosenTab ??
+    (issueBlocked && trackedInputs.length > 0
+      ? "unconsume"
+      : seededLots.length > 0
+        ? "select"
+        : "scan");
+  const isScanning = activeTab === "scan";
+
+  // The rows each tab fills in, under what the operator set (`shownRows`):
+  // the lots filled in; else a sole usable lot, which is unambiguous when one
+  // unit is issued against one parent and the requirement is not yet met;
+  // else empty rows.
+  const blankSerial: SerialRow = { index: 0, id: "" };
+  // A batch material's quantity can be fractional (4.5 plate x 3 units), and
+  // Array() throws "Invalid array length" on a non-integer.
+  const emptySerials = useMemo(
+    () =>
+      Array(Math.max(1, Math.ceil(initialQuantity)))
+        .fill("")
+        .map((_, index): SerialRow => ({ index, id: "" })),
+    [initialQuantity]
+  );
+  const soleSerial =
+    !isScanning &&
+    stillNeeded &&
+    (batchId || parentId) &&
+    serialOptions.length === 1 &&
+    emptySerials.length === 1
+      ? serialOptions[0]
+      : undefined;
+  const serialBase: SerialRow[] = isScanning
+    ? emptySerials
+    : trackingType === "Serial" && seededLots.length > 0
+      ? emptySerials.map((row, index) => ({
+          index,
+          id: seededLots[index]?.trackedEntityId ?? row.id
+        }))
+      : soleSerial
+        ? [{ index: 0, id: soleSerial.value }]
+        : emptySerials;
+  const issueSerialNumbers = shownRows(serialBase, serialEdits, blankSerial);
+
+  const blankBatch: BatchRow = { index: 0, id: "", quantity: initialQuantity };
+  const soleBatch =
+    !isScanning &&
+    stillNeeded &&
+    (batchId || parentId) &&
+    batchOptions.length === 1
+      ? batchOptions[0]
+      : undefined;
+  const batchBase: BatchRow[] = isScanning
+    ? [blankBatch]
+    : trackingType === "Batch" && seededLots.length > 0
+      ? seededLots.map((lot, index) => ({
           index,
           id: lot.trackedEntityId,
           quantity: lot.quantity
         }))
-      );
-      setActiveTab("select");
-    } else if (trackingType === "Serial") {
-      if (serialNumbers?.data === undefined) return;
-      if (selectedSerialNumbers.some((s) => s.id)) return;
-      const availableIds = new Set(serialOptions.map((o) => o.value));
-      const lots = seedAllocation.filter((lot) =>
-        availableIds.has(lot.trackedEntityId)
-      );
-      hasSeededSuggestionRef.current = true;
-      if (!lots.length) return;
-      setSelectedSerialNumbers((prev) =>
-        prev.map((row, i) =>
-          lots[i] ? { ...row, id: lots[i].trackedEntityId } : row
-        )
-      );
-      setActiveTab("select");
+      : soleBatch
+        ? [
+            {
+              index: 0,
+              id: soleBatch.value,
+              quantity: Math.min(initialQuantity, soleBatch.availableQuantity)
+            }
+          ]
+        : [blankBatch];
+  const issueBatchNumbers = shownRows(batchBase, batchEdits, blankBatch);
+
+  // Every change the operator makes sets one field of one row, so a handler
+  // from an earlier render never writes back a lot filled in since. Choosing
+  // a lot keeps the tab they chose it on.
+  const editSerial = (index: number, id: string) => {
+    setChosenTab((tab) => tab ?? activeTab);
+    setSerialEdits((edits) =>
+      editRow(edits, {
+        count: issueSerialNumbers.length,
+        index,
+        change: { id }
+      })
+    );
+  };
+  const editBatch = (
+    index: number,
+    change: Partial<Omit<BatchRow, "index">>
+  ) => {
+    if (change.id !== undefined) setChosenTab((tab) => tab ?? activeTab);
+    setBatchEdits((edits) =>
+      editRow(edits, { count: issueBatchNumbers.length, index, change })
+    );
+  };
+
+  // Scan starts from empty rows; Select fills its lots back in.
+  const changeTab = (tab: string) => {
+    setChosenTab(tab);
+    if (tab === "scan") {
+      setSerialEdits(null);
+      setBatchEdits(null);
+      setBatchErrors({});
+      setSerialErrors({});
     }
-  }, [
-    seedAllocation,
-    trackingType,
-    selectedBatchNumbers,
-    selectedSerialNumbers,
-    batchNumbers,
-    serialNumbers,
-    batchOptions,
-    serialOptions
-  ]);
+  };
 
   // Expiry override state. Surfaced when a selected serial/batch is expired.
   // Server enforces the actual company policy (Warn / Block / BlockWithOverride);
@@ -613,18 +742,18 @@ function IssueMaterialBody({
     const byId = new Map(
       (serialNumbers?.data ?? []).map((s) => [s.id, s.expirationDate])
     );
-    return selectedSerialNumbers
+    return issueSerialNumbers
       .filter((s) => s.id && isExpiryPast(byId.get(s.id)))
       .map((s) => s.id);
-  }, [selectedSerialNumbers, serialNumbers, isExpiryPast]);
+  }, [issueSerialNumbers, serialNumbers, isExpiryPast]);
   const expiredBatchIds = useMemo(() => {
     const byId = new Map(
       (batchNumbers?.data ?? []).map((b) => [b.id, b.expirationDate])
     );
-    return selectedBatchNumbers
+    return issueBatchNumbers
       .filter((b) => b.id && isExpiryPast(byId.get(b.id)))
       .map((b) => b.id);
-  }, [selectedBatchNumbers, batchNumbers, isExpiryPast]);
+  }, [issueBatchNumbers, batchNumbers, isExpiryPast]);
   const hasExpiredSelection =
     expiredSerialIds.length > 0 || expiredBatchIds.length > 0;
 
@@ -639,7 +768,13 @@ function IssueMaterialBody({
       readableId?: string;
       remainingQuantity?: number;
     }>;
+    overIssue?: boolean;
   }>();
+  // The server refused the last issue because the requirement is filled. The
+  // Issue button then confirms; the scanner's Enter key does nothing.
+  const overIssueRefusal = fetcher.data?.overIssue
+    ? fetcher.data.message
+    : null;
   const unconsumeFetcher = useFetcher<{ success: boolean; message: string }>();
   const inventoryFetcher = useFetcher<{
     success?: boolean;
@@ -653,8 +788,8 @@ function IssueMaterialBody({
     async (itemId: string) => {
       setSelectedItemId(itemId);
       setItemDetails(null);
-      setSelectedSerialNumbers([{ index: 0, id: "" }]);
-      setSelectedBatchNumbers([{ index: 0, id: "", quantity: 1 }]);
+      setSerialEdits(null);
+      setBatchEdits(null);
       setSerialErrors({});
       setBatchErrors({});
 
@@ -679,10 +814,11 @@ function IssueMaterialBody({
   const validateSerialNumber = useCallback(
     (value: string, index: number) => {
       if (!value) return "Serial number is required";
-      const isDuplicate = selectedSerialNumbers.some(
+      const isDuplicate = issueSerialNumbers.some(
         (sn, i) => sn.id === value && i !== index
       );
       if (isDuplicate) return "Duplicate serial number";
+      if (lotsLoading) return null;
       const isValid = serialOptions.some((opt) => opt.value === value);
       if (!isValid) {
         const sn = serialNumbers?.data?.find((s) => s.id === value);
@@ -691,16 +827,17 @@ function IssueMaterialBody({
       }
       return null;
     },
-    [selectedSerialNumbers, serialOptions, serialNumbers?.data]
+    [issueSerialNumbers, serialOptions, serialNumbers?.data, lotsLoading]
   );
 
   const validateBatchNumber = useCallback(
     (value: string, qty: number, index: number) => {
       if (!value) return "Batch number is required";
-      const isDuplicate = selectedBatchNumbers.some(
+      const isDuplicate = issueBatchNumbers.some(
         (bn, i) => bn.id === value && i !== index
       );
       if (isDuplicate) return "Duplicate batch number";
+      if (lotsLoading) return null;
       const batchOption = batchOptions.find((opt) => opt.value === value);
       if (!batchOption) {
         const bn = batchNumbers?.data?.find((b) => b.id === value);
@@ -712,48 +849,35 @@ function IssueMaterialBody({
         return `Quantity cannot exceed available quantity (${batchOption.availableQuantity})`;
       return null;
     },
-    [selectedBatchNumbers, batchOptions, batchNumbers?.data]
+    [issueBatchNumbers, batchOptions, batchNumbers?.data, lotsLoading]
   );
 
-  // Update functions for serial numbers
-  const updateSerialNumber = useCallback(
-    (serialNumber: { index: number; id: string }) => {
-      setSelectedSerialNumbers((prev) => {
-        const newSerialNumbers = [...prev];
-        newSerialNumbers[serialNumber.index] = serialNumber;
-        return newSerialNumbers;
-      });
-    },
-    []
-  );
-
-  const addSerialNumber = useCallback(() => {
-    setSelectedSerialNumbers((prev) => {
-      // When prefill is allowed, seed the new row with the next unused serial.
-      // Prefer the remaining pick-method-ordered suggestion (FEFO/FIFO/LIFO),
-      // so added rows stay consistent with the seeded ones; only fall back to
-      // the picker's default FEFO/FIFO order once the suggestion is exhausted.
-      // When prefill is off, the row starts empty — auto-picking a tracked
-      // entity the operator never chose is a traceability hazard.
-      if (!canSeedSuggestion) {
-        return [...prev, { index: prev.length, id: "" }];
-      }
-      const used = new Set(prev.map((s) => s.id).filter(Boolean));
-      const fromSuggestion = seedAllocation.find(
-        (lot) => !used.has(lot.trackedEntityId)
-      );
-      const next = fromSuggestion
+  // When prefill is allowed, an added row takes the next unused serial.
+  // Prefer the remaining pick-method-ordered suggestion (FEFO/FIFO/LIFO), so
+  // added rows stay consistent with the filled-in ones; only fall back to the
+  // picker's default FEFO/FIFO order once the suggestion is exhausted. When
+  // prefill is off, the row starts empty — auto-picking a tracked entity the
+  // operator never chose is a traceability hazard.
+  const addSerialNumber = () => {
+    const used = new Set(issueSerialNumbers.map((s) => s.id).filter(Boolean));
+    const fromSuggestion = seedAllocation.find(
+      (lot) => !used.has(lot.trackedEntityId)
+    );
+    const next = !canSeedSuggestion
+      ? undefined
+      : fromSuggestion
         ? serialOptions.find((o) => o.value === fromSuggestion.trackedEntityId)
         : serialOptions.find((o) => !used.has(o.value) && !o.isExpired);
-      return [...prev, { index: prev.length, id: next?.value ?? "" }];
-    });
-  }, [serialOptions, seedAllocation, canSeedSuggestion]);
+    setSerialEdits((edits) =>
+      addRow(edits, {
+        count: issueSerialNumbers.length,
+        row: { id: next?.value ?? "" }
+      })
+    );
+  };
 
-  const removeSerialNumber = useCallback((indexToRemove: number) => {
-    setSelectedSerialNumbers((prev) => {
-      const filtered = prev.filter((_, i) => i !== indexToRemove);
-      return filtered.map((item, i) => ({ ...item, index: i }));
-    });
+  const removeSerialNumber = (indexToRemove: number) => {
+    setSerialEdits(removeRow(issueSerialNumbers, indexToRemove));
     setSerialErrors((prev) => {
       const newErrors = { ...prev };
       delete newErrors[indexToRemove];
@@ -768,54 +892,37 @@ function IssueMaterialBody({
       });
       return reindexedErrors;
     });
-  }, []);
+  };
 
-  // Update functions for batch numbers
-  const updateBatchNumber = useCallback(
-    (batchNumber: { index: number; id: string; quantity: number }) => {
-      setSelectedBatchNumbers((prev) => {
-        const newBatchNumbers = [...prev];
-        newBatchNumbers[batchNumber.index] = batchNumber;
-        return newBatchNumbers;
-      });
-    },
-    []
-  );
-
-  const addBatchNumber = useCallback(() => {
-    setSelectedBatchNumbers((prev) => {
-      // When prefill is allowed, seed the new row with the next unused batch.
-      // Prefer the remaining pick-method-ordered suggestion (FEFO/FIFO/LIFO) so
-      // added rows match the seeded ones; fall back to the picker's default
-      // FEFO/FIFO order once the suggestion is exhausted. Default qty is
-      // clamped to the lot's on-hand. When prefill is off, the row starts
-      // empty — auto-picking a tracked entity is a traceability hazard.
-      if (!canSeedSuggestion) {
-        return [...prev, { index: prev.length, id: "", quantity: 1 }];
-      }
-      const used = new Set(prev.map((b) => b.id).filter(Boolean));
-      const fromSuggestion = seedAllocation.find(
-        (lot) => !used.has(lot.trackedEntityId)
-      );
-      const next = fromSuggestion
+  // When prefill is allowed, an added row takes the next unused batch.
+  // Prefer the remaining pick-method-ordered suggestion (FEFO/FIFO/LIFO) so
+  // added rows match the filled-in ones; fall back to the picker's default
+  // FEFO/FIFO order once the suggestion is exhausted. Default qty is clamped
+  // to the lot's on-hand. When prefill is off, the row starts empty —
+  // auto-picking a tracked entity is a traceability hazard.
+  const addBatchNumber = () => {
+    const used = new Set(issueBatchNumbers.map((b) => b.id).filter(Boolean));
+    const fromSuggestion = seedAllocation.find(
+      (lot) => !used.has(lot.trackedEntityId)
+    );
+    const next = !canSeedSuggestion
+      ? undefined
+      : fromSuggestion
         ? batchOptions.find((o) => o.value === fromSuggestion.trackedEntityId)
         : batchOptions.find((o) => !used.has(o.value) && !o.isExpired);
-      return [
-        ...prev,
-        {
-          index: prev.length,
+    setBatchEdits((edits) =>
+      addRow(edits, {
+        count: issueBatchNumbers.length,
+        row: {
           id: next?.value ?? "",
           quantity: next ? Math.min(1, next.availableQuantity) : 1
         }
-      ];
-    });
-  }, [batchOptions, seedAllocation, canSeedSuggestion]);
+      })
+    );
+  };
 
-  const removeBatchNumber = useCallback((indexToRemove: number) => {
-    setSelectedBatchNumbers((prev) => {
-      const filtered = prev.filter((_, i) => i !== indexToRemove);
-      return filtered.map((item, i) => ({ ...item, index: i }));
-    });
+  const removeBatchNumber = (indexToRemove: number) => {
+    setBatchEdits(removeRow(issueBatchNumbers, indexToRemove));
     setBatchErrors((prev) => {
       const newErrors = { ...prev };
       delete newErrors[indexToRemove];
@@ -830,68 +937,65 @@ function IssueMaterialBody({
       });
       return reindexedErrors;
     });
-  }, []);
+  };
 
-  const validateBatchInput = useCallback(
-    (value: string, index: number) => {
-      if (!value) {
-        setBatchErrors((prev) => ({
-          ...prev,
-          [index]: "Batch number is required"
-        }));
-        return false;
-      }
+  const validateBatchInput = (value: string, index: number) => {
+    if (!value) {
+      setBatchErrors((prev) => ({
+        ...prev,
+        [index]: "Batch number is required"
+      }));
+      return false;
+    }
 
-      const duplicateIndices = selectedBatchNumbers
-        .map((bn, i) => (bn.id === value && i !== index ? i : -1))
-        .filter((i) => i !== -1);
+    const duplicateIndices = issueBatchNumbers
+      .map((bn, i) => (bn.id === value && i !== index ? i : -1))
+      .filter((i) => i !== -1);
 
-      if (duplicateIndices.length > 0) {
-        setBatchErrors((prev) => ({
-          ...prev,
-          [index]: "Duplicate batch number"
-        }));
-        return false;
-      }
+    if (duplicateIndices.length > 0) {
+      setBatchErrors((prev) => ({
+        ...prev,
+        [index]: "Duplicate batch number"
+      }));
+      return false;
+    }
+    if (lotsLoading) return true;
 
-      const batchOption = batchOptions.find((opt) => opt.value === value);
-      if (!batchOption) {
-        setBatchErrors((prev) => ({
-          ...prev,
-          [index]: "Batch number is not available"
-        }));
-        return false;
-      }
+    const batchOption = batchOptions.find((opt) => opt.value === value);
+    if (!batchOption) {
+      setBatchErrors((prev) => ({
+        ...prev,
+        [index]: "Batch number is not available"
+      }));
+      return false;
+    }
 
-      const currentBatchNumber = selectedBatchNumbers[index];
-      if (currentBatchNumber.quantity > batchOption.availableQuantity) {
-        const remainingQuantity =
-          currentBatchNumber.quantity - batchOption.availableQuantity;
-
-        updateBatchNumber({
-          ...currentBatchNumber,
-          id: value,
-          quantity: batchOption.availableQuantity
-        });
-
-        setSelectedBatchNumbers((prev) => {
-          const newIndex = prev.length;
-          return [
-            ...prev,
-            { index: newIndex, id: "", quantity: remainingQuantity }
-          ];
-        });
-      }
-
-      setBatchErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[index];
-        return newErrors;
+    const currentBatchNumber = issueBatchNumbers[index];
+    if (
+      currentBatchNumber &&
+      currentBatchNumber.quantity > batchOption.availableQuantity
+    ) {
+      const remainingQuantity =
+        currentBatchNumber.quantity - batchOption.availableQuantity;
+      editBatch(index, {
+        id: value,
+        quantity: batchOption.availableQuantity
       });
-      return true;
-    },
-    [selectedBatchNumbers, batchOptions, updateBatchNumber]
-  );
+      setBatchEdits((edits) =>
+        addRow(edits, {
+          count: issueBatchNumbers.length,
+          row: { id: "", quantity: remainingQuantity }
+        })
+      );
+    }
+
+    setBatchErrors((prev) => {
+      const newErrors = { ...prev };
+      delete newErrors[index];
+      return newErrors;
+    });
+    return true;
+  };
 
   const toggleTrackedInput = useCallback((id: string) => {
     setSelectedTrackedInputs((prev) => {
@@ -933,6 +1037,7 @@ function IssueMaterialBody({
 
   // Submit handlers
   const handleSubmitSerial = useCallback(() => {
+    if (issueBlocked || lotsLoading) return;
     if (!parentId) {
       toast.error("Parent tracking ID is required for serial tracked items.");
       return;
@@ -947,7 +1052,7 @@ function IssueMaterialBody({
     let hasErrors = false;
     const newErrors: Record<number, string> = {};
 
-    selectedSerialNumbers.forEach((sn) => {
+    issueSerialNumbers.forEach((sn) => {
       const error = validateSerialNumber(sn.id, sn.index);
       if (error) {
         newErrors[sn.index] = error;
@@ -970,22 +1075,26 @@ function IssueMaterialBody({
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
         ...(unitNumber !== undefined ? { unitNumber } : {})
       };
+      // The route resolves the unit on this operation, so every unit issue
+      // names the operation, a material line's too.
       const payload = material?.id
         ? {
             materialId: material.id,
+            jobOperationId: operationId,
             parentTrackedEntityId: parentId,
-            children: selectedSerialNumbers.map((sn) => ({
+            children: issueSerialNumbers.map((sn) => ({
               trackedEntityId: sn.id,
               quantity: 1
             })),
             ...contextFields,
-            ...overrideFields
+            ...overrideFields,
+            ...(overIssueRefusal ? { allowOverIssue: true } : {})
           }
         : {
             jobOperationId: operationId,
             itemId: selectedItemId,
             parentTrackedEntityId: parentId,
-            children: selectedSerialNumbers.map((sn) => ({
+            children: issueSerialNumbers.map((sn) => ({
               trackedEntityId: sn.id,
               quantity: 1
             })),
@@ -1000,7 +1109,9 @@ function IssueMaterialBody({
       });
     }
   }, [
-    selectedSerialNumbers,
+    issueBlocked,
+    lotsLoading,
+    issueSerialNumbers,
     validateSerialNumber,
     parentId,
     material?.id,
@@ -1010,10 +1121,12 @@ function IssueMaterialBody({
     hasExpiredSelection,
     expiryOverrideReason,
     jobOperationStepId,
-    unitNumber
+    unitNumber,
+    overIssueRefusal
   ]);
 
   const handleSubmitBatch = useCallback(() => {
+    if (issueBlocked || lotsLoading) return;
     if (!batchId && !parentId) {
       toast.error("Parent tracking ID is required for batch tracked items.");
       return;
@@ -1028,7 +1141,7 @@ function IssueMaterialBody({
     let hasErrors = false;
     const newErrors: Record<number, string> = {};
 
-    selectedBatchNumbers.forEach((bn) => {
+    issueBatchNumbers.forEach((bn) => {
       const error = validateBatchNumber(bn.id, bn.quantity, bn.index);
       if (error) {
         newErrors[bn.index] = error;
@@ -1055,7 +1168,7 @@ function IssueMaterialBody({
         ? {
             batchId,
             itemId: material?.itemId ?? selectedItemId,
-            children: selectedBatchNumbers.map((bn) => ({
+            children: issueBatchNumbers.map((bn) => ({
               trackedEntityId: bn.id,
               quantity: bn.quantity
             })),
@@ -1064,19 +1177,21 @@ function IssueMaterialBody({
         : material?.id
           ? {
               materialId: material.id,
+              jobOperationId: operationId,
               parentTrackedEntityId: parentId,
-              children: selectedBatchNumbers.map((bn) => ({
+              children: issueBatchNumbers.map((bn) => ({
                 trackedEntityId: bn.id,
                 quantity: bn.quantity
               })),
               ...contextFields,
-              ...overrideFields
+              ...overrideFields,
+              ...(overIssueRefusal ? { allowOverIssue: true } : {})
             }
           : {
               jobOperationId: operationId,
               itemId: selectedItemId,
               parentTrackedEntityId: parentId,
-              children: selectedBatchNumbers.map((bn) => ({
+              children: issueBatchNumbers.map((bn) => ({
                 trackedEntityId: bn.id,
                 quantity: bn.quantity
               })),
@@ -1091,7 +1206,9 @@ function IssueMaterialBody({
       });
     }
   }, [
-    selectedBatchNumbers,
+    issueBlocked,
+    lotsLoading,
+    issueBatchNumbers,
     validateBatchNumber,
     batchId,
     parentId,
@@ -1103,7 +1220,8 @@ function IssueMaterialBody({
     hasExpiredSelection,
     expiryOverrideReason,
     jobOperationStepId,
-    unitNumber
+    unitNumber,
+    overIssueRefusal
   ]);
 
   const handleUnconsumeSerial = useCallback(() => {
@@ -1213,7 +1331,7 @@ function IssueMaterialBody({
             toast.success(fetcher.data.message);
           }
         }
-      } else if (fetcher.data.message) {
+      } else if (fetcher.data.message && !fetcher.data.overIssue) {
         toast.error(fetcher.data.message);
       }
     }
@@ -1294,19 +1412,41 @@ function IssueMaterialBody({
     trackedTabCount === 4 && "grid-cols-4"
   );
 
+  const headerItem = items.find(
+    (item) => item.id === (material?.itemId ?? selectedItemId)
+  );
+
   return (
     <>
       <ModalHeader>
-        <ModalTitle>
-          {material?.description ??
-            getItemReadableId(items, selectedItemId) ??
-            "Issue Material"}
-        </ModalTitle>
-        {!material && (
-          <ModalDescription>
-            Select an item and specify the quantity to issue
-          </ModalDescription>
-        )}
+        <HStack spacing={3}>
+          {headerItem && (
+            <div className="shrink-0">
+              <ItemThumbnail
+                size="xl"
+                thumbnailPath={headerItem.thumbnailPath}
+                type={(headerItem.type as "Part") ?? "Part"}
+              />
+            </div>
+          )}
+          <div className="min-w-0">
+            <ModalTitle>
+              {material?.description ??
+                headerItem?.name ??
+                getItemReadableId(items, selectedItemId) ??
+                "Issue Material"}
+            </ModalTitle>
+            <ModalDescription>
+              {headerItem?.readableIdWithRevision ??
+                "Select an item and specify the quantity to issue"}
+            </ModalDescription>
+            {material && (
+              <div className="mt-1">
+                <ShortStockBadge material={material} />
+              </div>
+            )}
+          </div>
+        </HStack>
       </ModalHeader>
 
       {trackingType === "Inventory" ||
@@ -1316,6 +1456,8 @@ function IssueMaterialBody({
         // services) - use ValidatedForm; the issue posting skips the
         // itemLedger for Non-Inventory items but still posts the WIP cost
         <ValidatedForm
+          data-testid={getTestId("form", "operation.issue")}
+          key={inventoryMode}
           method="post"
           action={path.to.issue}
           validator={issueValidator}
@@ -1328,14 +1470,19 @@ function IssueMaterialBody({
             // zero/negative — that's how this modal ends up posting an
             // invalid form and the server bouncing it silently when a
             // material has been fully issued already.
-            quantity: Math.max(
-              1,
-              issuePerUnit
-                ? (material?.quantity ?? material?.estimatedQuantity ?? 1)
-                : (material?.estimatedQuantity ?? 0) -
-                    (material?.quantityIssued ?? 0)
-            ),
-            adjustmentType: "Negative Adjmt."
+            quantity:
+              inventoryMode === "unissue"
+                ? issuedQuantity
+                : Math.max(
+                    1,
+                    issuePerUnit
+                      ? (material?.quantity ?? material?.estimatedQuantity ?? 1)
+                      : (material?.estimatedQuantity ?? 0) - issuedQuantity
+                  ),
+            adjustmentType:
+              inventoryMode === "unissue"
+                ? "Positive Adjmt."
+                : "Negative Adjmt."
           }}
           fetcher={inventoryFetcher}
         >
@@ -1347,10 +1494,34 @@ function IssueMaterialBody({
             {!material?.id && jobOperationStepId && (
               <Hidden name="jobOperationStepId" value={jobOperationStepId} />
             )}
-            {material?.id && (
-              <Hidden name="adjustmentType" value="Negative Adjmt." />
-            )}
+            {material?.id && <Hidden name="adjustmentType" />}
             <div className="flex flex-col gap-4">
+              {canUnissue && (
+                <div
+                  role="group"
+                  aria-label={t`Inventory action`}
+                  className="flex gap-2"
+                >
+                  <Button
+                    type="button"
+                    variant={
+                      inventoryMode === "issue" ? "primary" : "secondary"
+                    }
+                    onClick={() => setInventoryMode("issue")}
+                  >
+                    {t`Issue`}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={
+                      inventoryMode === "unissue" ? "primary" : "secondary"
+                    }
+                    onClick={() => setInventoryMode("unissue")}
+                  >
+                    {t`Unissue`}
+                  </Button>
+                </div>
+              )}
               {showItemSelector && (
                 <div>
                   <label className="block text-sm font-medium mb-1">Item</label>
@@ -1415,9 +1586,38 @@ function IssueMaterialBody({
                       name="quantity"
                       label="Quantity"
                       minValue={INPUT_STEP.quantity}
+                      maxValue={
+                        inventoryMode === "unissue" ? issuedQuantity : undefined
+                      }
                     />
+                    {trackingType === "Inventory" &&
+                      inventoryMode === "issue" && (
+                        <div className="text-sm text-muted-foreground">
+                          <span className="font-medium">{t`Stock at:`} </span>
+                          {inventoryBins.data?.data.length
+                            ? inventoryBins.data.data
+                                .map(
+                                  (bin) =>
+                                    `${bin.storageUnitName ?? t`Location not known`} (${bin.quantity})`
+                                )
+                                .join(", ")
+                            : t`Location not known`}
+                        </div>
+                      )}
                   </>
                 )}
+              {issueBlocked && inventoryMode === "issue" && (
+                <Alert variant="warning">
+                  <AlertTitle>
+                    {parentOnHold
+                      ? t`This unit is on hold`
+                      : t`This unit is complete here`}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {t`Pick an open unit to issue parts.`}
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
           </ModalBody>
           <ModalFooter>
@@ -1425,17 +1625,19 @@ function IssueMaterialBody({
               Cancel
             </Button>
             <Button
+              data-testid={getTestId("action", "submit")}
               type="submit"
               variant="primary"
               size="lg"
               isLoading={inventoryFetcher.state !== "idle"}
               isDisabled={
+                (issueBlocked && inventoryMode === "issue") ||
                 inventoryFetcher.state !== "idle" ||
                 !selectedItemId ||
                 isLoadingItem
               }
             >
-              Issue
+              {inventoryMode === "unissue" ? t`Unissue` : t`Issue`}
             </Button>
           </ModalFooter>
         </ValidatedForm>
@@ -1464,7 +1666,7 @@ function IssueMaterialBody({
               )}
 
               {showContent && trackingType === "Serial" && (
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <Tabs value={activeTab} onValueChange={changeTab}>
                   <TabsList className={trackedTabsListClass}>
                     <TabsTrigger value="scan">
                       <LuQrCode className="mr-2" />
@@ -1506,7 +1708,7 @@ function IssueMaterialBody({
 
                   <TabsContent value="scan">
                     <div className="flex flex-col gap-4">
-                      {selectedSerialNumbers.map((sn, index) => (
+                      {issueSerialNumbers.map((sn, index) => (
                         <div
                           key={`${index}-serial-scan`}
                           className="flex flex-col gap-1"
@@ -1520,15 +1722,11 @@ function IssueMaterialBody({
                                   aria-label={t`Serial number ${index + 1}`}
                                   value={sn.id}
                                   onChange={(e) => {
-                                    const newValue = e.target.value;
-                                    const newSerialNumbers = [
-                                      ...selectedSerialNumbers
-                                    ];
-                                    newSerialNumbers[index] = {
+                                    editSerial(
                                       index,
-                                      id: newValue
-                                    };
-                                    setSelectedSerialNumbers(newSerialNumbers);
+                                      parseTravelerCode(e.target.value) ??
+                                        e.target.value
+                                    );
                                   }}
                                   onKeyDown={(e) => {
                                     // Barcode scanners emit the code then an
@@ -1536,7 +1734,8 @@ function IssueMaterialBody({
                                     // Enter, same as clicking Issue.
                                     if (e.key === "Enter") {
                                       e.preventDefault();
-                                      handleSubmitSerial();
+                                      if (!overIssueRefusal)
+                                        handleSubmitSerial();
                                     }
                                   }}
                                   onBlur={(e) => {
@@ -1554,23 +1753,7 @@ function IssueMaterialBody({
                                       }
                                       return newErrors;
                                     });
-                                    if (!error) {
-                                      updateSerialNumber({
-                                        index,
-                                        id: newValue
-                                      });
-                                    } else {
-                                      const newSerialNumbers = [
-                                        ...selectedSerialNumbers
-                                      ];
-                                      newSerialNumbers[index] = {
-                                        index,
-                                        id: ""
-                                      };
-                                      setSelectedSerialNumbers(
-                                        newSerialNumbers
-                                      );
-                                    }
+                                    editSerial(index, error ? "" : newValue);
                                   }}
                                   className={cn(
                                     serialErrors[index] && "border-destructive"
@@ -1620,7 +1803,7 @@ function IssueMaterialBody({
 
                   <TabsContent value="select">
                     <div className="flex flex-col gap-4">
-                      {selectedSerialNumbers.map((sn, index) => (
+                      {issueSerialNumbers.map((sn, index) => (
                         <div
                           key={`${index}-serial-select`}
                           className="flex flex-col gap-1"
@@ -1632,14 +1815,7 @@ function IssueMaterialBody({
                                 aria-label={t`Serial number ${index + 1}`}
                                 value={sn.id}
                                 onChange={(value) => {
-                                  const newSerialNumbers = [
-                                    ...selectedSerialNumbers
-                                  ];
-                                  newSerialNumbers[index] = {
-                                    index,
-                                    id: value
-                                  };
-                                  setSelectedSerialNumbers(newSerialNumbers);
+                                  editSerial(index, value);
                                   const error = validateSerialNumber(
                                     value,
                                     index
@@ -1735,7 +1911,7 @@ function IssueMaterialBody({
               )}
 
               {showContent && trackingType === "Batch" && (
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <Tabs value={activeTab} onValueChange={changeTab}>
                   <TabsList className={trackedTabsListClass}>
                     <TabsTrigger value="scan">
                       <LuQrCode className="mr-2" />
@@ -1777,7 +1953,7 @@ function IssueMaterialBody({
 
                   <TabsContent value="scan">
                     <div className="flex flex-col gap-4">
-                      {selectedBatchNumbers.map((batch, index) => (
+                      {issueBatchNumbers.map((batch, index) => (
                         <div key={index} className="flex flex-col gap-2">
                           <div className="flex items-center gap-2">
                             <div className="flex-1">
@@ -1790,12 +1966,24 @@ function IssueMaterialBody({
                                     // allocated lineside child (see
                                     // resolveScannedBatchId).
                                     const newValue = resolveScannedBatchId(
-                                      e.target.value
+                                      parseTravelerCode(e.target.value) ??
+                                        e.target.value
                                     );
-                                    updateBatchNumber({
-                                      ...batch,
-                                      id: newValue
-                                    });
+                                    const held = batchOptions.find(
+                                      (o) => o.value === newValue
+                                    )?.availableQuantity;
+                                    editBatch(
+                                      index,
+                                      held === undefined
+                                        ? { id: newValue }
+                                        : {
+                                            id: newValue,
+                                            quantity: Math.min(
+                                              batch.quantity,
+                                              held
+                                            )
+                                          }
+                                    );
                                   }}
                                   onKeyDown={(e) => {
                                     // Barcode scanners emit the code then an
@@ -1803,7 +1991,8 @@ function IssueMaterialBody({
                                     // Enter, same as clicking Issue.
                                     if (e.key === "Enter") {
                                       e.preventDefault();
-                                      handleSubmitBatch();
+                                      if (!overIssueRefusal)
+                                        handleSubmitBatch();
                                     }
                                   }}
                                   onBlur={(e) => {
@@ -1831,10 +2020,7 @@ function IssueMaterialBody({
                                 value={batch.quantity}
                                 formatOptions={INPUT_FORMAT.quantity}
                                 onChange={(value) =>
-                                  updateBatchNumber({
-                                    ...batch,
-                                    quantity: value
-                                  })
+                                  editBatch(index, { quantity: value })
                                 }
                                 minValue={INPUT_STEP.quantity}
                                 maxValue={
@@ -1883,6 +2069,9 @@ function IssueMaterialBody({
                           variant="secondary"
                           leftIcon={<LuCirclePlus />}
                           onClick={addBatchNumber}
+                          isDisabled={
+                            batchOptions.length <= issueBatchNumbers.length
+                          }
                         >
                           Add
                         </Button>
@@ -1892,17 +2081,14 @@ function IssueMaterialBody({
 
                   <TabsContent value="select">
                     <div className="flex flex-col gap-4">
-                      {selectedBatchNumbers.map((batch, index) => (
+                      {issueBatchNumbers.map((batch, index) => (
                         <div key={index} className="flex flex-col gap-2">
                           <div className="flex items-center gap-2">
                             <div className="flex-1">
                               <ComboboxBase
                                 value={batch.id}
                                 onChange={(value) => {
-                                  updateBatchNumber({
-                                    ...batch,
-                                    id: value
-                                  });
+                                  editBatch(index, { id: value });
                                   validateBatchInput(value, index);
                                 }}
                                 options={batchOptions}
@@ -1916,10 +2102,7 @@ function IssueMaterialBody({
                                 value={batch.quantity}
                                 formatOptions={INPUT_FORMAT.quantity}
                                 onChange={(value) =>
-                                  updateBatchNumber({
-                                    ...batch,
-                                    quantity: value
-                                  })
+                                  editBatch(index, { quantity: value })
                                 }
                                 minValue={INPUT_STEP.quantity}
                                 maxValue={
@@ -1968,6 +2151,9 @@ function IssueMaterialBody({
                           variant="secondary"
                           leftIcon={<LuCirclePlus />}
                           onClick={addBatchNumber}
+                          isDisabled={
+                            batchOptions.length <= issueBatchNumbers.length
+                          }
                         >
                           Add Batch
                         </Button>
@@ -2081,6 +2267,26 @@ function IssueMaterialBody({
                   </AlertDescription>
                 </Alert>
               )}
+              {issueBlocked && activeTab !== "unconsume" && (
+                <Alert variant="warning">
+                  <AlertTitle>
+                    {parentOnHold
+                      ? t`This unit is on hold`
+                      : t`This unit is complete here`}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {t`Pick an open unit to issue parts. Parts already in this unit can still be unconsumed.`}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {overIssueRefusal && activeTab !== "unconsume" && (
+                <Alert variant="warning">
+                  <AlertTitle>{overIssueRefusal}</AlertTitle>
+                  <AlertDescription>
+                    Nothing was issued. Issue more only to replace a part.
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
           </ModalBody>
           <ModalFooter>
@@ -2115,12 +2321,16 @@ function IssueMaterialBody({
                     ? handleSubmitSerial
                     : handleSubmitBatch
                 }
-                isLoading={fetcher.state !== "idle"}
+                isLoading={fetcher.state !== "idle" || lotsLoading}
                 isDisabled={
-                  fetcher.state !== "idle" || !selectedItemId || isLoadingItem
+                  issueBlocked ||
+                  fetcher.state !== "idle" ||
+                  lotsLoading ||
+                  !selectedItemId ||
+                  isLoadingItem
                 }
               >
-                Issue
+                {overIssueRefusal ? "Issue anyway" : "Issue"}
               </Button>
             )}
           </ModalFooter>
@@ -2134,6 +2344,7 @@ function IssueMaterialBody({
           trackedEntityId={scrapEntityTarget.id}
           readableId={scrapEntityTarget.readableId}
           parentId={parentId}
+          operationId={operationId}
           isMakeToOrder={material?.methodType === "Make to Order"}
           onClose={() => setIsScrapEntityOpen(false)}
         />
@@ -2142,18 +2353,18 @@ function IssueMaterialBody({
   );
 }
 
-function useSerialNumbers(itemId?: string, operationId?: string) {
+function useSerialNumbers(itemId: string | undefined, operationId: string) {
   const serialNumbersFetcher = useLoaderQuery<
-    Awaited<ReturnType<typeof getSerialNumbersForItem>>
+    Awaited<ReturnType<typeof getIssueLotsForItem>>
   >(itemId ? path.to.api.serialNumbers(itemId, operationId) : null);
 
   return { data: serialNumbersFetcher.data };
 }
 
 // Hook for fetching batch numbers
-function useBatchNumbers(itemId?: string, operationId?: string) {
+function useBatchNumbers(itemId: string | undefined, operationId: string) {
   const batchNumbersFetcher = useLoaderQuery<
-    Awaited<ReturnType<typeof getBatchNumbersForItem>>
+    Awaited<ReturnType<typeof getIssueLotsForItem>>
   >(itemId ? path.to.api.batchNumbers(itemId, operationId) : null);
 
   return { data: batchNumbersFetcher.data };
@@ -2173,7 +2384,6 @@ function useSuggestedAllocation(args?: {
       ? `${args.itemId}:${args.locationId}:${args.quantity}:${args.operationId ?? ""}`
       : undefined;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on args identity
   useEffect(() => {
     if (args && key) {
       fetcher.load(
@@ -2185,6 +2395,7 @@ function useSuggestedAllocation(args?: {
         )
       );
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- keyed on args identity
   }, [key]);
 
   return { data: fetcher.data?.data ?? [] };
@@ -2195,11 +2406,11 @@ function useSuggestedAllocation(args?: {
 function usePickedAllocation(jobMaterialId?: string) {
   const fetcher = useFetcher<{ data: SuggestedAllocationLot[]; error: null }>();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on jobMaterialId
   useEffect(() => {
     if (jobMaterialId) {
       fetcher.load(path.to.api.pickedAllocation(jobMaterialId));
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- keyed on jobMaterialId
   }, [jobMaterialId]);
 
   return {

@@ -42,7 +42,7 @@ import {
   CarbonPulse,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
@@ -54,8 +54,8 @@ import {
   useLocation,
   useSearchParams
 } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { path } from "~/utils/path";
+import { getDatabaseClient } from "#/services/database.server";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "callback");
 
@@ -111,7 +111,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // token proves identity, so a `userId` that is not the token's owner would
   // stamp another user's company onto this session — refuse it.
   if (authSession.userId !== userId) {
-    logger.warn("Callback userId does not match the refresh token's user", {
+    logger.warning("Callback userId does not match the refresh token's user", {
       userId,
       sessionUserId: authSession.userId
     });

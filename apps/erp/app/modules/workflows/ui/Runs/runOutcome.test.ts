@@ -3,19 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { WorkflowDefinition } from "@carbon/ee/workflows";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type {
   WorkflowRunDetail,
   WorkflowRunStep
 } from "../../workflows.service";
 import { runOutcome } from "./runOutcome";
-
-// `msg` is a compile-time macro and plain vitest doesn't transform it, so the raw
-// export throws on access. Stub it to the interpolated source string.
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray, ...values: unknown[]) =>
-    strings.reduce((out, part, i) => out + part + (values[i] ?? ""), "")
-}));
 
 const run = (overrides: Partial<WorkflowRunDetail> = {}): WorkflowRunDetail =>
   ({

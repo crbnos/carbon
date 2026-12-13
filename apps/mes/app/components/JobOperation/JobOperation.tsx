@@ -5,6 +5,7 @@
 import type { Result } from "@carbon/auth";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -29,6 +30,7 @@ import {
   CardHeader,
   CardTitle,
   Copy,
+  Count,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -66,14 +68,10 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import {
-  batchPlanBreakdown,
-  convertDateStringToIsoString,
-  formatDate,
-  formatDurationMilliseconds,
-  round
-} from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
+import { convertDateStringToIsoString, formatDate } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";
@@ -81,7 +79,6 @@ import { useOptimizedModel } from "@carbon/viewer/use-optimized-model";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import {
   Suspense,
   useCallback,
@@ -104,10 +101,14 @@ import {
   LuClipboardCheck,
   LuDownload,
   LuEllipsisVertical,
+  LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
   LuLayers,
+  LuListChecks,
   LuPackageCheck,
+  LuPackageSearch,
+  LuPackageX,
   LuPrinter,
   LuQrCode,
   LuSquareChartGantt,
@@ -124,22 +125,19 @@ import {
   FilePreview,
   OperationStatusIcon,
   PrintButton
-} from "~/components";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { MethodItemTypeIcon } from "~/components/Icons";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { useDateFormatter, useUrlParams, useUser } from "~/hooks";
-import type { productionEventType } from "~/services/models";
+} from "#/components";
+import { MethodItemTypeIcon } from "#/components/Icons";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { UnitHoldBanner } from "#/components/UnitHoldBanner";
+import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
+import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
+import type { productionEventType } from "#/services/models";
+import type { MethodVersion } from "#/services/operations.service";
 import type {
-  AbilityShortfall,
   BatchMaterialTotal,
   BatchWorkInstructions,
   JobOperationBatch
-} from "~/services/operations.service";
-import {
-  getFileType,
-  isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import type {
   Job,
   JobMakeMethod,
@@ -152,21 +150,35 @@ import type {
   StorageItem,
   TrackedEntity,
   TrackedInput
-} from "~/services/types";
-import { useItems } from "~/stores";
-import { makeDurations } from "~/utils/durations";
+} from "#/services/types";
+import { useItems } from "#/stores";
+import { makeDurations } from "#/utils/durations";
+import { getFileType } from "#/utils/fileType";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
   soleUnitId
-} from "~/utils/kanban";
-import { useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/utils/kanban";
+import { formatMethodVersion } from "#/utils/methodVersion";
+import { useOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import {
+  autoStartAllowed,
+  type StartGates,
+  startBlocked,
+  type WorkType
+} from "#/utils/startGates";
+import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 import ItemThumbnail from "../ItemThumbnail";
 import { MesAppBar } from "../MesAppBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
-import { OperationChat } from "./components/Chat";
+import { OperationChat, useOperationNotes } from "./components/Chat";
 import {
   Controls,
   IconButtonWithTooltip,
@@ -177,26 +189,37 @@ import {
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
 import { ReworkModal } from "./components/ReworkModal";
+import { useScrapParts } from "./components/ScrapPartsModal";
 import { SerialSelectorModal } from "./components/SerialSelectorModal";
+import { StartGateBanners } from "./components/StartGateBanners";
 import {
   DeleteStepRecordModal,
   RecordModal,
   StepsListItem
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
+import { WorkInstruction } from "./components/WorkInstruction";
 import { useFiles } from "./hooks/useFiles";
+import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
+import { useTravelerScan } from "./hooks/useTravelerScan";
+import { useWorkUnit } from "./hooks/useWorkUnit";
 
 const DOCK_COLLAPSED_KEY = "mes:operation-dock-collapsed";
 
 const log = getLogger("mes", "job-operation");
 
 type JobOperationProps = {
-  abilityWarning?: AbilityShortfall | null;
+  /** What stands between the operator and a timer Start. */
+  gates: StartGates;
   // Present only when the op belongs to an Active/Completing batch; the loader
   // resolves it and swaps in the batch's events. In batch mode the timers and
   // completion act on the whole batch.
@@ -210,11 +233,14 @@ type JobOperationProps = {
   autoSelectMaterialWithoutPickingList?: boolean;
   files: Promise<StorageItem[]>;
   kanban: Kanban | null;
+  /** The job's picking lists that are not cancelled, for the actions menu. */
+  pickingLists?: { id: string; pickingListId: string }[];
   materials: Promise<{
     materials: JobMaterial[];
     trackedInputs: TrackedInput[];
   }>;
   method: JobMakeMethod | null;
+  methodVersion?: MethodVersion | null;
   nonConformanceActions: Promise<
     {
       id: string;
@@ -234,16 +260,18 @@ type JobOperationProps = {
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
   trackedEntities: TrackedEntity[];
+  /** The units on hold for an open quality issue (`readUnitHolds`). */
+  unitHolds?: UnitHolds;
   isFirstOperation: boolean;
-  workCenter: Promise<
-    PostgrestSingleResponse<{
-      name: string;
-      id: string;
-      isBlocked: boolean | null;
-      blockingDispatchId: string | null;
-      blockingDispatchReadableId: string | null;
-    }>
-  >;
+  isFirstOpenOperation?: boolean;
+  requireTrackedMaterialsIssued?: boolean;
+  workCenter: {
+    name: string;
+    id: string;
+    isBlocked: boolean | null;
+    blockingDispatchId: string | null;
+    blockingDispatchReadableId: string | null;
+  } | null;
 };
 
 /**
@@ -252,7 +280,7 @@ type JobOperationProps = {
  * completion.
  */
 export const JobOperation = ({
-  abilityWarning,
+  gates,
   batch,
   batchMaterialTotals,
   batchWorkInstructions,
@@ -262,15 +290,20 @@ export const JobOperation = ({
   files,
   job,
   kanban,
+  pickingLists = [],
   materials,
   method,
+  methodVersion = null,
   nonConformanceActions,
   operation: originalOperation,
   procedure,
   thumbnailPath,
   correctionName,
   trackedEntities,
+  unitHolds,
   isFirstOperation,
+  isFirstOpenOperation = false,
+  requireTrackedMaterialsIssued = false,
   workCenter
 }: JobOperationProps) => {
   const { t } = useLingui();
@@ -279,17 +312,56 @@ export const JobOperation = ({
   const [params, setParams] = useUrlParams();
   const origin = useOrigin();
 
-  const trackedEntityParam = params.get("trackedEntityId");
-  const trackedEntityId = trackedEntityParam ?? trackedEntities[0]?.id;
-
   const parentIsSerial = method?.requiresSerialTracking;
   const parentIsBatch = method?.requiresBatchTracking;
+
+  const trackedEntityParam = params.get("trackedEntityId");
 
   // Batch mode: the loader only passes `batch` when the op belongs to an
   // Active/Completing batch, so its presence is the switch. In batch mode the
   // Start/Stop timer, planned durations, and completion all act on the whole
   // batch rather than this single member.
   const isBatched = !!batch;
+  useAutoStartTimer(
+    originalOperation.id,
+    !isBatched && events.length === 0 && autoStartAllowed(gates)
+  );
+
+  // Serial work names the unit in hand (`useWorkUnit`, shared with the
+  // assembly view); a batch parent's lot entity is the default.
+  const isSerialOperation = !!parentIsSerial && !isBatched;
+  const units = operationUnits(
+    trackedEntities,
+    originalOperation.operationQuantity,
+    isSerialOperation
+      ? { operationId: originalOperation.id, holds: unitHolds }
+      : undefined
+  );
+  // A unit on hold for an open quality issue is not open here: no work names
+  // it and the screen moves past it, as the server does (`resolveWorkUnit`).
+  const workUnit = useWorkUnit({
+    serial: isSerialOperation,
+    isFirstOperation,
+    units,
+    isOpen: (entity) =>
+      isSerialEntityIncompleteForOperation(entity, originalOperation.id),
+    isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
+  });
+  const heldUnit = workUnit.unit;
+  const writesBlocked = workUnit.writesBlocked;
+  const heldUnitOpen = workUnit.unitIsOpen;
+  const canPickUnit = workUnit.canPick;
+  // The unit on screen: the held unit, or a finished one looked back at.
+  const shownUnitId = isSerialOperation
+    ? workUnit.reviewUnitId
+    : (trackedEntityParam ?? trackedEntities[0]?.id);
+  // The unit a write that needs an open unit names (and a timer).
+  const trackedEntityId = isSerialOperation ? workUnit.workUnitId : shownUnitId;
+  // The open issues that hold the unit on screen.
+  const shownUnitHolds = isSerialOperation
+    ? holdingIssues(unitHolds, shownUnitId)
+    : [];
+  const stepUnitId = isSerialOperation ? trackedEntityId : undefined;
   // A batched operation opens on the whole batch; "?scope=job" narrows to this
   // job's own details. Kept in the URL so a member link can land on either.
   const scope: "batch" | "job" =
@@ -341,15 +413,23 @@ export const JobOperation = ({
   // passing `batch`, and the modal unmounts mid-flight.
   const batchCompleteFetcher = useFetcher<{ completed?: boolean }>();
 
-  const serialIndex =
-    trackedEntities.findIndex((entity) => entity.id === trackedEntityId) ?? 0;
+  const recordIndex = shownRecordIndex(
+    workUnit,
+    Math.max(
+      trackedEntities.findIndex((entity) => entity.id === shownUnitId),
+      0
+    )
+  );
+  const serialIndex = recordIndex ?? 0;
+  const shownSteps = (steps: JobOperationStep[]) =>
+    recordIndex === null
+      ? steps.map((step) => ({ ...step, jobOperationStepRecord: [] }))
+      : steps;
   // `serialIndex` keys the step records, so it counts every unit of the job.
   // The "N of M" heading counts only the units this operation works: a
   // correction or rework operation works the units sent into it.
   const unitPosition = Math.max(
-    trackedEntities
-      .filter((entity) => entity.inOperationScope !== false)
-      .findIndex((entity) => entity.id === trackedEntityId),
+    units.findIndex((entity) => entity.id === shownUnitId),
     0
   );
 
@@ -375,6 +455,13 @@ export const JobOperation = ({
   const attributeRecordDeleteModal = useDisclosure();
   const maintenanceModal = useDisclosure();
   const qualityIssueModal = useDisclosure();
+  const needMaterialModal = useDisclosure();
+  // The part a work instruction's mention asked for; none from the menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const [activeStep, setActiveStep] = useState(
     parentIsSerial ? serialIndex : 0
   );
@@ -395,7 +482,6 @@ export const JobOperation = ({
 
   const {
     actionsSheet,
-    availableEntities,
     active,
     activeTab,
     completeModal,
@@ -409,7 +495,6 @@ export const JobOperation = ({
     progress,
     reworkModal,
     scrapModal,
-    serialModal,
     selectedMaterial,
     setActiveTab,
     setEventType,
@@ -418,20 +503,11 @@ export const JobOperation = ({
   } = useOperation({
     operation: originalOperation,
     events,
-    trackedEntities,
-    isFirstOperation,
-    requiresSerialTracking: !!parentIsSerial,
-    pauseInterval: isModalOpen,
+    pauseInterval: isModalOpen || workUnit.pickerOpen,
     procedure,
     // In batch mode the realtime subscription follows the batch's events (all
     // members) rather than this operation's own.
-    batchId: batch?.id,
-    // First operation only (no labels to scan yet): auto-select the next unit.
-    // `activeStep` follows `trackedEntityId` via the sync effect above, so setting
-    // the URL param is all that's needed.
-    onAdvanceToUnit: (entity) => {
-      setParams({ trackedEntityId: entity.id });
-    }
+    batchId: batch?.id
   });
   // Batch mode: the selected material's outstanding requirement ACROSS the
   // batch — the shared pick is split pro-rata over every member, so defaulting
@@ -551,7 +627,7 @@ export const JobOperation = ({
           ? (["setup", "machine", "labor"] as const)
           : (["setup", "labor", "machine"] as const)
         ).find((type) => active[type]);
-  // Chat is one job's thread, so a Chat tab left open in the job scope falls
+  // Notes are one job's thread, so a Notes tab left open in the job scope falls
   // back to Details on the batch.
   const tab = scope === "batch" && activeTab === "chat" ? "details" : activeTab;
   // Phones on Details show the context row and meters in the scrolling pane.
@@ -611,7 +687,6 @@ export const JobOperation = ({
   const fetcher = useFetcher<Result>();
 
   // Lazy creation of Inspection steps for non-conformance actions
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     async function createInspectionStepsForNonConformanceActions() {
       if (!carbon || !operationId) return;
@@ -672,6 +747,7 @@ export const JobOperation = ({
     }
 
     createInspectionStepsForNonConformanceActions();
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [
     carbon,
     operationId,
@@ -711,7 +787,12 @@ export const JobOperation = ({
 
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
-  const abilityBlocked = abilityWarning?.policy === "Block";
+  const abilityBlocked = gates.ability?.policy === "Block";
+
+  const askForUnit = () => {
+    toast.info(t`Select a unit first`);
+    workUnit.askForUnit();
+  };
 
   const completeFetcher = useFetcher<Result>();
   useKeyboardWedge({
@@ -719,23 +800,14 @@ export const JobOperation = ({
     callback: () => {
       // Complete the unit the operator holds, never one the server picks: at a
       // later operation that pick need not be the unit in their hands.
-      const selected = trackedEntityParam
-        ? trackedEntities.find((entity) => entity.id === trackedEntityParam)
-        : undefined;
       const target = kanbanCompleteTarget({
         requiresSerialTracking: !!parentIsSerial,
         isFirstOperation,
-        selectedEntityId: selected?.id ?? null,
-        selectedIsIncomplete:
-          !!selected &&
-          isSerialEntityIncompleteForOperation(selected, operation.id),
+        selectedEntityId: heldUnit?.id ?? null,
+        selectedIsIncomplete: heldUnitOpen,
         soleUnitId: soleUnitId(trackedEntities, operation.operationQuantity)
       });
-      if (target.action === "select") {
-        toast.info(t`Scan or select the unit, then scan the kanban card again`);
-        serialModal.onOpen();
-        return;
-      }
+      if (target.action === "select") return askForUnit();
       const endPath = path.to.endOperation(operation.id);
       return completeFetcher.load(
         target.trackedEntityId
@@ -749,7 +821,20 @@ export const JobOperation = ({
     active: !!kanban?.id && !isBatched && !abilityBlocked
   });
 
+  // A traveler scan issues the unit into this operation, opens the unit it
+  // already sits in, or goes to its traveler.
+  useTravelerScan({
+    operationId: operation.id,
+    parentTrackedEntityId: trackedEntityId,
+    active: !issueModal.isOpen && !isBatched && !abilityBlocked,
+    onUnitOpened: workUnit.pick,
+    onUnitRequired: askForUnit
+  });
+
   const item = items.find((it) => it.id === operation.itemId);
+
+  const scrapParts = useScrapParts(operation.id);
+  const notes = useOperationNotes(operation.id);
 
   const openIssueModal = (material: JobMaterial | null) => {
     flushSync(() => {
@@ -757,6 +842,28 @@ export const JobOperation = ({
     });
     issueModal.onOpen();
   };
+
+  // An item sticker scan issues one piece of a part (all the job still needs
+  // of a material or consumable). When the operator must choose (a serial
+  // part, a short lot), the Issue dialog opens on the material. A scan made
+  // with the dialog open still issues, and that issue closes the dialog: its
+  // item link is no lot number.
+  useItemScan({
+    operationId: operation.id,
+    parentTrackedEntityId: trackedEntityId,
+    active: !isBatched && !abilityBlocked,
+    isDialogOpen: issueModal.isOpen,
+    onIssued: issueModal.onClose,
+    unitRequired: writesBlocked,
+    onUnitRequired: askForUnit,
+    onChoose: (materialId) =>
+      materials.then((resolved) =>
+        openIssueModal(
+          resolved.materials.find((material) => material.id === materialId) ??
+            null
+        )
+      )
+  });
 
   // Mounted by BOTH the per-job materials table and the batch overview —
   // the batch scope's Pick opens the same shared-pick modal.
@@ -783,7 +890,10 @@ export const JobOperation = ({
       material={selectedMaterial ?? undefined}
       batchId={batch?.id ?? undefined}
       batchRemainingQuantity={selectedBatchRemaining}
-      parentId={trackedEntityId ?? ""}
+      // Unconsume may name a finished unit; Issue waits for an open one.
+      parentId={shownUnitId ?? ""}
+      issueBlocked={writesBlocked}
+      parentOnHold={shownUnitHolds.length > 0}
       parentIdIsSerialized={method?.requiresSerialTracking ?? false}
       trackedInputs={resolvedMaterials?.trackedInputs ?? []}
       onClose={issueModal.onClose}
@@ -836,8 +946,6 @@ export const JobOperation = ({
                     })}`
                   : elapsed
               }
-              gradient
-              invertGradient
               stackOnPhone
               // A whole percent: the bar's aria-valuenow read "0.9259".
               progress={
@@ -927,6 +1035,15 @@ export const JobOperation = ({
             </Link>
           </DropdownMenuItem>
         )}
+        {scope === "job" &&
+          pickingLists.map((list) => (
+            <DropdownMenuItem asChild key={list.id}>
+              <Link to={path.to.pickingDetail(list.id)}>
+                <DropdownMenuIcon icon={<LuListChecks />} />
+                <Trans>Pick List</Trans> {list.pickingListId}
+              </Link>
+            </DropdownMenuItem>
+          ))}
         {scope === "batch" && batch && (
           <DropdownMenuItem asChild>
             <a
@@ -990,7 +1107,7 @@ export const JobOperation = ({
               aria-label={t`Whole batch`}
               onClick={() => setParams({ scope: "" })}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1 transition-[background-color,color,transform] active:scale-[0.98]",
+                "flex items-center gap-1.5 rounded-full px-3 py-1 transition-[background-color,color,scale] active:scale-[0.98]",
                 scope === "batch"
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -1016,7 +1133,7 @@ export const JobOperation = ({
                   aria-pressed={scope === "job"}
                   aria-label={t`Choose a job`}
                   className={cn(
-                    "flex items-center gap-1 rounded-full py-1 pl-3 pr-2 font-medium transition-[background-color,color,transform] active:scale-[0.98]",
+                    "flex items-center gap-1 rounded-full py-1 pl-3 pr-2 font-medium transition-[background-color,color,scale] active:scale-[0.98]",
                     scope === "job"
                       ? "bg-accent text-foreground"
                       : "text-muted-foreground hover:text-foreground"
@@ -1146,6 +1263,18 @@ export const JobOperation = ({
               </span>
             </HStack>
           )
+        )}
+        {scope !== "batch" && methodVersion && (
+          <HStack className="min-w-0 shrink-0 justify-start space-x-2 max-md:order-5">
+            <LuGitBranch
+              aria-hidden
+              className="text-muted-foreground shrink-0"
+            />
+            <span className="text-sm truncate">
+              <span className="sr-only">{t`Method version:`} </span>
+              {formatMethodVersion(methodVersion)}
+            </span>
+          </HStack>
         )}
         {/* Batch mode shows the batch's planned total (shared setup +
             summed work); a zero plan renders nothing rather than
@@ -1282,9 +1411,14 @@ export const JobOperation = ({
                     <Trans>Instructions</Trans>
                   </TabsTrigger>
                   {/* Notes are kept per job operation — on the batch there is no
-                    one thread to show, so Chat opens from a job. */}
+                    one thread to show, so Notes opens from a job. */}
                   <TabsTrigger value="chat" disabled={scope === "batch"}>
-                    <Trans>Chat</Trans>
+                    <span className="flex items-center gap-1.5">
+                      <Trans>Notes</Trans>
+                      {notes.messages.length > 0 && (
+                        <Count count={notes.messages.length} />
+                      )}
+                    </span>
                   </TabsTrigger>
                 </TabsList>
               </div>
@@ -1331,9 +1465,17 @@ export const JobOperation = ({
                 </Card>
               </div>
             )}
-            {abilityWarning && (
+            <StartGateBanners
+              gates={gates}
+              runsMachine={displayOperation.machineDuration > 0}
+              className="px-4 pt-4 lg:px-6"
+            />
+            {shownUnitHolds.length > 0 && (
               <div className="px-4 pt-4 lg:px-6">
-                <AbilityWarning warning={abilityWarning} />
+                <UnitHoldBanner
+                  serialNumber={heldUnit?.readableId}
+                  issues={shownUnitHolds}
+                />
               </div>
             )}
             {scope === "job" && batch && (
@@ -1722,7 +1864,10 @@ export const JobOperation = ({
                 <Suspense key={`attributes-${operationId}`}>
                   <Await resolve={procedure}>
                     {(resolvedProcedure) => {
-                      const { attributes, parameters } = resolvedProcedure;
+                      const { parameters } = resolvedProcedure;
+                      const attributes = shownSteps(
+                        resolvedProcedure.attributes
+                      );
 
                       return (
                         <>
@@ -1850,12 +1995,20 @@ export const JobOperation = ({
                                                     size="h2"
                                                     className="font-sans"
                                                   >
-                                                    <Trans>
-                                                      {unitPosition + 1} of{" "}
-                                                      {
-                                                        operation.operationQuantity
-                                                      }
-                                                    </Trans>
+                                                    {recordIndex === null ? (
+                                                      <Trans>
+                                                        No unit selected
+                                                      </Trans>
+                                                    ) : (
+                                                      <Trans>
+                                                        {unitPosition + 1} of{" "}
+                                                        {Math.max(
+                                                          units.length,
+                                                          operation.operationQuantity ??
+                                                            0
+                                                        )}
+                                                      </Trans>
+                                                    )}
                                                   </Heading>
                                                 )}
                                               </div>
@@ -1863,8 +2016,6 @@ export const JobOperation = ({
                                               <BarProgress
                                                 className="w-40"
                                                 label={t`Steps`}
-                                                gradient
-                                                invertGradient
                                                 progress={
                                                   (attributes.filter((a) =>
                                                     a.jobOperationStepRecord.some(
@@ -1907,11 +2058,14 @@ export const JobOperation = ({
                                           key={`step-${step.id}`}
                                           stepNumber={index + 1}
                                           activeStep={activeStep}
+                                          unitId={stepUnitId}
                                           step={step}
                                           onRecord={onRecordStepRecord}
                                           onDelete={onDeleteStepRecord}
                                           operationId={operationId}
-                                          disabled={abilityBlocked}
+                                          disabled={
+                                            abilityBlocked || writesBlocked
+                                          }
                                           className={
                                             index === attributes.length - 1
                                               ? "border-none"
@@ -1974,7 +2128,10 @@ export const JobOperation = ({
                         leftIcon={<LuGitBranchPlus />}
                         variant="secondary"
                         size="lg"
-                        isDisabled={abilityBlocked}
+                        // A finished unit looked back at opens it for Unconsume.
+                        isDisabled={
+                          abilityBlocked || (writesBlocked && !shownUnitId)
+                        }
                         onClick={() => openIssueModal(null)}
                       >
                         <Trans>Issue Material</Trans>
@@ -1995,7 +2152,15 @@ export const JobOperation = ({
                                 isBatched ? batchMaterialTotals : undefined
                               }
                               onIssue={openIssueModal}
-                              disabled={abilityBlocked}
+                              onScrap={(material) =>
+                                scrapParts.open(material.id ?? undefined)
+                              }
+                              // A finished unit looked back at still opens
+                              // the Issue dialog, for Unconsume only.
+                              disabled={
+                                abilityBlocked ||
+                                (writesBlocked && !shownUnitId)
+                              }
                             />
                             {renderIssueModal(resolvedMaterials)}
                           </>
@@ -2231,7 +2396,7 @@ export const JobOperation = ({
                                 variant="secondary"
                                 size="lg"
                                 leftIcon={<LuBarcode />}
-                                onClick={serialModal.onOpen}
+                                onClick={workUnit.askForUnit}
                               >
                                 <Trans>Scan</Trans>
                               </Button>
@@ -2294,7 +2459,7 @@ export const JobOperation = ({
                                             </>
                                           )}
                                         </div>
-                                        {entity.id === trackedEntityId && (
+                                        {entity.id === shownUnitId && (
                                           <LuCheck className="text-emerald-500 size-4 shrink-0" />
                                         )}
                                         <Copy
@@ -2338,22 +2503,17 @@ export const JobOperation = ({
                                           variant="secondary"
                                           size="lg"
                                           isDisabled={
-                                            entity.id === trackedEntityId ||
+                                            entity.id === shownUnitId ||
                                             entity.status === "Scrapped" ||
                                             entity.inOperationScope === false
                                           }
-                                          onClick={() => {
-                                            const entityIndex =
-                                              trackedEntities.findIndex(
-                                                (e) => e.id === entity.id
-                                              );
-                                            if (entityIndex !== -1) {
-                                              setActiveStep(entityIndex);
-                                            }
-                                            setParams({
-                                              trackedEntityId: entity.id
-                                            });
-                                          }}
+                                          onClick={() =>
+                                            isSerialOperation
+                                              ? workUnit.pick(entity.id)
+                                              : setParams({
+                                                  trackedEntityId: entity.id
+                                                })
+                                          }
                                         >
                                           <Trans>Select</Trans>
                                         </Button>
@@ -2431,7 +2591,8 @@ export const JobOperation = ({
               <Suspense key={`procedure-${operationId}`}>
                 <Await resolve={procedure}>
                   {(resolvedProcedure) => {
-                    const { attributes, parameters } = resolvedProcedure;
+                    const { parameters } = resolvedProcedure;
+                    const attributes = shownSteps(resolvedProcedure.attributes);
                     if (attributes.length === 0 && parameters.length === 0)
                       return null;
 
@@ -2548,10 +2709,14 @@ export const JobOperation = ({
                                             size="h2"
                                             className="font-sans"
                                           >
-                                            <Trans>
-                                              {serialIndex + 1} of{" "}
-                                              {operation.operationQuantity}
-                                            </Trans>
+                                            {recordIndex === null ? (
+                                              <Trans>No unit selected</Trans>
+                                            ) : (
+                                              <Trans>
+                                                {serialIndex + 1} of{" "}
+                                                {operation.operationQuantity}
+                                              </Trans>
+                                            )}
                                           </Heading>
                                         )}
                                       </div>
@@ -2560,8 +2725,6 @@ export const JobOperation = ({
                                         <BarProgress
                                           className="w-40 max-w-full"
                                           label={t`Steps`}
-                                          gradient
-                                          invertGradient
                                           progress={
                                             (attributes.filter((a) =>
                                               a.jobOperationStepRecord.some(
@@ -2604,12 +2767,15 @@ export const JobOperation = ({
                                               key={`step-${step.id}`}
                                               stepNumber={index + 1}
                                               activeStep={activeStep}
+                                              unitId={stepUnitId}
                                               step={step}
                                               compact={true}
                                               onRecord={onRecordStepRecord}
                                               onDelete={onDeleteStepRecord}
                                               operationId={operationId}
-                                              disabled={abilityBlocked}
+                                              disabled={
+                                                abilityBlocked || writesBlocked
+                                              }
                                               className={
                                                 index === attributes.length - 1
                                                   ? "border-none"
@@ -2671,15 +2837,24 @@ export const JobOperation = ({
               </Suspense>
 
               <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <div
+                <WorkInstruction
                   className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  dangerouslySetInnerHTML={{
-                    __html: generateHTML(
-                      (operation.workInstruction ?? {}) as JSONContent
-                    )
-                  }}
+                  content={operation.workInstruction as JSONContent | null}
+                  operationId={operation.id}
+                  materials={materials}
+                  onIssue={openIssueModal}
+                  onScrap={(material) =>
+                    scrapParts.open(material.id ?? undefined)
+                  }
+                  onRequest={requestMaterial}
+                  disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
                 />
               </ScrollArea>
+              {/* The Issue dialog lives with the materials table, which
+                  this tab does not show. */}
+              <Suspense fallback={null}>
+                <Await resolve={materials}>{renderIssueModal}</Await>
+              </Suspense>
             </div>
           )}
         </TabsContent>
@@ -2687,7 +2862,7 @@ export const JobOperation = ({
           value="chat"
           className="[grid-area:main] mt-0 h-full min-h-0"
         >
-          <OperationChat operation={operation} />
+          <OperationChat operation={operation} notes={notes} />
         </TabsContent>
         {showControls && (
           <Controls
@@ -2704,27 +2879,18 @@ export const JobOperation = ({
                     <Trans>Work Center</Trans>
                   </dt>
                   <dd>
-                    <Suspense
-                      fallback={<span className="text-sm">...</span>}
-                      key={`work-center-${operationId}`}
-                    >
-                      <Await resolve={workCenter}>
-                        {(resolvedWorkCenter) =>
-                          resolvedWorkCenter.data && (
-                            <span className="line-clamp-1 text-sm font-medium">
-                              {resolvedWorkCenter.data?.name}
-                            </span>
-                          )
-                        }
-                      </Await>
-                    </Suspense>
+                    {workCenter && (
+                      <span className="text-sm break-words font-medium">
+                        {workCenter.name}
+                      </span>
+                    )}
                   </dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">
                     <Trans>Item</Trans>
                   </dt>
-                  <dd className="line-clamp-1 text-sm font-medium">
+                  <dd className="text-sm break-words font-medium">
                     {scope === "batch" && batchFacts
                       ? batchFacts.items.length === 1
                         ? batchFacts.items[0]
@@ -2757,8 +2923,8 @@ export const JobOperation = ({
                       method?.requiresBatchTracking === true)
                   }
                   trackedEntityId={trackedEntityId}
-                  batchId={batch?.id}
-                  startDisabled={abilityBlocked}
+                  startDisabled={startBlocked(gates, eventType as WorkType)}
+                  requirePauseReason={gates.requirePauseReason}
                 />
                 {/* What is running, for assistive tech at every width: the
                     caption below is hidden on tablets and in the collapsed
@@ -2803,18 +2969,21 @@ export const JobOperation = ({
                 </div>
               </div>
               <div className="flex flex-row lg:hidden lg:group-data-[collapsed=true]/dock:flex lg:flex-col items-center gap-2 justify-center">
+                {canPickUnit && (
+                  <div className="flex flex-col items-center gap-0.5">
+                    <IconButtonWithTooltip
+                      icon={
+                        <LuBarcode className="text-accent-foreground group-hover:text-accent-foreground/80" />
+                      }
+                      tooltip={t`Select a unit`}
+                      onClick={workUnit.askForUnit}
+                    />
+                  </div>
+                )}
                 <div className="flex flex-col items-center gap-0.5">
                   <IconButtonWithTooltip
                     disabled={
-                      abilityBlocked ||
-                      (!isBatched &&
-                        parentIsSerial &&
-                        trackedEntities.some(
-                          (entity) =>
-                            entity.id === trackedEntityId &&
-                            `Operation ${operationId}` in
-                              (entity.attributes as TrackedEntityAttributes)
-                        ))
+                      abilityBlocked || (isSerialOperation && !heldUnitOpen)
                     }
                     icon={
                       isBatched ? (
@@ -2845,21 +3014,25 @@ export const JobOperation = ({
                 </div>
               </div>
               <div className="hidden w-full flex-col gap-2 lg:flex lg:group-data-[collapsed=true]/dock:hidden">
+                {canPickUnit && (
+                  <Button
+                    size="lg"
+                    variant="primary"
+                    className="w-full"
+                    leftIcon={<LuBarcode />}
+                    onClick={workUnit.askForUnit}
+                  >
+                    <Trans>Select a unit</Trans>
+                  </Button>
+                )}
                 <Button
                   size="lg"
                   variant="secondary"
                   className="w-full"
                   leftIcon={isBatched ? <LuPackageCheck /> : <FaPlus />}
+                  data-testid={getTestId("action", "operation.logCompleted")}
                   isDisabled={
-                    abilityBlocked ||
-                    (!isBatched &&
-                      parentIsSerial &&
-                      trackedEntities.some(
-                        (entity) =>
-                          entity.id === trackedEntityId &&
-                          `Operation ${operationId}` in
-                            (entity.attributes as TrackedEntityAttributes)
-                      ))
+                    abilityBlocked || (isSerialOperation && !heldUnitOpen)
                   }
                   onClick={
                     isBatched ? batchCompleteModal.onOpen : completeModal.onOpen
@@ -2928,7 +3101,7 @@ export const JobOperation = ({
                 <>
                   <button
                     type="button"
-                    disabled={abilityBlocked}
+                    disabled={abilityBlocked || writesBlocked}
                     className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
                     onClick={() => {
                       actionsSheet.onClose();
@@ -2942,7 +3115,7 @@ export const JobOperation = ({
                   </button>
                   <button
                     type="button"
-                    disabled={abilityBlocked}
+                    disabled={abilityBlocked || writesBlocked}
                     className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
                     onClick={() => {
                       actionsSheet.onClose();
@@ -2970,28 +3143,35 @@ export const JobOperation = ({
                   </button>
                 </>
               )}
-              <Suspense>
-                <Await resolve={workCenter}>
-                  {(resolvedWorkCenter) =>
-                    resolvedWorkCenter.data &&
-                    !resolvedWorkCenter.data.isBlocked ? (
-                      <button
-                        type="button"
-                        className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
-                        onClick={() => {
-                          actionsSheet.onClose();
-                          maintenanceModal.onOpen();
-                        }}
-                      >
-                        <LuWrench className="size-4 shrink-0 stroke-muted-foreground" />
-                        <span className="text-base/6 font-medium">
-                          <Trans>Maintenance</Trans>
-                        </span>
-                      </button>
-                    ) : null
-                  }
-                </Await>
-              </Suspense>
+              {workCenter && !gates.maintenance ? (
+                <button
+                  type="button"
+                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    maintenanceModal.onOpen();
+                  }}
+                >
+                  <LuWrench className="size-4 shrink-0 stroke-muted-foreground" />
+                  <span className="text-base/6 font-medium">
+                    <Trans>Maintenance</Trans>
+                  </span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                disabled={abilityBlocked}
+                className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
+                onClick={() => {
+                  actionsSheet.onClose();
+                  scrapParts.open();
+                }}
+              >
+                <LuPackageX className="size-4 shrink-0 stroke-muted-foreground" />
+                <span className="text-base/6 font-medium">
+                  <Trans>Scrap parts</Trans>
+                </span>
+              </button>
               <button
                 type="button"
                 className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
@@ -3005,10 +3185,24 @@ export const JobOperation = ({
                   <Trans>Quality Issue</Trans>
                 </span>
               </button>
+              <button
+                type="button"
+                className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
+                onClick={() => {
+                  actionsSheet.onClose();
+                  requestMaterial();
+                }}
+              >
+                <LuPackageSearch className="size-4 shrink-0 stroke-muted-foreground" />
+                <span className="text-base/6 font-medium">
+                  <Trans>Need material</Trans>
+                </span>
+              </button>
             </div>
           </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
+      {scrapParts.modal}
       {reworkModal.openCount > 0 && (
         <ReworkModal
           key={`rework-${reworkModal.openCount}`}
@@ -3016,11 +3210,8 @@ export const JobOperation = ({
           jobId={job.id!}
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
-          trackedEntities={trackedEntities.filter(
-            // A scoped (rework or correction) operation sends on only its
-            // own units.
-            (entity) => entity.inOperationScope !== false
-          )}
+          unitHolds={unitHolds}
+          trackedEntities={trackedEntities}
           parentIsSerial={parentIsSerial}
           parentIsBatch={parentIsBatch}
           returnFocusRef={actionsSheetOpenerRef}
@@ -3064,6 +3255,9 @@ export const JobOperation = ({
                   parentIsBatch={parentIsBatch}
                   setupProductionEvent={setupProductionEvent}
                   trackedEntityId={trackedEntityId}
+                  trackedEntityReadableId={heldUnit?.readableId ?? undefined}
+                  isFirstOpenOperation={isFirstOpenOperation}
+                  requireTrackedMaterialsIssued={requireTrackedMaterialsIssued}
                   returnFocusRef={actionsSheetOpenerRef}
                   onClose={completeModal.onClose}
                 />
@@ -3112,28 +3306,20 @@ export const JobOperation = ({
       )}
 
       <SerialSelectorModal
-        open={serialModal.isOpen}
-        availableEntities={availableEntities}
-        onClose={serialModal.onClose}
+        open={workUnit.pickerOpen}
+        availableEntities={workUnit.openUnits}
+        onHoldEntities={workUnit.onHoldUnits}
+        unitHolds={unitHolds}
+        onClose={workUnit.closePicker}
         onCancel={() => navigate(path.to.operations)}
-        onSelect={(entity) => {
-          const entityIndex = availableEntities.findIndex(
-            (e) => e.id === entity.id
-          );
-          if (entityIndex !== -1) {
-            setActiveStep(entityIndex);
-          }
-          setParams({
-            trackedEntityId: entity.id
-          });
-          serialModal.onClose();
-        }}
+        onSelect={(entity) => workUnit.pick(entity.id)}
       />
 
       {selectedStep ? (
         <RecordModal
           open={attributeRecordModal.isOpen}
           activeStep={activeStep}
+          unitId={stepUnitId}
           attribute={selectedStep}
           onClose={onDeselectStep}
           onScrap={isBatched ? undefined : scrapModal.onOpen}
@@ -3158,25 +3344,27 @@ export const JobOperation = ({
       <QualityIssueModal
         operationId={operation.id}
         trackedEntityId={
-          parentIsSerial || parentIsBatch ? trackedEntityId : undefined
+          parentIsSerial || parentIsBatch ? shownUnitId : undefined
         }
         isOpen={qualityIssueModal.isOpen}
         onClose={qualityIssueModal.onClose}
       />
 
-      <Suspense key={`maintenance-modal-${operationId}`}>
-        <Await resolve={workCenter}>
-          {(resolvedWorkCenter) =>
-            resolvedWorkCenter.data && (
-              <MaintenanceDispatch
-                workCenter={resolvedWorkCenter.data}
-                isOpen={maintenanceModal.isOpen}
-                onClose={maintenanceModal.onClose}
-              />
-            )
-          }
-        </Await>
-      </Suspense>
+      <NeedMaterialModal
+        operationId={operation.id}
+        unitId={trackedEntityId}
+        item={requestedItem}
+        isOpen={needMaterialModal.isOpen}
+        onClose={needMaterialModal.onClose}
+      />
+
+      {workCenter && (
+        <MaintenanceDispatch
+          workCenter={workCenter}
+          isOpen={maintenanceModal.isOpen}
+          onClose={maintenanceModal.onClose}
+        />
+      )}
     </>
   );
 };

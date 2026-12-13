@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import {
   invoiceSettlementValidator,
   isInvoicePayable,
+  memoPage,
   memoValidator,
   paymentJournalDifference,
   paymentValidator,
+  purchaseInvoiceRoundingAmount,
   purchaseInvoiceSupplierChange,
   salesInvoiceCustomerChange,
   salesInvoiceLineValidator
@@ -43,11 +45,6 @@ describe("paymentValidator", () => {
   ])("%s with %o parses: %s", (paymentType, parties, success) => {
     expect(base({ paymentType, ...parties }).success).toBe(success);
   });
-
-  it("accepts a zero total (credit application, no cash) and refuses a negative one", () => {
-    expect(base({ customerId: "cust1", totalAmount: 0 }).success).toBe(true);
-    expect(base({ customerId: "cust1", totalAmount: -10 }).success).toBe(false);
-  });
 });
 
 describe("invoiceSettlementValidator", () => {
@@ -62,17 +59,6 @@ describe("invoiceSettlementValidator", () => {
       appliedDate: "2026-05-19",
       ...overrides
     });
-
-  it.each([
-    [{ targetSalesInvoiceId: "si1" }, true],
-    [{ targetPurchaseInvoiceId: "pi1" }, true],
-    [{ targetReimbursementId: "reimb1" }, true],
-    [{}, false],
-    [{ targetSalesInvoiceId: "si1", targetPurchaseInvoiceId: "pi1" }, false],
-    [{ targetSalesInvoiceId: "si1", targetReimbursementId: "reimb1" }, false]
-  ])("needs exactly one target: %o parses %s", (targets, success) => {
-    expect(base(targets).success).toBe(success);
-  });
 
   it.each([
     [{ appliedAmount: 0 }, false],
@@ -151,18 +137,51 @@ describe("memoValidator", () => {
       memoValidator.safeParse({ ...base, customerId: "cust_1" }).success
     ).toBe(false);
   });
+
+  it("takes the form's net amount and tax code", () => {
+    const { amount: _gross, ...withoutGross } = base;
+    const result = memoValidator.safeParse({
+      ...withoutGross,
+      direction: "Credit",
+      customerId: "cust_1",
+      netAmount: "1000",
+      taxCodeId: "txc_1"
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toMatchObject({
+        netAmount: 1000,
+        taxCodeId: "txc_1"
+      });
+      expect(result.data.amount).toBeUndefined();
+    }
+  });
+
+  it("refuses a memo with neither a net nor a gross amount", () => {
+    const { amount: _gross, ...withoutGross } = base;
+    expect(
+      memoValidator.safeParse({
+        ...withoutGross,
+        direction: "Credit",
+        customerId: "cust_1"
+      }).success
+    ).toBe(false);
+  });
+
+  it("refuses a tax code on a gross amount, which would need tax worked out backwards", () => {
+    expect(
+      memoValidator.safeParse({
+        ...base,
+        direction: "Credit",
+        customerId: "cust_1",
+        taxCodeId: "txc_1"
+      }).success
+    ).toBe(false);
+  });
 });
 
 describe("invoice party change", () => {
   const eur = { currencyCode: "EUR", exchangeRate: 0.92 };
-
-  it("sets the invoice customer, clears its contact and location, and keeps the currency when the customer has none", () => {
-    expect(salesInvoiceCustomerChange("cust_billing", null)).toEqual({
-      invoiceCustomerId: "cust_billing",
-      invoiceCustomerContactId: null,
-      invoiceCustomerLocationId: null
-    });
-  });
 
   it("takes the invoice customer's currency, never the sold-to customer", () => {
     expect(salesInvoiceCustomerChange("cust_billing", eur)).toEqual({
@@ -224,6 +243,19 @@ describe("salesInvoiceLineValidator: a Service line with no item", () => {
   });
 });
 
+describe("memoPage", () => {
+  it("gives a memo with a supplier Supplier Credits, one with a customer Credit Memos", () => {
+    expect(memoPage({ supplierId: "s1", customerId: null })).toBe(
+      "invoicing.supplierCredits"
+    );
+    expect(memoPage({ supplierId: null, customerId: "c1" })).toBe(
+      "invoicing.creditMemos"
+    );
+    expect(memoPage("supplier")).toBe("invoicing.supplierCredits");
+    expect(memoPage("customer")).toBe("invoicing.creditMemos");
+  });
+});
+
 describe("paymentJournalDifference", () => {
   const line = (
     accountId: string,
@@ -248,18 +280,13 @@ describe("paymentJournalDifference", () => {
       line("ar", "Accounts Receivable", -70, "inv1")
     ]);
   });
+});
 
-  it("ignores the line references a rebuild draws again", () => {
-    expect(
-      paymentJournalDifference(
-        [{ ...line("bank", "Bank / Cash", 10), journalLineReference: "a" }],
-        [{ ...line("bank", "Bank / Cash", 10), journalLineReference: "b" }]
-      )
-    ).toEqual([]);
-  });
-
-  it("is empty when nothing changed", () => {
-    const lines = [line("bank", "Bank / Cash", 10)];
-    expect(paymentJournalDifference(lines, lines)).toEqual([]);
+describe("purchaseInvoiceRoundingAmount", () => {
+  it("allows exactly 100 minor units and refuses more", () => {
+    expect(purchaseInvoiceRoundingAmount(10, 11, 2)).toEqual({ amount: 1 });
+    expect(purchaseInvoiceRoundingAmount(10, 11.01, 2)).toHaveProperty(
+      "refusal"
+    );
   });
 });

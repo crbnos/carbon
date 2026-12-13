@@ -22,9 +22,11 @@ import {
   HeadStyle
 } from "./components/Theme";
 
-// Single source for the reminder-status union ("Overdue" renders red,
-// "Pending" muted) — jobs consumers import it via the email barrel since they
-// can't reach the ERP app's models.
+/**
+ * Single source for the reminder-status union ("Overdue" renders red,
+ * "Pending" muted) — jobs consumers import it via the email barrel since they
+ * can't reach the ERP app's models.
+ */
 export const reminderItemStatuses = ["Pending", "Overdue"] as const;
 export type ReminderItemStatus = (typeof reminderItemStatuses)[number];
 
@@ -115,8 +117,10 @@ const weeklyReminderStyles = `
 ${flatCardOnPhones("wr-card")}
 `;
 
-// Content props get no sample defaults — fabricated data must never reach a
-// real recipient. Sample data lives in the preview fixtures.
+/**
+ * Content props get no sample defaults — fabricated data must never reach a
+ * real recipient. Sample data lives in the preview fixtures.
+ */
 export const WeeklyReminderEmail = ({
   preview,
   heading = "Your weekly reminders",

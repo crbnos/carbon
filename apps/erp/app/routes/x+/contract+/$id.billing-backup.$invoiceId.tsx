@@ -3,11 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getLogger } from "@carbon/logger";
 import { LabelWithHelp } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
@@ -15,28 +14,29 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { EmployeeAvatar, Empty, Table } from "~/components";
 import { useLaborCategories } from "~/components/Form";
+import Money from "~/components/Money";
 import {
   useDateFormatter,
   usePercentFormatter,
   useQuantityFormatter,
-  useRouteData
+  useRouteData,
+  useBaseCurrency
 } from "~/hooks";
 import type { ProjectCostType } from "~/modules/projects/projects.models";
-import { getProjectBillingBackup } from "~/modules/sales/sales.service";
+import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import type { ContractRouteData } from "~/modules/sales/ui/Contracts";
-import { ContractMoney } from "~/modules/sales/ui/Contracts";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-
-const logger = getLogger("erp", "contract-billing-backup");
 
 /** The backup of one project billing invoice: every billable item it
  *  billed, traced to its ledger row, or to its pool, fiscal year, rate and
  *  base for a burden item. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "sales"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    // Both contract lists open the same contract page.
+    CONTRACT_READ_GATE
+  );
 
   const { id, invoiceId } = params;
   if (!id) throw new Error("Could not find id");
@@ -49,29 +49,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .single(),
-    getProjectBillingBackup(client, { companyId, salesInvoiceId: invoiceId })
+    api.sales.getProjectBillingBackup({ salesInvoiceId: invoiceId })
   ]);
   if (invoice.error || invoice.data.customerContractId !== id || items.error) {
-    logger.error("Failed to load a project billing backup", {
-      companyId,
-      invoiceId,
-      error: invoice.error ?? items.error
-    });
     throw redirect(
       path.to.contractDetails(id),
       await flash(
         request,
-        error(invoice.error ?? items.error, "Failed to load the backup")
+        error(invoice.error ?? items.error, "Failed to load the backup", {
+          invoiceId
+        })
       )
     );
   }
 
-  return { invoice: invoice.data, items: items.data };
+  return { invoice: invoice.data, items: items.data ?? [] };
 }
 
 type BackupRow = Awaited<ReturnType<typeof loader>>["items"][number];
 
 export default function ContractBillingBackupRoute() {
+  const baseCurrency = useBaseCurrency();
   const { invoice, items } = useLoaderData<typeof loader>();
   const { t } = useLingui();
   const { formatDate } = useDateFormatter();
@@ -197,9 +195,9 @@ export default function ContractBillingBackupRoute() {
           return pool.baseType === "Direct Labor Hours" ? (
             formatQuantity(Number(burdenBase))
           ) : (
-            <ContractMoney
+            <Money
               value={Number(burdenBase)}
-              currencyCode={currencyCode}
+              currency={currencyCode ?? baseCurrency}
             />
           );
         },
@@ -266,9 +264,9 @@ export default function ContractBillingBackupRoute() {
         accessorKey: "unitPrice",
         header: t`Unit Price`,
         cell: ({ row }) => (
-          <ContractMoney
+          <Money
             value={row.original.unitPrice}
-            currencyCode={currencyCode}
+            currency={currencyCode ?? baseCurrency}
             rate
           />
         )
@@ -277,9 +275,9 @@ export default function ContractBillingBackupRoute() {
         accessorKey: "amount",
         header: t`Amount`,
         cell: ({ row }) => (
-          <ContractMoney
+          <Money
             value={row.original.amount}
-            currencyCode={currencyCode}
+            currency={currencyCode ?? baseCurrency}
           />
         )
       },
@@ -310,7 +308,8 @@ export default function ContractBillingBackupRoute() {
     currencyCode,
     formatDate,
     percentFormatter,
-    formatQuantity
+    formatQuantity,
+    baseCurrency
   ]);
 
   return (

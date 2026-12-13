@@ -7,7 +7,7 @@
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import useDisclosure from "../hooks/useDisclosure";
 
 let root: Root | undefined;
@@ -24,12 +24,6 @@ function render(isOpen?: boolean) {
     root.render(<Harness isOpen={isOpen} />);
   });
 }
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(() => {
   act(() => root?.unmount());

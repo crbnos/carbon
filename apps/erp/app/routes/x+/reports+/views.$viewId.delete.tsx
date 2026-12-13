@@ -3,24 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { deleteReportView } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 
-// Delete a saved report view. Posted to by the ConfirmDelete modal on both the
-// reports hub (/x/accounting/reports) and the analytics report control bar.
-// On success we redirect back to the referrer with the `view` param stripped, so
-// the analytics page drops the now-dead selection and the hub list refreshes.
-// RLS keeps deletes owner-only.
+/**
+ * Delete a saved report view. Posted to by the ConfirmDelete modal on both the
+ * reports hub (/x/accounting/reports) and the analytics report control bar.
+ * On success we redirect back to the referrer with the `view` param stripped, so
+ * the analytics page drops the now-dead selection and the hub list refreshes.
+ * RLS keeps deletes owner-only.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { client, companyId } = await authorize(request, {
+    "accounting.reporting": "View"
   });
 
   const { viewId } = params;

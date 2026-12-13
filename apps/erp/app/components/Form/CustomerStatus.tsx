@@ -5,7 +5,7 @@
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { asColor } from "@carbon/utils";
+import { asColor } from "@carbon/utils/color";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef } from "react";
 import { Enumerable } from "~/components/Enumerable";

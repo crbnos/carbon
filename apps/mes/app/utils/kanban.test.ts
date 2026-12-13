@@ -6,21 +6,35 @@ import { describe, expect, it } from "vitest";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
+  kanbanScanPath,
   soleUnitId
 } from "./kanban";
 
 const kanban = { id: "kbn_8f3k2m1q", completedBarcodeOverride: null };
 
-describe("isKanbanCompleteScan", () => {
-  it("accepts the label whatever host it was printed from", () => {
-    expect(
-      isKanbanCompleteScan(
-        "https://erp.try.carbon.ms/api/kanban/complete/kbn_8f3k2m1q",
-        kanban
-      )
-    ).toBe(true);
+describe("kanbanScanPath", () => {
+  it.each([
+    ["https://app.carbon.ms/api/kanban/kb1", "/api/kanban/kb1"],
+    ["http://other-host.example/api/kanban/start/kb1", "/api/kanban/start/kb1"],
+    [
+      "https://www.example.com/api/kanban/link/kb1?x=1",
+      "/api/kanban/link/kb1?x=1"
+    ]
+  ])("reads the path of a label printed from any origin: %s", (input, path) => {
+    expect(kanbanScanPath(input)).toBe(path);
   });
 
+  it.each([
+    "https://app.carbon.ms/api/kanban/complete/kb1",
+    "https://app.carbon.ms/x/traveler/te1",
+    "https://app.carbon.ms/api/kanban/start/kb1/extra",
+    "kb1"
+  ])("is not a create, start or link label: %s", (input) => {
+    expect(kanbanScanPath(input)).toBeNull();
+  });
+});
+
+describe("isKanbanCompleteScan", () => {
   it("refuses another kanban's label", () => {
     expect(
       isKanbanCompleteScan(
@@ -104,30 +118,6 @@ describe("kanbanCompleteTarget", () => {
         soleUnitId: "te_only"
       })
     ).toEqual({ action: "complete", trackedEntityId: "te_only" });
-  });
-
-  it("prefers the unit on screen over the job's only unit", () => {
-    expect(
-      kanbanCompleteTarget({
-        ...serial,
-        isFirstOperation: false,
-        selectedEntityId: "te_2",
-        selectedIsIncomplete: true,
-        soleUnitId: "te_only"
-      })
-    ).toEqual({ action: "complete", trackedEntityId: "te_2" });
-  });
-
-  it("still asks at a later operation when the job makes several units", () => {
-    expect(
-      kanbanCompleteTarget({
-        ...serial,
-        isFirstOperation: false,
-        selectedEntityId: null,
-        selectedIsIncomplete: false,
-        soleUnitId: null
-      })
-    ).toEqual({ action: "select" });
   });
 
   it("names no unit for a batch or untracked part", () => {

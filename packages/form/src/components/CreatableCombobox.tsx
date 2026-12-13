@@ -12,11 +12,14 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
-import { forwardRef, useEffect } from "react";
+import { forwardRef } from "react";
 
 import { flushSync } from "react-dom";
-import { useControlField, useField } from "../hooks";
+import { useField } from "../hooks";
+import { useAutoSelectSingleOption } from "../internal/autoSelectSingleOption";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 
@@ -67,7 +70,10 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
       error,
       isOptional: fieldIsOptional
     } = useField(name);
-    const [value, setValue] = useControlField<string | undefined>(name);
+    const [value, setValue] = useControlFieldWithValue<string | undefined>(
+      name,
+      props.value
+    );
     const formState = useFormStateContext();
     const isReadOnly =
       formState.isReadOnly || formState.isDisabled || props.isReadOnly;
@@ -80,20 +86,13 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
       isReadOnly
     });
 
-    useEffect(() => {
-      if (props.value !== null && props.value !== undefined)
-        setValue(props.value);
-    }, [props.value, setValue]);
-
-    useEffect(() => {
-      if (
-        autoSelectSingleOption &&
-        props.options.length === 1 &&
-        !value // Only auto-select if no value is already set
-      ) {
-        setValue(props.options[0]!.value);
-      }
-    }, [autoSelectSingleOption, props.options, setValue, value]);
+    // No onChange: the job routing editor reloads rates on change, which would overwrite a saved operation's.
+    useAutoSelectSingleOption({
+      enabled: autoSelectSingleOption,
+      options: props.options,
+      value,
+      setValue
+    });
 
     const onChange = (value: string) => {
       if (value) {
@@ -104,7 +103,11 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
     };
 
     return (
-      <FormControl isInvalid={!!error} isRequired={isRequired}>
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        isRequired={isRequired}
+      >
         {label && inlineField.showLabel && (
           <FormLabel
             htmlFor={name}

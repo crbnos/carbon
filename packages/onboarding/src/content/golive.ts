@@ -11,7 +11,7 @@ export interface CutoverStep {
   label: MessageDescriptor;
 }
 
-// Cutover-day checklist, run in order. Each is checkable (kind "check").
+/** Cutover-day checklist, run in order. Each is checkable (kind "check"). */
 export const CUTOVER_STEPS: CutoverStep[] = [
   { key: "freeze", label: msg`Freeze the old system, no new transactions` },
   {
@@ -62,5 +62,7 @@ export const SUPPORT_CHANNELS: SupportChannel[] = [
   }
 ];
 
-// Default hypercare window copy; overridable per company via `golive.hypercareWeeks`.
+/**
+ * Default hypercare window copy; overridable per company via `golive.hypercareWeeks`.
+ */
 export const HYPERCARE_WEEKS_DEFAULT = msg`the first 3 to 4 weeks`;

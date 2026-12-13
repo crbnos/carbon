@@ -3,24 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The MES side of a service job: the Service queue, the job page, the clock.
-// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md` (MES, phase 2).
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` (MES, phase 2).
 
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
+import { serviceJobStatus } from "@carbon/database/lifecycle";
+import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
+import { datetime } from "@carbon/utils/datetime";
 import {
-  datetime,
   groupServiceTimeRows,
   isServiceJobLocked,
   manualHoursForDay,
-  round,
   type ServiceTimeRow,
-  type ServiceTimeRowJob,
-  textToRichTextDoc
-} from "@carbon/utils";
+  type ServiceTimeRowJob
+} from "@carbon/utils/service-job";
+import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import { parseAbsolute } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 
 type Client = SupabaseClient<Database>;
 
@@ -276,9 +278,10 @@ export const CLOCK_ALREADY_RUNNING =
 
 /** True when an insert hit the one-running-clock-per-employee index. */
 export function isRunningClockConflict(error: PostgrestError | null) {
+  const failure = classify(error);
   return (
-    error?.code === "23505" &&
-    (error.message ?? "").includes("serviceJobTime_open_clock_key")
+    failure?.kind === "duplicate" &&
+    failure.constraint === "serviceJobTime_open_clock_key"
   );
 }
 
@@ -372,7 +375,7 @@ export async function updateServiceJobStatus(
     updatedBy: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("serviceJob")
     .update({
       status: args.status,
@@ -381,8 +384,16 @@ export async function updateServiceJobStatus(
     })
     .eq("id", args.serviceJobId)
     .eq("companyId", args.companyId)
+    .in("status", serviceJobStatus.from(args.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!updated.error && !updated.data) {
+    return {
+      data: null,
+      error: { message: serviceJobStatus.refusal(null, args.status) }
+    };
+  }
+  return updated;
 }
 
 /** The job fields a technician sets from the MES. */

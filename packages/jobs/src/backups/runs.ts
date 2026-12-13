@@ -5,7 +5,7 @@
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { isUnsafeStoragePath } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
 import type { JobDatabase } from "../db";
 import { getCompanyTableCatalog } from "./catalog";
@@ -293,8 +293,8 @@ export function progressWriter(
     lastPhase = progress.phase;
     lastAt = now;
     await marker.write({ progress }).catch((err) =>
-      log.warn("Failed to record progress", {
-        error: err instanceof Error ? err.message : String(err)
+      log.warning("Failed to record progress", {
+        error: err
       })
     );
   };
@@ -328,7 +328,7 @@ export async function failRun(
     });
   } catch (markerErr) {
     log.error("Failed to mark the run failed", {
-      error: markerErr instanceof Error ? markerErr.message : String(markerErr)
+      error: markerErr
     });
   }
   return scope ? new NonRetriableError(message, { cause: err }) : err;
@@ -490,7 +490,7 @@ async function deleteSnapshot(
       log.error("Failed to delete a run's snapshot", {
         companyId,
         snapshotPath,
-        error: err instanceof Error ? err.message : String(err)
+        error: err
       })
   );
 }
@@ -588,7 +588,7 @@ export async function revertRun(
       log.error("Failed to delete files a reverted run added", {
         companyId,
         files: meta.addedFiles?.length,
-        error: err instanceof Error ? err.message : String(err)
+        error: err
       })
     );
     if (files.failed > 0) {

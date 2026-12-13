@@ -11,11 +11,13 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getIntegration } from "~/modules/settings/settings.service";
 
-// Needs node:crypto for the constant-time HMAC comparison in
-// verifyJiraWebhook.
+/**
+ * Needs node:crypto for the constant-time HMAC comparison in
+ * verifyJiraWebhook.
+ */
 export const config = { runtime: "nodejs" };
 
-const logger = getLogger("erp", "webhook-jira-companyid");
+const logger = getLogger("erp", "webhook", "jira");
 
 export async function loader({ params }: LoaderFunctionArgs) {
   const { companyId } = params;

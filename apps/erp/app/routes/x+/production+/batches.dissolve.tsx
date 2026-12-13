@@ -3,22 +3,24 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type { ActionFunctionArgs } from "react-router";
 import { dissolveBatches } from "~/modules/production/production.server";
 import { serviceContext } from "~/modules/service-context.server";
 import { startBackgroundBulkAction } from "~/utils/table-jobs.server";
 
-// Bulk dissolve (`dissolveBatches`): one dissolve per selected Planned or
-// Active batch. Each is independent: a batch that has recorded production is
-// refused and reported in `failed` while the rest still dissolve; a
-// Completing or Completed batch is skipped. `{ allMatching }` in
-// place of `batchIds` dissolves every matching batch in the background job
-// instead. Fetcher-driven; the table toasts the summary and the loader
-// revalidates.
+/**
+ * Bulk dissolve (`dissolveBatches`): one dissolve per selected Planned or
+ * Active batch. Each is independent: a batch that has recorded production is
+ * refused and reported in `failed` while the rest still dissolve; a
+ * Completing or Completed batch is skipped. `{ allMatching }` in
+ * place of `batchIds` dissolves every matching batch in the background job
+ * instead. Fetcher-driven; the table toasts the summary and the loader
+ * revalidates.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const auth = await requirePermissions(request, { update: "production" });
+  const auth = await authorize(request, { "production.batches": "Edit" });
 
   const json = (await request.json().catch(() => null)) as {
     batchIds?: string[];

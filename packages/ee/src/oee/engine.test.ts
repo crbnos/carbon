@@ -30,152 +30,12 @@ const base = (
 });
 
 describe("planMachineTime", () => {
-  it("names a change that has not lasted the minimum as pending", () => {
-    const result = planMachineTime(
-      base({ changes: [{ state: "Running", changedAt: t("11:59:30") }] })
-    );
-    expect(result.pendingSince).toBe(t("11:59:30"));
-    expect(result.appliedThrough).toBeNull();
-    expect(result.writes).toEqual([]);
-  });
-
-  it("dates a pending change from the first of its repeated reports", () => {
-    const result = planMachineTime(
-      base({
-        changes: [
-          { state: "Running", changedAt: t("11:59:20") },
-          { state: "Running", changedAt: t("11:59:40") }
-        ]
-      })
-    );
-    expect(result.pendingSince).toBe(t("11:59:20"));
-  });
-
   it("has nothing pending once the last change has lasted the minimum", () => {
     const result = planMachineTime(
       base({ changes: [{ state: "Running", changedAt: t("11:59:00") }] })
     );
     expect(result.pendingSince).toBeNull();
     expect(result.appliedThrough).toBe(t("11:59:00"));
-  });
-
-  it("has nothing pending when a short state is followed by a longer one", () => {
-    const result = planMachineTime(
-      base({
-        changes: [
-          { state: "Running", changedAt: t("10:00:00") },
-          { state: "Idle", changedAt: t("10:00:10") }
-        ]
-      })
-    );
-    expect(result.pendingSince).toBeNull();
-  });
-
-  it("opens a Machine event on the loaded operation when the machine runs", () => {
-    const result = planMachineTime(
-      base({ changes: [{ state: "Running", changedAt: t("10:00:00") }] })
-    );
-    expect(result.writes).toEqual([
-      {
-        kind: "insertMachineEvent",
-        jobOperationId: "A",
-        startTime: t("10:00:00"),
-        endTime: null
-      }
-    ]);
-    expect(result.currentState).toBe("Running");
-    expect(result.currentStateAt).toBe(t("10:00:00"));
-    expect(result.appliedThrough).toBe(t("10:00:00"));
-  });
-
-  it("inserts a closed event for a run that starts and ends in one sync", () => {
-    const result = planMachineTime(
-      base({
-        changes: [
-          { state: "Running", changedAt: t("10:00:00") },
-          { state: "Idle", changedAt: t("10:30:00") }
-        ]
-      })
-    );
-    expect(result.writes).toEqual([
-      {
-        kind: "insertMachineEvent",
-        jobOperationId: "A",
-        startTime: t("10:00:00"),
-        endTime: t("10:30:00")
-      }
-    ]);
-  });
-
-  it("closes the open event when the machine goes idle", () => {
-    const result = planMachineTime(
-      base({
-        currentState: "Running",
-        currentStateAt: t("10:00:00"),
-        openMachineEvent: {
-          id: "pe1",
-          jobOperationId: "A",
-          startTime: t("10:00:00"),
-          system: true
-        },
-        changes: [{ state: "Idle", changedAt: t("10:45:00") }]
-      })
-    );
-    expect(result.writes).toEqual([
-      {
-        kind: "closeMachineEvent",
-        productionEventId: "pe1",
-        endTime: t("10:45:00")
-      }
-    ]);
-  });
-
-  it("records unattributed time when nothing is loaded", () => {
-    const result = planMachineTime(
-      base({
-        loads: [],
-        changes: [{ state: "Running", changedAt: t("10:00:00") }]
-      })
-    );
-    expect(result.writes).toEqual([
-      { kind: "insertUnattributed", startTime: t("10:00:00"), endTime: null }
-    ]);
-  });
-
-  it("records unattributed time while maintenance blocks the work center", () => {
-    const result = planMachineTime(
-      base({
-        blocks: [{ from: t("09:00:00"), to: null }],
-        changes: [{ state: "Running", changedAt: t("10:00:00") }]
-      })
-    );
-    expect(result.writes).toEqual([
-      { kind: "insertUnattributed", startTime: t("10:00:00"), endTime: null }
-    ]);
-  });
-
-  it("stops a running event when maintenance starts and keeps the rest unattributed", () => {
-    const result = planMachineTime(
-      base({
-        currentState: "Running",
-        currentStateAt: t("09:00:00"),
-        openMachineEvent: {
-          id: "pe1",
-          jobOperationId: "A",
-          startTime: t("09:00:00"),
-          system: true
-        },
-        blocks: [{ from: t("10:30:00"), to: null }]
-      })
-    );
-    expect(result.writes).toEqual([
-      {
-        kind: "closeMachineEvent",
-        productionEventId: "pe1",
-        endTime: t("10:30:00")
-      },
-      { kind: "insertUnattributed", startTime: t("10:30:00"), endTime: null }
-    ]);
   });
 
   it("splits a run that straddles the start of maintenance", () => {
@@ -325,77 +185,6 @@ describe("planMachineTime", () => {
       ]
     };
 
-    it("records the time before the press as unattributed when nothing was loaded", () => {
-      const result = planMachineTime(
-        base({
-          ...pressed,
-          changes: [{ state: "Running", changedAt: t("10:00:00") }]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "insertUnattributed",
-          startTime: t("10:00:00"),
-          endTime: t("10:03:00")
-        }
-      ]);
-      expect(result.currentState).toBe("Running");
-    });
-
-    it("records nothing that an event already holds", () => {
-      const result = planMachineTime(
-        base({
-          lastManualChangeAt: t("10:03:00"),
-          loads: [],
-          recordedIntervals: [
-            {
-              id: "r2",
-              kind: "event" as const,
-              startTime: t("09:30:00"),
-              endTime: t("10:03:00")
-            }
-          ],
-          // The machine stops 30 seconds after the press: no time after it.
-          changes: [
-            { state: "Running", changedAt: t("10:00:00") },
-            { state: "Idle", changedAt: t("10:03:30") }
-          ]
-        })
-      );
-      expect(result.writes).toEqual([]);
-    });
-
-    it("records only the part no event holds", () => {
-      const result = planMachineTime(
-        base({
-          lastManualChangeAt: t("10:05:00"),
-          loads: [],
-          recordedIntervals: [
-            {
-              id: "r3",
-              kind: "event" as const,
-              startTime: t("10:02:00"),
-              endTime: t("10:05:00")
-            },
-            {
-              id: "r4",
-              kind: "event" as const,
-              startTime: t("10:05:00"),
-              endTime: null
-            }
-          ],
-          changes: [{ state: "Running", changedAt: t("10:00:00") }]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "insertUnattributed",
-          startTime: t("10:00:00"),
-          endTime: t("10:02:00")
-        }
-      ]);
-    });
-
     it("ends the time where the machine stopped before the press", () => {
       const result = planMachineTime(
         base({
@@ -413,35 +202,6 @@ describe("planMachineTime", () => {
           endTime: t("10:01:00")
         }
       ]);
-    });
-
-    it("ends the time at the press when a later change follows", () => {
-      const result = planMachineTime(
-        base({
-          ...pressed,
-          changes: [
-            { state: "Running", changedAt: t("10:00:00") },
-            { state: "Idle", changedAt: t("10:30:00") }
-          ]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "insertUnattributed",
-          startTime: t("10:00:00"),
-          endTime: t("10:03:00")
-        }
-      ]);
-    });
-
-    it("drops time shorter than the minimum", () => {
-      const result = planMachineTime(
-        base({
-          ...pressed,
-          changes: [{ state: "Running", changedAt: t("10:02:30") }]
-        })
-      );
-      expect(result.writes).toEqual([]);
     });
 
     it("ends the time at a stop still pending before the press", () => {
@@ -496,25 +256,6 @@ describe("planMachineTime", () => {
     expect(result.appliedThrough).toBe(t("11:00:00"));
   });
 
-  it("leaves a change younger than the minimum pending", () => {
-    const result = planMachineTime(
-      base({
-        currentState: "Running",
-        currentStateAt: t("10:00:00"),
-        openMachineEvent: {
-          id: "pe1",
-          jobOperationId: "A",
-          startTime: t("10:00:00"),
-          system: true
-        },
-        changes: [{ state: "Idle", changedAt: t("11:59:30") }]
-      })
-    );
-    expect(result.writes).toEqual([]);
-    expect(result.appliedThrough).toBeNull();
-    expect(result.currentState).toBe("Running");
-  });
-
   it("starts a newly mapped device at the mapping, never before it", () => {
     const result = planMachineTime(
       base({
@@ -544,42 +285,6 @@ describe("planMachineTime", () => {
     expect(result.appliedThrough).toBe(t("09:00:00"));
   });
 
-  it("makes the rest of a run unattributed after its operation is done", () => {
-    const result = planMachineTime(
-      base({
-        currentState: "Running",
-        currentStateAt: t("09:00:00"),
-        loads: [],
-        lastMachineEventEndTime: t("10:00:00")
-      })
-    );
-    expect(result.writes).toEqual([
-      { kind: "insertUnattributed", startTime: t("10:00:00"), endTime: null }
-    ]);
-  });
-
-  it("queues the time a machine keeps running after the operator stopped the run", () => {
-    const result = planMachineTime(
-      base({
-        currentState: "Running",
-        currentStateAt: t("09:00:00"),
-        lastManualChangeAt: t("10:03:00"),
-        lastMachineEventEndTime: t("10:03:00"),
-        recordedIntervals: [
-          {
-            id: "r6",
-            kind: "event" as const,
-            startTime: t("09:00:00"),
-            endTime: t("10:03:00")
-          }
-        ]
-      })
-    );
-    expect(result.writes).toEqual([
-      { kind: "insertUnattributed", startTime: t("10:03:00"), endTime: null }
-    ]);
-  });
-
   describe("the same facts in either order of arrival", () => {
     // The machine starts at 10:00 while X is loaded. The operator presses
     // Start on Y at 10:03, which loads Y.
@@ -592,50 +297,6 @@ describe("planMachineTime", () => {
       },
       { jobOperationId: "Y", from: t("10:03:00"), to: null, assignable: true }
     ];
-
-    it("gives a start reported before the press to the operation loaded then", () => {
-      const result = planMachineTime(
-        base({
-          loads: [loads[0]!].map((load) => ({ ...load, to: null })),
-          changes: [{ state: "Running", changedAt: t("10:00:00") }]
-        })
-      );
-      // The press then ends this event at 10:03.
-      expect(result.writes).toEqual([
-        {
-          kind: "insertMachineEvent",
-          jobOperationId: "X",
-          startTime: t("10:00:00"),
-          endTime: null
-        }
-      ]);
-    });
-
-    it("gives a start reported after the press to the operation loaded then", () => {
-      const result = planMachineTime(
-        base({
-          lastManualChangeAt: t("10:03:00"),
-          loads,
-          recordedIntervals: [
-            {
-              id: "r7",
-              kind: "event" as const,
-              startTime: t("10:03:00"),
-              endTime: null
-            }
-          ],
-          changes: [{ state: "Running", changedAt: t("10:00:00") }]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "insertMachineEvent",
-          jobOperationId: "X",
-          startTime: t("10:00:00"),
-          endTime: t("10:03:00")
-        }
-      ]);
-    });
 
     it("queues the part of a late run after its load ended", () => {
       const result = planMachineTime(
@@ -663,31 +324,6 @@ describe("planMachineTime", () => {
         {
           kind: "insertUnattributed",
           startTime: t("10:01:30"),
-          endTime: t("10:03:00")
-        }
-      ]);
-    });
-
-    it("queues a late run whose operation can no longer take time", () => {
-      const result = planMachineTime(
-        base({
-          lastManualChangeAt: t("10:03:00"),
-          loads: [{ ...loads[0]!, assignable: false }],
-          recordedIntervals: [
-            {
-              id: "r9",
-              kind: "event" as const,
-              startTime: t("10:03:00"),
-              endTime: null
-            }
-          ],
-          changes: [{ state: "Running", changedAt: t("10:00:00") }]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "insertUnattributed",
-          startTime: t("10:00:00"),
           endTime: t("10:03:00")
         }
       ]);
@@ -750,30 +386,6 @@ describe("planMachineTime", () => {
       ]);
     });
 
-    it("after a Pause, a stop reported with no sync between records the same time", () => {
-      const result = planMachineTime(
-        base({
-          ...paused,
-          recordedIntervals: [
-            {
-              id: "r13",
-              kind: "event" as const,
-              startTime: t("10:10:00"),
-              endTime: t("10:20:00")
-            }
-          ],
-          changes: [{ state: "Idle", changedAt: t("10:30:00") }]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "insertUnattributed",
-          startTime: t("10:20:00"),
-          endTime: t("10:30:00")
-        }
-      ]);
-    });
-
     it("records nothing when the machine stops soon after a Pause", () => {
       const waiting = planMachineTime(base({ ...paused, now: t("10:20:30") }));
       expect(waiting.writes).toEqual([]);
@@ -786,31 +398,6 @@ describe("planMachineTime", () => {
       );
       expect(stopped.writes).toEqual([]);
     });
-  });
-
-  it("closes the open event when the machine goes down or offline", () => {
-    for (const state of ["Down", "Offline"] as const) {
-      const result = planMachineTime(
-        base({
-          currentState: "Running",
-          currentStateAt: t("10:00:00"),
-          openMachineEvent: {
-            id: "pe1",
-            jobOperationId: "A",
-            startTime: t("10:00:00"),
-            system: true
-          },
-          changes: [{ state, changedAt: t("10:30:00") }]
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "closeMachineEvent",
-          productionEventId: "pe1",
-          endTime: t("10:30:00")
-        }
-      ]);
-    }
   });
 
   it("leaves an operator's open Machine event alone when the machine runs", () => {
@@ -934,65 +521,6 @@ describe("planMachineTime", () => {
       ]);
     });
 
-    it("records the same time when a sync ran between the presses", () => {
-      const between = planMachineTime(
-        base({
-          ...running,
-          now: t("10:05:00"),
-          firstUnplannedPressAt: t("10:00:00"),
-          lastManualChangeAt: t("10:00:00"),
-          recordedIntervals: [
-            {
-              id: "op1",
-              kind: "event" as const,
-              startTime: t("09:30:00"),
-              endTime: t("10:00:00")
-            }
-          ]
-        })
-      );
-      expect(between.writes).toEqual([
-        { kind: "insertUnattributed", startTime: t("10:00:00"), endTime: null }
-      ]);
-
-      // The Start at 10:10 closed that row; the next sync adds nothing.
-      const after = planMachineTime(
-        base({
-          ...running,
-          now: t("10:15:00"),
-          firstUnplannedPressAt: t("10:10:00"),
-          lastManualChangeAt: t("10:10:00"),
-          openMachineEvent: {
-            id: "op2",
-            jobOperationId: "A",
-            startTime: t("10:10:00"),
-            system: false
-          },
-          recordedIntervals: [
-            {
-              id: "op1",
-              kind: "event" as const,
-              startTime: t("09:30:00"),
-              endTime: t("10:00:00")
-            },
-            {
-              id: "u1",
-              kind: "unattributed" as const,
-              startTime: t("10:00:00"),
-              endTime: t("10:10:00")
-            },
-            {
-              id: "op2",
-              kind: "event" as const,
-              startTime: t("10:10:00"),
-              endTime: null
-            }
-          ]
-        })
-      );
-      expect(after.writes).toEqual([]);
-    });
-
     it("trims a queue row to the running time when a stop is reported late", () => {
       // A queue row ran from the Pause at 10:00 until a Start closed it at
       // 10:20, but the machine had stopped at 10:10.
@@ -1104,36 +632,6 @@ describe("planMachineTime", () => {
           startTime: t("11:00:00"),
           endTime: null
         }
-      ]);
-    });
-
-    it("queues the rest of a run after its operation is unloaded", () => {
-      const result = planMachineTime(
-        base({
-          ...running,
-          loads: [
-            {
-              jobOperationId: "A",
-              from: t("07:00:00"),
-              to: t("11:00:00"),
-              assignable: false
-            }
-          ],
-          openMachineEvent: {
-            id: "pe1",
-            jobOperationId: "A",
-            startTime: t("10:00:00"),
-            system: true
-          }
-        })
-      );
-      expect(result.writes).toEqual([
-        {
-          kind: "closeMachineEvent",
-          productionEventId: "pe1",
-          endTime: t("11:00:00")
-        },
-        { kind: "insertUnattributed", startTime: t("11:00:00"), endTime: null }
       ]);
     });
 

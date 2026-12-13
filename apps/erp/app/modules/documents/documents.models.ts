@@ -56,12 +56,6 @@ export const modelViewDirection = z
     message: "A view direction cannot be zero"
   });
 
-export {
-  buildDocumentUploadPath,
-  buildStagedUploadPath,
-  parseStagedUploadPath
-} from "./documents.paths";
-
 // -- PDF document extraction --------------------------------------------------
 //
 // Client-side contract for the *filtered* document-extraction payload.
@@ -177,10 +171,10 @@ export function parseExtractedData(
       : purchaseInvoiceExtractionSchema;
   const result = schema.safeParse(filteredData);
   if (!result.success) {
-    logger.warning(
-      `Unexpected ${documentType} extraction payload`,
-      result.error.flatten()
-    );
+    logger.warning("Unexpected {documentType} extraction payload", {
+      documentType,
+      issues: result.error.flatten()
+    });
     return null;
   }
   return result.data;

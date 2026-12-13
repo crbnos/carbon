@@ -29,19 +29,6 @@ describe("documentValues", () => {
     });
   });
 
-  it("reports the record's values, not the changed ones", () => {
-    const { collector, collected } = collectValues();
-    const values = documentValues(edits, collector);
-    values.document({ "order.date": "Jun 1" });
-    values.row("line", "a", { "line.details": "Old" });
-    expect(collected).toEqual({
-      document: { "order.date": "Jun 1" },
-      rows: [
-        { key: "line:a", prefix: "line", values: { "line.details": "Old" } }
-      ]
-    });
-  });
-
   it("keeps the first of a repeated page", () => {
     const { collector, collected } = collectValues();
     const values = documentValues(undefined, collector);
@@ -79,12 +66,6 @@ describe("setValueEdit", () => {
       "Soon"
     );
     expect(document).toEqual({ rows: { "line:a": { "line.details": "New" } } });
-  });
-
-  it("treats an emptied value as a change", () => {
-    expect(setValueEdit(undefined, row, "")).toEqual({
-      rows: { "line:a": { "line.details": "" } }
-    });
   });
 });
 

@@ -14,8 +14,10 @@ import type { IndividualOrGroup } from "~/components/Selectors/UserSelect/types"
 import { useCustomers, useItems, useSuppliers } from "~/stores";
 import type { RecordPickerEntity } from "./recordPickerEntities";
 
-// Plain Combobox, never CreatableCombobox: a workflow picks an existing record,
-// so a "Create <whatever you typed>" row would be an offer we cannot honor.
+/**
+ * Plain Combobox, never CreatableCombobox: a workflow picks an existing record,
+ * so a "Create <whatever you typed>" row would be an offer we cannot honor.
+ */
 export type RecordPickerProps = {
   value: string | undefined;
   onChange: (id: string | undefined) => void;

@@ -21,8 +21,10 @@ import type { ComponentType, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { LuCheck, LuGlobe, LuSquareUser, LuUsers } from "react-icons/lu";
 
-// The scope value for the prices set for every customer (no customer and no
-// customer type). The picker offers it itself; it is not a loader option.
+/**
+ * The scope value for the prices set for every customer (no customer and no
+ * customer type). The picker offers it itself; it is not a loader option.
+ */
 export const ALL_CUSTOMERS_SCOPE = "all";
 
 export type ScopeOption = {

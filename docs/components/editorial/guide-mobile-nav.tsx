@@ -47,7 +47,8 @@ export function GuideMobileNav() {
                 </button>
                 <div className="mt-3.5 flex flex-col gap-3 pl-1">
                   {chapter.items.map((item, itemIdx) => {
-                    const isActive = active.chapter === index && active.item === itemIdx;
+                    const isActive =
+                      active.chapter === index && active.item === itemIdx;
                     return (
                       <button
                         key={item.id}

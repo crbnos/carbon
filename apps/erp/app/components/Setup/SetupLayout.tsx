@@ -27,7 +27,6 @@ export const SetupFrame = ({
 }) => {
   // The frame outlives the steps, so a new step starts at the top.
   const scrollRef = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on step change
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [step]);
@@ -114,7 +113,10 @@ export const SetupFooter = ({
 }) => (
   <div className="sticky bottom-0 z-10 w-full border-t border-border bg-card">
     <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 md:px-8">
-      <div className="min-w-0 text-sm">{summary}</div>
+      {/* It follows every edit of the step above it. */}
+      <div role="status" className="min-w-0 text-sm">
+        {summary}
+      </div>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </div>
   </div>

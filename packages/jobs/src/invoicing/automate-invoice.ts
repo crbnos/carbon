@@ -12,13 +12,14 @@
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { salesInvoiceStatus } from "@carbon/database/lifecycle";
+import { waitForSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
 import {
   dedupeViolations,
   evaluateSalesRulesForSalesDocument
 } from "@carbon/ee/rules.server";
-import { SUPABASE_INTERNAL_URL, SUPABASE_URL } from "@carbon/env";
 import { getDocumentType, storage } from "@carbon/files";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import {
@@ -33,8 +34,10 @@ import {
   STRIPE_CONNECT_INTEGRATION,
   sendPostedSalesInvoiceViaStripe
 } from "@carbon/stripe/send-sales-invoice.server";
-import type { InvoiceAutomation } from "@carbon/utils";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
+import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { render } from "react-email";
@@ -161,7 +164,9 @@ export type InvoiceToAutomate = {
  * not finished with: the company's Draft (or Pending — a claim left by a
  * crashed post, reported as held) invoices created by the job (`system`),
  * with no hold, from a recurring source whose effective mode is not Draft
- * Only. Read from the database rather than from the drafting step's result,
+ * Only. `createdBy` alone does not keep a person's draft out (an API or MCP
+ * caller is `system` too): such a draft carries a hold, as the rental early
+ * invoice does. Read from the database rather than from the drafting step's result,
  * so drafts from an earlier attempt — a retried step drafts nothing new, a
  * failed one returns nothing — are still automated. A posted or held invoice
  * leaves the set, so each is automated once.
@@ -198,7 +203,7 @@ export async function findInvoicesToAutomate(
     .where("si.status", "in", ["Draft", "Pending"])
     .where("si.automationHoldReason", "is", null)
     // The retry / catch-up window only. An older draft was left for review
-    // (Draft Only at the time, or a person's choice) and is not posted just
+    // (Draft Only or Manual at the time, or a person's choice) and is not posted just
     // because the source's mode has changed since.
     .where("si.createdAt", ">=", sql<string>`now() - interval '3 days'`)
     .orderBy("si.id")
@@ -231,7 +236,7 @@ export async function findInvoicesToAutomate(
     const mode = invoice.customerContractId
       ? invoice.contractMode
       : agreementMode.get(sourceId);
-    if (!mode || mode === "Draft Only") continue;
+    if (!mode || !invoiceAutomationPosts(mode)) continue;
     result.push({ invoiceId: invoice.id, sourceId, mode });
   }
   return result;
@@ -342,7 +347,7 @@ export async function postSalesInvoiceUnattended(args: {
     .update({ status: "Pending" })
     .eq("id", invoiceId)
     .eq("companyId", companyId)
-    .eq("status", "Draft")
+    .in("status", salesInvoiceStatus.from("Pending", ["Draft"]))
     .select("id")
     .maybeSingle();
   if (claimed.error) throw new Error(claimed.error.message);
@@ -388,7 +393,7 @@ export async function postSalesInvoiceUnattended(args: {
     .update({ status: "Draft", automationHoldReason: reason })
     .eq("id", invoiceId)
     .eq("companyId", companyId)
-    .in("status", ["Pending", "Draft"]);
+    .in("status", salesInvoiceStatus.from("Draft", ["Pending", "Draft"]));
   if (released.error) {
     logger.error("Failed to release a failed post", {
       companyId,
@@ -428,7 +433,9 @@ export function invoiceEmailCc(args: {
 
 /** A storage-safe file name: no path separators or reserved characters. */
 function storageFileName(fileName: string) {
-  return fileName.replace(/[\\/:*?"<>|]/g, "").trim();
+  // A company name can hold `/` (a folder in the key), `:` or `*` (refused by
+  // Windows on download) or any character storage refuses ("Müller GmbH").
+  return stripSpecialCharacters(fileName.replace(/[\\/:*]/g, "")).trim();
 }
 
 /** The send error for an invoice that went out but whose sent stamp failed. */
@@ -488,6 +495,7 @@ async function readInvoiceOwnerEmail(
     .select("email")
     .eq("id", ownerId)
     .maybeSingle();
+  if (user.error) throw user.error;
   return user.data?.email || null;
 }
 
@@ -511,6 +519,7 @@ async function readInvoiceOwnerId(
       .eq("id", customerContractId)
       .eq("companyId", companyId)
       .maybeSingle();
+    if (contract.error) throw contract.error;
     source = contract.data;
   } else {
     const rentalAgreementId = await getInvoiceRentalAgreementId(
@@ -525,6 +534,7 @@ async function readInvoiceOwnerId(
       .eq("id", rentalAgreementId)
       .eq("companyId", companyId)
       .maybeSingle();
+    if (agreement.error) throw agreement.error;
     source = agreement.data;
   }
   const ownerId = source?.salesPersonId ?? source?.createdBy;
@@ -547,14 +557,13 @@ async function fileInvoicePdf(args: {
 }) {
   const { client, companyId, companyGroupId, invoiceId, opportunityId } = args;
 
-  // The PDF is rendered here, so its logo is fetched from the internal URL.
   const document = await loadSalesInvoiceDocument({
     client,
+    taxClient: client,
     companyId,
     companyGroupId,
     invoiceId,
-    locale: "en-US",
-    storageUrl: SUPABASE_INTERNAL_URL ?? ""
+    locale: "en-US"
   });
   const pdf = await renderSalesInvoicePdf(document.pdfProps);
 
@@ -691,9 +700,23 @@ export async function attachPostedInvoicePdf(args: {
  * the company's name at the platform address and Reply-To the receivables
  * mailbox (else the agreement's owner). Stamps `sentAt`/`sentTo` on success
  * and `sendError` on any failure, so a failed send shows in Needs Review.
- * Idempotent: an invoice with `sentAt` is never sent twice.
+ * Idempotent: an invoice with `sentAt` is never sent twice, and the send
+ * runs under the invoice's send lock (`waitForSalesInvoiceSendLock`), so of
+ * two callers at once the second waits, then finds the invoice sent.
  */
 export async function emailPostedInvoice(args: {
+  client: Client;
+  db: Kysely<KyselyDatabase>;
+  companyId: string;
+  invoiceId: string;
+}): Promise<EmailOutcome> {
+  return waitForSalesInvoiceSendLock(args.db, args, () =>
+    emailLockedInvoice(args)
+  );
+}
+
+/** `emailPostedInvoice` under the send lock: reads `sentAt` under it. */
+async function emailLockedInvoice(args: {
   client: Client;
   companyId: string;
   invoiceId: string;
@@ -767,30 +790,8 @@ export async function emailPostedInvoice(args: {
       receivablesEmail
     });
 
-    // The email is read in the recipient's mail client: its logo must use
-    // the public URL, not the internal one the PDF was rendered with.
-    const publicCompany = { ...document.email.company };
-    if (SUPABASE_INTERNAL_URL && SUPABASE_URL) {
-      for (const field of [
-        "logoLight",
-        "logoDark",
-        "logoLightIcon",
-        "logoDarkIcon",
-        "logoWatermark"
-      ] as const) {
-        const value = publicCompany[field];
-        if (typeof value === "string") {
-          publicCompany[field] = value.replace(
-            SUPABASE_INTERNAL_URL,
-            SUPABASE_URL
-          );
-        }
-      }
-    }
-
     const template = SalesInvoiceEmail({
       ...document.email,
-      company: publicCompany,
       locale: "en-US",
       recipient: {
         email: recipient.email,
@@ -843,8 +844,8 @@ export async function emailPostedInvoice(args: {
       .eq("companyId", companyId);
     if (stamped.error) {
       // The email went out, but without `sentAt` the invoice reads as unsent
-      // and a Send would email it again: say so on the invoice instead of
-      // reporting a clean send.
+      // and a Send would email it again: say so on the invoice (it shows in
+      // Needs Review) instead of reporting a clean send.
       logger.error("Invoice emailed but the sent stamp failed", {
         companyId,
         invoiceId,
@@ -879,10 +880,26 @@ export async function emailPostedInvoice(args: {
  * payment link. Stamps `sentAt`/`sentTo: "Stripe"` on success and
  * `sendError` on any failure, so a failed send shows in Needs Review.
  * Idempotent: an invoice with `sentAt`, or already linked to a Stripe
- * invoice, is never sent twice. An invoice totalling zero or less has nothing
- * to collect: it is left unsent with no send error.
+ * invoice, is never sent twice. The send runs under the invoice's send lock
+ * (`waitForSalesInvoiceSendLock`), so of two callers at once only one creates
+ * a Stripe invoice; the Stripe create also carries an idempotency key per
+ * invoice, so a retried step replays the first create. An invoice totalling
+ * zero or less has nothing to collect: it is left unsent with no send error.
  */
 export async function sendPostedInvoiceViaStripe(args: {
+  client: Client;
+  db: Kysely<KyselyDatabase>;
+  companyId: string;
+  invoiceId: string;
+}): Promise<EmailOutcome> {
+  return waitForSalesInvoiceSendLock(args.db, args, () =>
+    sendLockedInvoiceViaStripe(args)
+  );
+}
+
+/** `sendPostedInvoiceViaStripe` under the send lock: reads `sentAt` and the
+ *  Stripe invoice link under it. */
+async function sendLockedInvoiceViaStripe(args: {
   client: Client;
   db: Kysely<KyselyDatabase>;
   companyId: string;

@@ -3,11 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -20,16 +19,11 @@ import {
   LeaseDetailsForm,
   LeaseSetupSteps
 } from "~/modules/purchasing/ui/Leases";
-import {
-  getCompanySettings,
-  getNextSequence
-} from "~/modules/settings/settings.service";
+import { getNextSequence } from "~/modules/settings/settings.service";
 import { setCustomFields } from "~/utils/form";
 import type { Handle } from "~/utils/handle";
 import { newRecordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
-
-const logger = getLogger("erp", "lease-new");
 
 export const meta = newRecordMeta("Lease");
 
@@ -39,17 +33,13 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    create: "purchasing"
+  const { api } = await authorize(request, {
+    "purchasing.leases": "Create"
   });
 
-  const companySettings = await getCompanySettings(client, companyId);
+  const companySettings = await api.settings.getCompanySettings({});
   // Without the settings the lease would be discounted at 0 % unnoticed.
   if (companySettings.error) {
-    logger.error("company settings read failed for a new lease", {
-      companyId,
-      error: companySettings.error
-    });
     throw redirect(
       path.to.leases,
       await flash(
@@ -68,8 +58,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "purchasing"
+  const { client, companyId, userId } = await authorize(request, {
+    "purchasing.leases": "Create"
   });
 
   const formData = await request.formData();
@@ -83,10 +73,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   const sequence = await getNextSequence(client, "lease", companyId);
   if (sequence.error || !sequence.data) {
-    logger.error("lease sequence read failed", {
-      companyId,
-      error: sequence.error
-    });
     throw redirect(
       path.to.leases,
       await flash(
@@ -105,7 +91,6 @@ export async function action({ request }: ActionFunctionArgs) {
   });
 
   if (lease.error || !lease.data) {
-    logger.error("lease insert failed", { companyId, error: lease.error });
     throw redirect(
       path.to.leases,
       await flash(request, error(lease.error, "Failed to create lease"))

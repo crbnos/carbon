@@ -8,7 +8,7 @@ import type { Motion, Vec3 } from "./types";
 
 /**
  * plan.json as written by the geometry service /plan endpoint (see
- * docs/specs/animated-work-instructions-contracts.md). Keys join against
+ * .ai/specs/2026-07-04-animated-work-instructions-contracts.md). Keys join against
  * graph.json nodeIds and GLB extras. Version 2 adds tiers, forward
  * verification, subassembly groups, and rigid merges; all new fields are
  * optional so version-1 files keep parsing.
@@ -85,56 +85,6 @@ export type AssemblyPlan = {
   contacts?: Record<string, string[]>;
   warnings: string[];
 };
-
-export type PlannedMotion = {
-  motion: Motion;
-  confidence: "high" | "low";
-};
-
-/**
- * The auto-planned motion for a step's components, per the contract: a single
- * component uses its own motion; multiple components use the shared motion when all
- * agree, otherwise the first component's motion with confidence low. Returns
- * null when the plan has nothing useful for these components.
- */
-export function planMotionForComponents(
-  plan: AssemblyPlan | null,
-  componentNodeIds: string[]
-): PlannedMotion | null {
-  if (!plan || componentNodeIds.length === 0) return null;
-
-  const entries = componentNodeIds
-    .map((nodeId) => plan.components[nodeId])
-    .filter(
-      (entry): entry is AssemblyPlanComponent =>
-        entry !== undefined && entry.motion.type !== "none"
-    );
-  if (entries.length === 0) return null;
-
-  const first = entries[0];
-  if (!first) return null;
-
-  if (entries.length === 1 && componentNodeIds.length === 1) {
-    return { motion: first.motion, confidence: first.confidence ?? "low" };
-  }
-
-  // Full stringify (not motionKey) — agreement must account for distance and
-  // helix/path params, which motionKey drops. This is a cold plan-gen path, so
-  // the per-entry allocation is not worth trading correctness for.
-  const firstKey = JSON.stringify(first.motion);
-  const allAgree =
-    entries.length === componentNodeIds.length &&
-    entries.every((entry) => JSON.stringify(entry.motion) === firstKey);
-
-  if (allAgree) {
-    const lowest = entries.some((entry) => entry.confidence !== "high")
-      ? "low"
-      : "high";
-    return { motion: first.motion, confidence: lowest };
-  }
-
-  return { motion: first.motion, confidence: "low" };
-}
 
 const MOTION_TYPES = new Set(["linear", "L", "helix", "path", "none"]);
 

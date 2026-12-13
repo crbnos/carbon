@@ -86,6 +86,11 @@ export const RAMP_PUSH_ONLY_SCOPES = [
  */
 export const RAMP_SCOPES = RAMP_PROVIDER_SCOPES;
 
+// The Ramp Developer Console app's configured scope list must stay a superset
+// of both modes', or Ramp rejects the authorize request with `invalid_scope`
+// before the consent screen. A mode that requests more needs that list changed
+// in Ramp's dashboard first.
+
 /**
  * Scopes requested in the OAuth authorization-code (Connect) flow — the mode's
  * resource scopes plus `offline_access` so Ramp returns a refresh token (the app
@@ -102,17 +107,16 @@ export const RAMP_PUSH_ONLY_OAUTH_SCOPES = [
 ] as const;
 
 /**
- * The Ramp Developer Console app's configured scope list must remain the SUPERSET
- * of both modes, or Ramp rejects the authorize request with `invalid_scope`
- * ("Requested scope not configured for app") — before the consent screen, so the
- * failure reads as broken rather than unauthorized.
- *
- * Carbon's app is configured more broadly than either mode requests (it carries
- * `item_receipts:write`, which no mode asks for today), so this is currently slack
- * rather than a constraint. It stops being slack if a mode ever requests something
- * the app was never registered for — which is a console change, i.e. a human in
- * Ramp's dashboard, not something any code here can do.
+ * The scopes a mode needs that the grant lacks. A grant with no scopes
+ * recorded (an install older than `grantedScopes`) is not judged.
  */
-export const RAMP_ALL_CONFIGURED_SCOPES = [
-  ...new Set<string>([...RAMP_OAUTH_SCOPES, ...RAMP_PUSH_ONLY_OAUTH_SCOPES])
-] as const;
+export function missingRampScopes(
+  mode: "provider" | "push-only",
+  granted: readonly string[] | undefined
+): string[] {
+  if (!granted?.length) return [];
+  const have = new Set(granted);
+  const required: readonly string[] =
+    mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES;
+  return required.filter((scope) => !have.has(scope));
+}

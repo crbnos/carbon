@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { formatCityStatePostalCode, formatDate } from "@carbon/utils";
+import { formatCityStatePostalCode } from "@carbon/utils/address";
+import { formatDate } from "@carbon/utils/date";
 import {
   Body,
   Column,

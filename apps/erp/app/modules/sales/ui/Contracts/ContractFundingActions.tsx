@@ -14,7 +14,7 @@ import {
   MenuIcon,
   MenuItem
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -27,6 +27,7 @@ import {
   useStableEditableComponents
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -38,7 +39,6 @@ import {
   useDateFormatter,
   useDrawerItem
 } from "~/hooks";
-import ContractMoney from "./ContractMoney";
 
 export type ContractFundingAction = {
   id: string;
@@ -237,15 +237,12 @@ export default function ContractFundingActions({
         header: t`Funded Cost`,
         cell: ({ row }) => (
           <span className="block text-right">
-            <ContractMoney
-              value={row.original.fundedCost}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.fundedCost} currency={currencyCode} />
           </span>
         ),
         footer: () => (
           <span className="block text-right font-medium">
-            <ContractMoney value={totalCost} currencyCode={currencyCode} />
+            <Money value={totalCost} currency={currencyCode} />
           </span>
         )
       },
@@ -254,15 +251,12 @@ export default function ContractFundingActions({
         header: t`Funded Fee`,
         cell: ({ row }) => (
           <span className="block text-right">
-            <ContractMoney
-              value={row.original.fundedFee}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.fundedFee} currency={currencyCode} />
           </span>
         ),
         footer: () => (
           <span className="block text-right font-medium">
-            <ContractMoney value={totalFee} currencyCode={currencyCode} />
+            <Money value={totalFee} currency={currencyCode} />
           </span>
         )
       }

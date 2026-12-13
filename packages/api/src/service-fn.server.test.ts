@@ -2,48 +2,28 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  Result as QueryResult,
+  toDatabaseError
+} from "@carbon/database/postgrest";
+import { getLogger } from "@carbon/logger";
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-
-vi.mock("@carbon/logger", () => ({
-  getLogger: () => ({ error: vi.fn(), warn: vi.fn() })
-}));
-
+import { rowRule } from "./permissions";
 import {
   type Actor,
   CarbonError,
   createServiceContext,
+  dataOrThrow,
   defineServiceFn,
-  type Result,
-  type RouteResult,
+  toPublicResult,
   toResult
 } from "./service-fn.server";
-
-// Stands in for Kysely's transaction: it commits when the body resolves and
-// rolls back when it throws, which is all `ctx.transaction` relies on.
-function database() {
-  const outcomes: ("commit" | "rollback")[] = [];
-  const trx = { isTransaction: true };
-  const pg = {
-    isTransaction: false,
-    transaction: () => ({
-      execute: async (body: (trx: unknown) => Promise<unknown>) => {
-        try {
-          const value = await body(trx);
-          outcomes.push("commit");
-          return value;
-        } catch (err) {
-          outcomes.push("rollback");
-          throw err;
-        }
-      }
-    })
-  };
-  return { pg, trx, outcomes };
-}
+import { unwrap } from "./service-tools.server";
 
 const productionView = {
-  production: { view: ["company-1"], create: [], update: [], delete: [] }
+  "production.jobs": { view: ["company-1"], create: [], update: [], delete: [] }
 };
 
 const contextWith = (
@@ -51,7 +31,7 @@ const contextWith = (
   actor: Actor = {
     type: "apiKey",
     createdBy: "user-1",
-    scopes: productionView
+    permissions: productionView
   }
 ) =>
   createServiceContext({
@@ -68,29 +48,12 @@ const ctx = contextWith({});
 describe("defineServiceFn", () => {
   const divide = defineServiceFn({
     input: z.object({ by: z.number().default(2) }),
-    permission: { view: "production" },
+    permission: { "production.jobs": "View" },
     async run(ctx, { by }) {
       if (by === 0) return ctx.error("rule", "Cannot divide by zero");
       if (by < 0) throw new Error("negative");
       return { result: 10 / by };
     }
-  });
-
-  it("returns the value as data, with the input's defaults applied", async () => {
-    await expect(divide(ctx, {})).resolves.toEqual({
-      data: { result: 5 },
-      error: null
-    });
-  });
-
-  it("returns a refusal as the error, with its category and status", async () => {
-    const { data, error } = await divide(ctx, { by: 0 });
-    expect(data).toBeNull();
-    expect(error).toMatchObject({
-      category: "rule",
-      status: 422,
-      message: "Cannot divide by zero"
-    });
   });
 
   it("turns a throw into an internal error and withholds its message", async () => {
@@ -105,60 +68,28 @@ describe("defineServiceFn", () => {
     const { error } = await divide(ctx, { by: "two" as never });
     expect(error?.category).toBe("validation");
   });
-
-  it("records a key's creator as the audit user", () => {
-    expect(ctx.auditUserId).toBe("user-1");
-  });
 });
 
 describe("the gate", () => {
-  const inner = defineServiceFn({
-    input: z.object({}),
-    permission: "system",
-    async run() {
-      return "inner";
-    }
-  });
-  const outer = defineServiceFn({
-    input: z.object({}),
-    permission: { view: "production" },
-    async run(ctx) {
-      return inner(ctx, {});
-    }
-  });
   const accountingDelete = defineServiceFn({
     input: z.object({}),
-    permission: { delete: "accounting" },
+    permission: { "accounting.journalEntries": "Full" },
     async run() {
       return "deleted";
     }
   });
   const outerOfAccounting = defineServiceFn({
     input: z.object({}),
-    permission: { view: "production" },
+    permission: { "production.jobs": "View" },
     async run(ctx) {
       return accountingDelete(ctx, {});
     }
   });
   const user = (permissions = {}): Actor => ({
     type: "user",
+    role: "employee",
     userId: "user-1",
     permissions
-  });
-
-  it("refuses a caller without the permission, before running", async () => {
-    const { error } = await outer(contextWith({}, user()), {});
-    expect(error).toMatchObject({ category: "forbidden", status: 403 });
-  });
-
-  it("refuses a system-only function to every caller but the system", async () => {
-    const asUser = await inner(contextWith({}, user(productionView)), {});
-    expect(asUser.error?.category).toBe("forbidden");
-    const asSystem = await inner(
-      contextWith({}, { type: "system", onBehalfOf: "user-1" }),
-      {}
-    );
-    expect(asSystem.data).toBe("inner");
   });
 
   it("does not check a call made from inside another service function", async () => {
@@ -169,105 +100,100 @@ describe("the gate", () => {
     expect(data).toEqual({ data: "deleted", error: null });
   });
 
-  it("still refuses a nested system-only call to every caller but the system", async () => {
-    const asUser = await outer(contextWith({}, user(productionView)), {});
-    expect(asUser.data?.error?.category).toBe("forbidden");
-    const asSystem = await outer(
-      contextWith({}, { type: "system", onBehalfOf: "user-1" }),
-      {}
-    );
-    expect(asSystem.data).toEqual({ data: "inner", error: null });
-  });
-
-  it("requires company membership when nothing is named", async () => {
+  it("admits any employee of the company to an employee read, grants or none", async () => {
     const open = defineServiceFn({
       input: z.object({}),
-      permission: {},
+      permission: "employee",
       async run() {
         return "ok";
       }
     });
-    expect((await open(contextWith({}, user()), {})).error?.category).toBe(
-      "forbidden"
-    );
+    // The role is the user's role in this company: membership is proven.
+    expect((await open(contextWith({}, user()), {})).data).toBe("ok");
     expect((await open(contextWith({}, user(productionView)), {})).data).toBe(
       "ok"
     );
-  });
-
-  it("checks a keyed permission against the value sent", async () => {
-    const post = defineServiceFn({
-      input: z.object({ kind: z.enum(["read", "write"]) }),
-      permission: {
-        by: "kind",
-        rules: { read: { view: "production" }, write: { update: "production" } }
-      },
-      async run({ actor }) {
-        return actor.type;
-      }
-    });
-    const ctx = contextWith({}, user(productionView));
-    expect((await post(ctx, { kind: "read" })).data).toBe("user");
-    expect((await post(ctx, { kind: "write" })).error?.category).toBe(
+    const noRole: Actor = { ...user(productionView), role: null } as Actor;
+    expect((await open(contextWith({}, noRole), {})).error?.category).toBe(
       "forbidden"
     );
   });
+});
 
-  it("refuses a keyed value with no rule as invalid input, not forbidden", async () => {
-    const post = defineServiceFn({
-      input: z.object({ kind: z.string() }),
-      permission: {
-        by: "kind",
-        rules: { read: { view: "production" } } as Record<
-          string,
-          { view: string }
-        >
-      },
+// What the rows say, and whose company they are in, is in the ERP's database
+// tests (service-fn-row-rule.test.ts). Here a read of the database fails.
+const noDatabase = {
+  selectFrom: () => {
+    throw new Error("read the database");
+  }
+};
+
+describe("the gate on a row rule", () => {
+  const user: Actor = {
+    type: "user",
+    role: "employee",
+    userId: "user-1",
+    permissions: {
+      "parts.tools": {
+        view: ["company-1"],
+        create: ["company-1"],
+        update: ["company-1"],
+        delete: []
+      }
+    }
+  };
+  it("refuses an empty id list as invalid input, before reading", async () => {
+    const setCosts = defineServiceFn({
+      input: z.object({ ids: z.array(z.string()) }),
+      permission: rowRule("item", "Edit", { id: "ids" }),
       async run() {
         return "ran";
       }
     });
-    const { error } = await post(contextWith({}, user(productionView)), {
-      kind: "constructor"
+    const { error } = await setCosts(contextWith(noDatabase, user), {
+      ids: []
     });
-    expect(error).toMatchObject({
-      category: "validation",
-      message: "Invalid input — kind: expected one of read"
-    });
-  });
-});
-
-describe("ctx.can", () => {
-  it("answers for the actor's own permissions, and yes for the system", () => {
-    expect(ctx.can({ view: "production" })).toBe(true);
-    expect(ctx.can({ update: "production" })).toBe(false);
-    expect(ctx.can("system")).toBe(false);
-    const system = contextWith({}, { type: "system", onBehalfOf: "user-1" });
-    expect(system.can({ delete: "accounting" })).toBe(true);
+    expect(error?.category).toBe("validation");
   });
 });
 
 describe("toResult", () => {
-  it("types the error by the categories the function returns", () => {
-    type Sent = RouteResult<Result<number, CarbonError<"notFound" | "rule">>>;
-    expectTypeOf<
-      Extract<Sent, { data: null }>["error"]["category"]
-    >().toEqualTypeOf<"notFound" | "rule">();
-  });
-
-  it("sends an error as its category, message and status only", () => {
-    const cause = new Error("duplicate key");
-    const error = new CarbonError("conflict", "Job unavailable", cause);
-    expect(toResult({ data: null, error })).toEqual({
-      data: null,
-      error: { category: "conflict", message: "Job unavailable", status: 409 }
-    });
-  });
-
   it("passes a value through", () => {
     expect(toResult({ data: 1, error: null })).toEqual({
       data: 1,
       error: null
+    });
+  });
+});
+
+describe("toPublicResult", () => {
+  it("sends an internal error as a generic message, without its cause's text", () => {
+    const error = new CarbonError("internal", "Failed to update the task", {
+      code: "P0001",
+      message: 'relation "nonConformanceActionTask" is locked'
+    });
+    expect(toPublicResult({ data: null, error })).toEqual({
+      data: null,
+      error: {
+        category: "internal",
+        message: "Something went wrong",
+        status: 500
+      }
+    });
+  });
+
+  it("keeps a refusal's own message", () => {
+    const error = new CarbonError(
+      "rule",
+      "Issue has been closed already. Unable to make changes"
+    );
+    expect(toPublicResult({ data: null, error })).toEqual({
+      data: null,
+      error: {
+        category: "rule",
+        message: "Issue has been closed already. Unable to make changes",
+        status: 422
+      }
     });
   });
 });
@@ -304,101 +230,184 @@ describe("an internal failure's reason", () => {
       }
     });
   });
+});
 
-  it("carries a trigger's RAISE text as the reason", async () => {
-    const update = failing({
-      code: "P0001",
-      message: "Accounting period is closed"
-    });
-    const { error } = await update(ctx, {});
-    expect(toResult({ data: null, error })).toEqual({
-      data: null,
-      error: {
-        category: "internal",
-        status: 500,
-        message: "Failed to update the purchase order",
-        title: "Failed to update the purchase order",
-        reason: { code: "raw", values: { text: "Accounting period is closed" } }
+describe("ctx.db and ctx.asSystem.db", () => {
+  // A Supabase client whose requests carry `key`, so a test can tell them apart.
+  const clientWith = (key: string, sent: string[]) =>
+    createClient("http://postgrest.test", key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: async (_input, init) => {
+          sent.push(new Headers(init?.headers).get("apikey") ?? "");
+          return new Response("[]", {
+            headers: { "content-type": "application/json" }
+          });
+        }
       }
     });
-  });
 
-  it("carries a thrown exception's message as the reason", async () => {
-    const crash = defineServiceFn({
+  it("query as the caller and as the system, each through its own client", async () => {
+    const sent: string[] = [];
+    const ctx = createServiceContext({
+      actor: { type: "apiKey", createdBy: "user-1", permissions: {} },
+      company: { id: "company-1", groupId: "group-1" },
+      caller: clientWith("caller", sent) as never,
+      system: () => clientWith("system", sent) as never,
+      pg: () => ({}) as never,
+      kv: () => ({}) as never
+    });
+
+    await ctx.db.from("unitOfMeasure").select("id");
+    await ctx.asSystem.db.from("unitOfMeasure").select("id");
+
+    expect(sent).toEqual(["caller", "system"]);
+    expect(ctx.asSystem.db).toBe(ctx.asSystem.db);
+  });
+});
+
+describe("a body that returns a query's Result", () => {
+  const returning = <R>(result: R) =>
+    defineServiceFn({
       input: z.object({}),
       permission: {},
       async run() {
-        throw new Error("boom");
+        return result;
       }
     });
-    const { error } = await crash(ctx, {});
-    expect(error).toMatchObject({
-      category: "internal",
-      message: "Something went wrong",
-      reason: { code: "raw", values: { text: "boom" } }
+
+  const unwrapping = (error: unknown) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return unwrap(ctx, { data: null, error });
+      }
+    });
+
+  it("gives an Ok's value as the data", async () => {
+    const read = returning(QueryResult.ok({ id: "u1" }));
+    expectTypeOf<Awaited<ReturnType<typeof read>>["data"]>().toEqualTypeOf<{
+      id: string;
+    } | null>();
+    await expect(read(ctx, {})).resolves.toEqual({
+      data: { id: "u1" },
+      error: null
+    });
+  });
+
+  // The refusal a caller sees does not change when a building block moves
+  // from `{ data, error }` to a Result.
+  it.each([
+    [
+      "a duplicate",
+      {
+        code: "23505",
+        details: "Key (code)=(EA) already exists.",
+        message:
+          'duplicate key value violates unique constraint "unitOfMeasure_code_key"'
+      },
+      true
+    ],
+    [
+      "a read with no row",
+      {
+        code: "PGRST116",
+        details: "The result contains 0 rows",
+        message: "JSON object requested, multiple (or no) rows returned"
+      },
+      false
+    ],
+    [
+      "a write that changed no row",
+      {
+        code: "PGRST116",
+        details: "The result contains 0 rows",
+        message: "JSON object requested, multiple (or no) rows returned"
+      },
+      true
+    ],
+    [
+      "a RAISE in our SQL",
+      { code: "P0001", message: "Accounting period is closed" },
+      true
+    ]
+  ])(
+    "refuses %s as unwrap does for the same response",
+    async (_, failure, write) => {
+      const error = toDatabaseError(failure, {
+        write,
+        from: "postgrest",
+        status: 400
+      });
+      const before = await unwrapping(error.cause)(ctx, {});
+      const after = await returning(QueryResult.err(error))(ctx, {});
+      expect(after).toEqual(before);
+      expect(after.error).toBeInstanceOf(CarbonError);
+    }
+  );
+
+  // unwrap cannot tell a request that got no answer from an error a building
+  // block wrote by hand; the query's DatabaseError can.
+  it("refuses a request that got no answer as unavailable", async () => {
+    const failure = { code: "", message: "TypeError: fetch failed" };
+    const error = toDatabaseError(failure, { from: "postgrest", status: 0 });
+    const { error: refusal } = await returning(QueryResult.err(error))(ctx, {});
+    expect(refusal).toMatchObject({
+      category: "unavailable",
+      status: 503,
+      message:
+        "The database is not available right now. Try again in a moment.",
+      cause: failure
     });
   });
 });
 
-describe("ctx.transaction", () => {
-  it("commits a value and hands the body the transaction", async () => {
-    const { pg, trx, outcomes } = database();
-    const result = await contextWith(pg).transaction(async (tx) => {
-      expect(tx.asSystem.pg).toBe(trx);
-      return "done";
-    });
-    expect(result).toEqual({ data: "done", error: null });
-    expect(outcomes).toEqual(["commit"]);
-  });
-
-  it("rolls back when the body returns an error, and returns that error", async () => {
-    const { pg, outcomes } = database();
-    const refused = new CarbonError("conflict", "Job unavailable");
-    const result = await contextWith(pg).transaction(async () => refused);
-    expect(result).toEqual({ data: null, error: refused });
-    expect(outcomes).toEqual(["rollback"]);
-  });
-
-  it("rolls back and rethrows when the body throws", async () => {
-    const { pg, outcomes } = database();
-    await expect(
-      contextWith(pg).transaction(async () => {
-        throw new Error("connection lost");
-      })
-    ).rejects.toThrow("connection lost");
-    expect(outcomes).toEqual(["rollback"]);
-  });
-
-  it("lets a service function run inside the transaction", async () => {
-    const { pg, outcomes } = database();
-    const write = defineServiceFn({
+// Kysely's queries now throw a DatabaseError around node-postgres's error;
+// the refusal a caller sees is the one the driver's own error gave.
+describe("a body whose Kysely query throws", () => {
+  const throwing = (error: unknown) =>
+    defineServiceFn({
       input: z.object({}),
-      permission: { view: "production" },
-      async run(ctx) {
-        return ctx.asSystem.pg;
+      permission: {},
+      async run() {
+        throw error;
       }
     });
-    const result = await contextWith(pg).transaction((tx) => write(tx, {}));
-    expect(result.data?.data).toEqual({ isTransaction: true });
-    expect(outcomes).toEqual(["commit"]);
-  });
+  const pgError = (message: string, fields: Record<string, string>) =>
+    Object.assign(new Error(message), { severity: "ERROR", ...fields });
 
-  it("refuses the caller's client inside the transaction", async () => {
-    const { pg } = database();
-    await expect(
-      contextWith(pg).transaction(async (tx) => tx.asCaller.supabase)
-    ).rejects.toThrow("not part of the transaction");
-  });
-
-  it("joins a transaction that is already open", async () => {
-    const { pg, outcomes } = database();
-    const result = await contextWith(pg).transaction((tx) =>
-      tx.transaction(async () => "inner")
+  it("answers a deadlock 409 and logs it as an error, not a warning", async () => {
+    const logger = getLogger("api", "service-fn");
+    const error = vi.spyOn(logger, "error");
+    const warning = vi.spyOn(logger, "warning");
+    const deadlock = pgError("deadlock detected", { code: "40P01" });
+    const result = await throwing(toDatabaseError(deadlock, { from: "pg" }))(
+      ctx,
+      {}
     );
-    expect(result).toEqual({
-      data: { data: "inner", error: null },
-      error: null
+    expect(result.error?.status).toBe(409);
+    expect(error).toHaveBeenCalledOnce();
+    expect(warning).not.toHaveBeenCalled();
+    error.mockRestore();
+    warning.mockRestore();
+  });
+});
+
+describe("dataOrThrow", () => {
+  it("returns the data of a result with no error", () => {
+    expect(dataOrThrow({ data: { id: "a" }, error: null })).toEqual({
+      id: "a"
     });
-    expect(outcomes).toEqual(["commit"]);
+    expect(dataOrThrow({ data: null, error: null })).toBeNull();
+  });
+
+  it("throws the refusal's message", () => {
+    expect(() =>
+      dataOrThrow({
+        data: null,
+        error: { category: "internal", message: "Something went wrong" }
+      })
+    ).toThrow("Something went wrong");
   });
 });

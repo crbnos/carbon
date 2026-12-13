@@ -21,8 +21,8 @@
  * (PATCH back to VISIBLE).
  *
  * Usage:
- *   pnpm exec tsx scripts/hide-stale-ramp-accounts.ts <companyId>           # dry run
- *   pnpm exec tsx scripts/hide-stale-ramp-accounts.ts <companyId> --apply
+ *   pnpm exec oxnode scripts/hide-stale-ramp-accounts.ts <companyId>           # dry run
+ *   pnpm exec oxnode scripts/hide-stale-ramp-accounts.ts <companyId> --apply
  */
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -33,7 +33,7 @@ const apply = process.argv.includes("--apply");
 
 if (!companyId) {
   console.error(
-    "Usage: tsx scripts/hide-stale-ramp-accounts.ts <companyId> [--apply]"
+    "Usage: oxnode scripts/hide-stale-ramp-accounts.ts <companyId> [--apply]"
   );
   process.exit(1);
 }

@@ -3,14 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Settings → Demo Data (apply an industry demo dataset, keep it or revert).
+
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { DATASETS, datasetKeys } from "@carbon/database/datasets";
 import { trigger } from "@carbon/jobs";
 import { useRevalidator } from "@carbon/query";
 import { toast, VStack } from "@carbon/react";
-import { getErrorMessage } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,8 +37,8 @@ export const handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    update: "settings"
+  const { client, companyId } = await authorize(request, {
+    "settings.demoData": "Edit"
   });
 
   const run = await getCompanyTemplateRun(client, companyId);
@@ -60,8 +61,8 @@ const PENDING_MESSAGE = {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "settings"
+  const { client, companyId, userId } = await authorize(request, {
+    "settings.demoData": "Edit"
   });
 
   const formData = await request.formData();

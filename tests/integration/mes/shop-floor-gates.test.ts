@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// The shop-floor gates on a live database: step order on a timer Start and a
+// kanban Start scan, and the pause reason on a timer End. The operation has a
+// "Prepare" step before it (`mesFloor`, `later`). `interceptErpPostings`
+// stands in for the ERP's posting endpoint (HTTP).
+
+import { getSessionFlash } from "@carbon/auth/session.server";
+import { startOperationByScan } from "@mes/services/kanban-scan.server";
+import { productionEventAction } from "@mes/services/production-event.server";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import { interceptErpPostings } from "@tests/helpers/erp-postings";
+import { mesFloor } from "@tests/helpers/mes-floor";
+import { expect, test } from "@tests/helpers/test";
+import { afterAll, beforeAll, vi } from "vitest";
+
+type Client = Parameters<typeof productionEventAction>[0]["client"];
+
+beforeAll(() => {
+  interceptErpPostings();
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+const form = (fields: Record<string, string>) => {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  return new Request("http://mes.test/x", { method: "POST", body });
+};
+
+/** The toast a response's flash cookie carries (a `data` result or a redirect). */
+async function toast(response: unknown) {
+  const header =
+    response instanceof Response
+      ? response.headers.get("Set-Cookie")
+      : (response as { init?: { headers?: Record<string, string> } }).init
+          ?.headers?.["Set-Cookie"];
+  const cookie = header?.split(";")[0] ?? "";
+  const flash = await getSessionFlash(
+    new Request("http://mes.test", { headers: { Cookie: cookie } })
+  );
+  return flash?.result.message;
+}
+
+async function gates(
+  client: Client,
+  company: Company,
+  {
+    policy = "Off",
+    requirePauseReason = false,
+    predecessorStatus
+  }: {
+    policy?: "Off" | "Warn" | "Block";
+    requirePauseReason?: boolean;
+    predecessorStatus?: "Done" | "Canceled";
+  } = {}
+) {
+  const floor = await mesFloor(company, { later: true });
+  const op = floor.operationId;
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("companySettings")
+      .set({ stepOrderPolicy: policy, requirePauseReason })
+      .where("id", "=", company.companyId)
+      .execute();
+    if (predecessorStatus) {
+      await trx
+        .updateTable("jobOperation")
+        .set({ status: predecessorStatus })
+        .where("jobId", "=", floor.jobId)
+        .where("description", "=", "Prepare")
+        .where("companyId", "=", company.companyId)
+        .execute();
+    }
+  });
+  const caller = { companyId: company.companyId, userId: USER };
+  const deps = {
+    client,
+    serviceRole: client,
+    post: (async () => ({ data: {}, error: null })) as never,
+    db: () => company.db,
+    permitted: async () => true,
+    requireMachinePermission: async () => undefined,
+    numberUnit: async () => undefined
+  };
+  const action = (fields: Record<string, string>) =>
+    productionEventAction(deps, {
+      ...caller,
+      request: form({ jobOperationId: op, type: "Labor", ...fields })
+    });
+  return {
+    op,
+    deps,
+    caller,
+    start: (fields: Record<string, string> = {}) =>
+      action({ action: "Start", ...fields }),
+    end: (id: string, fields: Record<string, string> = {}) =>
+      action({ action: "End", id, ...fields }),
+    timers: () =>
+      company.db
+        .selectFrom("productionEvent")
+        .select(["id", "type", "endTime", "pauseReasonId", "notes"])
+        .where("companyId", "=", company.companyId)
+        .orderBy("id")
+        .execute(),
+    addReason: (name: string) =>
+      seed(company, (trx) =>
+        trx
+          .insertInto("pauseReason")
+          .values({ name, companyId: company.companyId, createdBy: USER })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).then((row) => row.id)
+  };
+}
+
+test("Start refuses an operation out of step order under Block and writes no timer", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Block" });
+  expect(await toast(await scene.start())).toBe('Finish "Prepare" first');
+  expect(await scene.timers()).toEqual([]);
+});
+
+// A Canceled step is finished too: nothing would ever release its dependents.
+test.for(["Done", "Canceled"] as const)(
+  "Start allows an operation whose earlier step is %s under Block",
+  async (predecessorStatus, { client, company }) => {
+    const scene = await gates(client, company, {
+      policy: "Block",
+      predecessorStatus
+    });
+    expect(await toast(await scene.start())).toBe("Started labor");
+    expect((await scene.timers()).map((timer) => timer.type)).toEqual([
+      "Labor"
+    ]);
+  }
+);
+
+test("Start under Warn asks first, then starts when the operator confirms", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Warn" });
+  const asked = (await scene.start()) as { data: unknown };
+  expect(asked.data).toEqual({
+    outOfOrder: ["Prepare"],
+    message: 'Finish "Prepare" first'
+  });
+  expect(await scene.timers()).toEqual([]);
+
+  await scene.start({ allowOutOfOrder: "true" });
+  expect((await scene.timers()).map((timer) => timer.type)).toEqual(["Labor"]);
+});
+
+test("Start never gates resuming an operation that already has time on it", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Block" });
+  await seed(company, (trx) =>
+    trx
+      .insertInto("productionEvent")
+      .values({
+        jobOperationId: scene.op,
+        type: "Labor",
+        startTime: "2026-12-08T08:00:00Z",
+        endTime: "2026-12-08T09:00:00Z",
+        employeeId: USER,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  expect(await toast(await scene.start())).toBe("Started labor");
+  expect(
+    (await scene.timers()).filter((timer) => timer.endTime === null)
+  ).toHaveLength(1);
+});
+
+test("a kanban Start scan refuses an operation out of step order under Block", async ({
+  client,
+  company
+}) => {
+  const { deps, caller, op, timers } = await gates(client, company, {
+    policy: "Block"
+  });
+  const thrown = await startOperationByScan(deps, {
+    ...caller,
+    request: new Request(`http://mes.test/x/start/${op}`),
+    operationId: op
+  }).catch((response: unknown) => response);
+  expect((thrown as Response).headers.get("Location")).toContain(
+    `/x/operation/${op}`
+  );
+  expect(await toast(thrown)).toBe('Finish "Prepare" first');
+  expect(await timers()).toEqual([]);
+});
+
+test("Pause without a reason is refused when the company requires one, and the timer keeps running", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { requirePauseReason: true });
+  await scene.addReason("Break");
+  await scene.start();
+  const [timer] = await scene.timers();
+  expect(await toast(await scene.end(timer!.id))).toBe(
+    "Choose why you are pausing"
+  );
+  expect((await scene.timers())[0]?.endTime).toBeNull();
+});
+
+test("Pause needs no reason while the company requires one but has none to pick", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { requirePauseReason: true });
+  await scene.start();
+  const [timer] = await scene.timers();
+  expect(await toast(await scene.end(timer!.id))).toBe("Paused labor");
+  expect((await scene.timers()).map((t) => t.endTime === null)).toEqual([
+    false
+  ]);
+});
+
+test("Pause with a reason writes it and the note on the ended event only", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { requirePauseReason: true });
+  const breakId = await scene.addReason("Break");
+  await scene.start();
+  const [timer] = await scene.timers();
+  expect(
+    await toast(
+      await scene.end(timer!.id, { pauseReasonId: breakId, notes: "Coffee" })
+    )
+  ).toBe("Paused labor");
+  const [ended] = await scene.timers();
+  expect({
+    ended: ended?.endTime != null,
+    pauseReasonId: ended?.pauseReasonId,
+    notes: ended?.notes
+  }).toEqual({ ended: true, pauseReasonId: breakId, notes: "Coffee" });
+});
+
+test("a Machine Pause writes the reason on the operator's event, not the other machine time it ends", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company);
+  const breakId = await scene.addReason("Break");
+  const workCenterId = await seed(company, async (trx) => {
+    const workCenter = await trx
+      .insertInto("workCenter")
+      .values({
+        name: `${company.prefix} press`,
+        locationId: company.locationId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const open = (employeeId: string | null, startTime: string) => ({
+      jobOperationId: scene.op,
+      type: "Machine" as const,
+      workCenterId: workCenter.id,
+      startTime,
+      employeeId,
+      companyId: company.companyId,
+      createdBy: USER
+    });
+    // The operator's machine time, and the sensor's (no operator).
+    await trx
+      .insertInto("productionEvent")
+      .values([
+        open(USER, "2026-12-08T08:00:00Z"),
+        open(null, "2026-12-08T08:05:00Z")
+      ])
+      .execute();
+    return workCenter.id;
+  });
+  const operator = await company.db
+    .selectFrom("productionEvent")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("employeeId", "=", USER)
+    .executeTakeFirstOrThrow();
+
+  await scene.end(operator.id, {
+    type: "Machine",
+    workCenterId,
+    pauseReasonId: breakId
+  });
+  const timers = (await scene.timers()).map((timer) => ({
+    operator: timer.id === operator.id,
+    ended: timer.endTime !== null,
+    pauseReasonId: timer.pauseReasonId
+  }));
+  expect(
+    timers.sort((a, b) => Number(b.operator) - Number(a.operator))
+  ).toEqual([
+    { operator: true, ended: true, pauseReasonId: breakId },
+    { operator: false, ended: true, pauseReasonId: null }
+  ]);
+});
+
+test("a pause reason in use cannot be deleted", async ({ client, company }) => {
+  const scene = await gates(client, company);
+  const breakId = await scene.addReason("Break");
+  await scene.start();
+  const [timer] = await scene.timers();
+  await scene.end(timer!.id, { pauseReasonId: breakId });
+  await expect(
+    company.db
+      .deleteFrom("pauseReason")
+      .where("id", "=", breakId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  ).rejects.toMatchObject({ code: "23503" });
+});

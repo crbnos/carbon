@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { parseGeneratedAvatar } from "@carbon/utils";
+import { parseGeneratedAvatar } from "@carbon/utils/avatar";
 import type { VariantProps } from "class-variance-authority";
 import type { LoaderFunctionArgs } from "react-router";
 import { avatarVariants } from "./Avatar";

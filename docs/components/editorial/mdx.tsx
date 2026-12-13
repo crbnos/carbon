@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import { type ArchitectureDiagramKey, architectureDiagrams } from "./architecture-diagrams";
+import {
+  type ArchitectureDiagramKey,
+  architectureDiagrams
+} from "./architecture-diagrams";
 import { Field, FieldTable } from "./field-table";
 import { type IllustrationKey, illustrations } from "./illustrations";
 import { Status, StatusFlow } from "./status-flow";
@@ -19,9 +22,23 @@ import { Zoomable } from "./zoomable";
 function ImageGlyph() {
   return (
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="rgba(38,35,35,0.35)" strokeWidth="1.4" />
+      <rect
+        x="3"
+        y="5"
+        width="18"
+        height="14"
+        rx="2.5"
+        stroke="rgba(38,35,35,0.35)"
+        strokeWidth="1.4"
+      />
       <circle cx="8.5" cy="10" r="1.6" fill="rgba(38,35,35,0.3)" />
-      <path d="M5 17l4.5-4.5 3 3L16 11l3 3.2" stroke="rgba(38,35,35,0.35)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M5 17l4.5-4.5 3 3L16 11l3 3.2"
+        stroke="rgba(38,35,35,0.35)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -30,10 +47,16 @@ const badgeToneClasses: Record<string, string> = {
   neutral: "border-ed-warm-400 bg-ed-warm-150 text-ed-ink/72",
   blue: "border-ed-blue-border bg-ed-blue-bg text-[#2A6A8A]",
   green: "border-ed-green-border bg-ed-green-bg text-[#3F7A33]",
-  amber: "border-ed-amber-stroke bg-ed-amber-fill text-[#835F20]",
+  amber: "border-ed-amber-stroke bg-ed-amber-fill text-[#835F20]"
 };
 
-function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) {
+function Badge({
+  children,
+  tone = "neutral"
+}: {
+  children: ReactNode;
+  tone?: string;
+}) {
   return (
     <span
       className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-ed-11 leading-3.5 tracking-[0.03em] ${badgeToneClasses[tone] || badgeToneClasses.neutral}`}
@@ -43,7 +66,13 @@ function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: str
   );
 }
 
-export function Figure({ illustration, caption }: { illustration: IllustrationKey; caption?: string }) {
+export function Figure({
+  illustration,
+  caption
+}: {
+  illustration: IllustrationKey;
+  caption?: string;
+}) {
   const Illustration = illustrations[illustration];
   return (
     <figure className="my-10">
@@ -53,7 +82,9 @@ export function Figure({ illustration, caption }: { illustration: IllustrationKe
         </div>
       </Zoomable>
       {caption && (
-        <figcaption className="mt-3 text-center text-ed-12 text-ink-faint">{caption}</figcaption>
+        <figcaption className="mt-3 text-center text-ed-12 text-ink-faint">
+          {caption}
+        </figcaption>
       )}
     </figure>
   );
@@ -64,7 +95,13 @@ export function Figure({ illustration, caption }: { illustration: IllustrationKe
  *  without the bleed every label renders a fifth smaller than it was drawn. The negative
  *  margin is clamped at 0 and only applies from `xl`, where the article really is 47.5rem
  *  wide; below that the figure just fills the column. */
-export function Diagram({ name, caption }: { name: ArchitectureDiagramKey; caption?: ReactNode }) {
+export function Diagram({
+  name,
+  caption
+}: {
+  name: ArchitectureDiagramKey;
+  caption?: ReactNode;
+}) {
   const Svg = architectureDiagrams[name];
   return (
     <figure className="my-10 xl:mr-[min(0px,calc(100%_-_47.5rem))]">
@@ -74,7 +111,9 @@ export function Diagram({ name, caption }: { name: ArchitectureDiagramKey; capti
         </div>
       </Zoomable>
       {caption && (
-        <figcaption className="mt-3 text-center text-ed-12 text-ink-faint">{caption}</figcaption>
+        <figcaption className="mt-3 text-center text-ed-12 text-ink-faint">
+          {caption}
+        </figcaption>
       )}
     </figure>
   );
@@ -88,7 +127,7 @@ export function Screenshot({
   src,
   label,
   caption,
-  ratio = "wide",
+  ratio = "wide"
 }: {
   src?: string;
   label: string;
@@ -96,7 +135,11 @@ export function Screenshot({
   ratio?: "wide" | "tall" | "square";
 }) {
   const aspect =
-    ratio === "tall" ? "aspect-[3/4]" : ratio === "square" ? "aspect-square" : "aspect-[16/9]";
+    ratio === "tall"
+      ? "aspect-[3/4]"
+      : ratio === "square"
+        ? "aspect-square"
+        : "aspect-[16/9]";
   return (
     <figure className="my-10">
       <Zoomable>
@@ -117,13 +160,17 @@ export function Screenshot({
               <span className="font-mono text-ed-10 tracking-[0.08em] uppercase text-ed-ink/70">
                 Carbon screenshot
               </span>
-              <span className="text-ed-14 font-medium text-ed-ink/78 max-w-90">{label}</span>
+              <span className="text-ed-14 font-medium text-ed-ink/78 max-w-90">
+                {label}
+              </span>
             </div>
           </div>
         )}
       </Zoomable>
       {caption && (
-        <figcaption className="mt-3 text-center text-ed-12 text-ink-faint">{caption}</figcaption>
+        <figcaption className="mt-3 text-center text-ed-12 text-ink-faint">
+          {caption}
+        </figcaption>
       )}
     </figure>
   );
@@ -133,7 +180,7 @@ export function Callout({
   tone = "neutral",
   badge,
   title,
-  children,
+  children
 }: {
   tone?: "neutral" | "blue" | "green" | "amber";
   badge: string;
@@ -144,7 +191,9 @@ export function Callout({
     <div className="my-12 callout-box p-2">
       <div className="w-full callout-box-inner px-[22px] py-5">
         <Badge tone={tone}>{badge}</Badge>
-        <p className="m-0 mt-2.5 text-ed-18 font-demi leading-[140%] text-ink">{title}</p>
+        <p className="m-0 mt-2.5 text-ed-18 font-demi leading-[140%] text-ink">
+          {title}
+        </p>
         {/* div, not p: MDX already wraps the callout body in a paragraph, so a <p> here
             would nest <p><p>…</p></p> (invalid → hydration mismatch). */}
         <div className="m-0 mt-3 text-ed-15 font-book leading-[160%] tracking-[0.15px] text-ed-ink/70 [&>p]:m-0">
@@ -177,7 +226,9 @@ function Paragraph(props: ComponentPropsWithoutRef<"p">) {
 }
 
 function UnorderedList(props: ComponentPropsWithoutRef<"ul">) {
-  return <ul {...props} className="m-0 mt-5 flex flex-col gap-3 list-none pl-0" />;
+  return (
+    <ul {...props} className="m-0 mt-5 flex flex-col gap-3 list-none pl-0" />
+  );
 }
 
 function ListItem({ children, ...props }: ComponentPropsWithoutRef<"li">) {
@@ -247,7 +298,12 @@ function Heading3({ id, children, ...props }: ComponentPropsWithoutRef<"h3">) {
 }
 
 function Heading4(props: ComponentPropsWithoutRef<"h4">) {
-  return <h4 {...props} className="m-0 mt-8 text-ed-16 font-semibold leading-[140%] tracking-tight text-ink" />;
+  return (
+    <h4
+      {...props}
+      className="m-0 mt-8 text-ed-16 font-semibold leading-[140%] tracking-tight text-ink"
+    />
+  );
 }
 
 function Blockquote(props: ComponentPropsWithoutRef<"blockquote">) {
@@ -295,5 +351,5 @@ export const editorialMdxComponents = {
   Field,
   StatusFlow,
   Status,
-  AgentContext,
+  AgentContext
 };

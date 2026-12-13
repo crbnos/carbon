@@ -4,19 +4,11 @@
 
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useKeyboardWedge, useScanPending } from "../hooks/useKeyboardWedge";
 
 const LABEL = "https://erp.carbon.ms/api/kanban/complete/kbn_8f3k2m1q";
@@ -70,12 +62,6 @@ function scan(
   }
   return suffix ? press(suffix, target) : null;
 }
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 beforeEach(() => {
   // jsdom stamps every event with Date.now(): faking it sets the key timing.
@@ -166,6 +152,45 @@ describe("useKeyboardWedge", () => {
     expect(enter?.defaultPrevented).toBe(true);
   });
 
+  // A page-wide fallback is mounted with the layout; a dialog that opens over
+  // it knows what this screen expects ("that bin does not hold this part").
+  it("lets the screen opened last report a scan nothing accepted", () => {
+    const page = vi.fn();
+    const dialog = vi.fn();
+    const controls = {} as { setOpen?: (open: boolean) => void };
+    function Dialog() {
+      useKeyboardWedge({
+        test: () => false,
+        callback: vi.fn(),
+        onUnrecognized: dialog
+      });
+      return null;
+    }
+    function Page() {
+      const [open, set] = useState(false);
+      controls.setOpen = set;
+      useKeyboardWedge({
+        test: () => false,
+        callback: vi.fn(),
+        onUnrecognized: page
+      });
+      return open ? <Dialog /> : null;
+    }
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const router = createMemoryRouter([{ path: "/", element: <Page /> }]);
+    act(() => root!.render(<RouterProvider router={router} />));
+
+    act(() => controls.setOpen?.(true));
+    scan("C-09-BIN");
+    act(() => controls.setOpen?.(false));
+    scan("LOT-2026-0042");
+
+    expect(dialog.mock.calls).toEqual([["C-09-BIN"]]);
+    expect(page.mock.calls).toEqual([["LOT-2026-0042"]]);
+  });
+
   it("leaves an unrecognized scan in a text field alone", () => {
     const onUnrecognized = vi.fn();
     const field = mount({
@@ -212,6 +237,25 @@ describe("useKeyboardWedge", () => {
     vi.advanceTimersByTime(1000);
     const second = scan(LABEL);
     expect(callback).toHaveBeenCalledTimes(1);
+    expect(second?.defaultPrevented).toBe(true);
+
+    await act(async () => settle());
+    expect(pending).toBe(false);
+  });
+
+  it("stays pending while onUnrecognized runs, and ignores a second scan meanwhile", async () => {
+    let settle: () => void = () => undefined;
+    const onUnrecognized = vi.fn(
+      () => new Promise<void>((resolve) => (settle = resolve))
+    );
+    mount({ test: () => false, callback: vi.fn(), onUnrecognized });
+
+    act(() => void scan("LOT-2026-0042"));
+    expect(pending).toBe(true);
+
+    vi.advanceTimersByTime(1000);
+    const second = scan("LOT-2026-0042");
+    expect(onUnrecognized).toHaveBeenCalledTimes(1);
     expect(second?.defaultPrevented).toBe(true);
 
     await act(async () => settle());

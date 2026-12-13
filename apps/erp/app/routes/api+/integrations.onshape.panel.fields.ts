@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbonFor } from "@carbon/api/carbon.server";
 import type { OnshapePropertyValue } from "@carbon/ee";
 import {
   bomColumnIds,
@@ -13,17 +12,18 @@ import {
 import type { OnshapeDocument } from "@carbon/ee/onshape";
 import {
   getOnshapeClient,
+  getOnshapePanelIntegration,
   loadPartCustomFieldDefinitions,
   loadPlanOptions,
   ONSHAPE_V2_INTEGRATION_ID,
   OnshapeWVMType,
   onshapeFailure
 } from "@carbon/ee/onshape";
-import { requireOnshapePanelPermissions } from "@carbon/ee/onshape/panel-session.server";
 import {
   readAssemblyProperties,
   readPartProperties
 } from "@carbon/ee/onshape.server";
+import { authorizePanel } from "@carbon/ee/onshape/panel-session.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -45,10 +45,9 @@ const querySchema = z.object({
 
 /** Fields page data for the element the panel is open on. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requireOnshapePanelPermissions(
-    request,
-    { update: "settings" }
-  );
+  const { client, companyId, userId } = await authorizePanel(request, {
+    "settings.integrations": "Edit"
+  });
 
   const url = new URL(request.url);
   const parsed = querySchema.safeParse({
@@ -174,7 +173,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         detected: { item: detected.item, quantity: detected.quantity }
       };
     } catch (error) {
-      logger.warn("Failed to read the BOM columns for the Fields page", {
+      logger.warning("Failed to read the BOM columns for the Fields page", {
         companyId,
         documentId,
         elementId,
@@ -184,12 +183,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   const reads = await Promise.all([
-    client
-      .from("companyIntegration")
-      .select("metadata")
-      .eq("id", ONSHAPE_V2_INTEGRATION_ID)
-      .eq("companyId", companyId)
-      .maybeSingle(),
+    getOnshapePanelIntegration(client, companyId),
     loadPartCustomFieldDefinitions(client, companyId),
     loadPlanOptions(client, companyId),
     // Changing where part numbers come from re-matches these on the next push.
@@ -208,7 +202,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const [integration, definitions, options, links] = reads;
   if (links.error) {
-    logger.warn("Failed to count the panel's item links", {
+    logger.warning("Failed to count the panel's item links", {
       companyId,
       error: links.error
     });
@@ -246,9 +240,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 /** Replace the property map, the description modes and the push defaults. */
 export async function action({ request }: ActionFunctionArgs) {
-  const api = carbonFor(
-    await requireOnshapePanelPermissions(request, { update: "settings" })
-  );
+  const { api } = await authorizePanel(request, {
+    "settings.integrations": "Edit"
+  });
   return panelResponse(
     await api.settings.saveOnshapePropertyMap(
       await request.json().catch(() => null)

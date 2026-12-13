@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
   useMode
 } from "@carbon/react";
-import { getColor } from "@carbon/utils";
+import { getColor } from "@carbon/utils/color";
 import type { ReactNode } from "react";
 import { AiOutlinePartition } from "react-icons/ai";
 import { FaCodePullRequest } from "react-icons/fa6";

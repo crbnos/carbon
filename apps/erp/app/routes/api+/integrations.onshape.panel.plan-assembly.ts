@@ -45,7 +45,7 @@ import {
   selectInBatches,
   withRefusedMethods
 } from "@carbon/ee/onshape";
-import { requireOnshapePanelPermissions } from "@carbon/ee/onshape/panel-session.server";
+import { authorizePanel } from "@carbon/ee/onshape/panel-session.server";
 import { drawingFileKey, readCurrentFiles } from "@carbon/jobs/onshape-assets";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -83,15 +83,10 @@ const FILE_READS_BUDGET_MS = 45_000;
 /** Plan an assembly push without writing; the apply reuses the stored plan. */
 export async function action({ request }: ActionFunctionArgs) {
   const fileReadsDeadline = Date.now() + FILE_READS_BUDGET_MS;
-  const { client, companyId, userId } = await requireOnshapePanelPermissions(
-    request,
-    {
-      create: "parts",
-      update: "parts",
-      // Re-pushing replaces the BOM lines an earlier push wrote.
-      delete: "parts"
-    }
-  );
+  const { client, companyId, userId } = await authorizePanel(request, {
+    // Full: re-pushing replaces the BOM lines an earlier push wrote.
+    "parts.parts": "Full"
+  });
 
   const parsed = payloadSchema.safeParse(
     await request.json().catch(() => null)
@@ -163,7 +158,7 @@ export async function action({ request }: ActionFunctionArgs) {
       missingColumns,
       bom: describeBomPayload(bom)
     };
-    logger.warn("Onshape BOM is missing required columns", {
+    logger.warning("Onshape BOM is missing required columns", {
       companyId,
       ...diagnostics
     });
@@ -428,7 +423,7 @@ export async function action({ request }: ActionFunctionArgs) {
     );
     assemblyElementIds = new Set(assemblies.map((element) => element.id));
   } catch (error) {
-    logger.warn("Onshape assembly list failed", {
+    logger.warning("Onshape assembly list failed", {
       companyId,
       documentId,
       error
@@ -523,7 +518,11 @@ export async function action({ request }: ActionFunctionArgs) {
         try {
           return await read();
         } catch (error) {
-          logger.warn("Onshape state read failed", { companyId, label, error });
+          logger.warning("Onshape state read failed", {
+            companyId,
+            label,
+            error
+          });
           return null;
         }
       }
@@ -576,7 +575,7 @@ export async function action({ request }: ActionFunctionArgs) {
       );
     }
   } catch (error) {
-    logger.warn("Current file check failed", { companyId, error });
+    logger.warning("Current file check failed", { companyId, error });
     fileWarnings.push(
       "Carbon couldn't check which files the items already have, so every pick counts as an export."
     );

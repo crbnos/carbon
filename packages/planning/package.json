@@ -9,7 +9,6 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",
-    "lint": "biome lint --write ",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -25,6 +24,7 @@
   "devDependencies": {
     "@carbon/config": "workspace:*",
     "@supabase/supabase-js": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

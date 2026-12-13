@@ -106,8 +106,10 @@ export const WORK_CENTERS = [
   }
 ];
 
-// Link work centers to processes. Most cells are capable of several — the
-// integration cell in particular absorbs subassembly work when it is idle.
+/**
+ * Link work centers to processes. Most cells are capable of several — the
+ * integration cell in particular absorbs subassembly work when it is idle.
+ */
 export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["CNC Mill Cell", "CNC Machining"],
   ["CNC Mill Cell", "Sheet Metal Fabrication"],
@@ -156,8 +158,10 @@ export const PLANT: PlantSpec = {
   timezone: "America/New_York"
 };
 
-// Three shifts — an automation shop running near-continuous cells, unlike the
-// two-shift aerospace story.
+/**
+ * Three shifts — an automation shop running near-continuous cells, unlike the
+ * two-shift aerospace story.
+ */
 export const SHIFTS: ShiftSpec[] = [
   {
     name: "First Shift",
@@ -202,8 +206,10 @@ export const WAREHOUSES: WarehouseSpec[] = [
 
 export const STORAGE_TYPES = ["Shelf", "Bin", "Rack", "Quarantine"];
 
-// Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
-// error, so the racking rows are listed rather than generated.
+/**
+ * Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
+ * error, so the racking rows are listed rather than generated.
+ */
 export const SHELVES: ShelfSpec[] = [
   { name: "Aisle-A", warehouse: "Main", storageType: "Rack" },
   { name: "A1-L1", warehouse: "Main", storageType: "Bin", parent: "Aisle-A" },
@@ -230,8 +236,10 @@ export const PRINTER_ROUTE: PrinterRouteSpec = {
   printerUrl: "http://192.168.10.42:9100"
 };
 
-// Contractors are individuals who reference a supplierContact for their
-// identity, so they need an agency supplier to hang off.
+/**
+ * Contractors are individuals who reference a supplierContact for their
+ * identity, so they need an agency supplier to hang off.
+ */
 export const CONTRACTOR_AGENCY: ContractorAgencySpec = {
   name: "Keystone Technical Staffing",
   type: "Services",
@@ -260,28 +268,33 @@ export const CUSTOMERS = [
     type: "Automotive",
     status: "Active",
     phone: "+1-313-555-0100",
-    website: "https://lakeshoreauto.com"
+    website: "https://lakeshoreauto.com",
+    taxCode: "PA – Allegheny",
+    partNumberDisplay: "Theirs First" as const
   },
   {
     name: "Cascade Integration Group",
     type: "System Integrator",
     status: "Active",
     phone: "+1-503-555-0200",
-    website: "https://cascadeintegration.com"
+    website: "https://cascadeintegration.com",
+    taxCode: "PA – Allegheny"
   },
   {
     name: "Northwind Electronics",
     type: "Electronics",
     status: "Active",
     phone: "+1-408-555-0300",
-    website: "https://northwindelectronics.com"
+    website: "https://northwindelectronics.com",
+    taxCode: "PA – Allegheny"
   },
   {
     name: "Alpine Research Institute",
     type: "Research",
     status: "Lead",
     phone: "+1-608-555-0400",
-    website: "https://alpineresearch.edu"
+    website: "https://alpineresearch.edu",
+    taxCode: "PA – Allegheny"
   }
 ];
 
@@ -337,7 +350,8 @@ export const SUPPLIERS = [
     stage: "Production" as const,
     type: "Motion Control",
     phone: "+1-847-555-0600",
-    website: "https://torqline.com"
+    website: "https://torqline.com",
+    partNumberDisplay: "Ours First" as const
   },
   {
     name: "Northgate Electronics",
@@ -490,7 +504,7 @@ export const SUPPLIER_CONTACTS = [
   }
 ];
 
-// Supplier processes for the contract manufacturer
+/** Supplier processes for the contract manufacturer */
 export const SUPPLIER_PROCESSES = [
   { supplier: "Kappa Contract Machining", process: "CNC Machining" },
   {
@@ -719,7 +733,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect harness dress points, cover seams and gearbox output seals for heat or vibration damage. Photograph any finding.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Harness dress points", required: false },
+              { label: "Cover seams", required: false },
+              { label: "Gearbox output seal", required: false }
+            ]
           }
         ]
       }
@@ -763,7 +783,7 @@ export const NO_QUOTE_REASONS = [
   "Strategic Hold"
 ];
 
-// Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date).
+/** Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date). */
 export const HOLIDAYS: HolidaySpec[] = [
   { name: "Founders Day", dateOffset: 40 },
   { name: "Automation Expo Shutdown", dateOffset: 100 },
@@ -778,8 +798,10 @@ export const TAGS: TagSpec[] = [
   { name: "Calibrated", table: "tool" }
 ];
 
-// Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
-// Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+/**
+ * Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
+ * Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+ */
 export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
   substances: [
     { name: "Polyoxymethylene", code: "POM" },
@@ -825,6 +847,15 @@ export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
 
 export const roboticsFoundation: FoundationData = {
   departments: DEPT_NAMES,
+  roles: [
+    {
+      name: "Buyer",
+      grants: [
+        { module: "Purchasing", level: "Edit" },
+        { module: "Inventory", level: "View" }
+      ]
+    }
+  ],
   abilities: ABILITIES,
   processes: PROCESSES,
   workCenters: WORK_CENTERS,
@@ -841,6 +872,56 @@ export const roboticsFoundation: FoundationData = {
   workCenterProcessLinks: WORK_CENTER_PROCESS_LINKS,
   customerTypes: CUSTOMER_TYPES,
   supplierTypes: SUPPLIER_TYPES,
+  taxAuthorities: [
+    { name: "Pennsylvania Department of Revenue" },
+    { name: "Allegheny County" }
+  ],
+  taxCodes: [
+    {
+      name: "PA – Allegheny",
+      countryCode: "US",
+      state: "PA",
+      components: [
+        {
+          name: "Pennsylvania State",
+          authority: "Pennsylvania Department of Revenue",
+          taxPercent: 6
+        },
+        {
+          name: "Allegheny County",
+          authority: "Allegheny County",
+          taxPercent: 1
+        }
+      ]
+    },
+    {
+      name: "Out of State – Exempt",
+      reportingCategory: "Exempt",
+      invoiceMessage: "Exempt from Pennsylvania sales tax",
+      countryCode: "US",
+      components: [
+        {
+          name: "Exempt",
+          authority: "Pennsylvania Department of Revenue",
+          taxPercent: 0
+        }
+      ]
+    },
+    {
+      name: "Use Tax 7%",
+      calculationType: "Reverse Charge",
+      reportingCategory: "Reverse Charge",
+      countryCode: "US",
+      state: "PA",
+      components: [
+        {
+          name: "Pennsylvania Use Tax",
+          authority: "Pennsylvania Department of Revenue",
+          taxPercent: 7
+        }
+      ]
+    }
+  ],
   costCenters: COST_CENTERS,
   noQuoteReasons: NO_QUOTE_REASONS,
   contractors: CONTRACTORS,

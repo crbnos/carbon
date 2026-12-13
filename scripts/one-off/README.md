@@ -15,7 +15,7 @@ application logic), and that is meaningless to run a second time.
 2. For each workspace, `ci/src/migrations.ts` applies migrations
    (`supabase db push`), then calls `runPendingScripts`.
 3. That reads the **target database's own** `scriptRun` table, runs the listed
-   scripts with no row there (`tsx <file>`, one subprocess each), and reads each
+   scripts with no row there (`oxnode <file>`, one subprocess each), and reads each
    exit code (`oneOffScriptOutcome` in `ci/src/one-off-scripts.ts`):
    - `0` — completed. The runner inserts the script's `scriptRun` row.
    - `75` (`ONE_OFF_SCRIPT_DEFERRED`, `EX_TEMPFAIL` in `sysexits.h`) — deferred.
@@ -89,7 +89,7 @@ Self-hosted instances get the same bookkeeping from `supabase db push` alone,
 with no control-plane table to replicate.
 
 `scriptRun` is deliberately not tenant-scoped — it has no `companyId` or
-`companyGroupId` — so `selectWipeableTables` in `company-backup.ts` cannot
+`companyGroupId` — so `selectWipeableTables` in `packages/jobs/src/backups/policy.ts` cannot
 select it and a company restore can never erase the ledger and cause a re-run.
 
 Note this is separate from the database **seed** (`packages/database/src/seed.ts`),

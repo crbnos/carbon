@@ -6,11 +6,11 @@ import type { ShortcutHelpEntry } from "@carbon/react";
 import { ShortcutHelpOverlay } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { MES_NAV_SHORTCUTS, SHORTCUTS, START_STOP_SHORTCUT } from "~/shortcuts";
+import { MES_NAV_SHORTCUTS, SHORTCUTS, START_STOP_SHORTCUT } from "#/shortcuts";
 
 /**
  * MES `?` help overlay. Every entry is built from the central shortcut
- * definitions in ~/shortcuts — never write a combo literal here.
+ * definitions in #/shortcuts — never write a combo literal here.
  */
 const ShortcutHelp = () => {
   const { t } = useLingui();

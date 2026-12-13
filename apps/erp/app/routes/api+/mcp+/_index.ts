@@ -8,12 +8,13 @@ import { createCatalogSearch, type McpServerDeps } from "@carbon/ee/mcp";
 import { serveMcpRequest } from "@carbon/ee/mcp.server";
 import { getAppUrl } from "@carbon/env";
 import { Ratelimit, redis } from "@carbon/kv";
-import { withLogContext } from "@carbon/logger/middleware.server";
-import { datetime, getRequestOrigin } from "@carbon/utils";
+import { addLogContext } from "@carbon/logger/context.server";
+import { datetime } from "@carbon/utils/datetime";
+import { getRequestOrigin } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import {
-  authenticateApiKey,
+  apiKeyContext,
   findOAuthToken,
   oauthContext
 } from "../v1+/lib/authenticate.server";
@@ -85,7 +86,7 @@ function addCorsHeaders(response: Response): Response {
  * is the house tool (the login limiter is the precedent). Keyed by USER, not by
  * token, so minting extra tokens does not multiply the allowance. Without this,
  * the OAuth branch was the one authenticated path with no rate limit at all —
- * it never touches requirePermissions, where the API-key limit lives.
+ * it never touches authorize, where the API-key limit lives.
  */
 const OAUTH_RATE_LIMIT = 60;
 const oauthRatelimit = new Ratelimit({
@@ -155,17 +156,19 @@ async function resolveAuth(request: Request): Promise<{
           throw make429Response(rl.reset, rl.remaining);
         }
 
-        const ctx = await oauthContext(identity);
+        const ctx = await oauthContext(identity, request);
         if (ctx) return { ctx, request };
       }
 
       throw make401Response(request);
     }
 
-    // Fall back to carbon-key auth
+    // Fall back to carbon-key auth. Same helper as the v1 HTTP transport; the
+    // MCP engine gets the request with the key as its `carbon-key` header.
+    const ctx = await apiKeyContext(request, token);
     const headers = new Headers(request.headers);
     headers.set("carbon-key", token);
-    request = new Request(request, { headers });
+    return { ctx, request: new Request(request, { headers }) };
   }
 
   // No Authorization header at all — return 401 for OAuth discovery
@@ -173,40 +176,35 @@ async function resolveAuth(request: Request): Promise<{
     throw make401Response(request);
   }
 
-  // `request` here carries the carbon-key header for both entry forms
-  // (`Bearer crbn_…` was rewritten above). Same helper as the v1 HTTP transport,
-  // so the requirePermissions-then-read-scopes dance exists once.
   const rawKey = request.headers.get("carbon-key") ?? "";
   return {
-    ctx: await authenticateApiKey(request.url, rawKey),
+    ctx: await apiKeyContext(request, rawKey),
     request
   };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   const { ctx, request: authedRequest } = await resolveAuth(request);
+  addLogContext({
+    companyId: ctx.companyId,
+    userId: ctx.userId,
+    authKind: ctx.authKind
+  });
 
-  // Stamp the authenticated identity into the logging context so every log
-  // line in this request carries it alongside the middleware's requestId.
   let response: Response;
   try {
-    response = await withLogContext(
-      { companyId: ctx.companyId, userId: ctx.userId, authKind: ctx.authKind },
-      async () => {
-        // The agent is told what "today" is; it has to be the company's day, not
-        // the server's, or every relative-date tool call it makes lands a day off.
-        // `serveMcpRequest` embeds the MCP entitlement LOCK (Business+), covering
-        // every auth path since both resolve to an authed context first — it
-        // throws `EntitlementError` for community/starter, caught below as 402.
-        return serveMcpRequest(
-          authedRequest,
-          ctx,
-          datetime
-            .today(await getCompanyTimeZone(ctx.client, ctx.companyId))
-            .toString(),
-          await loadMcpDeps()
-        );
-      }
+    // The agent is told what "today" is; it has to be the company's day, not
+    // the server's, or every relative-date tool call it makes lands a day off.
+    // `serveMcpRequest` embeds the MCP entitlement LOCK (Business+), covering
+    // every auth path since both resolve to an authed context first — it
+    // throws `EntitlementError` for community/starter, caught below as 402.
+    response = await serveMcpRequest(
+      authedRequest,
+      ctx,
+      datetime
+        .today(await getCompanyTimeZone(ctx.client, ctx.companyId))
+        .toString(),
+      await loadMcpDeps()
     );
   } catch (err) {
     if (err instanceof EntitlementError) {

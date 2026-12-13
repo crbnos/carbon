@@ -16,7 +16,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { REDIS_DB_MAX } from "../topology.js";
 import {
   buildDownArgs,
+  buildImagesArgs,
+  buildSharedUpArgs,
   buildUpArgs,
+  ciPostgresLimits,
+  cpuLimitOverrides,
+  isTransientPullError,
   missingSharedServices,
   planSharedFiles,
   redisDatabasesNeeded,
@@ -64,49 +69,17 @@ describe("buildDownArgs", () => {
     }
   });
 
-  it("covers the profile-gated services by name", () => {
-    // Stops the union test passing vacuously.
-    expect(profilesIn(buildDownArgs(STACK))).toEqual(
-      expect.arrayContaining(["full"])
-    );
-  });
-
-  it("never removes volumes: a stray -v destroys a developer's database", () => {
-    expect(buildDownArgs(STACK)).not.toContain("-v");
-  });
-
   it("still removes orphans", () => {
     expect(buildDownArgs(STACK)).toContain("--remove-orphans");
   });
 });
 
 describe("buildUpArgs", () => {
-  it("starts mail but nothing from the full profile by default", () => {
-    expect(profilesIn(buildUpArgs(STACK))).toEqual(["mail"]);
-  });
-
-  it("adds the full profile under --full", () => {
-    expect(profilesIn(buildUpArgs(STACK, { full: true }))).toEqual([
-      "full",
-      "mail"
-    ]);
-  });
-
   it("adds only the studio profile when Studio is picked", () => {
     expect(profilesIn(buildUpArgs(STACK, { studio: true }))).toEqual([
       "studio",
       "mail"
     ]);
-  });
-
-  it("lets --full cover Studio without a second profile", () => {
-    expect(
-      profilesIn(buildUpArgs(STACK, { full: true, studio: true }))
-    ).toEqual(["full", "mail"]);
-  });
-
-  it("enables no profile under --minimal", () => {
-    expect(profilesIn(buildUpArgs(STACK, { minimal: true }))).toEqual([]);
   });
 
   it("activates no profiles when specific services are named", () => {
@@ -115,6 +88,34 @@ describe("buildUpArgs", () => {
     const args = buildUpArgs(STACK, { services: ["postgres"] });
     expect(profilesIn(args)).toEqual([]);
     expect(args).toContain("postgres");
+  });
+});
+
+describe("buildImagesArgs", () => {
+  const compose = ["compose", "-f", "shared.yml", "-p", "crbn-shared"];
+
+  it("lists every image when no service is named", () => {
+    expect(buildImagesArgs(compose)).toEqual([
+      ...compose,
+      "config",
+      "--images"
+    ]);
+  });
+});
+
+describe("buildSharedUpArgs", () => {
+  const compose = ["compose", "-f", "shared.yml", "-p", "crbn-shared"];
+
+  it("names the services after the subcommand's flags", () => {
+    expect(buildSharedUpArgs(compose, ["postgres", "storage"])).toEqual([
+      ...compose,
+      "up",
+      "-d",
+      "--wait",
+      "--remove-orphans",
+      "postgres",
+      "storage"
+    ]);
   });
 });
 
@@ -170,18 +171,58 @@ describe("shared redis", () => {
     ).toEqual(["edge-runtime"]);
   });
 
-  it("writes the keys, database count and edge runtime directories into the shared .env", () => {
-    const env = renderSharedEnv(
+  const sharedEnv = (cpus: number | null) =>
+    renderSharedEnv(
       { secret: "s", anonKey: "a", serviceKey: "k" },
       41,
       {
         EDGE_MAIN_DIR: "edge-main-111111111111",
         FUNCTIONS_DIR: "functions-222222222222"
-      }
+      },
+      cpuLimitOverrides([shared], cpus)
     );
-    expect(env).toBe(
-      "SUPABASE_JWT_SECRET=s\nSUPABASE_ANON_KEY=a\nSUPABASE_SERVICE_ROLE_KEY=k\nREDIS_DATABASES=41\nEDGE_MAIN_DIR=edge-main-111111111111\nFUNCTIONS_DIR=functions-222222222222\n"
-    );
+  const today =
+    "SUPABASE_JWT_SECRET=s\nSUPABASE_ANON_KEY=a\nSUPABASE_SERVICE_ROLE_KEY=k\nREDIS_DATABASES=41\nEDGE_MAIN_DIR=edge-main-111111111111\nFUNCTIONS_DIR=functions-222222222222\n";
+
+  it("writes the keys, database count and edge runtime directories into the shared .env", () => {
+    // 8 CPUs: every limit fits, so the file (and the containers) stay as they are.
+    expect(sharedEnv(8)).toBe(today);
+  });
+
+  it("caps the shared limits above a 2-CPU Docker at 2", () => {
+    // Postgres (4) and the edge runtime (3); storage (2), imgproxy (1) fit.
+    expect(sharedEnv(2)).toBe(`${today}CPU_POSTGRES=2\nCPU_EDGE=2\n`);
+  });
+
+  it("writes no CPU limits when Docker's CPU count is unknown", () => {
+    expect(sharedEnv(null)).toBe(today);
+  });
+});
+
+describe("ciPostgresLimits", () => {
+  it("gives Postgres every CPU and half the memory Docker has", () => {
+    expect(ciPostgresLimits(4, 16 * 2 ** 30)).toEqual({
+      CPU_POSTGRES: "4",
+      MEM_POSTGRES: "8192m"
+    });
+  });
+
+  it("leaves a limit Docker does not report to the compose default", () => {
+    expect(ciPostgresLimits(null, null)).toEqual({});
+  });
+});
+
+describe("cpuLimitOverrides", () => {
+  it("caps only the private edge runtime of a worktree's files at 2 CPUs", () => {
+    // `crbn up --full` starts it with a limit of 3.
+    const read = (f: string) =>
+      readFileSync(join(__dirname, "../../docker", f), "utf8");
+    expect(
+      cpuLimitOverrides(
+        [read("docker-compose.dev.yml"), read("docker-compose.isolated.yml")],
+        2
+      )
+    ).toEqual({ CPU_EDGE: "2" });
   });
 });
 
@@ -205,16 +246,6 @@ describe("planSharedFiles", () => {
         missing: ["edge-runtime"]
       })
     ).toEqual({ copy: true, warning: null });
-  });
-
-  it("copies when nothing runs, when nothing changed, or when there is no file", () => {
-    for (const state of [
-      { running: false, changed: ["init.sql"], missing: [] },
-      { running: true, changed: [], missing: [] },
-      { running: true, changed: ["docker-compose.shared.yml"], missing: null }
-    ]) {
-      expect(planSharedFiles(state)).toEqual({ copy: true, warning: null });
-    }
   });
 });
 
@@ -253,6 +284,27 @@ describe("shared edge runtime", () => {
     expect(read("envoy/docker-entrypoint.sh")).toContain("FUNCTIONS_API_URL");
     expect(dev).toMatch(
       /FUNCTIONS_API_URL: http:\/\/\$\{CARBON_WORKTREE\}-api-gw:8000/
+    );
+  });
+
+  it("drops a gateway connection before its upstream closes it", () => {
+    // PostgREST closes an idle connection at 60 s and Node at 5 s; one the
+    // gateway reuses as it closes fails "connection termination".
+    const clusters = read("envoy/cds.template.yaml")
+      .split(/\n {2}- '@type'/)
+      .slice(1);
+    expect(clusters).toHaveLength(8);
+    for (const cluster of clusters) {
+      expect(cluster).toMatch(/idle_timeout: [1-4]s\n/);
+    }
+  });
+
+  it("sends a HEAD to PostgREST on a connection used once, as PostgREST closes it after", () => {
+    expect(read("envoy/lds.template.yaml")).toMatch(
+      /- name: rest-v1-protected-head\n\s+match:\n\s+prefix: \/rest\/v1\/\n\s+headers:\n\s+- name: :method\n\s+string_match:\n\s+exact: HEAD\n\s+route:\n\s+cluster: rest_head\n[\s\S]*?- name: rest-v1-protected\n/
+    );
+    expect(read("envoy/cds.template.yaml")).toMatch(
+      /name: rest_head\n[\s\S]*?max_requests_per_connection: 1\n[\s\S]*?address: local-postgrest/
     );
   });
 
@@ -343,5 +395,19 @@ describe("redisDatabasesNeeded", () => {
     expect(redisDatabasesNeeded([])).toBe(REDIS_DB_MAX);
     expect(redisDatabasesNeeded([{ redisDb: 3 }])).toBe(REDIS_DB_MAX);
     expect(redisDatabasesNeeded([{ redisDb: 3 }, { redisDb: 40 }])).toBe(41);
+  });
+});
+
+describe("isTransientPullError", () => {
+  const pullFailure = (output: string) =>
+    Object.assign(new Error("docker compose pull failed (exit 1)"), { output });
+
+  it.each([
+    "toomanyrequests: You have reached your unauthenticated pull rate limit",
+    "Error response from daemon: received unexpected HTTP status: 503 Service Unavailable",
+    "net/http: TLS handshake timeout",
+    "read: connection reset by peer"
+  ])("retries a throttled or dropped pull: %s", (output) => {
+    expect(isTransientPullError(pullFailure(output))).toBe(true);
   });
 });

@@ -2,15 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { elementEarnedValueValidator } from "@carbon/ee/project-control";
 import { validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -32,8 +30,6 @@ import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "project-element");
-
 export const handle: Handle = {
   breadcrumb: (
     _params: unknown,
@@ -42,8 +38,8 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "projects"
+  const { client, companyId, userId } = await authorize(request, {
+    "projects.projects": "View"
   });
 
   const { projectId, elementId } = params;
@@ -63,15 +59,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   );
   if (page.error || !page.data) {
-    logger.error("Failed to load project element", {
-      companyId,
-      projectId,
-      elementId,
-      error: page.error
-    });
     throw redirect(
       path.to.projectElements(projectId),
-      await flash(request, error(page.error, "Failed to load the element"))
+      await flash(
+        request,
+        error(page.error, "Failed to load the element", {
+          projectId,
+          elementId
+        })
+      )
     );
   }
 
@@ -96,8 +92,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await requirePermissions(request, {
-    update: "projects"
+  const { api, client, companyId } = await authorize(request, {
+    "projects.projects": "Edit"
   });
   const { projectId, elementId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -131,7 +127,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     };
   }
 
-  const api = await carbon(request);
   const result = await api.projects.updateProjectElementEarnedValue({
     ...validation.data,
     projectId

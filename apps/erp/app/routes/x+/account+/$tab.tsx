@@ -3,12 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { isAccountSettingsTab } from "@carbon/account";
-import { redirect, redirectBeforeLoaders } from "@carbon/utils";
+import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
-// Account settings is a modal now. The old pages stay as links into it —
-// emails, the MES and the notification bell still point here.
+/**
+ * Account settings is a modal now. The old pages stay as links into it —
+ * emails, the MES and the notification bell still point here.
+ */
 export async function loader({ params }: LoaderFunctionArgs) {
   // The old theme page is the Appearance pane now.
   const requested = params.tab === "theme" ? "appearance" : params.tab;

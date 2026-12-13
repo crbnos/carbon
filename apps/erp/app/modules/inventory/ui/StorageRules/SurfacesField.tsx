@@ -10,11 +10,12 @@ import {
   FormErrorMessage,
   FormLabel
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import {
   SURFACES_BY_TARGET_TYPE,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import {
@@ -133,9 +134,9 @@ export default function SurfacesField<S extends string = TransactionSurface>({
 
   // Mirror selection up to the form. Identity of `onSurfacesChange` not
   // tracked — parent wraps in `useCallback` if it needs stability.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: callback identity intentionally untracked
   useEffect(() => {
     onSurfacesChange?.(selected);
+    // oxlint-disable-next-line react/exhaustive-deps -- callback identity intentionally untracked
   }, [selected]);
 
   let options: ChoiceSelectOption<S>[];
@@ -171,7 +172,7 @@ export default function SurfacesField<S extends string = TransactionSurface>({
   };
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel isOptional={isOptional} htmlFor={name}>
         {label ?? t`Triggers`}
       </FormLabel>

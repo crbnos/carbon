@@ -8,10 +8,12 @@ import {
   requireBackupAccess
 } from "~/modules/settings/settings.service";
 
-// Polled by the restore progress modal. No marker answers "gone", which the
-// modal reads by phase: during a restore the job hasn't written its first
-// heartbeat yet; during a revert the revert finished (it deletes the marker). A
-// read error answers "unreadable" instead, so it is never taken for either.
+/**
+ * Polled by the restore progress modal. No marker answers "gone", which the
+ * modal reads by phase: during a restore the job hasn't written its first
+ * heartbeat yet; during a revert the revert finished (it deletes the marker). A
+ * read error answers "unreadable" instead, so it is never taken for either.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await requireBackupAccess(request, {
     allowLapsed: true

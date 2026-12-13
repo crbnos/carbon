@@ -19,13 +19,13 @@ export const TABLE_VIEW_COMPANIONS: Record<
   salesInvoice: {
     viewTable: "salesInvoices",
     viewSlug: "sales-invoices",
-    viewModule: "invoicing",
+    viewModule: "invoicing"
   },
   purchaseInvoice: {
     viewTable: "purchaseInvoices",
     viewSlug: "purchase-invoices",
-    viewModule: "invoicing",
-  },
+    viewModule: "invoicing"
+  }
 };
 
 /**
@@ -38,11 +38,11 @@ export const VIEW_TABLE_COMPANIONS: Record<
   salesInvoices: {
     tableTable: "salesInvoice",
     tableSlug: "sales-invoice",
-    tableModule: "invoicing",
+    tableModule: "invoicing"
   },
   purchaseInvoices: {
     tableTable: "purchaseInvoice",
     tableSlug: "purchase-invoice",
-    tableModule: "invoicing",
-  },
+    tableModule: "invoicing"
+  }
 };

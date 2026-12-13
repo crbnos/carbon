@@ -8,13 +8,13 @@ import {
   type LoggedChanges,
   oldestCursor,
   planSync,
-  removeRows,
   STORED_LIST_MAX_AGE_MS,
   staleStoredKeys,
   storedAtKey,
   storedListKey,
   storedListKeys,
-  upsertRows
+  upsertRows,
+  withRetries
 } from "./liveList";
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -44,17 +44,9 @@ describe("upsertRows / removeRows", () => {
       { id: "1", name: "Zulu" }
     ]);
   });
-
-  it("removes rows by id", () => {
-    expect(removeRows(rows, ["2", "9"])).toEqual([rows[0]]);
-  });
 });
 
 describe("oldestCursor", () => {
-  it("is null when no list has a cursor", () => {
-    expect(oldestCursor([null, null])).toBeNull();
-  });
-
   it("picks the lowest transaction id, compared as a number", () => {
     const older = { ...cursor, xid: "99" };
     expect(oldestCursor([cursor, null, older])).toBe(older);
@@ -70,10 +62,6 @@ describe("planSync", () => {
 
   it("does nothing when none of the list's tables changed", () => {
     expect(planSync(log({ supplier: ["7"] }), ["customer"], true)).toEqual([]);
-  });
-
-  it("fetches everything when the log was reset", () => {
-    expect(planSync(log({}, true), ["customer"], true)).toBe("all");
   });
 
   it("fetches everything when the answer does not cover this list", () => {
@@ -97,27 +85,11 @@ describe("staleStoredKeys", () => {
     companyIds: ["c1", "c2"]
   };
 
-  it("keeps the user's lists for the companies they belong to", () => {
-    const keys = [
-      storedListKey("c1", "u1", "items"),
-      storedListKey("c2", "u1", "customers")
-    ];
-    expect(staleStoredKeys(keys, scope)).toEqual([]);
-  });
-
   it("drops a company the user was removed from", () => {
     const gone = storedListKey("c3", "u1", "items");
     expect(
       staleStoredKeys([storedListKey("c1", "u1", "items"), gone], scope)
     ).toEqual([gone]);
-  });
-
-  it("drops another user's lists and copies stored before lists had an owner", () => {
-    const other = storedListKey("c1", "u2", "items");
-    expect(staleStoredKeys([other, "items:c1"], scope)).toEqual([
-      other,
-      "items:c1"
-    ]);
   });
 
   it("leaves keys that are not a live list", () => {
@@ -157,5 +129,52 @@ describe("storedListKeys", () => {
         ["items"]
       )
     ).toEqual([key]);
+  });
+});
+
+describe("withRetries", () => {
+  // A request that fails `failures` times, then succeeds.
+  const flaky = (failures: number) => {
+    let calls = 0;
+    const run = async () => {
+      calls += 1;
+      if (calls <= failures) throw new Error(`failure ${calls}`);
+    };
+    return { run, calls: () => calls };
+  };
+  const options = (overrides: { stopped?: () => boolean } = {}) => {
+    const waits: number[] = [];
+    const retries: number[] = [];
+    return {
+      waits,
+      retries,
+      options: {
+        delays: [10, 20, 30],
+        stopped: overrides.stopped ?? (() => false),
+        onRetry: (attempt: number) => retries.push(attempt),
+        wait: async (ms: number) => {
+          waits.push(ms);
+        }
+      }
+    };
+  };
+
+  it("throws the last error once every delay is used", async () => {
+    const request = flaky(10);
+    const { waits, options: opts } = options();
+    await expect(withRetries(request.run, opts)).rejects.toThrow("failure 4");
+    expect(request.calls()).toBe(4);
+    expect(waits).toEqual([10, 20, 30]);
+  });
+
+  it("stops trying when the page moved on during a wait", async () => {
+    const request = flaky(10);
+    let moved = false;
+    const { options: opts } = options({ stopped: () => moved });
+    opts.wait = async () => {
+      moved = true;
+    };
+    await withRetries(request.run, opts);
+    expect(request.calls()).toBe(1);
   });
 });

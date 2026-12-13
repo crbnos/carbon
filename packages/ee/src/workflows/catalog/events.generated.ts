@@ -1,5 +1,6 @@
 // GENERATED FILE — do not edit. Run `pnpm run generate:workflow-catalog`.
 
+import type { EventPermission } from "../definition/catalog";
 import type { ValueType } from "../definition/types";
 import type { BuiltEvent } from "./build";
 
@@ -12,7 +13,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "accountManagerId" }
   },
   "customer.assignee.changed": {
@@ -21,12 +22,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "assignee" }
   },
   "customer.created": {
     outputs: { record: { kind: "entity", of: "customer" } },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "INSERT" }
   },
   "customer.currencyCode.changed": {
@@ -35,7 +36,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "currencyCode" }
   },
   "customer.customerStatusId.changed": {
@@ -44,7 +45,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "customerStatusId" }
   },
   "customer.customerTypeId.changed": {
@@ -53,12 +54,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "customerTypeId" }
   },
   "customer.deleted": {
     outputs: { record: { kind: "entity", of: "customer" } },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "DELETE" }
   },
   "customer.name.changed": {
@@ -67,7 +68,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "name" }
   },
   "customer.salesContactId.changed": {
@@ -76,7 +77,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "customer" },
       after: { kind: "entity", of: "customer" }
     },
-    permission: "sales",
+    permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "salesContactId" }
   },
   "inventory.receiptPosted": {
@@ -84,7 +85,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       receipt: { kind: "entity", of: "receipt" },
       postedBy: { kind: "entity", of: "user" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { moment: "inventory.receiptPosted" }
   },
   "inventory.shipmentPosted": {
@@ -92,7 +93,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       shipment: { kind: "entity", of: "shipment" },
       postedBy: { kind: "entity", of: "user" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { moment: "inventory.shipmentPosted" }
   },
   "invoicing.purchaseInvoicePosted": {
@@ -100,7 +101,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       purchaseInvoice: { kind: "entity", of: "purchaseInvoice" },
       postedBy: { kind: "entity", of: "user" }
     },
-    permission: "invoicing",
+    permission: "invoicing.purchaseInvoices",
     match: { moment: "invoicing.purchaseInvoicePosted" }
   },
   "invoicing.salesInvoicePosted": {
@@ -108,7 +109,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       salesInvoice: { kind: "entity", of: "salesInvoice" },
       postedBy: { kind: "entity", of: "user" }
     },
-    permission: "invoicing",
+    permission: "invoicing.salesInvoices",
     match: { moment: "invoicing.salesInvoicePosted" }
   },
   "item.active.changed": {
@@ -117,7 +118,13 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "active" }
   },
   "item.assignee.changed": {
@@ -126,12 +133,24 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "assignee" }
   },
   "item.created": {
     outputs: { record: { kind: "entity", of: "item" } },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "INSERT" }
   },
   "item.defaultMethodType.changed": {
@@ -140,12 +159,24 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "defaultMethodType" }
   },
   "item.deleted": {
     outputs: { record: { kind: "entity", of: "item" } },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "DELETE" }
   },
   "item.itemTrackingType.changed": {
@@ -154,7 +185,13 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "itemTrackingType" }
   },
   "item.name.changed": {
@@ -163,7 +200,13 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "name" }
   },
   "item.replenishmentSystem.changed": {
@@ -172,7 +215,13 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "replenishmentSystem" }
   },
   "item.revisionStatus.changed": {
@@ -181,7 +230,13 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "revisionStatus" }
   },
   "item.unitOfMeasureCode.changed": {
@@ -190,7 +245,13 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "item" },
       after: { kind: "entity", of: "item" }
     },
-    permission: "parts",
+    permission: [
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ],
     match: { table: "item", operation: "UPDATE", field: "unitOfMeasureCode" }
   },
   "job.assignee.changed": {
@@ -199,12 +260,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "assignee" }
   },
   "job.created": {
     outputs: { record: { kind: "entity", of: "job" } },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "INSERT" }
   },
   "job.deadlineType.changed": {
@@ -213,12 +274,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "deadlineType" }
   },
   "job.deleted": {
     outputs: { record: { kind: "entity", of: "job" } },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "DELETE" }
   },
   "job.dueDate.changed": {
@@ -227,7 +288,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "dueDate" }
   },
   "job.priority.changed": {
@@ -236,7 +297,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "priority" }
   },
   "job.quantity.changed": {
@@ -245,7 +306,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "quantity" }
   },
   "job.scrapQuantity.changed": {
@@ -254,7 +315,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "scrapQuantity" }
   },
   "job.startDate.changed": {
@@ -263,7 +324,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "startDate" }
   },
   "job.status.changed": {
@@ -272,8 +333,40 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "job" },
       after: { kind: "entity", of: "job" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "status" }
+  },
+  "materialRequest.created": {
+    outputs: { record: { kind: "entity", of: "materialRequest" } },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "INSERT" }
+  },
+  "materialRequest.deleted": {
+    outputs: { record: { kind: "entity", of: "materialRequest" } },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "DELETE" }
+  },
+  "materialRequest.locationId.changed": {
+    outputs: {
+      record: { kind: "entity", of: "materialRequest" },
+      before: { kind: "entity", of: "materialRequest" },
+      after: { kind: "entity", of: "materialRequest" }
+    },
+    permission: "inventory.pickingLists",
+    match: {
+      table: "materialRequest",
+      operation: "UPDATE",
+      field: "locationId"
+    }
+  },
+  "materialRequest.status.changed": {
+    outputs: {
+      record: { kind: "entity", of: "materialRequest" },
+      before: { kind: "entity", of: "materialRequest" },
+      after: { kind: "entity", of: "materialRequest" }
+    },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "UPDATE", field: "status" }
   },
   "nonConformance.assignee.changed": {
     outputs: {
@@ -281,7 +374,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "assignee" }
   },
   "nonConformance.closeDate.changed": {
@@ -290,17 +383,17 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "closeDate" }
   },
   "nonConformance.created": {
     outputs: { record: { kind: "entity", of: "nonConformance" } },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "INSERT" }
   },
   "nonConformance.deleted": {
     outputs: { record: { kind: "entity", of: "nonConformance" } },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "DELETE" }
   },
   "nonConformance.dueDate.changed": {
@@ -309,7 +402,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "dueDate" }
   },
   "nonConformance.locationId.changed": {
@@ -318,7 +411,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "locationId" }
   },
   "nonConformance.nonConformanceTypeId.changed": {
@@ -327,7 +420,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: {
       table: "nonConformance",
       operation: "UPDATE",
@@ -340,7 +433,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "priority" }
   },
   "nonConformance.quantity.changed": {
@@ -349,7 +442,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "quantity" }
   },
   "nonConformance.source.changed": {
@@ -358,7 +451,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "source" }
   },
   "nonConformance.status.changed": {
@@ -367,7 +460,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "nonConformance" },
       after: { kind: "entity", of: "nonConformance" }
     },
-    permission: "quality",
+    permission: "quality.issues",
     match: { table: "nonConformance", operation: "UPDATE", field: "status" }
   },
   "production.jobHeld": {
@@ -375,7 +468,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       job: { kind: "entity", of: "job" },
       heldBy: { kind: "entity", of: "user" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { moment: "production.jobHeld" }
   },
   "production.jobOperationCompleted": {
@@ -384,7 +477,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       jobOperation: { kind: "entity", of: "jobOperation" },
       completedBy: { kind: "entity", of: "user" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { moment: "production.jobOperationCompleted" }
   },
   "production.jobReleased": {
@@ -392,7 +485,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       job: { kind: "entity", of: "job" },
       releasedBy: { kind: "entity", of: "user" }
     },
-    permission: "production",
+    permission: "production.jobs",
     match: { moment: "production.jobReleased" }
   },
   "purchaseOrder.assignee.changed": {
@@ -401,17 +494,17 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "UPDATE", field: "assignee" }
   },
   "purchaseOrder.created": {
     outputs: { record: { kind: "entity", of: "purchaseOrder" } },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "INSERT" }
   },
   "purchaseOrder.deleted": {
     outputs: { record: { kind: "entity", of: "purchaseOrder" } },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "DELETE" }
   },
   "purchaseOrder.orderDate.changed": {
@@ -420,7 +513,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "UPDATE", field: "orderDate" }
   },
   "purchaseOrder.purchaseOrderType.changed": {
@@ -429,7 +522,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: {
       table: "purchaseOrder",
       operation: "UPDATE",
@@ -442,7 +535,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "UPDATE", field: "status" }
   },
   "purchaseOrder.supplierId.changed": {
@@ -451,7 +544,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "UPDATE", field: "supplierId" }
   },
   "purchaseOrder.supplierLocationId.changed": {
@@ -460,7 +553,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: {
       table: "purchaseOrder",
       operation: "UPDATE",
@@ -473,7 +566,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: {
       table: "purchaseOrder",
       operation: "UPDATE",
@@ -486,7 +579,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "purchaseOrder" },
       after: { kind: "entity", of: "purchaseOrder" }
     },
-    permission: "purchasing",
+    permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "UPDATE", field: "tags" }
   },
   "quote.assignee.changed": {
@@ -495,7 +588,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "assignee" }
   },
   "quote.completedDate.changed": {
@@ -504,12 +597,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "completedDate" }
   },
   "quote.created": {
     outputs: { record: { kind: "entity", of: "quote" } },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "INSERT" }
   },
   "quote.customerId.changed": {
@@ -518,12 +611,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "customerId" }
   },
   "quote.deleted": {
     outputs: { record: { kind: "entity", of: "quote" } },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "DELETE" }
   },
   "quote.dueDate.changed": {
@@ -532,7 +625,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "dueDate" }
   },
   "quote.estimatorId.changed": {
@@ -541,7 +634,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "estimatorId" }
   },
   "quote.expirationDate.changed": {
@@ -550,7 +643,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "expirationDate" }
   },
   "quote.salesPersonId.changed": {
@@ -559,7 +652,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "salesPersonId" }
   },
   "quote.status.changed": {
@@ -568,7 +661,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "quote" },
       after: { kind: "entity", of: "quote" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { table: "quote", operation: "UPDATE", field: "status" }
   },
   "receipt.assignee.changed": {
@@ -577,17 +670,17 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "assignee" }
   },
   "receipt.created": {
     outputs: { record: { kind: "entity", of: "receipt" } },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "INSERT" }
   },
   "receipt.deleted": {
     outputs: { record: { kind: "entity", of: "receipt" } },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "DELETE" }
   },
   "receipt.invoiced.changed": {
@@ -596,7 +689,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "invoiced" }
   },
   "receipt.locationId.changed": {
@@ -605,7 +698,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "locationId" }
   },
   "receipt.postingDate.changed": {
@@ -614,7 +707,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "postingDate" }
   },
   "receipt.sourceDocument.changed": {
@@ -623,7 +716,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "sourceDocument" }
   },
   "receipt.status.changed": {
@@ -632,7 +725,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "status" }
   },
   "receipt.supplierId.changed": {
@@ -641,15 +734,23 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "receipt" },
       after: { kind: "entity", of: "receipt" }
     },
-    permission: "inventory",
+    permission: "inventory.receipts",
     match: { table: "receipt", operation: "UPDATE", field: "supplierId" }
+  },
+  "sales.deliveryDateOverridden": {
+    outputs: {
+      salesOrder: { kind: "entity", of: "salesOrder" },
+      overriddenBy: { kind: "entity", of: "user" }
+    },
+    permission: "sales.salesOrders",
+    match: { moment: "sales.deliveryDateOverridden" }
   },
   "sales.quoteAccepted": {
     outputs: {
       quote: { kind: "entity", of: "quote" },
       salesOrder: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { moment: "sales.quoteAccepted" }
   },
   "sales.quoteSent": {
@@ -657,7 +758,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       quote: { kind: "entity", of: "quote" },
       sentBy: { kind: "entity", of: "user" }
     },
-    permission: "sales",
+    permission: "sales.quotes",
     match: { moment: "sales.quoteSent" }
   },
   "salesOrder.assignee.changed": {
@@ -666,7 +767,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "assignee" }
   },
   "salesOrder.completedDate.changed": {
@@ -675,12 +776,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "completedDate" }
   },
   "salesOrder.created": {
     outputs: { record: { kind: "entity", of: "salesOrder" } },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "INSERT" }
   },
   "salesOrder.customerId.changed": {
@@ -689,7 +790,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "customerId" }
   },
   "salesOrder.customerReference.changed": {
@@ -698,7 +799,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: {
       table: "salesOrder",
       operation: "UPDATE",
@@ -707,7 +808,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
   },
   "salesOrder.deleted": {
     outputs: { record: { kind: "entity", of: "salesOrder" } },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "DELETE" }
   },
   "salesOrder.locationId.changed": {
@@ -716,7 +817,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "locationId" }
   },
   "salesOrder.orderDate.changed": {
@@ -725,7 +826,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "orderDate" }
   },
   "salesOrder.salesPersonId.changed": {
@@ -734,7 +835,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "salesPersonId" }
   },
   "salesOrder.status.changed": {
@@ -743,7 +844,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "salesOrder" },
       after: { kind: "entity", of: "salesOrder" }
     },
-    permission: "sales",
+    permission: "sales.salesOrders",
     match: { table: "salesOrder", operation: "UPDATE", field: "status" }
   },
   "shipment.assignee.changed": {
@@ -752,12 +853,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "assignee" }
   },
   "shipment.created": {
     outputs: { record: { kind: "entity", of: "shipment" } },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "INSERT" }
   },
   "shipment.customerId.changed": {
@@ -766,12 +867,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "customerId" }
   },
   "shipment.deleted": {
     outputs: { record: { kind: "entity", of: "shipment" } },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "DELETE" }
   },
   "shipment.locationId.changed": {
@@ -780,7 +881,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "locationId" }
   },
   "shipment.postingDate.changed": {
@@ -789,7 +890,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "postingDate" }
   },
   "shipment.shippingMethodId.changed": {
@@ -798,7 +899,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "shippingMethodId" }
   },
   "shipment.status.changed": {
@@ -807,7 +908,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "status" }
   },
   "shipment.trackingNumber.changed": {
@@ -816,7 +917,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "shipment" },
       after: { kind: "entity", of: "shipment" }
     },
-    permission: "inventory",
+    permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "trackingNumber" }
   },
   "supplier.accountManagerId.changed": {
@@ -825,7 +926,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "accountManagerId" }
   },
   "supplier.assignee.changed": {
@@ -834,12 +935,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "assignee" }
   },
   "supplier.created": {
     outputs: { record: { kind: "entity", of: "supplier" } },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "INSERT" }
   },
   "supplier.currencyCode.changed": {
@@ -848,12 +949,12 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "currencyCode" }
   },
   "supplier.deleted": {
     outputs: { record: { kind: "entity", of: "supplier" } },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "DELETE" }
   },
   "supplier.name.changed": {
@@ -862,7 +963,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "name" }
   },
   "supplier.supplierStatus.changed": {
@@ -871,7 +972,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "supplierStatus" }
   },
   "supplier.supplierTypeId.changed": {
@@ -880,7 +981,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "supplierTypeId" }
   },
   "supplier.taxPercent.changed": {
@@ -889,7 +990,7 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
       before: { kind: "entity", of: "supplier" },
       after: { kind: "entity", of: "supplier" }
     },
-    permission: "purchasing",
+    permission: "purchasing.suppliers",
     match: { table: "supplier", operation: "UPDATE", field: "taxPercent" }
   }
 };
@@ -914,7 +1015,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     salesContactId: { kind: "primitive", of: "string" },
     defaultCc: { kind: "list", of: { kind: "primitive", of: "string" } },
     intercompanyCompanyId: { kind: "primitive", of: "string" },
-    readableId: { kind: "primitive", of: "string" }
+    readableId: { kind: "primitive", of: "string" },
+    partNumberDisplay: { kind: "primitive", of: "string" }
   },
   group: {
     id: { kind: "primitive", of: "string" },
@@ -950,7 +1052,9 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     sourcingType: { kind: "primitive", of: "string" },
     mpn: { kind: "primitive", of: "string" },
     revisionStatus: { kind: "primitive", of: "string" },
-    changeOrderId: { kind: "primitive", of: "string" }
+    changeOrderId: { kind: "primitive", of: "string" },
+    taxable: { kind: "primitive", of: "boolean" },
+    looseKit: { kind: "primitive", of: "boolean" }
   },
   job: {
     id: { kind: "primitive", of: "string" },
@@ -997,7 +1101,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     consumeToProject: { kind: "primitive", of: "boolean" },
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
-    customerContractLineId: { kind: "primitive", of: "string" }
+    customerContractLineId: { kind: "primitive", of: "string" },
+    createdByMrp: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },
@@ -1066,7 +1171,27 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     requiresStaffing: { kind: "primitive", of: "boolean" },
     responsibleEmployee: { kind: "entity", of: "user" },
     inspectionStorageUnitId: { kind: "primitive", of: "string" },
-    rejectedStorageUnitId: { kind: "primitive", of: "string" }
+    rejectedStorageUnitId: { kind: "primitive", of: "string" },
+    planningTimeFenceDays: { kind: "primitive", of: "number" }
+  },
+  materialRequest: {
+    id: { kind: "primitive", of: "string" },
+    locationId: { kind: "entity", of: "location" },
+    workCenterId: { kind: "primitive", of: "string" },
+    jobOperationId: { kind: "entity", of: "jobOperation" },
+    itemId: { kind: "entity", of: "item" },
+    note: { kind: "primitive", of: "string" },
+    status: { kind: "primitive", of: "string" },
+    resolvedBy: { kind: "entity", of: "user" },
+    resolvedAt: { kind: "primitive", of: "date" },
+    createdBy: { kind: "entity", of: "user" },
+    createdAt: { kind: "primitive", of: "date" },
+    quantity: { kind: "primitive", of: "number" },
+    jobMaterialId: { kind: "primitive", of: "string" },
+    storageUnitId: { kind: "primitive", of: "string" },
+    deliveredQuantity: { kind: "primitive", of: "number" },
+    dismissedReason: { kind: "primitive", of: "string" },
+    parentTrackedEntityId: { kind: "primitive", of: "string" }
   },
   nonConformance: {
     id: { kind: "primitive", of: "string" },
@@ -1186,7 +1311,9 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     digitalQuoteRejectedByEmail: { kind: "primitive", of: "string" },
     opportunityId: { kind: "primitive", of: "string" },
     completedDate: { kind: "primitive", of: "date" },
-    customerEngineeringContactId: { kind: "primitive", of: "string" }
+    customerEngineeringContactId: { kind: "primitive", of: "string" },
+    emailOrderOnAcceptance: { kind: "primitive", of: "boolean" },
+    sendViaEmail: { kind: "primitive", of: "boolean" }
   },
   receipt: {
     id: { kind: "primitive", of: "string" },
@@ -1207,7 +1334,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     internalNotes: { kind: "primitive", of: "string" },
     supplierInteractionId: { kind: "primitive", of: "string" },
     postedBy: { kind: "entity", of: "user" },
-    inspectionStatus: { kind: "primitive", of: "string" }
+    inspectionStatus: { kind: "primitive", of: "string" },
+    rejectedAtInspection: { kind: "primitive", of: "boolean" }
   },
   salesInvoice: {
     id: { kind: "primitive", of: "string" },
@@ -1317,7 +1445,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     supplierStatus: { kind: "primitive", of: "string" },
     intercompanyCompanyId: { kind: "primitive", of: "string" },
     readableId: { kind: "primitive", of: "string" },
-    supplierStageId: { kind: "primitive", of: "string" }
+    supplierStageId: { kind: "primitive", of: "string" },
+    partNumberDisplay: { kind: "primitive", of: "string" }
   },
   user: {
     id: { kind: "primitive", of: "string" },
@@ -1339,10 +1468,45 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
   }
 };
 
+export const WORKFLOW_ENTITY_PAGES: Record<string, EventPermission> = {
+  customer: "sales.customers",
+  group: "users.groups",
+  item: [
+    "parts.parts",
+    "parts.materials",
+    "parts.tools",
+    "parts.consumables",
+    "parts.services"
+  ],
+  job: "production.jobs",
+  jobOperation: "production.jobs",
+  location: "resources.locations",
+  materialRequest: "inventory.pickingLists",
+  nonConformance: "quality.issues",
+  nonConformanceType: "quality.issueTypes",
+  purchaseInvoice: "invoicing.purchaseInvoices",
+  purchaseOrder: "purchasing.purchaseOrders",
+  quote: "sales.quotes",
+  receipt: "inventory.receipts",
+  salesInvoice: "invoicing.salesInvoices",
+  salesOrder: "sales.salesOrders",
+  shipment: "inventory.shipments",
+  supplier: "purchasing.suppliers",
+  user: "users.accounts"
+};
+
 export const WORKFLOW_ENTITY_ENUMS: Record<
   string,
   Record<string, readonly string[]>
 > = {
+  customer: {
+    partNumberDisplay: [
+      "Ours First",
+      "Theirs First",
+      "Theirs Only",
+      "Ours Only"
+    ]
+  },
   item: {
     type: ["Part", "Material", "Tool", "Service", "Consumable", "Fixture"],
     replenishmentSystem: ["Buy", "Make", "Buy and Make"],
@@ -1422,6 +1586,7 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
       "Waiting"
     ]
   },
+  materialRequest: { status: ["Open", "Resolved", "Dismissed", "Cancelled"] },
   nonConformance: {
     source: ["Internal", "External"],
     status: ["Registered", "In Progress", "Closed"],
@@ -1534,5 +1699,13 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
     ],
     status: ["Draft", "Pending", "Posted", "Voided"]
   },
-  supplier: { supplierStatus: ["Active", "Inactive", "Pending", "Rejected"] }
+  supplier: {
+    supplierStatus: ["Active", "Inactive", "Pending", "Rejected"],
+    partNumberDisplay: [
+      "Ours First",
+      "Theirs First",
+      "Theirs Only",
+      "Ours Only"
+    ]
+  }
 };

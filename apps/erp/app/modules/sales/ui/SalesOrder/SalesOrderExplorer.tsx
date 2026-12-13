@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
   Button,
   Count,
@@ -18,14 +19,22 @@ import {
   InputLeftElement,
   MENU_ITEM_SHORTCUTS,
   PrefetchLink,
+  Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useDisclosure,
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText, getItemReadableId } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useLocale } from "@react-aria/i18n";
 import { Suspense, useState } from "react";
 import {
+  LuCalendarX,
   LuChevronDown,
   LuChevronRight,
   LuCirclePlus,
@@ -63,6 +72,7 @@ import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores/items";
+import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
 import { isSalesOrderLocked } from "../../sales.models";
 import type {
@@ -134,6 +144,7 @@ export default function SalesOrderExplorer() {
     salesOrder: SalesOrder;
     lines: SalesOrderLine[];
     customer: Customer;
+    resolvedTax: { taxCodeId: string | null; taxPercent: number } | null;
   }>(path.to.salesOrder(orderId));
   const permissions = usePermissions();
 
@@ -146,11 +157,16 @@ export default function SalesOrderExplorer() {
     nonTaxableAddOnCost: 0,
     locationId:
       salesOrderData?.salesOrder?.locationId ?? defaults.locationId ?? "",
-    taxPercent: salesOrderData?.customer?.taxPercent ?? 0,
+    taxPercent:
+      salesOrderData?.resolvedTax?.taxPercent ??
+      salesOrderData?.customer?.taxPercent ??
+      0,
+    taxCodeId: salesOrderData?.resolvedTax?.taxCodeId ?? undefined,
     promisedDate:
       salesOrderData?.salesOrder?.receiptPromisedDate ??
       salesOrderData?.salesOrder?.receiptRequestedDate ??
       "",
+    requestedDate: salesOrderData?.salesOrder?.receiptRequestedDate ?? "",
     shippingCost: 0
   };
 
@@ -181,7 +197,9 @@ export default function SalesOrderExplorer() {
 
   const lines = salesOrderData?.lines ?? [];
   const canReorder =
-    !isDisabled && permissions.can("update", "sales") && lines.length > 1;
+    !isDisabled &&
+    permissions.has({ "sales.salesOrders": "Edit" }) &&
+    lines.length > 1;
 
   const editMode = useLineOrderEditMode<SalesOrderLine>({
     actionPath: path.to.salesOrderLineOrder(orderId),
@@ -221,7 +239,7 @@ export default function SalesOrderExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "sales.salesOrders": "Edit" }) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -245,9 +263,13 @@ export default function SalesOrderExplorer() {
           ) : (
             <>
               <Button
+                data-testid={getTestId("action", "salesOrder.addLine")}
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
-                isDisabled={isDisabled || !permissions.can("update", "sales")}
+                isDisabled={
+                  isDisabled ||
+                  !permissions.has({ "sales.salesOrders": "Edit" })
+                }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
                 onClick={newSalesOrderLineDisclosure.onOpen}
@@ -304,7 +326,9 @@ function SalesOrderLineBody({
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
         <VStack spacing={0} className="min-w-0">
-          <span className="font-semibold line-clamp-1">{readableId}</span>
+          <span className="font-semibold line-clamp-1">
+            {getSalesOrderLinePartNumber(line)}
+          </span>
           {description && (
             <span className="text-muted-foreground text-xs truncate line-clamp-1">
               {description}
@@ -321,6 +345,61 @@ type SalesOrderLineItemProps = {
   isDisabled: boolean;
   onDelete: (line: SalesOrderLine) => void;
 };
+
+/**
+ * A mark on a line's delivery date check. A spinner while the background
+ * capacity check still runs (`Pending`). For a date the check failed: amber
+ * while nobody has confirmed it (a converted line), muted once a user saved
+ * the line and kept the date, naming that user.
+ */
+function DeliveryDateFlag({ line }: { line: SalesOrderLine }) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  const [people] = usePeople();
+  if (line.deliveryDateStatus === "Pending") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="relative z-10 shrink-0 text-muted-foreground">
+            <Spinner
+              className="h-3 w-3"
+              aria-label={t`Checking the delivery date`}
+            />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{t`Checking the delivery date…`}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  if (line.deliveryDateStatus !== "Missed") return null;
+  const earliest = formatDate(line.earliestDeliveryDate, undefined, locale);
+  const keptBy = line.deliveryDateOverriddenBy
+    ? (people.find((person) => person.id === line.deliveryDateOverriddenBy)
+        ?.name ?? t`a user`)
+    : null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "relative z-10 shrink-0",
+            keptBy ? "text-muted-foreground" : "text-amber-500"
+          )}
+        >
+          <LuCalendarX
+            className="h-3.5 w-3.5"
+            aria-label={keptBy ? t`Date kept` : t`Date not confirmed`}
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {keptBy
+          ? t`${keptBy} kept this date. The earliest delivery date is ${earliest}.`
+          : t`Date not confirmed. The earliest delivery date is ${earliest}.`}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 function SalesOrderLineItem({
   line,
@@ -378,11 +457,14 @@ function SalesOrderLineItem({
             />
 
             <VStack spacing={0} className="min-w-0">
-              <span className="font-semibold line-clamp-1">
-                {line.salesOrderLineType === "Fixed Asset"
-                  ? (line as any).assetReadableId || "Fixed Asset"
-                  : getItemReadableId(items, line.itemId)}
-              </span>
+              <HStack spacing={1} className="min-w-0">
+                <span className="font-semibold line-clamp-1">
+                  {line.salesOrderLineType === "Fixed Asset"
+                    ? (line as any).assetReadableId || "Fixed Asset"
+                    : getSalesOrderLinePartNumber(line)}
+                </span>
+                <DeliveryDateFlag line={line} />
+              </HStack>
               {secondaryText && (
                 <span className="text-muted-foreground text-xs truncate line-clamp-1">
                   {secondaryText}
@@ -427,7 +509,10 @@ function SalesOrderLineItem({
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   destructive
-                  disabled={isDisabled || !permissions.can("update", "sales")}
+                  disabled={
+                    isDisabled ||
+                    !permissions.has({ "sales.salesOrders": "Full" })
+                  }
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(line);

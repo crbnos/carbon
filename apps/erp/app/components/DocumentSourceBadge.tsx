@@ -66,7 +66,7 @@ type DocumentSourceBadgeProps = {
  *
  * Deliberately document-agnostic — it takes strings, not a reimbursement — so
  * the charge detail surface can render the identical field
- * (`.ai/specs/2026-09-23-editable-imported-spend-documents.md`).
+ * (`.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`).
  *
  * The mark comes from `SOURCE_ICONS` above when the provider has a square app
  * icon, else the integration config's wordmark `logo`. The NAME always comes

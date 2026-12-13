@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// What the published item, quality and
+// document operations refuse, read back from the rows they would have written.
+
+import { createServiceContext } from "@carbon/api/service-fn.server";
+import { insertCompany, locationOf, seed } from "@tests/helpers/company";
+import { type Db, testId } from "@tests/helpers/database";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
+import { expect, test } from "@tests/helpers/test";
+import { describe } from "vitest";
+import * as documents from "~/modules/documents/documents.server";
+import * as items from "~/modules/items/items.server";
+import * as itemsService from "~/modules/items/items.service";
+import * as quality from "~/modules/quality/quality.server";
+
+const client = getTestServiceRoleClient();
+
+const prefix = testId();
+const ids = {
+  company: `${prefix}-company`,
+  group: `${prefix}-group`,
+  location: `${prefix}-location`,
+  issueType: `${prefix}-issue-type`,
+  openIssue: `${prefix}-issue-open`,
+  draftNotice: `${prefix}-co-draft`,
+  startedNotice: `${prefix}-co-start`,
+  qualityDocument: `${prefix}-qd`,
+  otherCompany: `${prefix}-other`,
+  otherGroup: `${prefix}-other-group`,
+  otherLocation: `${prefix}-other-location`,
+  otherIssueType: `${prefix}-other-issue-type`,
+  otherClosedIssue: `${prefix}-other-issue-closed`,
+  otherItem: `${prefix}-other-item`
+};
+
+let db: Db;
+
+// The system, so the permission gate passes: what refuses is the operation.
+const ctx = () =>
+  createServiceContext({
+    actor: { type: "system", onBehalfOf: "system" },
+    company: { id: ids.company, groupId: ids.group },
+    caller: client,
+    system: () => client,
+    pg: () => db,
+    kv: () => {
+      throw new Error("No operation here reads the cache");
+    }
+  });
+
+test.beforeAll(async ({ db: connection }) => {
+  if (!client) return;
+  db = connection;
+  const createdBy = "system";
+  await seed({ db }, async (trx) => {
+    for (const [companyId, groupId, locationId] of [
+      [ids.company, ids.group, ids.location],
+      [ids.otherCompany, ids.otherGroup, ids.otherLocation]
+    ] as const) {
+      await insertCompany(trx, {
+        prefix: companyId,
+        companyId: companyId,
+        groupId: groupId
+      });
+      await trx
+        .insertInto("location")
+        .values(locationOf({ companyId }, locationId, "Plant"))
+        .execute();
+      await trx
+        .insertInto("unitOfMeasure")
+        .values({ code: "EA", name: "Each", companyId, createdBy })
+        .execute();
+    }
+
+    await trx
+      .insertInto("nonConformanceType")
+      .values([
+        {
+          id: ids.issueType,
+          name: "Defect",
+          companyId: ids.company,
+          createdBy
+        },
+        {
+          id: ids.otherIssueType,
+          name: "Defect",
+          companyId: ids.otherCompany,
+          createdBy
+        }
+      ])
+      .execute();
+    const issue = (
+      id: string,
+      companyId: string,
+      locationId: string,
+      nonConformanceTypeId: string,
+      status: "Registered" | "Closed"
+    ) => ({
+      id,
+      nonConformanceId: id,
+      name: "Scratched housing",
+      source: "Internal" as const,
+      status,
+      openDate: "2026-01-01",
+      locationId,
+      nonConformanceTypeId,
+      companyId,
+      createdBy
+    });
+    await trx
+      .insertInto("nonConformance")
+      .values([
+        issue(
+          ids.openIssue,
+          ids.company,
+          ids.location,
+          ids.issueType,
+          "Registered"
+        ),
+        issue(
+          ids.otherClosedIssue,
+          ids.otherCompany,
+          ids.otherLocation,
+          ids.otherIssueType,
+          "Closed"
+        )
+      ])
+      .execute();
+
+    const notice = (id: string, status: "Draft" | "Start") => ({
+      id,
+      changeOrderId: id,
+      name: "Notice",
+      status,
+      openDate: "2026-01-01",
+      companyId: ids.company,
+      createdBy
+    });
+    await trx
+      .insertInto("changeOrder")
+      .values([
+        notice(ids.draftNotice, "Draft"),
+        notice(ids.startedNotice, "Start")
+      ])
+      .execute();
+
+    await trx
+      .insertInto("qualityDocument")
+      .values({
+        id: ids.qualityDocument,
+        name: "Torque procedure",
+        version: 1,
+        companyId: ids.company,
+        createdBy
+      })
+      .execute();
+
+    await trx
+      .insertInto("item")
+      .values({
+        id: ids.otherItem,
+        readableId: `${prefix}-OTHER`,
+        name: "Another company's part",
+        type: "Part",
+        itemTrackingType: "Inventory",
+        unitOfMeasureCode: "EA",
+        companyId: ids.otherCompany,
+        createdBy
+      })
+      .execute();
+  });
+});
+
+const noticeStatus = async (id: string) =>
+  (
+    await db
+      .selectFrom("changeOrder")
+      .select("status")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).status;
+
+const issueStatus = async (id: string) =>
+  (
+    await db
+      .selectFrom("nonConformance")
+      .select("status")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).status;
+
+describe("change notice stages", () => {
+  test("passes a refused transition through as a rule", async () => {
+    const result = await items.setChangeNoticeStatus(ctx(), {
+      id: ids.draftNotice,
+      fromStatus: "Draft",
+      status: "Engineering Complete"
+    });
+
+    expect(result.error).toMatchObject({ category: "rule" });
+    expect(await noticeStatus(ids.draftNotice)).toBe("Draft");
+  });
+
+  test("passes a stale page through as a conflict", async () => {
+    const result = await items.setChangeNoticeStatus(ctx(), {
+      id: ids.startedNotice,
+      fromStatus: "Draft",
+      status: "Start"
+    });
+
+    expect(result.error).toMatchObject({ category: "conflict" });
+    expect(await noticeStatus(ids.startedNotice)).toBe("Start");
+  });
+
+  test("releases only through applyChangeNotice", async () => {
+    const release = await items.setChangeNoticeStatus(ctx(), {
+      id: ids.startedNotice,
+      fromStatus: "Implementation",
+      status: "Done"
+    });
+    expect(release.error?.category).toBe("conflict");
+
+    const bare = await itemsService.updateChangeNoticeStatus(client, {
+      id: ids.startedNotice,
+      companyId: ids.company,
+      fromStatus: "Start",
+      toStatus: "Done",
+      updatedBy: "system"
+    });
+    expect(bare.error).toMatchObject({ code: "CARBON_RULE" });
+    expect(await noticeStatus(ids.startedNotice)).toBe("Start");
+  });
+});
+
+describe("updates never write a status", () => {
+  test("leaves a change notice's stage alone", async () => {
+    const result = await items.updateChangeNotice(ctx(), {
+      id: ids.startedNotice,
+      name: "Renamed",
+      status: "Done"
+    } as never);
+
+    expect(result.error).toBeNull();
+    const row = await db
+      .selectFrom("changeOrder")
+      .select(["name", "status"])
+      .where("id", "=", ids.startedNotice)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({ name: "Renamed", status: "Start" });
+  });
+
+  test("leaves an issue's status alone", async () => {
+    const result = await quality.updateIssue(ctx(), {
+      id: ids.openIssue,
+      name: "Scratched cover",
+      status: "Closed"
+    } as never);
+
+    expect(result.error).toBeNull();
+    expect(await issueStatus(ids.openIssue)).toBe("Registered");
+  });
+
+  test("creates and updates a quality document as Draft", async () => {
+    const created = await quality.createQualityDocument(ctx(), {
+      name: "Cleaning procedure",
+      version: 0,
+      status: "Active"
+    } as never);
+    expect(created.error).toBeNull();
+    const createdRow = await db
+      .selectFrom("qualityDocument")
+      .select("status")
+      .where("name", "=", "Cleaning procedure")
+      .where("companyId", "=", ids.company)
+      .executeTakeFirstOrThrow();
+    expect(createdRow.status).toBe("Draft");
+
+    const updated = await quality.updateQualityDocument(ctx(), {
+      id: ids.qualityDocument,
+      name: "Torque procedure",
+      version: 2,
+      status: "Active"
+    } as never);
+    expect(updated.error).toBeNull();
+    const updatedRow = await db
+      .selectFrom("qualityDocument")
+      .select(["status", "version"])
+      .where("id", "=", ids.qualityDocument)
+      .executeTakeFirstOrThrow();
+    expect(updatedRow).toEqual({ status: "Draft", version: 2 });
+  });
+});
+
+describe("another company's records", () => {
+  test("does not reopen another company's closed issue", async () => {
+    const result = await quality.setIssueStatus(ctx(), {
+      id: ids.otherClosedIssue,
+      status: "Registered"
+    });
+
+    expect(result.error?.category).toBe("notFound");
+    expect(await issueStatus(ids.otherClosedIssue)).toBe("Closed");
+  });
+
+  test("does not associate another company's item with an issue", async () => {
+    const result = await quality.createIssueAssociation(ctx(), {
+      nonConformanceId: ids.openIssue,
+      type: "items",
+      id: ids.otherItem
+    });
+
+    expect(result.error?.category).toBe("notFound");
+    const linked = await db
+      .selectFrom("nonConformanceItem")
+      .select("id")
+      .where("nonConformanceId", "=", ids.openIssue)
+      .execute();
+    expect(linked).toEqual([]);
+  });
+});
+
+describe("storage paths", () => {
+  const foreign = [
+    `${prefix}-other/documents/drawing.pdf`,
+    `${ids.company}/../${prefix}-other/drawing.pdf`
+  ];
+
+  test.each(foreign)("refuses a document at %s", async (path) => {
+    const result = await documents.createDocument(ctx(), {
+      name: "Drawing",
+      readGroups: ["everyone"],
+      writeGroups: ["everyone"],
+      path
+    });
+    expect(result.error?.category).toBe("validation");
+  });
+
+  test.each(foreign)("refuses an extraction of %s", async (storagePath) => {
+    const result = await documents.insertDocumentExtraction(ctx(), {
+      storagePath,
+      documentType: "purchaseInvoice",
+      sourceDocument: "Purchase Invoice"
+    });
+    expect(result.error?.category).toBe("validation");
+    const rows = await db
+      .selectFrom("documentExtraction")
+      .select("id")
+      .where("companyId", "=", ids.company)
+      .execute();
+    expect(rows).toEqual([]);
+  });
+
+  test.each(foreign)("refuses an inspection drawing at %s", async (path) => {
+    const result = await quality.saveInspectionDocument(ctx(), {
+      inspectionDocumentId: `${prefix}-plan`,
+      pdfUrl: `/file/preview/private/${path}`
+    });
+    expect(result.error?.category).toBe("validation");
+  });
+});
+
+describe("material taxonomy", () => {
+  test("writes a finish whatever audit fields the caller sends", async () => {
+    const result = await items.upsertMaterialFinish(ctx(), {
+      materialSubstanceId: "steel",
+      name: `${prefix} brushed`,
+      createdBy: "system",
+      updatedBy: "system"
+    });
+
+    expect(result.error).toBeNull();
+    const row = await db
+      .selectFrom("materialFinish")
+      .select("companyId")
+      .where("name", "=", `${prefix} brushed`)
+      .executeTakeFirstOrThrow();
+    expect(row.companyId).toBe(ids.company);
+  });
+});

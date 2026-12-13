@@ -88,9 +88,11 @@ export enum NotificationEvent {
   Digest = "digest"
 }
 
-// Coarse topic buckets. Each event maps to exactly one topic via
-// getNotificationTopic. The string values are persisted in the
-// `notification.topic` column, so renaming any of these is a migration.
+/**
+ * Coarse topic buckets. Each event maps to exactly one topic via
+ * getNotificationTopic. The string values are persisted in the
+ * `notification.topic` column, so renaming any of these is a migration.
+ */
 export enum NotificationTopic {
   Approval = "approval",
   // The changelog newsletter: opt-in and email-only.
@@ -108,8 +110,10 @@ export enum NotificationTopic {
   Training = "training"
 }
 
-// Display order for the notification-settings page (/x/account/notifications);
-// labels live in that route so Lingui extracts them.
+/**
+ * Display order for the notification-settings page (/x/account/notifications);
+ * labels live in that route so Lingui extracts them.
+ */
 export const USER_FACING_NOTIFICATION_TOPICS = [
   NotificationTopic.Approval,
   NotificationTopic.Job,
@@ -125,9 +129,11 @@ export const USER_FACING_NOTIFICATION_TOPICS = [
   NotificationTopic.Changelog
 ] as const satisfies readonly NotificationTopic[];
 
-// In-app is always delivered, so it is not a preference channel. Neither is
-// browser push: it mirrors in-app, every notification to every browser with
-// notifications enabled.
+/**
+ * In-app is always delivered, so it is not a preference channel. Neither is
+ * browser push: it mirrors in-app, every notification to every browser with
+ * notifications enabled.
+ */
 export type NotificationPreferenceChannel = "email" | "slack";
 
 export function getNotificationTopicChannels(
@@ -141,8 +147,10 @@ export function getNotificationTopicChannels(
   }
 }
 
-// What no preference row means. The newsletter is opt-in: its dispatcher only
-// mails users with an enabled row.
+/**
+ * What no preference row means. The newsletter is opt-in: its dispatcher only
+ * mails users with an enabled row.
+ */
 export function isNotificationTopicEnabledByDefault(
   topic: NotificationTopic
 ): boolean {
@@ -154,9 +162,11 @@ export function isNotificationTopicEnabledByDefault(
   }
 }
 
-// Who a topic's preference belongs to. A company topic is set per company. An
-// account topic belongs to the person (the newsletter is the same email from
-// every company), so one switch covers every company they belong to.
+/**
+ * Who a topic's preference belongs to. A company topic is set per company. An
+ * account topic belongs to the person (the newsletter is the same email from
+ * every company), so one switch covers every company they belong to.
+ */
 export type NotificationTopicScope = "company" | "account";
 
 export function getNotificationTopicScope(
@@ -170,9 +180,11 @@ export function getNotificationTopicScope(
   }
 }
 
-// The companyId a topic's preference row is stored under, read and written:
-// null for an account topic, the current company otherwise. A per-company row
-// of an account topic (left by a backup older than the change) is never read.
+/**
+ * The companyId a topic's preference row is stored under, read and written:
+ * null for an account topic, the current company otherwise. A per-company row
+ * of an account topic (left by a backup older than the change) is never read.
+ */
 export function notificationPreferenceCompanyId(
   topic: NotificationTopic,
   companyId: string
@@ -184,30 +196,38 @@ const NOTIFICATION_TOPICS: ReadonlySet<string> = new Set(
   Object.values(NotificationTopic)
 );
 
-// Narrows a stored `topic` (a TEXT column) to the enum.
+/** Narrows a stored `topic` (a TEXT column) to the enum. */
 export function isNotificationTopic(value: string): value is NotificationTopic {
   return NOTIFICATION_TOPICS.has(value);
 }
 
-// What a Recurring invoicing notification lists, which decides where its link
-// lands: the sales invoices the run posted or held, or the lease purchase
-// invoices it drafted. The two are never mixed in one notification.
+/**
+ * What a Recurring invoicing notification lists, which decides where its link
+ * lands: the sales invoices the run posted or held, or the lease purchase
+ * invoices it drafted. The two are never mixed in one notification.
+ */
 export type RecurringInvoicingDocumentType = "salesInvoice" | "purchaseInvoice";
 
-// A labeled fact attached to a notification (e.g. Customer / Acme Corp),
-// rendered in the email, Slack text, and notification.payload.details.
+/**
+ * A labeled fact attached to a notification (e.g. Customer / Acme Corp),
+ * rendered in the email, Slack text, and notification.payload.details.
+ */
 export type NotificationDetail = {
   label: string;
   value: string;
 };
 
-// Max successful email deliveries of the same recurring notification per
-// (user, event, document+period); past it the reminder is acknowledged rather
-// than re-sent forever. Only provider-accepted sends count.
+/**
+ * Max successful email deliveries of the same recurring notification per
+ * (user, event, document+period); past it the reminder is acknowledged rather
+ * than re-sent forever. Only provider-accepted sends count.
+ */
 export const MAX_NOTIFICATION_DELIVERIES = 5;
 
-// Cron reminders that re-fire for the same document. Only these attach
-// delivery tracking and are subject to MAX_NOTIFICATION_DELIVERIES.
+/**
+ * Cron reminders that re-fire for the same document. Only these attach
+ * delivery tracking and are subject to MAX_NOTIFICATION_DELIVERIES.
+ */
 export function isRecurringNotificationEvent(
   event: NotificationEvent
 ): boolean {
@@ -219,10 +239,12 @@ export function isRecurringNotificationEvent(
   }
 }
 
-// Fan-out targets understood by the notify Inngest function. inApp is
-// always included regardless of what the caller passes — the topbar reflects
-// every notification. email and slack are opt-in extras. Browser push is not
-// a destination: it follows in-app, so every notification pushes too.
+/**
+ * Fan-out targets understood by the notify Inngest function. inApp is
+ * always included regardless of what the caller passes — the topbar reflects
+ * every notification. email and slack are opt-in extras. Browser push is not
+ * a destination: it follows in-app, so every notification pushes too.
+ */
 export enum NotificationDestination {
   InApp = "inApp",
   Email = "email",
@@ -296,10 +318,12 @@ export function getNotificationTopic(
   }
 }
 
-// Generic category label rendered as the in-email heading (sits under the
-// "New notification" eyebrow). The inbox subject is the per-event description
-// so users can scan their inbox; this gives the email body a stable category
-// title regardless of the record specifics in the description.
+/**
+ * Generic category label rendered as the in-email heading (sits under the
+ * "New notification" eyebrow). The inbox subject is the per-event description
+ * so users can scan their inbox; this gives the email body a stable category
+ * title regardless of the record specifics in the description.
+ */
 export function getNotificationEmailHeading(event: NotificationEvent): string {
   switch (event) {
     case NotificationEvent.JobAssignment:
@@ -395,8 +419,10 @@ export function getNotificationEmailHeading(event: NotificationEvent): string {
   }
 }
 
-// Action label shown on the email's CTA button. Falls back to "View" when no
-// link is available. Tone matches the heading — short, imperative.
+/**
+ * Action label shown on the email's CTA button. Falls back to "View" when no
+ * link is available. Tone matches the heading — short, imperative.
+ */
 export function getNotificationEmailCtaLabel(event: NotificationEvent): string {
   switch (event) {
     case NotificationEvent.ApprovalRequested:

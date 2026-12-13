@@ -13,9 +13,11 @@ import { errResult, isInspectionClosed, type Result } from "./quality-core.ts";
 import type { SamplingPlanInput, SamplingStandard } from "./sampling.ts";
 import { resolveFeatureSamplingPlan, resolveSamplingPlan } from "./sampling.ts";
 
-// The sampling hierarchy is: feature rule -> document default -> All. This
-// maps an inspectionDocument row's default-rule columns into the engine's
-// plan shape (NUMERIC columns come back from pg as strings — coerce).
+/**
+ * The sampling hierarchy is: feature rule -> document default -> All. This
+ * maps an inspectionDocument row's default-rule columns into the engine's
+ * plan shape (NUMERIC columns come back from pg as strings — coerce).
+ */
 export function toSamplingPlanInput(
   row:
     | {

@@ -29,7 +29,24 @@ Once created, a document's number never changes. Retuning a sequence only affect
 
 ### Date tokens
 
-Prefix and suffix can embed the current date — how payments and journal entries get their year/month partitioning. Tokens are interpolated when the number is generated, not when you save: `%{yyyy}` (2026), `%{yy}` (26), `%{mm}` (01–12), `%{ww}` (ISO week, 01–53), `%{dd}` (01–31), plus `%{hh}` and `%{ss}` for hour and second.
+Prefix and suffix can embed the current date — how payments and journal entries get their year/month partitioning. Tokens are interpolated in the company's timezone when the number is generated, not when you save: `%{yyyy}` (2026), `%{yy}` (26), `%{mm}` (01–12), `%{ww}` (the week, 01–53, or 54 under US weeks), `%{dd}` (01–31), plus `%{hh}` and `%{ss}` for hour and second. Item serial and batch numbers (**Settings → Serial Numbers**) take the same tokens, plus `%{location}`. A Batch-tracked item with no serial sequence of its own gets its lot number from the company's **Batch Number** sequence when its job is created.
+
+**Settings → Company → Week Numbering** decides how `%{ww}` counts weeks:
+
+- **ISO 8601** (the default): weeks start on Monday, and week 1 is the week with the year's first Thursday. A week is never split, so up to three days at either end of a calendar year belong to a week of the other year.
+- **US**: weeks start on Sunday, week 1 is the week of 1 January, and the last week ends on 31 December. The weeks around a new year are short.
+
+In a format with `%{ww}` and no `%{mm}` or `%{dd}`, `%{yyyy}` and `%{yy}` are the year the week belongs to. Beside a month or a day they stay the calendar year, so `%{yyyy}%{mm}%{dd}` is always the date.
+
+| Date | `%{yy}%{ww}`, ISO 8601 | `%{yy}%{ww}`, US |
+|---|---|---|
+| Monday 29 December 2025 | `2601` | `2553` |
+| Thursday 31 December 2026 | `2653` | `2653` |
+| Friday 1 January 2027 | `2653` | `2701` |
+| Sunday 3 January 2027 | `2653` | `2702` |
+| Monday 4 January 2027 | `2701` | `2702` |
+
+Changing the setting changes only numbers issued after it. Before this setting existed, `%{yyyy}` and `%{yy}` were always the calendar year, so a number issued on 30–31 December 2024 or 29–31 December 2025 under a year-and-week format carries the earlier year with week 01 (`2501` for 29 December 2025).
 
 ## Seed defaults
 
@@ -66,6 +83,7 @@ A new company is seeded with a sequence for every numbered document type:
 | Payment | `payment` | `PAY-%{yyyy}-%{mm}-` | `PAY-2026-07-000001` |
 | Credit memo | `creditMemo` | `CR-%{yyyy}-%{mm}-` | `CR-2026-07-000001` |
 | Debit memo | `debitMemo` | `DR-%{yyyy}-%{mm}-` | `DR-2026-07-000001` |
+| Batch number (lot) | `batchNumber` | `LOT` | `LOT000001` |
 
 A prefix on an older company may differ: a few sequences added after launch were backfilled with different defaults (jobs as `WO`, change notices re-prefixed from `ECO-` without renumbering existing records). Either way, change it under **Settings → Sequences**.
 
@@ -76,7 +94,7 @@ Accounting posts are the heaviest user of this machinery: every GL post pulls a 
 
 A sequence is a row in the `sequence` table keyed by `("table", "companyId")` (`20230525025310_sequences.sql`, PK moved in `20240704105128_rfq.sql:120`). The counter advances in the same operation that reads it (`packages/database/src/sequence.ts:76`). The form's live preview is `SequenceForm.tsx:38`; seed defaults are `packages/database/src/seed-data.ts:233`. Payments pick the right sequence by memo direction — credit memos draw `CR-`, debit memos `DR-` (`20260630093809_ar-ap-payments.sql:567`).
 
-A document saved with a number it was given moves its sequence past that number: the `sync_advance_document_sequence` interceptor (`packages/database/src/event-system/handlers/`) runs after every insert and number change on the numbered tables, reads the number with `util.document_sequence_pattern`, and raises `next` to it when it is higher. It never lowers `next`. The `document-sequence-synced` conformance check (`packages/checks`) fails CI when a new sequence is neither covered by it nor exempt.
+A document saved with a number it was given moves its sequence past that number: the `sync_advance_document_sequence` interceptor (`packages/database/src/event-system/handlers/`) runs after every insert and number change on the numbered tables, reads the number with `util.document_sequence_pattern`, and raises `next` to it when it is higher. It never lowers `next`. The `document-sequence-synced` conformance check (`ci/checks`) fails CI when a new sequence is neither covered by it nor exempt.
 
 ### A sequence field won't save (Current, Step, or Size)
 `sequenceValidator` bounds them (`settings.models.ts:285-292`): Current `≥ 0`, Step `≥ 1`, Size `1`–`20`. Values outside those ranges are rejected.

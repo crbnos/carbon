@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
@@ -14,7 +14,7 @@ const logger = getLogger("mes", "steps-inspection");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
 
   const payload = await request.json();
   let insertedSteps: Database["public"]["Tables"]["jobOperationStep"]["Insert"][] =
@@ -72,12 +72,15 @@ export async function action({ request }: ActionFunctionArgs) {
         (operations.data ?? []).length !== operationIds.length ||
         (actions.data ?? []).length !== actionIds.length
       ) {
-        logger.warn("Inspection steps reference records outside the company", {
-          companyId,
-          operationIds,
-          actionIds,
-          error: operations.error ?? actions.error
-        });
+        logger.warning(
+          "Inspection steps reference records outside the company",
+          {
+            companyId,
+            operationIds,
+            actionIds,
+            error: operations.error ?? actions.error
+          }
+        );
         return data(
           { success: false, message: "Operation not found" },
           { status: 404 }

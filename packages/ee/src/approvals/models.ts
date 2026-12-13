@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
-// The approve / reject form every approval document type posts.
+/** The approve / reject form every approval document type posts. */
 export const approvalDecisionValidator = z.object({
   approvalRequestId: z
     .string()
@@ -48,6 +48,22 @@ export const adminApprovedDocumentTypes: ApprovalDocumentType[] = [
   "purchaseOrderForceDelete",
   "documentForceDelete"
 ];
+
+export function adminApprovalApproverIds(
+  approverIds: string[],
+  requestedBy: string,
+  designatedApproverId?: string | null
+): string[] {
+  const others = approverIds.filter((id) => id !== requestedBy);
+  const eligible =
+    others.length > 0
+      ? others
+      : approverIds.includes(requestedBy)
+        ? [requestedBy]
+        : [];
+  if (!designatedApproverId) return eligible;
+  return eligible.includes(designatedApproverId) ? [designatedApproverId] : [];
+}
 
 export const approvalDocumentTypesWithAmounts: ApprovalDocumentType[] = [
   "purchaseOrder"

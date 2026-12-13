@@ -64,8 +64,10 @@ import {
 } from "react-icons/lu";
 import { useFetcher, useParams, useSearchParams } from "react-router";
 import { UnitOfMeasure } from "~/components/Form";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
-import { useImageUpload, usePermissions } from "~/hooks";
+import { useImageUpload, usePermissions, useUser } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { procedureStepType } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import {
@@ -199,17 +201,8 @@ const AssemblyInstructionProperties = ({
 
   // BOM parts the author can @-mention in a step's instruction — mirrors the
   // step-description editor in JobBillOfProcess (scoped to the item's BOM).
-  const itemMentions = useMemo(
-    () =>
-      bomMaterials.map((material) => ({
-        id: material.itemId,
-        label:
-          material.name ?? material.readableIdWithRevision ?? material.itemId,
-        helper: material.name
-          ? (material.readableIdWithRevision ?? undefined)
-          : undefined
-      })),
-    [bomMaterials]
+  const itemMentions = useItemMentions(
+    bomMaterials.map((material) => material.itemId)
   );
 
   return (
@@ -470,6 +463,7 @@ function StepForm({
 
   const { t } = useLingui();
   const permissions = usePermissions();
+  const { company } = useUser();
   const fetcher = useFetcher<{ success: boolean }>();
 
   const [stepType, setStepType] = useState<(typeof procedureStepType)[number]>(
@@ -497,7 +491,8 @@ function StepForm({
 
   const componentNodeIds = draftComponentNodeIds ?? step.componentNodeIds ?? [];
 
-  const cannotSave = isDisabled || !permissions.can("update", "production");
+  const cannotSave =
+    isDisabled || !permissions.has({ "production.assemblies": "Edit" });
 
   const hasSavedView = isSavedView(step.camera);
   const isEditingMotion = motionEditing.isEditingStep;
@@ -621,6 +616,14 @@ function StepForm({
         )}
         {stepType === "List" && (
           <ArrayInput name="listValues" label={t`List Options`} isRequired />
+        )}
+        {stepType === "Inspection" && (
+          <PhotoCaptures
+            name="photoCaptures"
+            defaultValue={step.photoCaptures}
+            companyId={company.id}
+            isDisabled={cannotSave}
+          />
         )}
         <BooleanInput
           name="required"

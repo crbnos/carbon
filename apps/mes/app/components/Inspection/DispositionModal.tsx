@@ -37,14 +37,14 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import ScrapReason from "~/components/JobOperation/components/ScrapReason";
+import ScrapReason from "#/components/JobOperation/components/ScrapReason";
 import {
   CORRECTION_TARGET_PREFIX,
   inspectionDispositionValidator
-} from "~/services/models";
-import type { IssueTypeListItem } from "~/services/types";
-import { OriginInput } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/models";
+import type { IssueTypeListItem } from "#/services/types";
+import { OriginInput } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 export type FailedFeatureSummary = {
   label: string;
@@ -447,6 +447,7 @@ const DispositionBody = ({
             <>
               <Select
                 name="targetOperationId"
+                autoSelectSingleOption
                 label={
                   corrections.length > 0
                     ? t`Go back to operation, or run a correction`

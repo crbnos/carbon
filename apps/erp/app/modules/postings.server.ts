@@ -42,7 +42,7 @@ import { invokePosting } from "./shared/shared.service";
 
 /**
  * The permission each posting checks a caller's client against. Checked by
- * `apps/erp/test/posting-permissions.test.ts`.
+ * `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`.
  */
 export const postingPermissions = {
   "post-sales-invoice": invoicing.postSalesInvoicePermission,
@@ -54,6 +54,8 @@ export const postingPermissions = {
   "update-purchased-prices": purchasing.updatePurchasedPricesPermission,
   "kanban-replenish": inventory.replenishKanbanPermission,
   "create-rental-invoices": sales.createRentalInvoicesPermission,
+  "check-sales-order-delivery-dates":
+    sales.checkSalesOrderDeliveryDatesPermission,
   "create-contract-invoices": sales.createContractInvoicesPermission,
   "create-project-billing-invoices":
     sales.createProjectBillingInvoicesPermission,
@@ -87,7 +89,9 @@ export const postings: Postings = {
       invoicing.postSalesInvoice,
       {
         as: postingPermissions["post-sales-invoice"],
-        schema: invoicing.postSalesInvoiceInput
+        schema: invoicing.postSalesInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-purchase-invoice": (handles, input) =>
@@ -98,7 +102,9 @@ export const postings: Postings = {
       invoicing.postPurchaseInvoice,
       {
         as: postingPermissions["post-purchase-invoice"],
-        schema: invoicing.postPurchaseInvoiceInput
+        schema: invoicing.postPurchaseInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-receipt": (handles, input) =>
@@ -141,6 +147,17 @@ export const postings: Postings = {
       {
         as: postingPermissions["kanban-replenish"],
         schema: inventory.kanbanReplenishInput
+      }
+    ),
+  "check-sales-order-delivery-dates": (handles, input) =>
+    invokePosting(
+      handles,
+      "check-sales-order-delivery-dates",
+      input,
+      sales.checkSalesOrderDeliveryDates,
+      {
+        as: postingPermissions["check-sales-order-delivery-dates"],
+        schema: sales.checkSalesOrderDeliveryDatesInput
       }
     ),
   "create-rental-invoices": (handles, input) =>

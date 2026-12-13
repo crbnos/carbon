@@ -4,6 +4,7 @@
 
 import { type RawBuilder, sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
+import { MoveRefusedError } from "./lifecycle/machine.ts";
 import type { Database } from "./types.ts";
 
 type Relations = Database["public"]["Tables"] & Database["public"]["Views"];
@@ -304,45 +305,129 @@ export async function newIds(
   return rows.map((row) => row.id);
 }
 
+/** The part of a lifecycle machine `updateRowsById` asks (`@carbon/database/lifecycle`). */
+type StatusMachine = {
+  column: string;
+  can(from: string, to: string): boolean;
+  from(to: string): readonly string[];
+  refusal(current: string | null, to: string): string;
+};
+
 /** Rows of one company updated by id, as one UPDATE per set of columns and 500
  *  rows. Updates to the same id merge in order, so the result is what writing
  *  them one by one would leave. The rows travel as JSON: pass a jsonb value as
- *  the value itself, not `toJson`'s string, or the column stores a string. */
+ *  the value itself, not `toJson`'s string, or the column stores a string.
+ *
+ *  Rows that set a lifecycle column pass its machine. Each later status set
+ *  for one id must be a move from the one before it, and each UPDATE matches
+ *  only rows in `machine.from(first)`, the first status set for the row. A
+ *  refused row throws `MoveRefusedError` naming the state it is in, so a
+ *  posting fails whole rather than writing the quantity without the status.
+ *  An id with no row throws a plain `Error`: the caller sent a wrong id. */
 export async function updateRowsById<T extends TableName>(
   db: Kysely<KyselyDatabase>,
   table: T,
   companyId: string,
-  updates: { id: string; data: Database["public"]["Tables"][T]["Update"] }[]
+  updates: { id: string; data: Database["public"]["Tables"][T]["Update"] }[],
+  machine?: StatusMachine
 ): Promise<Written> {
   const merged = new Map<string, Record<string, unknown>>();
+  // The first status each row is moved to: the UPDATE guards the stored
+  // status against it, and every later status is checked as a move from the
+  // one before.
+  const firstTo = new Map<string, string>();
   for (const { id, data } of updates) {
     const row = merged.get(id) ?? {};
-    for (const key of definedKeys(data as Record<string, unknown>)) {
-      if (key !== "id") row[key] = (data as Record<string, unknown>)[key];
+    const values = data as Record<string, unknown>;
+    if (machine && values[machine.column] !== undefined) {
+      const to = values[machine.column] as string;
+      const previous = row[machine.column] as string | undefined;
+      if (previous === undefined) firstTo.set(id, to);
+      else if (!machine.can(previous, to)) {
+        throw new MoveRefusedError(machine.refusal(previous, to));
+      }
+    }
+    for (const key of definedKeys(values)) {
+      if (key !== "id") row[key] = values[key];
     }
     merged.set(id, row);
   }
-  const groups = new Map<string, Record<string, unknown>[]>();
+  const groups = new Map<
+    string,
+    {
+      columns: string[];
+      to: string | undefined;
+      rows: Record<string, unknown>[];
+    }
+  >();
   for (const [id, row] of merged) {
     const columns = Object.keys(row).sort();
     if (columns.length === 0) continue;
-    const key = columns.join(",");
-    const group = groups.get(key) ?? [];
-    group.push({ ...row, id });
+    const to = firstTo.get(id);
+    const key = JSON.stringify([columns, to ?? null]);
+    const group = groups.get(key) ?? { columns, to, rows: [] };
+    group.rows.push({ ...row, id });
     groups.set(key, group);
   }
-  for (const [key, rows] of groups) {
-    const columns = key.split(",");
+  for (const { columns, to, rows } of groups.values()) {
+    const guard =
+      machine && to !== undefined
+        ? sql`AND t0.${sql.ref(machine.column)}::text = ANY(${[...machine.from(to)]}::text[])`
+        : sql``;
     for (let i = 0; i < rows.length; i += 500) {
-      await sql`
+      const batch = rows.slice(i, i + 500);
+      const result = await sql<{ id: string }>`
         UPDATE ${sql.table(table)} AS t0
         SET ${sql.join(columns.map((column) => sql`${sql.ref(column)} = r.${sql.ref(column)}`))}
-        FROM jsonb_populate_recordset(null::${sql.table(table)}, ${JSON.stringify(rows.slice(i, i + 500))}::jsonb) AS r
-        WHERE t0."id" = r."id" AND t0."companyId" = ${companyId}
+        FROM jsonb_populate_recordset(null::${sql.table(table)}, ${JSON.stringify(batch)}::jsonb) AS r
+        WHERE t0."id" = r."id" AND t0."companyId" = ${companyId} ${guard}
+        RETURNING t0."id"
       `.execute(db);
+      if (machine && to !== undefined && result.rows.length < batch.length) {
+        await refuseUnchanged(
+          db,
+          table,
+          companyId,
+          machine,
+          to,
+          batch,
+          result.rows
+        );
+      }
     }
   }
   return { error: null };
+}
+
+/** Why rows of a guarded batch did not change: the first one's state, or the
+ *  ids that have no row. Runs only on the failure path. */
+async function refuseUnchanged(
+  db: Kysely<KyselyDatabase>,
+  table: TableName,
+  companyId: string,
+  machine: StatusMachine,
+  to: string,
+  batch: Record<string, unknown>[],
+  changed: { id: string }[]
+): Promise<never> {
+  const done = new Set(changed.map((row) => row.id));
+  const missed = batch
+    .map((row) => row.id as string)
+    .filter((id) => !done.has(id));
+  const { rows } = await sql<{ id: string; status: string }>`
+    SELECT "id", ${sql.ref(machine.column)}::text AS status
+    FROM ${sql.table(table)}
+    WHERE "id" = ANY(${missed}::text[]) AND "companyId" = ${companyId}
+  `.execute(db);
+  const refused = rows.find((row) => !machine.can(row.status, to));
+  if (refused) throw new MoveRefusedError(machine.refusal(refused.status, to));
+  const found = new Set(rows.map((row) => row.id));
+  const absent = missed.filter((id) => !found.has(id));
+  if (absent.length > 0) {
+    throw new Error(`${table}: no row for ${absent.join(", ")}`);
+  }
+  // Moved by another writer between the UPDATE and this read.
+  throw new MoveRefusedError(machine.refusal(null, to));
 }
 
 export async function deleteRows<T extends TableName>(

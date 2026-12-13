@@ -24,8 +24,9 @@ import {
   useMount,
   useRouteData
 } from "@carbon/react";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import { getItemReadableId } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -52,7 +53,7 @@ const ReceiptPostModal = ({ open = true, onClose }: ReceiptPostModalProps) => {
       }}
     >
       <ModalOverlay />
-      <ModalContent>
+      <ModalContent data-testid={getTestId("dialog", "receipt.post")}>
         <ReceiptPostBody onClose={onClose} />
       </ModalContent>
     </Modal>
@@ -112,6 +113,17 @@ const ReceiptPostBody = ({ onClose }: Omit<ReceiptPostModalProps, "open">) => {
       receiptId,
       companyId
     );
+    // A failed read is not "no serials": stop before judging the lines.
+    if (receiptLineTracking.error) {
+      setValidationErrors([
+        {
+          itemReadableId: null,
+          receivedQuantity: 0,
+          receivedQuantityError: t`Failed to load the receipt's serial and batch numbers. Try again.`
+        }
+      ]);
+      return;
+    }
 
     const hasReceiptLines = routeData?.receiptLines.some(
       (line) => (line.receivedQuantity ?? 0) > 0
@@ -300,6 +312,7 @@ const ReceiptPostBody = ({ onClose }: Omit<ReceiptPostModalProps, "open">) => {
                 !validated ||
                 validationErrors.length > 0
               }
+              data-testid={getTestId("action", "submit")}
               type="submit"
             >
               Post Receipt
@@ -307,7 +320,7 @@ const ReceiptPostBody = ({ onClose }: Omit<ReceiptPostModalProps, "open">) => {
           </form>
         </HStack>
       </ModalFooter>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </>
   );
 };

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useRouteData } from "@carbon/react";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 type PersonalData = {
   id: string;

@@ -6,7 +6,7 @@
  * One OEE device's sync: read its state changes from the provider, store them,
  * then — under the device row lock the MES Machine button also takes — let the
  * attribution engine decide the Machine events and unattributed time, and
- * apply its writes. Spec: `.ai/specs/2026-10-12-oee-provider-integration.md`
+ * apply its writes. Spec: `.ai/specs/implemented/2026-10-12-oee-provider-integration.md`
  * → "The sync job".
  */
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
@@ -17,9 +17,12 @@ import {
   type OeeProvider,
   planMachineTime
 } from "@carbon/ee/oee";
-import { datetime } from "@carbon/utils";
+import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { parseAbsolute } from "@internationalized/date";
 import { sql } from "kysely";
+
+const logger = getLogger("jobs", "oee-sync-device");
 
 const INSERT_CHUNK = 500;
 
@@ -126,8 +129,9 @@ export async function syncOeeDevice({
       (changedAt) => compareInstants(changedAt, previouslyApplied) <= 0
     ).length;
     if (late > 0) {
-      console.warn(
-        `OEE device ${device.id}: ${late} late state change(s) at or before appliedThrough ${previouslyApplied}, not replanned`
+      logger.warning(
+        "Late OEE state changes at or before the applied cursor were not replanned",
+        { deviceId: device.id, count: late, appliedThrough: previouslyApplied }
       );
     }
   }

@@ -289,7 +289,9 @@ describe("keepRun", () => {
     await expect(keepRun(client, restore(client, "r1"), "co")).rejects.toThrow(
       "running"
     );
-    expect(await restore(client, "r1").read()).not.toBeNull();
+    expect(await restore(client, "r1").read()).toMatchObject({
+      status: "running"
+    });
   });
 
   it("retires the marker even when its snapshot can't be deleted", async () => {

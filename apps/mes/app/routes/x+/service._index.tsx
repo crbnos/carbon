@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import {
@@ -22,18 +22,19 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { datetime, richTextToPlainText } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { richTextToPlainText } from "@carbon/utils/tiptap";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCirclePlus } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
-import type { ColumnFilter } from "~/components/Filter";
-import { ActiveFilters, Filter, useFilters } from "~/components/Filter";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import SearchFilter from "~/components/SearchFilter";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
+import type { ColumnFilter } from "#/components/Filter";
+import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import SearchFilter from "#/components/SearchFilter";
 import {
   CoverageBadge,
   NewServiceJobModal,
@@ -42,16 +43,16 @@ import {
   useCoverageLabels,
   useServiceJobStatusLabels,
   useWorkSiteLabels
-} from "~/components/ServiceJob";
-import { userContext } from "~/context";
-import { useUrlParams } from "~/hooks";
-import { serviceCoverages, serviceWorkSites } from "~/services/models";
+} from "#/components/ServiceJob";
+import { userContext } from "#/context";
+import { useUrlParams } from "#/hooks";
+import { serviceCoverages, serviceWorkSites } from "#/services/models";
 import {
   getOpenServiceJobsByLocation,
   getServiceJobsAssignedTo
-} from "~/services/service.service";
-import type { Handle } from "~/utils/handle";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import type { Handle } from "#/utils/handle";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["serviceJob"]
@@ -76,7 +77,7 @@ function filterValues(filters: string[], key: string): string[] {
 }
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
   const locationId = context.get(userContext)?.locationId;
 
   const url = new URL(request.url);
@@ -231,7 +232,6 @@ export default function ServiceRoute() {
   const newJob = useDisclosure();
   // Phones: the tab row scrolls sideways; keep the active tab in view.
   const tabsListRef = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the active tab changes
   useEffect(() => {
     tabsListRef.current
       ?.querySelector<HTMLElement>('[data-state="active"]')

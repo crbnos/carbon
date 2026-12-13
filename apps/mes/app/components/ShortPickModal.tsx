@@ -16,8 +16,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { pickQuantityValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { pickQuantityValidator } from "#/services/models";
+import { path } from "#/utils/path";
 
 type ShortPickModalProps = {
   pickingListId: string;

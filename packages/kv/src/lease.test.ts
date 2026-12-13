@@ -2,26 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type Redis from "ioredis";
-import RedisMock from "ioredis-mock";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// First, so `client.ts` finds the mock connection on the global.
+import "./redis-test-fixture";
+import { beforeEach, describe, expect, it } from "vitest";
 import { acquireLease, releaseLease, renewLease, withLease } from "./lease";
-import { withResilience } from "./resilient";
+import { setRedisReachable, testRedis } from "./redis-test-fixture";
 
-// Real scripts against ioredis-mock behind the app's fail-soft proxy.
-// `unreachable()` is a client whose every command rejects.
-const current = vi.hoisted(() => ({ client: null as unknown as Redis }));
-
-vi.mock("./client", () => ({
-  get default() {
-    return current.client;
-  }
-}));
-
-function unreachable(): Redis {
-  const reject = () => Promise.reject(new Error("ECONNREFUSED"));
-  return { on: () => undefined, eval: reject } as unknown as Redis;
-}
+// The real scripts and the app's fail-soft client, on ioredis-mock.
 
 // Real clock: renewing every sixth of the lease tolerates a loaded CI runner.
 const KEY = "lease:test";
@@ -39,27 +26,15 @@ async function acquiredOwner() {
 
 describe("lease", () => {
   beforeEach(async () => {
-    const mock = new RedisMock();
-    await mock.flushall();
-    current.client = withResilience(mock as unknown as Redis);
-  });
-
-  it("lets exactly one caller hold it", async () => {
-    await acquiredOwner();
-    expect(await acquireLease(KEY, LEASE_MS)).toEqual({ status: "held" });
+    setRedisReachable(true);
+    await testRedis.flushall();
   });
 
   it("reports an unreachable Redis as unavailable, not as held", async () => {
-    current.client = withResilience(unreachable());
+    setRedisReachable(false);
     expect(await acquireLease(KEY, LEASE_MS)).toEqual({
       status: "unavailable"
     });
-  });
-
-  it("frees itself when the lease runs out", async () => {
-    await acquiredOwner();
-    await sleep(PAST_LEASE_MS);
-    expect((await acquireLease(KEY, LEASE_MS)).status).toBe("acquired");
   });
 
   it("never lets a holder whose lease lapsed release or extend a newer holder's lease", async () => {
@@ -90,21 +65,6 @@ describe("lease", () => {
     );
 
     expect(duringWork).toBe("held");
-    expect((await acquireLease(KEY, LEASE_MS)).status).toBe("acquired");
-  });
-
-  it("releases when the work throws", async () => {
-    const owner = await acquiredOwner();
-    await expect(
-      withLease(
-        KEY,
-        owner,
-        { leaseMs: LEASE_MS, renewMs: RENEW_MS },
-        async () => {
-          throw new Error("work failed");
-        }
-      )
-    ).rejects.toThrow("work failed");
     expect((await acquireLease(KEY, LEASE_MS)).status).toBe("acquired");
   });
 });

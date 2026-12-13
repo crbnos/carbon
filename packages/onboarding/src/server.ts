@@ -56,12 +56,14 @@ export function getImplementationRows(client: Client, companyId: string) {
     .order("sortOrder", { ascending: true });
 }
 
-// Cheap existence probes that back the nested product steps' auto-detection.
-// Never persisted — overlaid on stored manual state at read time.
-//
-// `known` skips a probe: pass the signals already seen true (the app caches
-// them), since "this company has a part" does not stop being true from one
-// page load to the next.
+/**
+ * Cheap existence probes that back the nested product steps' auto-detection.
+ * Never persisted — overlaid on stored manual state at read time.
+ *
+ * `known` skips a probe: pass the signals already seen true (the app caches
+ * them), since "this company has a part" does not stop being true from one
+ * page load to the next.
+ */
 export async function detectImplementationSignals(
   client: Client,
   companyId: string,

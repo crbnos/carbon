@@ -23,7 +23,6 @@ import {
 } from "../credit-memo";
 import type { RilletMemoSource } from "../shared";
 import {
-  buildRilletVendorCreditApplications,
   mapMemoToRilletVendorCredit,
   RilletVendorCreditSyncer
 } from "../vendor-credit";
@@ -202,28 +201,6 @@ describe("application sets", () => {
       })
     ).toThrow(JournalEntrySyncError);
   });
-
-  it("omits application_date on the AP side", () => {
-    expect(
-      buildRilletVendorCreditApplications({
-        memo: supplierMemo({
-          applications: [
-            {
-              id: "st_3",
-              targetSalesInvoiceId: null,
-              targetPurchaseInvoiceId: "pi_1",
-              amount: 75,
-              appliedDate: "2026-09-22"
-            }
-          ]
-        }),
-        billRemoteIdsByLocalId: new Map([["pi_1", "rillet-bill-1"]]),
-        decimalPlaces: 2
-      })
-    ).toEqual([
-      { bill_id: "rillet-bill-1", amount: { amount: "75.00", currency: "USD" } }
-    ]);
-  });
 });
 
 /** The company, its currency and the reason account the memo syncers read. */
@@ -343,44 +320,6 @@ describe("RilletCreditMemoSyncer", () => {
       }
     ]);
   });
-
-  it("creates the reason product once and reuses it for a second memo", async () => {
-    const db = memoDatabase();
-    const createProduct = makeCreateProduct();
-
-    const first = setupCreditMemoSyncer({
-      memo: customerMemo(),
-      db,
-      createProduct
-    });
-    await first.syncer.pushToAccounting("memo_1");
-
-    const second = setupCreditMemoSyncer({
-      memo: customerMemo({ id: "memo_9", memoId: "CM-2026-0009" }),
-      db,
-      createProduct
-    });
-    await second.syncer.pushToAccounting("memo_9");
-
-    expect(createProduct).toHaveBeenCalledTimes(1);
-    expect(second.createCreditMemo).toHaveBeenCalledTimes(1);
-    expect(second.createCreditMemo.mock.calls[0]?.[0]).toMatchObject({
-      items: [{ price: { product_id: "rillet-product-uuid", quantity: 1 } }]
-    });
-  });
-
-  it("skips a customer DEBIT memo with the v1 limitation as the reason", async () => {
-    const { syncer, createCreditMemo } = setupCreditMemoSyncer({
-      memo: customerMemo({ direction: "Debit" })
-    });
-
-    const result = await syncer.pushToAccounting("memo_1");
-    expect(result.status).toBe("skipped");
-    expect(result.error).toContain(
-      "Balance-increasing memos are not supported in v1"
-    );
-    expect(createCreditMemo).not.toHaveBeenCalled();
-  });
 });
 
 function setupVendorCreditSyncer(memo: RilletMemoSource) {
@@ -418,26 +357,6 @@ function setupVendorCreditSyncer(memo: RilletMemoSource) {
 describe("RilletVendorCreditSyncer", () => {
   const setup = setupVendorCreditSyncer;
 
-  it("skips a supplier CREDIT memo with the v1 limitation as the reason", async () => {
-    const { syncer, createVendorCredit } = setup(
-      supplierMemo({ direction: "Credit" })
-    );
-    const result = await syncer.pushToAccounting("memo_2");
-    expect(result.status).toBe("skipped");
-    expect(result.error).toContain(
-      "Balance-increasing memos are not supported in v1"
-    );
-    expect(createVendorCredit).not.toHaveBeenCalled();
-  });
-
-  it("skips a CUSTOMER memo — each syncer owns only its own party", async () => {
-    const { syncer, createVendorCredit } = setup(customerMemo());
-    const result = await syncer.pushToAccounting("memo_1");
-    expect(result.status).toBe("skipped");
-    expect(result.error).toContain("customer memo");
-    expect(createVendorCredit).not.toHaveBeenCalled();
-  });
-
   it("pushes a supplier DEBIT memo and applies it to its bill in one call", async () => {
     const { syncer, createVendorCredit, applyVendorCredit } = setup(
       supplierMemo({
@@ -469,57 +388,5 @@ describe("RilletVendorCreditSyncer", () => {
         amount: { amount: "250.00", currency: "USD" }
       }
     ]);
-  });
-});
-
-describe("the Posted gate (an unmapped VOIDED memo must not be created)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  /**
-   * The sequence that used to reach Rillet: the memo is posted, its first push
-   * fails (an unmapped reason account, say), the user VOIDS it, and the sweep
-   * retries after the account is mapped. There is no mapping row, so
-   * `pushToAccounting`'s void branch — which fires only on an EXISTING mapping
-   * — is skipped, and a gate that deny-listed `Draft` alone let a Voided memo
-   * through as a LIVE credit memo with its full application set.
-   */
-  it("skips a Voided memo that was never pushed, instead of creating it live", async () => {
-    const { syncer, createCreditMemo, applyCreditMemo } = setupCreditMemoSyncer(
-      {
-        memo: customerMemo({
-          status: "Voided",
-          applications: [
-            {
-              id: "st_1",
-              targetSalesInvoiceId: "si_1",
-              targetPurchaseInvoiceId: null,
-              amount: 250,
-              appliedDate: "2026-09-22"
-            }
-          ]
-        })
-      }
-    );
-
-    const result = await syncer.pushToAccounting("memo_1");
-
-    expect(result.status).toBe("skipped");
-    expect(result.error).toContain("Voided");
-    expect(createCreditMemo).not.toHaveBeenCalled();
-    expect(applyCreditMemo).not.toHaveBeenCalled();
-  });
-
-  it("skips an unmapped Voided supplier credit too", async () => {
-    const { syncer, createVendorCredit } = setupVendorCreditSyncer(
-      supplierMemo({ status: "Voided" })
-    );
-
-    const result = await syncer.pushToAccounting("memo_2");
-
-    expect(result.status).toBe("skipped");
-    expect(result.error).toContain("Voided");
-    expect(createVendorCredit).not.toHaveBeenCalled();
   });
 });

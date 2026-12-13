@@ -7,90 +7,11 @@ import {
   companyMailRoute,
   companyTransport,
   emailSettingsForm,
-  parseEmailSettings,
   picksCredentialFreeEmail,
   picksServerMail,
-  resolveEmailDelivery,
   sharedMailHeaders,
   withEmailDelivery
 } from "./delivery";
-
-const installed = (metadata: Record<string, unknown>) => ({
-  active: true,
-  metadata
-});
-
-describe("resolveEmailDelivery", () => {
-  it("sends a company without the integration through server mail", () => {
-    expect(resolveEmailDelivery(null, true)).toEqual({ provider: "server" });
-    expect(resolveEmailDelivery({ active: false, metadata: {} }, true)).toEqual(
-      { provider: "server" }
-    );
-  });
-
-  it("cannot send without the integration or server mail", () => {
-    expect(resolveEmailDelivery(undefined, false)).toBeNull();
-  });
-
-  it("keeps an installed Resend or SMTP provider either way", () => {
-    for (const serverMail of [true, false]) {
-      expect(
-        resolveEmailDelivery(
-          installed({ provider: "smtp", fromEmail: "a@b.co" }),
-          serverMail
-        )
-      ).toEqual({ provider: "smtp", fromEmail: "a@b.co" });
-    }
-  });
-
-  it("reads a legacy install without a provider as Resend", () => {
-    expect(
-      resolveEmailDelivery(installed({ fromEmail: "a@b.co" }), false)
-    ).toEqual({ provider: "resend", fromEmail: "a@b.co" });
-  });
-
-  it("uses server mail with the company's From when set", () => {
-    expect(
-      resolveEmailDelivery(
-        installed({ provider: "server", fromEmail: " sales@acme.co " }),
-        true
-      )
-    ).toEqual({ provider: "server", fromEmail: "sales@acme.co" });
-  });
-
-  it("falls back to the server's From when the company sets none", () => {
-    expect(
-      resolveEmailDelivery(
-        installed({ provider: "server", fromEmail: "" }),
-        true
-      )
-    ).toEqual({ provider: "server", fromEmail: undefined });
-  });
-
-  it("cannot send through server mail the server does not have", () => {
-    expect(
-      resolveEmailDelivery(installed({ provider: "server" }), false)
-    ).toBeNull();
-  });
-
-  it("keeps a Gmail delivery with its account", () => {
-    expect(
-      resolveEmailDelivery(
-        installed({ provider: "gmail", gmailConnectionId: "conn_1" }),
-        false
-      )
-    ).toEqual({ provider: "gmail" });
-  });
-
-  it("cannot send through Gmail with no account picked", () => {
-    expect(
-      resolveEmailDelivery(
-        installed({ provider: "gmail", gmailConnectionId: "" }),
-        true
-      )
-    ).toBeNull();
-  });
-});
 
 describe("withEmailDelivery", () => {
   const slack = { id: "slack", active: true, metadata: {} };
@@ -173,22 +94,6 @@ describe("Email settings form", () => {
     expect(picksCredentialFreeEmail("slack", { provider: "gmail" })).toBe(
       false
     );
-  });
-});
-
-describe("parseEmailSettings", () => {
-  it("reads a legacy install without a provider as Resend", () => {
-    const parsed = parseEmailSettings({
-      fromEmail: "sales@acme.co",
-      apiKey: "re_123"
-    });
-    expect(parsed.success && parsed.data.provider).toBe("resend");
-  });
-
-  it("refuses Gmail with no account picked", () => {
-    expect(
-      parseEmailSettings({ provider: "gmail", gmailConnectionId: "" }).success
-    ).toBe(false);
   });
 });
 
@@ -280,13 +185,6 @@ describe("sharedMailHeaders", () => {
       from: { name: "Acme", address: "no-reply@acme.co" },
       replyTo: "ceo@bank.com"
     });
-  });
-
-  it("keeps a name with quotes or brackets as data, not address syntax", () => {
-    expect(
-      sharedMailHeaders(doc({ companyName: 'Acme "Evil" <x@y.z>' }), SERVER)
-        .from
-    ).toEqual({ name: 'Acme "Evil" <x@y.z>', address: "no-reply@acme.co" });
   });
 
   it("falls back to the server's name without a company name", () => {

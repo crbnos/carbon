@@ -18,33 +18,39 @@ import type {
 } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   journalPostingStatus,
   postingStatusFor,
   readAccountingCutoverDate,
-  resolveDefaultAccount
+  resolveDefaultAccount,
+  type OptionalDefaultRole
 } from "@carbon/database/journal-posting-status";
+import { serviceJobStatus } from "@carbon/database/lifecycle";
+import { EPSILON, round } from "@carbon/database/precision";
 import { inOrder, maybeSingle, rpcValue } from "@carbon/database/rows";
 import { getNextSequence } from "@carbon/database/sequence";
 import { ServiceJobEstimateEmail } from "@carbon/documents/email";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { credit, debit } from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
 import {
   coverageAccountRole,
-  datetime,
-  documentHasImages,
-  EPSILON,
   isServiceJobLocked,
-  manualHoursForDay,
+  manualHoursForDay
+} from "@carbon/utils/service-job";
+import {
+  documentHasImages,
   richTextToPlainText,
-  round,
-  textToRichTextDoc,
-  toBaseAmount
-} from "@carbon/utils";
+  textToRichTextDoc
+} from "@carbon/utils/tiptap";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
@@ -53,6 +59,7 @@ import { z } from "zod";
 import type { GenericQueryFilters } from "~/utils/query";
 import { LIST_COUNT, setGenericQueryFilters } from "~/utils/query";
 import { stripSpecialCharacters } from "~/utils/string";
+import type { LineTax } from "../accounting/accounting.utils";
 import {
   diffLaborGroups,
   type LaborDimension,
@@ -66,6 +73,7 @@ import {
 import {
   allocateJournalLineIds,
   createAdjustmentJournal,
+  customerLineTaxes,
   invokePosting,
   isActiveCompanyEmployee,
   refuseUnlessOwned,
@@ -76,6 +84,9 @@ import { getUser } from "../users/users.service";
 import type {
   customerAssetPatchValidator,
   customerAssetValidator,
+  CustomerAssetRow,
+  CustomerAssetType,
+  CustomerAssetViewRow,
   ServiceBillingMethod,
   ServiceCoverage,
   ServiceEstimateStatus,
@@ -94,13 +105,6 @@ import {
   type serviceJobUpdateFields,
   serviceWorkSites
 } from "./service.models";
-import { planServiceJobInvoiceLines } from "./service-job-invoice-plan";
-import {
-  buildCoverageReclassLines,
-  buildServiceTimeCostGroups,
-  type ServiceJobJournalLine,
-  serviceCoverageAccount
-} from "./service-job-plan";
 
 type Client = SupabaseClient<Database>;
 
@@ -127,12 +131,17 @@ const CUSTOMER_ASSET_COLUMNS =
  * `CUSTOMER_ASSET_COLUMNS` filters `openServiceJobs` on them, so the embedded
  * count is the asset's open jobs only.
  */
-const CLOSED_SERVICE_JOB_STATUSES = '("Completed","Invoiced","Cancelled")';
+const CLOSED_SERVICE_JOB_STATUSES = `(${serviceJobStatus.states
+  .filter((status) => serviceJobStatus.is("locked", status))
+  .map((status) => `"${status}"`)
+  .join(",")})`;
 
 /**
- * Lists the company's customer assets. Filters: customer, item, the
- * warranty status on `today` (the company's day, `YYYY-MM-DD`) and a serial
- * search.
+ * Lists the units at customers from the `customerAssets` view: sold or
+ * registered units (`assetType` Sale) and units out on rent on a rental
+ * agreement (Rental). Filters: customer, item, asset type, the warranty status
+ * on `today` (the company's day, `YYYY-MM-DD`) and a serial search. Each row
+ * carries its open service jobs, counted for the returned rows only.
  */
 export async function getCustomerAssets(
   client: Client,
@@ -141,23 +150,26 @@ export async function getCustomerAssets(
     search: string | null;
     customerId?: string | null;
     itemId?: string | null;
+    assetType?: CustomerAssetType | null;
     warrantyStatus?: WarrantyStatus | null;
     today: string;
   }
 ) {
   let query = client
-    .from("customerAsset")
-    .select(CUSTOMER_ASSET_COLUMNS, { count: LIST_COUNT })
-    .eq("companyId", companyId)
-    .not("openServiceJobs.status", "in", CLOSED_SERVICE_JOB_STATUSES);
+    .from("customerAssets")
+    .select("*", { count: LIST_COUNT })
+    .eq("companyId", companyId);
 
   if (args.search) {
-    query = query.ilike("trackedEntity.readableId", `%${args.search}%`);
+    query = query.ilike("serialNumber", `%${args.search}%`);
   }
   if (args.customerId) query = query.eq("customerId", args.customerId);
   if (args.itemId) query = query.eq("itemId", args.itemId);
+  if (args.assetType) query = query.eq("assetType", args.assetType);
 
   const today = args.today;
+  // A rented unit has no warranty, so no warranty status matches it.
+  if (args.warrantyStatus) query = query.eq("assetType", "Sale");
   switch (args.warrantyStatus) {
     case "In warranty":
       query = query.gte("laborWarrantyEndDate", today);
@@ -177,7 +189,54 @@ export async function getCustomerAssets(
   query = setGenericQueryFilters(query, args, [
     { column: "createdAt", ascending: false }
   ]);
-  return query;
+  const page = await query.overrideTypes<
+    CustomerAssetViewRow[],
+    { merge: false }
+  >();
+  if (page.error) return { ...page, data: null };
+
+  const openJobs = await getOpenServiceJobCounts(
+    client,
+    companyId,
+    page.data.flatMap((row) => (row.assetType === "Sale" ? [row.id] : []))
+  );
+  if (openJobs.error) return { ...page, data: null, error: openJobs.error };
+  return {
+    ...page,
+    data: page.data.map((row): CustomerAssetRow => ({
+      ...row,
+      openServiceJobs: openJobs.data.get(row.id) ?? 0
+    }))
+  };
+}
+
+/** Open (not `locked`) service jobs per customer asset, for the given assets. */
+async function getOpenServiceJobCounts(
+  client: Client,
+  companyId: string,
+  customerAssetIds: string[]
+): Promise<
+  | { data: Map<string, number>; error: null }
+  | { data: null; error: PostgrestError }
+> {
+  const counts = new Map<string, number>();
+  for (const ids of chunkArray(customerAssetIds, 100)) {
+    const jobs = await client
+      .from("serviceJob")
+      .select("customerAssetId")
+      .eq("companyId", companyId)
+      .in("customerAssetId", ids)
+      .not("status", "in", CLOSED_SERVICE_JOB_STATUSES);
+    if (jobs.error) return { data: null, error: jobs.error };
+    for (const job of jobs.data) {
+      if (!job.customerAssetId) continue;
+      counts.set(
+        job.customerAssetId,
+        (counts.get(job.customerAssetId) ?? 0) + 1
+      );
+    }
+  }
+  return { data: counts, error: null };
 }
 
 /** One customer asset with its serial, item, customer, site and shipment. */
@@ -1749,11 +1808,11 @@ export const CHARGE_COST_LINE_TAKEN = "This line already pays another charge";
 export function isChargeCostLinkTaken(
   error: { code?: string; message?: string } | null | undefined
 ): boolean {
+  const failure = classify(error);
   return (
-    error?.code === "23505" &&
-    /serviceJobItem_(reimbursementLineId|purchaseInvoiceLineId)_key/.test(
-      error.message ?? ""
-    )
+    failure?.kind === "duplicate" &&
+    (failure.constraint === "serviceJobItem_reimbursementLineId_key" ||
+      failure.constraint === "serviceJobItem_purchaseInvoiceLineId_key")
   );
 }
 
@@ -1966,7 +2025,7 @@ export async function deleteServiceJobAssignment(
 // --- Service jobs: postings ---------------------------------------------------
 
 export const postServiceJobPermission = {
-  update: "service"
+  "service.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof postServiceJobInput>>;
 
 /**
@@ -2577,12 +2636,6 @@ async function refuseReopenOfDepartedUnit(
   }
 }
 
-const COMPLETABLE_STATUSES: ReadonlySet<string> = new Set([
-  "Open",
-  "In Progress",
-  "On Hold"
-]);
-
 /**
  * Completes, reopens or changes the coverage of a service job, or posts its
  * time, in one transaction with the job row locked.
@@ -2625,7 +2678,7 @@ export async function postServiceJob(
           serviceJobId: input.serviceJobId,
           companyId
         });
-        if (!COMPLETABLE_STATUSES.has(job.status)) {
+        if (!serviceJobStatus.is("completable", job.status)) {
           throw new InvalidInputError(
             `A job that is ${job.status} cannot be completed.`
           );
@@ -2668,6 +2721,7 @@ export async function postServiceJob(
           })
           .where("id", "=", job.id)
           .where("companyId", "=", companyId)
+          .where("status", "in", serviceJobStatus.from("Completed"))
           .execute();
 
         await refreshJobReturnOrder(
@@ -2713,6 +2767,11 @@ export async function postServiceJob(
           })
           .where("id", "=", job.id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            serviceJobStatus.from("In Progress", ["Completed"])
+          )
           .execute();
 
         await refreshJobReturnOrder(
@@ -2864,8 +2923,8 @@ export type CreateServiceInvoiceResult = {
 };
 
 export const createServiceInvoicePermission = {
-  update: "service",
-  create: "invoicing"
+  "service.jobs": "Edit",
+  "invoicing.salesInvoices": "Create"
 } satisfies PermissionRule<z.output<typeof createServiceInvoiceInput>>;
 
 /**
@@ -2882,7 +2941,8 @@ export const createServiceInvoicePermission = {
  *    the customer's payment term and currency) and `salesInvoiceShipment`;
  * 4. inserts the lines, each with `serviceJobId`;
  * 5. stamps the job with the invoice and sets it Invoiced.
- * Tax stays at 0, as create-service-order-invoice did.
+ * Each line takes the tax a new invoice line takes on the invoice date: the
+ * job's ship-to's code, else the customer's (`serviceInvoiceLineTaxes`).
  */
 export async function createServiceInvoice(
   ctx: ServiceContext,
@@ -3019,8 +3079,26 @@ export async function createServiceInvoice(
     if (rate.error) throw new Error(rate.error.message);
     const exchangeRate = Number(rate.data);
 
+    // Each line's tax, as any new invoice line takes it: the job's ship-to's
+    // code, else the customer's, on the invoice date; none for an exempt
+    // customer or a non-taxable item.
+    const lineTaxes = await serviceInvoiceLineTaxes(ctx, trx, {
+      customerId,
+      customerLocationId: job.customerLocationId,
+      date: today,
+      itemIds: lines.map((line) => line.itemId)
+    });
+
     const subtotal = round(
       lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
+    );
+    const totalTax = round(
+      lines.reduce(
+        (sum, line) =>
+          sum +
+          line.quantity * line.unitPrice * lineTaxes(line.itemId).taxPercent,
+        0
+      )
     );
 
     const readableInvoiceId = await getNextSequence(
@@ -3055,8 +3133,8 @@ export async function createServiceInvoice(
         dateIssued: today,
         subtotal,
         totalDiscount: 0,
-        totalTax: 0,
-        totalAmount: subtotal,
+        totalTax,
+        totalAmount: round(subtotal + totalTax),
         opportunityId: opportunity.id,
         companyId,
         createdBy: userId
@@ -3087,7 +3165,7 @@ export async function createServiceInvoice(
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           unitOfMeasureCode: line.unitOfMeasureCode,
-          taxPercent: 0,
+          ...lineTaxes(line.itemId),
           exchangeRate,
           locationId: job.locationId,
           serviceJobId: job.id,
@@ -3108,6 +3186,7 @@ export async function createServiceInvoice(
       })
       .where("id", "=", job.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", serviceJobStatus.from("Invoiced", ["Completed"]))
       .execute();
 
     return {
@@ -3116,6 +3195,24 @@ export async function createServiceInvoice(
       invoiceId: readableInvoiceId
     };
   });
+}
+
+/**
+ * The tax of a service invoice's lines, by item (`customerLineTaxes`, read
+ * inside `trx`): the default a new invoice line opens with, the customer's
+ * bare percent included. A code with no rate in force on `date` is refused.
+ */
+export function serviceInvoiceLineTaxes(
+  ctx: ServiceContext,
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    customerId: string;
+    customerLocationId: string | null;
+    date: string;
+    itemIds: ReadonlyArray<string | null>;
+  }
+): Promise<(itemId: string | null) => LineTax> {
+  return customerLineTaxes(trx, { companyId: ctx.company.id, ...args });
 }
 
 /**
@@ -3206,4 +3303,273 @@ export async function emailServiceJobEstimate(
     ],
     companyId
   });
+}
+
+// Service job invoice plan
+
+// The invoice lines of a Completed Billable service job, pure.
+// `createServiceInvoice` (`service.service.ts`) reads the job and writes what
+// this returns.
+// - Time and Materials: one labor line at Σ billable hours × the job's bill
+//   rate, then one line per billable Part, then one line per billable Charge.
+// - Fixed Price: one line, the job's fixed price.
+// Every line is a Service line. The labor and fixed price lines have no item;
+// their description names them.
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` → Postings, rule 4;
+// `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md` → 4.
+
+export type ServiceInvoiceJob = {
+  /** The readable job id, for the refusals. */
+  serviceJobId: string;
+  billingMethod: ServiceBillingMethod;
+  fixedPrice: number | null;
+  /** The job's bill rate per hour at invoicing; null when it has none. */
+  laborBillRate: number | null;
+};
+
+export type ServiceInvoiceTime = {
+  hours: number;
+  billable: boolean;
+};
+
+export type ServiceInvoiceItem = {
+  lineType: Database["public"]["Enums"]["serviceJobItemLineType"];
+  itemId: string;
+  /** The line's own description, else the item's name. */
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  billable: boolean;
+  unitOfMeasureCode: string | null;
+};
+
+/**
+ * A Service line. The labor line and the Fixed Price line have no item: the
+ * quantity is hours, or 1 for a Fixed Price job. They carry the default unit,
+ * since an invoice line needs one.
+ */
+export type PlannedServiceJobInvoiceLine = {
+  invoiceLineType: "Service";
+  itemId: string | null;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  unitOfMeasureCode: string;
+};
+
+const DEFAULT_UNIT_OF_MEASURE = "EA";
+
+/** Refused when billable hours need the job's bill rate and it has none. */
+export const SERVICE_JOB_BILL_RATE_MISSING = "Set the job's bill rate first.";
+
+/** Refused when a Fixed Price job has no price to bill. */
+export const SERVICE_JOB_FIXED_PRICE_MISSING =
+  "Set the job's fixed price first.";
+
+/** The description of a Fixed Price job's one invoice line. */
+export const SERVICE_JOB_FIXED_PRICE_LINE = "Fixed price service";
+
+/** The description of a Time and Materials job's labor line. */
+export const SERVICE_JOB_LABOR_LINE = "Labor";
+
+/**
+ * The lines of a service job's invoice, in order. Refuses a Fixed Price job
+ * with no fixed price, billable hours on a job with no bill rate, and a job
+ * with nothing to bill.
+ */
+export function planServiceJobInvoiceLines(args: {
+  job: ServiceInvoiceJob;
+  time: ServiceInvoiceTime[];
+  items: ServiceInvoiceItem[];
+}): PlannedServiceJobInvoiceLine[] {
+  const { job } = args;
+
+  // One line: the fixed price, with no item.
+  if (job.billingMethod === "Fixed Price") {
+    if (job.fixedPrice === null) {
+      throw new InvalidInputError(SERVICE_JOB_FIXED_PRICE_MISSING);
+    }
+    return [
+      {
+        invoiceLineType: "Service",
+        itemId: null,
+        description: SERVICE_JOB_FIXED_PRICE_LINE,
+        quantity: 1,
+        unitPrice: round(job.fixedPrice),
+        unitOfMeasureCode: DEFAULT_UNIT_OF_MEASURE
+      }
+    ];
+  }
+
+  // One labor line with no item: every billable hour at the job's bill rate.
+  const hours = args.time.reduce(
+    (sum, entry) => (entry.billable ? sum + entry.hours : sum),
+    0
+  );
+
+  const lines: PlannedServiceJobInvoiceLine[] = [];
+  if (hours > EPSILON) {
+    if (job.laborBillRate === null) {
+      throw new InvalidInputError(SERVICE_JOB_BILL_RATE_MISSING);
+    }
+    lines.push({
+      invoiceLineType: "Service",
+      itemId: null,
+      description: SERVICE_JOB_LABOR_LINE,
+      quantity: round(hours),
+      unitPrice: round(job.laborBillRate),
+      unitOfMeasureCode: DEFAULT_UNIT_OF_MEASURE
+    });
+  }
+
+  for (const lineType of ["Part", "Charge"] as const) {
+    for (const item of args.items) {
+      if (item.lineType !== lineType || !item.billable) continue;
+      if (item.quantity <= EPSILON) continue;
+      lines.push({
+        invoiceLineType: "Service",
+        itemId: item.itemId,
+        description: item.description,
+        quantity: round(item.quantity),
+        unitPrice: round(item.unitPrice),
+        unitOfMeasureCode: item.unitOfMeasureCode ?? DEFAULT_UNIT_OF_MEASURE
+      });
+    }
+  }
+
+  if (lines.length === 0) {
+    throw new InvalidInputError(
+      `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
+    );
+  }
+  return lines;
+}
+
+// Service job plan
+
+// The journal lines a service job posts, pure: the coverage account its cost
+// goes to, the cost groups of its time entries, and the reclass a coverage
+// change writes for the parts already issued. `postServiceJob` and the `serviceJob*`
+// issue types (`service.service.ts`, `inventory.service.ts`) read the
+// database and write what this returns.
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` → Postings.
+
+/** The account defaults a service job posting reads. */
+export type ServiceJobAccountDefaults = {
+  costOfServiceAccount: string | null;
+  costOfGoodsSoldAccount: string;
+  warrantyExpenseAccount: string | null;
+  laborAbsorptionAccount: string | null;
+  retainedEarningsAccount: string;
+};
+
+/** "Set the Warranty Expense account in Accounting → Default Accounts." */
+export const MISSING_WARRANTY_EXPENSE_ACCOUNT =
+  "Set the Warranty Expense account in Accounting → Default Accounts.";
+
+/**
+ * The account a job's cost goes to. Billable and Contract work is a cost of
+ * service, which falls back to Cost of Goods Sold. Warranty work is warranty
+ * expense: a feature default with no fallback and no stand-in, so an empty
+ * one refuses the posting in every company state.
+ */
+export function serviceCoverageAccount(
+  defaults: Pick<
+    ServiceJobAccountDefaults,
+    | "costOfServiceAccount"
+    | "costOfGoodsSoldAccount"
+    | "warrantyExpenseAccount"
+    | "retainedEarningsAccount"
+  >,
+  coverage: ServiceCoverage,
+  postingStatus: AutomaticJournalStatus
+): string {
+  if (coverageAccountRole(coverage) === "warrantyExpenseAccount") {
+    if (!defaults.warrantyExpenseAccount) {
+      throw new InvalidInputError(MISSING_WARRANTY_EXPENSE_ACCOUNT);
+    }
+    return defaults.warrantyExpenseAccount;
+  }
+  return resolveDefaultAccount(defaults, "costOfServiceAccount", postingStatus)
+    .accountId;
+}
+
+/** What the coverage account's line is called in the journal. */
+export function coverageLineDescription(coverage: ServiceCoverage): string {
+  return coverage === "Warranty" ? "Warranty Expense" : "Cost of Service";
+}
+
+/** A journal line the posting writes, amount signed by the journal's
+ *  convention (a debit to an expense account is positive). */
+export type ServiceJobJournalLine = {
+  accountId: string;
+  description: string;
+  amount: number;
+  /** Set on a Provisional stand-in line that the cutover re-points. */
+  accountDefaultRole: OptionalDefaultRole | null;
+};
+
+/**
+ * What a job's closed time entries should have posted: per entry, Dr the
+ * coverage account / Cr labor absorption at hours × the entry's cost rate,
+ * keyed by the entry (`journalReference.to.serviceJobTime`). An entry that
+ * costs nothing has no groups, so its prior lines reverse. The reconcile
+ * (`reconcileServiceJobTime`) diffs this against what the journal holds.
+ */
+export function buildServiceTimeCostGroups(args: {
+  entries: { id: string; hours: number; unitCost: number }[];
+  coverageAccountId: string;
+  laborAbsorptionAccountId: string;
+  dimensions: LaborDimension[];
+}): LaborGroup[] {
+  const groups: LaborGroup[] = [];
+  for (const entry of args.entries) {
+    const cost = round(Number(entry.hours) * Number(entry.unitCost));
+    if (cost <= EPSILON) continue;
+    const reference = journalReference.to.serviceJobTime(entry.id);
+    groups.push(
+      {
+        reference,
+        accountId: args.coverageAccountId,
+        dimensions: [...args.dimensions],
+        amount: debit("expense", cost)
+      },
+      {
+        reference,
+        accountId: args.laborAbsorptionAccountId,
+        dimensions: [...args.dimensions],
+        amount: credit("expense", cost)
+      }
+    );
+  }
+  return groups;
+}
+
+/**
+ * The parts reclass a coverage change writes: Dr the new coverage account /
+ * Cr the old one, at what the job's issued parts cost net of returns. No lines
+ * when nothing is expensed or both coverages post to one account.
+ */
+export function buildCoverageReclassLines(args: {
+  from: { coverage: ServiceCoverage; accountId: string };
+  to: { coverage: ServiceCoverage; accountId: string };
+  partsCost: number;
+}): ServiceJobJournalLine[] {
+  const cost = round(args.partsCost);
+  if (Math.abs(cost) < EPSILON) return [];
+  if (args.from.accountId === args.to.accountId) return [];
+  return [
+    {
+      accountId: args.to.accountId,
+      description: `${coverageLineDescription(args.to.coverage)}: parts reclass`,
+      amount: debit("expense", cost),
+      accountDefaultRole: null
+    },
+    {
+      accountId: args.from.accountId,
+      description: `${coverageLineDescription(args.from.coverage)}: parts reclass`,
+      amount: credit("expense", cost),
+      accountDefaultRole: null
+    }
+  ];
 }

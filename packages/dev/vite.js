@@ -11,7 +11,10 @@ import { brotliCompress, constants } from "node:zlib";
 import { loadEnv, normalizePath } from "vite";
 import {
   activityFile,
+  BOOT_TIMEOUT_MS,
   isAsleepIn,
+  isBootingIn,
+  isCloudDev,
   STACK_STATE_ENV,
   WAKE_TIMEOUT_MS
 } from "./stack-state.js";
@@ -42,6 +45,34 @@ export function applyDotenvToProcessEnv(mode, appDir) {
       process.env[key] = value;
     }
   }
+}
+
+/**
+ * Fails the browser build that reaches one of these packages, naming the file
+ * that imports it. A page imports one by importing a constant from a file that
+ * also runs SQL: the bundler keeps the whole package and says nothing.
+ */
+export function serverOnly(packages) {
+  const names = packages.map((name) =>
+    name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  return {
+    name: "carbon:server-only",
+    enforce: "pre",
+    apply: "build",
+    applyToEnvironment: (environment) => environment.name === "client",
+    resolveId: {
+      // Matched natively: no JS call for any other import.
+      filter: { id: new RegExp(`^(?:${names.join("|")})(?:/|$)`) },
+      handler(source, importer) {
+        // A package's own files may import each other.
+        if (!importer || importer.includes("/node_modules/")) return;
+        this.error(
+          `"${source}" must not reach the browser: ${importer} imports it. Move what the page needs into a file that does not (the module's .models.ts or .utils.ts).`
+        );
+      },
+    },
+  };
 }
 
 /**
@@ -98,11 +129,45 @@ export function linguiWithoutIdQuery(plugins) {
   });
 }
 
+/** Waits while `held()` is true; false when it still is at the deadline. */
+async function waitWhile(held, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (held()) {
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return true;
+}
+
+/**
+ * Cloud container only (scripts/cloud-dev.sh): transform the app's `warmup`
+ * files when the server starts, not at the first request, which otherwise
+ * waits about two minutes on a 4-core box; and allow any host, since the
+ * session reaches the server through a forwarded port.
+ *
+ * @param {import("./vite").CarbonOptions["cloudWarmup"]} warmup
+ * @returns {import("vite").Plugin}
+ */
+function cloudDevServer(warmup) {
+  return {
+    name: "carbon:cloud-dev-server",
+    apply: "serve",
+    config(config) {
+      if (!isCloudDev()) return;
+      // Set, not returned: Vite would concatenate `true` onto the app's list.
+      config.server ??= {};
+      config.server.allowedHosts = true;
+      if (warmup) config.server.warmup = warmup;
+    },
+  };
+}
+
 /**
  * Dev-server half of stack hibernation (see `services/hibernate.ts` in this
  * package). Touches `activity` on each request so `crbn up` can tell the apps
  * are in use, and holds a request while the stack is asleep until `crbn up`
- * has started the containers again. Does nothing unless `crbn up` set
+ * has started the containers again, or a cloud boot has the database ready.
+ * Does nothing unless `crbn up` set
  * `CRBN_STACK_STATE`, so a build or a bare `vite dev` is unaffected.
  *
  * `/api/inngest` is not traffic: the Inngest dev server polls it constantly
@@ -131,15 +196,20 @@ function stackActivity() {
           // crbn up is gone; nothing is watching
         }
       };
-      server.middlewares.use(async (req, _res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         if (req.url?.startsWith("/api/inngest")) return next();
         touch(false);
         if (isAsleepIn(dir)) {
           touch(true);
-          const deadline = Date.now() + WAKE_TIMEOUT_MS;
-          while (isAsleepIn(dir) && Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 200));
-          }
+          await waitWhile(() => isAsleepIn(dir), WAKE_TIMEOUT_MS);
+        }
+        // A cloud boot starts the dev servers while it still migrates and
+        // seeds; a request let through earlier would reach a half-built schema.
+        if (!(await waitWhile(() => isBootingIn(dir), BOOT_TIMEOUT_MS))) {
+          res.statusCode = 503;
+          res.setHeader("Retry-After", "5");
+          res.end("The database is still starting. Retry shortly.");
+          return;
         }
         next();
       });
@@ -642,7 +712,7 @@ export async function listDatasetAssetFiles(directory) {
  *
  * @returns {import("vite").Plugin}
  */
-function datasetAssets() {
+export function datasetAssets() {
   return {
     name: "carbon:dataset-assets",
     apply: "serve",
@@ -750,6 +820,9 @@ export function dropStalledHmrClients() {
   };
 }
 
+/** What a browser build never needs: the SQL builder and the Postgres driver. */
+const SERVER_ONLY = ["kysely", "pg"];
+
 /**
  * Every Carbon app's own Vite plugins, in one call. React Router and
  * Tailwind stay in the app's config, as the framework and styling plugins.
@@ -757,8 +830,9 @@ export function dropStalledHmrClients() {
  * Always on: stack activity (a no-op outside `crbn up`), per-icon react-icons
  * imports in dev (`iconImports`), the demo-asset glob as one module in dev
  * (`datasetAssets`), dropping HMR clients that stopped reading
- * (`dropStalledHmrClients`), and Lingui's macro transform with the React
- * Router id fix. The rest is opt-in, and a package
+ * (`dropStalledHmrClients`), Lingui's macro transform with the React Router id
+ * fix, and a browser build that fails when it reaches `kysely` or `pg`
+ * (`serverOnly`). The rest is opt-in, and a package
  * is imported only when its plugin runs, so a dev server or a small app pays
  * nothing for what it does not use.
  *
@@ -772,24 +846,47 @@ export async function carbon({
   clientOnly = {},
   splitServer = false,
   precompress = false,
+  cloudWarmup,
 } = {}) {
   if (precompress && !(command && mode)) {
     throw new Error("carbon({ precompress }) needs the config's command and mode");
   }
+  const testBuild = process.env.CARBON_TEST_BUILD === "1";
   const { lingui } = await import("@lingui/vite-plugin");
   return [
     stackActivity(),
+    cloudDevServer(cloudWarmup),
     iconImports(),
     datasetAssets(),
     dropStalledHmrClients(),
     linguiWithoutIdQuery(lingui({ macroTransform: true })),
     splitServer && splitServerByPackage(),
-    precompress && precompressedAssets({ command, mode }),
+    precompress && !testBuild && precompressedAssets({ command, mode }),
+    testBuild && testBuildOptions(),
     locales && ariaLocales(),
     ...Object.entries(clientOnly).map(([specifier, file]) =>
       clientOnlyAlias(specifier, file)
     ),
+    serverOnly(SERVER_ONLY),
   ].filter(Boolean);
+}
+
+/**
+ * A build only the browser tests serve (CARBON_TEST_BUILD=1, which `crbn test`
+ * and CI's browser tests set): no brotli copies, no minifying and no gzip
+ * sizes in the report, none of which a test on localhost uses. The ERP built
+ * in 36 s this way and 67 s for production; brotli at quality 11 was most of
+ * the difference.
+ *
+ * @returns {import("vite").Plugin}
+ */
+function testBuildOptions() {
+  return {
+    name: "carbon:test-build",
+    config: () => ({
+      build: { minify: false, reportCompressedSize: false }
+    })
+  };
 }
 
 // react-aria ships strings for ~34 locales; keep the ones the app translates.
@@ -799,4 +896,31 @@ async function ariaLocales() {
     import("@react-aria/optimize-locales-plugin"),
   ]);
   return optimizeLocales.vite({ locales: getConfig().locales });
+}
+
+/**
+ * Lingui's macros in `.ts` modules only: a component test mocks them itself.
+ * @param {import("vite").Plugin[]} plugins
+ * @returns {import("vite").Plugin[]}
+ */
+export function moduleMacrosOnly(plugins) {
+  return plugins.map((plugin) => {
+    const { transform } = plugin;
+    if (!transform) return plugin;
+    const handler =
+      typeof transform === "function" ? transform : transform.handler;
+    const skippingComponents = function (code, id, options) {
+      if (/\.tsx(\?|$)/.test(id)) return null;
+      return handler.call(this, code, id, options);
+    };
+    // Keep the plugin's own hook filter: without it the transform runs on
+    // every file, JSON and compiled classes included.
+    return {
+      ...plugin,
+      transform:
+        typeof transform === "function"
+          ? skippingComponents
+          : { ...transform, handler: skippingComponents }
+    };
+  });
 }

@@ -53,9 +53,11 @@ export type JobQuantitiesOutput = {
   cycleNodeIds: Set<string>;
 };
 
-// Flatten the tree once so the caller can batch its reads (jobMaterial ids,
-// item ids). A node re-entered on the current path is a cycle in the tree
-// data — it is skipped and reported rather than looped on.
+/**
+ * Flatten the tree once so the caller can batch its reads (jobMaterial ids,
+ * item ids). A node re-entered on the current path is a cycle in the tree
+ * data — it is skipped and reported rather than looped on.
+ */
 export function flattenJobQuantityTree(root: JobQuantityTreeNode): {
   nodes: JobQuantityTreeNode[];
   cycleNodeIds: Set<string>;
@@ -78,11 +80,13 @@ export function flattenJobQuantityTree(root: JobQuantityTreeNode): {
   return { nodes, cycleNodeIds };
 }
 
-// Same math as the historical per-node recursion, walked top-down:
-// - For root: targetQuantity = parentEstimatedQuantity
-// - For children: targetQuantity = parent's totalWithScrap * quantity per parent
-// - scrapQuantity = whole-unit scrap allowance; fractional targets flow through
-// - estimatedQuantity: For Make = good quantity (without scrap), For Buy/Pick = total
+/**
+ * Same math as the historical per-node recursion, walked top-down:
+ * - For root: targetQuantity = parentEstimatedQuantity
+ * - For children: targetQuantity = parent's totalWithScrap * quantity per parent
+ * - scrapQuantity = whole-unit scrap allowance; fractional targets flow through
+ * - estimatedQuantity: For Make = good quantity (without scrap), For Buy/Pick = total
+ */
 export function computeJobQuantities(
   input: JobQuantitiesInput
 ): JobQuantitiesOutput {

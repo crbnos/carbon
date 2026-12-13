@@ -7,6 +7,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getPostgresClient, getProcessPool } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   countedProcessorFee,
   processorFeeAccount
@@ -18,7 +19,7 @@ import {
   getConnectInvoicePaymentDetails,
   toStripeAmount
 } from "@carbon/stripe/connect.server";
-import { datetime, isUniqueViolation } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { fromAbsolute, toCalendarDate } from "@internationalized/date";
 import { PostgresDriver, sql } from "kysely";
 import { createMappingService } from "../accounting/index";
@@ -330,7 +331,7 @@ export async function recordStripeConnectPayment({
       // fixable-by-retry problem, so it warns and leaves it to manual
       // reconciliation rather than throwing.
       if (feeDetails.feeCurrency && feeDetails.feeCurrency !== currencyCode) {
-        logger.warn(
+        logger.warning(
           "Skipping Stripe fee journal line — no exchange rate was available to convert the fee into the invoice currency",
           {
             companyId,
@@ -433,7 +434,7 @@ export async function recordStripeConnectPayment({
       );
     } catch (err) {
       await serviceRole.from("payment").delete().eq("id", paymentId);
-      if (isUniqueViolation(err)) {
+      if (classify(err)?.kind === "duplicate") {
         return {
           status: "skipped",
           reason: `Stripe invoice ${stripeInvoiceId} was recorded concurrently by another delivery`
@@ -524,7 +525,7 @@ export async function recordStripeConnectPayment({
       return { status: "recorded", paymentId };
     }
   } else {
-    logger.warn(
+    logger.warning(
       "Stripe payment has no open invoice balance to settle; recording it as on-account credit",
       { companyId, carbonInvoiceId, paymentId }
     );

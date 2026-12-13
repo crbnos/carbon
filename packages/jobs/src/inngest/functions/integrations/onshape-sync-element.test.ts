@@ -17,14 +17,6 @@ import {
   waitForTranslations
 } from "./onshape-sync-element";
 
-// Import stubs: both packages open Redis or Supabase clients at import.
-vi.mock("@carbon/auth/client.server", () => ({}));
-vi.mock("@carbon/ee/onshape", () => ({
-  getOnshapeClient: vi.fn(),
-  OnshapeApiError: class extends Error {},
-  OnshapeAssetTooLargeError: class extends Error {}
-}));
-
 function base(
   overrides: Partial<SyncOnshapeElementInput> = {}
 ): SyncOnshapeElementInput {

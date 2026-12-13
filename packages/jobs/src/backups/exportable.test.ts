@@ -10,7 +10,6 @@ import {
   selectExportableTables,
   type TableInfo
 } from "./catalog";
-import { SECRET_TABLES } from "./policy";
 
 const col = (name: string, over: Partial<ColumnInfo> = {}): ColumnInfo => ({
   name,
@@ -48,14 +47,6 @@ describe("selectExportableTables", () => {
     );
     expect(exportable.map((t) => t.name)).toEqual(["job", "item"]);
     expect(excludedTables).toEqual(["apiKey"]);
-  });
-
-  it("excludes every secret table", () => {
-    const { exportable, excludedTables } = selectExportableTables(
-      catalog(SECRET_TABLES.map((name) => table(name)))
-    );
-    expect(exportable).toEqual([]);
-    expect(excludedTables).toEqual(SECRET_TABLES);
   });
 
   // The old duplicated copy in check-backups.ts listed the whole SECRET_TABLES

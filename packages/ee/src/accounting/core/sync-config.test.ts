@@ -82,21 +82,24 @@ describe("resolveSyncConfig", () => {
     // Valid fragment in the same config still applies
     expect(resolved.entities.item.enabled).toBe(false);
   });
+});
 
-  it("ignores unknown keys in stored fragments", () => {
-    const resolved = resolveSyncConfig({
-      syncConfig: {
-        entities: {
-          item: { enabled: false, batchSize: 500, direction: "two-way" }
+describe("resolveSyncConfig memo families", () => {
+  it("turns the memo syncers on when the Posting tab pushes memo documents", () => {
+    const config = resolveSyncConfig({
+      syncConfig: { entities: { creditMemo: { enabled: false } } },
+      settings: {
+        postingSync: {
+          families: {
+            ar: "documents",
+            ap: "documents",
+            creditMemo: "documents",
+            supplierCredit: "documents"
+          }
         }
       }
     });
-
-    expect(resolved.entities.item).toEqual({
-      ...DEFAULT_SYNC_CONFIG.entities.item,
-      enabled: false,
-      direction: "two-way"
-    });
-    expect("batchSize" in resolved.entities.item).toBe(false);
+    expect(config.entities.creditMemo.enabled).toBe(true);
+    expect(config.entities.supplierCredit.enabled).toBe(true);
   });
 });

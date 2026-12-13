@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,19 +23,18 @@ import {
   ReportRangeSelect,
   useReportFormat
 } from "~/modules/projects/ui/Reports/ProjectReport";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
 export const handle = projectReportHandle("cost-by-clin", msg`Cost by CLIN`);
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    ...projectReportPermissions["cost-by-clin"],
-    role: "employee"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    projectReportPermissions["cost-by-clin"]
+  );
   // A DCAA report: only with DCAA timekeeping on.
-  const settings = await getCompanySettings(client, companyId);
+  const settings = await api.settings.getCompanySettings({});
   if (settings.data?.timekeepingControls !== "DCAA") {
     throw redirect(
       path.to.projectReports,
@@ -65,7 +64,7 @@ export default function CostByClinReportRoute() {
       value: (row: Row) => number | null
     ): ColumnDef<Row>["cell"] =>
       function MoneyCell({ row }) {
-        return <NumberCell>{format.money(value(row.original))}</NumberCell>;
+        return <NumberCell>{format.amount(value(row.original))}</NumberCell>;
       };
     return [
       {

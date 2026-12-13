@@ -2,19 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { Combobox, cn, DatePicker, HStack, VStack } from "@carbon/react";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { Table } from "~/components";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
+  useBaseCurrency,
   usePercentFormatter,
   useQuantityFormatter,
   useUrlParams
@@ -23,18 +24,13 @@ import type {
   RentalUtilizationRow,
   RentalUtilizationTotals
 } from "~/modules/accounting/accounting.service";
-import {
-  getFixedAssetClassesList,
-  getRentalUtilization
-} from "~/modules/accounting/accounting.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
 export const handle: Handle = {
   breadcrumb: msg`Rental Utilization`,
-  to: path.to.rentalUtilization,
-  module: "accounting"
+  to: path.to.rentalUtilization
 };
 
 // A bad bookmark must not 500 — an unparseable date falls back to the default.
@@ -48,9 +44,8 @@ function parseDateParam(raw: string | null): string | null {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { client, companyId, api } = await authorize(request, {
+    "accounting.reporting": "View"
   });
 
   const url = new URL(request.url);
@@ -68,8 +63,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const fixedAssetClassId = url.searchParams.get("fixedAssetClassId") || null;
 
   const [utilization, classes] = await Promise.all([
-    getRentalUtilization(client, companyId, { from, to, fixedAssetClassId }),
-    getFixedAssetClassesList(client, companyId)
+    api.accounting.getRentalUtilization({ from, to, fixedAssetClassId }),
+    api.accounting.getFixedAssetClassesList({})
   ]);
   // A failed query must surface, not render as an idle fleet.
   if (utilization.error) {
@@ -102,7 +97,7 @@ export default function RentalUtilizationRoute() {
     useLoaderData<typeof loader>();
   const { t } = useLingui();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
   const quantityFormatter = useQuantityFormatter();
 
@@ -150,7 +145,7 @@ export default function RentalUtilizationRoute() {
     const percent = (value: number | null) =>
       value === null ? "" : percentFormatter.format(value);
     const numberCell =
-      (render: (row: UtilizationDisplayRow) => string) =>
+      (render: (row: UtilizationDisplayRow) => ReactNode) =>
       ({ row }: { row: { original: UtilizationDisplayRow } }) => (
         <span
           className={cn(
@@ -208,9 +203,9 @@ export default function RentalUtilizationRoute() {
       {
         accessorKey: "recognizedIncome",
         header: t`Recognized Income`,
-        cell: numberCell((row) =>
-          currencyFormatter.format(row.recognizedIncome)
-        ),
+        cell: numberCell((row) => (
+          <Money value={row.recognizedIncome} currency={baseCurrency} />
+        )),
         meta: {
           exportValue: (row: UtilizationDisplayRow) => row.recognizedIncome
         }
@@ -225,7 +220,7 @@ export default function RentalUtilizationRoute() {
         }
       }
     ];
-  }, [t, currencyFormatter, percentFormatter, quantityFormatter]);
+  }, [t, baseCurrency, percentFormatter, quantityFormatter]);
 
   const filters = (
     <HStack>

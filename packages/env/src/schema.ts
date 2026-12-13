@@ -22,8 +22,10 @@ export type Group =
   | "observability"
   | "dev";
 
-// A feature is a group that is allowed to be off. It is "half-configured" when
-// some of its `needed` variables are set and others are not.
+/**
+ * A feature is a group that is allowed to be off. It is "half-configured" when
+ * some of its `needed` variables are set and others are not.
+ */
 export const FEATURES = {
   email: "Email",
   stripe: "Stripe",
@@ -196,7 +198,9 @@ export const schema = define({
   SUPABASE_JWT_SECRET: {
     group: "core",
     description: "Secret that signs Supabase JWTs",
-    secret: true
+    secret: true,
+    // Console operator logins sign a user token with it on every request.
+    required: "error"
   },
   SUPABASE_INTERNAL_URL: {
     group: "core",
@@ -307,8 +311,14 @@ export const schema = define({
   },
   BOT_PROTECTION: {
     group: "auth",
-    description: "Login bot check: botid or turnstile",
-    type: z.enum(["botid", "turnstile"])
+    description: "Login bot check: botid, turnstile or none",
+    type: z.enum(["botid", "turnstile", "none"])
+  },
+  CARBON_TEST_SIGN_IN: {
+    group: "auth",
+    description:
+      "Browser tests only: 1 lets a production build on this machine take the DEV_BYPASS_EMAIL sign-in",
+    type: z.enum(["1"])
   },
   CLOUDFLARE_TURNSTILE_SITE_KEY: {
     group: "auth",
@@ -587,6 +597,13 @@ export const schema = define({
   PORT_API: {
     group: "dev",
     description: "Written by crbn: local API gateway port"
+  },
+  QUERY_DEVTOOLS: {
+    group: "dev",
+    description:
+      "Set to false to hide the React Query devtools button in development",
+    type: z.enum(["true", "false"]),
+    browser: true
   }
 });
 

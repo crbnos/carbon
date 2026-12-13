@@ -7,6 +7,7 @@ import { createGunzip, createGzip } from "node:zlib";
 import { NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import type {
+  Actor,
   CarbonError,
   ServiceContext
 } from "@carbon/api/service-fn.server";
@@ -18,12 +19,19 @@ import {
   SUPABASE_URL,
   VERCEL_URL
 } from "@carbon/auth";
-import { bustApiKeyCache, requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
-import type { Database, Json } from "@carbon/database";
-import { activeJobStatuses, getCompanyTimeZone } from "@carbon/database";
+import type { Database, Json, WeekStartDay } from "@carbon/database";
+import {
+  activeJobStatuses,
+  fetchAllFromTable,
+  getCompanyTimeZone,
+  PERIOD_LOCK_KEY,
+  planningWeekIsoDay
+} from "@carbon/database";
+import { ownersOf } from "@carbon/database/access";
 import { ACCOUNT_DEFAULT_COLUMNS } from "@carbon/database/account-import";
 import {
   type Kysely,
@@ -31,7 +39,8 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
-import { single, updateRows } from "@carbon/database/rows";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
   accounts,
@@ -48,6 +57,7 @@ import {
   groups,
   nonConformanceRequiredActions,
   nonConformanceTypes,
+  pauseReasons,
   paymentTerms,
   periodCloseTaskDefinitions,
   projectStates,
@@ -57,6 +67,10 @@ import {
   sequences,
   supplierStages
 } from "@carbon/database/seed-data";
+import {
+  asWeekNumbering,
+  interpolateSequenceFormat
+} from "@carbon/database/sequence-tokens";
 import {
   getPullFromLocations,
   missingPullFromLocations,
@@ -82,7 +96,13 @@ import {
   rewriteValueEditRowKeys,
   toDocumentTemplate
 } from "@carbon/documents/template";
-import { withRevisionSuffix } from "@carbon/documents/utils";
+import {
+  type PartNumberDisplay,
+  summarizePartNumberDisplay,
+  TAX_CODE_SUMMARY_SELECT,
+  withRevisionSuffix
+} from "@carbon/documents/utils";
+import { generateTestLabelZPL } from "@carbon/documents/zpl";
 import type {
   DescriptionModes,
   ItemEdit,
@@ -102,71 +122,36 @@ import type {
   StandardFieldWriter
 } from "@carbon/ee";
 import {
-  assemblyAssetRows,
   integrations as availableIntegrations,
-  BOM_LINE_FIELDS,
-  bomAssemblySources,
-  bomLineItemType,
-  CUSTOM_FIELD_TYPE_LABELS,
-  changeNoticeDescriptionJson,
-  createdItemExtras,
-  defaultUnitOfMeasureCode,
-  externalIdForAssembly,
-  externalIdForBomLine,
-  externalIdForPart,
-  flattenNodes,
-  getIntegrationConfigById,
-  getIntegrationIdsByRole,
-  IDENTITY_FIELDS,
   type IntegrationHealthcheckResult,
   type IntegrationID,
-  ITEM_METHOD_TYPES,
-  ITEM_REPLENISHMENT_SYSTEMS,
-  ITEM_TRACKING_TYPES,
-  isModelReleaseItem,
-  MAPPABLE_VALUE_TYPES,
-  MAPPING_MODES,
-  mappedFieldValues,
-  mergeChangeNoticeEdit,
-  mergeCustomFieldValues,
-  mergeEditsForCreates,
-  mergeExistingItemEdits,
-  normalizeConfiguration,
-  pickAdoptTarget,
-  pickBomChildRow,
-  pickReuseRow,
-  pickRevisionBase,
+  getIntegrationConfigById,
+  getIntegrationIdsByRole,
   picksCredentialFreeEmail,
-  proposeItem,
-  reconcilePushDefaults,
-  releaseBomKey,
   resolveIntegrationSecrets,
-  STANDARD_FIELD_IDS,
-  splitSecrets,
-  standardField,
-  standardSourceErrors,
-  targetKey,
-  translationErrors
+  splitSecrets
 } from "@carbon/ee";
 import {
   buildRilletFieldTarget,
   buildXeroTrackingTarget,
   getAccountingIntegration,
   getProviderIntegration,
-  getSyncOperationTransitionError,
   isAccountingSyncEnabled,
+  planSyncOperationRetry,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
   type RilletProvider,
-  SYNC_OPERATION_ALLOWED_TRANSITIONS,
-  SyncOperationStatusSchema,
+  TAX_DIRECTIONS,
+  type TaxDirection,
+  type TaxRateOption,
+  toXeroTaxRateOptions,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS,
-  type XeroProvider
+  type XeroProvider,
+  SYNC_OPERATION_ALLOWED_TRANSITIONS
 } from "@carbon/ee/accounting";
 import { enableAuditLog } from "@carbon/ee/audit.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   ensureOnshapeReleaseWebhook,
   getIntegrationServerHooks,
@@ -191,8 +176,7 @@ import {
   chunkFilterValues,
   DRAFT_MARKER_ENTITY_TYPE,
   exchangeOnshapeAuthorizationCode,
-  getConflictingOnshapeIntegration,
-  isOnshapeIntegrationId,
+  getConflictingOnshapeConnection,
   loadActiveMakeMethods,
   loadMethodLineOwnership,
   loadPartCustomFieldDefinitions,
@@ -206,14 +190,56 @@ import {
   selectInBatches,
   takePanelPlan
 } from "@carbon/ee/onshape";
-import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape/integration-id";
-import { panelCompanyChoices } from "@carbon/ee/onshape/panel-session.server";
 import {
   isOnshapeOAuthIntegrationId,
   loadOnshapeOAuthConfig,
   patchOnshapeOAuthGrant,
   patchOnshapeSettings
 } from "@carbon/ee/onshape.server";
+import {
+  BOM_LINE_FIELDS,
+  CUSTOM_FIELD_TYPE_LABELS,
+  IDENTITY_FIELDS,
+  ITEM_METHOD_TYPES,
+  ITEM_REPLENISHMENT_SYSTEMS,
+  ITEM_TRACKING_TYPES,
+  MAPPABLE_VALUE_TYPES,
+  MAPPING_MODES,
+  STANDARD_FIELD_IDS,
+  assemblyAssetRows,
+  bomAssemblySources,
+  bomLineItemType,
+  changeNoticeDescriptionJson,
+  createdItemExtras,
+  defaultUnitOfMeasureCode,
+  externalIdForAssembly,
+  externalIdForBomLine,
+  externalIdForPart,
+  flattenNodes,
+  isModelReleaseItem,
+  mappedFieldValues,
+  mergeChangeNoticeEdit,
+  mergeCustomFieldValues,
+  mergeEditsForCreates,
+  mergeExistingItemEdits,
+  normalizeConfiguration,
+  pickAdoptTarget,
+  pickBomChildRow,
+  pickReuseRow,
+  pickRevisionBase,
+  proposeItem,
+  reconcilePushDefaults,
+  releaseBomKey,
+  standardField,
+  standardSourceErrors,
+  targetKey,
+  translationErrors
+} from "@carbon/ee/onshape/fields";
+import {
+  ONSHAPE_PANEL_INTEGRATION_IDS,
+  ONSHAPE_V2_INTEGRATION_ID
+} from "@carbon/ee/onshape/integration-id";
+import { panelCompanyChoices } from "@carbon/ee/onshape/panel-session.server";
 import {
   isIntegrationComingSoon,
   isIntegrationWhitelisted
@@ -224,6 +250,7 @@ import {
 } from "@carbon/ee/plan.server";
 import { patchRampSettings } from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
+import { internalSupabaseUrl } from "@carbon/env";
 import { flags } from "@carbon/env/flags.server";
 import {
   COMPANY_BUCKET_FILE_SIZE_LIMIT,
@@ -257,19 +284,24 @@ import {
 import { packBySize } from "@carbon/jobs/events";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
 import { redis } from "@carbon/kv";
+import { loadTaxSummary } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import {
-  datetime,
   isInternalEmail,
-  labelSizes,
-  requireAffected,
-  requiresItarEntityCertification,
-  searchFilter
-} from "@carbon/utils";
-import { parseAbsolute } from "@internationalized/date";
+  requiresItarEntityCertification
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { stripSpecialCharacters } from "@carbon/utils/string";
+import { searchFilter } from "@carbon/utils/supabase";
+import { toSafeHref } from "@carbon/utils/url";
+import { parseAbsolute, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Insertable, type Selectable, sql } from "kysely";
+import isEqual from "lodash/isEqual";
 import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { extract as tarExtract, pack as tarPack } from "tar-stream";
@@ -336,36 +368,38 @@ import type {
 } from "~/modules/settings/types";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import * as sharedService from "~/modules/shared/shared.service";
-import {
-  getItarCertificationStatus,
-  getPermissionCacheKey
-} from "~/modules/users/users.service";
+import { DataType } from "~/modules/shared/types";
+import { getItarCertificationStatus } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
-import { interpolateSequenceDate } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
-import type {
-  IntegrationErrorCode,
-  SharedIntegrationErrorCode
-} from "./integration-errors";
-import { integrationErrorSearch } from "./integration-errors";
-import type { OAuthPopupOutcome, OAuthPopupResult } from "./oauth-popup";
-import { OAUTH_POPUP_MESSAGE } from "./oauth-popup";
-import { oeeDevicesCacheKey } from "./oee-devices-cache";
 import type {
   itemSerialSequenceValidator,
   sequenceValidator,
   subsidiaryValidator
 } from "./settings.models";
 import {
+  type BaseCurrencyChangeBlocker,
   companyValidator,
   type customFieldValidator,
   DEFAULT_INCLUDE_STORAGE
 } from "./settings.models";
-import { DOCUMENT_EDIT_RECORDS } from "./settings.utils";
+import type {
+  IntegrationErrorCode,
+  SharedIntegrationErrorCode,
+  OAuthPopupOutcome,
+  OAuthPopupResult
+} from "./settings.utils";
+import {
+  integrationErrorSearch,
+  OAUTH_POPUP_MESSAGE,
+  DOCUMENT_EDIT_RECORDS,
+  partNumberLinesRefusal
+} from "./settings.utils";
 
-const jsonb = (value: unknown) => sql<Json>`${JSON.stringify(value)}::jsonb`;
+const jsonb = (value: unknown) =>
+  sql<NonNullable<Json>>`${JSON.stringify(value)}::jsonb`;
 
 const PUBLIC_STORAGE_URL_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/public/`;
 
@@ -400,7 +434,7 @@ export async function deleteSubsidiary(
   );
 }
 
-// The key hash never leaves the server.
+/** The key hash never leaves the server. */
 export async function getApiKey(
   client: SupabaseClient<Database>,
   id: string,
@@ -409,7 +443,7 @@ export async function getApiKey(
   return client
     .from("apiKey")
     .select(
-      "id, name, expiresAt, scopes, keyPreview, lastUsedAt, rateLimit, rateLimitWindow, createdAt, createdBy, updatedBy, companyId"
+      "id, name, expiresAt, keyPreview, lastUsedAt, rateLimit, rateLimitWindow, createdAt, createdBy, updatedBy, companyId, permission(module, page, level)"
     )
     .eq("id", id)
     .eq("companyId", companyId)
@@ -425,9 +459,13 @@ export async function getApiKeys(
   companyId: string,
   args?: GenericQueryFilters & { search: string | null }
 ) {
+  // Every column but `keyHash`: the hash never leaves the server.
   let query = client
     .from("apiKey")
-    .select("*", { count: listCount(args) })
+    .select(
+      "id, companyId, name, keyPreview, scopes, rateLimit, rateLimitWindow, expiresAt, lastUsedAt, createdAt, createdBy, updatedBy, permission(module, page, level)",
+      { count: listCount(args) }
+    )
     .eq("companyId", companyId);
 
   if (args?.search) {
@@ -602,10 +640,22 @@ export async function getCurrentSequence(
 
   const currentSequence = next.toString().padStart(size, "0");
   // Same calendar as get_next_sequence (SQL): tokens roll over at the
-  // company's midnight, or the preview disagrees with the issued number.
-  const timezone = await getCompanyTimeZone(client, companyId);
-  const derivedPrefix = interpolateSequenceDate(prefix, timezone);
-  const derivedSuffix = interpolateSequenceDate(suffix, timezone);
+  // company's midnight and count weeks its way, or the preview disagrees with
+  // the issued number.
+  const [timezone, settings] = await Promise.all([
+    getCompanyTimeZone(client, companyId),
+    client
+      .from("companySettings")
+      .select("sequenceWeekNumbering")
+      .eq("id", companyId)
+      .maybeSingle()
+  ]);
+  if (settings.error) return settings;
+  const { prefix: derivedPrefix, suffix: derivedSuffix } =
+    interpolateSequenceFormat(prefix, suffix, {
+      timezone,
+      weekNumbering: asWeekNumbering(settings.data?.sequenceWeekNumbering)
+    });
 
   return {
     data: `${derivedPrefix}${currentSequence}${derivedSuffix}`,
@@ -633,7 +683,7 @@ export async function getCustomFields(
     .single();
 }
 
-// The `customFieldTables` view has no `id`; one row is one table.
+/** The `customFieldTables` view has no `id`; one row is one table. */
 export const CUSTOM_FIELD_TABLES_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }],
   idColumn: "table"
@@ -659,6 +709,209 @@ export async function getCustomFieldsTables(
 
   query = setGenericQueryFilters(query, args, CUSTOM_FIELD_TABLES_PAGING);
   return query;
+}
+
+// Custom field tables whose rows a company group shares: a record carries
+// `companyGroupId`, not `companyId`.
+const GROUP_CUSTOM_FIELD_TABLES = new Set(["account", "currency"]);
+
+/**
+ * What edits the records of a custom field table: the pages that own the
+ * table, whose Edit row-level security asks of a write (one page per item type
+ * for a table the item pages share), and the column that ties a record to the
+ * company. Data is null when the table has no custom fields.
+ */
+export async function getCustomFieldTableEditScope(
+  client: SupabaseClient<Database>,
+  table: string
+) {
+  const { data, error } = await client
+    .from("customFieldTable")
+    .select("table")
+    .eq("table", table)
+    .maybeSingle();
+  if (error || !data) return { data: null, error };
+  return {
+    data: {
+      pages: ownersOf(table),
+      scopeColumn: GROUP_CUSTOM_FIELD_TABLES.has(table)
+        ? ("companyGroupId" as const)
+        : ("companyId" as const)
+    },
+    error: null
+  };
+}
+
+/** A table's custom fields, with what decides the values each takes. */
+export async function getTableCustomFieldTypes(
+  client: SupabaseClient<Database>,
+  table: string,
+  companyId: string
+) {
+  return client
+    .from("customField")
+    .select("id, dataTypeId, listOptions")
+    .eq("table", table)
+    .eq("companyId", companyId);
+}
+
+export type CustomFieldType = {
+  id: string;
+  dataTypeId: number;
+  listOptions: string[] | null;
+};
+
+function isIsoDate(value: string) {
+  try {
+    parseDate(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a record's properties panel (`CustomFormInlineFields`) can send
+ * this value for a field of this type. A File field has no input there.
+ */
+function isCustomFieldValue(field: CustomFieldType, value: unknown) {
+  switch (field.dataTypeId) {
+    case DataType.Boolean:
+      return value === "on" || value === "";
+    case DataType.Date:
+      return value === null || (typeof value === "string" && isIsoDate(value));
+    case DataType.List:
+      return (
+        value === null ||
+        (typeof value === "string" && (field.listOptions ?? []).includes(value))
+      );
+    case DataType.Numeric:
+      return (
+        value === null ||
+        (typeof value === "number" && Number.isFinite(value)) ||
+        (typeof value === "string" &&
+          value.trim() !== "" &&
+          Number.isFinite(Number(value)))
+      );
+    case DataType.Text:
+      return typeof value === "string";
+    case DataType.Link:
+      return (
+        typeof value === "string" &&
+        (value === "" || toSafeHref(value) !== null)
+      );
+    case DataType.User:
+    case DataType.Customer:
+    case DataType.Supplier:
+      return typeof value === "string" && value.length > 0;
+    default:
+      return false;
+  }
+}
+
+/**
+ * What a save does with each custom field key it sent, given the values the
+ * records hold (`stored`, one map per record). `write` is the values it
+ * writes: each a value its field's panel input sends. `notFields` (keys that
+ * are not one of the table's custom fields) and `badValues` (a value its
+ * field's input never sends) refuse the save, unless every record already
+ * holds that value: such a key is in none of the three, taken but not written.
+ * A caller that sends back the stored map (a panel loaded before the panel
+ * sent only its changed field, an API caller) sends a deleted field's value,
+ * or one stored in another shape, unchanged. Values compare as JSON: an
+ * object's members in any order, an array's items in theirs.
+ */
+export function classifyCustomFieldKeys(
+  sent: Record<string, unknown>,
+  fields: readonly CustomFieldType[],
+  stored: readonly (Record<string, unknown> | null)[]
+) {
+  const fieldById = indexBy(fields, (field) => field.id);
+  const heldByEveryRecord = (key: string) =>
+    stored.length > 0 &&
+    stored.every((values) => isEqual(values?.[key], sent[key]));
+  const write: Record<string, unknown> = {};
+  const notFields: string[] = [];
+  const badValues: string[] = [];
+  for (const [key, value] of Object.entries(sent)) {
+    const field = fieldById.get(key);
+    if (field && isCustomFieldValue(field, value)) write[key] = value;
+    else if (heldByEveryRecord(key)) continue;
+    else if (field) badValues.push(key);
+    else notFields.push(key);
+  }
+  return { write, notFields, badValues };
+}
+
+type CustomFieldRecord = {
+  id: string;
+  customFields: Record<string, unknown> | null;
+};
+
+function fromCustomFieldTable(client: SupabaseClient<Database>, table: string) {
+  // The table is only known at runtime, so the generated types cannot name it.
+  return (client as unknown as SupabaseClient).from(table);
+}
+
+/** The stored custom field values of some records of one table. */
+export async function getRecordsCustomFields(
+  client: SupabaseClient<Database>,
+  args: {
+    table: string;
+    ids: string[];
+    scopeColumn: "companyId" | "companyGroupId";
+    scopeId: string;
+  }
+) {
+  return fromCustomFieldTable(client, args.table)
+    .select("id, customFields")
+    .in("id", args.ids)
+    .eq(args.scopeColumn, args.scopeId)
+    .overrideTypes<CustomFieldRecord[], { merge: false }>();
+}
+
+/**
+ * The change a save makes to a record's custom fields: the values it sets,
+ * and the keys a null clears. Keys it does not name are left as stored.
+ */
+function customFieldsPatch(customFields: Record<string, unknown>) {
+  const set: Record<string, unknown> = {};
+  const clear: string[] = [];
+  for (const [key, value] of Object.entries(customFields)) {
+    if (value === null) clear.push(key);
+    else if (value !== undefined) set[key] = value;
+  }
+  return { set, clear };
+}
+
+/**
+ * Set some custom field values on the records of one company (or, for a table
+ * a company group shares, of its group), as one UPDATE that merges them into
+ * each record's stored map (`set_record_custom_fields`): a value another save
+ * wrote to a field this one does not name is kept. RLS on the table applies.
+ */
+export async function updateRecordCustomFields(
+  client: SupabaseClient<Database>,
+  args: {
+    table: string;
+    ids: string[];
+    scopeColumn: "companyId" | "companyGroupId";
+    scopeId: string;
+    customFields: Record<string, unknown>;
+    updatedBy: string;
+  }
+) {
+  const { set, clear } = customFieldsPatch(args.customFields);
+  const { data, error } = await client.rpc("set_record_custom_fields", {
+    p_table: args.table,
+    p_ids: args.ids,
+    p_scope_column: args.scopeColumn,
+    p_scope_id: args.scopeId,
+    p_set: set as Json,
+    p_clear: clear,
+    p_updated_by: args.updatedBy
+  });
+  return { data: data ?? null, error };
 }
 
 export async function getIntegration(
@@ -888,14 +1141,28 @@ export async function getItemSerialSequenceByItemId(
     .maybeSingle();
 }
 
+/**
+ * A sequence's fields as the form or the API sends them: the API may send a
+ * null timing (follow the company setting) and leave the label flag out.
+ */
+type ItemSerialSequenceFields = Omit<
+  z.infer<typeof itemSerialSequenceValidator>,
+  "id" | "serialNumberTiming" | "printLabelOnCompletion"
+> & {
+  serialNumberTiming?:
+    | z.infer<typeof itemSerialSequenceValidator>["serialNumberTiming"]
+    | null;
+  printLabelOnCompletion?: boolean;
+};
+
 export async function upsertItemSerialSequence(
   client: SupabaseClient<Database>,
   itemSerialSequence:
-    | (Omit<z.infer<typeof itemSerialSequenceValidator>, "id"> & {
+    | (ItemSerialSequenceFields & {
         companyId: string;
         createdBy: string;
       })
-    | (Omit<z.infer<typeof itemSerialSequenceValidator>, "id"> & {
+    | (ItemSerialSequenceFields & {
         id: string;
         companyId: string;
         updatedBy: string;
@@ -908,14 +1175,17 @@ export async function upsertItemSerialSequence(
       .select("id")
       .single();
   }
+  // A sequence stays on its item: the update matches only that item's row.
   const { id, companyId, ...update } = itemSerialSequence;
-  return client
-    .from("itemSerialSequence")
-    .update(sanitize(update))
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
+  return requireAffected(
+    client
+      .from("itemSerialSequence")
+      .update(sanitize(update))
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .eq("itemId", update.itemId)
+      .select("id")
+  );
 }
 
 export async function deleteItemSerialSequence(
@@ -1129,8 +1399,8 @@ export async function upsertDocumentSection(
           companyId: documentSection.companyId,
           name: documentSection.name,
           placement: documentSection.placement,
-          content: documentSection.content as Json,
-          config: (documentSection.config ?? {}) as Json,
+          content: documentSection.content as NonNullable<Json>,
+          config: (documentSection.config ?? {}) as NonNullable<Json>,
           createdBy: actor,
           updatedBy: actor,
           updatedAt: new Date().toISOString()
@@ -1145,8 +1415,8 @@ export async function upsertDocumentSection(
       .from("documentSection")
       .insert({
         ...documentSection,
-        content: documentSection.content as Json,
-        config: (documentSection.config ?? {}) as Json
+        content: documentSection.content as NonNullable<Json>,
+        config: (documentSection.config ?? {}) as NonNullable<Json>
       })
       .select("id");
   }
@@ -1156,8 +1426,8 @@ export async function upsertDocumentSection(
       .from("documentSection")
       .update({
         ...update,
-        content: update.content as Json,
-        config: (update.config ?? {}) as Json,
+        content: update.content as NonNullable<Json>,
+        config: (update.config ?? {}) as NonNullable<Json>,
         updatedAt: new Date().toISOString()
       })
       .eq("id", id ?? "")
@@ -1275,17 +1545,125 @@ export async function insertSubsidiary(
 }
 
 /** Only the company fields: `updateSubsidiaryDetails` gates it and drops the cached time zone. */
+/**
+ * Writes a subsidiary's details. Bypasses row-level security when given the
+ * system client (Settings → Company owns `company`), so it is scoped to the
+ * caller's company group.
+ */
 export async function updateSubsidiary(
   client: SupabaseClient<Database>,
   id: string,
+  companyGroupId: string,
   subsidiary: Partial<z.infer<typeof subsidiaryValidator>> & {
     updatedBy: string;
   }
 ) {
   const { id: _, ...data } = subsidiary;
   return requireAffected(
-    client.from("company").update(data).eq("id", id).select("id")
+    client
+      .from("company")
+      .update(data)
+      .eq("id", id)
+      .eq("companyGroupId", companyGroupId)
+      .select("id")
   );
+}
+
+/**
+ * Who may own a company group: an active employee of any company in it. The
+ * one rule behind the billing page's list (`listOwnershipCandidates`) and the
+ * transfer's check (`readOwnershipTransfer`). Read past RLS: the group's other
+ * companies are not the caller's.
+ */
+function ownershipCandidates(db: Kysely<KyselyDatabase>, groupId: string) {
+  return db
+    .selectFrom("employee")
+    .innerJoin("company", "company.id", "employee.companyId")
+    .innerJoin("userToCompany", (join) =>
+      join
+        .onRef("userToCompany.userId", "=", "employee.id")
+        .onRef("userToCompany.companyId", "=", "employee.companyId")
+    )
+    .where("employee.active", "=", true)
+    .where("userToCompany.role", "=", "employee")
+    .where("company.companyGroupId", "=", groupId);
+}
+
+/** The users the owner of `companyId`'s group may hand it to (`ownershipCandidates`). */
+export async function listOwnershipCandidates(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+): Promise<{ id: string; fullName: string | null; email: string }[]> {
+  const company = await db
+    .selectFrom("company")
+    .select("companyGroupId")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  if (!company?.companyGroupId) return [];
+  return ownershipCandidates(db, company.companyGroupId)
+    .innerJoin("user", "user.id", "employee.id")
+    .select(["user.id", "user.fullName", "user.email"])
+    .distinct()
+    .orderBy("user.fullName")
+    .execute();
+}
+
+/**
+ * What deciding a transfer of the company group's ownership reads: the group
+ * and its owner, and whether the new owner is one of its
+ * `ownershipCandidates`. Read past RLS: `transferCompanyOwnership` decides
+ * itself.
+ */
+export async function readOwnershipTransfer(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; newOwnerId: string }
+): Promise<{
+  groupId: string;
+  ownerId: string | null;
+  newOwnerIsGroupEmployee: boolean;
+} | null> {
+  const group = await db
+    .selectFrom("company")
+    .innerJoin("companyGroup", "companyGroup.id", "company.companyGroupId")
+    .select(["companyGroup.id as groupId", "companyGroup.ownerId"])
+    .where("company.id", "=", args.companyId)
+    .executeTakeFirst();
+  if (!group) return null;
+
+  const employee = await ownershipCandidates(db, group.groupId)
+    .select("employee.id")
+    .where("employee.id", "=", args.newOwnerId)
+    .limit(1)
+    .executeTakeFirst();
+
+  return {
+    groupId: group.groupId,
+    ownerId: group.ownerId,
+    newOwnerIsGroupEmployee: employee !== undefined
+  };
+}
+
+/**
+ * Hand the company group to `toOwnerId`, only while `fromOwnerId` still owns
+ * it. False when the group changed hands since it was read.
+ */
+export async function setCompanyGroupOwner(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    groupId: string;
+    fromOwnerId: string;
+    toOwnerId: string;
+    userId: string;
+  }
+): Promise<boolean> {
+  const updated = await db
+    .updateTable("companyGroup")
+    .set({ ownerId: args.toOwnerId, updatedBy: args.userId })
+    .where("id", "=", args.groupId)
+    .where("ownerId", "=", args.fromOwnerId)
+    .returning("id")
+    .executeTakeFirst();
+  return updated !== undefined;
 }
 
 export async function updateCompanyPlan(
@@ -1328,18 +1706,99 @@ export async function updateCompany(
 }
 
 /**
- * Company update for a BASE-CURRENCY change: exchange-rate overrides are
- * denominated in the old base, so they must be cleared in the SAME transaction
- * — a committed base flip with surviving old-base pins silently mis-rates
- * every new document, and a non-atomic cleanup can race a freshly created
- * new-base override. Kysely throws on rollback; `settings.company.update`
- * try/catches.
+ * Why the company's base currency cannot change: the reason codes of SQL
+ * `base_currency_change_blockers`, which the `company` trigger also enforces.
+ * Empty when it may change.
+ */
+export async function getBaseCurrencyChangeBlockers(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string
+): Promise<BaseCurrencyChangeBlocker[]> {
+  const result = await sql<{ reason: BaseCurrencyChangeBlocker }>`
+    SELECT "reason" FROM public.base_currency_change_blockers(${companyId})
+  `.execute(db);
+  return result.rows.map((row) => row.reason);
+}
+
+/**
+ * What a base currency change of the company would touch: the blockers, the
+ * stored amounts that keep their numbers and are read in the new currency,
+ * and the records set to the current base that move with it.
+ */
+export async function getBaseCurrencyChangePreview(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  const [blockers, counts] = await Promise.all([
+    getBaseCurrencyChangeBlockers(db, companyId),
+    sql<{
+      baseCurrencyCode: string;
+      itemCosts: number;
+      itemPrices: number;
+      workCenterRates: number;
+      approvalRules: number;
+      customers: number;
+      suppliers: number;
+      supplierParts: number;
+      bankAccounts: number;
+    }>`
+      SELECT
+        c."baseCurrencyCode",
+        (SELECT count(*)::int FROM "itemCost"
+          WHERE "companyId" = c."id"
+            AND (coalesce("unitCost", 0) <> 0 OR coalesce("standardCost", 0) <> 0)) AS "itemCosts",
+        (SELECT count(*)::int FROM "itemUnitSalePrice"
+          WHERE "companyId" = c."id" AND coalesce("unitSalePrice", 0) <> 0) AS "itemPrices",
+        (SELECT count(*)::int FROM "workCenter"
+          WHERE "companyId" = c."id"
+            AND (coalesce("laborRate", 0) <> 0 OR coalesce("machineRate", 0) <> 0
+              OR coalesce("overheadRate", 0) <> 0)) AS "workCenterRates",
+        (SELECT count(*)::int FROM "approvalRule" WHERE "companyId" = c."id") AS "approvalRules",
+        (SELECT count(*)::int FROM "customer"
+          WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode") AS "customers",
+        (SELECT count(*)::int FROM "supplier"
+          WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode") AS "suppliers",
+        (SELECT count(*)::int FROM "supplierPart"
+          WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode") AS "supplierParts",
+        (SELECT count(*)::int FROM "customerBankAccount"
+          WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode")
+          + (SELECT count(*)::int FROM "supplierBankAccount"
+          WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode") AS "bankAccounts"
+      FROM "company" c
+      WHERE c."id" = ${companyId}
+    `.execute(db)
+  ]);
+  const row = counts.rows[0];
+  if (!row) throw new NotFoundError("Company not found");
+  const { baseCurrencyCode, ...relabel } = row;
+  return { baseCurrencyCode, blockers, ...relabel };
+}
+
+/**
+ * Company update for a BASE-CURRENCY change. The change relabels: every
+ * stored amount keeps its number and is read in the new currency, which the
+ * `company` trigger allows only while no amount depends on the old base. In
+ * the same transaction:
+ * - exchange-rate overrides are deleted: they are denominated in the old
+ *   base and would rate every new document wrong;
+ * - for the company at the top of its group, the group's historical rates
+ *   are cleared: they are stated against its old base;
+ * - the new base is made active in the group's currencies, which posting
+ *   reads for its decimal places;
+ * - the item price ladders and the item, customer and customer-type rental
+ *   rates written in the old base move to the new one (the item page reads
+ *   the ladder of the base, rentals the rates of the agreement's currency);
+ * - unless `keepRecordCurrencies`, the customers, suppliers, supplier parts
+ *   and bank accounts set to the old base move with it;
+ * - a parent's elimination entity, which copied the parent's base, follows.
+ * Kysely throws on rollback; the service functions try/catch.
  */
 export async function updateCompanyWithBaseCurrencyChange(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   company: Partial<z.infer<typeof subsidiaryValidator>> & {
     updatedBy: string;
+    keepRecordCurrencies?: boolean;
   },
   // The subsidiary update also writes `parentCompanyId`.
   allowedFields: readonly string[] = Object.keys(companyValidator.shape)
@@ -1353,15 +1812,155 @@ export async function updateCompanyWithBaseCurrencyChange(
   ) as Partial<z.infer<typeof subsidiaryValidator>>;
 
   return db.transaction().execute(async (trx) => {
+    // The `company` trigger refuses a base change in a transaction without
+    // this flag: no other writer moves the rows below.
+    await sql`SELECT set_config('app.base_currency_change', 'true', true)`.execute(
+      trx
+    );
+    const current = await trx
+      .selectFrom("company")
+      .select(["baseCurrencyCode", "companyGroupId", "parentCompanyId"])
+      .where("id", "=", companyId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    const oldBase = current.baseCurrencyCode;
+    const newBase = fields.baseCurrencyCode ?? oldBase;
+
     await trx
       .updateTable("company")
       .set({ ...fields, updatedBy: company.updatedBy })
       .where("id", "=", companyId)
       .execute();
+    // `oldBase` is read under the row lock: a save that lost a race to the
+    // same change finds the base moved and leaves later overrides alone.
+    if (newBase === oldBase) return;
+
+    const restamp = { currencyCode: newBase, updatedBy: company.updatedBy };
     await trx
       .deleteFrom("exchangeRateOverride")
       .where("companyId", "=", companyId)
       .execute();
+
+    if (current.companyGroupId) {
+      const decimalPlaces =
+        currencies.find((currency) => currency.code === newBase)
+          ?.decimalPlaces ?? 2;
+      await trx
+        .insertInto("currency")
+        .values({
+          code: newBase,
+          decimalPlaces,
+          active: true,
+          companyGroupId: current.companyGroupId,
+          createdBy: company.updatedBy
+        })
+        .onConflict((oc) =>
+          oc
+            .columns(["code", "companyGroupId"])
+            .doUpdateSet({ active: true, updatedBy: company.updatedBy })
+        )
+        .execute();
+      // A historical rate is stated against the group's presentation
+      // currency, the base of the company at the top of the group.
+      if (!current.parentCompanyId) {
+        await trx
+          .updateTable("currency")
+          .set({ historicalExchangeRate: null, updatedBy: company.updatedBy })
+          .where("companyGroupId", "=", current.companyGroupId)
+          .where("historicalExchangeRate", "is not", null)
+          .execute();
+      }
+    }
+
+    await trx
+      .updateTable("itemUnitSalePrice")
+      .set(restamp)
+      .where("companyId", "=", companyId)
+      .where("currencyCode", "=", oldBase)
+      .execute();
+    // A rate that already exists in the new base keeps both (one per currency).
+    await trx
+      .updateTable("itemRentalRate")
+      .set(restamp)
+      .where("companyId", "=", companyId)
+      .where("currencyCode", "=", oldBase)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("itemRentalRate as existing")
+              .select("existing.id")
+              .where("existing.companyId", "=", companyId)
+              .where("existing.currencyCode", "=", newBase)
+              .whereRef("existing.itemId", "=", "itemRentalRate.itemId")
+          )
+        )
+      )
+      .execute();
+    await trx
+      .updateTable("customerItemRentalRate")
+      .set(restamp)
+      .where("companyId", "=", companyId)
+      .where("currencyCode", "=", oldBase)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("customerItemRentalRate as existing")
+              .select("existing.id")
+              .where("existing.companyId", "=", companyId)
+              .where("existing.currencyCode", "=", newBase)
+              .whereRef("existing.itemId", "=", "customerItemRentalRate.itemId")
+              .where((sub) =>
+                sub.or([
+                  sub(
+                    "existing.customerId",
+                    "=",
+                    sub.ref("customerItemRentalRate.customerId")
+                  ),
+                  sub(
+                    "existing.customerTypeId",
+                    "=",
+                    sub.ref("customerItemRentalRate.customerTypeId")
+                  )
+                ])
+              )
+          )
+        )
+      )
+      .execute();
+
+    if (!company.keepRecordCurrencies) {
+      for (const table of [
+        "customer",
+        "supplier",
+        "supplierPart",
+        "customerBankAccount",
+        "supplierBankAccount"
+      ] as const) {
+        await trx
+          .updateTable(table)
+          .set(restamp)
+          .where("companyId", "=", companyId)
+          .where("currencyCode", "=", oldBase)
+          .execute();
+      }
+    }
+
+    if (!current.companyGroupId) return;
+    const eliminationEntity = await trx
+      .selectFrom("company")
+      .select("id")
+      .where("parentCompanyId", "=", companyId)
+      .where("companyGroupId", "=", current.companyGroupId)
+      .where("isEliminationEntity", "=", true)
+      .where("baseCurrencyCode", "=", oldBase)
+      .executeTakeFirst();
+    if (eliminationEntity) {
+      await trx
+        .updateTable("company")
+        .set({ baseCurrencyCode: newBase, updatedBy: company.updatedBy })
+        .where("id", "=", eliminationEntity.id)
+        .execute();
+    }
   });
 }
 
@@ -1498,9 +2097,9 @@ export async function setLocationResponsibleEmployee(
     userId: string;
   }
 ) {
-  // `location` is a resources table: without resources_update, row-level
-  // security matches no row and the update succeeds having changed nothing.
-  // Returning the row lets the caller tell the two apart.
+  // `location` belongs to Resources → Locations; the operation passes the
+  // system client, so the write is scoped to the company. Returning the row
+  // tells a location of another company (no row) from a written one.
   return client
     .from("location")
     .update({ responsibleEmployee: args.employeeId, updatedBy: args.userId })
@@ -1631,9 +2230,12 @@ export async function canManageBackups(
  */
 export async function requireBackupAccess(
   request: Request,
-  { allowLapsed = false }: { allowLapsed?: boolean } = {}
+  {
+    allowLapsed = false,
+    access = "Edit"
+  }: { allowLapsed?: boolean; access?: "View" | "Edit" } = {}
 ) {
-  const auth = await requirePermissions(request, { update: "settings" });
+  const auth = await authorize(request, { "settings.backups": access });
   const entitled = await canManageBackups(
     auth.client,
     auth.companyId,
@@ -1798,7 +2400,7 @@ export async function unpackStagedBackupArchive(
   try {
     const signed = await staging.createSignedUrl(path, 60 * 60);
     if (signed.error) throw new Error(signed.error.message);
-    const res = await fetch(signed.data.signedUrl);
+    const res = await fetch(internalSupabaseUrl(signed.data.signedUrl));
     if (!res.ok || !res.body) {
       throw new Error(`Failed to read the uploaded archive (${res.status})`);
     }
@@ -1906,7 +2508,7 @@ export async function unpackBackupArchive(
               return;
             }
             const upload = bucket.upload(
-              `${dir}/${rel}`,
+              `${dir}/${stripSpecialCharacters(rel)}`,
               Buffer.concat(chunks),
               {
                 upsert: true
@@ -2022,10 +2624,13 @@ export async function getCompanyBackups(
     try {
       catalog = await getCompanyTableCatalog(db);
     } catch (err) {
-      log.warn("Backups: live compatibility unavailable — listing without it", {
-        companyId,
-        error: err instanceof Error ? err.message : String(err)
-      });
+      log.warning(
+        "Backups: live compatibility unavailable — listing without it",
+        {
+          companyId,
+          error: err
+        }
+      );
     }
   }
 
@@ -2320,7 +2925,7 @@ export async function purgeCorruptedRows(
         company.data.companyGroupId ?? null
       )
     );
-  log.warn("Backups: purged out-of-scope rows", {
+  log.warning("Backups: purged out-of-scope rows", {
     companyId,
     deleted: result.deleted
   });
@@ -2466,6 +3071,30 @@ export async function listPreviewEntities(
 const emptyThumbnails: Record<string, string | null> = {};
 
 /**
+ * The codes a picked quote's or order's lines name, for its tax summary, as the
+ * PDF route reads them. Service role: the caller checked `update: settings`,
+ * and the tax tables need accounting, sales or purchasing view.
+ */
+async function previewTaxCodes(
+  companyId: string,
+  lines: ReadonlyArray<{ taxCodeId: string | null }> | null
+) {
+  const taxCodeIds = [
+    ...new Set(
+      (lines ?? []).flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
+    )
+  ];
+  if (taxCodeIds.length === 0) return null;
+  const taxCodes = await getCarbonServiceRole()
+    .from("taxCode")
+    .select(TAX_CODE_SUMMARY_SELECT)
+    .eq("companyId", companyId)
+    .in("id", taxCodeIds);
+  if (taxCodes.error) throw taxCodes.error;
+  return taxCodes.data;
+}
+
+/**
  * Fetch the real data props a document's PDF needs for a record id, mirroring
  * the live PDF route loaders. Returns null when unsupported / not found, so the
  * preview falls back to sample data.
@@ -2513,8 +3142,22 @@ export async function buildPreviewProps(
         getAccountsReceivableBillingAddress(client, companyId)
       ]);
       if (!invoice.data) return null;
+      const tax = await loadTaxSummary({
+        // The caller checked `update: settings`; the tax tables need
+        // accounting, sales or purchasing view.
+        taxClient: getCarbonServiceRole(),
+        companyId,
+        invoiceId: id,
+        company: company.data,
+        salesInvoice: invoice.data,
+        lines: lines.data ?? [],
+        headerShipping:
+          (shipment.data?.shippingCost ?? 0) * (invoice.data.exchangeRate ?? 1),
+        currencyDecimals: null
+      });
       return {
         ...base,
+        ...tax,
         salesInvoice: invoice.data,
         salesInvoiceLines: lines.data ?? [],
         salesInvoiceLocations: locations.data,
@@ -2543,6 +3186,10 @@ export async function buildPreviewProps(
       if (!order.data) return null;
       return {
         ...base,
+        taxCodes: await previewTaxCodes(companyId, lines.data),
+        taxDate:
+          order.data.orderDate ??
+          datetime.today(company.data.timezone ?? "UTC").toString(),
         salesOrder: order.data,
         salesOrderLines: lines.data ?? [],
         salesOrderLocations: locations.data,
@@ -2619,6 +3266,9 @@ export async function buildPreviewProps(
         ...base,
         exchangeRate,
         printDate: datetime.today(timeZone).toString(),
+        // A quote has no document date; its codes are read on today.
+        taxCodes: await previewTaxCodes(companyId, lines.data),
+        taxDate: datetime.today(timeZone).toString(),
         quote: quote.data,
         quoteLines: lines.data ?? [],
         quoteLinePrices: prices.data ?? [],
@@ -2700,7 +3350,7 @@ export async function getCompanyLogoForLabel(
     countryCode: data.countryCode
   };
 }
-const logger = getLogger("erp", "oee-devices");
+const logger = getLogger("erp", "settings", "oee-devices");
 
 // Picking a work center revalidates the tab, and a mapping change does not
 // change the provider's device list. A short TTL keeps those revalidations off
@@ -2845,42 +3495,6 @@ export async function getOeeDevicesTabData(
 const INTEGRATION_CACHE_TTL = 3600;
 const PIECE_HEALTHY_CACHE_TTL = 300;
 
-/**
- * Drop the cached auth record for an API key so a scope change or revocation
- * takes effect immediately in the common case. An in-flight auth read can still
- * re-prime the cache with the pre-write row, so the hard bound is the 30s TTL —
- * callers that delete the row should bust AGAIN after the delete commits, using
- * the returned keyHash (unreadable from the DB once the row is gone).
- *
- * Service-role on purpose: apiKey's RLS SELECT requires `settings_view`, but the
- * routes that revoke or rescope a key gate on `users_update`, so the caller's own
- * client cannot see the row and the bust would silently do nothing.
- */
-export async function invalidateApiKeyCache(
-  id: string,
-  companyId: string
-): Promise<string | null> {
-  const { data, error } = await getCarbonServiceRole()
-    .from("apiKey")
-    .select("keyHash")
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  // A failed lookup is indistinguishable from a missing row at the return type,
-  // and neither may block the revoke — log it so a stale scope surviving its TTL
-  // is diagnosable rather than silent.
-  if (error) {
-    logger.error("Failed to read api key for cache bust", {
-      error,
-      id,
-      companyId
-    });
-  }
-  if (!data?.keyHash) return null;
-  await bustApiKeyCache(data.keyHash);
-  return data.keyHash;
-}
-
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
   redis.keys(keys).then(function (keys) {
@@ -2954,23 +3568,39 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
-  const from = SyncOperationStatusSchema.options.filter((status) =>
-    SYNC_OPERATION_ALLOWED_TRANSITIONS[status].includes(to)
-  );
+  // Back to Pending only for a record not already queued: the update would
+  // otherwise break the one-live-row index and move nothing at all.
+  const queued =
+    to === "Pending"
+      ? await alreadyQueuedSyncOperations(client, { ids, companyId })
+      : { data: new Set<string>(), error: null };
+  if (queued.error) return { moved: 0, failures: [], error: queued.error };
+  const toMove = ids.filter((id) => !queued.data.has(id));
 
+  // A person moves only what the UI allows; the drain's own moves (In Flight
+  // → Pending among them) stay the drain's.
+  const movable = (
+    Object.keys(SYNC_OPERATION_ALLOWED_TRANSITIONS) as Array<
+      keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
+    >
+  ).filter((from) => SYNC_OPERATION_ALLOWED_TRANSITIONS[from].includes(to));
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
-    .in("id", ids)
-    .in("status", from)
+    .in("id", toMove)
+    .in("status", accountingSyncOperationStatus.from(to, movable))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
   const moved = new Set(updated.data.map((row) => row.id));
-  const missed = [...new Set(ids)].filter((id) => !moved.has(id));
+  const missed = [...new Set(toMove)].filter((id) => !moved.has(id));
+  const queuedFailures = [...queued.data].map((id) => ({
+    id,
+    reason: `Sync operation ${id} is already queued: a newer sync of its record is pending`
+  }));
   if (missed.length === 0) {
-    return { moved: moved.size, failures: [], error: null };
+    return { moved: moved.size, failures: queuedFailures, error: null };
   }
 
   const current = await client
@@ -2981,6 +3611,7 @@ export async function transitionSyncOperations(
   const statusById = new Map(
     (current.data ?? []).map((row) => [row.id, row.status])
   );
+  const movableSet = new Set<string>(movable);
   const failures = missed.map((id) => {
     const status = statusById.get(id);
     return {
@@ -2989,11 +3620,50 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : (getSyncOperationTransitionError(status, to) ??
-            `Sync operation ${id} changed while it was being updated`)
+          : movableSet.has(status)
+            ? `Sync operation ${id} changed while it was being updated`
+            : status === "In Flight"
+              ? `Sync operation ${id} is being synced now. Wait for it to finish, then try again.`
+              : accountingSyncOperationStatus.refusal(status, to)
     };
   });
-  return { moved: moved.size, failures, error: null };
+  return {
+    moved: moved.size,
+    failures: [...queuedFailures, ...failures],
+    error: null
+  };
+}
+
+/**
+ * The selected operations whose record a retry must not queue again: one
+ * already live, or an older row of a record selected twice.
+ */
+async function alreadyQueuedSyncOperations(
+  client: SupabaseClient<Database>,
+  args: { ids: string[]; companyId: string }
+): Promise<{ data: Set<string>; error: PostgrestError | null }> {
+  const columns = "id, createdAt, integration, entityType, entityId, direction";
+  const selected = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("id", args.ids);
+  if (selected.error) return { data: new Set(), error: selected.error };
+  if (selected.data.length === 0) return { data: new Set(), error: null };
+
+  const live = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("entityId", [...new Set(selected.data.map((row) => row.entityId))])
+    .in("status", ["Pending", "In Flight"]);
+  if (live.error) return { data: new Set(), error: live.error };
+
+  const { alreadyQueued } = planSyncOperationRetry({
+    selected: selected.data,
+    live: live.data
+  });
+  return { data: new Set(alreadyQueued), error: null };
 }
 
 export async function deactivateIntegration(
@@ -3037,7 +3707,12 @@ export async function deleteCustomField(
     clearCustomFieldsCache(companyId);
   } finally {
     return requireAffected(
-      client.from("customField").delete().eq("id", id).select("id")
+      client
+        .from("customField")
+        .delete()
+        .eq("id", id)
+        .eq("companyId", companyId)
+        .select("id")
     );
   }
 }
@@ -3073,7 +3748,6 @@ export async function getCachedCompanyIntegrations(
     // Fallback to old key format for backwards compatibility
     cached = await redis.get(cacheKey);
     if (cached !== null && cached !== undefined) {
-      // Log the type and content for debugging
       logger.info("Cache hit", {
         cacheKey,
         type: typeof cached,
@@ -3250,7 +3924,7 @@ export async function upsertCompanyIntegration(
 
   const result = await client
     .from("companyIntegration")
-    .upsert([{ ...update, metadata: config as Json }], {
+    .upsert([{ ...update, metadata: config as NonNullable<Json> }], {
       onConflict: "id,companyId"
     })
     .select()
@@ -3328,8 +4002,16 @@ export async function upsertCustomField(
         companyId: string;
         createdBy: string;
       })
-    | (Omit<z.infer<typeof customFieldValidator>, "id"> & {
+    // An update writes only the fields it is given: its table and data type
+    // never change.
+    | (Partial<
+        Pick<
+          z.infer<typeof customFieldValidator>,
+          "name" | "listOptions" | "tags" | "required"
+        >
+      > & {
         id: string;
+        companyId: string;
         updatedBy: string;
       })
 ) {
@@ -3340,7 +4022,8 @@ export async function upsertCustomField(
       const sortOrders = await client
         .from("customField")
         .select("sortOrder")
-        .eq("table", customField.table);
+        .eq("table", customField.table)
+        .eq("companyId", customField.companyId);
 
       if (sortOrders.error) return sortOrders;
       const maxSortOrder = sortOrders.data.reduce((max, item) => {
@@ -3349,18 +4032,19 @@ export async function upsertCustomField(
 
       return client
         .from("customField")
-        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }]);
+        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
+        .select("id")
+        .single();
     }
+    const { id, companyId, ...changes } = customField;
     return requireAffected(
       client
         .from("customField")
-        .update(
-          sanitize({
-            ...customField,
-            updatedBy: customField.updatedBy
-          })
-        )
-        .eq("id", customField.id)
+        // Not sanitized: a key left undefined is left out of the JSON, so a
+        // field the update was not given is not written.
+        .update(changes)
+        .eq("id", id)
+        .eq("companyId", companyId)
         .select("id")
     );
   }
@@ -3582,7 +4266,7 @@ export async function invalidateIntegrationHealthCache(
   return await redis.del(key);
 }
 
-// Needs the service-role client for the Vault RPC.
+/** Needs the service-role client for the Vault RPC. */
 export async function updateIntegrationMetadata(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3641,7 +4325,7 @@ export async function updateIntegrationMetadata(
       .from("companyIntegration")
       .update(
         sanitize({
-          metadata: config as Json,
+          metadata: config as NonNullable<Json>,
           updatedAt: new Date().toISOString(),
           updatedBy
         })
@@ -4012,6 +4696,14 @@ export async function getProviderDimensionTargets(
 type CompanySettingsUpdate =
   Database["public"]["Tables"]["companySettings"]["Update"];
 
+/**
+ * Whose console PIN turning console mode on generates: a person's own. An
+ * API key gets none, since whoever holds the key may not be its creator.
+ */
+export function consolePinUserId(actor: Actor): string | undefined {
+  return actor.type === "user" ? actor.userId : undefined;
+}
+
 /** The fields the caller sent: an absent (undefined) one is left out. */
 export function sentFields<T extends object>(fields: T): Partial<T> {
   return Object.fromEntries(
@@ -4028,7 +4720,12 @@ export function nothingSent(
     : null;
 }
 
-/** Writes the sent fields to the company's settings row, as the caller. */
+/**
+ * Writes the sent fields to the company's settings row. Bypasses row-level
+ * security: Settings → Company owns the row, and the calling settings page's
+ * operation permission is the gate. Call it only with that operation's
+ * validated fields.
+ */
 export async function saveCompanySettings(
   ctx: ServiceContext,
   fields: CompanySettingsUpdate,
@@ -4037,7 +4734,7 @@ export async function saveCompanySettings(
   const changes = sentFields(fields);
   if (Object.keys(changes).length === 0) return null;
   const { error } = await requireAffected(
-    ctx.asCaller.supabase
+    ctx.asSystem.supabase
       .from("companySettings")
       .update(changes)
       .eq("id", ctx.company.id)
@@ -4065,6 +4762,259 @@ export async function saveCompanySettingsIn(
     .returning("id")
     .executeTakeFirst();
   return row !== undefined;
+}
+
+/**
+ * Sets the day the company's planning weeks start on, and moves what the
+ * company keeps on its weeks onto the new ones: its demand projections, its
+ * open and dismissed planning actions and its Firm planned orders. A
+ * projection or an action moves to the new week that shares six of its seven
+ * days: a day later for Monday, a day earlier for Sunday. A Firm planned
+ * order moves to the new week that holds its due date.
+ * Without the move the entered forecast would sit on weeks the planning
+ * screens and MRP no longer read, and MRP would read every action of an old
+ * week as one of the present week, so a dismissal or an assignee would pass to
+ * another week's action.
+ *
+ * A row already on its target week (a save that raced an earlier change) is
+ * kept, and the one that would move onto it is dropped. Of two rows that
+ * would move onto one week (`period` has no unique key, so one week can have
+ * two rows), one moves. MRP's actual demand and supply on the old weeks are
+ * deleted: MRP rewrites them on the new weeks, and it never reads the old
+ * ones again, so they would stay counted beside the new ones.
+ *
+ * Run it in a transaction (`ctx.transaction`). True when the day changed,
+ * false when it is the same day, null when the company has no settings row.
+ */
+export async function setPlanningWeekStartDay(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; startDay: WeekStartDay }
+): Promise<boolean | null> {
+  const { companyId, userId, startDay } = args;
+  // The lock orders the change with MRP's writes, which lock the row too
+  // (`assertPlanningWeekUnchanged`, `writeMrpPlan`).
+  const current = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!current) return null;
+  if (current.planningWeekStartDay === startDay) return false;
+
+  if (
+    !(await saveCompanySettingsIn(db, companyId, {
+      planningWeekStartDay: startDay
+    }))
+  ) {
+    return null;
+  }
+
+  const shift = startDay === "Monday" ? 1 : -1;
+  const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
+  const movedAt = datetime.timestamp();
+  // The first week row of the day a moved row's week starts on.
+  const targetWeek = sql`(
+    SELECT t."id" FROM "period" t
+    WHERE t."periodType" = 'Week'
+      AND t."startDate" = p."startDate" + ${shift}::int
+    ORDER BY t."id"
+    LIMIT 1
+  )`;
+
+  // The first day of the new week that holds a planned order's due date.
+  const dueWeekStart = sql`(po."dueDate" - (
+    (EXTRACT(ISODOW FROM po."dueDate")::int - ${planningWeekIsoDay(startDay)}::int + 7) % 7
+  ))`;
+
+  for (const table of ["demandActual", "supplyActual"] as const) {
+    await db
+      .deleteFrom(table)
+      .where("companyId", "=", companyId)
+      .where("periodId", "in", (eb) =>
+        eb
+          .selectFrom("period")
+          .select("id")
+          .where("periodType", "=", "Week")
+          .where(sql<number>`EXTRACT(ISODOW FROM "startDate")`, "=", oldDay)
+      )
+      .execute();
+  }
+
+  // `period` is shared by every company with no unique key on a week: missing
+  // weeks are inserted under the lock every period writer takes.
+  await sql`SELECT pg_advisory_xact_lock(${PERIOD_LOCK_KEY}::bigint)`.execute(
+    db
+  );
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT
+      p."startDate" + ${shift}::int,
+      p."endDate" + ${shift}::int,
+      'Week'::"periodType"
+    FROM "period" p
+    WHERE p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND (
+        EXISTS (
+          SELECT 1 FROM "demandProjection" dp
+          WHERE dp."periodId" = p."id" AND dp."companyId" = ${companyId}
+        )
+        OR EXISTS (
+          SELECT 1 FROM "planningAction" pa
+          WHERE pa."periodId" = p."id"
+            AND pa."companyId" = ${companyId}
+            AND pa."status" <> 'Actioned'
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = p."startDate" + ${shift}::int
+      )
+  `.execute(db);
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT ${dueWeekStart}, ${dueWeekStart} + 6, 'Week'::"periodType"
+    FROM "plannedOrder" po
+    JOIN "period" p ON p."id" = po."periodId"
+    WHERE po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = ${dueWeekStart}
+      )
+  `.execute(db);
+
+  // One projection per item, location and week: the one already on the target
+  // week, else the one written last.
+  await sql`
+    DELETE FROM "demandProjection" dp
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY m."itemId", m."locationId", p."startDate"
+          ORDER BY m."updatedAt" DESC, m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "demandProjection" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "demandProjection" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE dp."id" = mover."id"
+      AND dp."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "demandProjection" dp
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
+    WHERE p."id" = dp."periodId"
+      AND dp."companyId" = ${companyId}
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // An action with no order (Order, Make, Transfer, Borrow) is one per item,
+  // location, segment, type and week (`planningAction_natural_key_idx`): the
+  // one already on the target week is kept. An action on an order has no week
+  // in its key, and an Actioned one is history that stays on its week.
+  await sql`
+    DELETE FROM "planningAction" pa
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY
+            m."itemId", m."locationId", m."planningSegmentId", m."type",
+            COALESCE(m."fromProjectId", ''), COALESCE(m."toProjectId", ''),
+            p."startDate"
+          ORDER BY m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "planningAction" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."status" <> 'Actioned'
+            AND COALESCE(
+              t."purchaseOrderLineId", t."jobId", t."plannedOrderId"
+            ) IS NULL
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND t."planningSegmentId" = m."planningSegmentId"
+            AND t."type" = m."type"
+            AND COALESCE(t."fromProjectId", '')
+              = COALESCE(m."fromProjectId", '')
+            AND COALESCE(t."toProjectId", '') = COALESCE(m."toProjectId", '')
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "planningAction" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND m."status" <> 'Actioned'
+        AND COALESCE(
+          m."purchaseOrderLineId", m."jobId", m."plannedOrderId"
+        ) IS NULL
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE pa."id" = mover."id"
+      AND pa."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "planningAction" pa
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
+    WHERE p."id" = pa."periodId"
+      AND pa."companyId" = ${companyId}
+      AND pa."status" <> 'Actioned'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // A Firm order is the planner's: MRP never rewrites it, so its week is set
+  // here, to the new week that holds its due date (a Planned one MRP rewrites
+  // on its run, and a Converted one is history). The order was not edited, so
+  // its `updatedBy` and `updatedAt` stay.
+  await sql`
+    UPDATE "plannedOrder" po
+    SET "periodId" = (
+      SELECT t."id" FROM "period" t
+      WHERE t."periodType" = 'Week'
+        AND t."startDate" = ${dueWeekStart}
+      ORDER BY t."id"
+      LIMIT 1
+    )
+    FROM "period" p
+    WHERE p."id" = po."periodId"
+      AND po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+  return true;
 }
 
 const timekeepingLogger = getLogger("erp", "settings", "time");
@@ -4164,6 +5114,40 @@ export async function dcaaTimekeepingRefusal(
   return null;
 }
 
+const BASE_CURRENCY_BLOCKER_MESSAGES: Record<
+  BaseCurrencyChangeBlocker,
+  string
+> = {
+  "ledger-has-amounts": "the ledger has entries",
+  "has-documents": "quotes, orders, invoices or other documents exist",
+  "has-stock-or-costs": "stock has been received, moved or used",
+  "has-fixed-assets": "fixed assets exist",
+  "group-has-data": "another company in the group has transactions",
+  "accounting-integration": "an accounting or spend integration is connected"
+};
+
+/**
+ * A refusal naming why the company's base currency cannot change, or null
+ * when it can. The `company` trigger refuses the same change; this check
+ * gives the caller the reasons instead of a failed write.
+ */
+export async function refuseBaseCurrencyChange(
+  ctx: ServiceContext,
+  companyId: string
+): Promise<CarbonError | null> {
+  const blockers = await getBaseCurrencyChangeBlockers(
+    ctx.asSystem.pg,
+    companyId
+  );
+  if (blockers.length === 0) return null;
+  return ctx.error(
+    "rule",
+    `The base currency can't change: ${blockers
+      .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
+      .join("; ")}.`
+  );
+}
+
 /** Multi-company management: Carbon staff, and the companies the `multi-company-management` flag turns it on for. */
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
@@ -4223,14 +5207,13 @@ export async function createHeadquarters(
     );
   }
 
-  const [job] = await Promise.all([
-    insertEmployeeJob(client, {
-      id: ctx.auditUserId,
-      companyId,
-      locationId: headquarters.data.id
-    }),
-    redis.del(getPermissionCacheKey(ctx.auditUserId))
-  ]);
+  // No claims clear: the cache holds one field per company, and a company
+  // just created has none yet.
+  const job = await insertEmployeeJob(client, {
+    id: ctx.auditUserId,
+    companyId,
+    locationId: headquarters.data.id
+  });
   if (job.error) {
     return ctx.error(
       "internal",
@@ -4244,33 +5227,14 @@ export async function createHeadquarters(
 /** A one-label ZPL test page for the route's media size; null for a PDF route or no size. */
 export function generateTestLabel(
   format: string,
-  mediaSizeId: string | null
+  mediaSizeId: string | null,
+  dpi: number,
+  printedAt: string
 ): string | null {
   if (format !== "zpl" || !mediaSizeId) return null;
   const labelSize = labelSizes.find((s) => s.id === mediaSizeId);
   if (!labelSize?.zpl) return null;
-  const { width, height } = labelSize.zpl;
-  const dpi = labelSize.zpl.dpi || 203;
-  const widthDots = Math.round(width * dpi);
-  const heightDots = Math.round(height * dpi);
-  const now = new Date();
-  const timestamp = `${now.toLocaleDateString()} ${now.toLocaleTimeString()}`;
-  return [
-    "^XA",
-    `^PW${widthDots}`,
-    `^LL${heightDots}`,
-    "^MNW",
-    "^FO20,20^A0N,30,30^FDTest Print^FS",
-    `^FO20,60^A0N,20,20^FD${mediaSizeId} — ${width}x${height}"^FS`,
-    `^FO20,90^A0N,16,16^FD${timestamp}^FS`,
-    "^XZ"
-  ].join("\n");
-}
-
-/** An API key action on a company without the plan. */
-export function apiKeysEntitlement(ctx: ServiceContext, err: unknown) {
-  if (!(err instanceof EntitlementError)) throw err;
-  return ctx.error("entitlement", "API keys require the Business plan");
+  return generateTestLabelZPL(withLabelDpi(labelSize, dpi), printedAt);
 }
 
 /** The integration's stored metadata and its `settings` object, for a merge. */
@@ -4366,7 +5330,7 @@ export function resolveShippingDefault({
   }
   return candidates[0]!.id;
 }
-const seedCompanyLogger = getLogger("erp", "seed-company");
+const seedCompanyLogger = getLogger("erp", "settings", "seed-company");
 
 export const seedCompanyInput = z.object({
   parentCompanyId: z.string().optional(),
@@ -4388,7 +5352,7 @@ export async function seedCompany(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  seedCompanyLogger.info({
+  seedCompanyLogger.info("Seeding a company", {
     companyId,
     userId,
     parentCompanyId,
@@ -4522,35 +5486,7 @@ export async function seedCompany(
     if (!employeeTypeId)
       throw new Error("Failed to insert admin employee type");
 
-    // get the modules
-    const modules = (await trx
-      .selectFrom("modules")
-      .select("name")
-      .execute()) as { name: string }[];
-
-    // create employee type permissions for admin
-    const employeeTypePermissions = modules.reduce<
-      Database["public"]["Tables"]["employeeTypePermission"]["Insert"][]
-    >((acc, module) => {
-      if (module.name) {
-        acc.push({
-          employeeTypeId: employeeTypeId,
-          // @ts-expect-error - it's legit, chill typescript
-          module: module.name,
-          create: [companyId],
-          update: [companyId],
-          delete: [companyId],
-          view: [companyId]
-        });
-      }
-      return acc;
-    }, []);
-
-    // insert employee type permissions
-    await trx
-      .insertInto("employeeTypePermission")
-      .values(employeeTypePermissions)
-      .execute();
+    // The Admin type resolves to Full on every page with no permission rows.
 
     // insert employee
     await trx
@@ -4598,6 +5534,18 @@ export async function seedCompany(
         .insertInto("scrapReason")
         .values(
           scrapReasons.map((name) => ({
+            name,
+            companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+
+      // pause reason codes
+      await trx
+        .insertInto("pauseReason")
+        .values(
+          pauseReasons.map((name) => ({
             name,
             companyId,
             createdBy: "system"
@@ -4880,7 +5828,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.
@@ -4916,54 +5864,6 @@ export async function seedCompany(
         await trx.insertInto("fixedAssetClass").values(classRows).execute();
       }
     } // end if (!identityOnly)
-
-    const user = await single(
-      trx,
-      "userPermission",
-      { id: userId },
-      { columns: ["permissions"] }
-    );
-    if (user.error) throw new Error(user.error.message);
-
-    const currentPermissions = (user.data?.permissions ?? {}) as Record<
-      string,
-      string[]
-    >;
-    const newPermissions = { ...currentPermissions };
-    modules.forEach(({ name }) => {
-      const module = name?.toLowerCase();
-      if (`${module}_view` in newPermissions) {
-        newPermissions[`${module}_view`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_view`] = [companyId];
-      }
-
-      if (`${module}_create` in newPermissions) {
-        newPermissions[`${module}_create`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_create`] = [companyId];
-      }
-
-      if (`${module}_update` in newPermissions) {
-        newPermissions[`${module}_update`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_update`] = [companyId];
-      }
-
-      if (`${module}_delete` in newPermissions) {
-        newPermissions[`${module}_delete`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_delete`] = [companyId];
-      }
-    });
-
-    const { error } = await updateRows(
-      trx,
-      "userPermission",
-      { permissions: newPermissions },
-      { id: userId }
-    );
-    if (error) throw new Error(error.message);
 
     // For subsidiaries: set companyGroupId + parentCompanyId now that the
     // reference data (including the supplier/customer sequences) has been
@@ -5108,7 +6008,12 @@ function escapeAttribute(value: string) {
 }
 
 type ItemRevisionStatus = Database["public"]["Enums"]["itemRevisionStatus"];
-const onshapeDraftMethodLogger = getLogger("erp", "onshape", "draft-method");
+const onshapeDraftMethodLogger = getLogger(
+  "erp",
+  "settings",
+  "onshape",
+  "draft-method"
+);
 
 /**
  * Why the assembly push, or the sync connection's BOM sync (`syncMakeMethod`),
@@ -5366,7 +6271,7 @@ export type OwnedMethodLine = {
   /** Ownership row metadata; `makeMethodId` names the line's method. */
   metadata: Record<string, unknown>;
 };
-const onshapePushLogger = getLogger("erp", "onshape", "push");
+const onshapePushLogger = getLogger("erp", "settings", "onshape", "push");
 
 /**
  * Replace an item's Onshape link in one transaction: delete any row for this
@@ -6007,7 +6912,7 @@ export async function applyExistingItemFields(
   }
   return { values: merged?.ok ? merged.values : null, error: null };
 }
-const onshapeOauthLogger = getLogger("erp", "onshape", "oauth");
+const onshapeOauthLogger = getLogger("erp", "settings", "onshape", "oauth");
 
 /** Absolute integrations-page URL on this request's origin. */
 function integrationsUrl(request: Request) {
@@ -6045,7 +6950,7 @@ export async function getOnshapePanelCompanies(
       serviceRole
         .from("companyIntegration")
         .select("companyId")
-        .eq("id", ONSHAPE_V2_INTEGRATION_ID)
+        .in("id", [...ONSHAPE_PANEL_INTEGRATION_IDS])
         .eq("active", true)
         .in("companyId", batch),
     { orderBy: "companyId" }
@@ -6180,16 +7085,11 @@ export async function completeOnshapeAuthorization({
 
   const serviceRole = getCarbonServiceRole();
 
-  // A company holds one Onshape sync connection at a time; two would leave
-  // every background job guessing which tenant to talk to. The panel's grant
-  // is outside that rule.
+  // A company holds one Onshape sync connection and one panel connection at a
+  // time; two would leave every background job (or the panel) guessing which
+  // tenant to talk to.
   if (
-    isOnshapeIntegrationId(integrationId) &&
-    (await getConflictingOnshapeIntegration(
-      serviceRole,
-      companyId,
-      integrationId
-    ))
+    await getConflictingOnshapeConnection(serviceRole, companyId, integrationId)
   ) {
     return connectionFailed("connection-conflict");
   }
@@ -7242,10 +8142,7 @@ export async function pushOnshapeAssembly(
       { status: 500 }
     );
   }
-  const childMethodFor = (
-    childItem: AssemblyPushItemRow,
-    childMade: boolean
-  ) =>
+  const childMethodFor = (childItem: AssemblyPushItemRow, childMade: boolean) =>
     childMade
       ? methodByItemId.get(childItem.id)
       : childItem.defaultMethodType === "Make to Order"
@@ -8731,7 +9628,7 @@ export async function pushOnshapeRelease(
   }
   // An item the notice could not take is removed: left in place it is outside
   // change control, and a re-push would reuse it instead of staging it. The
-  // service role removes it because the pusher may lack parts_delete.
+  // service role removes it because the pusher may lack Full on its page.
   const stageInNotice = async (
     label: string,
     itemId: string,
@@ -9095,9 +9992,8 @@ export async function pushOnshapeRelease(
   // Delete the revision's copies of the base's Onshape lines (manual lines stay),
   // then the lines a previous push of this release wrote.
   const baseMethodIdByTargetMethodId = new Map<string, string>(
-    bomTargets.flatMap(
-      (target): Array<[string, string]> =>
-        target.baseMethodId ? [[target.methodId, target.baseMethodId]] : []
+    bomTargets.flatMap((target): Array<[string, string]> =>
+      target.baseMethodId ? [[target.methodId, target.baseMethodId]] : []
     )
   );
   const copyTargetMethodIds = [...baseMethodIdByTargetMethodId.entries()]
@@ -9505,6 +10401,7 @@ export async function pushOnshapeRelease(
 }
 export const onshapePanelFieldsLogger = getLogger(
   "erp",
+  "settings",
   "onshape",
   "panel-fields"
 );
@@ -9767,7 +10664,9 @@ export async function saveOnshapePropertyMap(
     const updated = await db
       .updateTable("companyIntegration")
       .set({
-        metadata: sql<Json>`((jsonb_set(jsonb_set(metadata::jsonb, '{propertyMap}', ${JSON.stringify(
+        metadata: sql<
+          NonNullable<Json>
+        >`((jsonb_set(jsonb_set(metadata::jsonb, '{propertyMap}', ${JSON.stringify(
           mapEntries
         )}::jsonb, true), '{descriptionModes}', ${JSON.stringify(
           descriptionModes
@@ -9779,7 +10678,17 @@ export async function saveOnshapePropertyMap(
             : sql` - 'defaultUnitOfMeasureCode'`
         })::json`
       })
-      .where("id", "=", ONSHAPE_V2_INTEGRATION_ID)
+      // The row the panel reads: the active one, else the newest.
+      .where("id", "=", (eb) =>
+        eb
+          .selectFrom("companyIntegration as panel")
+          .select("panel.id")
+          .where("panel.companyId", "=", companyId)
+          .where("panel.id", "in", [...ONSHAPE_PANEL_INTEGRATION_IDS])
+          .orderBy("panel.active", "desc")
+          .orderBy("panel.updatedAt", "desc")
+          .limit(1)
+      )
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     updatedRows = updated.numUpdatedRows;
@@ -9842,6 +10751,112 @@ export function panelResponse(
         { status: result.error.status, headers }
       )
     : data(result.data.body, { status: result.data.status, headers });
+}
+
+/** The providers that map Carbon tax codes to their own tax rates. */
+export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
+  ProviderID.XERO,
+  ProviderID.QUICKBOOKS
+]);
+
+/**
+ * The provider's active tax rates as mapping options, and the directions the
+ * company maps codes in (both, except sales only for a US QuickBooks company).
+ * Xero's read returns [] on failure, and an organisation always has active
+ * rates, so an empty Xero list sets `optionsError` like a thrown read. The
+ * settings drawer shows what loaded; saving a mapping refuses when the read
+ * fails.
+ */
+export async function getProviderTaxRateOptions(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<{
+  options: TaxRateOption[];
+  optionsError: boolean;
+  directions: readonly TaxDirection[];
+}> {
+  try {
+    const provider = await getTaxMappingProvider(
+      client,
+      companyId,
+      integrationId
+    );
+    if (provider.id === ProviderID.XERO) {
+      const rates = await provider.client.listTaxRates();
+      // listTaxRates answers [] on failure; an organisation always has rates.
+      return {
+        options: toXeroTaxRateOptions(rates),
+        optionsError: rates.length === 0,
+        directions: TAX_DIRECTIONS
+      };
+    }
+    const { options, directions } = await provider.client.listTaxRateOptions();
+    return { options, optionsError: false, directions };
+  } catch (err) {
+    getLogger("erp", "settings", "tax-rates").error(
+      "Failed to load provider tax rates",
+      { companyId, integrationId, error: err }
+    );
+    return { options: [], optionsError: true, directions: TAX_DIRECTIONS };
+  }
+}
+
+/**
+ * The directions the company maps tax codes in, for the sync switch's gate:
+ * both for Xero, read from the company's country for QuickBooks (sales only
+ * in the US, which has no purchase tax).
+ */
+export async function getProviderTaxDirections(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<
+  | { data: readonly TaxDirection[]; error: null }
+  | { data: null; error: unknown }
+> {
+  if (integrationId === ProviderID.XERO) {
+    return { data: TAX_DIRECTIONS, error: null };
+  }
+  try {
+    const provider = await getTaxMappingProvider(
+      client,
+      companyId,
+      integrationId
+    );
+    if (provider.id === ProviderID.XERO) {
+      return { data: TAX_DIRECTIONS, error: null };
+    }
+    return { data: await provider.client.listTaxDirections(), error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
+
+async function getTaxMappingProvider(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<
+  | { id: typeof ProviderID.XERO; client: XeroProvider }
+  | { id: typeof ProviderID.QUICKBOOKS; client: QboProvider }
+> {
+  const providerId =
+    integrationId === ProviderID.XERO ? ProviderID.XERO : ProviderID.QUICKBOOKS;
+  const accountingIntegration = await getAccountingIntegration(
+    client,
+    companyId,
+    providerId
+  );
+  const provider = getProviderIntegration(
+    client,
+    companyId,
+    providerId,
+    accountingIntegration.metadata
+  );
+  return providerId === ProviderID.XERO
+    ? { id: ProviderID.XERO, client: provider as XeroProvider }
+    : { id: ProviderID.QUICKBOOKS, client: provider as QboProvider };
 }
 
 // Strict backflush gaps. Each count and its drawer list share one query, the
@@ -10140,8 +11155,9 @@ export async function getOpenJobsMissingStorageUnit(
 
 /**
  * The record a document prints, for the "Edit document" modal: its readable
- * number, whether it is locked, and the notes its Notes block prints. Read with
- * the caller's client, so a record the caller cannot see is not found.
+ * number, whether it is locked, whether it prints lines whose part numbers a
+ * pick sets and whether they can change, and the notes its Notes block prints. Read with the caller's client, so a record
+ * the caller cannot see is not found.
  */
 export async function getDocumentEditRecord(
   client: SupabaseClient<Database>,
@@ -10150,10 +11166,11 @@ export async function getDocumentEditRecord(
   documentId: string
 ) {
   const record = DOCUMENT_EDIT_RECORDS[documentType];
+  const noLinesWhen = record.partNumberLines?.noLinesWhen;
   const { data, error } = await client
     .from(record.table as "purchaseOrder")
     .select(
-      ["status", record.readableId, record.notesColumn]
+      ["status", record.readableId, record.notesColumn, noLinesWhen?.column]
         .filter(Boolean)
         .join(", ")
     )
@@ -10162,13 +11179,55 @@ export async function getDocumentEditRecord(
     .maybeSingle();
   if (error || !data) return { data: null, error };
   const row = data as unknown as Record<string, unknown>;
+  const status = row.status as string | null;
+
   return {
     data: {
       label: String(row[record.readableId] ?? documentId),
-      locked: record.isLocked(row.status as string | null),
+      locked: record.isLocked(status),
+      partNumbersShown:
+        !!record.partNumberLines &&
+        !noLinesWhen?.values.includes(String(row[noLinesWhen.column])),
+      partNumbersLocked:
+        !record.partNumberLines ||
+        partNumberLinesRefusal(documentType, status) !== null,
       notes: record.notesColumn
         ? ((row[record.notesColumn] as JSONContent | null) ?? null)
         : null
+    },
+    error: null
+  };
+}
+
+/**
+ * The part number choices of a document's item lines, summed up for the Edit
+ * document select: their common choice, "mixed", or null for legacy lines, and
+ * how many lines there are. Lines with no item print no part number.
+ */
+export async function getDocumentPartNumberLines(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  documentType: DocumentEditType,
+  documentId: string
+) {
+  const partNumberLines = DOCUMENT_EDIT_RECORDS[documentType].partNumberLines;
+  if (!partNumberLines) return { data: null, error: null };
+  const lines = await fetchAllFromTable<{
+    partNumberDisplay: PartNumberDisplay | null;
+  }>(client, partNumberLines.table, "id, partNumberDisplay", (query) =>
+    query
+      .eq(partNumberLines.documentColumn, documentId)
+      .eq("companyId", companyId)
+      .not("itemId", "is", null)
+      .order("id")
+  );
+  if (lines.error) return { data: null, error: lines.error };
+  return {
+    data: {
+      summary: summarizePartNumberDisplay(
+        lines.data.map((line) => line.partNumberDisplay)
+      ),
+      count: lines.data.length
     },
     error: null
   };
@@ -10187,6 +11246,8 @@ export async function saveDocumentEditRow(
     documentId: string;
     edit: DocumentEdit;
     notes?: JSONContent | null;
+    /** The modal's pick for every item line of the document. */
+    partNumberDisplay?: PartNumberDisplay;
     userId: string;
   }
 ) {
@@ -10206,6 +11267,10 @@ export async function saveDocumentEditRow(
       .executeTakeFirst();
     if (!current) return "notFound" as const;
     if (record.isLocked(current.status)) return "locked" as const;
+    if (args.partNumberDisplay !== undefined) {
+      const refusal = partNumberLinesRefusal(documentType, current.status);
+      if (refusal) return { refusal };
+    }
 
     if (isEmptyDocumentEdit(edit)) {
       await trx
@@ -10247,6 +11312,25 @@ export async function saveDocumentEditRow(
         } as never)
         .where("id", "=", documentId)
         .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    if (args.partNumberDisplay !== undefined && record.partNumberLines) {
+      // Every item line takes the one choice the modal made.
+      await trx
+        .updateTable(record.partNumberLines.table as "purchaseOrderLine")
+        .set({
+          partNumberDisplay: args.partNumberDisplay,
+          updatedBy: userId,
+          updatedAt: now
+        })
+        .where(
+          record.partNumberLines.documentColumn as "purchaseOrderId",
+          "=",
+          documentId
+        )
+        .where("companyId", "=", companyId)
+        .where("itemId", "is not", null)
         .execute();
     }
     return "saved" as const;
@@ -10303,3 +11387,110 @@ export async function copyDocumentEdit(
     )
     .execute();
 }
+
+// Integration OAuth
+
+type IntegrationOAuthConfig = {
+  authUrl: string;
+  clientId: string;
+  redirectUri: string;
+  scopes: string[];
+};
+
+export function buildIntegrationOAuthUrl(
+  oauth: IntegrationOAuthConfig,
+  state: string | undefined,
+  origin: string
+): string | null {
+  if (!state) return null;
+
+  const url = new URL(oauth.authUrl);
+  url.searchParams.set("client_id", oauth.clientId);
+  url.searchParams.set("redirect_uri", `${origin}${oauth.redirectUri}`);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("state", state);
+  url.searchParams.set("scope", oauth.scopes.join(" "));
+  return url.toString();
+}
+
+export type IntegrationRole = "accounting" | "spend" | "oee";
+
+/** Several OEE providers may be active at once, so the role has no incumbent. */
+export function takesRoleSlot(
+  role: IntegrationRole | undefined
+): role is Exclude<IntegrationRole, "oee"> {
+  return role !== undefined && role !== "oee";
+}
+
+/** The mode and scopes of a connect, or why it is refused before consent. */
+export function planIntegrationConnect(args: {
+  integrationId: string;
+  scopes: readonly string[];
+  modes: readonly { id: string; scopes: readonly string[] }[];
+  requestedMode: string | null;
+  /** The integrations that share this one's role slot. */
+  roleIds: readonly string[];
+  /** The company's active integrations. */
+  activeIds: readonly (string | null)[];
+}):
+  | { error: "role-conflict" | "invalid-mode"; conflictsWith?: string }
+  | { mode: string | undefined; scopes: readonly string[] } {
+  const incumbent = args.activeIds.find(
+    (id) => id && id !== args.integrationId && args.roleIds.includes(id)
+  );
+  if (incumbent) return { error: "role-conflict", conflictsWith: incumbent };
+
+  if (args.modes.length === 0) return { mode: undefined, scopes: args.scopes };
+  // An unrecognised or absent mode is an ERROR, never a silent default. Falling
+  // back to the first mode would request `accounting:write` against a customer
+  // who chose push-only — exactly the thing the mode exists to prevent.
+  const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
+  if (!chosen) return { error: "invalid-mode" };
+  return { mode: chosen.id, scopes: chosen.scopes };
+}
+
+export type XeroConnection = {
+  id: string;
+  authEventId?: string;
+  tenantId: string;
+  tenantName?: string | null;
+};
+
+/** The `authentication_event_id` claim of a Xero access token (a JWT), or null. */
+export function xeroAuthEventId(accessToken: string): string | null {
+  const payload = accessToken.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return typeof claims?.authentication_event_id === "string"
+      ? claims.authentication_event_id
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The organisation the user picked in this authorisation: the connection made
+ * by this auth event. Earlier connections stay listed, so the first entry is
+ * not necessarily the one just chosen.
+ */
+export function pickXeroConnection(
+  connections: ReadonlyArray<XeroConnection>,
+  authEventId: string | null
+): XeroConnection | null {
+  const fromThisAuth = authEventId
+    ? connections.find((c) => c.authEventId === authEventId)
+    : undefined;
+  return fromThisAuth ?? connections[0] ?? null;
+}
+
+// OEE devices cache
+
+/**
+ * The Redis key of an OEE integration's cached device list. Its own module so
+ * `settings.server.ts` can clear the key without importing the provider code
+ * in `oee-devices.server.ts`.
+ */
+export const oeeDevicesCacheKey = (companyId: string, integrationId: string) =>
+  `oee-devices:${companyId}:${integrationId}`;

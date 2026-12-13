@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import type { TableInfo } from "./catalog";
 import { TABLE_CONCURRENCY } from "./concurrency";
@@ -336,10 +336,10 @@ type ExclusionTerm = {
  * references `jobOperationDependency` — so neither can be a cascade PARENT. It
  * is kept because the restore-side closure preflight WOULD refuse a backup whose
  * excluded row still had children, which is a silent trap for the next
- * corruption shape; `scope.test.ts` pins the predicate it emits. Do not delete
+ * corruption shape; `backup-scope.test.ts` pins what it leaves out. Do not delete
  * it without making that preflight the thing that proves it unnecessary.
  */
-export function buildExclusionPredicate(
+function buildExclusionPredicate(
   table: TableInfo,
   exportableNames: Set<string>,
   byName: Map<string, TableInfo>,
@@ -550,7 +550,7 @@ export async function purgeScopeViolations(
  * `session_replication_role='replica'`. Deliberately NOT "outside company scope":
  * the user must confirm deleting a live cross-company reference (`purgeScopeViolations`).
  */
-export function buildDanglingPredicate(
+function buildDanglingPredicate(
   table: TableInfo,
   byName: Map<string, TableInfo>
 ): RawBuilder<unknown> | null {

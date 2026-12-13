@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { FailureReason } from "@carbon/utils";
+import type { ExpandedPermission } from "@carbon/database/access";
+import type { FailureReason } from "@carbon/utils/error-reason";
 import type { getCompanies } from "./services/users";
 
 export interface AuthSession {
@@ -48,19 +49,9 @@ export type Company = NonNullable<
   Awaited<ReturnType<typeof getCompanies>>["data"]
 >[number];
 
-export type CompanyPermission = {
-  view: boolean;
-  create: boolean;
-  update: boolean;
-  delete: boolean;
-};
+export type Permission = ExpandedPermission;
 
-export type Permission = {
-  view: string[];
-  create: string[];
-  update: string[];
-  delete: string[];
-};
+export type { CompanyRole } from "@carbon/database/access";
 
 export type Result = {
   success: boolean;

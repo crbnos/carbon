@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
@@ -70,8 +71,8 @@ const CustomerPortalForm = ({
   );
 
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.portals": "Edit" })
+    : !permissions.has({ "sales.portals": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -83,6 +84,7 @@ const CustomerPortalForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "customerPortal")}
             validator={customerPortalValidator}
             method="post"
             action={

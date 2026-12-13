@@ -37,7 +37,7 @@ function dotClass(state: "active" | "done" | "todo") {
 
 export function ChapterNav({
   chapters,
-  title = "How to run your shop with Carbon",
+  title = "How to run your shop with Carbon"
 }: {
   chapters: Chapter[];
   title?: string;
@@ -51,28 +51,38 @@ export function ChapterNav({
 
   return (
     <nav className="text-sm">
-      <p className="mb-6 max-w-[14rem] text-ed-13 leading-snug text-muted-foreground">{title}</p>
+      <p className="mb-6 max-w-[14rem] text-ed-13 leading-snug text-muted-foreground">
+        {title}
+      </p>
 
       <ol className="space-y-7">
         {chapters.map((chapter, ci) => (
           <li key={chapter.label}>
             <div className="mb-2 flex items-baseline gap-2">
-              <span className="font-mono text-xs text-muted-foreground">{ROMAN[ci] ?? ci + 1}.</span>
-              <span className="font-medium text-foreground">{chapter.label}</span>
+              <span className="font-mono text-xs text-muted-foreground">
+                {ROMAN[ci] ?? ci + 1}.
+              </span>
+              <span className="font-medium text-foreground">
+                {chapter.label}
+              </span>
             </div>
 
             <ul className="ml-1 space-y-0.5 border-l border-border pl-4">
               {chapter.steps.map((step) => {
                 i += 1;
                 const state =
-                  i === activeIndex ? "active" : activeIndex !== -1 && i < activeIndex ? "done" : "todo";
+                  i === activeIndex
+                    ? "active"
+                    : activeIndex !== -1 && i < activeIndex
+                      ? "done"
+                      : "todo";
 
                 return (
                   <li key={step.url} className="relative">
                     <span
                       aria-hidden
                       className={`absolute -left-[1.3rem] top-2 size-2 rounded-full ring-2 ring-[hsl(var(--background))] ${dotClass(
-                        state,
+                        state
                       )}`}
                     />
                     <Link

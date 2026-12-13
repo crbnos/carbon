@@ -9,7 +9,7 @@ import {
   missingPullFromLocations,
   needsPullFrom
 } from "@carbon/database/strict-backflush";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
   Badge,
@@ -32,12 +32,12 @@ import {
   TooltipContent,
   TooltipTrigger,
   toast,
-  toastError,
   useDisclosure,
   useThrottle,
   useViewport
 } from "@carbon/react";
-import { getItemById, getItemReadableId } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -87,7 +87,7 @@ import {
   SortableListItemToggle
 } from "~/components/SortableList";
 import { CompactEmpty } from "~/components/Table/components/Compact/CompactEmpty";
-import { usePermissions, useUrlParams, useUser } from "~/hooks";
+import { useUrlParams, useUser } from "~/hooks";
 import { usePullFromLocationIds } from "~/hooks/usePullFromLocationIds";
 import { methodType, sourcingType } from "~/modules/shared/shared.models";
 import type {
@@ -111,6 +111,7 @@ import type {
 import { MaterialRowDetails, MaterialRowTitle } from "./MethodRow";
 import type { ReleaseLockProps } from "./ReleaseLockAlert";
 import ReleaseLockAlert, { getReleaseLockFlags } from "./ReleaseLockAlert";
+import { useMethodEditable } from "./useMethodEditable";
 
 type Material = z.infer<typeof methodMaterialValidator> & {
   description: string;
@@ -195,23 +196,19 @@ const BillOfMaterial = ({
   methodCorrectionId,
   title
 }: BillOfMaterialProps) => {
-  const permissions = usePermissions();
   const { t } = useLingui();
   const { isProductionRevision, isReleaseLocked } = getReleaseLockFlags({
     revisionStatus,
     releaseControl
   });
   const { isPhone } = useViewport();
-  const isReadOnly =
-    permissions.can("update", "parts") === false ||
-    makeMethod.status !== "Draft" ||
-    isReleaseLocked ||
-    isDisabled;
+  const [items] = useItems();
+  const { methodItem, isEditable } = useMethodEditable(makeMethod);
+  const itemName = methodItem?.name;
+  const isReadOnly = !isEditable || isReleaseLocked || isDisabled;
 
   const addItemButtonRef = useRef<HTMLButtonElement>(null);
 
-  const [items] = useItems();
-  const itemName = getItemById(items, makeMethod.itemId)?.name;
   const fetcher = useAction();
   const deleteMaterialFetcher = useAction();
   const [searchParams] = useSearchParams();
@@ -768,9 +765,23 @@ function MaterialForm({
     }));
   }, [item.data.methodType, item.data.sourcingType]);
 
+  // An unsaved row lives only in temporaryItems: write each change there so a
+  // closed draft (Add Item, another row opened) reopens with what was typed.
+  const saveDraft = (patch: Partial<Material>) =>
+    setTemporaryItems((prev) =>
+      prev[item.id]
+        ? { ...prev, [item.id]: { ...prev[item.id], ...patch } }
+        : prev
+    );
+
   const onTypeChange = (value: MethodItemType | "Item") => {
     if (value === itemType) return;
     setItemType(value as MethodItemType);
+    saveDraft({
+      itemType: value as MethodItemType,
+      itemId: "",
+      description: ""
+    });
 
     setItemData({
       itemId: "",
@@ -788,49 +799,61 @@ function MaterialForm({
     });
   };
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-    if (itemId === parentItemId) {
-      toast.error(t`An item cannot be added to itself.`);
-      return;
-    }
-
-    const item = await carbon
-      .from("item")
-      .select(
-        "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, sourcingType, replenishmentSystem, itemTrackingType"
-      )
-      .eq("id", itemId)
-      .eq("companyId", company.id)
-      .single();
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-
-    // Method type and sourcing are item-level properties; mirror them here so
-    // the read-only display matches the item the moment it's selected.
-    setItemData((d) => ({
-      ...d,
-      itemId,
-      description: item.data?.name ?? "",
-      unitOfMeasureCode: item.data?.unitOfMeasureCode ?? "EA",
-      methodType: item.data?.defaultMethodType ?? "Pull from Inventory",
-      sourcingType: item.data?.sourcingType ?? "Specified",
+  // Picking an item mirrors its description, unit, method, sourcing and
+  // tracking, and writes them to an unsaved row's draft.
+  const itemAutofill = useAutofillQuery({
+    key: ["item-bom-material", itemData.itemId],
+    enabled: !!itemData.itemId,
+    query: async () => {
+      const itemId = itemData.itemId;
+      const picked = await carbon
+        .from("item")
+        .select(
+          "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, sourcingType, replenishmentSystem, itemTrackingType"
+        )
+        .eq("id", itemId)
+        .eq("companyId", company.id)
+        .single();
+      if (picked.error) throw picked.error;
+      return { itemId, item: picked.data };
+    },
+    values: itemData,
+    fields: ({ item: picked }): Partial<typeof itemData> => ({
+      description: picked.name ?? "",
+      unitOfMeasureCode: picked.unitOfMeasureCode ?? "EA",
+      methodType: picked.defaultMethodType ?? "Pull from Inventory",
+      sourcingType: picked.sourcingType ?? "Specified",
       kit: false,
-      requiresBatchTracking: item.data?.itemTrackingType === "Batch",
-      requiresSerialTracking: item.data?.itemTrackingType === "Serial",
-      itemReplenishmentSystem: item.data?.replenishmentSystem ?? "Buy"
-    }));
-    setChangedItemTracking({
-      itemId,
-      itemTrackingType: item.data?.itemTrackingType ?? null
-    });
-    if (item.data?.type) {
-      setItemType(item.data.type as MethodItemType);
+      requiresBatchTracking: picked.itemTrackingType === "Batch",
+      requiresSerialTracking: picked.itemTrackingType === "Serial",
+      itemReplenishmentSystem: picked.replenishmentSystem ?? "Buy"
+    }),
+    onFill: (patch, { itemId, item: picked }) => {
+      const filled = { ...itemData, ...patch };
+      setItemData((d) => ({ ...d, ...patch }));
+      setChangedItemTracking({
+        itemId,
+        itemTrackingType: picked.itemTrackingType ?? null
+      });
+      if (picked.type) setItemType(picked.type as MethodItemType);
+      saveDraft({
+        itemId,
+        ...(picked.type ? { itemType: picked.type as MethodItemType } : {}),
+        description: filled.description,
+        unitOfMeasureCode: filled.unitOfMeasureCode,
+        methodType: filled.methodType,
+        sourcingType: filled.sourcingType,
+        kit: filled.kit,
+        item: {
+          name: picked.name ?? "",
+          itemTrackingType: picked.itemTrackingType ?? "Inventory",
+          replenishmentSystem: picked.replenishmentSystem ?? null,
+          defaultMethodType: picked.defaultMethodType ?? "Pull from Inventory",
+          sourcingType: picked.sourcingType ?? "Specified"
+        }
+      });
     }
-  };
+  });
 
   const key = (field: string) => getFieldKey(field, item.id);
 
@@ -876,6 +899,7 @@ function MaterialForm({
       validator={methodMaterialValidator}
       className="w-full flex flex-col gap-y-4"
       fetcher={methodMaterialFetcher}
+      data-testid={getTestId("form", "method.material")}
     >
       <div>
         <Hidden name="id" />
@@ -907,8 +931,14 @@ function MaterialForm({
           type={itemType}
           validItemTypes={["Consumable", "Material", "Part"]}
           isConfigured={rulesByField.has(key("itemId"))}
+          isLoading={itemAutofill.isFetching}
           onChange={(value) => {
-            onItemChange(value?.value as string);
+            const itemId = value?.value as string;
+            if (itemId && itemId === parentItemId) {
+              toast.error(t`An item cannot be added to itself.`);
+              return;
+            }
+            setItemData((d) => ({ ...d, itemId: itemId ?? "" }));
           }}
           onConfigure={
             configurable && !temporaryItems[item.id]
@@ -931,6 +961,9 @@ function MaterialForm({
         <Number
           name="quantity"
           label={t`Quantity`}
+          onChange={(quantity) => {
+            if (!globalThis.Number.isNaN(quantity)) saveDraft({ quantity });
+          }}
           isConfigured={rulesByField.has(key("quantity"))}
           onConfigure={
             configurable && !temporaryItems[item.id]
@@ -1162,13 +1195,12 @@ function MaterialForm({
             value={itemData.storageUnitIds[locationId ?? ""]}
             locationId={locationId}
             onChange={(value) => {
-              setItemData((d) => ({
-                ...d,
-                storageUnitIds: {
-                  ...d.storageUnitIds,
-                  [locationId ?? ""]: value?.id ?? ""
-                }
-              }));
+              const storageUnitIds = {
+                ...itemData.storageUnitIds,
+                [locationId ?? ""]: value?.id ?? ""
+              };
+              setItemData((d) => ({ ...d, storageUnitIds }));
+              saveDraft({ storageUnitIds });
             }}
             isOptional={!requiresPullFrom}
           />
@@ -1237,6 +1269,7 @@ function MaterialForm({
                 // Steps belong to an operation — clear them when the operation changes.
                 methodOperationStepIds: []
               }));
+              saveDraft({ methodOperationId: value?.value });
             }}
           />
           {/* Part ↔ step assignment now lives on the STEP (the BoP step editor's "Parts"
@@ -1271,6 +1304,7 @@ function MaterialForm({
                       ...d,
                       kit: value === "Kit"
                     }));
+                    saveDraft({ kit: value === "Kit" });
                   }}
                 >
                   <DropdownMenuRadioItem

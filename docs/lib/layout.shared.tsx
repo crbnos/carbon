@@ -11,6 +11,6 @@ export function baseOptions(): BaseLayoutProps {
     // The site-wide MainHeader carries the brand + nav; keep the Fumadocs sidebar
     // wordmark empty so "Carbon" isn't duplicated below the header.
     nav: {},
-    links: [],
+    links: []
   };
 }

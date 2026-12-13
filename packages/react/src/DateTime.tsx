@@ -12,7 +12,7 @@ import {
   formatRelativeCalendarDays,
   formatRelativeTime,
   getTimeZoneOffsetLabel
-} from "@carbon/utils";
+} from "@carbon/utils/date";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

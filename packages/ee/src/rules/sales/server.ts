@@ -10,16 +10,18 @@
 
 import type { Database } from "@carbon/database";
 import {
+  type ItemFilter,
+  ruleAppliesToItem,
+  toItemFilter
+} from "@carbon/utils/rule-filters";
+import {
   breakQuantities,
   type CompiledRule,
   compileSalesRuleWithCache,
   evaluateRules,
-  type ItemFilter,
-  ruleAppliesToItem,
   type SalesRuleSurface,
-  toItemFilter,
   type Violation
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { companyHasFeature } from "../../plan.server";
 import { itemPostingGroupIdFromEmbed } from "../storage/context";
