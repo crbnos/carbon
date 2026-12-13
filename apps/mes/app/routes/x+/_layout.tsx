@@ -467,6 +467,7 @@ export default function AuthenticatedRoute() {
   const navigate = useNavigate();
   const onOperationPage =
     pathname.startsWith("/x/operation/") || pathname.startsWith("/x/assembly/");
+  const onPickingList = /^\/x\/picking\/[^/]+\/?$/.test(pathname);
   // A traveler label goes to the scan endpoint, from any origin and also from
   // a focused text field. The operation and assembly pages take it themselves.
   const sendScan = async (code: string) => {
@@ -507,8 +508,8 @@ export default function AuthenticatedRoute() {
       !input.includes("/kanban/complete/") && // we handle this more gracefully in JobOperation
       !parseTravelerCode(input) &&
       // Both pages take a scanned item sticker themselves: the operator
-      // stays on the job.
-      !(onOperationPage && parseItemCode(input)),
+      // stays on the job. An open picking list picks it.
+      !((onOperationPage || onPickingList) && parseItemCode(input)),
     inTextFields: true,
     onUnrecognized: (input) => {
       const travelerId = parseTravelerCode(input);

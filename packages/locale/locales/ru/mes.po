@@ -153,6 +153,10 @@ msgstr "{0} списано в брак"
 msgid "{0} Scrapped"
 msgstr "{0} Списано"
 
+#. placeholder {0}: format(total - count)
+msgid "{0}{unit} short"
+msgstr ""
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Активных"
 
@@ -493,6 +497,9 @@ msgstr "Распределить неудачные единицы"
 
 msgid "Allocate units"
 msgstr "Распределить единицы"
+
+msgid "Already picked"
+msgstr ""
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
@@ -1016,6 +1023,9 @@ msgstr "Не удалось загрузить сведения о детали.
 
 msgid "Could not look up this label. Try again."
 msgstr "Не удалось найти эту метку. Попробуйте ещё раз."
+
+msgid "Could not look up this scan"
+msgstr ""
 
 msgid "Could not take the photo"
 msgstr "Не удалось сделать фото"
@@ -1552,6 +1562,9 @@ msgstr "Перейти к шагу {0}: {1} (готово)"
 
 msgid "goes to {feeds}"
 msgstr "идет на {feeds}"
+
+msgid "Grab"
+msgstr ""
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Взять из {source} · для этого поста осталось {free} из {onHand}"
@@ -2429,6 +2442,12 @@ msgstr "Нет в этой операции"
 msgid "Not on the list: describe it below"
 msgstr "Нет в списке: опишите ниже"
 
+msgid "Not on this list"
+msgstr ""
+
+msgid "Not picked"
+msgstr ""
+
 msgid "Not scheduled"
 msgstr "Не запланировано"
 
@@ -2509,8 +2528,14 @@ msgstr "В пути"
 msgid "one combined lot · planned"
 msgstr "одна объединённая партия · запланировано"
 
+msgid "One less"
+msgstr ""
+
 msgid "One less {label}"
 msgstr "Минус один: {label}"
+
+msgid "One more"
+msgstr ""
 
 msgid "One more {label}"
 msgstr "Плюс один: {label}"
@@ -2737,6 +2762,7 @@ msgstr "Фотографии единицы, общие с производст�
 msgid "Pick"
 msgstr "Выбрать"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Отобрать {0}"
@@ -2773,6 +2799,10 @@ msgstr "Подобрано"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Отобрано (недостаточно): {quantityPicked}{unitSuffix} из {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: format(count)
+msgid "Picked {0}{unit}"
+msgstr ""
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3230,6 +3260,9 @@ msgstr "Сканируйте этикетку ячейки, чтобы выбр�
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Сканировать отслеживаемый объект, чтобы добавить первый столбец образца."
 
+msgid "Scan any item on the list to pick it."
+msgstr ""
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Сканируйте каждую взятую единицу. Она пойдёт в {job}: на станции нечего сканировать."
 
@@ -3238,6 +3271,9 @@ msgstr "Сканируйте каждую взятую единицу. Она п
 
 msgid "Scan in these parts first"
 msgstr "Сначала отсканируйте эти детали"
+
+msgid "Scan it again."
+msgstr ""
 
 msgid "Scan or enter a serial"
 msgstr "Сканировать или ввести серийный номер"
@@ -3854,6 +3890,9 @@ msgstr "Коснитесь дня, чтобы добавить время к {se
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Нажмите на деталь, чтобы добавить ее. Нажмите еще раз, чтобы добавить еще одну."
 
+msgid "Tap or scan to continue"
+msgstr ""
+
 msgid "Tap the ruined parts"
 msgstr "Нажмите на испорченные детали"
 
@@ -4030,6 +4069,9 @@ msgstr "У этого производственного заказа нет о�
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Эта метка не относится к единице этой организации"
+
+msgid "This list is closed"
+msgstr ""
 
 msgid "This lot is expired and can't be picked."
 msgstr "Срок этой партии истек, и она не может быть отобрана."

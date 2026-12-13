@@ -153,6 +153,10 @@ msgstr "{0} sucateados"
 msgid "{0} Scrapped"
 msgstr "{0} Refugado(s)"
 
+#. placeholder {0}: format(total - count)
+msgid "{0}{unit} short"
+msgstr ""
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Ativo(s)"
 
@@ -493,6 +497,9 @@ msgstr "Alocar unidades com falha"
 
 msgid "Allocate units"
 msgstr "Alocar unidades"
+
+msgid "Already picked"
+msgstr ""
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Outro aplicativo está usando a câmera. Feche-o e tente novamente, ou escolha um arquivo."
@@ -1016,6 +1023,9 @@ msgstr "Não foi possível carregar os detalhes da peça."
 
 msgid "Could not look up this label. Try again."
 msgstr "Não foi possível consultar esta etiqueta. Tente novamente."
+
+msgid "Could not look up this scan"
+msgstr ""
 
 msgid "Could not take the photo"
 msgstr "Não foi possível tirar a foto"
@@ -1552,6 +1562,9 @@ msgstr "Ir para a etapa {0}: {1} (feito)"
 
 msgid "goes to {feeds}"
 msgstr "vai para {feeds}"
+
+msgid "Grab"
+msgstr ""
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Pegar em {source} · {free} de {onHand} restantes para esta estação"
@@ -2429,6 +2442,12 @@ msgstr "Não está nesta operação"
 msgid "Not on the list: describe it below"
 msgstr "Não está na lista: descreva abaixo"
 
+msgid "Not on this list"
+msgstr ""
+
+msgid "Not picked"
+msgstr ""
+
 msgid "Not scheduled"
 msgstr "Não agendado"
 
@@ -2509,8 +2528,14 @@ msgstr "A caminho"
 msgid "one combined lot · planned"
 msgstr "um lote combinado · planejado"
 
+msgid "One less"
+msgstr ""
+
 msgid "One less {label}"
 msgstr "Um {label} a menos"
+
+msgid "One more"
+msgstr ""
 
 msgid "One more {label}"
 msgstr "Um {label} a mais"
@@ -2737,6 +2762,7 @@ msgstr "Fotos da unidade, compartilhadas com a ordem de produção."
 msgid "Pick"
 msgstr "Apanhar"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Separar {0}"
@@ -2773,6 +2799,10 @@ msgstr "Apanhado"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Separado (faltando): {quantityPicked}{unitSuffix} de {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: format(count)
+msgid "Picked {0}{unit}"
+msgstr ""
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3230,6 +3260,9 @@ msgstr "Escaneie a etiqueta de um compartimento para escolhê-lo"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Escanear uma entidade rastreada para adicionar a primeira coluna de amostra."
 
+msgid "Scan any item on the list to pick it."
+msgstr ""
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Escaneie cada um que você retirar. Ele vai para {job}: a estação não tem nada a escanear."
 
@@ -3238,6 +3271,9 @@ msgstr "Escaneie cada um que você retirar. Ele vai para {unit} em {job}: a esta
 
 msgid "Scan in these parts first"
 msgstr "Escaneie estas peças primeiro"
+
+msgid "Scan it again."
+msgstr ""
 
 msgid "Scan or enter a serial"
 msgstr "Escanear ou digitar um número de série"
@@ -3854,6 +3890,9 @@ msgstr "Toque em um dia para adicionar tempo a {selectedLabel}. Arraste a borda 
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Toque em uma peça para adicioná-la. Toque novamente para mais uma."
 
+msgid "Tap or scan to continue"
+msgstr ""
+
 msgid "Tap the ruined parts"
 msgstr "Toque nas peças inutilizadas"
 
@@ -4030,6 +4069,9 @@ msgstr "Esta ordem de produção não tem operações"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Esta etiqueta não pertence a uma unidade desta empresa"
+
+msgid "This list is closed"
+msgstr ""
 
 msgid "This lot is expired and can't be picked."
 msgstr "Este lote está vencido e não pode ser separado."

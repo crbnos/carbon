@@ -153,6 +153,10 @@ msgstr "{0} hurda edildi"
 msgid "{0} Scrapped"
 msgstr "{0} Hurdaya Çıkarılmış"
 
+#. placeholder {0}: format(total - count)
+msgid "{0}{unit} short"
+msgstr ""
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Aktif"
 
@@ -493,6 +497,9 @@ msgstr "Başarısız birimleri tahsis et"
 
 msgid "Allocate units"
 msgstr "Birimleri tahsis et"
+
+msgid "Already picked"
+msgstr ""
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
@@ -1016,6 +1023,9 @@ msgstr "Parçanın ayrıntıları yüklenemedi."
 
 msgid "Could not look up this label. Try again."
 msgstr "Bu etiket aranamadı. Tekrar deneyin."
+
+msgid "Could not look up this scan"
+msgstr ""
 
 msgid "Could not take the photo"
 msgstr "Fotoğraf çekilemedi"
@@ -1552,6 +1562,9 @@ msgstr "{0}. adıma git: {1} (bitti)"
 
 msgid "goes to {feeds}"
 msgstr "{feeds} tarafına gider"
+
+msgid "Grab"
+msgstr ""
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "{source} konumundan al · bu istasyon için {onHand} içinden {free} kaldı"
@@ -2429,6 +2442,12 @@ msgstr "Bu operasyonda yok"
 msgid "Not on the list: describe it below"
 msgstr "Listede yok: aşağıda açıklayın"
 
+msgid "Not on this list"
+msgstr ""
+
+msgid "Not picked"
+msgstr ""
+
 msgid "Not scheduled"
 msgstr "Planlanmamış"
 
@@ -2509,8 +2528,14 @@ msgstr "Yolda"
 msgid "one combined lot · planned"
 msgstr "bir birleştirilmiş Lot · planlandı"
 
+msgid "One less"
+msgstr ""
+
 msgid "One less {label}"
 msgstr "Bir {label} azalt"
+
+msgid "One more"
+msgstr ""
 
 msgid "One more {label}"
 msgstr "Bir {label} artır"
@@ -2737,6 +2762,7 @@ msgstr "Birimin fotoğrafları, ERP iş emri ile paylaşılmış."
 msgid "Pick"
 msgstr "Topla"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Toplama {0}"
@@ -2773,6 +2799,10 @@ msgstr "Alındı"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Toplandı (eksik): {quantityPicked}{unitSuffix} / {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: format(count)
+msgid "Picked {0}{unit}"
+msgstr ""
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3230,6 +3260,9 @@ msgstr "Seçmek için bir göz etiketini tara"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
 
+msgid "Scan any item on the list to pick it."
+msgstr ""
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Aldığınız her birini tarayın. {job} iş emrine gider: istasyonda taranacak bir şey yok."
 
@@ -3238,6 +3271,9 @@ msgstr "Aldığınız her birini tarayın. {job} iş emrindeki {unit} birimine g
 
 msgid "Scan in these parts first"
 msgstr "Önce bu parçaları tara"
+
+msgid "Scan it again."
+msgstr ""
 
 msgid "Scan or enter a serial"
 msgstr "Seri numarasını tara veya gir"
@@ -3854,6 +3890,9 @@ msgstr "Bir gün seçerek {selectedLabel} için süre ekleyin. Bir çubuğun alt
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Eklemek için bir parçaya dokunun. Bir tane daha eklemek için tekrar dokunun."
 
+msgid "Tap or scan to continue"
+msgstr ""
+
 msgid "Tap the ruined parts"
 msgstr "Hurda olan parçalara dokunun"
 
@@ -4030,6 +4069,9 @@ msgstr "Bu iş emrinin operasyonu yok"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Bu etiket bu şirketteki bir birime ait değil"
+
+msgid "This list is closed"
+msgstr ""
 
 msgid "This lot is expired and can't be picked."
 msgstr "Bu lot'un süresi doldu ve toplanamaz."

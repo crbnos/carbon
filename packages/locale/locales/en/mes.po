@@ -153,6 +153,10 @@ msgstr "{0} scrapped"
 msgid "{0} Scrapped"
 msgstr "{0} Scrapped"
 
+#. placeholder {0}: format(total - count)
+msgid "{0}{unit} short"
+msgstr "{0}{unit} short"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Active"
 
@@ -493,6 +497,9 @@ msgstr "Allocate failed units"
 
 msgid "Allocate units"
 msgstr "Allocate units"
+
+msgid "Already picked"
+msgstr "Already picked"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
@@ -1016,6 +1023,9 @@ msgstr "Could not load the part's details."
 
 msgid "Could not look up this label. Try again."
 msgstr "Could not look up this label. Try again."
+
+msgid "Could not look up this scan"
+msgstr "Could not look up this scan"
 
 msgid "Could not take the photo"
 msgstr "Could not take the photo"
@@ -1552,6 +1562,9 @@ msgstr "Go to step {0}: {1} (done)"
 
 msgid "goes to {feeds}"
 msgstr "goes to {feeds}"
+
+msgid "Grab"
+msgstr "Grab"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Grab from {source} · {free} of {onHand} left for this station"
@@ -2429,6 +2442,12 @@ msgstr "Not in this operation"
 msgid "Not on the list: describe it below"
 msgstr "Not on the list: describe it below"
 
+msgid "Not on this list"
+msgstr "Not on this list"
+
+msgid "Not picked"
+msgstr "Not picked"
+
 msgid "Not scheduled"
 msgstr "Not scheduled"
 
@@ -2509,8 +2528,14 @@ msgstr "On its way"
 msgid "one combined lot · planned"
 msgstr "one combined lot · planned"
 
+msgid "One less"
+msgstr "One less"
+
 msgid "One less {label}"
 msgstr "One less {label}"
+
+msgid "One more"
+msgstr "One more"
 
 msgid "One more {label}"
 msgstr "One more {label}"
@@ -2737,6 +2762,7 @@ msgstr "Photos of the unit, shared with the ERP job."
 msgid "Pick"
 msgstr "Pick"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Pick {0}"
@@ -2773,6 +2799,10 @@ msgstr "Picked"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: format(count)
+msgid "Picked {0}{unit}"
+msgstr "Picked {0}{unit}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3230,6 +3260,9 @@ msgstr "Scan a bin label to choose it"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scan a tracked entity to add the first sample column."
 
+msgid "Scan any item on the list to pick it."
+msgstr "Scan any item on the list to pick it."
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Scan each one you take. It goes into {job}: the station has nothing to scan."
 
@@ -3238,6 +3271,9 @@ msgstr "Scan each one you take. It goes into {unit} on {job}: the station has no
 
 msgid "Scan in these parts first"
 msgstr "Scan in these parts first"
+
+msgid "Scan it again."
+msgstr "Scan it again."
 
 msgid "Scan or enter a serial"
 msgstr "Scan or enter a serial"
@@ -3854,6 +3890,9 @@ msgstr "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar t
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Tap a part to add it. Tap again for one more."
 
+msgid "Tap or scan to continue"
+msgstr "Tap or scan to continue"
+
 msgid "Tap the ruined parts"
 msgstr "Tap the ruined parts"
 
@@ -4030,6 +4069,9 @@ msgstr "This job has no operations"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "This label does not belong to a unit in this company"
+
+msgid "This list is closed"
+msgstr "This list is closed"
 
 msgid "This lot is expired and can't be picked."
 msgstr "This lot is expired and can't be picked."
