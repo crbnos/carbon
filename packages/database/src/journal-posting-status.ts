@@ -7,8 +7,10 @@
 // section 1). Server-only: it reads the database. The status lists live in
 // ./accounting-posting, which client bundles import.
 
+// Types only from kysely: client bundles import this file, and kysely must not
+// reach them (the server-only check). The JSON below is the expression
+// builder's own `fn.toJson` and `fn.jsonAgg`.
 import type { Kysely, Transaction } from "kysely";
-import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import type { KyselyDatabase } from "./client";
 import type { Database } from "./types";
 
@@ -72,20 +74,27 @@ export async function readPostingContext(
       "companySettings.accountingCutoverDate",
       "company.timezone",
       "company.companyGroupId",
-      jsonObjectFrom(
-        eb
-          .selectFrom("accountDefault")
-          .selectAll("accountDefault")
-          .whereRef("accountDefault.companyId", "=", "company.id")
-      ).as("accountDefaults"),
-      jsonArrayFrom(
-        eb
-          .selectFrom("dimension")
-          .select(["dimension.id", "dimension.entityType"])
-          .whereRef("dimension.companyGroupId", "=", "company.companyGroupId")
-          .where("dimension.active", "=", true)
-          .where("dimension.entityType", "in", dimensionTypes)
-      ).as("dimensions")
+      eb
+        .selectFrom("accountDefault")
+        .select((sub) => sub.fn.toJson("accountDefault").as("row"))
+        .whereRef("accountDefault.companyId", "=", "company.id")
+        .as("accountDefaults"),
+      // `to_json("x")` and `json_agg("x")` read "x" as a column first, at any
+      // level: named after a column of company or companySettings (as
+      // "active" is), the aggregate would be the outer query's, which FOR
+      // SHARE refuses. Each takes its table's own name.
+      eb
+        .selectFrom(
+          eb
+            .selectFrom("dimension")
+            .select(["dimension.id", "dimension.entityType"])
+            .whereRef("dimension.companyGroupId", "=", "company.companyGroupId")
+            .where("dimension.active", "=", true)
+            .where("dimension.entityType", "in", dimensionTypes)
+            .as("dimension")
+        )
+        .select((sub) => sub.fn.jsonAgg("dimension").as("rows"))
+        .as("dimensions")
     ])
     .where("companySettings.id", "=", companyId)
     .forShare("companySettings")
@@ -99,7 +108,8 @@ export async function readPostingContext(
     postingStatus: postingStatusFor(row.accountingCutoverDate),
     companyGroupId: row.companyGroupId,
     accountDefaults: row.accountDefaults,
-    dimensions: row.dimensions
+    // json_agg of no rows is null.
+    dimensions: row.dimensions ?? []
   };
 }
 
