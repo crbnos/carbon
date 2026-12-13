@@ -8,6 +8,7 @@ import { datetime } from "@carbon/utils/datetime";
 import { getWorkCentersByLocation } from "@mes/services/operations.service";
 import {
   CONFLICT_CODE,
+  JOB_PAUSED_CODE,
   startMachineProductionEvent
 } from "@packages/lib/src/production/event-writes";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,6 +16,7 @@ import {
   type Company,
   createJob,
   createWorkCenter,
+  seed,
   USER
 } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
@@ -152,6 +154,34 @@ test("with the switch off, a start ends the other job's machine time and names i
     { id: second.data?.id, jobOperationId: s.second }
   ]);
   expect(first.data?.id).not.toBe(second.data?.id);
+});
+
+// The write reads the job under its row lock, so a pause that committed after
+// the Start's checks still refuses it, before the press ends anything.
+test("a Machine start of a paused job's operation is refused and ends no other machine time", async ({
+  company,
+  client
+}) => {
+  const s = await station(company, { oneJobAtATime: false });
+  const held = await machineStart(company, client, company.db, s, s.second);
+  expect(held.error).toBeNull();
+  await seed(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ status: "Paused" })
+      .where("id", "=", (eb) =>
+        eb.selectFrom("jobOperation").select("jobId").where("id", "=", s.first)
+      )
+      .execute()
+  );
+
+  const refused = await machineStart(company, client, company.db, s, s.first);
+
+  expect(refused.data).toBeNull();
+  expect(refused.error).toMatchObject({ code: JOB_PAUSED_CODE });
+  expect(await s.openMachineEvents()).toEqual([
+    { id: held.data?.id, jobOperationId: s.second }
+  ]);
 });
 
 test("two Machine starts at the same moment on a one-job work center: exactly one starts", async ({

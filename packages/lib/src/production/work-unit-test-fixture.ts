@@ -170,6 +170,76 @@ export function fakeClient(
     return { data: {}, error: null };
   };
 
+  /**
+   * A Kysely handle over the same tables, for a write in a transaction. A
+   * select reads the rows its `where` names; joined to `job`, as an
+   * operation's job lock reads it, each row carries its job's `jobStatus`. An
+   * insert is recorded with the client's writes and returns `ev_new`.
+   */
+  const query = (table: string, op: "select" | "insert") => {
+    const where: [string, unknown][] = [];
+    let values: unknown;
+    let withJob = false;
+    const builder: Record<string, unknown> = {};
+    for (const method of [
+      "select",
+      "returning",
+      "orderBy",
+      "forUpdate",
+      "forNoKeyUpdate"
+    ]) {
+      builder[method] = () => builder;
+    }
+    builder.innerJoin = (other: string) => {
+      withJob = other === "job";
+      return builder;
+    };
+    builder.where = (column: string, _operator: string, value: unknown) => {
+      where.push([column.replace(/^\w+\./, ""), value]);
+      return builder;
+    };
+    builder.values = (row: unknown) => {
+      values = row;
+      return builder;
+    };
+    const run = async (): Promise<Row[]> => {
+      if (op === "insert") {
+        calls.push({ table, op: "insert", filters: [], values });
+        return [{ id: "ev_new" }];
+      }
+      const rows = (tables[table] ?? []).filter((row) =>
+        where.every(([column, value]) =>
+          Array.isArray(value)
+            ? value.includes(row[column])
+            : row[column] === value
+        )
+      );
+      return withJob
+        ? rows.map((row) => ({
+            jobOperationId: row.id,
+            jobOperationBatchId: row.jobOperationBatchId ?? null,
+            jobStatus:
+              tables.job?.find((job) => job.id === row.jobId)?.status ?? null
+          }))
+        : rows;
+    };
+    builder.execute = run;
+    builder.executeTakeFirst = async () => (await run())[0];
+    builder.executeTakeFirstOrThrow = async () => {
+      const [row] = await run();
+      if (!row) throw new Error(`No ${table} row`);
+      return row;
+    };
+    return builder;
+  };
+  const handle = {
+    transaction: () => ({
+      execute: (work: (trx: unknown) => unknown) => work(handle)
+    }),
+    selectFrom: (table: string) => query(table, "select"),
+    insertInto: (table: string) => query(table, "insert")
+  };
+
   const writes = () => [
     ...calls.filter((c) => c.op !== "select" && c.op !== "rpc"),
     ...posts.map((p) => ({
@@ -180,7 +250,14 @@ export function fakeClient(
     }))
   ];
 
-  return { client: client as never, calls, posts, post: post as never, writes };
+  return {
+    client: client as never,
+    db: (() => handle) as never,
+    calls,
+    posts,
+    post: post as never,
+    writes
+  };
 }
 
 /** A serial make method's units, axis order; `done` marks a unit complete at `operationId`. */

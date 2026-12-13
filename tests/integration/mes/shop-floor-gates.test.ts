@@ -14,6 +14,10 @@ import { productionEventAction } from "@mes/services/production-event.server";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { mesFloor } from "@tests/helpers/mes-floor";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
 
@@ -104,6 +108,7 @@ async function gates(
     });
   return {
     op,
+    jobId: floor.jobId,
     deps,
     caller,
     start: (fields: Record<string, string> = {}) =>
@@ -229,6 +234,38 @@ test("a kanban Start scan of a paused job opens its operation and writes no time
     `/x/operation/${op}`
   );
   expect(await toast(thrown)).toBe(
+    "This job is paused. No time can be logged on it until it's resumed."
+  );
+  expect(await timers()).toEqual([]);
+});
+
+// A pause that commits between a Start's checks and its write: the write
+// waits on the job's row and reads Paused, so no timer runs on the paused job.
+test("a Start that read the job before a pause committed writes no timer", async ({
+  client,
+  company,
+  connect
+}) => {
+  const { start, timers, jobId } = await gates(client, company);
+  const [holder, monitor] = await Promise.all([connect(), connect()]);
+  let started: ReturnType<typeof start> | undefined;
+
+  await holder.transaction().execute(async (trx) => {
+    // The pause's status write, not yet committed.
+    await trx
+      .updateTable("job")
+      .set({ status: "Paused" })
+      .where("id", "=", jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    let settled = false;
+    started = start().finally(() => {
+      settled = true;
+    });
+    await waitUntilAnyBlockedBy(monitor, await backendPid(trx), () => settled);
+  });
+
+  expect(await toast(await started)).toBe(
     "This job is paused. No time can be logged on it until it's resumed."
   );
   expect(await timers()).toEqual([]);

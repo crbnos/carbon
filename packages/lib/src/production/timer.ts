@@ -24,6 +24,7 @@ import {
   endProductionEvent,
   type EventWriteDeps,
   type ProductionEventType,
+  refusedAsPaused,
   startMachineProductionEvent,
   startProductionEvent
 } from "./event-writes";
@@ -349,6 +350,10 @@ export async function startOperationTimer(
 
   if (startEvent.error) {
     if (machineStart?.busy) return refuse("conflict", machineStart.busy);
+    // A pause committed after the gates read the job.
+    if (refusedAsPaused(startEvent.error)) {
+      return refuse("rule", JOB_PAUSED_REFUSAL);
+    }
     // The ended timers stay ended: they are not in the Start's transaction.
     return writeRefusal(
       endedOthers

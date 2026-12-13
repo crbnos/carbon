@@ -1723,43 +1723,41 @@ export const createProductionEvent = defineServiceFn({
     if (isJobLocked(operation.data.job?.status)) {
       return ctx.error("rule", JOB_LOCKED_MESSAGE);
     }
-    // A paused job is on hold: the pause saved its time, and none is logged
-    // until it is resumed.
-    if (operation.data.job?.status === "Paused") {
-      return ctx.error("rule", JOB_PAUSED_REFUSAL);
-    }
 
+    // A paused job is on hold: the pause saved its time, and none is logged
+    // until it is resumed. Both writes read the status under the job's lock.
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
       const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
         companyId: ctx.company.id,
         userId: ctx.auditUserId,
         event: { ...event, workCenterId: event.workCenterId }
       });
+      if ("paused" in written) return ctx.error("rule", JOB_PAUSED_REFUSAL);
       if ("busy" in written) return ctx.error("conflict", written.busy);
       if ("notFound" in written) return ctx.error("notFound", written.notFound);
       return { id: written.id, postingError: null };
     }
 
-    const insert = await service.upsertProductionEvent(ctx.asCaller.supabase, {
-      ...event,
-      companyId: ctx.company.id,
-      createdBy: ctx.auditUserId
-    });
-    if (insert.error) {
-      if (service.isSecondOpenTimer(insert.error)) {
+    let written: Awaited<ReturnType<typeof service.writeProductionEvent>>;
+    try {
+      written = await service.writeProductionEvent(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        event
+      });
+    } catch (error) {
+      if (service.isSecondOpenTimer(error as { code?: string })) {
         return ctx.error("rule", service.SECOND_OPEN_TIMER_MESSAGE);
       }
-      return ctx.error(
-        "internal",
-        "Failed to insert production event",
-        insert.error
-      );
+      return ctx.error("internal", "Failed to insert production event", error);
     }
+    if ("paused" in written) return ctx.error("rule", JOB_PAUSED_REFUSAL);
+    if ("notFound" in written) return ctx.error("notFound", written.notFound);
 
     const postingError = event.endTime
-      ? await service.postEndedEvent(ctx, insert.data.id)
+      ? await service.postEndedEvent(ctx, written.id)
       : null;
-    return { id: insert.data.id, postingError };
+    return { id: written.id, postingError };
   }
 });
 
@@ -1776,8 +1774,9 @@ export const createProductionEvent = defineServiceFn({
  * time runs there; a closed entry is allowed there. Refused when the event's
  * job, or the job of the operation it moves to, is Paused: a pause saved the
  * time logged so far, and none of it changes until the job is resumed. The one
- * change allowed there closes a timer that still runs (sets its `endTime`),
- * with nothing else about it changed: stopping time is never blocked.
+ * change allowed there closes a timer that still runs: only its `endTime` is
+ * written, and only while every other field sent matches the stored event, so
+ * stopping time is never blocked.
  *
  * @mcp
  */
@@ -1788,45 +1787,7 @@ export const updateProductionEvent = defineServiceFn({
   async run(ctx, { id, ...event }) {
     // A paused job is on hold: the pause saved its time, and none of it
     // changes until it is resumed, on the event's job or the one it moves to.
-    const [stored, target] = await Promise.all([
-      ctx.asCaller.supabase
-        .from("productionEvent")
-        .select(
-          "endTime, jobOperationId, type, employeeId, workCenterId, startTime, jobOperation(job(status))"
-        )
-        .eq("id", id)
-        .eq("companyId", ctx.company.id)
-        .maybeSingle(),
-      ctx.asCaller.supabase
-        .from("jobOperation")
-        .select("job(status)")
-        .eq("id", event.jobOperationId)
-        .eq("companyId", ctx.company.id)
-        .maybeSingle()
-    ]);
-    const readError = stored.error ?? target.error;
-    if (readError) {
-      return ctx.error("internal", "Failed to read the event's job", readError);
-    }
-    if (
-      stored.data?.jobOperation?.job?.status === "Paused" ||
-      target.data?.job?.status === "Paused"
-    ) {
-      // Stopping time is never blocked: closing a timer that still runs, with
-      // nothing else about it changed, is the one change a hold allows.
-      const was = stored.data;
-      const closesRunningTimer =
-        !!was &&
-        was.endTime === null &&
-        !!event.endTime &&
-        event.jobOperationId === was.jobOperationId &&
-        event.type === was.type &&
-        (event.employeeId ?? null) === was.employeeId &&
-        (event.workCenterId ?? null) === was.workCenterId &&
-        Date.parse(event.startTime) === Date.parse(was.startTime);
-      if (!closesRunningTimer) return ctx.error("rule", JOB_PAUSED_REFUSAL);
-    }
-
+    // Both writes read the status under the jobs' locks.
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
       const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
         companyId: ctx.company.id,
@@ -1834,27 +1795,28 @@ export const updateProductionEvent = defineServiceFn({
         id,
         event: { ...event, workCenterId: event.workCenterId }
       });
+      if ("paused" in written) return ctx.error("rule", JOB_PAUSED_REFUSAL);
       if ("busy" in written) return ctx.error("conflict", written.busy);
       if ("notFound" in written) return ctx.error("notFound", written.notFound);
       return { id, postingError: null };
     }
 
-    const update = await service.upsertProductionEvent(ctx.asCaller.supabase, {
-      id,
-      ...event,
-      companyId: ctx.company.id,
-      updatedBy: ctx.auditUserId
-    });
-    if (update.error) {
-      if (service.isSecondOpenTimer(update.error)) {
+    let written: Awaited<ReturnType<typeof service.writeProductionEvent>>;
+    try {
+      written = await service.writeProductionEvent(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        id,
+        event
+      });
+    } catch (error) {
+      if (service.isSecondOpenTimer(error as { code?: string })) {
         return ctx.error("rule", service.SECOND_OPEN_TIMER_MESSAGE);
       }
-      return ctx.error(
-        "internal",
-        "Failed to update production event",
-        update.error
-      );
+      return ctx.error("internal", "Failed to update production event", error);
     }
+    if ("paused" in written) return ctx.error("rule", JOB_PAUSED_REFUSAL);
+    if ("notFound" in written) return ctx.error("notFound", written.notFound);
 
     const postingError = event.endTime
       ? await service.postEndedEvent(ctx, id)

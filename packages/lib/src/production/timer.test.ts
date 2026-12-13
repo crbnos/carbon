@@ -89,9 +89,7 @@ function depsOf(
   const deps: TimerDeps = {
     client: fake.client,
     serviceRole: serviceRole.client,
-    db: () => {
-      throw new Error("no machine time here");
-    },
+    db: fake.db,
     permitted: () => permitted,
     numberUnit: async () => undefined,
     postEnded: async (ids) => {

@@ -19,6 +19,10 @@ import {
   refusingEvents
 } from "@tests/helpers/inngest-receiver";
 import { createActiveBatch } from "@tests/helpers/operation-batch";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { unreachable } from "@tests/helpers/test-context";
 import { describe } from "vitest";
@@ -348,6 +352,15 @@ describe("pausing and reopening a job", () => {
         endTime: "2026-12-08T09:00:00.000Z"
       }
     );
+    const changedNote = await production.updateProductionEvent(
+      as.employee(JOBS),
+      {
+        ...running,
+        id: open.id,
+        endTime: "2026-12-08T09:00:00.000Z",
+        notes: "Changed while closing"
+      }
+    );
     const closed = await production.updateProductionEvent(as.employee(JOBS), {
       ...running,
       id: open.id,
@@ -355,16 +368,135 @@ describe("pausing and reopening a job", () => {
     });
 
     expect(movedStart.error?.category).toBe("rule");
+    expect(changedNote.error?.category).toBe("rule");
     expect(closed.error).toBeNull();
     const stored = await company.db
       .selectFrom("productionEvent")
-      .select("id")
+      .select(["id", "notes"])
       .where("id", "=", open.id)
       .where("startTime", "=", "2026-12-08T08:00:00.000Z")
       .where("endTime", "=", "2026-12-08T09:00:00.000Z")
       .execute();
+    expect(stored).toEqual([{ id: open.id, notes: null }]);
+  });
+
+  // The close reads nothing before it writes: the UPDATE matches only an
+  // event still open, so a timer that ends meanwhile keeps its own end.
+  test("on a paused job, closing a timer that ends at the same moment keeps the timer's own end", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { operationId } = await job(company, { status: "Paused" });
+    const running = {
+      jobOperationId: operationId,
+      type: "Labor" as const,
+      employeeId: USER,
+      startTime: "2026-12-08T08:00:00.000Z"
+    };
+    const [open] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({ ...running, companyId: company.companyId, createdBy: USER })
+        .returning("id")
+        .execute()
+    );
+    const [holder, monitor] = await Promise.all([connect(), connect()]);
+    let closing:
+      | ReturnType<typeof production.updateProductionEvent>
+      | undefined;
+
+    await holder.transaction().execute(async (trx) => {
+      // The operator's End, not yet committed.
+      await trx
+        .updateTable("productionEvent")
+        .set({ endTime: "2026-12-08T08:30:00.000Z" })
+        .where("id", "=", open.id)
+        .where("companyId", "=", company.companyId)
+        .execute();
+      let settled = false;
+      closing = production
+        .updateProductionEvent(as.employee(JOBS), {
+          ...running,
+          id: open.id,
+          endTime: "2026-12-08T09:00:00.000Z"
+        })
+        .finally(() => {
+          settled = true;
+        });
+      await waitUntilAnyBlockedBy(
+        monitor,
+        await backendPid(trx),
+        () => settled
+      );
+    });
+
+    expect((await closing)?.error?.category).toBe("rule");
+    const stored = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", open.id)
+      .where("endTime", "=", "2026-12-08T08:30:00.000Z")
+      .execute();
     expect(stored).toEqual([{ id: open.id }]);
   });
+
+  // A pause that commits between an entry's checks and its write: the write
+  // waits on the job's row and reads Paused, so no time runs on the paused job.
+  for (const type of ["Labor", "Machine"] as const) {
+    test(`a running ${type} entry that read the job before a pause committed is refused`, async ({
+      as,
+      company,
+      connect
+    }) => {
+      const { jobId, operationId } = await job(company, { status: "Ready" });
+      const workCenterId = await createWorkCenter(company);
+      const [holder, monitor] = await Promise.all([connect(), connect()]);
+      let entry:
+        | ReturnType<typeof production.createProductionEvent>
+        | undefined;
+
+      await holder.transaction().execute(async (trx) => {
+        // The pause's status write, not yet committed.
+        await trx
+          .updateTable("job")
+          .set({ status: "Paused" })
+          .where("id", "=", jobId)
+          .where("companyId", "=", company.companyId)
+          .execute();
+        let settled = false;
+        entry = production
+          .createProductionEvent(as.employee(JOBS), {
+            jobOperationId: operationId,
+            type,
+            workCenterId,
+            employeeId: USER,
+            startTime: "2026-12-08T08:00:00.000Z"
+          })
+          .finally(() => {
+            settled = true;
+          });
+        await waitUntilAnyBlockedBy(
+          monitor,
+          await backendPid(trx),
+          () => settled
+        );
+      });
+
+      expect((await entry)?.error).toMatchObject({
+        category: "rule",
+        message:
+          "This job is paused. No time can be logged on it until it's resumed."
+      });
+      const entries = await company.db
+        .selectFrom("productionEvent")
+        .select("id")
+        .where("jobOperationId", "=", operationId)
+        .where("companyId", "=", company.companyId)
+        .execute();
+      expect(entries).toEqual([]);
+    });
+  }
 
   for (const [operation, status] of [
     ["pauseJob", "Draft"],

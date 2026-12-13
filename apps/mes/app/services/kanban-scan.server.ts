@@ -15,6 +15,7 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { abilityBlockMessage } from "@carbon/lib/production/ability";
 import {
+  refusedAsPaused,
   startMachineProductionEvent,
   startProductionEvent
 } from "@carbon/lib/production/event-writes";
@@ -311,6 +312,14 @@ export async function startOperationByScan(
       "mes_qr"
     ));
 
+  // A pause committed after the gates read the job: the job's page opens, as
+  // the gate's refusal above does.
+  if (refusedAsPaused(startEvent.error)) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, JOB_PAUSED_REFUSAL))
+    );
+  }
   if (startEvent.error) {
     throw redirect(
       path.to.operations,
