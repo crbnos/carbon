@@ -1091,7 +1091,7 @@ test("a backdated purchase invoice cannot build a Capitalize project's asset", a
       .execute()
   );
   const posted = await postings.purchaseInvoice(
-    { ctx: { db, companyId: project.companyId, userId: USER } },
+    { ctx: { ...project.ctx, db } },
     invoiceId,
     POSTED
   );
@@ -1235,7 +1235,7 @@ test("a backdated purchase invoice cannot charge an Expense project", async ({
       .execute()
   );
   const posted = await postings.purchaseInvoice(
-    { ctx: { db, companyId: project.companyId, userId: USER } },
+    { ctx: { ...project.ctx, db } },
     invoiceId,
     POSTED
   );

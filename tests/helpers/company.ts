@@ -353,7 +353,7 @@ export async function createCompany(db: Db) {
       .execute();
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const service = systemServiceOf(ctx, groupId);
   const today = datetime.today(TIME_ZONE);
   // The first day of the current month: on or before today, so a document

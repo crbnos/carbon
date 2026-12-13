@@ -108,7 +108,7 @@ export async function createBillingCompany(db: Db) {
 
   // The handles a posting runs on as the system: pass `handlesOf(f.ctx)` to
   // `invokePosting`. `service` is the same caller as a `ServiceContext`.
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const service = systemServiceOf(ctx, groupId);
 
   /** The account defaults the revenue recognition run needs: Project WIP

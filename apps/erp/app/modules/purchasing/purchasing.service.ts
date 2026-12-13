@@ -9416,6 +9416,7 @@ export async function postLease(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-lease",
@@ -10725,6 +10726,7 @@ export async function updatePricesOnFinalize(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "update-purchased-prices",

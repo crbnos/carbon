@@ -14741,6 +14741,7 @@ export function runContractAction(
     client: SupabaseClient<Database>;
     db: Kysely<KyselyDatabase>;
     companyId: string;
+    companyGroupId?: string;
     userId: string;
   },
   input: z.input<typeof postCustomerContractInput>
@@ -17190,6 +17191,7 @@ export function postContract(
       client: ctx.asCaller.supabase,
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     input

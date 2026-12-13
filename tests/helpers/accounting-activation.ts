@@ -165,7 +165,7 @@ export async function createUnbookedCompany(db: Db) {
       .execute();
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const today = datetime.today(TIME_ZONE);
   // The first day of the current period: on or before today, and the
   // documents moved to the day before it are in the previous period.

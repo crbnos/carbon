@@ -247,7 +247,7 @@ export async function createRental(
     }
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: company.groupId };
 
   return {
     db,

@@ -199,7 +199,7 @@ export async function createLease(db: Db, options: LeaseFixtureOptions = {}) {
       .execute();
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: company.groupId };
 
   return {
     db,

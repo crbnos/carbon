@@ -15941,6 +15941,7 @@ export async function postEndedEvent(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-production-event",

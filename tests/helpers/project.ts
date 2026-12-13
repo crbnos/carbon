@@ -165,7 +165,7 @@ export async function createProjectCompany(
   // The handles a posting runs on as the system: pass `handlesOf(f.ctx)` to
   // `invokePosting`. `service` is the same caller as a `ServiceContext`, for
   // a building block or operation called directly.
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const service = systemServiceOf(ctx, groupId);
 
   return {

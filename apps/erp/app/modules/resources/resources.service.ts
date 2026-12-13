@@ -2765,6 +2765,7 @@ export async function postMaintenanceLabor(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-maintenance-event",

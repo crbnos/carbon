@@ -6115,6 +6115,7 @@ export const deliverRentalUnit = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       { type: "shipmentFromRentalAgreement", ...input }
@@ -6155,6 +6156,7 @@ export const deliverContractLine = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       { type: "shipmentFromCustomerContract", ...input }
@@ -6193,6 +6195,7 @@ export const returnRentalUnit = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       { type: "receiptFromRentalAgreement", ...input }

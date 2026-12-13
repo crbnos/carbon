@@ -3840,6 +3840,7 @@ export const syncJobOperationProcedure = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       "get-method",

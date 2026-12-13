@@ -6833,6 +6833,7 @@ export function createIssueTasks(ctx: ServiceContext, issueId: string) {
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     { type: "nonConformanceTasks", id: issueId }
