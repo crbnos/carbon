@@ -19,8 +19,8 @@ import { datetime } from "@carbon/utils/datetime";
 import {
   type Company,
   newJournals,
-  seed,
-  stampCutover
+  stampCutover,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   postSuppliesInvoice,
@@ -44,7 +44,7 @@ import {
 /** Re-dates every posted row of the company to the day before the cutover,
  *  as if it had been posted then. */
 async function moveBeforeCutover(company: Company) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     for (const table of [
       "journal",
       "itemLedger",

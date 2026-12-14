@@ -7,7 +7,7 @@
 // merge runs as the system. What reaches the ERP is asserted, not posted.
 
 import { action } from "@mes/routes/x+/batch.$batchId.complete";
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { seedLot } from "@tests/helpers/lot-stock";
 import {
@@ -36,7 +36,7 @@ async function completedBatch(
   }
 ) {
   const batch = await createActiveBatch(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("jobOperationBatch")
       .set(planned)
@@ -128,7 +128,7 @@ test("a batch whose lots are already merged does not merge again", async ({
   company
 }) => {
   const batch = await completedBatch(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("trackedEntity")
       .set({ status: "Consumed" })
@@ -143,7 +143,7 @@ test("an operation of another batch is refused, and nothing is posted", async ({
   company
 }) => {
   const batch = await completedBatch(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("jobOperation")
       .set({ jobOperationBatchId: null })

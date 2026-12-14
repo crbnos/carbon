@@ -23,9 +23,9 @@ export const kanbanLevelCheckFunction = inngest.createFunction(
       limit: 1,
       scope: "env",
       key: '"kanban-level:" + event.data.companyId'
-    }
+    },
+    triggers: { event: "carbon/kanban.level-check" }
   },
-  { event: "carbon/kanban.level-check" },
   async ({ event, step, logger }) => {
     const { companyId, kanbanIds } = event.data;
 

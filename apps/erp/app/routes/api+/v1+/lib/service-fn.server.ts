@@ -79,21 +79,21 @@ export async function callServiceFn<I extends z.ZodType>(
   input: z.input<I>
 ): Promise<{ data: unknown; count?: number }> {
   const result = await fn(contextFromAuthed(context), input);
-  if (result.error) {
-    const { category, message, status } = result.error;
+  if (result.isErr()) {
+    const { _tag, category, message, status } = result.error;
     throw new ORPCError(CODES[category], {
       status,
       message,
-      data: { category, ...refusalDetail(result.error) }
+      data: { category, code: _tag, ...refusalDetail(result.error) }
     });
   }
   if (meta.paginates) {
     // A `paged` result: the rows go out as the list, the total beside them.
-    const { rows, count } = result.data as {
+    const { rows, count } = result.value as {
       rows: unknown;
       count: number | null;
     };
     return { data: rows, ...(count !== null ? { count } : {}) };
   }
-  return { data: result.data };
+  return { data: result.value };
 }

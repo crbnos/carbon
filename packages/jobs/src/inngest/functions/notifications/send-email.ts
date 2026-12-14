@@ -11,9 +11,9 @@ import { emailDeliveryFailure } from "./delivery-failure";
 export const sendEmailFunction = inngest.createFunction(
   {
     id: "send-email",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/send-email" }
   },
-  { event: "carbon/send-email" },
   async ({ event, step, logger }) => {
     const payload = event.data;
 

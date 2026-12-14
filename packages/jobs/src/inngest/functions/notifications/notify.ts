@@ -270,9 +270,9 @@ const defaultDestinations: Partial<
 export const notifyFunction = inngest.createFunction(
   {
     id: "notify",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/notify" }
   },
-  { event: "carbon/notify" },
   async ({ event, step }) => {
     const payload = event.data as Events["carbon/notify"]["data"];
 

@@ -19,3 +19,22 @@ export const ERROR_STATUS = {
 } as const;
 
 export type ErrorCategory = keyof typeof ERROR_STATUS;
+
+const CATEGORY_OF_STATUS = new Map<number, ErrorCategory>(
+  Object.entries(ERROR_STATUS).map(([category, status]) => [
+    status,
+    category as ErrorCategory
+  ])
+);
+
+/**
+ * The category an HTTP status names: a 4xx none names is `validation`, a 5xx
+ * `internal`. For a failure that only carries a status (an older ERP's answer
+ * to MES, an error from a package below this one).
+ */
+export function categoryOfStatus(status: number): ErrorCategory {
+  return (
+    CATEGORY_OF_STATUS.get(status) ??
+    (status >= 500 ? "internal" : "validation")
+  );
+}

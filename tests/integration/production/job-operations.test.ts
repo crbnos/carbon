@@ -10,9 +10,9 @@ import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   receivedEvents,
@@ -44,7 +44,7 @@ type JobRow = {
 async function job(company: Company, row: JobRow = {}, key = "1") {
   const made = await createJob(company, key, 4);
   if (Object.keys(row).length > 0) {
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx.updateTable("job").set(row).where("id", "=", made.jobId).execute()
     );
   }
@@ -92,7 +92,7 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result).toEqual({ data: { jobId, status: to }, error: null });
+      expect(result).toBeOk({ jobId, status: to });
       expect((await jobOf(company, jobId)).status).toBe(to);
     });
   }
@@ -107,7 +107,7 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect((await jobOf(company, jobId)).status).toBe(status);
     });
   }
@@ -125,7 +125,7 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result.error?.category).toBe("notFound");
+      expect(result).toBeRefused({ category: "notFound" });
       expect((await jobOf(otherCompany, jobId)).status).toBe(status);
     });
   }
@@ -150,7 +150,7 @@ describe("pausing and reopening a job", () => {
       jobId
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(result).toBeRefused({ category: "conflict" });
     expect((await jobOf(company, jobId)).status).toBe("Cancelled");
   });
 
@@ -159,7 +159,7 @@ describe("pausing and reopening a job", () => {
     company
   }) => {
     const { jobId } = await job(company, { status: "Paused" });
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("itemReplenishment")
         .set({ manufacturingBlocked: true })
@@ -169,7 +169,7 @@ describe("pausing and reopening a job", () => {
 
     const result = await production.resumeJob(as.employee(JOBS), { jobId });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await jobOf(company, jobId)).status).toBe("Paused");
   });
 
@@ -180,7 +180,7 @@ describe("pausing and reopening a job", () => {
   }) => {
     const { jobId } = await job(company);
     const fixedAssetClassId = `${company.prefix}-class`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("fixedAssetClass")
         .values({
@@ -206,7 +206,7 @@ describe("pausing and reopening a job", () => {
 
     const result = await production.resumeJob(as.employee(JOBS), { jobId });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await jobOf(company, jobId)).status).toBe("Paused");
   });
 });
@@ -225,7 +225,7 @@ describe("completing a job", () => {
 
     const result = await complete(as.employee(JOBS), jobId);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await jobOf(otherCompany, jobId)).toMatchObject({
       status: "In Progress",
       quantityComplete: 0
@@ -243,10 +243,7 @@ describe("completing a job", () => {
       jobId
     );
 
-    expect(result).toEqual({
-      data: { jobId, warning: expect.any(String) },
-      error: null
-    });
+    expect(result).toBeOk({ jobId, warning: expect.any(String) });
     expect(await jobOf(company, jobId)).toMatchObject({
       status: "Completed",
       quantityComplete: 4
@@ -268,7 +265,7 @@ describe("recording a production quantity", () => {
       quantity: 3
     });
   const scrapReason = (company: Company) =>
-    seed(company, (trx) =>
+    seedBatch(company, (trx) =>
       trx
         .insertInto("scrapReason")
         .values({
@@ -310,8 +307,8 @@ describe("recording a production quantity", () => {
       "Production"
     );
 
-    expect(onLocked.error?.category).toBe("rule");
-    expect(onForeign.error?.category).toBe("notFound");
+    expect(onLocked).toBeRefused({ category: "rule" });
+    expect(onForeign).toBeRefused({ category: "notFound" });
     expect(await recorded(company)).toEqual([]);
   });
 
@@ -321,7 +318,7 @@ describe("recording a production quantity", () => {
     const ctx = as.employee(JOBS);
 
     for (const type of ["Production", "Scrap"] as const) {
-      expect((await record(ctx, company, operationId, type)).error).toBeNull();
+      expect(await record(ctx, company, operationId, type)).toBeOk();
     }
 
     expect(await recorded(company)).toEqual([
@@ -378,15 +375,12 @@ describe("a job's material", () => {
       as.employee(CREATE),
       await material(company, draft.jobId)
     );
-    expect(planned).toEqual({
-      data: { id: `${company.prefix}-new` },
-      error: null
-    });
+    expect(planned).toBeOk({ id: `${company.prefix}-new` });
     // Not 3 for each of 4 assemblies: the release works that out.
     expect(
       (await materialsOf(company, draft.jobId))[0]?.estimatedQuantity
     ).not.toBe(12);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("jobMaterial")
         .where("id", "=", `${company.prefix}-new`)
@@ -398,7 +392,7 @@ describe("a job's material", () => {
       as.employee(CREATE),
       await material(company, ready.jobId)
     );
-    expect(released.error).toBeNull();
+    expect(released).toBeOk();
     expect(await materialsOf(company, ready.jobId)).toEqual([
       { id: `${company.prefix}-new`, quantity: 3, estimatedQuantity: 12 }
     ]);
@@ -422,8 +416,8 @@ describe("a job's material", () => {
       itemId: company.partId
     });
 
-    expect(otherMethod.error?.category).toBe("notFound");
-    expect(foreignJob.error?.category).toBe("notFound");
+    expect(otherMethod).toBeRefused({ category: "notFound" });
+    expect(foreignJob).toBeRefused({ category: "notFound" });
     expect(await materialsOf(company, jobId)).toEqual([]);
     expect(await materialsOf(company, other.jobId)).toEqual([]);
     expect(await materialsOf(otherCompany, foreign.jobId)).toEqual([]);
@@ -438,7 +432,7 @@ describe("a job's material", () => {
       id: materialId
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(
       await company.db
         .selectFrom("jobMaterial")
@@ -463,16 +457,15 @@ describe("pinning an operation's need-by date", () => {
         dueDate: "2026-11-02"
       });
 
-    expect((await pin(their.operationId)).error?.category).toBe("notFound");
+    expect(await pin(their.operationId)).toBeRefused({ category: "notFound" });
     expect(await operationOf(otherCompany, their.operationId)).toMatchObject({
       dueDate: null,
       manuallyScheduled: false
     });
     expect(await scheduleNotices(company)).toBe(0);
 
-    expect(await pin(our.operationId)).toEqual({
-      data: { id: our.operationId },
-      error: null
+    expect(await pin(our.operationId)).toBeOk({
+      id: our.operationId
     });
     expect(await operationOf(company, our.operationId)).toMatchObject({
       dueDate: "2026-11-02",
@@ -493,7 +486,7 @@ describe("a card on the operations board", () => {
       .where("id", "=", made.operationId)
       .executeTakeFirstOrThrow();
     const workCenterId = await createWorkCenter(company);
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("workCenterProcess")
         .values({
@@ -532,7 +525,7 @@ describe("a card on the operations board", () => {
     });
 
     const result = await move(ctx, workCenterId, operationId);
-    expect(result).toEqual({ data: { workCenterChanged: true }, error: null });
+    expect(result).toBeOk({ workCenterChanged: true });
     expect(await operationOf(company, operationId)).toMatchObject({
       workCenterId,
       priority: -3.5
@@ -540,7 +533,7 @@ describe("a card on the operations board", () => {
     expect(await scheduleNotices(company)).toBe(1);
 
     const again = await move(ctx, workCenterId, operationId);
-    expect(again.data).toEqual({ workCenterChanged: false });
+    expect(again.unwrap()).toEqual({ workCenterChanged: false });
     expect(await scheduleNotices(company)).toBe(1);
   });
 
@@ -558,7 +551,7 @@ describe("a card on the operations board", () => {
     [
       "a work center at another location",
       (f, b) =>
-        seed(f, (trx) =>
+        seedBatch(f, (trx) =>
           trx
             .updateTable("workCenter")
             .set({ locationId: f.otherLocationId })
@@ -569,7 +562,7 @@ describe("a card on the operations board", () => {
     [
       "a finished operation",
       (f, b) =>
-        seed(f, async (trx) => {
+        seedBatch(f, async (trx) => {
           await trx
             .updateTable("jobOperation")
             .set({ status: "Done" })
@@ -586,7 +579,7 @@ describe("a card on the operations board", () => {
     [
       "a locked job",
       (f, b) =>
-        seed(f, (trx) =>
+        seedBatch(f, (trx) =>
           trx
             .updateTable("job")
             .set({ status: "Completed" })
@@ -597,7 +590,7 @@ describe("a card on the operations board", () => {
     [
       "a process the work center does not run",
       (f, b) =>
-        seed(f, (trx) =>
+        seedBatch(f, (trx) =>
           trx
             .deleteFrom("workCenterProcess")
             .where("workCenterId", "=", b.workCenterId)
@@ -617,7 +610,7 @@ describe("a card on the operations board", () => {
         b.operationId
       );
 
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect(await operationOf(company, b.operationId)).toEqual(before);
       expect(await scheduleNotices(company)).toBe(0);
     });
@@ -642,7 +635,7 @@ describe("a card on the operations board", () => {
     const missing = await move(ctx, our.workCenterId, "no-such-operation");
 
     for (const result of [foreignCenter, foreignOperation, missing]) {
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
     }
     expect(await operationOf(otherCompany, their.operationId)).toEqual(before);
   });
@@ -672,7 +665,7 @@ describe("a card on the dates board", () => {
     });
 
     const dated = await move(ctx, company, jobId);
-    expect(dated).toEqual({ data: { id: jobId }, error: null });
+    expect(dated).toBeOk({ id: jobId });
     expect(await jobOf(company, jobId)).toMatchObject({
       dueDate: "2026-10-20",
       priority: -2,
@@ -697,7 +690,7 @@ describe("a card on the dates board", () => {
       move(as.employee(PRIORITIES), company, jobId)
     );
 
-    expect(moved).toEqual({ data: { id: jobId }, error: null });
+    expect(moved).toBeOk({ id: jobId });
     expect(await jobOf(company, jobId)).toMatchObject({
       dueDate: "2026-10-20"
     });
@@ -730,7 +723,7 @@ describe("a card on the dates board", () => {
     ];
 
     for (const result of results) {
-      expect(result.error?.category).toBe("conflict");
+      expect(result).toBeRefused({ category: "conflict" });
     }
     expect([
       await jobOf(company, locked.jobId),
@@ -750,7 +743,7 @@ describe("a batch's priority", () => {
       .where("id", "=", operationId)
       .executeTakeFirstOrThrow();
     const batchId = `${company.prefix}-batch`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("jobOperationBatch")
         .values({
@@ -785,17 +778,17 @@ describe("a batch's priority", () => {
       production.reprioritizeBatch(ctx, { batchId, priority });
 
     const result = await set(3);
-    expect(result).toMatchObject({ data: { batchId }, error: null });
+    expect(result.unwrap()).toMatchObject({ batchId });
     expect((await operationOf(company, operationId)).priority).toBe(3);
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("jobOperation")
         .set({ status: "Done" })
         .where("id", "=", operationId)
         .execute()
     );
-    expect((await set(5)).error?.category).toBe("rule");
+    expect(await set(5)).toBeRefused({ category: "rule" });
     expect((await operationOf(company, operationId)).priority).toBe(3);
   });
 
@@ -808,7 +801,7 @@ describe("a batch's priority", () => {
       priority: 3
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "rule",
       message: "Batch unavailable"
     });
@@ -830,7 +823,7 @@ describe("setting jobs' deadlines", () => {
         ids,
         dueDate: "2026-11-02"
       });
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       return scheduleNotices(company);
     };
 

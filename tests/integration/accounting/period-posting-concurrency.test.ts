@@ -11,13 +11,14 @@ import { resolveAccountingPeriod } from "~/modules/shared/shared.service";
 
 const postingDate = "2026-09-15";
 
-/** In a transaction that fails, not waits, at a lock another one holds. */
+/** In a transaction that fails, not waits, at a lock another one holds.
+ *  The timeout counts only time spent waiting on a lock, so it can be short. */
 function withoutWaiting<Result>(
   db: Kysely<KyselyDatabase>,
   run: (trx: KyselyTx) => Promise<Result>
 ) {
   return db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+    await sql`SET LOCAL lock_timeout = '200ms'`.execute(trx);
     return run(trx);
   });
 }

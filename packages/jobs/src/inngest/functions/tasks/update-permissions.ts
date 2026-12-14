@@ -13,8 +13,11 @@ import { inngest } from "../../client";
  * queued it by their claims; an event with no actor writes nothing.
  */
 export const updatePermissionsFunction = inngest.createFunction(
-  { id: "update-permissions", retries: 3 },
-  { event: "carbon/update-permissions" },
+  {
+    id: "update-permissions",
+    retries: 3,
+    triggers: { event: "carbon/update-permissions" }
+  },
   async ({ event, step, logger }) => {
     const serviceRole = getCarbonServiceRole();
     const payload = event.data;

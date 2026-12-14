@@ -20,7 +20,7 @@ import {
   createCompany,
   type Company,
   USER,
-  seed
+  seedBatch
 } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -220,7 +220,7 @@ async function order(
 ): Promise<string> {
   const id = `${company.prefix}-po`;
   const supplierInteractionId = await interaction(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseOrder")
       .values({
@@ -384,7 +384,7 @@ describe("pushing a bill to Ramp", () => {
   ) => {
     const id = `${f.prefix}-invoice`;
     const supplierInteractionId = await interaction(f);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       if (employee) {
         // Its insert trigger wants the permission group `seed-company` makes.
         await sql`SET LOCAL session_replication_role = replica`.execute(trx);

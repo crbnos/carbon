@@ -22,7 +22,7 @@ import {
   receiveFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -109,7 +109,7 @@ async function postCreditMemo(
  *  refuses a date change, so it is dated there from the start. */
 async function postCardCharge(company: UnbookedCompany): Promise<string> {
   const chargeId = `${company.prefix}-charge`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("charge")
       .values({

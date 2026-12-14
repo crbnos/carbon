@@ -3,29 +3,59 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { toDatabaseError } from "@carbon/database/database-error";
+import { MoveRefusedError } from "@carbon/database/lifecycle";
 import { describe, expect, it } from "vitest";
-import { failedOnServer, ServerFnError, toServerFnError } from "./errors";
+import { engineRefusal, failedOnServer } from "./errors";
+import { InternalFailure, NotFoundRefusal } from "./refusal";
 
-const toError = (err: unknown) => toServerFnError("test", err);
-
-describe("toServerFnError", () => {
-  it("surfaces an authored message at the default status", () => {
-    const error = toError(new Error("Tracked entity not found"));
-    expect(error.message).toBe("Tracked entity not found");
-    expect(error.status).toBe(500);
+describe("engineRefusal", () => {
+  it("shows an authored message as a validation refusal, logged at the default status", () => {
+    expect(engineRefusal(new Error("Tracked entity not found"))).toMatchObject({
+      error: { category: "validation", message: "Tracked entity not found" },
+      status: 500
+    });
+    expect(engineRefusal(new Error("Not enough stock"), 400)).toMatchObject({
+      error: { category: "validation", message: "Not enough stock" },
+      status: 400
+    });
   });
 
-  it("hides a node-postgres error's text", () => {
-    const error = toError(
-      Object.assign(
-        new Error('duplicate key value violates "receiptLine_pkey"'),
-        {
-          code: "23505",
-          severity: "ERROR"
-        }
-      )
+  it("gives back a refusal the engine threw as it is", () => {
+    const thrown = new NotFoundRefusal({ message: "Receipt not found" });
+    const { error, status } = engineRefusal(thrown);
+    expect(error).toBe(thrown);
+    expect(status).toBe(404);
+  });
+
+  it("takes the message off an internal failure the engine threw, keeping it as the cause", () => {
+    const thrown = new InternalFailure({
+      message: "Failed to create supplier part"
+    });
+    const { error, status } = engineRefusal(thrown);
+    expect(error).toMatchObject({ category: "internal", message: "" });
+    expect(error.cause).toBe(thrown);
+    expect(status).toBe(500);
+  });
+
+  it("reads the status an error below the api package carries", () => {
+    const refused = new MoveRefusedError("A Posted count cannot move to Draft");
+    expect(engineRefusal(refused)).toMatchObject({
+      error: {
+        category: "rule",
+        message: "A Posted count cannot move to Draft"
+      },
+      status: 422
+    });
+  });
+
+  it("hides a node-postgres error's text, keeping it as the cause", () => {
+    const thrown = Object.assign(
+      new Error('duplicate key value violates "receiptLine_pkey"'),
+      { code: "23505", severity: "ERROR" }
     );
-    expect(error.message).toBe("");
+    const { error } = engineRefusal(thrown);
+    expect(error).toMatchObject({ category: "internal", message: "" });
+    expect(error.cause).toBe(thrown);
   });
 
   it("withholds a programming error's message", () => {
@@ -35,9 +65,10 @@ describe("toServerFnError", () => {
       new RangeError("Invalid array length"),
       new SyntaxError("Unexpected token")
     ]) {
-      const error = toError(thrown);
-      expect(error.message).toBe("");
-      expect(error.status).toBe(500);
+      expect(engineRefusal(thrown, 400)).toMatchObject({
+        error: { category: "internal", message: "" },
+        status: 500
+      });
     }
   });
 
@@ -57,32 +88,28 @@ describe("toServerFnError", () => {
         severity: "FATAL"
       })
     ]) {
-      const error = toServerFnError("test", thrown, 400);
-      expect(error).toMatchObject({
-        message:
-          "The database is not available right now. Try again in a moment.",
+      expect(engineRefusal(thrown, 400)).toMatchObject({
+        error: {
+          category: "unavailable",
+          message:
+            "The database is not available right now. Try again in a moment."
+        },
         status: 503
       });
     }
     // Another service's network failure, or a `…OrThrow` read our code
-    // expected to find a row: a bare 500, its text for the log.
+    // expected to find a row: internal, its text for the log.
     for (const thrown of [
       connectionRefused,
       new AggregateError([connectionRefused], ""),
       new TypeError("fetch failed", { cause: connectionRefused }),
       noResult
     ]) {
-      expect(toServerFnError("test", thrown, 400)).toMatchObject({
-        message: "",
+      expect(engineRefusal(thrown, 400)).toMatchObject({
+        error: { category: "internal", message: "" },
         status: 500
       });
     }
-    expect(
-      toServerFnError("test", new Error("Not enough stock"), 400)
-    ).toMatchObject({
-      message: "Not enough stock",
-      status: 400
-    });
   });
 });
 
@@ -95,18 +122,14 @@ describe("failedOnServer", () => {
     { from: "pg" }
   );
 
-  it("failedOnServer counts contention as the server's although it answers 409", () => {
-    const error = toError(deadlock);
-    expect(error.status).toBe(409);
-    expect(failedOnServer(error, deadlock)).toBe(true);
+  it("counts contention as the server's although it answers 409", () => {
+    const { status } = engineRefusal(deadlock);
+    expect(status).toBe(409);
+    expect(failedOnServer({ status }, deadlock)).toBe(true);
   });
 
-  it("failedOnServer leaves a refusal the caller caused out", () => {
-    expect(
-      failedOnServer(new ServerFnError("Not yours", 403), new Error("x"))
-    ).toBe(false);
-    expect(failedOnServer(new ServerFnError("", 500), new Error("x"))).toBe(
-      true
-    );
+  it("leaves a refusal the caller caused out", () => {
+    expect(failedOnServer({ status: 403 }, new Error("x"))).toBe(false);
+    expect(failedOnServer({ status: 500 }, new Error("x"))).toBe(true);
   });
 });

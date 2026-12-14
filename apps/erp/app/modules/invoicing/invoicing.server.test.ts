@@ -11,44 +11,6 @@ import {
   updateSalesInvoiceField
 } from "~/modules/invoicing/invoicing.server";
 import { tieOutAdjustmentLines } from "~/modules/invoicing/invoicing.service";
-import { fromServerFn } from "~/modules/shared/shared.service";
-
-const context = () =>
-  testContext({ actor: { type: "system", onBehalfOf: "user-1" } });
-
-describe("a server function's refusal", () => {
-  const refusal = (status: number, message: string) =>
-    fromServerFn(context(), { status, message }, "Failed to void charge");
-
-  it("keeps the server function's own message, in the category its status names", () => {
-    // A generic string left the user looking at a Posted charge with no idea
-    // why it stayed posted.
-    expect(refusal(422, "Charge is already voided")).toMatchObject({
-      category: "rule",
-      message: "Charge is already voided"
-    });
-    expect(refusal(400, "The invoice has no lines").category).toBe(
-      "validation"
-    );
-    expect(refusal(403, "No").category).toBe("forbidden");
-    expect(refusal(404, "Gone").category).toBe("notFound");
-    expect(refusal(409, "Changed").category).toBe("conflict");
-    // A plain throw keeps its message at 500: an authored refusal, mapped as
-    // `settle` maps it.
-    expect(refusal(500, "Boom")).toMatchObject({
-      category: "validation",
-      message: "Boom"
-    });
-  });
-
-  it("falls back to the operation's message when the failure has none", () => {
-    // A data-layer failure arrives with an empty message by design.
-    expect(refusal(500, "")).toMatchObject({
-      category: "internal",
-      message: "Failed to void charge"
-    });
-  });
-});
 
 describe("a tie-out adjustment", () => {
   const lines = (side: "receivables" | "payables", variance: number) =>
@@ -96,7 +58,7 @@ describe("an invoice operation's gate", () => {
         lineId: "line-1",
         accountId: "acc-1"
       });
-      expect(result.error).toMatchObject({ category: "forbidden" });
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   });
 
@@ -117,7 +79,7 @@ describe("an invoice operation's gate", () => {
       field: "supplierReference"
     });
 
-    expect(sales.error).toMatchObject({ category: "forbidden" });
-    expect(purchase.error).toMatchObject({ category: "forbidden" });
+    expect(sales).toBeRefused({ category: "forbidden" });
+    expect(purchase).toBeRefused({ category: "forbidden" });
   });
 });

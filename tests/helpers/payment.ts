@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { insertCompany, newCompany, seed } from "./company";
+import { insertCompany, newCompany, seedBatch } from "./company";
 import type { Db } from "./database";
 
 const ACCOUNTS = {
@@ -30,7 +30,7 @@ export async function createInvoicedCompany(db: Db) {
   const periodId = `${prefix}-period`;
   const employeeTypeId = `${prefix}-employee-type`;
   const employeeId = `${prefix}-employee`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       defaults: {
@@ -169,7 +169,7 @@ export async function createInvoicedCompany(db: Db) {
       } = {}
     ) {
       const id = `${prefix}-payment-${crypto.randomUUID()}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("payment")
           .values({
@@ -238,7 +238,7 @@ export async function createInvoicedCompany(db: Db) {
       const status = input.status ?? "Posted";
       const payableAccountId =
         input.payableAccountId ?? account("employee-payable");
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("reimbursement")
           .values({
@@ -347,7 +347,7 @@ export async function createInvoicedCompany(db: Db) {
       noApplication?: boolean;
     }) {
       const id = `${prefix}-payout-${crypto.randomUUID()}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("payment")
           .values({
@@ -392,7 +392,7 @@ export async function createInvoicedCompany(db: Db) {
       } = {}
     ) {
       const id = `${prefix}-invoice-${crypto.randomUUID()}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("salesInvoice")
           .values({

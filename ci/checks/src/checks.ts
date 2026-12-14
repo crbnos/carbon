@@ -24,11 +24,14 @@ import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit
 import { noPostgresChanges } from "./conformance/data-access/no-postgres-changes";
 import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
 import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
+import { noServerFnError } from "./conformance/data-access/no-server-fn-error";
+import { noTryCatchInOperation } from "./conformance/data-access/no-try-catch-in-operation";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
 import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
 import { storageKeyFileName } from "./conformance/data-access/storage-key-file-name";
+import { transactionResultUsed } from "./conformance/data-access/transaction-result-used";
 import { deploymentsSetRequiredEnv } from "./conformance/drift/deployments-set-required-env";
 import { documentSequenceSynced } from "./conformance/drift/document-sequence-synced";
 import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
@@ -109,6 +112,9 @@ export const CHECKS: Check[] = [
   routeMapsToPage,
   routeGateNamesPage,
   noInlineSqlstate,
+  transactionResultUsed,
+  noTryCatchInOperation,
+  noServerFnError,
   noRawOrSearch,
   noQueryInLoop,
   noPostgresChanges,

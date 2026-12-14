@@ -7,7 +7,6 @@ import {
   classify,
   describeReason,
   nothingWritten,
-  raisedText,
   type DatabaseErrorKind,
   DatabaseError,
   NOT_APPLIED_CODE,
@@ -430,21 +429,6 @@ describe("toDatabaseError", () => {
     expect(toDatabaseError(raise, { from: "pg" }).stack?.split("\n")[0]).toBe(
       "DatabaseError: Close the period first"
     );
-  });
-});
-
-describe("raisedText", () => {
-  it("gives a RAISE's whole text, which its reason keeps whole", () => {
-    const long = `Units left to receive: ${"SN-0001, ".repeat(60)}`;
-    const raise = Object.assign(new Error(long), { code: "P0001" });
-    expect(raisedText(raise)).toBe(long);
-    expect(raisedText(toDatabaseError(raise, { from: "pg" }))).toBe(long);
-    expect(classify(raise)?.reason?.values.text).toBe(long);
-  });
-
-  it("is null for anything but a RAISE", () => {
-    expect(raisedText({ code: "23505", message: "duplicate key" })).toBe(null);
-    expect(raisedText(new Error("boom"))).toBe(null);
   });
 });
 

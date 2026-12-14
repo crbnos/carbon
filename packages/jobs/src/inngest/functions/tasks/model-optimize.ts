@@ -78,9 +78,9 @@ export const modelOptimizeFunction = inngest.createFunction(
         name: "carbon/model-compact",
         data: { modelUploadId, companyId }
       });
-    }
+    },
+    triggers: { event: "carbon/model-optimize" }
   },
-  { event: "carbon/model-optimize" },
   async ({ event, step, logger }) => {
     const { modelUploadId, companyId } = event.data;
     const force = event.data.force === true;

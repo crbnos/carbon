@@ -15,6 +15,7 @@ import {
   type Company,
   createJob,
   createWorkCenter,
+  unwrap,
   USER
 } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
@@ -203,7 +204,7 @@ test("a manual open Machine entry on a one-job work center another job holds is 
     startTime: datetime.timestamp()
   });
 
-  expect(refused.error).toMatchObject({
+  expect(refused).toBeRefused({
     category: "conflict",
     message: "Machine busy with J-1 (Assemble), started by Test Person"
   });
@@ -264,7 +265,7 @@ test("a manual open Machine entry for a batch member is refused while its batch 
     startTime: datetime.timestamp()
   });
 
-  expect(refused.error).toMatchObject({ category: "conflict" });
+  expect(refused).toBeRefused({ category: "conflict" });
   expect(await s.openMachineEvents()).toEqual([
     { id: held.data?.id, jobOperationId: s.first }
   ]);
@@ -287,11 +288,11 @@ test("a closed historical Machine entry on a held one-job work center is allowed
     endTime: "2026-01-05T09:00:00.000Z"
   });
 
-  expect(written.error).toBeNull();
+  expect(written).toBeOk();
   const row = await company.db
     .selectFrom("productionEvent")
     .select("endTime")
-    .where("id", "=", written.data!.id)
+    .where("id", "=", unwrap(written).id)
     .where("companyId", "=", company.companyId)
     .executeTakeFirst();
   // Kysely returns the timestamp as a JS Date; compare the instant, not the text.
@@ -323,7 +324,7 @@ test("editing an open Machine entry through the API keeps the fields it leaves o
     startTime: datetime.timestamp()
   });
 
-  expect(updated.error).toBeNull();
+  expect(updated).toBeOk();
   expect(
     await company.db
       .selectFrom("productionEvent")

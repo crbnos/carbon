@@ -59,7 +59,7 @@ export async function waitUntilBlocked(
 export async function raceBehindRowLock<T>(
   connect: Connect,
   row: {
-    table: "trackedEntity" | "materialRequest" | "jobOperation";
+    table: "trackedEntity" | "materialRequest" | "jobOperation" | "serviceJob";
     id: string;
   },
   posts: Array<(db: Db) => Promise<T>>

@@ -12,7 +12,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createCompany, seed, USER } from "@tests/helpers/company";
+import { createCompany, USER, seedBatch } from "@tests/helpers/company";
 import {
   type Db,
   type Connect,
@@ -36,7 +36,7 @@ async function createInvoice(db: Db, keys: string[]) {
   const shipToId = `${f.prefix}-ship-to`;
   const termId = `${f.prefix}-net-10`;
   const invoiceIds = keys.map((key) => `${f.prefix}-invoice-${key}`);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("customer")
       .values({
@@ -209,7 +209,7 @@ async function blockedBy(holder: Kysely<KyselyDatabase>, done: () => boolean) {
 async function purchaseInvoiceFixture(f: InvoiceFixture) {
   const purchaseInvoiceId = `${f.prefix}-purchase-invoice`;
   const otherSupplierId = `${f.prefix}-supplier-2`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("supplier")
       .values({
@@ -298,7 +298,7 @@ test("a new issue date takes the invoice's term for an editor who cannot read pa
     field: "dateIssued",
     value: "2026-11-02"
   });
-  expect(result).toEqual({ data: { ids: f.invoiceIds }, error: null });
+  expect(result).toBeOk({ ids: f.invoiceIds });
   const dates = await f.db
     .selectFrom("salesInvoice")
     .select(["dateIssued", "dateDue"])
@@ -318,7 +318,7 @@ test("a new customer clears the ship-to of each invoice whose customer changes a
 }) => {
   const f = await createInvoice(db, ["1", "2"]);
   const [changing, unchanged] = f.invoiceIds as [string, string];
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("salesInvoice")
       .set({ customerId: f.otherCustomerId })
@@ -332,8 +332,8 @@ test("a new customer clears the ship-to of each invoice whose customer changes a
     field: "customerId",
     value: f.otherCustomerId
   });
-  expect(result.error).toBeNull();
-  expect([...result.data!.ids].sort()).toEqual(f.invoiceIds);
+  expect(result).toBeOk();
+  expect([...result.unwrap()!.ids].sort()).toEqual(f.invoiceIds);
   expect(await f.state()).toEqual([
     {
       id: changing,
@@ -364,10 +364,7 @@ test("a customer write the database refuses keeps the invoice's ship-to", async 
         value: f.otherCustomerId
       })
   );
-  expect(result).toMatchObject({
-    data: null,
-    error: { category: "internal" }
-  });
+  expect(result).toBeRefused({ category: "internal" });
   expect(await f.state()).toEqual([
     {
       id: f.invoiceIds[0],
@@ -395,7 +392,7 @@ test("an invoice a post claims while the customer change waits for it keeps its 
         value: f.otherCustomerId
       })
   );
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(await f.state()).toEqual([
     {
       id: f.invoiceIds[0],
@@ -423,7 +420,7 @@ test("an invoice a post claims while the invoice customer change waits for it ke
         value: f.otherCustomerId
       })
   );
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   const invoice = await f.db
     .selectFrom("salesInvoice")
     .select("invoiceCustomerId")
@@ -452,7 +449,7 @@ test("a purchase invoice a post claims while the invoice supplier change waits f
         value: p.otherSupplierId
       })
   );
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(await p.state()).toEqual({
     supplierId: f.supplierId,
     invoiceSupplierId: f.supplierId
@@ -478,7 +475,7 @@ test("a purchase invoice a post claims while the supplier change waits for it ke
         value: p.otherSupplierId
       })
   );
-  expect(result.error).toMatchObject({ category: "rule" });
+  expect(result).toBeRefused({ category: "rule" });
   expect(await p.state()).toEqual({
     supplierId: f.supplierId,
     invoiceSupplierId: f.supplierId
@@ -497,10 +494,7 @@ test("a Draft purchase invoice takes a new invoice supplier, and a write that re
     field: "invoiceSupplierId",
     value: p.otherSupplierId
   });
-  expect(result).toEqual({
-    data: { ids: [p.purchaseInvoiceId] },
-    error: null
-  });
+  expect(result).toBeOk({ ids: [p.purchaseInvoiceId] });
   expect(await p.state()).toEqual({
     supplierId: f.supplierId,
     invoiceSupplierId: p.otherSupplierId
@@ -511,5 +505,5 @@ test("a Draft purchase invoice takes a new invoice supplier, and a write that re
     field: "supplierReference",
     value: "PO-9"
   });
-  expect(none.error).toMatchObject({ category: "notFound" });
+  expect(none).toBeRefused({ category: "notFound" });
 });
