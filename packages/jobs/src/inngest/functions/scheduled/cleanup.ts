@@ -3,12 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { OAUTH_STATE_MAX_AGE_SECONDS } from "@carbon/auth/oauth-state.server";
 import {
   purchasingRfqStatus,
   quoteStatus,
   supplierQuoteStatus
 } from "@carbon/database/lifecycle";
 import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
+import { discardAbandonedPendingOAuthApps } from "@carbon/ee/integrations/pending-app";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { NotificationEvent } from "@carbon/notifications";
 import { filterEmpty } from "@carbon/utils/arrays";
@@ -399,6 +401,17 @@ export const cleanupFunction = inngest.createFunction(
         });
       }
       return result;
+    });
+
+    // A company's own OAuth app secret, staged for a consent that never came
+    // back. Its state has expired, so nothing can use it.
+    await step.run("discard-abandoned-oauth-apps", async () => {
+      const removed = await discardAbandonedPendingOAuthApps(
+        getJobDatabaseClient(),
+        OAUTH_STATE_MAX_AGE_SECONDS
+      );
+      logger.info("Discarded abandoned OAuth apps", { count: removed });
+      return { removed };
     });
 
     await step.run("prune-staged-raw-models", async () => {
