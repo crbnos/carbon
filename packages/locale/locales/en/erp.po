@@ -12958,8 +12958,8 @@ msgstr "Email address to set as the \"Reply-To\" header"
 msgid "Email Domains"
 msgstr "Email Domains"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
-msgstr "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
+msgstr "Email isn't set up"
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "Invoices this memo has been applied to. Click a row to open the document
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "Invoices will be posted but not emailed — the contact has no email"
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr "Invoices will be posted but not emailed, and each one shows as Not sent."
 
 msgid "Invoicing"
 msgstr "Invoicing"
@@ -29775,6 +29778,9 @@ msgstr "Set up accounting to use reports, journal entries, accounting periods, d
 
 msgid "Set up authenticator app"
 msgstr "Set up authenticator app"
+
+msgid "Set up Email"
+msgstr "Set up Email"
 
 msgid "Set up Email in Integrations first"
 msgstr "Set up Email in Integrations first"

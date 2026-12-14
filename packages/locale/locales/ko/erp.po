@@ -12958,7 +12958,7 @@ msgstr "\"답장\" 헤더로 설정할 이메일 주소"
 msgid "Email Domains"
 msgstr "이메일 도메인"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
 msgstr ""
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "이 메모가 적용된 송장입니다. 행을 클릭하여 문서를 �
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "송장은 전기되지만 이메일로 발송되지 않습니다 — 담당자의 이메일이 없습니다."
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr ""
 
 msgid "Invoicing"
 msgstr "송장 관리"
@@ -29775,6 +29778,9 @@ msgstr "보고서, 전표, 회계 기간, 감가상각 실행 등을 사용하�
 
 msgid "Set up authenticator app"
 msgstr "인증자 앱 설정"
+
+msgid "Set up Email"
+msgstr ""
 
 msgid "Set up Email in Integrations first"
 msgstr ""

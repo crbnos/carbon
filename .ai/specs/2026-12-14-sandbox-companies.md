@@ -91,8 +91,21 @@ Invites, sign-in codes and notifications stay on Carbon's shared mail. Change th
 test that asserts `companyMailRoute(null, false)` returns `shared`: for a
 document, it must return `none`.
 
-Settings → Invoicing lets a company pick `Post and Email` with no Email
-integration. Show a note there: "Set up Email to send invoices."
+What a person sees when a document cannot be emailed:
+
+| Where | What they see |
+|---|---|
+| An operation that emails a document, from the app, the API or MCP | `refuseWithoutEmailDelivery` refuses it before anything is finalized or posted: "Email isn't set up for this company, so this can't be emailed. Send it without email, or set up Email in Settings → Integrations." |
+| Invoice page, after invoice automation | **Not sent**, with a **Set up Email** link beside it. The reason (`INVOICE_SEND_NOT_CONFIGURED`, `@carbon/utils/invoice-send`) says what to do. |
+| Daily billing digest | "… need review. 2 not emailed: Email isn't set up (Settings → Integrations)". |
+| Settings → Invoicing | A warning box with **Set up Email** when `Post and Email` is picked without Email. |
+
+The 9 operations that check: `postSalesInvoice`, `finalizeAndSendQuote`,
+`convertQuote`, `confirmSalesOrder`, `sendServiceJobEstimate`,
+`finalizePurchasingRfqAndNotify`, `sendSupplierQuoteToSupplier`,
+`finalizePurchaseOrderAndNotify` and `decidePurchaseOrderApproval`. A digital
+quote that the customer accepts is not refused: no person sent it, so the job
+side records it.
 
 ### Part 2 — Sandbox companies
 
@@ -329,8 +342,9 @@ customer to check the workflows in a sandbox after a restore.
 ## Rollout
 
 1. Ship Part 1 and Part 2 in one pull request. Before the release, tell the
-   owner of the one other cloud company that used the fallback (3 automatic
-   invoice emails since October).
+   owners of the 4 cloud companies that sent documents through the fallback in
+   the last 30 days: 1 by invoice automation, 3 by `finalizeAndSendQuote` over
+   MCP.
 2. Set `isSandbox` for the sandbox in the incident.
 3. Review the 39 US and EU companies whose names suggest a sandbox, test, demo or
    training company. Do this with their owners. Never set the flag from a name

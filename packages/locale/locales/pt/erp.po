@@ -12958,7 +12958,7 @@ msgstr "Endereço de email para definir como cabeçalho \"Responder para\""
 msgid "Email Domains"
 msgstr "Domínios de Email"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
 msgstr ""
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "Faturas às quais este memorando foi aplicado. Clique em uma linha para 
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "As faturas serão contabilizadas mas não serão enviadas por email — o contato não tem email"
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr ""
 
 msgid "Invoicing"
 msgstr "Faturamento"
@@ -29775,6 +29778,9 @@ msgstr "Configure a contabilidade para usar relatórios, lançamentos de diário
 
 msgid "Set up authenticator app"
 msgstr "Configurar aplicativo autenticador"
+
+msgid "Set up Email"
+msgstr ""
 
 msgid "Set up Email in Integrations first"
 msgstr ""

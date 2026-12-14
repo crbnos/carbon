@@ -33,7 +33,8 @@ import * as inventoryPostings from "../inventory/inventory.service";
 import {
   invokePosting,
   refuseKeyWithout,
-  refuseUnlessOwned
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
 } from "../shared/shared.service";
 import {
   customerAssetPatchValidator,
@@ -917,6 +918,10 @@ export const sendServiceJobEstimate = defineServiceFn({
   permission: { "service.jobs": "Edit" },
 
   async run(ctx, { jobId, notification, customerContact, cc, locale }) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     if (notification === "Email" && !customerContact) {
       return new ValidationRefusal({
         message: "Customer contact is required for email"

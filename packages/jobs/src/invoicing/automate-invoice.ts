@@ -35,6 +35,7 @@ import {
   sendPostedSalesInvoiceViaStripe
 } from "@carbon/stripe/send-sales-invoice.server";
 import { datetime } from "@carbon/utils/datetime";
+import { INVOICE_SEND_NOT_CONFIGURED } from "@carbon/utils/invoice-send";
 import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { stripSpecialCharacters } from "@carbon/utils/string";
@@ -50,7 +51,7 @@ type Client = SupabaseClient<Database>;
 type SalesInvoiceStatus = Database["public"]["Enums"]["salesInvoiceStatus"];
 
 export const INVOICE_SEND_NO_EMAIL = "The invoice contact has no email";
-export const INVOICE_SEND_NOT_CONFIGURED = "Email sending is not configured";
+export { INVOICE_SEND_NOT_CONFIGURED };
 export const INVOICE_SEND_NO_STRIPE = "No Stripe customer is linked";
 export const INVOICE_SEND_STRIPE_NOT_CONNECTED = "Stripe is not connected";
 export const INVOICE_POST_INTERRUPTED =

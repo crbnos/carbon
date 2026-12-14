@@ -17,6 +17,10 @@ import {
 } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
   Card,
   CardContent,
   CardDescription,
@@ -35,8 +39,9 @@ import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
+import { LuMail, LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
 import { EmailRecipients, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
@@ -247,11 +252,33 @@ export default function InvoicingSettingsRoute() {
                       ? isStripeConnected
                         ? t`Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent.`
                         : t`Connect Stripe in Integrations first`
-                      : invoiceAutomation === "Post and Email" && !canEmail
-                        ? t`Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them.`
-                        : undefined
+                      : undefined
                   }
                 />
+                {invoiceAutomation === "Post and Email" && !canEmail ? (
+                  <Alert variant="warning">
+                    <LuTriangleAlert className="size-4" />
+                    <AlertTitle>
+                      <Trans>Email isn't set up</Trans>
+                    </AlertTitle>
+                    <AlertDescription className="flex flex-col items-start gap-3">
+                      <Trans>
+                        Invoices will be posted but not emailed, and each one
+                        shows as Not sent.
+                      </Trans>
+                      <Button
+                        asChild
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<LuMail />}
+                      >
+                        <Link to={path.to.integrations}>
+                          <Trans>Set up Email</Trans>
+                        </Link>
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
               </div>
             </CardContent>
             <CardFooter>

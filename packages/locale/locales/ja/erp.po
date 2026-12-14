@@ -12958,7 +12958,7 @@ msgstr "「返信先」ヘッダーとして設定するメールアドレス"
 msgid "Email Domains"
 msgstr "メールドメイン"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
 msgstr ""
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "このメモが適用された請求書。行をクリックして文書
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "請求書は転記済となりますがメール送信されません — 担当者がメールアドレスを持っていません"
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr ""
 
 msgid "Invoicing"
 msgstr "請求"
@@ -29775,6 +29778,9 @@ msgstr "レポート、仕訳、会計期間、減価償却実行などを使用
 
 msgid "Set up authenticator app"
 msgstr "認証アプリをセットアップ"
+
+msgid "Set up Email"
+msgstr ""
 
 msgid "Set up Email in Integrations first"
 msgstr ""

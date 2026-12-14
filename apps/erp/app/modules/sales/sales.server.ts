@@ -97,6 +97,7 @@ import {
   getCompanyTimeZone,
   getLocationTimeZone,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   sendSalesOrderEmail,
   upsertExternalLink
 } from "~/modules/shared/shared.service";
@@ -1285,6 +1286,10 @@ export const finalizeAndSendQuote = defineServiceFn({
 
   async run(ctx, input) {
     const { quoteId, notification, customerContact, cc, locale } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1464,6 +1469,10 @@ export const convertQuote = defineServiceFn({
 
   async run(ctx, input) {
     const { quoteId, selectedLines, notification, customerContact } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -2434,6 +2443,10 @@ export const confirmSalesOrder = defineServiceFn({
 
   async run(ctx, input) {
     const { salesOrderId, notification, customerContact } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;

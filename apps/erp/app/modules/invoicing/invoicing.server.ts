@@ -106,7 +106,10 @@ import {
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
 } from "~/modules/shared/shared.models";
-import { refuseUnlessOwned } from "~/modules/shared/shared.service";
+import {
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
+} from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import * as accountingPostings from "../accounting/accounting.service";
 import * as purchasingPostings from "../purchasing/purchasing.service";
@@ -745,6 +748,10 @@ export const postSalesInvoice = defineServiceFn({
 
   async run(ctx, input) {
     const { invoiceId, notification, customerContact, locale } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;

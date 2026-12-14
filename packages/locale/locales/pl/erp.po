@@ -12958,7 +12958,7 @@ msgstr "Adres e-mail do ustawienia jako nagłówek \"Odpowiedź do\""
 msgid "Email Domains"
 msgstr "Domeny e-mail"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
 msgstr ""
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "Faktury, do których zastosowano tę notatkę. Kliknij wiersz, aby otwor
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "Faktury będą zaksięgowane, ale nie będą wysłane pocztą elektroniczną — kontakt nie ma adresu e-mail"
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr ""
 
 msgid "Invoicing"
 msgstr "Fakturowanie"
@@ -29775,6 +29778,9 @@ msgstr "Skonfiguruj księgowość aby używać raportów, wpisów w dowodach ksi
 
 msgid "Set up authenticator app"
 msgstr "Skonfiguruj aplikację authenticator"
+
+msgid "Set up Email"
+msgstr ""
 
 msgid "Set up Email in Integrations first"
 msgstr ""

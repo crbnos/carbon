@@ -141,7 +141,8 @@ import {
   invokePosting,
   isActiveCompanyEmployee,
   refuseKeyWithout,
-  refuseUnlessOwned
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
 } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
@@ -479,6 +480,10 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
   permission: finalizePurchasingRfqAndNotifyPermission,
 
   async run(ctx, { rfqId, suppliers, partFiles }) {
+    if (suppliers.some((supplier) => supplier.contactId)) {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -838,6 +843,10 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
     ctx,
     { supplierQuoteId, notification, supplierContact, cc, partFiles }
   ) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -3550,6 +3559,10 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     ctx,
     { purchaseOrderId, notification, supplierContact, cc, locale }
   ) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -3908,6 +3921,10 @@ export const decidePurchaseOrderApproval = defineServiceFn({
   permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, input) {
+    if (input.notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const request = await getLatestApprovalRequestForDocument(
       ctx.asSystem.supabase,
       "purchaseOrder",

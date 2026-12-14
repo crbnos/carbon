@@ -187,6 +187,7 @@ import {
   ImplementationHubEmail,
   SalesOrderEmail
 } from "@carbon/documents/email";
+import { Email, resolveEmailDelivery } from "@carbon/ee/email/delivery";
 import { type SyncedEntityType, syncedEntities } from "@carbon/ee/issue-sync";
 import {
   ERP_URL,
@@ -208,6 +209,7 @@ import {
 } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { redis } from "@carbon/kv";
+import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
@@ -1733,6 +1735,37 @@ export async function quoteOrderLocationId(
     .orderBy("id")
     .executeTakeFirst();
   return first?.id ?? null;
+}
+
+/** Why a document cannot be emailed when the company has no email delivery. */
+export const NO_EMAIL_DELIVERY =
+  "Email isn't set up for this company, so this can't be emailed. Send it without email, or set up Email in Settings → Integrations.";
+
+/**
+ * Refuses to email a document when the company has no way to send it: no
+ * active Email integration, and no server mail on this server. The app offers
+ * Email on the same rule (`withEmailDelivery`); this holds it for the API and
+ * MCP too, before anything is finalized or posted. Without it the email job
+ * would send nothing while the document reads as sent.
+ */
+export async function refuseWithoutEmailDelivery(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  const integration = await ctx.asSystem.supabase
+    .from("companyIntegration")
+    .select("active, metadata")
+    .eq("id", Email.id)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  if (integration.error) {
+    return new InternalFailure({
+      message: "Failed to read the company's Email settings",
+      cause: integration.error
+    });
+  }
+  return resolveEmailDelivery(integration.data, SERVER_MAIL_CONFIGURED)
+    ? null
+    : new RuleRefusal({ message: NO_EMAIL_DELIVERY });
 }
 
 /**

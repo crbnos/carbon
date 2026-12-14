@@ -12958,7 +12958,7 @@ msgstr "\"Yanıtla\" başlığı olarak ayarlanacak e-posta adresi"
 msgid "Email Domains"
 msgstr "E-posta Etki Alanları"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
 msgstr ""
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "Bu muhasebe belgesinin uygulandığı faturalar. Belgeyi açmak için bi
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "Faturalar Muhasebeleştirilecek ancak e-posta yoluyla gönderilmeyecek — İlgili kişinin e-posta adresi yok"
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr ""
 
 msgid "Invoicing"
 msgstr "Faturalama"
@@ -29775,6 +29778,9 @@ msgstr "Raporlar, muhasebe fişleri, muhasebe dönemleri, amortisman çalıştı
 
 msgid "Set up authenticator app"
 msgstr "Doğrulayıcı uygulamayı ayarla"
+
+msgid "Set up Email"
+msgstr ""
 
 msgid "Set up Email in Integrations first"
 msgstr ""

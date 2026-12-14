@@ -12958,7 +12958,7 @@ msgstr "Адрес электронной почты для установки �
 msgid "Email Domains"
 msgstr "Домены электронной почты"
 
-msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgid "Email isn't set up"
 msgstr ""
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
@@ -17053,6 +17053,9 @@ msgstr "Счета-фактуры, к которым применена эта �
 
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "Счет-фактуры будут проведены, но не отправлены по электронной почте — контактное лицо не имеет адреса электронной почты"
+
+msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
+msgstr ""
 
 msgid "Invoicing"
 msgstr "Выставление счетов"
@@ -29775,6 +29778,9 @@ msgstr "Настройте бухгалтерию для использован�
 
 msgid "Set up authenticator app"
 msgstr "Установить приложение аутентификации"
+
+msgid "Set up Email"
+msgstr ""
 
 msgid "Set up Email in Integrations first"
 msgstr ""

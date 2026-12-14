@@ -23,6 +23,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import type { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
 import { formatDate } from "@carbon/utils/date";
+import { INVOICE_SEND_NOT_CONFIGURED } from "@carbon/utils/invoice-send";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -34,6 +35,7 @@ import {
   LuEye,
   LuFile,
   LuFileText,
+  LuMail,
   LuSend,
   LuTicketX,
   LuTrash,
@@ -365,6 +367,14 @@ const SalesInvoiceHeader = () => {
           <Trans>Not sent</Trans>
         </Status>
       )}
+      {showNotSent &&
+        salesInvoice.sendError === INVOICE_SEND_NOT_CONFIGURED && (
+          <Button asChild variant="secondary" size="sm" leftIcon={<LuMail />}>
+            <Link to={path.to.integrations}>
+              <Trans>Set up Email</Trans>
+            </Link>
+          </Button>
+        )}
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a
           href={routeData.stripeInvoiceUrl}
