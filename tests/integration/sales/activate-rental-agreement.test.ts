@@ -21,6 +21,7 @@ import {
   activateRentalAgreement,
   createRentalAgreement,
   createRentalAgreementLine,
+  deleteRentalAgreement,
   setRentalAgreementStatus
 } from "~/modules/sales/sales.server";
 
@@ -517,3 +518,79 @@ test.for(["On Rent", "invoiced"] as const)(
     expect(await f.state(id)).toMatchObject({ status: "Active", periods: 12 });
   }
 );
+
+test("a Draft or never-activated agreement is deleted; an activated one, or one holding a deposit, is kept", async ({
+  company,
+  client
+}) => {
+  const f = await fleet(company, client);
+  const remove = (rentalAgreementId: string) =>
+    deleteRentalAgreement(f.ctx, { rentalAgreementId });
+  const exists = async (id: string) =>
+    (await company.db
+      .selectFrom("rentalAgreement")
+      .select("id")
+      .where("id", "=", id)
+      .executeTakeFirst()) !== undefined;
+
+  // A Draft with no deposit is deleted, not cancelled.
+  const draft = await f.agreement();
+  expect(
+    (await setRentalAgreementStatus(f.ctx, { id: draft, intent: "cancel" }))
+      .error
+  ).toMatchObject({ category: "rule" });
+  unwrap(await remove(draft));
+  expect(await exists(draft)).toBe(false);
+
+  // Cancelled after activation: it billed, so it is kept.
+  const activated = await f.agreement();
+  unwrap(await f.addUnit(activated, await f.unit("FA-1"), 1500));
+  unwrap(await activateRentalAgreement(f.ctx, { id: activated }));
+  unwrap(
+    await setRentalAgreementStatus(f.ctx, { id: activated, intent: "cancel" })
+  );
+  expect((await remove(activated)).error).toMatchObject({ category: "rule" });
+  expect(await exists(activated)).toBe(true);
+
+  // A Draft holding a deposit is cancelled and kept until the deposit is voided.
+  const deposited = await f.agreement();
+  const paymentId = `${company.prefix}-deposit`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("payment")
+      .values({
+        id: paymentId,
+        paymentId: "PAY-1",
+        paymentType: "Receipt",
+        customerId: company.customerId,
+        paymentDate: "2026-10-01",
+        currencyCode: "USD",
+        totalAmount: 500,
+        exchangeRate: 1,
+        bankAccount: f.account("fleet"),
+        status: "Posted",
+        rentalAgreementId: deposited,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  expect((await remove(deposited)).error).toMatchObject({
+    category: "rule",
+    message: expect.stringContaining("deposit")
+  });
+  unwrap(
+    await setRentalAgreementStatus(f.ctx, { id: deposited, intent: "cancel" })
+  );
+  expect((await remove(deposited)).error).toMatchObject({ category: "rule" });
+
+  await seed(company, (trx) =>
+    trx
+      .updateTable("payment")
+      .set({ status: "Voided" })
+      .where("id", "=", paymentId)
+      .execute()
+  );
+  unwrap(await remove(deposited));
+  expect(await exists(deposited)).toBe(false);
+});
