@@ -8605,6 +8605,9 @@ msgstr "Operator Konsoli"
 msgid "Console Operator Created"
 msgstr "Operator konsoli utworzony"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Budowa w toku"
 
@@ -22914,9 +22917,6 @@ msgstr "Otwarty"
 msgid "Opening"
 msgstr "Otwarcie"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Otwarcie operacji uruchamia jej timer, więc czas jest liczony od momentu, gdy praca się zaczyna."
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Saldo otwarcia amortyzacji już zaksięgowanej przed dodaniem tego zasobu do Carbon (użyj 0 dla nowych przejęć)."
 
@@ -30797,8 +30797,8 @@ msgstr "Początek roku podatkowego"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Rozpocznij ilości przyjęcia od zera"
 
-msgid "Start the timer automatically"
-msgstr "Uruchom czasomierz automatycznie"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "Czas rozpoczęcia"
@@ -32859,6 +32859,9 @@ msgstr "Pierwszy dzień, od którego obowiązuje składnik podatku; puste pole o
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Pierwszy dzień miesiąca leasingu (dzień {commencementDay}), w którym rozpoczyna się okres płatności, po ostatnim zaksięgowanym cyklu leasingu"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Stała liczba jednostek do zbadania z przodu każdej partii, niezależnie od wielkości partii."
 
@@ -33779,9 +33782,6 @@ msgstr "Tekst twojej wiadomości. W przypadku korzystania z bloków Block Kit je
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Wątek, który łączy RFQ sprzedaży, jej wycenę i wynikające z tego zamówienie sprzedaży - połączenie, a nie dokument ze swoim statusem."
-
-msgid "The timer starts automatically"
-msgstr "Timer uruchamia się automatycznie"
 
 msgid "The timer starts manually"
 msgstr "Timer uruchamia się ręcznie"

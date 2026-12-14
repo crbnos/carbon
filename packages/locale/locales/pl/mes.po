@@ -281,9 +281,6 @@ msgstr "{station} zgłosiło zapotrzebowanie na to. Nic nie zostanie dostarczone
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} w zapasie, bez pojemnika"
 
-msgid "{workTypeLabel} timer started"
-msgstr "Uruchomiono licznik: {workTypeLabel}"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"

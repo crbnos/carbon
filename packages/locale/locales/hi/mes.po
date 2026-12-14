@@ -281,9 +281,6 @@ msgstr "{station} ने इसका अनुरोध किया था। 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
 
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} टाइमर शुरू हुआ"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} घंटे"

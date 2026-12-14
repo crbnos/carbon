@@ -8605,6 +8605,9 @@ msgstr "Opérateur Console"
 msgid "Console Operator Created"
 msgstr "Opérateur console créé"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Immobilisation en cours de construction"
 
@@ -22914,9 +22917,6 @@ msgstr "Ouvert"
 msgid "Opening"
 msgstr "Ouverture"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Ouvrir une opération démarre son chronomètre, donc le temps est suivi à partir du moment où le travail commence."
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Solde d'ouverture de l'amortissement déjà comptabilisé avant l'ajout de cet actif à Carbon (utilisez 0 pour les nouvelles acquisitions)."
 
@@ -30797,8 +30797,8 @@ msgstr "Début de l'année fiscale"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Initialiser les quantités de réception à zéro"
 
-msgid "Start the timer automatically"
-msgstr "Démarrer le minuteur automatiquement"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "Heure de début"
@@ -32859,6 +32859,9 @@ msgstr "Premier jour d'application d'un composant de taxe ; si ce champ est vide
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Le premier jour du mois de location (jour {commencementDay}) où une période de paiement commence, après la dernière exécution de location comptabilisée"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Le nombre fixe d'unités à inspecter à partir de l'avant de chaque lot, quel que soit la taille du lot."
 
@@ -33779,9 +33782,6 @@ msgstr "Le texte de votre message. Lors de l'utilisation de blocs Block Kit, cel
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Le fil qui lie une RFQ de vente, son devis et la commande client résultante - une jointure, pas un document avec son propre statut."
-
-msgid "The timer starts automatically"
-msgstr "Le chronomètre démarre automatiquement"
 
 msgid "The timer starts manually"
 msgstr "Le chronomètre démarre manuellement"

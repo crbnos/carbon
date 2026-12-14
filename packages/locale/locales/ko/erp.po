@@ -8605,6 +8605,9 @@ msgstr "콘솔 작업자"
 msgid "Console Operator Created"
 msgstr "콘솔 작업자가 생성되었습니다"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "진행 중인 건설"
 
@@ -22914,9 +22917,6 @@ msgstr "열림"
 msgid "Opening"
 msgstr "기초"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "작업을 열면 타이머가 시작되므로 작업이 시작되는 순간부터 시간이 추적됩니다."
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "이 자산이 Carbon에 등록되기 전에 이미 계상된 감가상각의 기초 잔액입니다(신규 취득 자산은 0을 사용하세요)."
 
@@ -30797,8 +30797,8 @@ msgstr "회계연도 시작"
 msgid "Start Receipt Quantities at Zero"
 msgstr "입고 수량을 0으로 시작"
 
-msgid "Start the timer automatically"
-msgstr "타이머 자동 시작"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "시작 시간"
@@ -32859,6 +32859,9 @@ msgstr "세금 구성 요소가 적용되는 첫 날입니다. 비워 두면 항
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "마지막 전기됨 리스 실행 후 지불 기간이 시작되는 리스 월의 첫 날(일 {commencementDay})"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "로트 크기와 관계없이 각 로트의 앞부분에서 검사할 고정된 유닛 수입니다."
 
@@ -33779,9 +33782,6 @@ msgstr "메시지의 텍스트입니다. Block Kit 블록을 사용할 때 알�
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "영업 견적 요청, 그 견적서, 그리고 결과 수주를 연결하는 스레드입니다. 자체 상태가 있는 문서가 아니라 조인입니다."
-
-msgid "The timer starts automatically"
-msgstr "타이머가 자동으로 시작됨"
 
 msgid "The timer starts manually"
 msgstr "타이머가 수동으로 시작됨"

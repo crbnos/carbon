@@ -8605,6 +8605,9 @@ msgstr "Konsol Operatörü"
 msgid "Console Operator Created"
 msgstr "Konsol operatörü oluşturuldu"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "İnşaat Halinde"
 
@@ -22914,9 +22917,6 @@ msgstr "Açık"
 msgid "Opening"
 msgstr "Açılış"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Bir operasyonu açmak zamanlayıcısını başlatır, böylece zaman çalışma başladığı andan itibaren izlenir."
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Bu varlık Carbon'a eklenmeden önce zaten deftere geçirilmiş amortismanın açılış bakiyesi (yeni satın almalar için 0 kullanın)."
 
@@ -30797,8 +30797,8 @@ msgstr "Vergi Yılı Başlangıcı"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Mal Kabul Miktarlarını Sıfırdan Başlat"
 
-msgid "Start the timer automatically"
-msgstr "Saati otomatik olarak başlat"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "Başlangıç Saati"
@@ -32859,6 +32859,9 @@ msgstr "Vergi bileşeninin uygulanmaya başladığı ilk gün; boş bırakılır
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Kiralama ayının ilk günü (gün {commencementDay}) — son muhasebeleştirilmiş kiralama çalıştırmasından sonra ödeme döneminin başladığı gün"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Parti büyüklüğüne bakılmaksızın her Lot'un başından muayene edilecek sabit Adet sayısı."
 
@@ -33779,9 +33782,6 @@ msgstr "İletinizin metni. Block Kit blokları kullanırken, bu bildirimler içi
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Satış RFQ'sunu, kendi alıntısını ve ortaya çıkan satış siparişini bağlayan iş parçacığı - bir birleştirme, kendi durumu olan bir belge değildir."
-
-msgid "The timer starts automatically"
-msgstr "Zamanlayıcı otomatik olarak başlar"
 
 msgid "The timer starts manually"
 msgstr "Zamanlayıcı manuel olarak başlar"

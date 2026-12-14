@@ -8605,6 +8605,9 @@ msgstr "コンソールオペレーター"
 msgid "Console Operator Created"
 msgstr "コンソールオペレーターが作成されました"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "建設中資産"
 
@@ -22914,9 +22917,6 @@ msgstr "開いている"
 msgid "Opening"
 msgstr "開始残高"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "操作を開くとそのタイマーが開始され、作業開始時点から時間が追跡されます。"
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "このアセットがCarbonに追加される前に既に予約されていた減価償却の期首残高（新規取得の場合は0を使用してください）。"
 
@@ -30797,8 +30797,8 @@ msgstr "税年度の開始"
 msgid "Start Receipt Quantities at Zero"
 msgstr "入荷数量をゼロから開始"
 
-msgid "Start the timer automatically"
-msgstr "タイマーを自動的に開始"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "開始時刻"
@@ -32859,6 +32859,9 @@ msgstr "税コンポーネントが適用される最初の日。空欄の場合
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "最後に転記済のリース実行の後の、支払期間が開始されるリース月の初日（{commencementDay}日）"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "ロットサイズに関係なく、各ロットの前面から検査する固定単位数。"
 
@@ -33779,9 +33782,6 @@ msgstr "メッセージのテキスト。Block Kit ブロックを使用する�
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "販売見積依頼、その見積、および結果の受注をリンクするスレッド — 独自ステータスを持つ文書ではなく、結合です。"
-
-msgid "The timer starts automatically"
-msgstr "タイマーが自動的に開始されます"
 
 msgid "The timer starts manually"
 msgstr "タイマーが手動で開始されます"

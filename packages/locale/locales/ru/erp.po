@@ -8605,6 +8605,9 @@ msgstr "Оператор консоли"
 msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Активы в процессе строительства"
 
@@ -22914,9 +22917,6 @@ msgstr "Открыт"
 msgid "Opening"
 msgstr "Открытие"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Открытие операции запускает её таймер, поэтому время отсчитывается с момента начала работы."
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Начальный остаток амортизации, уже учтенный до добавления этого актива в Carbon (используйте 0 для новых приобретений)."
 
@@ -30797,8 +30797,8 @@ msgstr "Начало налогового года"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Начинать полученные количества с нуля"
 
-msgid "Start the timer automatically"
-msgstr "Автоматически запустить таймер"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "Время начала"
@@ -32859,6 +32859,9 @@ msgstr "Первый день, с которого действует компо
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Первый день месяца аренды (день {commencementDay}), когда начинается период платежей, после последнего проведенного запуска аренды"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Фиксированное количество единиц для проверки с передней части каждой партии, независимо от размера партии."
 
@@ -33779,9 +33782,6 @@ msgstr "Текст вашего сообщения. При использова�
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Цепь, связывающая запрос цен продаж, его коммерческое предложение и результирующий заказ покупателя — соединение, а не документ со своим собственным статусом."
-
-msgid "The timer starts automatically"
-msgstr "Таймер запускается автоматически"
 
 msgid "The timer starts manually"
 msgstr "Таймер запускается вручную"

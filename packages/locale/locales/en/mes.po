@@ -281,9 +281,6 @@ msgstr "{station} asked for it. Nothing is delivered, and the request leaves the
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
 
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} timer started"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"

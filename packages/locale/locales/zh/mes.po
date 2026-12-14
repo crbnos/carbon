@@ -281,9 +281,6 @@ msgstr "{station} 提出了此需求。不会送料，该请求将从看板中�
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
 
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel}计时已开始"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} 小时"
