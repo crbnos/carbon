@@ -54,9 +54,9 @@ function timerDeps(
 }
 
 /**
- * The first open of an operation starts the operator's timer
- * (`autoStartOperationTimer`). Quiet when nothing starts, or a Start check
- * refuses: the operator can still press Start and see why.
+ * The first open of an operation on a console terminal starts the operator's
+ * timer (`autoStartOperationTimer`). Quiet when nothing starts, or a Start
+ * check refuses: the operator can still press Start and see why.
  */
 export async function autoStartTimerAction(
   deps: ProductionEventDeps,
@@ -64,14 +64,17 @@ export async function autoStartTimerAction(
     request,
     companyId,
     userId,
+    consoleMode,
     jobOperationId
   }: {
     request: Request;
     companyId: string;
     userId: string;
+    consoleMode: boolean;
     jobOperationId: string;
   }
 ) {
+  if (!consoleMode) return data({ started: false });
   const started = await autoStartOperationTimer(
     timerDeps(deps, { companyId, userId }),
     { companyId, employeeId: userId, jobOperationId }

@@ -24,7 +24,7 @@ import {
 } from "@carbon/react";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   LuCheck,
   LuCheckCheck,
@@ -60,7 +60,7 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
+import { ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
@@ -364,10 +364,6 @@ export function InspectionView({
     if ((operation.machineDuration ?? 0) > 0) list.push("Machine");
     return list.length > 0 ? list : ["Labor"];
   }, [operation]);
-
-  const autoWorkType: WorkType = workTypes.includes("Labor")
-    ? "Labor"
-    : workTypes[0];
 
   const user = useUser();
   const openEventForWorkType = useCallback(
@@ -817,19 +813,6 @@ export function InspectionView({
         </BottomSheetContent>
       </BottomSheet>
       {scrapParts.modal}
-
-      {/* Inspecting is work: start the labor clock on open unless the
-          operator is already clocked in (a colleague's clock does not count).
-          Always on for inspections, independent of the company-level
-          autoStartOperationTimer setting. Mounted whatever the blocks, so a
-          block that clears later never starts a timer. */}
-      <AutoTimer
-        operationId={operationId}
-        enabled={autoStartAllowed(gates)}
-        workType={autoWorkType}
-        workCenterId={operation.workCenterId ?? undefined}
-        openEvent={clockedInEvent(events, autoWorkType, user.id) ?? null}
-      />
     </div>
   );
 }
@@ -1080,69 +1063,6 @@ function ActionSheetButton({
       {icon}
       <span className="text-base/6 font-medium">{label}</span>
     </button>
-  );
-}
-
-// Passive operation timer (opt-in) — same one-shot contract as the assembly
-// view's AutoTimer: auto-starts the operator's production event on open,
-// never auto-ends one.
-function AutoTimer({
-  operationId,
-  enabled,
-  workType,
-  workCenterId,
-  openEvent
-}: {
-  operationId: string;
-  enabled: boolean;
-  workType: WorkType;
-  workCenterId?: string;
-  openEvent: { id: string; startTime: string } | null;
-}) {
-  const { t } = useLingui();
-  const fetcher = useFetcher();
-  const startedRef = useRef(false);
-  // "submitted" once the auto-start is sent, "announced" once it landed;
-  // "done" after the first pause, so a later manual start isn't re-announced.
-  const [phase, setPhase] = useState<
-    "idle" | "submitted" | "announced" | "done"
-  >("idle");
-
-  const busy = fetcher.state !== "idle";
-  const running = !!openEvent;
-  const workTypeLabel = {
-    Setup: t`Setup`,
-    Labor: t`Labor`,
-    Machine: t`Machine`
-  }[workType];
-
-  // Decided once, when the view opens: a later change of `enabled` never starts it.
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    if (!enabled || running || busy) return;
-    const fd = new FormData();
-    fd.set("jobOperationId", operationId);
-    fd.set("type", workType);
-    fd.set("action", "Start");
-    fd.set("exclusive", "true");
-    if (workCenterId) fd.set("workCenterId", workCenterId);
-    fetcher.submit(fd, { method: "post", action: path.to.productionEvent });
-    setPhase("submitted");
-    // oxlint-disable-next-line react/exhaustive-deps -- one-shot on open
-  }, []);
-
-  useEffect(() => {
-    if (phase === "submitted" && !busy && running) setPhase("announced");
-    if (phase === "announced" && !running) setPhase("done");
-  }, [phase, busy, running]);
-
-  // The start happens without a press, so say so once it has landed. The
-  // region is mounted empty first: a live region announces changes only.
-  return (
-    <div role="status" className="sr-only">
-      {phase === "announced" ? t`${workTypeLabel} timer started` : ""}
-    </div>
   );
 }
 

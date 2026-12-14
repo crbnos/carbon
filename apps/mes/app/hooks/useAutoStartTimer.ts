@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { useRouteData } from "@carbon/react";
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { path } from "#/utils/path";
@@ -22,19 +23,26 @@ export function autoStartDecision(
 
 /**
  * Asks the server once per operation to start the operator's timer on its
- * first open. `untouched` is only a hint (no time on the operation yet, and
- * nothing blocks a Start) that saves a request; the server decides.
+ * first open, on a console terminal whose company has it on. `untouched` and
+ * the shell's `autoStartOperationTimer` are only hints (no time on the
+ * operation yet, nothing blocks a Start) that save a request; the server
+ * decides.
  */
 export function useAutoStartTimer(operationId: string, untouched: boolean) {
   const { submit } = useFetcher();
   const asked = useRef<string | null>(null);
+  const enabled =
+    useRouteData<{ autoStartOperationTimer?: boolean }>(
+      path.to.authenticatedRoot
+    )?.autoStartOperationTimer === true;
+  const wanted = enabled && untouched;
   useEffect(() => {
-    const decision = autoStartDecision(asked.current, operationId, untouched);
+    const decision = autoStartDecision(asked.current, operationId, wanted);
     asked.current = decision.asked;
     if (!decision.submit) return;
     submit(
       {},
       { method: "post", action: path.to.autoStartOperation(operationId) }
     );
-  }, [operationId, untouched, submit]);
+  }, [operationId, wanted, submit]);
 }

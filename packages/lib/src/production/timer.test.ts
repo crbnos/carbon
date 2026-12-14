@@ -781,6 +781,7 @@ describe("endOperationTimer", () => {
 });
 
 describe("autoStartOperationTimer", () => {
+  const on = { companySettings: [{ id: "co", autoStartOperationTimer: true }] };
   const autoStart = (fake: ReturnType<typeof fakeClient>) =>
     autoStartOperationTimer(depsOf(fake).deps, {
       companyId: "co",
@@ -796,7 +797,7 @@ describe("autoStartOperationTimer", () => {
   ])(
     "starts the first planned type of an untouched operation (%o)",
     async (planned, type) => {
-      const fake = floor({ operation: { ...times, ...planned } });
+      const fake = floor({ operation: { ...times, ...planned }, extra: on });
       expect(await autoStart(fake)).toMatchObject({
         ok: true,
         started: true,
@@ -811,10 +812,23 @@ describe("autoStartOperationTimer", () => {
     }
   );
 
+  it.each([[[]], [[{ id: "co", autoStartOperationTimer: false }]]])(
+    "starts nothing while the company has it off (%o)",
+    async (rows) => {
+      const fake = floor({
+        operation: times,
+        extra: { companySettings: rows }
+      });
+      expect(await autoStart(fake)).toEqual({ ok: true, started: false });
+      expect(fake.writes()).toEqual([]);
+    }
+  );
+
   it("starts nothing once anyone has clocked time on the operation", async () => {
     const fake = floor({
       operation: times,
       extra: {
+        ...on,
         productionEvent: [
           {
             id: "ev_1",
@@ -834,7 +848,7 @@ describe("autoStartOperationTimer", () => {
     { status: "Canceled" },
     { jobOperationBatchId: "bat_1" }
   ])("starts nothing for %o", async (operation) => {
-    const fake = floor({ operation: { ...times, ...operation } });
+    const fake = floor({ operation: { ...times, ...operation }, extra: on });
     expect(await autoStart(fake)).toEqual({ ok: true, started: false });
     expect(fake.writes()).toEqual([]);
   });
@@ -842,7 +856,11 @@ describe("autoStartOperationTimer", () => {
   it("starts nothing on an operation out of step order under Warn", async () => {
     const fake = floor({
       operation: times,
-      policy: "Warn",
+      extra: {
+        companySettings: [
+          { id: "co", autoStartOperationTimer: true, stepOrderPolicy: "Warn" }
+        ]
+      },
       predecessors: [
         { id: "op_0", description: "Prepare", order: 1, status: "Ready" }
       ]

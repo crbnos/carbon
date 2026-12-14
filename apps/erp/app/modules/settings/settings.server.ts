@@ -444,9 +444,10 @@ export const updateItemsSettings = defineServiceFn({
  *
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified when an
- * inventory or a sales job completes, whether opening an operation starts its
- * timer, after how many idle minutes an operation screen asks whether the
- * operator is still working and stops their timer when nobody answers (null
+ * inventory or a sales job completes, whether the first open of an operation
+ * on a console terminal starts its timer, after how many idle minutes an
+ * operation screen asks whether the operator is still working and stops their
+ * timer when nobody answers (null
  * turns the check off), whether the job traveler lists materials and operations, whether
  * tracked material is pre-selected without a picking list, when a produced
  * unit draws its serial number (when the job is created, when it is released,

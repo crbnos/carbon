@@ -8560,6 +8560,9 @@ msgstr "Console Operator"
 msgid "Console Operator Created"
 msgstr "Console Operator Created"
 
+msgid "Console terminals start the timer"
+msgstr "Console terminals start the timer"
+
 msgid "Construction in Progress"
 msgstr "Construction in Progress"
 
@@ -22836,9 +22839,6 @@ msgstr "Opened"
 msgid "Opening"
 msgstr "Opening"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Opening an operation starts its timer, so time is tracked from the moment work begins."
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 
@@ -30699,8 +30699,8 @@ msgstr "Start of Tax Year"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Start Receipt Quantities at Zero"
 
-msgid "Start the timer automatically"
-msgstr "Start the timer automatically"
+msgid "Start the timer on a console terminal"
+msgstr "Start the timer on a console terminal"
 
 msgid "Start Time"
 msgstr "Start Time"
@@ -32758,6 +32758,9 @@ msgstr "The first day a tax component applies; empty means it has always applied
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 
@@ -33678,9 +33681,6 @@ msgstr "The text of your message. When using Block Kit blocks, this is used as a
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
-
-msgid "The timer starts automatically"
-msgstr "The timer starts automatically"
 
 msgid "The timer starts manually"
 msgstr "The timer starts manually"

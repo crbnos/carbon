@@ -8560,6 +8560,9 @@ msgstr "कंसोल ऑपरेटर"
 msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
 
+msgid "Console terminals start the timer"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "निर्माण प्रगति में"
 
@@ -22836,9 +22839,6 @@ msgstr "खुला हुआ"
 msgid "Opening"
 msgstr "शुरुआती"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "किसी ऑपरेशन को खोलने से इसका टाइमर शुरू हो जाता है, इसलिए काम शुरू होने के समय से समय ट्रैक किया जाता है।"
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "इस संपत्ति को Carbon में जोड़े जाने से पहले दर्ज मूल्यह्रास का प्रारंभिक शेष (नई खरीद के लिए 0 का उपयोग करें)।"
 
@@ -30699,8 +30699,8 @@ msgstr "कर वर्ष की शुरुआत"
 msgid "Start Receipt Quantities at Zero"
 msgstr "प्राप्ति मात्रा को शून्य से शुरू करें"
 
-msgid "Start the timer automatically"
-msgstr "टाइमर को स्वचालित रूप से शुरू करें"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "शुरुआत का समय"
@@ -32758,6 +32758,9 @@ msgstr "वह पहला दिन जब कर घटक लागू ह�
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "पट्टे के महीने का पहला दिन (दिन {commencementDay}) जहां भुगतान अवधि शुरू होती है, अंतिम पोस्ट की गई पट्टे की अवधि के बाद"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "लॉट के आगे से निरीक्षण करने के लिए इकाइयों की निश्चित संख्या, लॉट के आकार की परवाह किए बिना।"
 
@@ -33678,9 +33681,6 @@ msgstr "आपके संदेश का पाठ। Block Kit ब्लॉ�
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "बिक्री RFQ, इसके कोटेशन, और परिणामी विक्रय आदेश को जोड़ने वाली श्रृंखला — एक संबंध, अपनी स्थिति के साथ एक दस्तावेज़ नहीं।"
-
-msgid "The timer starts automatically"
-msgstr "टाइमर स्वचालित रूप से शुरू होता है"
 
 msgid "The timer starts manually"
 msgstr "टाइमर मैन्युअल रूप से शुरू होता है"

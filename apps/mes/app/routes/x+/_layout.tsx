@@ -203,7 +203,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     client
       .from("companySettings")
       .select(
-        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes"
+        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes, autoStartOperationTimer"
       )
       .eq("id", companyId)
       .single(),
@@ -333,6 +333,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     consoleEnabled,
     canEnterConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
+    // A hint for `useAutoStartTimer`; the auto-start route decides.
+    autoStartOperationTimer:
+      consoleEnabled &&
+      consoleMode &&
+      companySettings.data?.autoStartOperationTimer === true,
     location: locationId,
     locationEmployeeIds,
     locations: locations.data ?? [],

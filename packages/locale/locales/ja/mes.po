@@ -281,9 +281,6 @@ msgstr "{station} がこれを依頼しました。納品は行われず、依�
 msgid "{unbinned} in stock, in no bin"
 msgstr "在庫 {unbinned}、ビンなし"
 
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel}タイマーを開始しました"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"

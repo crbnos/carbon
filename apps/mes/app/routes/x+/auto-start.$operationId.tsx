@@ -16,10 +16,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
-  const { client, companyId, userId, permissions } = await authorize(
-    request,
-    {}
-  );
+  const { client, companyId, userId, consoleMode, permissions } =
+    await authorize(request, {});
   return autoStartTimerAction(
     {
       client,
@@ -28,6 +26,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       permitted: async (gate) => holdsGate(permissions, gate, companyId),
       numberUnit: assignSerialNumberOnFirstTouch
     },
-    { request, companyId, userId, jobOperationId: operationId }
+    { request, companyId, userId, consoleMode, jobOperationId: operationId }
   );
 }

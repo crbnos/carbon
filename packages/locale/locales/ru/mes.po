@@ -281,9 +281,6 @@ msgstr "{station} запросил это. Ничего не доставляе�
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
 
-msgid "{workTypeLabel} timer started"
-msgstr "Таймер: {workTypeLabel} запущен"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} ч"
