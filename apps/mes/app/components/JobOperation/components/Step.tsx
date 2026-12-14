@@ -21,7 +21,7 @@ import {
   Button,
   Checkbox,
   cn,
-  generateHTML,
+  RichText,
   HStack,
   IconButton,
   ImageZoomViewer,
@@ -470,11 +470,9 @@ export function StepMedia({
         </div>
       )}
       {showDescription && (
-        <div
+        <RichText
           className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-          dangerouslySetInnerHTML={{
-            __html: generateHTML(description as JSONContent)
-          }}
+          content={description as JSONContent}
         />
       )}
       {mentionIds.length > 0 && <ItemsSummaryTable itemsIds={mentionIds} />}
@@ -941,11 +939,9 @@ function RecordBody({
         )}
         <VStack spacing={4}>
           {hasStepDescription(attribute.description) && (
-            <div
+            <RichText
               className="flex flex-col gap-2"
-              dangerouslySetInnerHTML={{
-                __html: generateHTML(attribute.description as JSONContent)
-              }}
+              content={attribute.description as JSONContent}
             />
           )}
           {attribute.type === "Value" && (

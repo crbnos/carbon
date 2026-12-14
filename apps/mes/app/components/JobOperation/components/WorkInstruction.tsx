@@ -16,7 +16,7 @@ import {
 import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import { type ReactNode, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import {
   LuGitBranchPlus,
   LuPackageSearch,
@@ -85,6 +85,7 @@ function PartMention({
   const [items] = useItems();
   const [mode, setMode] = useState<Mode>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const peekTimer = useRef<ReturnType<typeof setTimeout>>();
   // A menu closed from outside leaves focus where the operator put it, as
   // Radix does for a trigger; so does an action, whose dialog takes focus,
@@ -93,7 +94,7 @@ function PartMention({
 
   const open = (next: Mode) => {
     clearTimeout(peekTimer.current);
-    refocus.current = next === "menu";
+    if (next) refocus.current = next === "menu";
     setMode(next);
   };
   const run = <T,>(action: (arg: T) => void) => {
@@ -105,6 +106,14 @@ function PartMention({
   };
 
   const peek = mode === "peek";
+  // A peek stays open while the pointer is on the chip or its card (Radix
+  // wraps the card, so the wrapper counts), and closes once it is on neither.
+  const onPointerLeave = (event: PointerEvent) => {
+    clearTimeout(peekTimer.current);
+    const to = event.relatedTarget as Node | null;
+    const onCard = cardRef.current?.parentElement?.contains(to);
+    if (peek && !onCard && !buttonRef.current?.contains(to)) open(null);
+  };
   const material = mode ? materialForItem(materials, id, operationId) : null;
   const name = items.find((i) => i.id === id)?.name || label;
 
@@ -124,21 +133,22 @@ function PartMention({
             if (event.pointerType !== "mouse" || mode === "menu") return;
             peekTimer.current = setTimeout(() => open("peek"), PEEK_DELAY_MS);
           }}
-          onPointerLeave={() => {
-            clearTimeout(peekTimer.current);
-            if (peek) open(null);
-          }}
+          onPointerLeave={onPointerLeave}
         >
           @{label}
         </button>
       </PopoverAnchor>
       {mode && (
         <PopoverContent
+          ref={cardRef}
           side="top"
           className={cn(
             "w-96 overflow-hidden rounded-xl p-0 shadow-2xl",
-            peek && "pointer-events-none"
+            peek && "cursor-pointer"
           )}
+          onPointerLeave={onPointerLeave}
+          // The peek's footer offers the actions: a click on it opens them.
+          onClick={() => peek && open("menu")}
           // A peek follows the pointer; only the menu takes focus.
           onOpenAutoFocus={(event) => peek && event.preventDefault()}
           onInteractOutside={(event) => {
