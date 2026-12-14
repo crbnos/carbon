@@ -953,6 +953,11 @@ export const purchaseInvoiceRampBillValidator = z.object({
     .min(1, { message: "Ramp bill link or ID is required" })
 });
 
+/** Moving a posted purchase invoice to another posting date. */
+export const purchaseInvoicePostingDateValidator = z.object({
+  postingDate: z.iso.date({ message: "Posting date is required" })
+});
+
 /** Posting a purchase invoice: the day it posts on, and whether its receipt
  *  waits for serial or batch numbers. */
 export const purchaseInvoicePostValidator = z.object({

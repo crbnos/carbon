@@ -73077,6 +73077,9 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -73184,6 +73187,9 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -73243,6 +73249,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
           },
           {
             $ref: "#/parameters/body.purchaseRequisition"
@@ -181362,6 +181371,10 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        materialRequestId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -245735,6 +245748,12 @@ export default {
     },
     "rowFilter.purchaseRequisition.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.materialRequestId": {
+      name: "materialRequestId",
       required: false,
       in: "query",
       type: "string"

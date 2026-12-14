@@ -69,6 +69,8 @@ To post on a past date, you need Edit on **Journal Entries**. The date must fall
 
 A purchase invoice has a **Posting Date** in the same dialog. It starts at the invoice's **Date Issued**, so the expense lands in the period the supplier billed it. The invoice keeps its **Date Issued** and due date. An invoice for goods on a purchase order can also post on that date when the goods are not yet received, or were received at the invoice's price on or before that date. An invoice posts today when a line with no purchase order receives stock, when its price differs from the receipt, or when it buys a fixed asset, pays a lease or charges a project: those records hold their own dates. When the date issued cannot be used, the dialog posts today and shows the reason.
 
+A posted purchase invoice that landed on the wrong day can move without a void. Open the invoice's menu and click **Change Posting Date**. Carbon posts one journal that takes the invoice off the day it is on and another that books it on the new day, so the old day nets to zero. The invoice keeps its number, payments, due date and Ramp bill. The new date follows the same rules as a post on that date, both accounting periods must be Open, and the date cannot be after the invoice's first payment. You need Edit on Journal Entries.
+
 ### Tax
 
 Each line carries a **"Tax Code"** and a **"Tax Percent"**. A new line takes them from the customer or supplier ([which code a line takes](/docs/reference/accounting#which-code-a-line-takes)), and an invoice made from an order copies the order line's code at its rate on the invoice date.

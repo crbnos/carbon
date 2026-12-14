@@ -429,8 +429,8 @@ msgstr "予備品を追加"
 msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "手持ちの在庫をビンに追加してから、そのビンから納品してください。"
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "ビンに追加"
@@ -849,8 +849,11 @@ msgstr "既定ステーションをクリア"
 msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
 
-msgid "Click to issue or scrap"
-msgstr "クリックして出庫またはスクラップ"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -1417,6 +1420,9 @@ msgstr "結果の保存に失敗しました"
 
 msgid "Failed to save the hours"
 msgstr "時間の保存に失敗しました"
+
+msgid "Failed to send to purchasing"
+msgstr ""
 
 msgid "Failed to submit the week"
 msgstr "週の提出に失敗しました"
@@ -2907,6 +2913,9 @@ msgstr "有給"
 msgid "Purchasing"
 msgstr "購買"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "品質"
 
@@ -3101,6 +3110,9 @@ msgstr "修理可能"
 msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
+msgid "Request"
+msgstr ""
+
 msgid "Request cancelled"
 msgstr "依頼がキャンセルされました"
 
@@ -3112,6 +3124,9 @@ msgstr "依頼を却下しました"
 
 msgid "Request material"
 msgstr "資材を依頼"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリからの6桁コードが必要です。"
@@ -3459,6 +3474,9 @@ msgstr "送信"
 
 msgid "Send to Carbon"
 msgstr "Carbonに送信"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "個別のロット"
