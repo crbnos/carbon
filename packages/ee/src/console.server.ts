@@ -5,11 +5,7 @@
 import { randomInt } from "node:crypto";
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
-import {
-  type Kysely,
-  type KyselyDatabase,
-  withTransaction
-} from "@carbon/database/client";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -73,107 +69,37 @@ export async function isConsoleModeEnabledForCompany(
   });
 }
 
-/** The refusal of a PIN another active person of the company already has. It
- *  never says who: the PIN signs in as that person. */
-export const CONSOLE_PIN_TAKEN = "Someone else already has this PIN";
-
-/** A PIN is 4 digits and some are easy, so a company runs out of free PINs
- *  only past several thousand people; this bounds the draws before that. */
-const MAX_PIN_DRAWS = 100;
-
 /**
- * Whether another active employee of the company already has `pin`. A
- * deactivated person cannot pin in, so their PIN does not count. It compares
- * against every hash of the company, one bcrypt each.
- *
- * @param employeeId - The person the PIN is for, who may keep their own PIN.
- *   Leave it out before the person exists.
- */
-export async function isConsolePinTaken(
-  db: Kysely<KyselyDatabase>,
-  {
-    companyId,
-    employeeId,
-    pin
-  }: { companyId: string; employeeId?: string; pin: string }
-): Promise<boolean> {
-  const result = await sql<{ taken: boolean }>`
-    SELECT EXISTS (
-      SELECT 1
-      FROM "employeePin" ep
-      JOIN "employee" e
-        ON e."id" = ep."employeeId" AND e."companyId" = ep."companyId"
-      WHERE ep."companyId" = ${companyId}
-        AND ep."employeeId" IS DISTINCT FROM ${employeeId ?? null}
-        AND e."active" = true
-        AND ep."pinHash" = extensions.crypt(${pin}, ep."pinHash")
-    ) AS "taken"
-  `.execute(db);
-  return result.rows[0]?.taken === true;
-}
-
-/**
- * Gives a person a console PIN: `pin` when given, else a generated one. No two
- * active people of a company share a PIN: a given PIN someone else has answers
- * `{ taken: true }` and changes nothing, and a generated one skips theirs. PIN
- * writes of a company take turns, so two admins who choose the same PIN at once
- * cannot both get it.
- *
  * Console PINs live in `employeePin` as a bcrypt hash (migration
  * `20260926141957_employee-pin`). That table has RLS on with no policies and no
  * API-role privileges, so it is reachable only over the server's direct Kysely
  * connection — never through a Supabase client, which is why these take `db`.
- * The plaintext PIN exists only in the request that sets it, and the caller
- * shows it to the admin once.
- *
- * @param draw - A random whole number from 0 to 9999, for a generated PIN.
- * @throws When no free PIN turns up in `MAX_PIN_DRAWS` draws, or a write fails.
+ * The plaintext PIN exists only in the request that sets it: the admin chooses
+ * it (`consolePinSchema`) or it is generated here, and it is shown to the admin
+ * once. A generated PIN is never an easy one (`nextConsolePin`). Two people may
+ * have the same PIN: at a console the operator picks their name first.
  */
+export function generateConsolePin(): string {
+  return nextConsolePin(() => randomInt(0, 10000));
+}
+
 export async function setEmployeePin(
   db: Kysely<KyselyDatabase>,
   {
     employeeId,
     companyId,
     pin,
-    updatedBy,
-    draw = () => randomInt(0, 10000)
+    updatedBy
   }: {
     employeeId: string;
     companyId: string;
-    pin?: string;
+    pin: string;
     updatedBy: string;
-    draw?: () => number;
   }
-): Promise<{ pin: string } | { taken: true }> {
-  return withTransaction(db, async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`employee-pin:${companyId}`}, 0))`.execute(
-      trx
-    );
-    const free = async (candidate: string) =>
-      !(await isConsolePinTaken(trx, {
-        companyId,
-        employeeId,
-        pin: candidate
-      }));
-
-    let chosen = pin;
-    if (chosen !== undefined && !(await free(chosen))) {
-      return { taken: true as const };
-    }
-    for (let draws = 0; chosen === undefined; draws++) {
-      if (draws === MAX_PIN_DRAWS) {
-        throw new Error("No free console PIN was found");
-      }
-      const candidate = nextConsolePin(draw);
-      // Each draw needs the answer for the one before it.
-      if (await free(candidate)) chosen = candidate;
-    }
-
-    await sql`SELECT set_employee_pin(${employeeId}, ${companyId}, ${chosen}, ${updatedBy})`.execute(
-      trx
-    );
-    return { pin: chosen };
-  });
+): Promise<void> {
+  await sql`SELECT set_employee_pin(${employeeId}, ${companyId}, ${pin}, ${updatedBy})`.execute(
+    db
+  );
 }
 
 /**
@@ -282,14 +208,15 @@ export async function updateConsoleSetting(
     userId &&
     !(await verifyEmployeePin(db, { employeeId: userId, companyId })).hasPin
   ) {
+    const pin = generateConsolePin();
     try {
-      const set = await setEmployeePin(db, {
+      await setEmployeePin(db, {
         employeeId: userId,
         companyId,
+        pin,
         updatedBy: userId
       });
-      // A generated PIN is never taken; only a chosen one can be.
-      if ("pin" in set) generatedPin = set.pin;
+      generatedPin = pin;
     } catch (err) {
       logger.error("Failed to generate a console PIN for the enabling user", {
         companyId,
