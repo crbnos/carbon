@@ -66,11 +66,27 @@ function serialize(error: TestError): SerializedError {
   };
 }
 
+/** Vitest's reporter, with a test's and a file's time in seconds, as its
+ *  summary prints the run's: a browser test takes seconds, not milliseconds. */
+function inSeconds(reporter: DefaultReporter) {
+  // Private in Vitest's types; it prints the time of both. Vitest still
+  // colours it and decides what is slow: only `25199ms` becomes `25.20s`,
+  // across the escape that dims the unit (`\W[2m`).
+  const own = reporter as unknown as { getDurationPrefix(task: Task): string };
+  const prefix = own.getDurationPrefix.bind(reporter);
+  own.getDurationPrefix = (task) =>
+    prefix(task).replace(
+      /(\d+)(\W\[2m)?ms/,
+      (_, ms: string, dim = "") => `${(Number(ms) / 1000).toFixed(2)}${dim}s`
+    );
+  return reporter;
+}
+
 export default class VitestReporter implements Reporter {
   // A plain field, not a parameter property: Node's type stripping refuses one.
   private readonly slow: number;
   private readonly streams: Pick<VitestReporterOptions, "stdout" | "stderr">;
-  private readonly reporter = new DefaultReporter();
+  private readonly reporter = inSeconds(new DefaultReporter());
   private root = "";
   private files: RunnerTestFile[] = [];
   private tasks = new Map<Suite | TestCase, Task>();

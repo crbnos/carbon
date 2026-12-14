@@ -192,7 +192,9 @@ describe("VitestReporter", () => {
       ],
       2000
     );
-    expect(text).toMatch(/✓ flaky 2200ms \(retry x1\)/);
+    // In seconds, the test's and its file's, as a browser test takes.
+    expect(text).toMatch(/✓ flaky 2\.20s \(retry x1\)/);
+    expect(text).toMatch(/a\.e2e\.ts \(1 test\) 2\.20s/);
     expect(text).toContain("      Tests  1 passed (1)");
     expect(text).not.toContain("Failed Tests");
   });
