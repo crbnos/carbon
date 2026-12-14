@@ -3501,6 +3501,9 @@ msgstr "Dodaj nagłówek"
 msgid "Add Invoice"
 msgstr "Dodaj Fakturę"
 
+msgid "Add it to your app's redirect URLs."
+msgstr "Dodaj go do adresów URL przekierowania w swojej aplikacji."
+
 msgid "Add Item"
 msgstr "Dodaj element"
 
@@ -7070,6 +7073,9 @@ msgstr "Klient Carbon nie znaleziony"
 msgid "Carbon column"
 msgstr "Kolumna Carbon"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon nie mógł odczytać zapisanego sekretu klienta. Połącz Ramp ponownie."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon jest skonfigurowany w taki sposób, w jaki działa Twoja firma, Twoje dane są załadowane, a Twój zespół pewnie go używa. Gdy tak się stanie, będziesz gotowy do uruchomienia."
 
@@ -7096,6 +7102,9 @@ msgstr "Numer części Carbon, potem numer części dostawcy"
 
 msgid "Carbon Posted"
 msgstr "Carbon Zaksięgowano"
+
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon zaksięguje dane demonstracyjne {integrationName} w księdze tej firmy, a pozostaną one tam na stałe. Połącz sandbox wyłącznie z firmą testową."
 
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon zaksięgowuje każdy dokument datowany na ten dzień lub później. Wybierz pierwszy dzień bieżącego okresu lub jeden z 3 okresów przed nim."
@@ -7131,6 +7140,9 @@ msgstr "Tylko dla Carbon · wpisz rzeczywiste cele dla tego klienta. Widzi warto
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Tylko dla Carbon · klient widzi ten tekst, zablokowany."
 
+msgid "Carbon's {integrationName} app"
+msgstr "Aplikacja Carbon {integrationName}"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Domyślne logowanie bez hasła w Carbon: wysłany e-mailem jednorazowy link, który Cię zaloguje po otwarciu, bez hasła do zapamiętania lub ujawnienia."
 
@@ -7142,6 +7154,9 @@ msgstr "Przebieg planowania Carbon zestawia pokrycie wobec zapotrzebowania i roz
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Zlecenie produkcji Carbon — jedno zlecenie produkcyjne tworzy ilość jednego artykułu z jego własnej skopiowanej metody i marszruty."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "Aplikacja Carbon Ramp nie jest tutaj dostępna"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Aplikacja Carbon do pracy na hali, gdzie operatorzy uruchamiają operacje, zgłaszają ilości, wydają materiały i rejestrują czas wobec zwolnionych zleceń produkcyjnych w czasie rzeczywistym."
@@ -7639,6 +7654,9 @@ msgstr "Wybierz sposób dodania pozycji do tego zwrotu."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Wybierz działanie Przenieś przy zapasie, aby wysłać go gdzie indziej, albo Uzupełnij przy jednostce magazynowej, która potrzebuje zapasu."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "Wybierz środowisko: Produkcja albo Sandbox, a następnie połącz ponownie."
+
 msgid "Choose Return To for {unitName}"
 msgstr "Wybierz lokalizację zwrotu dla {unitName}"
 
@@ -7704,6 +7722,9 @@ msgstr "Wybierz swój styl"
 
 msgid "Chosen"
 msgstr "Wybrano"
+
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Wybrane podczas połączenia i stałe dla tej instalacji. Po zsynchronizowaniu dokumentów środowisko jest ustalone dla tej firmy."
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Wybrane podczas połączenia i ustalone dla tej instalacji. Aby to zmienić, odinstaluj i ponownie połącz się w innym trybie."
@@ -7807,6 +7828,12 @@ msgstr "Kliknij lub przeciągnij aby zastąpić"
 msgid "Click to rename"
 msgstr "Kliknij, aby zmienić nazwę"
 
+msgid "Client ID"
+msgstr "ID klienta"
+
+msgid "Client secret"
+msgstr "Sekret klienta"
+
 msgid "CLIN"
 msgstr "CLIN"
 
@@ -7873,6 +7900,9 @@ msgstr "Zamknij raporty"
 
 msgid "Close Status"
 msgstr "Status Zamknięcia"
+
+msgid "Close the dialog and connect again."
+msgstr "Zamknij okno dialogowe i połącz ponownie."
 
 msgid "Closed"
 msgstr "Zamknięty"
@@ -8454,6 +8484,9 @@ msgstr "Potwierdź mapowanie"
 msgid "Confirm Skip"
 msgstr "Potwierdź Pominięcie"
 
+msgid "Confirm this is a test company"
+msgstr "Potwierdź, że to firma testowa"
+
 msgid "Confirm version {version}"
 msgstr "Potwierdź wersję {version}"
 
@@ -8496,6 +8529,9 @@ msgstr "Połącz"
 msgid "Connect {appName}"
 msgstr "Połącz {appName}"
 
+msgid "Connect {integrationName}"
+msgstr "Połącz {integrationName}"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Połącz Carbon ze swoimi narzędziami księgowości, zarządzania projektami, CAD i wieloma innymi."
 
@@ -8508,6 +8544,9 @@ msgstr "Połącz problem Linear"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Podłącz urządzenia do monitorowania maszyn do stanowisk roboczych, aby czas maszynowy był rejestrowany dla załadowanej operacji."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Połącz Ramp w tym środowisku albo użyj do tego innej firmy."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Najpierw połącz Slack w Ustawienia → Integracje."
 
@@ -8519,6 +8558,12 @@ msgstr "Połącz uchwyt Otherwise z węzłem do uruchomienia, gdy żaden warunek
 
 msgid "Connect the outside tools your company already runs on"
 msgstr "Połącz zewnętrzne narzędzia, które Twoja firma już wykorzystuje"
+
+msgid "Connect this integration first"
+msgstr "Najpierw połącz tę integrację"
+
+msgid "Connect this integration from Install"
+msgstr "Połącz tę integrację z karty Instalacja"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Połącz dostawcę tożsamości, wklejając adres URL jego metadanych lub surowy kod XML metadanych — dokładnie jeden z nich."
@@ -8559,6 +8604,9 @@ msgstr "Operator Konsoli"
 
 msgid "Console Operator Created"
 msgstr "Operator konsoli utworzony"
+
+msgid "Console terminals start the timer"
+msgstr ""
 
 msgid "Construction in Progress"
 msgstr "Budowa w toku"
@@ -9031,6 +9079,9 @@ msgstr "Skopiuj numer oferty"
 msgid "Copy quote unique identifier"
 msgstr "Skopiuj unikalny identyfikator oferty"
 
+msgid "Copy redirect URL"
+msgstr "Kopiuj adres URL przekierowania"
+
 msgid "Copy return number"
 msgstr "Skopiuj numer zwrotu"
 
@@ -9395,6 +9446,12 @@ msgstr "Nie udało się załadować celów wymiarów dostawcy — sprawdź poł�
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Nie udało się załadować stawek podatku dostawcy — sprawdź połączenie i przeładuj."
 
+msgid "Couldn't read the connect form"
+msgstr "Nie udało się odczytać formularza połączenia"
+
+msgid "Couldn't read your Ramp app"
+msgstr "Nie udało się odczytać Twojej aplikacji Ramp"
+
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "Nie można przeplanować zadania. Spróbuj ponownie."
 
@@ -9418,6 +9475,9 @@ msgstr "Nie można rozpocząć połączenia z {name}"
 
 msgid "Couldn't start the authorization."
 msgstr "Nie można rozpocząć autoryzacji."
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Nie udało się rozpocząć połączenia z Ramp"
 
 msgid "Count"
 msgstr "Liczba"
@@ -13206,6 +13266,9 @@ msgstr "Wpisz debety jako wartości dodatnie, a kredyty jako wartości ujemne. C
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Podaj, ile z partii {lotSize} przeszło kontrolę. Przyjęta ilość jest gotowa do rozlokowania. Reszta pozostaje wstrzymana do zamknięcia jej NCR."
 
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Wprowadź ID klienta i sekret klienta tak, jak pokazuje je Ramp, a następnie połącz ponownie."
+
 msgid "Enter number…"
 msgstr "Wprowadź liczbę…"
 
@@ -13305,6 +13368,9 @@ msgstr "Zaktualizowano wpis"
 
 msgid "Entry window (days)"
 msgstr "Okno wpisania (dni)"
+
+msgid "Environment"
+msgstr "Środowisko"
 
 msgid "Environmental"
 msgstr "Wpis zaktualizowany"
@@ -14695,6 +14761,9 @@ msgstr "Istnieją środki trwałe"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Odchylenie amortyzacji kosztu stałego gdy wielkość partii produkcyjnej różni się od normy"
+
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Stałe dla tej instalacji. Po zsynchronizowaniu dokumentów środowisko jest ustalone dla tej firmy."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Ustalone po zaksięgowaniu lub zamknięciu okresów księgowych. Aby zmienić, usuń wszystkie otwarte okresy."
@@ -17120,6 +17189,9 @@ msgstr "Problemy: wstrzymywanie jednostek"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "Cofa także jego przyjęcia {receipts}: zapas, który wprowadziły, zostaje usunięty, a ich księgowania zostają wystornowane. Operacja jest odrzucana, jeśli od tego czasu ten zapas został zużyty."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "Łączy się wyłącznie z Ramp w środowisku Produkcja. Użyj własnej aplikacji Ramp."
+
 msgid "It could not start. Try again."
 msgstr "Nie można było rozpocząć. Spróbuj ponownie."
 
@@ -17287,6 +17359,9 @@ msgstr "Jego kwoty wracają do pozostałej do zafakturowania kwoty każdej Pozyc
 
 msgid "Its design may change before the change notice is released."
 msgstr "Jego projekt może się zmienić przed wydaniem zawiadomienia o zmianie."
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "Jego aplikacja Ramp została zastąpiona lub nie została zapisana. Połącz Ramp ponownie."
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "Przychody ze sprzedaży powracają do tego, co każda pozycja ma jeszcze do rozpoznania."
@@ -21458,6 +21533,9 @@ msgstr "Powód odmowy oferty"
 msgid "No Quote Reasons"
 msgstr "Przyczyny odmowy oferty"
 
+msgid "No Ramp environment chosen"
+msgstr "Nie wybrano środowiska Ramp"
+
 msgid "No rate"
 msgstr "Brak kursu"
 
@@ -21891,6 +21969,9 @@ msgstr "Niewystarczająco danych sztuki"
 
 msgid "Not feasible"
 msgstr "Niemożliwe do wykonania"
+
+msgid "Not for a company with real books"
+msgstr "Nie dla firmy z rzeczywistymi księgami rachunkowymi"
 
 msgid "Not funded"
 msgstr "Nie sfinansowane"
@@ -22835,9 +22916,6 @@ msgstr "Otwarty"
 
 msgid "Opening"
 msgstr "Otwarcie"
-
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Otwarcie operacji uruchamia jej timer, więc czas jest liczony od momentu, gdy praca się zaczyna."
 
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Saldo otwarcia amortyzacji już zaksięgowanej przed dodaniem tego zasobu do Carbon (użyj 0 dla nowych przejęć)."
@@ -24578,6 +24656,9 @@ msgstr "Naciśnij '/' aby wyświetlić polecenia"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "Naciśnij „/”, aby wyświetlić polecenia, lub {mentionChar}, aby wspomnieć o części"
 
+msgid "Press Install on its card to connect it."
+msgstr "Kliknij Zainstaluj na jej karcie, aby ją połączyć."
+
 msgid "Prev"
 msgstr "Poprz"
 
@@ -24865,6 +24946,10 @@ msgstr "Problemy z produktem podczas hypercare"
 msgid "Product support"
 msgstr "Wsparcie produktu"
 
+msgid "Production"
+msgstr "Produkcja"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "Produkcja"
 
@@ -25781,8 +25866,14 @@ msgstr "Ramp odrzucił połączenie"
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp nie zwrócił kodu autoryzacyjnego"
 
+msgid "Ramp is connected to another environment"
+msgstr "Ramp jest połączony z innym środowiskiem"
+
 msgid "Ramp rejected the authorization"
 msgstr "Ramp odrzucił autoryzację"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Dane sandboksa Ramp są księgowane w księdze tej firmy. Połącz sandbox wyłącznie z firmą testową."
 
 msgid "Ran at the time"
 msgstr "Pracowało w tym czasie"
@@ -26316,6 +26407,9 @@ msgstr "Czerwony"
 
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "Czerwony oznacza niedobór personelu, zielony oznacza pokrycie, żółty oznacza więcej pracowników niż praca wymaga."
+
+msgid "Redirect URL"
+msgstr "Adres URL przekierowania"
 
 msgid "Redirecting to verification page..."
 msgstr "Przekierowanie na stronę weryfikacji..."
@@ -28329,6 +28423,10 @@ msgstr "Normalna kontrola wyrywkowa"
 
 msgid "Sampling standard updated"
 msgstr "Standard kontroli wyrywkowej zaktualizowany"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "Sandbox"
 
 msgid "Satisfied by"
 msgstr "Spełnione przez"
@@ -30699,8 +30797,8 @@ msgstr "Początek roku podatkowego"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Rozpocznij ilości przyjęcia od zera"
 
-msgid "Start the timer automatically"
-msgstr "Uruchom czasomierz automatycznie"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "Czas rozpoczęcia"
@@ -31026,6 +31124,9 @@ msgstr "Przechowuj przez ustaloną liczbę dni na tym artykule. Data rozpoczęci
 
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "Przechowuj przez ustaloną liczbę dni na tym artykule. Data rozpoczęcia terminu ważności jest ustawiana na każdej partii produkcyjnej lub numerze seryjnym podczas jej otrzymania."
+
+msgid "Stored encrypted."
+msgstr "Przechowywane w formie zaszyfrowanej."
 
 msgid "Straight line"
 msgstr "Metoda liniowa"
@@ -32758,6 +32859,9 @@ msgstr "Pierwszy dzień, od którego obowiązuje składnik podatku; puste pole o
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Pierwszy dzień miesiąca leasingu (dzień {commencementDay}), w którym rozpoczyna się okres płatności, po ostatnim zaksięgowanym cyklu leasingu"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Stała liczba jednostek do zbadania z przodu każdej partii, niezależnie od wielkości partii."
 
@@ -33679,9 +33783,6 @@ msgstr "Tekst twojej wiadomości. W przypadku korzystania z bloków Block Kit je
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Wątek, który łączy RFQ sprzedaży, jej wycenę i wynikające z tego zamówienie sprzedaży - połączenie, a nie dokument ze swoim statusem."
 
-msgid "The timer starts automatically"
-msgstr "Timer uruchamia się automatycznie"
-
 msgid "The timer starts manually"
 msgstr "Timer uruchamia się ręcznie"
 
@@ -33996,6 +34097,9 @@ msgstr "To zawiadomienie o zmianie jest zamknięte, dlatego jego zmiany są tylk
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "To zawiadomienie o zmianie oczekuje na zatwierdzenie. Jego zmiany są zablokowane do czasu zatwierdzenia lub odrzucenia."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "Ta firma została już zsynchronizowana z innym środowiskiem Ramp"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Dane tej firmy są zastępowane zawartością tej kopii zapasowej. Dane z dzisiaj są najpierw zapisywane, aby można było cofnąć."
 
@@ -34090,6 +34194,9 @@ msgstr "Ten plan kontroli nie ma instrukcji roboczych."
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Tej integracji nie można połączyć w tej instancji Carbon."
 
+msgid "This integration can't be connected this way"
+msgstr "Tej integracji nie można połączyć w ten sposób"
+
 msgid "This integration isn't available yet"
 msgstr "Ta integracja nie jest jeszcze dostępna"
 
@@ -34126,6 +34233,9 @@ msgstr "To jest kontrola zgodny / niezgodny. Naciśnij P lub F."
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "To jest element nabywany — nie ma BoM/BoP; mogą zmieniać się tylko jego atrybuty i dokumenty."
+
+msgid "This is a test company"
+msgstr "To jest firma testowa"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "To jest unikalny identyfikator dla webhooka"
@@ -35178,6 +35288,9 @@ msgstr "Spróbuj innej nazwy."
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
+msgid "Try connecting again."
+msgstr "Spróbuj połączyć się ponownie."
+
 msgid "Try this first"
 msgstr "Najpierw spróbuj tego"
 
@@ -35428,6 +35541,9 @@ msgstr "Najpierw odinstaluj {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Najpierw odinstaluj {conflictsWith}"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Odinstaluj Ramp, a następnie połącz go w wybranym środowisku."
 
 msgid "Uninvoiced Shipments"
 msgstr "Niezafakturowane wysyłki"
@@ -37811,6 +37927,12 @@ msgstr "Twoje imię"
 msgid "Your organization requires an authenticator app."
 msgstr "Twoja organizacja wymaga aplikacji authenticator."
 
+msgid "Your own {integrationName} app"
+msgstr "Twoja własna aplikacja {integrationName}"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "Twoja własna aplikacja {integrationName} ({ownClientId})"
+
 msgid "Your own answer"
 msgstr "Twoja własna odpowiedź"
 
@@ -37828,6 +37950,9 @@ msgstr "Twój projekt od początku do końca: plan, bramy i wdrożenie"
 
 msgid "Your Project Team"
 msgstr "Twój Zespół Projektowy"
+
+msgid "Your Ramp app is missing"
+msgstr "Brakuje Twojej aplikacji Ramp"
 
 msgid "Your rate"
 msgstr "Twój kurs"

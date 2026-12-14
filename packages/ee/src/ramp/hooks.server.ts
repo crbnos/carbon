@@ -11,6 +11,7 @@ import { ensureProviderSubscriptions } from "../accounting/core/subscriptions";
 import { resolveCapabilities } from "../sync/capabilities";
 import { applyPartyContactRequirements } from "../sync/party-contact";
 import type { IntegrationHealthcheckResult } from "../types";
+import { RampApiError } from "./lib/client";
 import {
   extractConnections,
   isCarbonConnection,
@@ -405,7 +406,16 @@ export async function rampHealthcheck(
     // boolean with no room to say why, and "broken" is the more misleading of
     // the two answers. See `.ai/runs/2026-09-26-ramp-push-only-verification.md`.
     return ownsCodingSurface ? linked.some(isCarbonConnection) : true;
-  } catch {
+  } catch (error) {
+    // Ramp refuses a token outside the environment that issued it, such as a
+    // sandbox token stored without an environment, which reads as production.
+    if (error instanceof RampApiError && error.status === 401) {
+      return {
+        healthy: false,
+        reason:
+          "Ramp refused Carbon's access. Uninstall Ramp and connect it again."
+      };
+    }
     return false;
   }
 }

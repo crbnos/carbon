@@ -281,9 +281,6 @@ msgstr "{station} lo solicitó. No se entrega nada y la solicitud sale del table
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} en existencias, en ningún contenedor"
 
-msgid "{workTypeLabel} timer started"
-msgstr "Cronómetro de {workTypeLabel} iniciado"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
