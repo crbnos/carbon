@@ -169,6 +169,7 @@ function PartMention({
         <PopoverContent
           ref={cardRef}
           side="top"
+          collisionPadding={8}
           className={cn(
             "w-96 overflow-hidden rounded-xl p-0 shadow-2xl",
             peek && "cursor-pointer"
@@ -248,7 +249,7 @@ function PartImage({
       src={getPrivateUrl(thumbnailPath)}
       alt={alt}
       onError={() => setFailedPath(thumbnailPath)}
-      className="size-full object-contain p-6 drop-shadow-xl"
+      className="absolute inset-0 size-full object-contain p-6 drop-shadow-xl"
     />
   ) : (
     <MethodItemTypeIcon
@@ -279,9 +280,11 @@ function PartCard({
   const item = items.find((i) => i.id === itemId);
   const name = item?.name || fallbackLabel || "";
 
+  // On a short screen the picture gives up its height, so the actions below it
+  // stay on screen. It is out of flow: its own size would stretch the box.
   return (
-    <div className="flex flex-col">
-      <div className="relative flex aspect-[16/10] items-center justify-center bg-gradient-to-b from-muted/20 to-muted dark:from-muted/40 dark:to-muted/80">
+    <div className="flex max-h-(--radix-popover-content-available-height) flex-col">
+      <div className="relative flex aspect-[16/10] min-h-0 items-center justify-center bg-gradient-to-b from-muted/20 to-muted dark:from-muted/40 dark:to-muted/80">
         <PartImage
           thumbnailPath={item?.thumbnailPath}
           type={item?.type ?? "Part"}
