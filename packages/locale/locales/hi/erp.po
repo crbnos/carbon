@@ -938,6 +938,9 @@ msgstr "{bucket3Start}–{b3} दिन"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ दिन"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# अनुमोदक अनुमोदित नहीं कर सकता} other {# अनुमोदक अनुमोदित नहीं कर सकते}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "मात्रा {quantity} के लिए {categoryLabel} मार्कअप"
 
@@ -8556,6 +8559,9 @@ msgstr "कंसोल मोड सेटिंग्स अपडेट क�
 
 msgid "Console Operator"
 msgstr "कंसोल ऑपरेटर"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "कंसोल ऑपरेटर खाते अनुमोदित नहीं कर सकते: {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
@@ -21860,6 +21866,9 @@ msgstr "सामान्य"
 
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "एक तालिका नहीं बल्कि एक सामान्य खाता बही शेष: लागत जमा होती है जब जॉब सामग्री जारी की जाती है और साफ़ होती है जब जॉब स्टॉक में प्राप्त होता है।"
+
+msgid "Not an active employee: {inactiveNames}"
+msgstr "सक्रिय कर्मचारी नहीं: {inactiveNames}"
 
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"

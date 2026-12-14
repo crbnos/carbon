@@ -938,6 +938,9 @@ msgstr "{bucket3Start}-{b3} dias"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ dias"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# aprovador não pode aprovar} other {# aprovadores não podem aprovar}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "{categoryLabel}: markup para a quantidade {quantity}"
 
@@ -8556,6 +8559,9 @@ msgstr "Configurações do modo console atualizadas"
 
 msgid "Console Operator"
 msgstr "Operador de Console"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Contas de operador de console não podem aprovar: {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "Operador de console criado"
@@ -21860,6 +21866,9 @@ msgstr "Normal"
 
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Não é uma tabela, mas um saldo da razão: o custo se acumula conforme os materiais da ordem são emitidos e é zerado quando a ordem é recebida em estoque."
+
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Não é um funcionário ativo: {inactiveNames}"
 
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
