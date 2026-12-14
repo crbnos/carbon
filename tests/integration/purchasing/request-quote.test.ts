@@ -243,7 +243,10 @@ test("Request Quote rolls back the RFQs it made when a later one fails", async (
         }
       ]
     })
-  ).rejects.toThrow(/purchasingRfqSupplier_unique/);
+  ).rejects.toMatchObject({
+    code: "23505",
+    cause: { constraint: "purchasingRfqSupplier_unique" }
+  });
 
   const rfqs = await db
     .selectFrom("purchasingRfq")

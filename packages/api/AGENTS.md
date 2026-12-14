@@ -34,6 +34,7 @@ cd tests && pnpm exec vitest list integration/platform
 - Service function — one operation: input schema, permission rule and body. Routes, the REST API and the MCP server all call the same one.
 - Gate — the permission check `defineServiceFn` runs before the body. The rules are in `packages/api/src/permissions.ts`; they are evaluated by `admits` in `@carbon/database/access`, as a route's gate is.
 - Refusal — a returned `CarbonError`. `ctx.transaction` rolls back on a returned refusal, not only on a throw.
+- Query result — `run` may return a `@carbon/database/postgrest` query's `Result` (queried through `ctx.db`): its `Ok` is the data, and its `DatabaseError` becomes the refusal `unwrap` gives for the same PostgREST error (`settleQuery`, `serviceRefusal`).
 - Internal error — a failure that is not the caller's. Its message is withheld and logged. A database refusal the caller can fix (a duplicate, a missing reference) goes out as that refusal instead (`databaseRefusal`).
 - Posting — an ERP write that `@carbon/jobs`, `@carbon/ee` or the MES needs but cannot import. The contract is here; the ERP registers the implementations with `registerPostings`. A new caller adds its posting to `PostingContract`, and the ERP fails to typecheck until it implements it.
 - Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed. Its digest is committed and checked by `pnpm check:manifest`.

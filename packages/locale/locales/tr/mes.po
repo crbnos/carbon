@@ -429,8 +429,8 @@ msgstr "Yedek Parça Ekle"
 msgid "Add stock to a bin"
 msgstr "Stoku göze ekle"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Elinizdeki stoku bir göze ekleyin, ardından oradan teslim edin."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "Göze ekle"
@@ -496,6 +496,9 @@ msgstr "Birimleri tahsis et"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "another job"
 msgstr "başka bir iş emri"
@@ -846,8 +849,11 @@ msgstr "İstasyon varsayılanını temizle"
 msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
 
-msgid "Click to issue or scrap"
-msgstr "Malzeme çıkışı yapmak veya fire vermek için tıklayın"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "İş başlangıcı"
@@ -1415,6 +1421,9 @@ msgstr "Sonuç kaydedilemedi"
 msgid "Failed to save the hours"
 msgstr "Saatler kaydedilemedi"
 
+msgid "Failed to send to purchasing"
+msgstr ""
+
 msgid "Failed to submit the week"
 msgstr "Hafta gönderilemedi"
 
@@ -1718,6 +1727,9 @@ msgstr "Çıkış yapılıyor. {waiting} adet daha tarandı."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Hala bir \"{table}\" kaydı tarafından kullanılıyor; önce bunu kaldırın."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "İtalik"
@@ -2898,6 +2910,9 @@ msgstr "İzin"
 msgid "Purchasing"
 msgstr "Satın alma"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "Kalite"
 
@@ -3092,6 +3107,9 @@ msgstr "Onarılabilir"
 msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
 
+msgid "Request"
+msgstr ""
+
 msgid "Request cancelled"
 msgstr "Talep iptal edildi"
 
@@ -3103,6 +3121,9 @@ msgstr "Talep yoksayıldı"
 
 msgid "Request material"
 msgstr "Malzeme talep et"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Oturum açarken bir kimlik doğrulayıcı uygulamadan 6 haneli bir kod iste."
@@ -3450,6 +3471,9 @@ msgstr "Gönder"
 
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "Ayrı Lotlar"
@@ -3868,6 +3892,9 @@ msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Bu işlem için tamamlanan miktar, gerekli miktar olan {targetQuantity}'dan azdır."
+
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Tarih giriş penceresinden önce. Neden giriş ile tutulur."
@@ -4451,6 +4478,9 @@ msgstr "Fotoğrafınız"
 
 msgid "Your profile could not be loaded."
 msgstr "Profiliniz yüklenemedi."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Oturumunuz hareketsizlik nedeniyle kilitlendi."

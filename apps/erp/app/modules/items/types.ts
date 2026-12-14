@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { QueryValue } from "@carbon/database/postgrest";
 import type {
   getChangeNotice,
   getChangeNoticeActions,
@@ -260,10 +261,8 @@ export type ToolSummary = NonNullable<
   Awaited<ReturnType<typeof getTool>>
 >["data"];
 
-export type UnitOfMeasure = NonNullable<
-  Awaited<ReturnType<typeof getUnitOfMeasure>>["data"]
->;
+export type UnitOfMeasure = QueryValue<typeof getUnitOfMeasure>;
 
-export type UnitOfMeasureListItem = NonNullable<
-  Awaited<ReturnType<typeof getUnitOfMeasuresList>>["data"]
+export type UnitOfMeasureListItem = QueryValue<
+  typeof getUnitOfMeasuresList
 >[number];

@@ -209,7 +209,8 @@ describe("flags and evaluateBrowserFlags", () => {
       await flags.bool("integration-early-access", { companyId: "cmp_123" })
     ).toBe(false);
     expect(await evaluateBrowserFlags({ companyId: "cmp_123" })).toEqual({
-      "multi-company-management": true
+      "multi-company-management": true,
+      "receipt-serial-import": false
     });
   });
   it("match a user rule by email, in lower case", async () => {

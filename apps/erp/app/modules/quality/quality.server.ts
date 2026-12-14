@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { raisedMessage } from "@carbon/api/errors";
 import { rejectInspectionInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { raisedText } from "@carbon/database/database-error";
 import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
@@ -435,7 +435,7 @@ export const setIssueStatus = defineServiceFn({
       updatedBy: userId
     });
     if (update.error) {
-      const refusal = raisedMessage(update.error);
+      const refusal = raisedText(update.error);
       if (refusal) return ctx.error("rule", refusal, update.error);
       return ctx.error(
         "internal",

@@ -69,6 +69,28 @@ export class PurchaseInvoice extends TestRecord<Made<typeof create>> {
     await this.ui.save(newLine, { itemId: part.readableId, ...line });
   }
 
+  /** A line for a service: it receives no stock, so the invoice may post on
+   *  a past date. */
+  async addServiceLine({
+    service,
+    ...line
+  }: Omit<LineInput, "itemId"> & { service: { name: string } }) {
+    await this.app.goto(this.details);
+    await this.ui.press("Add Line Item");
+    await this.ui.save(newLine, { itemId: service.name, ...line });
+  }
+
+  /** Moves the posted invoice to another posting date (YYYY-MM-DD). */
+  async changePostingDate(date: string) {
+    const { ui } = this;
+    await this.app.goto(this.details);
+    await ui.press(`Actions for ${await ui.title()}`);
+    await ui.press("Change Posting Date");
+    const dialog = ui.dialog("purchaseInvoice.postingDate");
+    await dialog.type("Posting Date", date);
+    await dialog.submit();
+  }
+
   /** Changes the price of the line of `part`. */
   async repriceLine(part: { readableId: string }, supplierUnitPrice: number) {
     await this.app.goto(this.details);
@@ -125,6 +147,19 @@ export class PurchaseInvoice extends TestRecord<Made<typeof create>> {
         `/x/purchase-invoice/${this.made.id}`,
         accounts
       ),
+    /** Its ledger shows the move: a journal that takes it off `from` and one
+     *  that books it on `to` (YYYY-MM-DD). */
+    movedTo: async ({ from, to }: { from: string; to: string }) => {
+      const { app, ui } = this;
+      await app.goto(`/x/purchase-invoice/${this.made.id}`);
+      const invoice = await ui.title();
+      await app.goto(`/x/accounting/journals?search=${invoice}`);
+      await ui.sees(
+        `Posting date change Purchase Invoice ${invoice}`,
+        from,
+        to
+      );
+    },
     hasStatus: async (status: string) => {
       await this.app.goto(`/x/purchase-invoice/${this.made.id}`);
       await this.ui.status().sees(status);

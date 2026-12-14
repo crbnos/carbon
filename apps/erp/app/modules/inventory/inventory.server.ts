@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+import { NotFoundError } from "@carbon/api/errors";
 import {
   CarbonError,
   createServiceContext,
@@ -11,6 +11,7 @@ import {
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { anyOf, type PageId, writersOf } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import {
   materialRequestStatus,
   pickingListStatus,
@@ -28,13 +29,14 @@ import {
   isBlocked,
   resolveSalesOrderShipTo
 } from "@carbon/ee/rules.server";
+import { SESSION_SECRET } from "@carbon/env";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
-import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { getOverReceiptViolations } from "@carbon/utils/receiving";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { Violation } from "@carbon/utils/rules";
@@ -78,6 +80,7 @@ import {
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
 import {
+  applyReceiptSerialImportValidator,
   finishPickingList,
   inventoryAdjustmentTypes,
   inventoryCountStatusFrom,
@@ -85,7 +88,14 @@ import {
   isPickingListLocked,
   isSameStorageUnit,
   pickingListStatusType,
+  planReceiptSerialImport,
+  previewReceiptSerialImportValidator,
+  type ReceiptSerialImportApplied,
+  type ReceiptSerialImportState,
+  type ReceiptSerialImportWrite,
   receiptFixedAssetLineUpdateValidator,
+  receiptSerialImportResultKey,
+  receiptSerialImportStateKey,
   receiptSourceDocumentType,
   resolveStockTransferPickForward,
   SAME_STORAGE_UNIT_MESSAGE,
@@ -1094,17 +1104,35 @@ export const setReceiptLineBatch = defineServiceFn({
  * properties, keyed by `batchProperty` id; without them the unit keeps the
  * properties it (or another unit on the line) already has.
  *
+ * Each serial keeps its own expiration date. With `expiryDateScope: "unit"`,
+ * `expiryDate` (YYYY-MM-DD) is this serial's date. Without `expiryDate` an
+ * existing serial keeps its date. An `expiryDate` without the scope is taken
+ * as one date for the whole line: it is refused for a serial whose own date
+ * differs while the line's serials carry different dates.
+ *
  * @mcp
  */
 export const setReceiptLineSerial = defineServiceFn({
-  input: z.object({
-    receiptId: z.string(),
-    receiptLineId: z.string(),
-    serialNumber: z.string(),
-    index: z.number().int().min(0),
-    expiryDate: z.string().optional(),
-    properties: z.record(z.string(), z.unknown()).optional()
-  }),
+  input: z
+    .object({
+      receiptId: z.string(),
+      receiptLineId: z.string(),
+      serialNumber: z.string(),
+      index: z.number().int().min(0),
+      expiryDate: z.string().optional(),
+      expiryDateScope: z.literal("unit").optional(),
+      properties: z.record(z.string(), z.unknown()).optional()
+    })
+    .refine(
+      (input) =>
+        input.expiryDateScope !== "unit" ||
+        !input.expiryDate ||
+        utils.isCalendarDate(input.expiryDate),
+      {
+        message: "Expiration date must be a date written YYYY-MM-DD",
+        path: ["expiryDate"]
+      }
+    ),
   permission: { "inventory.receipts": "Create" },
 
   async run(ctx, input) {
@@ -1124,6 +1152,7 @@ export const setReceiptLineSerial = defineServiceFn({
         itemId: line.itemId ?? "",
         serialNumber: input.serialNumber.trim(),
         expiryDate: input.expiryDate,
+        expiryDateScope: input.expiryDateScope,
         properties: input.properties
       });
     } catch (error) {
@@ -1148,15 +1177,244 @@ export const setReceiptLineSerial = defineServiceFn({
           );
         // The save emptied the box in its own transaction.
         case "failed":
-          return isUniqueViolation(saved.error)
+          return classify(saved.error)?.kind === "duplicate"
             ? ctx.error(
                 "conflict",
                 "Serial number already exists for this item"
               )
             : ctx.error("internal", "Failed to update tracking", saved.error);
+
+        case "staleDate":
+          return ctx.error(
+            "conflict",
+            "The serials on this line have different expiration dates. Reload the page to see each serial's date."
+          );
       }
     }
     return { receiptLineId: input.receiptLineId, index: input.index };
+  }
+});
+
+// A receipt serial import waits this long for another writer of the receipt,
+// its order lines or its serials, then asks the receiver to try again.
+const RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT = "10s";
+const RECEIPT_IMPORT_BUSY = "The receipt is busy. Try again.";
+const RECEIPT_IMPORT_UNVERIFIED =
+  "The reviewed import could not be verified. Preview the file again.";
+
+/**
+ * Preview supplier serial numbers from an uploaded CSV onto a Draft
+ * purchase order receipt.
+ *
+ * @remarks
+ * Internal to the receipt's import screen. `filePath` is the upload in the
+ * company's import folder; `mapping` names the header of each column. Reads
+ * the receipt, its purchase order and the serials named, writes nothing, and
+ * returns every row problem it can find (`invalid`) or the proposed
+ * quantities and units with a confirmation for `applyReceiptSerialImport`
+ * (`ready`). Needs View and Create on receipts.
+ */
+export const previewReceiptSerialImport = defineServiceFn({
+  input: previewReceiptSerialImportValidator,
+  permission: { "inventory.receipts": "Create" },
+
+  async run(ctx, input) {
+    if (!ctx.can({ "inventory.receipts": "View" })) {
+      return ctx.error("forbidden", "You do not have permission to do this");
+    }
+    const started = performance.now();
+    const receipt = await service.receiptOpenForImport(ctx, input.receiptId);
+    if (receipt instanceof CarbonError) return receipt;
+    const loaded = await service.loadReceiptSerialImport(ctx, input);
+    if (loaded instanceof CarbonError) return loaded;
+
+    let state: ReceiptSerialImportState | null;
+    try {
+      state = await service.readReceiptSerialImportState(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        receiptId: input.receiptId,
+        rows: loaded.file.rows
+      });
+    } catch (error) {
+      return ctx.error(
+        "internal",
+        "Failed to preview the import",
+        service.importFailureCause(error)
+      );
+    }
+    if (!state) return ctx.error("notFound", RECEIPT_NOT_FOUND);
+    const plan = planReceiptSerialImport(loaded.file, state);
+    const preview = service.receiptSerialImportPreview(ctx, {
+      secret: SESSION_SECRET ?? "",
+      receiptId: input.receiptId,
+      filePath: input.filePath,
+      mapping: input.mapping,
+      digest: loaded.digest,
+      file: loaded.file,
+      state,
+      plan
+    });
+    logger.info("Previewed a receipt serial import", {
+      receiptId: input.receiptId,
+      outcome: preview.status,
+      rows: loaded.file.rowCount,
+      issues: plan.issues.length,
+      staged: plan.units.length,
+      elapsedMs: round(performance.now() - started)
+    });
+    return preview;
+  }
+});
+
+/**
+ * Apply a previewed serial import to a Draft purchase order receipt.
+ *
+ * @remarks
+ * Internal to the receipt's import screen. Takes the preview's input and its
+ * `confirmation`. Under the receipt's lock it plans the file again: when the
+ * file, mapping and draft are as previewed it writes the reviewed serials and
+ * quantities together (`applied`); when the draft already holds exactly that
+ * result it writes nothing (`unchanged`); otherwise it writes nothing and
+ * returns the new preview (`stale`). Needs View and Create on receipts, and
+ * Edit when the import changes a received quantity.
+ */
+export const applyReceiptSerialImport = defineServiceFn({
+  input: applyReceiptSerialImportValidator,
+  permission: { "inventory.receipts": "Create" },
+
+  async run(ctx, input) {
+    if (!ctx.can({ "inventory.receipts": "View" })) {
+      return ctx.error("forbidden", "You do not have permission to do this");
+    }
+    const started = performance.now();
+    const confirmation = service.readReceiptSerialImportConfirmation(
+      SESSION_SECRET ?? "",
+      input.confirmation
+    );
+    if (
+      !confirmation ||
+      confirmation.companyId !== ctx.company.id ||
+      confirmation.receiptId !== input.receiptId ||
+      confirmation.userId !== ctx.auditUserId
+    ) {
+      return ctx.error("validation", RECEIPT_IMPORT_UNVERIFIED);
+    }
+    const receipt = await service.receiptOpenForImport(ctx, input.receiptId);
+    if (receipt instanceof CarbonError) return receipt;
+    const loaded = await service.loadReceiptSerialImport(ctx, input);
+    if (loaded instanceof CarbonError) return loaded;
+
+    const canEdit = ctx.can({ "inventory.receipts": "Edit" });
+    const sameUpload =
+      confirmation.path === input.filePath &&
+      confirmation.file === loaded.digest &&
+      JSON.stringify(confirmation.mapping) ===
+        JSON.stringify(service.receiptSerialImportMappingKey(input.mapping));
+    let verdict = "stale" as "write" | "replay" | "stale" | "forbidden";
+    const newUnitId = (unit: ReceiptSerialImportWrite) =>
+      service.receiptSerialImportUnitId(confirmation.nonce, unit);
+
+    let staged: service.ReceiptSerialImportStage;
+    try {
+      staged = await service.stageReceiptSerialImport(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        receiptId: input.receiptId,
+        userId: ctx.auditUserId,
+        rows: loaded.file.rows,
+        lockTimeout: RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT,
+        plan: (state) => planReceiptSerialImport(loaded.file, state),
+        newUnitId,
+        decide: (state, plan) => {
+          if (!sameUpload) return false;
+          const asPreviewed =
+            confirmation.before ===
+              service.sha256Hex(receiptSerialImportStateKey(state)) &&
+            confirmation.result ===
+              service.sha256Hex(
+                receiptSerialImportResultKey(state, plan, newUnitId)
+              );
+          const alreadyThere =
+            plan.units.length === 0 &&
+            confirmation.result ===
+              service.sha256Hex(receiptSerialImportResultKey(state));
+          if (!asPreviewed && !alreadyThere) return false;
+          // The original change's permission holds for its replay too.
+          if (
+            (plan.changesQuantity || confirmation.changesQuantity) &&
+            !canEdit
+          ) {
+            verdict = "forbidden";
+            return false;
+          }
+          verdict = asPreviewed && plan.units.length > 0 ? "write" : "replay";
+          return verdict === "write";
+        }
+      });
+    } catch (error) {
+      if (service.isLockTimeout(error))
+        return ctx.error("conflict", RECEIPT_IMPORT_BUSY);
+      return ctx.error(
+        "internal",
+        "Failed to apply the import",
+        service.importFailureCause(error)
+      );
+    }
+
+    switch (staged.outcome) {
+      case "notFound":
+        return ctx.error("notFound", RECEIPT_NOT_FOUND);
+      case "locked":
+        return ctx.error("rule", RECEIPT_LOCKED);
+      case "notPurchaseOrder":
+        return ctx.error("rule", service.RECEIPT_IMPORT_NOT_PURCHASE_ORDER);
+    }
+    if (verdict === "forbidden") {
+      return ctx.error(
+        "forbidden",
+        "Changing received quantities needs Edit on receipts"
+      );
+    }
+
+    const { state, plan } = staged;
+    const lines = plan.lines.flatMap((line) =>
+      line.splits.map((split) => ({
+        receiptLineId: split.receiptLineId,
+        receivedQuantity: split.proposedQuantity
+      }))
+    );
+    let result: ReceiptSerialImportApplied;
+    if (verdict === "write" && staged.wrote) {
+      result = {
+        status: "applied",
+        receiptId: input.receiptId,
+        staged: plan.units.length,
+        lines
+      };
+    } else if (verdict === "replay") {
+      result = { status: "unchanged", receiptId: input.receiptId, lines };
+    } else {
+      result = {
+        status: "stale",
+        preview: service.receiptSerialImportPreview(ctx, {
+          secret: SESSION_SECRET ?? "",
+          receiptId: input.receiptId,
+          filePath: input.filePath,
+          mapping: input.mapping,
+          digest: loaded.digest,
+          file: loaded.file,
+          state,
+          plan
+        })
+      };
+    }
+    logger.info("Applied a receipt serial import", {
+      receiptId: input.receiptId,
+      outcome: result.status,
+      rows: loaded.file.rowCount,
+      staged: result.status === "applied" ? result.staged : 0,
+      elapsedMs: round(performance.now() - started)
+    });
+    return result;
   }
 });
 
@@ -2897,9 +3155,7 @@ export const pickAllStockTransferLines = defineServiceFn({
       if (error instanceof service.StockTransferPickRefusal) {
         return ctx.error("rule", error.message);
       }
-      const raised = raisedMessage(error);
-      if (raised) return ctx.error("rule", raised, error);
-      return ctx.error("internal", "Failed to pick lines", error);
+      throw error;
     }
   }
 });
@@ -7042,7 +7298,7 @@ export const deleteInventoryCount = defineServiceFn({
       input.id,
       ctx.company.id
     );
-    if (count.error && count.error.code !== "PGRST116") {
+    if (count.error && classify(count.error)?.kind !== "notFound") {
       return ctx.error(
         "internal",
         "Failed to load inventory count",
@@ -7374,7 +7630,7 @@ export const updateInventoryCountStatus = defineServiceFn({
       id,
       ctx.company.id
     );
-    if (count.error && count.error.code !== "PGRST116") {
+    if (count.error && classify(count.error)?.kind !== "notFound") {
       return ctx.error(
         "internal",
         "Failed to load inventory count",

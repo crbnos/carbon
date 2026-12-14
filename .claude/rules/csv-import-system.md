@@ -35,6 +35,7 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 - Material finish, grade and dimension arrive as text and create a missing company row in the row's substance or shape (`resolveMaterialTaxonomyIds`).
 - A contact needs a first name, a last name or an email; a blank email never clears a stored one (`isContactValid`).
 - The stock import runs no business rules, and items get no custom fields.
+- The upload step moves on only when the browser parse and the stored copy of the file still chosen have both finished; a replaced file or a closed wizard drops the earlier answers (`UploadCSV`).
 
 ## Where to start reading
 
@@ -43,6 +44,7 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 - The dispatcher: `importCsvTable`, then `importStockQuantities`, `importConfigLookups`, `importMaterialProperties`, `importMethods`, `importJournalEntries`, `importPayrollTotals` (`shared.service.ts`). Quotes: `importQuotes` (`sales.service.ts`).
 - Insert, update or skip: `classifyImportRow`; re-import ids: `upsertCsvMappings`.
 - The wizard: `apps/erp/app/components/ImportCSVModal/`.
+- A receipt's supplier serials do not import through `importCsvFile`: they reuse `UploadCSV` (with `template` and `minRows`) in their own wizard, `ReceiptSerialImportModal`, and preview before they write (`apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md`).
 
 ## Domain terms
 

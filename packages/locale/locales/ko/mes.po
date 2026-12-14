@@ -429,8 +429,8 @@ msgstr "예비 부품 추가"
 msgid "Add stock to a bin"
 msgstr "빈에 재고 추가"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "보유한 재고를 빈에 추가한 다음, 그 빈에서 배송하세요."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr ""
 
 msgid "Add to bin"
 msgstr "빈에 추가"
@@ -496,6 +496,9 @@ msgstr "단위 할당"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하거나 대신 파일을 선택하세요."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "another job"
 msgstr "다른 작업 지시"
@@ -846,8 +849,11 @@ msgstr "스테이션 기본값 초기화"
 msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
 
-msgid "Click to issue or scrap"
-msgstr "클릭하여 불출 또는 스크랩"
+msgid "Click to issue, scrap or request"
+msgstr ""
+
+msgid "Click to request"
+msgstr ""
 
 msgid "Clock In"
 msgstr "작업 시작"
@@ -1415,6 +1421,9 @@ msgstr "결과 저장 실패"
 msgid "Failed to save the hours"
 msgstr "시간 저장 실패"
 
+msgid "Failed to send to purchasing"
+msgstr ""
+
 msgid "Failed to submit the week"
 msgstr "주 제출 실패"
 
@@ -1718,6 +1727,9 @@ msgstr "불출 중. {waiting}개 더 스캔됨."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "«{table}» 기록에서 여전히 사용 중입니다. 먼저 제거하세요."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
 
 msgid "Italic"
 msgstr "기울임꼴"
@@ -2898,6 +2910,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "구매"
 
+msgid "Purchasing has been asked for this part."
+msgstr ""
+
 msgid "Quality"
 msgstr "품질"
 
@@ -3092,6 +3107,9 @@ msgstr "수리 가능"
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
 
+msgid "Request"
+msgstr ""
+
 msgid "Request cancelled"
 msgstr "요청 취소됨"
 
@@ -3103,6 +3121,9 @@ msgstr "요청 무시됨"
 
 msgid "Request material"
 msgstr "자재 요청"
+
+msgid "Request purchase"
+msgstr ""
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "로그인할 때 인증 앱에서 6자리 코드를 요구합니다."
@@ -3450,6 +3471,9 @@ msgstr "전송"
 
 msgid "Send to Carbon"
 msgstr "Carbon으로 보내기"
+
+msgid "Sent to purchasing"
+msgstr ""
 
 msgid "Separate lots"
 msgstr "별도 로트"
@@ -3868,6 +3892,9 @@ msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "이 공정작업의 완료 수량이 필요 수량 {targetQuantity}보다 적습니다."
+
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "날짜가 입력 윈도우 이전입니다. 이유는 항목과 함께 보관됩니다."
@@ -4451,6 +4478,9 @@ msgstr "내 사진"
 
 msgid "Your profile could not be loaded."
 msgstr "프로필을 로드할 수 없었습니다."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "비활성 후 세션이 잠겼습니다."

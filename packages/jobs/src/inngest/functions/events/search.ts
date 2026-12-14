@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { classify } from "@carbon/database/database-error";
 import { groupBy } from "@carbon/utils/object";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -27,8 +28,6 @@ const SearchPayloadSchema = z.object({
 });
 
 export type SearchPayload = z.infer<typeof SearchPayloadSchema>;
-
-const UNDEFINED_TABLE = "42P01";
 
 export const searchFunction = inngest.createFunction(
   {
@@ -135,7 +134,7 @@ export const searchFunction = inngest.createFunction(
             // still be queued. A missing table on a live company is a real
             // failure and still throws.
             if (
-              (error as { code?: string }).code === UNDEFINED_TABLE &&
+              classify(error)?.kind === "schemaMismatch" &&
               !(await pg
                 .selectFrom("company")
                 .select("id")

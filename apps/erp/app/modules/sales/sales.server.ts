@@ -12,6 +12,7 @@ import {
 } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { suggestContractType } from "@carbon/database/contract-schedule";
+import { classify } from "@carbon/database/database-error";
 import {
   quoteStatus,
   salesOrderStatus,
@@ -6263,8 +6264,8 @@ export const sellRentalUnit = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (charge.error) {
-      // 23505: a concurrent request billed it first.
-      return charge.error.code === "23505"
+      // A duplicate: a concurrent request billed it first.
+      return classify(charge.error)?.kind === "duplicate"
         ? ctx.error("conflict", billed)
         : ctx.error(
             "internal",

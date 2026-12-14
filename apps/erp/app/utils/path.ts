@@ -2423,6 +2423,8 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${id}/post`),
     purchaseInvoicePostToLedger: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
+    purchaseInvoicePostingDate: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/posting-date`),
     purchaseInvoiceRampBill: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/ramp-bill`),
     purchaseInvoiceRampBillUnlink: (id: string) =>
@@ -2590,6 +2592,8 @@ export const path = {
     receiptLinesTracking: (id: string) =>
       generatePath(`${x}/receipt/lines/tracking`),
     receiptPost: (id: string) => generatePath(`${x}/receipt/${id}/post`),
+    receiptSerialImport: (id: string) =>
+      generatePath(`${x}/receipt/${id}/import-serials`),
     receiptPutAway: (id: string) => generatePath(`${x}/receipt/${id}/put-away`),
     receiptRoot: `${x}/receipt`,
     receipts: `${x}/inventory/receipts`,

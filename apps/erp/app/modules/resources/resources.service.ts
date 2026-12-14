@@ -10,6 +10,7 @@ import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   journalPostingStatus,
   resolveDefaultAccount
@@ -2404,7 +2405,7 @@ export async function insertProcess(
         data: null,
         error: {
           name: "PostgrestError",
-          code: "P0002",
+          code: "",
           message: "Work center not found",
           details: "",
           hint: ""
@@ -2857,7 +2858,7 @@ export async function recordTrainingCompletion(
   if (completion.error) {
     // The unique indexes allow one completion per employee and period: a
     // second submit means it is already recorded, which is what was asked.
-    const alreadyRecorded = completion.error.code === "23505";
+    const alreadyRecorded = classify(completion.error)?.kind === "duplicate";
     if (!alreadyRecorded) {
       trainingLogger.error("Failed to record training completion", {
         companyId,
