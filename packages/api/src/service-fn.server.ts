@@ -33,7 +33,6 @@ import {
   withConstraintColumns
 } from "./database-refusal";
 import type { ERROR_STATUS } from "./error-status";
-import { ForbiddenError, NotFoundError } from "./errors";
 import {
   type PermissionRule,
   type Requirement,
@@ -283,9 +282,10 @@ class Context implements ServiceContext {
       return outcomeOf(await fn(joined)).mapError(refusal) as Settled<R>;
     }
     // Kysely rolls back on a throw: a refused body throws it as a Rollback,
-    // and the catch below gives it back as the Err. Any other throw comes back
-    // as an InternalFailure caused by it, which the gate reads as the
-    // database refusal it stands for (`withDetail`).
+    // and the catch below gives it back as the Err, as it does a refusal a
+    // building block threw. Any other throw comes back as an InternalFailure
+    // caused by it, which the gate reads as the database refusal it stands
+    // for (`withDetail`).
     return (await Result.tryPromise({
       try: () =>
         pg.transaction().execute(async (trx) => {
@@ -301,7 +301,9 @@ class Context implements ServiceContext {
       catch: (err) =>
         err instanceof Rollback
           ? refusal(err.error)
-          : new InternalFailure({ message: INTERNAL_MESSAGE, cause: err })
+          : isServiceError(err)
+            ? err
+            : new InternalFailure({ message: INTERNAL_MESSAGE, cause: err })
     })) as Settled<R>;
   }
 }
@@ -312,9 +314,9 @@ export function createServiceContext(handles: Handles): ServiceContext {
 
 /**
  * What the rows a row rule names require, read in ONE query: `from` by the
- * ids, joined hop by hop along `path`, every table in `companyId`. Throws
- * `NotFoundError` for an id with no row and `ForbiddenError` for a row no
- * case matches. The postings' caller check reads through it too.
+ * ids, joined hop by hop along `path`, every table in `companyId`. Throws a
+ * `NotFoundRefusal` for an id with no row and a `ForbiddenRefusal` for a row
+ * no case matches. The postings' caller check reads through it too.
  */
 export async function readRowRequirement(
   db: Kysely<KyselyDatabase>,
@@ -401,10 +403,12 @@ async function gate<I>(
         resolved
       );
     } catch (err) {
-      if (err instanceof NotFoundError) {
+      if (isServiceError(err) && err.category === "notFound") {
         return new NotFoundRefusal({ message: err.message });
       }
-      if (err instanceof ForbiddenError) return forbidden(ctx, resolved.row);
+      if (isServiceError(err) && err.category === "forbidden") {
+        return forbidden(ctx, resolved.row);
+      }
       logger.error("Service function permission read failed: {error}", {
         companyId: ctx.company.id,
         error: err
@@ -583,6 +587,9 @@ async function withDetail(
     found?.message === message;
   if (!found || !(internal || madeOfCause)) {
     if (!internal) return error;
+    // A posting's failure of ours comes with no message (`engineRefusal`).
+    if (!message)
+      return new InternalFailure({ message: INTERNAL_MESSAGE, cause });
     const authored = withoutCause(message, cause);
     return authored === null
       ? error

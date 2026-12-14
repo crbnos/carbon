@@ -2,12 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  InvalidInputError,
-  isDataLayerError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
+import { isDataLayerError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   ConflictRefusal,
@@ -17,7 +12,8 @@ import {
   NotFoundRefusal,
   RuleRefusal,
   type ServiceError,
-  ValidationRefusal
+  ValidationRefusal,
+  withFailureMessage
 } from "@carbon/api/refusal";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
@@ -232,7 +228,6 @@ import {
   createAdjustmentJournal,
   currencyDecimals,
   cutLeasePaymentRows,
-  fromServerFn,
   getCurrentAccountingPeriod,
   getSupplierPartPriceConverter,
   insertNegatedJournal,
@@ -2004,9 +1999,12 @@ export async function finalizePurchaseOrder(
   if (updated.error || updated.data.length > 0) return updated;
   return {
     data: null,
-    error: new InvalidInputError(
-      purchaseOrderStatus.refusal(purchaseOrder.data?.status ?? null, status)
-    )
+    error: new ValidationRefusal({
+      message: purchaseOrderStatus.refusal(
+        purchaseOrder.data?.status ?? null,
+        status
+      )
+    })
   };
 }
 
@@ -2177,10 +2175,11 @@ export async function submitPurchaseOrderForApproval(
       .where("id", "=", id)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!current) throw new NotFoundError("Purchase order not found");
-    throw new InvalidInputError(
-      purchaseOrderStatus.refusal(current.status, "Needs Approval")
-    );
+    if (!current)
+      throw new NotFoundRefusal({ message: "Purchase order not found" });
+    throw new ValidationRefusal({
+      message: purchaseOrderStatus.refusal(current.status, "Needs Approval")
+    });
   }
 
   const pending = await db
@@ -4032,7 +4031,10 @@ async function updatePurchaseOrderLineRestatingCompletion(
         line.purchaseQuantity
       );
       if (refusal) {
-        return { data: null, error: new InvalidInputError(refusal) };
+        return {
+          data: null,
+          error: new ValidationRefusal({ message: refusal })
+        };
       }
     }
 
@@ -5899,7 +5901,9 @@ export async function insertRequestQuoteRfqs(
       suppliers.length !== supplierIds.length ||
       (locationId && !location)
     ) {
-      throw new InvalidInputError("Item, supplier or location not found");
+      throw new ValidationRefusal({
+        message: "Item, supplier or location not found"
+      });
     }
 
     const supplierParts = await trx
@@ -9423,7 +9427,7 @@ export async function postLease(
     input,
     postLeaseAction
   );
-  return result.error ? fromServerFn(ctx, result.error, fallback) : null;
+  return result.error ? withFailureMessage(result.error, fallback) : null;
 }
 
 /**
@@ -11088,9 +11092,12 @@ export async function finalizeSupplierQuote(
       .where("id", "=", supplierQuoteId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!quote) throw new NotFoundError("Supplier quote not found");
+    if (!quote)
+      throw new NotFoundRefusal({ message: "Supplier quote not found" });
     if (!quote.supplierId) {
-      throw new ServerFnError("Supplier quote has no supplier", 400);
+      throw new ValidationRefusal({
+        message: "Supplier quote has no supplier"
+      });
     }
     const supplierId = quote.supplierId;
 
@@ -11135,9 +11142,9 @@ export async function finalizeSupplierQuote(
             .where("companyId", "=", companyId)
             .executeTakeFirst()
         : undefined;
-      throw new InvalidInputError(
-        `Line ${item?.readableIdWithRevision ?? unpriced.id} must have at least one quantity with price and lead time`
-      );
+      throw new ValidationRefusal({
+        message: `Line ${item?.readableIdWithRevision ?? unpriced.id} must have at least one quantity with price and lead time`
+      });
     }
 
     const activated = await trx
@@ -11153,9 +11160,9 @@ export async function finalizeSupplierQuote(
       .returning("id")
       .executeTakeFirst();
     if (!activated) {
-      throw new InvalidInputError(
-        supplierQuoteStatus.refusal(quote.status, "Active")
-      );
+      throw new ValidationRefusal({
+        message: supplierQuoteStatus.refusal(quote.status, "Active")
+      });
     }
 
     const pricedLines = lines.flatMap((line) => {
@@ -11229,7 +11236,9 @@ export async function finalizeSupplierQuote(
     for (const line of pricedLines) {
       const supplierPart = supplierPartByItem.get(line.itemId);
       if (!supplierPart) {
-        throw new ServerFnError("Failed to create supplier part", 500);
+        throw new InternalFailure({
+          message: "Failed to create supplier part"
+        });
       }
       const supplierPartId = supplierPart.id;
       // Quote prices are per purchase unit, the basis a supplier part keeps.
@@ -11338,11 +11347,11 @@ export async function finalizePurchasingRfq(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!rfq) throw new NotFoundError("RFQ not found");
+    if (!rfq) throw new NotFoundRefusal({ message: "RFQ not found" });
     if (rfq.status !== "Draft") {
-      throw new InvalidInputError(
-        `Only a draft RFQ can be finalized; this one is ${rfq.status}`
-      );
+      throw new ValidationRefusal({
+        message: `Only a draft RFQ can be finalized; this one is ${rfq.status}`
+      });
     }
 
     const suppliers = await trx
@@ -11354,7 +11363,9 @@ export async function finalizePurchasingRfq(
       .orderBy("id")
       .execute();
     if (suppliers.length === 0) {
-      throw new InvalidInputError("No suppliers found for this RFQ");
+      throw new ValidationRefusal({
+        message: "No suppliers found for this RFQ"
+      });
     }
 
     const lines = await selectRows(
@@ -11364,7 +11375,9 @@ export async function finalizePurchasingRfq(
       { orderBy: ["order"] }
     );
     if (lines.length === 0) {
-      throw new InvalidInputError("No line items found for this RFQ");
+      throw new ValidationRefusal({
+        message: "No line items found for this RFQ"
+      });
     }
     // supplierQuoteLine.itemId is NOT NULL
     const quotableLines = lines.flatMap((line) =>
@@ -11573,7 +11586,7 @@ export async function updatePurchasedPrices(
 
       if (purchaseOrder.error) throw new Error("Failed to fetch purchaseOrder");
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error("Failed to fetch purchase order lines");
       if (!purchaseOrder.data.supplierId)
@@ -11656,7 +11669,7 @@ export async function updatePurchasedPrices(
       if (purchaseInvoice.error)
         throw new Error("Failed to fetch purchaseInvoice");
       if (!purchaseInvoice.data)
-        throw new NotFoundError("Purchase invoice not found");
+        throw new NotFoundRefusal({ message: "Purchase invoice not found" });
       if (purchaseInvoiceLines.error)
         throw new Error("Failed to fetch invoice lines");
       if (!purchaseInvoice.data.supplierId)
@@ -12117,7 +12130,7 @@ export async function lockLease(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!lease) throw new NotFoundError("Lease not found");
+  if (!lease) throw new NotFoundRefusal({ message: "Lease not found" });
   return {
     ...lease,
     annualEscalationPercent: Number(lease.annualEscalationPercent),
@@ -12171,7 +12184,7 @@ export async function readLines(
 /** The one asset of the lease the payload names, or a 404. */
 export function findLine(lines: LeaseLineRow[], id: string): LeaseLineRow {
   const line = lines.find((row) => row.id === id);
-  if (!line) throw new NotFoundError("Leased asset not found");
+  if (!line) throw new NotFoundRefusal({ message: "Leased asset not found" });
   return line;
 }
 
@@ -12260,7 +12273,7 @@ export async function loadLesseeAccounting(
   if (!defaults) throw new Error("Error getting account defaults");
   const ids = LESSEE_DEFAULT_COLUMNS.map((column) => defaults[column]);
   if (ids.some((id) => !id)) {
-    throw new InvalidInputError(LESSEE_ACCOUNTS_REQUIRED);
+    throw new ValidationRefusal({ message: LESSEE_ACCOUNTS_REQUIRED });
   }
 
   // `account` is group-scoped; the ids came from this company's defaults.
@@ -12272,9 +12285,9 @@ export async function loadLesseeAccounting(
   const classOf = (id: string): AccountClass => {
     const account = accounts.find((row) => row.id === id);
     if (!account?.class) {
-      throw new InvalidInputError(
-        `Account ${id} in the lease account defaults has no class. Set its class in Accounting → Chart of Accounts.`
-      );
+      throw new ValidationRefusal({
+        message: `Account ${id} in the lease account defaults has no class. Set its class in Accounting → Chart of Accounts.`
+      });
     }
     return account.class;
   };
@@ -12983,9 +12996,10 @@ export function purchaseLines(args: {
 }): { lines: PostingLine[]; assetCost: number } {
   const { legs, assetCost } = lesseePurchaseLegs(args);
   if (assetCost < 0) {
-    throw new InvalidInputError(
-      "The purchased asset would have a negative cost; check the purchase price"
-    );
+    throw new ValidationRefusal({
+      message:
+        "The purchased asset would have a negative cost; check the purchase price"
+    });
   }
   return {
     lines: postLegs(
@@ -13075,23 +13089,25 @@ async function prepare(
 ): Promise<Map<string, LesseeCarrying>> {
   const { companyId, lease, lines, startDate, label } = args;
   if (lease.status !== "Active") {
-    throw new InvalidInputError(
-      `The lease is ${lease.status}; only an Active lease can be ${label}`
-    );
+    throw new ValidationRefusal({
+      message: `The lease is ${lease.status}; only an Active lease can be ${label}`
+    });
   }
   const ended = lines.find((line) => line.status !== "Active");
   if (ended) {
-    throw new InvalidInputError(
-      `${ended.description} is ${ended.status}; only an active asset can be ${label}`
-    );
+    throw new ValidationRefusal({
+      message: `${ended.description} is ${ended.status}; only an active asset can be ${label}`
+    });
   }
   if (leaseMonthStarting(lease.commencementDate, startDate) === null) {
-    throw new InvalidInputError(
-      `The date must fall on a lease-month boundary: the month starts on day ${lease.commencementDate.slice(8)} of a month`
-    );
+    throw new ValidationRefusal({
+      message: `The date must fall on a lease-month boundary: the month starts on day ${lease.commencementDate.slice(8)} of a month`
+    });
   }
   if (lease.endDate && startDate > addDays(lease.endDate, 1)) {
-    throw new InvalidInputError("The date is after the end of the lease");
+    throw new ValidationRefusal({
+      message: "The date is after the end of the lease"
+    });
   }
 
   const lineIds = lines.map((line) => line.id);
@@ -13100,17 +13116,17 @@ async function prepare(
   );
   const straddled = straddledPeriod(payments, startDate);
   if (straddled) {
-    throw new InvalidInputError(
-      `The date falls inside the payment period ${straddled.periodStart} to ${straddled.periodEnd}; choose a date where a payment period starts or ends`
-    );
+    throw new ValidationRefusal({
+      message: `The date falls inside the payment period ${straddled.periodStart} to ${straddled.periodEnd}; choose a date where a payment period starts or ends`
+    });
   }
   const invoiced = payments.find(
     (payment) => payment.status === "Invoiced" && payment.dueDate >= startDate
   );
   if (invoiced) {
-    throw new InvalidInputError(
-      `The payment due ${invoiced.dueDate} is already invoiced; choose a later date or delete the invoice`
-    );
+    throw new ValidationRefusal({
+      message: `The payment due ${invoiced.dueDate} is already invoiced; choose a later date or delete the invoice`
+    });
   }
   // A Skipped row was paid outside Carbon. One on or after the date would
   // outlive the change: it is neither cut again nor ever invoiced. Checked
@@ -13120,9 +13136,9 @@ async function prepare(
       (payment) => payment.status === "Skipped" && payment.dueDate >= startDate
     );
     if (skipped) {
-      throw new InvalidInputError(
-        `The payment due ${skipped.dueDate} is Skipped (paid outside Carbon); choose a date after it`
-      );
+      throw new ValidationRefusal({
+        message: `The payment due ${skipped.dueDate} is Skipped (paid outside Carbon); choose a date after it`
+      });
     }
   };
 
@@ -13156,9 +13172,9 @@ async function prepare(
     .orderBy("s.scheduledDate")
     .executeTakeFirst();
   if (unposted) {
-    throw new InvalidInputError(
-      `Post the lease run for ${unposted.scheduledDate} first: the months before the change must be on the books`
-    );
+    throw new ValidationRefusal({
+      message: `Post the lease run for ${unposted.scheduledDate} first: the months before the change must be on the books`
+    });
   }
   // A month already posted — by a lease run or in an opening balance — is in
   // the GL. Rewriting it from an earlier date would post it twice, or leave
@@ -13178,9 +13194,9 @@ async function prepare(
     .orderBy("s.scheduledDate", "desc")
     .executeTakeFirst();
   if (postedLater) {
-    throw new InvalidInputError(
-      `The month ending ${postedLater.scheduledDate} is already posted; choose a date after it`
-    );
+    throw new ValidationRefusal({
+      message: `The month ending ${postedLater.scheduledDate} is already posted; choose a date after it`
+    });
   }
   const run = await heldByRun(trx, {
     companyId,
@@ -13189,9 +13205,9 @@ async function prepare(
     leaseLineIds: recognizedIds
   });
   if (run) {
-    throw new InvalidInputError(
-      `${run} holds this lease's entries from ${startDate}; delete or recalculate it first`
-    );
+    throw new ValidationRefusal({
+      message: `${run} holds this lease's entries from ${startDate}; delete or recalculate it first`
+    });
   }
   refuseSkipped();
 
@@ -13317,7 +13333,9 @@ async function endAsset(
   const current =
     args.lines.find((line) => line.id === args.leaseLineId)?.status ?? null;
   if (!current || !leaseLineStatus.can(current, args.status)) {
-    throw new InvalidInputError(leaseLineStatus.refusal(current, args.status));
+    throw new ValidationRefusal({
+      message: leaseLineStatus.refusal(current, args.status)
+    });
   }
   const now = datetime.timestamp();
   await trx
@@ -13336,9 +13354,9 @@ async function endAsset(
   );
   if (stillActive) return;
   if (!leaseStatus.can(args.lease.status, args.status)) {
-    throw new InvalidInputError(
-      leaseStatus.refusal(args.lease.status, args.status)
-    );
+    throw new ValidationRefusal({
+      message: leaseStatus.refusal(args.lease.status, args.status)
+    });
   }
   await trx
     .updateTable("lease")
@@ -13377,12 +13395,15 @@ export async function modify(
       (line) => line.status === "Active"
     );
     if (lines.length === 0) {
-      throw new InvalidInputError("The lease has no active asset to modify");
+      throw new ValidationRefusal({
+        message: "The lease has no active asset to modify"
+      });
     }
     if (!lease.endDate) {
-      throw new InvalidInputError(
-        "An open-ended lease has no term to modify; terminate it and enter the new terms as a new lease"
-      );
+      throw new ValidationRefusal({
+        message:
+          "An open-ended lease has no term to modify; terminate it and enter the new terms as a new lease"
+      });
     }
     for (const entry of payload.lines) findLine(lines, entry.leaseLineId);
     const startDate = payload.effectiveDate;
@@ -13397,9 +13418,10 @@ export async function modify(
       lines.some((line) => line.lesseeClassification === "Short-Term") &&
       !isTermWithinTwelveMonths(lease.commencementDate, payload.endDate)
     ) {
-      throw new InvalidInputError(
-        "A short-term lease cannot run past 12 months; end it and enter the extension as a new lease"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A short-term lease cannot run past 12 months; end it and enter the extension as a new lease"
+      });
     }
     // `prepare` accepted the date as a lease-month boundary.
     const fromMonth = leaseMonthsAt(lease.commencementDate, startDate);
@@ -13641,9 +13663,9 @@ export async function terminate(
     const line = findLine(lines, payload.leaseLineId);
     const endOfLease = payload.terminationDate;
     if (endOfLease < lease.commencementDate) {
-      throw new InvalidInputError(
-        `The termination date cannot be before the commencement date, ${lease.commencementDate}`
-      );
+      throw new ValidationRefusal({
+        message: `The termination date cannot be before the commencement date, ${lease.commencementDate}`
+      });
     }
     const startDate = addDays(endOfLease, 1);
     const carrying = (
@@ -13764,39 +13786,41 @@ export async function purchase(
     const lines = await readLines(trx, companyId, lease.id);
     const line = findLine(lines, payload.leaseLineId);
     if (line.lesseeClassification === "Short-Term") {
-      throw new InvalidInputError(
-        "A short-term asset has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A short-term asset has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
+      });
     }
     if (!lease.endDate) {
-      throw new InvalidInputError(
-        "An open-ended lease is short-term and has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
-      );
+      throw new ValidationRefusal({
+        message:
+          "An open-ended lease is short-term and has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
+      });
     }
     const exerciseDate = payload.exerciseDate;
     if (exerciseDate < lease.commencementDate) {
-      throw new InvalidInputError(
-        `The exercise date cannot be before the commencement date, ${lease.commencementDate}`
-      );
+      throw new ValidationRefusal({
+        message: `The exercise date cannot be before the commencement date, ${lease.commencementDate}`
+      });
     }
     // An asset whose ownership transfers is the lessee's at the end of the
     // lease with no option to exercise: it is "purchased" then, for nothing.
     const hasOption = (line.purchaseOptionAmount ?? 0) > 0;
     if (!hasOption) {
       if (!line.ownershipTransfers) {
-        throw new InvalidInputError(
-          `${line.description} has no purchase option`
-        );
+        throw new ValidationRefusal({
+          message: `${line.description} has no purchase option`
+        });
       }
       if (exerciseDate !== lease.endDate) {
-        throw new InvalidInputError(
-          `Ownership of ${line.description} passes at the end of the lease; take it on ${lease.endDate}`
-        );
+        throw new ValidationRefusal({
+          message: `Ownership of ${line.description} passes at the end of the lease; take it on ${lease.endDate}`
+        });
       }
       if (!equals(payload.purchasePrice, 0)) {
-        throw new InvalidInputError(
-          `${line.description} has no purchase option: ownership passes at the end of the lease for nothing, so the price is 0`
-        );
+        throw new ValidationRefusal({
+          message: `${line.description} has no purchase option: ownership passes at the end of the lease for nothing, so the price is 0`
+        });
       }
     }
     const startDate = addDays(exerciseDate, 1);
@@ -13824,7 +13848,9 @@ export async function purchase(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!assetClass || assetClass.isConstructionInProgress) {
-      throw new InvalidInputError("Choose an in-service fixed asset class");
+      throw new ValidationRefusal({
+        message: "Choose an in-service fixed asset class"
+      });
     }
     // `account` is group-scoped; the id came from this company's class.
     const assetAccount = await trx
@@ -13833,9 +13859,9 @@ export async function purchase(
       .where("id", "=", assetClass.assetAccountId)
       .executeTakeFirst();
     if (!assetAccount?.class) {
-      throw new InvalidInputError(
-        "The fixed asset class's asset account has no class"
-      );
+      throw new ValidationRefusal({
+        message: "The fixed asset class's asset account has no class"
+      });
     }
     const assetAccountWithClass = {
       id: assetAccount.id,
@@ -13857,9 +13883,9 @@ export async function purchase(
       invoicedOption &&
       round(Number(invoicedOption.amount)) !== round(payload.purchasePrice)
     ) {
-      throw new InvalidInputError(
-        `The purchase option is already invoiced at ${Number(invoicedOption.amount)}; exercise it at that price or delete the invoice`
-      );
+      throw new ValidationRefusal({
+        message: `The purchase option is already invoiced at ${Number(invoicedOption.amount)}; exercise it at that price or delete the invoice`
+      });
     }
 
     // Otherwise the option is paid once, on the exercise date; nothing after
@@ -14125,7 +14151,7 @@ export function activateBlocker(args: {
 //   purchase   exercise one asset's purchase option into a fixed asset
 //              (lifecycle.ts).
 //
-// Business-validation failures are 400s (InvalidInputError) with the message
+// Business-validation failures are 400s (ValidationRefusal) with the message
 // the app shows; a record the caller's company does not own is a 404.
 
 /** The carrying liability and the accumulated ROU amortization a schedule
@@ -14200,9 +14226,10 @@ async function retainedEarningsAccount(
     .where("accountDefault.companyId", "=", companyId)
     .executeTakeFirst();
   if (!row?.class) {
-    throw new InvalidInputError(
-      "Set the retained earnings account in Accounting → Default Accounts before activating a lease that started before accounting was set up"
-    );
+    throw new ValidationRefusal({
+      message:
+        "Set the retained earnings account in Accounting → Default Accounts before activating a lease that started before accounting was set up"
+    });
   }
   return { id: row.id, class: row.class };
 }
@@ -14233,7 +14260,7 @@ async function activate(
       currencyCode: lease.currencyCode,
       baseCurrencyCode: company.baseCurrencyCode
     });
-    if (blocker) throw new InvalidInputError(blocker);
+    if (blocker) throw new ValidationRefusal({ message: blocker });
 
     const { shortTermExpedient, ...thresholds } = await readThresholds(
       trx,
@@ -14243,7 +14270,7 @@ async function activate(
     // short-term (spec Addendum A10); it needs the expedient.
     const endDate = lease.endDate;
     if (!endDate && !shortTermExpedient) {
-      throw new InvalidInputError(OPEN_ENDED_NEEDS_EXPEDIENT);
+      throw new ValidationRefusal({ message: OPEN_ENDED_NEEDS_EXPEDIENT });
     }
     const measured: MeasuredAsset[] = lines.map((line) =>
       endDate
@@ -14301,7 +14328,7 @@ async function activate(
             periodDates: span.periodDates,
             openingAsOf
           });
-          if (skipped) throw new InvalidInputError(skipped);
+          if (skipped) throw new ValidationRefusal({ message: skipped });
         }
       }
 
@@ -14447,14 +14474,14 @@ async function cancel(
   return db.transaction().execute(async (trx: Trx) => {
     const lease = await lockLease(trx, companyId, payload.leaseId);
     if (lease.status === "Draft") {
-      throw new InvalidInputError(
-        "A Draft lease is deleted, not cancelled; delete it instead"
-      );
+      throw new ValidationRefusal({
+        message: "A Draft lease is deleted, not cancelled; delete it instead"
+      });
     }
     if (lease.status !== "Active") {
-      throw new InvalidInputError(
-        `The lease is ${lease.status}; only an Active lease with nothing invoiced or posted can be cancelled`
-      );
+      throw new ValidationRefusal({
+        message: `The lease is ${lease.status}; only an Active lease with nothing invoiced or posted can be cancelled`
+      });
     }
 
     // Cancel undoes the activation and nothing else: once an asset has
@@ -14464,9 +14491,9 @@ async function cancel(
       (line) => line.status !== "Active"
     );
     if (ended) {
-      throw new InvalidInputError(
-        `${ended.description} is ${ended.status}; a lease with an ended asset cannot be cancelled. Terminate its other assets instead.`
-      );
+      throw new ValidationRefusal({
+        message: `${ended.description} is ${ended.status}; a lease with an ended asset cannot be cancelled. Terminate its other assets instead.`
+      });
     }
     const event = await trx
       .selectFrom("leaseEvent")
@@ -14475,9 +14502,9 @@ async function cancel(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (event) {
-      throw new InvalidInputError(
-        `The lease has a ${event.eventType} since it commenced; terminate it instead`
-      );
+      throw new ValidationRefusal({
+        message: `The lease has a ${event.eventType} since it commenced; terminate it instead`
+      });
     }
     const invoiced = await trx
       .selectFrom("leasePayment")
@@ -14487,15 +14514,16 @@ async function cancel(
       .where("status", "=", "Invoiced")
       .executeTakeFirst();
     if (invoiced) {
-      throw new InvalidInputError(
-        "A payment of this lease is already invoiced; terminate the lease instead"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A payment of this lease is already invoiced; terminate the lease instead"
+      });
     }
     const run = await heldByRun(trx, { companyId, leaseId: lease.id });
     if (run) {
-      throw new InvalidInputError(
-        `${run} holds this lease's entries; delete or recalculate it first`
-      );
+      throw new ValidationRefusal({
+        message: `${run} holds this lease's entries; delete or recalculate it first`
+      });
     }
     // Rows an opening balance wrote Posted carry no run line; voiding the
     // opening journal takes them back out with the rest.
@@ -14508,9 +14536,10 @@ async function cancel(
       .where("runLineId", "is not", null)
       .executeTakeFirst();
     if (posted) {
-      throw new InvalidInputError(
-        "A lease run has posted entries of this lease; terminate the lease instead"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A lease run has posted entries of this lease; terminate the lease instead"
+      });
     }
 
     // The only journal an unchanged lease has: its commencement (or opening
@@ -14524,9 +14553,10 @@ async function cancel(
         .executeTakeFirstOrThrow();
       const cutoverDate = await readAccountingCutoverDate(trx, companyId);
       if (isBeforeCutover(journal.postingDate, cutoverDate)) {
-        throw new InvalidInputError(
-          "This lease commenced before accounting was set up; its balances came from the opening journal. Terminate it instead."
-        );
+        throw new ValidationRefusal({
+          message:
+            "This lease commenced before accounting was set up; its balances came from the opening journal. Terminate it instead."
+        });
       }
       await voidLeaseJournal(trx, {
         journalId: lease.commencementJournalId,

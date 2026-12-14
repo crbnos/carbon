@@ -1997,8 +1997,9 @@ async function setEvenPeriodRevenue(
 }
 
 /** The structured body of a refused call. */
+// The refusal's own fields.
 const errorBody = (result: { error: unknown }) =>
-  (result.error as { body?: Record<string, unknown> } | null)?.body ?? {};
+  (result.error as Record<string, unknown> | null) ?? {};
 
 test("an invoice-grid amount set from the computed state leaves a residual that an added invoice restores", async ({
   db

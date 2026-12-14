@@ -33,7 +33,7 @@ import {
 const logger = getLogger("erp", "quality");
 
 import { openai } from "@ai-sdk/openai";
-import { NotFoundError } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   ConflictRefusal,
@@ -7908,7 +7908,9 @@ export async function postNonconformance(
     for (const movement of effectiveMovements) {
       const itemRow = itemById.get(movement.itemId);
       if (!itemRow)
-        throw new NotFoundError(`Item ${movement.itemId} not found`);
+        throw new NotFoundRefusal({
+          message: `Item ${movement.itemId} not found`
+        });
       const costRow = costByItem.get(movement.itemId);
       // Missing itemCost (rare) — post the ledger movement at zero value so a
       // disposition is never blocked; no journal results from a zero cost.

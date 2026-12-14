@@ -4,11 +4,12 @@
 
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
-import { NotFoundError } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   ForbiddenRefusal,
   InternalFailure,
+  NotFoundRefusal,
   RuleRefusal,
   type ServiceError,
   ValidationRefusal
@@ -1750,7 +1751,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundError("Company not found");
+  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -4869,7 +4870,8 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data) throw new NotFoundError("Company not found");
+  if (!company.data)
+    throw new NotFoundRefusal({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller

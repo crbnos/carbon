@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import {
@@ -11,9 +10,10 @@ import {
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
-  refusal,
   RuleRefusal,
-  ValidationRefusal
+  refusal,
+  ValidationRefusal,
+  withFailureMessage
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
@@ -110,11 +110,7 @@ import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import * as accountingPostings from "../accounting/accounting.service";
 import * as purchasingPostings from "../purchasing/purchasing.service";
-import {
-  designatedApproverId,
-  fromServerFn,
-  invokePosting
-} from "../shared/shared.service";
+import { designatedApproverId, invokePosting } from "../shared/shared.service";
 import {
   isMemoLocked,
   isPurchaseInvoiceLocked,
@@ -624,7 +620,7 @@ export const voidSalesInvoice = defineServiceFn({
       service.postSalesInvoice
     );
     if (voided.error) {
-      return fromServerFn(ctx, voided.error, "Failed to void sales invoice");
+      return withFailureMessage(voided.error, "Failed to void sales invoice");
     }
     return { invoiceId };
   }
@@ -931,7 +927,7 @@ export const postSalesInvoice = defineServiceFn({
           error: released.error
         });
       }
-      return fromServerFn(ctx, posted.error, "Failed to post sales invoice");
+      return withFailureMessage(posted.error, "Failed to post sales invoice");
     }
 
     // Override evidence only once the post has committed.
@@ -1325,8 +1321,7 @@ export const postPurchaseInvoice = defineServiceFn({
           // line that still carries a tax amount) says what to fix; anything
           // else stays generic.
           return {
-            refusal: fromServerFn(
-              ctx,
+            refusal: withFailureMessage(
               posted.error,
               "Failed to post purchase invoice"
             )
@@ -1471,7 +1466,10 @@ export const voidPurchaseInvoice = defineServiceFn({
       service.postPurchaseInvoice
     );
     if (voided.error) {
-      return fromServerFn(ctx, voided.error, "Failed to void purchase invoice");
+      return withFailureMessage(
+        voided.error,
+        "Failed to void purchase invoice"
+      );
     }
     return { invoiceId };
   }
@@ -1893,7 +1891,7 @@ export const postPayment = defineServiceFn({
       service.postPayment
     );
     if (posted.error) {
-      return fromServerFn(ctx, posted.error, "Failed to post payment");
+      return withFailureMessage(posted.error, "Failed to post payment");
     }
     // A contract deposit can receive a financing request: it is now Paid.
     const markedPaid = await Result.tryPromise({
@@ -1942,7 +1940,7 @@ export const voidPayment = defineServiceFn({
       service.postPayment
     );
     if (voided.error) {
-      return fromServerFn(ctx, voided.error, "Failed to void payment");
+      return withFailureMessage(voided.error, "Failed to void payment");
     }
     const reopened = await Result.tryPromise({
       try: () =>
@@ -1999,7 +1997,7 @@ export const postMemo = defineServiceFn({
       service.postMemo
     );
     if (posted.error) {
-      return fromServerFn(ctx, posted.error, "Failed to post memo");
+      return withFailureMessage(posted.error, "Failed to post memo");
     }
     return { memoId };
   }
@@ -2031,7 +2029,7 @@ export const voidMemo = defineServiceFn({
       service.postMemo
     );
     if (voided.error) {
-      return fromServerFn(ctx, voided.error, "Failed to void memo");
+      return withFailureMessage(voided.error, "Failed to void memo");
     }
     return { memoId };
   }
@@ -2119,7 +2117,7 @@ export const voidCharge = defineServiceFn({
       accountingPostings.postCharge
     );
     if (voided.error) {
-      return fromServerFn(ctx, voided.error, "Failed to void charge");
+      return withFailureMessage(voided.error, "Failed to void charge");
     }
     return { chargeId };
   }
@@ -2309,7 +2307,7 @@ export const postReimbursement = defineServiceFn({
       accountingPostings.postReimbursement
     );
     if (posted.error) {
-      return fromServerFn(ctx, posted.error, "Failed to post reimbursement");
+      return withFailureMessage(posted.error, "Failed to post reimbursement");
     }
     return { reimbursementId };
   }
@@ -2343,7 +2341,7 @@ export const voidReimbursement = defineServiceFn({
       accountingPostings.postReimbursement
     );
     if (voided.error) {
-      return fromServerFn(ctx, voided.error, "Failed to void reimbursement");
+      return withFailureMessage(voided.error, "Failed to void reimbursement");
     }
     return { reimbursementId };
   }
@@ -4738,7 +4736,10 @@ export const decideDocumentForceDelete = defineServiceFn({
       });
       if (stepOne.isErr()) {
         await release();
-        if (stepOne.error instanceof InvalidInputError) {
+        if (
+          isServiceError(stepOne.error) &&
+          stepOne.error.category === "validation"
+        ) {
           return new RuleRefusal({ message: stepOne.error.message });
         }
         return new InternalFailure({
@@ -4841,7 +4842,10 @@ export const decideDocumentForceDelete = defineServiceFn({
         if (deleted.isErr()) {
           // A rule raised by the database (held stock, a picked Put Away):
           // a refusal in words for the person.
-          if (deleted.error instanceof InvalidInputError) {
+          if (
+            isServiceError(deleted.error) &&
+            deleted.error.category === "validation"
+          ) {
             return new RuleRefusal({ message: deleted.error.message });
           }
           return new InternalFailure({

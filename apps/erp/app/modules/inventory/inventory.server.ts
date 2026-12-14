@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError } from "@carbon/api/errors";
 import {
   ConflictRefusal,
   ForbiddenRefusal,
@@ -10,8 +9,10 @@ import {
   isServiceError,
   NotFoundRefusal,
   RuleRefusal,
+  refusal,
   type ServiceError,
-  ValidationRefusal
+  ValidationRefusal,
+  withFailureMessage
 } from "@carbon/api/refusal";
 import {
   createServiceContext,
@@ -80,7 +81,6 @@ import {
 } from "~/modules/shared/shared.models";
 import {
   clearShipmentTags,
-  fromServerFn,
   getCompanyTimeZone,
   getLocationTimeZone,
   invokeCreate,
@@ -244,13 +244,12 @@ export const createReceipt = defineServiceFn({
       const named =
         sourceDocument === "Sales Return Order" ||
         sourceDocument === "Rental Agreement";
-      return service.serverFnFailure(
-        ctx,
-        created.error,
-        named
+      return refusal(created.error?.category ?? "internal", {
+        message: named
           ? getErrorMessage(created.error, "Failed to create receipt")
-          : "Failed to create receipt"
-      );
+          : "Failed to create receipt",
+        cause: created.error
+      });
     }
     return { id: created.data.id };
   }
@@ -375,11 +374,10 @@ export const updateReceipt = defineServiceFn({
       return new ValidationRefusal({ message: "Unsupported source document" });
     }
     if (created.error || !created.data) {
-      return service.serverFnFailure(
-        ctx,
-        created.error,
-        "Failed to create receipt"
-      );
+      return refusal(created.error?.category ?? "internal", {
+        message: "Failed to create receipt",
+        cause: created.error
+      });
     }
     return { id };
   }
@@ -608,11 +606,7 @@ export const postReceipt = defineServiceFn({
           await backToDraft();
           // Below 500 the posting refused the receipt, in words for the person.
           return posted.error.status < 500
-            ? service.serverFnFailure(
-                ctx,
-                posted.error,
-                posted.error.message || "Failed to post receipt"
-              )
+            ? posted.error
             : new InternalFailure({
                 message: "Failed to post receipt",
                 cause: posted.error
@@ -741,11 +735,7 @@ export const voidReceipt = defineServiceFn({
     if (voided.error) {
       // Below 500 the posting refused the void, in words for the person.
       return voided.error.status < 500
-        ? service.serverFnFailure(
-            ctx,
-            voided.error,
-            voided.error.message || "Failed to void receipt"
-          )
+        ? voided.error
         : new InternalFailure({
             message: "Failed to void receipt",
             cause: voided.error
@@ -804,7 +794,10 @@ export const splitReceiptLine = defineServiceFn({
       quantity
     });
     if (split.error) {
-      return service.serverFnFailure(ctx, split.error, "Failed to split line");
+      return refusal(split.error.category, {
+        message: "Failed to split line",
+        cause: split.error
+      });
     }
     return { receiptLineId };
   }
@@ -1979,11 +1972,10 @@ export const createShipment = defineServiceFn({
       }
     })();
     if (created.error || !created.data) {
-      return service.serverFnFailure(
-        ctx,
-        created.error,
-        getErrorMessage(created.error, "Failed to create shipment")
-      );
+      return refusal(created.error?.category ?? "internal", {
+        message: getErrorMessage(created.error, "Failed to create shipment"),
+        cause: created.error
+      });
     }
     const warnings: string[] =
       "warnings" in created.data && Array.isArray(created.data.warnings)
@@ -2132,11 +2124,10 @@ export const updateShipment = defineServiceFn({
       });
     }
     if (created.error || !created.data) {
-      return service.serverFnFailure(
-        ctx,
-        created.error,
-        getErrorMessage(created.error, "Failed to create shipment")
-      );
+      return refusal(created.error?.category ?? "internal", {
+        message: getErrorMessage(created.error, "Failed to create shipment"),
+        cause: created.error
+      });
     }
     const warnings: string[] =
       "warnings" in created.data && Array.isArray(created.data.warnings)
@@ -2436,7 +2427,7 @@ export const postShipment = defineServiceFn({
         );
         if (posted.error) {
           await backToDraft();
-          return fromServerFn(ctx, posted.error, "Failed to post shipment");
+          return withFailureMessage(posted.error, "Failed to post shipment");
         }
         splitEntityIds = posted.data?.splitEntityIds ?? [];
         return null;
@@ -2547,11 +2538,10 @@ export const voidShipment = defineServiceFn({
       service.postShipment
     );
     if (voided.error) {
-      return service.serverFnFailure(
-        ctx,
-        voided.error,
-        "Failed to void shipment"
-      );
+      return refusal(voided.error.category, {
+        message: "Failed to void shipment",
+        cause: voided.error
+      });
     }
     return { shipmentId };
   }
@@ -2606,7 +2596,10 @@ export const splitShipmentLine = defineServiceFn({
       quantity
     });
     if (split.error) {
-      return service.serverFnFailure(ctx, split.error, "Failed to split line");
+      return refusal(split.error.category, {
+        message: "Failed to split line",
+        cause: split.error
+      });
     }
     return { shipmentLineId };
   }
@@ -3286,7 +3279,10 @@ export const pickAllStockTransferLines = defineServiceFn({
     });
     if (picked.isErr()) {
       // The locked re-read can still find it gone or Completed.
-      if (picked.error instanceof NotFoundError) {
+      if (
+        isServiceError(picked.error) &&
+        picked.error.category === "notFound"
+      ) {
         return new NotFoundRefusal({
           message: "The stock transfer could not be found"
         });
@@ -3375,8 +3371,11 @@ export const assignBatchToUnnumberedStock = defineServiceFn({
       catch: (error) => error
     });
     if (assigned.isErr()) {
-      if (assigned.error instanceof NotFoundError) {
-        return new NotFoundRefusal({ message: assigned.error.message });
+      if (
+        isServiceError(assigned.error) &&
+        assigned.error.category === "notFound"
+      ) {
+        return assigned.error;
       }
       if (assigned.error instanceof service.AssignBatchRefusal) {
         return new RuleRefusal({ message: assigned.error.message });
@@ -4185,8 +4184,19 @@ export const postInventoryCount = defineServiceFn({
       { inventoryCountId },
       service.postInventoryCount
     );
+    // A count that cannot post names the lines to fix, so the page can mark
+    // them; the count stays Pending.
+    if (posted.error instanceof service.InvalidCountLines) {
+      // Annotated, not a bare literal: two literals returned from one body
+      // get each other's keys as optional nulls in the published schema.
+      const lines: { invalidLineIds: string[]; message: string } = {
+        invalidLineIds: posted.error.invalidLineIds,
+        message: posted.error.message
+      };
+      return lines;
+    }
     if (posted.error) {
-      return service.inventoryCountPostingFailure(ctx, posted.error);
+      return withFailureMessage(posted.error, "Failed to post inventory count");
     }
     // The count is already posted: a failed read only loses the warning.
     const held = await Result.tryPromise({
@@ -4329,8 +4339,7 @@ export const adjustInventory = defineServiceFn({
       service.postInventoryAdjustment
     );
     if (posted.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         posted.error,
         "Failed to create manual inventory adjustment"
       );
@@ -4706,11 +4715,7 @@ export const resolveMaterialRequest = defineServiceFn({
     );
     if (resolved.error) {
       return resolved.error.status < 500
-        ? service.serverFnFailure(
-            ctx,
-            resolved.error,
-            resolved.error.message || "Failed to resolve the material request"
-          )
+        ? resolved.error
         : new InternalFailure({
             message: "Failed to resolve the material request",
             cause: resolved.error

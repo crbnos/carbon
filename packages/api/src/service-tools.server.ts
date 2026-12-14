@@ -8,10 +8,18 @@
 // engine's throw into a refusal (`run`).
 
 import { classify } from "@carbon/database/database-error";
+import { getLogger } from "@carbon/logger";
 import { failSpan, withSpan } from "@carbon/logger/span";
-import { failedOnServer, ServerFnError, toServerFnError } from "./errors";
-import { isServiceError, refusal, type ServiceError } from "./refusal";
-import type { ErrorCategory, ServiceContext } from "./service-fn.server";
+import { engineRefusal, failedOnServer } from "./errors";
+import {
+  isServiceError,
+  refusal,
+  type ServiceError,
+  withFailureMessage
+} from "./refusal";
+import type { ServiceContext } from "./service-fn.server";
+
+const logger = getLogger("api");
 
 type StampField =
   | "companyId"
@@ -156,35 +164,6 @@ export function payload<T>(ctx: ServiceContext, value: T) {
   return builder;
 }
 
-const STATUS_CATEGORIES: Record<number, ErrorCategory> = {
-  400: "validation",
-  401: "unauthenticated",
-  402: "entitlement",
-  403: "forbidden",
-  404: "notFound",
-  409: "conflict",
-  422: "rule",
-  429: "rateLimited",
-  503: "unavailable"
-};
-
-/**
- * A server function's refusal as a `ServiceError`: its status picks the
- * category. A message at 500 is a body's authored refusal (a plain throw,
- * which `toServerFnError` keeps): the caller's to fix. Our own failures (a
- * programming error, a thrown 5xx, the data layer, a server failure) arrive
- * with none and are `internal`, with `fallback` as the message.
- */
-export function serverFnRefusal(
-  error: { status: number; message: string },
-  fallback = "The operation could not be completed."
-): ServiceError {
-  const { status, message } = error;
-  const category =
-    STATUS_CATEGORIES[status] ?? (message ? "validation" : "internal");
-  return refusal(category, { message: message || fallback, cause: error });
-}
-
 /**
  * What the service returned, as the tool's result: its `data` (with the
  * `count` of a paged list), or the refusal it reported. A service does not
@@ -194,8 +173,12 @@ export function serverFnRefusal(
 function read(result: unknown, paginates = false): unknown {
   if (!isRecord(result)) return result;
 
-  if (result.error instanceof ServerFnError) {
-    return serverFnRefusal(result.error);
+  // A posting's failure of ours comes with no message (`engineRefusal`).
+  if (isServiceError(result.error) && !result.error.message) {
+    return withFailureMessage(
+      result.error,
+      "The operation could not be completed."
+    );
   }
   if (result.error) return refusal(result.error);
 
@@ -253,11 +236,10 @@ export function paged<R extends Envelope>(
 
 /**
  * Run a posting engine's body (a server function ported from
- * `@carbon/server-functions`): its value, or what it threw as the refusal
- * `defineServerFn` made of it. A thrown message is shown to the caller unless
- * it came from the data layer, so the engines keep their own wording; the
- * status decides the category (`NotFoundError` → `notFound`). One span per
- * call, named `function <name>` as before.
+ * `@carbon/server-functions`): its value, or the refusal it threw or stands
+ * for (`engineRefusal`). A thrown message is shown to the caller unless it
+ * came from the data layer, so the engines keep their own wording. One span
+ * per call, named `function <name>` as before.
  */
 export async function run<R>(
   ctx: ServiceContext,
@@ -270,9 +252,9 @@ export async function run<R>(
 }
 
 /**
- * {@link run}, but the refusal is the `ServerFnError` itself, as
- * `serverFns.invoke` returned it: for a caller that reads its status or body.
- * `body` gets the span, to name the actor when only it knows who the caller is.
+ * {@link run}, as `{ data, error }`: for a caller that reads the refusal
+ * before deciding. `body` gets the span, to name the actor when only it knows
+ * who the caller is.
  */
 export function attempt<R>(
   ctx: Pick<ServiceContext, "actor">,
@@ -281,7 +263,7 @@ export function attempt<R>(
     setAttribute(key: string, value: string): unknown;
   }) => Promise<R>,
   defaultStatus = 500
-): Promise<{ data: R; error: null } | { data: null; error: ServerFnError }> {
+): Promise<{ data: R; error: null } | { data: null; error: ServiceError }> {
   return withSpan(
     `function ${name}`,
     { "carbon.function": name, "carbon.function.actor": ctx.actor.type },
@@ -289,15 +271,21 @@ export function attempt<R>(
       try {
         return { data: await body(span), error: null };
       } catch (err) {
-        const error = toServerFnError(name, err, defaultStatus);
-        span.setAttribute("carbon.function.status", error.status);
+        const { error, status } = engineRefusal(err, defaultStatus);
         const kind = classify(err)?.kind;
-        if (kind) span.setAttribute("carbon.db.kind", kind);
-        // The span keeps the detail a 5xx withholds from the caller, and
+        // A refusal the caller caused (bad input, a missing record, no
+        // permission) is expected traffic; only a server failure is an error.
+        // Its span keeps the detail a 5xx withholds from the caller, and
         // marks contention failed too: its rate is the server's to watch.
-        if (failedOnServer(error, err)) {
+        const failed = failedOnServer({ status }, err);
+        if (failed) {
+          logger.error("{name} failed", { name, kind, error: err });
           failSpan(span, err);
+        } else {
+          logger.warning("{name} refused", { name, status, kind, error: err });
         }
+        span.setAttribute("carbon.function.status", status);
+        if (kind) span.setAttribute("carbon.db.kind", kind);
         return { data: null, error };
       }
     }

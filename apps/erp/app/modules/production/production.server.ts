@@ -45,8 +45,7 @@ import { signRecordFileUrl } from "~/modules/documents/documents.service";
 import {
   cancelOpenPickingListsForJob,
   issueMaterial,
-  mergeTrackedEntities,
-  serverFnFailure
+  mergeTrackedEntities
 } from "~/modules/inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import {
@@ -3642,7 +3641,7 @@ export const completeOperation = defineServiceFn({
       issueMaterial
     );
     if (check.error) {
-      return serverFnFailure(ctx, check.error, check.error.message);
+      return check.error;
     }
 
     const recorded = await createProductionQuantity(ctx, {

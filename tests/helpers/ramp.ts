@@ -5,12 +5,12 @@
 // A company with Ramp installed, and Ramp's HTTP API: the one thing the Ramp
 // sync tests fake. Their documents post through the app's real postings.
 
-import { ServerFnError } from "@carbon/api/errors";
 import {
   type PostingName,
   type PostingOutcome,
   registerPostings
 } from "@carbon/api/postings.server";
+import { InternalFailure } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createMappingService } from "@carbon/ee/accounting";
@@ -41,7 +41,10 @@ const heard = <T>(
   outcome: PostingOutcome<T>
 ): PostingOutcome<T> =>
   lostOutcomes.delete(name)
-    ? { data: null, error: new ServerFnError("outcome lost after commit") }
+    ? {
+        data: null,
+        error: new InternalFailure({ message: "outcome lost after commit" })
+      }
     : outcome;
 
 const ambiguousPostings: typeof postings = {

@@ -2,13 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ForbiddenError,
-  InvalidInputError,
-  isDataLayerError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
+import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
   resolvePermissions,
@@ -16,9 +10,14 @@ import {
 } from "@carbon/api/permissions";
 import {
   ConflictRefusal,
+  ForbiddenRefusal,
   InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
   RuleRefusal,
-  type ServiceError
+  type ServiceError,
+  ValidationRefusal,
+  withFailureMessage
 } from "@carbon/api/refusal";
 import type {
   ErrorCategory,
@@ -299,7 +298,6 @@ import {
   costCenterAndProjectDimensions,
   createAdjustmentJournal,
   getCurrentAccountingPeriod as ensureCurrentAccountingPeriod,
-  fromServerFn,
   getAccountingPeriodForDate,
   getOffsetAccount,
   invokePosting,
@@ -13635,7 +13633,7 @@ export async function proposeRunAt(
     proposeRevenueRecognitionRun
   );
   if (proposal.error) {
-    return fromServerFn(ctx, proposal.error, "Failed to create the run");
+    return withFailureMessage(proposal.error, "Failed to create the run");
   }
   if (!proposal.data) {
     return new RuleRefusal({ message: "Nothing to post for this period" });
@@ -13897,9 +13895,9 @@ export function statusAfterCostAdjustment(args: {
 // Every action writes its journal: Provisional before the company's
 // accounting cutover, Posted after it.
 //
-// Business-validation failures are 400s (`InvalidInputError`) with the exact
+// Business-validation failures are 400s (`ValidationRefusal`) with the exact
 // message the app shows; a referenced record the caller's company does not own
-// is a 404 (`NotFoundError`); everything else is a 500 so real outages surface
+// is a 404 (`NotFoundRefusal`); everything else is a 500 so real outages surface
 // in monitoring.
 
 type Db = Kysely<DB>;
@@ -14088,7 +14086,7 @@ async function getAsset(
     .where("id", "=", id)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!asset) throw new NotFoundError("Fixed asset not found");
+  if (!asset) throw new NotFoundRefusal({ message: "Fixed asset not found" });
   return {
     ...asset,
     acquisitionCost: Number(asset.acquisitionCost ?? 0),
@@ -14127,7 +14125,8 @@ async function getAssetClass(
     .where("id", "=", id)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!assetClass) throw new NotFoundError("Fixed asset class not found");
+  if (!assetClass)
+    throw new NotFoundRefusal({ message: "Fixed asset class not found" });
   return assetClass;
 }
 
@@ -14179,8 +14178,8 @@ async function getInventoryItem(
         .where("companyId", "=", companyId)
         .executeTakeFirst()
   ]);
-  if (!item) throw new NotFoundError("Item not found");
-  if (!itemCost) throw new NotFoundError("Item cost not found");
+  if (!item) throw new NotFoundRefusal({ message: "Item not found" });
+  if (!itemCost) throw new NotFoundRefusal({ message: "Item cost not found" });
   return {
     ...item,
     itemPostingGroupId: itemCost.itemPostingGroupId,
@@ -14210,7 +14209,8 @@ async function getTrackedEntity(
     .where("id", "=", id)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!entity) throw new NotFoundError("Tracked entity not found");
+  if (!entity)
+    throw new NotFoundRefusal({ message: "Tracked entity not found" });
   return entity;
 }
 
@@ -14310,19 +14310,21 @@ async function capitalize(
     : null;
 
   if (entity.itemId !== itemId) {
-    throw new InvalidInputError("The unit does not belong to this item");
+    throw new ValidationRefusal({
+      message: "The unit does not belong to this item"
+    });
   }
   if (entity.status !== "Available") {
-    throw new InvalidInputError(
-      `Only an Available unit can be capitalized; ${
+    throw new ValidationRefusal({
+      message: `Only an Available unit can be capitalized; ${
         entity.readableId ?? entity.id
       } is ${entity.status}`
-    );
+    });
   }
   if (draftAsset && draftAsset.status !== "Draft") {
-    throw new InvalidInputError(
-      `Asset ${draftAsset.fixedAssetId} is ${draftAsset.status}; only a Draft asset can be filled`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${draftAsset.fixedAssetId} is ${draftAsset.status}; only a Draft asset can be filled`
+    });
   }
 
   // The partial unique index refuses two live assets on one unit as well; the
@@ -14336,11 +14338,11 @@ async function capitalize(
     .limit(1)
     .executeTakeFirst();
   if (liveAsset) {
-    throw new InvalidInputError(
-      `${
+    throw new ValidationRefusal({
+      message: `${
         entity.readableId ?? entity.id
       } is already on asset ${liveAsset.fixedAssetId}`
-    );
+    });
   }
 
   const accounting = await loadAccounting(db, companyId, payload.transferDate);
@@ -14380,11 +14382,11 @@ async function capitalize(
       payload.storageUnitId ?? null
     );
     if (round(stock.onHand) !== 1) {
-      throw new InvalidInputError(
-        `${serial} must have exactly one unit on hand at this location (found ${round(
+      throw new ValidationRefusal({
+        message: `${serial} must have exactly one unit on hand at this location (found ${round(
           stock.onHand
         )})`
-      );
+      });
     }
 
     const transferId = await getNextSequenceInTransaction(
@@ -14428,7 +14430,9 @@ async function capitalize(
         .where("status", "=", "Draft")
         .executeTakeFirst();
       if (!filled.numUpdatedRows) {
-        throw new InvalidInputError("Asset is no longer in Draft status");
+        throw new ValidationRefusal({
+          message: "Asset is no longer in Draft status"
+        });
       }
       asset = { id: draftAsset.id, fixedAssetId: draftAsset.fixedAssetId };
     } else {
@@ -14510,7 +14514,8 @@ async function capitalize(
       serial,
       itemReadableId: item.readableId
     });
-    if ("error" in resolved) throw new InvalidInputError(resolved.error);
+    if ("error" in resolved)
+      throw new ValidationRefusal({ message: resolved.error });
     const cost = resolved.cost;
 
     const inventoryAccount = resolveInventoryAccount(
@@ -14590,9 +14595,9 @@ async function capitalize(
       )
       .executeTakeFirst();
     if (!consumed.numUpdatedRows) {
-      throw new InvalidInputError(
-        trackedEntityStatus.refusal(null, "Consumed")
-      );
+      throw new ValidationRefusal({
+        message: trackedEntityStatus.refusal(null, "Consumed")
+      });
     }
     await insertAssetActivity(trx, {
       type: "Capitalize",
@@ -14628,27 +14633,27 @@ async function returnToInventory(
 
   const asset = await getAsset(db, companyId, payload.fixedAssetId);
   if (!fixedAssetStatus.is("returnable", asset.status)) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is ${asset.status}; only an Active or Fully Depreciated asset can be returned to inventory`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is ${asset.status}; only an Active or Fully Depreciated asset can be returned to inventory`
+    });
   }
   if (asset.outOfServiceSince) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is out of service; return it to service first`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is out of service; return it to service first`
+    });
   }
   if (!asset.itemId || !asset.trackedEntityId) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is not linked to a serialized inventory unit`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is not linked to a serialized inventory unit`
+    });
   }
   const netBookValue = round(
     asset.acquisitionCost - asset.accumulatedDepreciation
   );
   if (netBookValue < 0) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} has a negative net book value`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} has a negative net book value`
+    });
   }
 
   const assetItemId = asset.itemId;
@@ -14669,11 +14674,11 @@ async function returnToInventory(
       )
   ]);
   if (entity.status !== "Consumed") {
-    throw new InvalidInputError(
-      `Unit ${
+    throw new ValidationRefusal({
+      message: `Unit ${
         entity.readableId ?? entity.id
       } is ${entity.status}, not consumed into the asset`
-    );
+    });
   }
 
   const accounting = await loadAccounting(db, companyId, payload.transferDate);
@@ -14703,11 +14708,11 @@ async function returnToInventory(
       .where("ral.status", "in", ["Pending", "On Rent"])
       .executeTakeFirst();
     if (liveLine) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} is ${
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} is ${
           liveLine.status === "On Rent" ? "on rent" : "reserved"
         } on rental agreement ${liveLine.rentalAgreementId}; return it from the agreement first`
-      );
+      });
     }
 
     const transferId = await getNextSequenceInTransaction(
@@ -14812,9 +14817,9 @@ async function returnToInventory(
       )
       .executeTakeFirst();
     if (!disposed.numUpdatedRows) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} changed status while it was being returned`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} changed status while it was being returned`
+      });
     }
     await trx
       .insertInto("fixedAssetDisposal")
@@ -14850,9 +14855,9 @@ async function returnToInventory(
       )
       .executeTakeFirst();
     if (!released.numUpdatedRows) {
-      throw new InvalidInputError(
-        trackedEntityStatus.refusal(null, "Available")
-      );
+      throw new ValidationRefusal({
+        message: trackedEntityStatus.refusal(null, "Available")
+      });
     }
     await insertAssetActivity(trx, {
       type: "Return to Inventory",
@@ -14907,40 +14912,40 @@ async function attachJob(
         .where("companyId", "=", companyId)
         .executeTakeFirst()
   ]);
-  if (!jobRow) throw new NotFoundError("Job not found");
+  if (!jobRow) throw new NotFoundRefusal({ message: "Job not found" });
   const job = jobRow;
 
   if (!assetClass.isConstructionInProgress) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is not in a Construction in Progress class`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is not in a Construction in Progress class`
+    });
   }
   if (asset.status !== "Draft" && asset.status !== "Under Construction") {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is ${asset.status}; a job can only be attached while it is Draft or Under Construction`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is ${asset.status}; a job can only be attached while it is Draft or Under Construction`
+    });
   }
   if (CLOSED_JOB_STATUSES.has(job.status)) {
-    throw new InvalidInputError(
-      `Job ${job.jobId} is ${job.status} and can no longer be attached to an asset`
-    );
+    throw new ValidationRefusal({
+      message: `Job ${job.jobId} is ${job.status} and can no longer be attached to an asset`
+    });
   }
   if (job.salesOrderLineId) {
-    throw new InvalidInputError(
-      `Job ${job.jobId} is linked to a sales order line and cannot build an asset`
-    );
+    throw new ValidationRefusal({
+      message: `Job ${job.jobId} is linked to a sales order line and cannot build an asset`
+    });
   }
   if (job.fixedAssetClassId || job.fixedAssetId) {
-    throw new InvalidInputError(
-      `Job ${job.jobId} already completes to a fixed asset`
-    );
+    throw new ValidationRefusal({
+      message: `Job ${job.jobId} already completes to a fixed asset`
+    });
   }
   // Its cost is its project's (complete_job_to_inventory refuses such a job
   // with an asset target), and the sweep below would capitalize it.
   if (job.consumeToProject) {
-    throw new InvalidInputError(
-      `Job ${job.jobId} consumes to its project and cannot build an asset`
-    );
+    throw new ValidationRefusal({
+      message: `Job ${job.jobId} consumes to its project and cannot build an asset`
+    });
   }
 
   const today = datetime
@@ -14964,9 +14969,9 @@ async function attachJob(
       .forUpdate()
       .executeTakeFirstOrThrow();
     if (CLOSED_JOB_STATUSES.has(locked.status)) {
-      throw new InvalidInputError(
-        `Job ${job.jobId} is ${locked.status} and can no longer be attached to an asset`
-      );
+      throw new ValidationRefusal({
+        message: `Job ${job.jobId} is ${locked.status} and can no longer be attached to an asset`
+      });
     }
     // The job's WIP balance so far: cost leaves WIP at attachment (SAP AuC).
     // Before the cutover it sits in Provisional journals and is swept by one.
@@ -15069,9 +15074,9 @@ async function attachJob(
       .where("fixedAssetClassId", "is", null)
       .executeTakeFirst();
     if (!linked.numUpdatedRows) {
-      throw new InvalidInputError(
-        `Job ${job.jobId} already completes to a fixed asset`
-      );
+      throw new ValidationRefusal({
+        message: `Job ${job.jobId} already completes to a fixed asset`
+      });
     }
     // Guarded on the status read above and written relative to the row as
     // it is now: a concurrent capitalization or another attachment must not
@@ -15101,9 +15106,9 @@ async function attachJob(
       )
       .executeTakeFirst();
     if (!swept.numUpdatedRows) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} is no longer Draft or Under Construction`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} is no longer Draft or Under Construction`
+      });
     }
 
     return {
@@ -15127,19 +15132,19 @@ async function capitalizeCip(
   ]);
 
   if (asset.status !== "Under Construction") {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is ${asset.status}; only an Under Construction asset can be capitalized`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is ${asset.status}; only an Under Construction asset can be capitalized`
+    });
   }
   if (!cipClass.isConstructionInProgress) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is not in a Construction in Progress class`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is not in a Construction in Progress class`
+    });
   }
   if (targetClass.isConstructionInProgress) {
-    throw new InvalidInputError(
-      `${targetClass.name} is a Construction in Progress class; choose the in-service class`
-    );
+    throw new ValidationRefusal({
+      message: `${targetClass.name} is a Construction in Progress class; choose the in-service class`
+    });
   }
 
   // The transfer document needs a location: the asset's own, else the site
@@ -15157,9 +15162,9 @@ async function capitalizeCip(
     locationId = builder?.locationId ?? null;
   }
   if (!locationId) {
-    throw new InvalidInputError(
-      `Set a location on asset ${asset.fixedAssetId} before capitalizing it`
-    );
+    throw new ValidationRefusal({
+      message: `Set a location on asset ${asset.fixedAssetId} before capitalizing it`
+    });
   }
   const assetLocationId = locationId;
 
@@ -15182,9 +15187,9 @@ async function capitalizeCip(
       .forUpdate()
       .executeTakeFirst();
     if (locked?.status !== "Under Construction") {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} is no longer Under Construction`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} is no longer Under Construction`
+      });
     }
 
     const cipCost = await trx
@@ -15197,9 +15202,9 @@ async function capitalizeCip(
       .executeTakeFirst();
     const total = round(Number(cipCost?.total ?? 0));
     if (total <= 0) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} has no Construction in Progress cost to capitalize`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} has no Construction in Progress cost to capitalize`
+      });
     }
 
     const transferId = await getNextSequenceInTransaction(
@@ -15276,9 +15281,9 @@ async function capitalizeCip(
       )
       .executeTakeFirst();
     if (!capitalized.numUpdatedRows) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} is no longer Under Construction`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} is no longer Under Construction`
+      });
     }
 
     await postTransfer(trx, {
@@ -15306,9 +15311,9 @@ async function adjustCost(
 
   const asset = await getAsset(db, companyId, payload.fixedAssetId);
   if (!fixedAssetStatus.is("adjustable", asset.status)) {
-    throw new InvalidInputError(
-      `Asset ${asset.fixedAssetId} is ${asset.status}; only an Active or Fully Depreciated asset's cost can be adjusted`
-    );
+    throw new ValidationRefusal({
+      message: `Asset ${asset.fixedAssetId} is ${asset.status}; only an Active or Fully Depreciated asset's cost can be adjusted`
+    });
   }
   const [assetClass] = await inOrder([
     () => getAssetClass(db, companyId, asset.fixedAssetClassId),
@@ -15318,7 +15323,9 @@ async function adjustCost(
 
   const amount = round(payload.amount);
   if (amount <= 0) {
-    throw new InvalidInputError("The cost adjustment must be more than zero");
+    throw new ValidationRefusal({
+      message: "The cost adjustment must be more than zero"
+    });
   }
 
   const accounting = await loadAccounting(db, companyId, payload.transferDate);
@@ -15349,9 +15356,9 @@ async function adjustCost(
       .forUpdate()
       .executeTakeFirstOrThrow();
     if (!fixedAssetStatus.is("adjustable", current.status)) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} is ${current.status}; only an Active or Fully Depreciated asset's cost can be adjusted`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} is ${current.status}; only an Active or Fully Depreciated asset's cost can be adjusted`
+      });
     }
     const acquisitionCost = round(Number(current.acquisitionCost) + amount);
 
@@ -15428,9 +15435,9 @@ async function adjustCost(
       )
       .executeTakeFirst();
     if (!adjusted.numUpdatedRows) {
-      throw new InvalidInputError(
-        `Asset ${asset.fixedAssetId} changed status while its cost was being adjusted`
-      );
+      throw new ValidationRefusal({
+        message: `Asset ${asset.fixedAssetId} changed status while its cost was being adjusted`
+      });
     }
 
     await postTransfer(trx, {
@@ -15479,7 +15486,7 @@ export async function postAssetTransfer(
     case "capitalize":
       // An entered cost puts a number of the caller's own on the books.
       if (input.cost != null && !ctx.can({ "accounting.assets": "Edit" })) {
-        throw new ForbiddenError();
+        throw new ForbiddenRefusal({ message: "Insufficient permissions" });
       }
       return capitalize(db, { ...input, companyId, userId });
     case "return":
@@ -15522,7 +15529,8 @@ export async function previewAssetCapitalization(
     .where("id", "=", trackedEntityId)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!entity?.itemId) throw new NotFoundError("Tracked entity not found");
+  if (!entity?.itemId)
+    throw new NotFoundRefusal({ message: "Tracked entity not found" });
   const itemId = entity.itemId;
 
   try {
@@ -15674,7 +15682,7 @@ export async function applyAccountImport(
       .where("id", "=", companyId)
       .executeTakeFirst();
     if (!company?.companyGroupId) {
-      throw new NotFoundError("Company not found");
+      throw new NotFoundRefusal({ message: "Company not found" });
     }
     const groupId = company.companyGroupId;
 
@@ -15696,12 +15704,11 @@ export async function applyAccountImport(
     const plan = planAccountImport(chart, defaults, ctx, resolutions);
     if (!isApplicable(plan)) {
       const open = plan.replacements.filter((r) => r.targetLine === null);
-      throw new InvalidInputError(
-        plan.errors.some((e) => e.code === "accounting-activated")
+      throw new ValidationRefusal({
+        message: plan.errors.some((e) => e.code === "accounting-activated")
           ? "Accounting is already set up, so the chart of accounts cannot be imported."
-          : `The import has ${plan.errors.length} error(s) and ${open.length} account(s) that need a replacement.`,
-        { errors: plan.errors.map((e) => e.code) }
-      );
+          : `The import has ${plan.errors.length} error(s) and ${open.length} account(s) that need a replacement.`
+      });
     }
 
     const companyIds = ctx.companies.map((c) => c.id);
@@ -16458,7 +16465,9 @@ export async function postChargeJournal(
       .where("id", "in", costCenterIds)
       .execute();
     if (costCenters.length !== costCenterIds.length) {
-      throw new NotFoundError("Charge cost center not found in this company");
+      throw new NotFoundRefusal({
+        message: "Charge cost center not found in this company"
+      });
     }
   }
 
@@ -16475,7 +16484,9 @@ export async function postChargeJournal(
       .where("id", "in", projectIds)
       .execute();
     if (projects.length !== projectIds.length) {
-      throw new NotFoundError("Charge project not found in this company");
+      throw new NotFoundRefusal({
+        message: "Charge project not found in this company"
+      });
     }
   }
 
@@ -16809,7 +16820,7 @@ export function postChargeTransaction(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!charge) throw new NotFoundError("Charge not found");
+    if (!charge) throw new NotFoundRefusal({ message: "Charge not found" });
 
     if (type === "post" && charge.status === "Posted") {
       return { journalId: charge.journalId };
@@ -17344,9 +17355,9 @@ export async function postReimbursementJournal(
       .where("id", "in", costCenterIds)
       .execute();
     if (costCenters.length !== costCenterIds.length) {
-      throw new NotFoundError(
-        "Reimbursement cost center not found in this company"
-      );
+      throw new NotFoundRefusal({
+        message: "Reimbursement cost center not found in this company"
+      });
     }
   }
 
@@ -17363,9 +17374,9 @@ export async function postReimbursementJournal(
       .where("id", "in", projectIds)
       .execute();
     if (projects.length !== projectIds.length) {
-      throw new NotFoundError(
-        "Reimbursement project not found in this company"
-      );
+      throw new NotFoundRefusal({
+        message: "Reimbursement project not found in this company"
+      });
     }
   }
 
@@ -17734,7 +17745,8 @@ export function postReimbursementTransaction(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!reimbursement) throw new NotFoundError("Reimbursement not found");
+    if (!reimbursement)
+      throw new NotFoundRefusal({ message: "Reimbursement not found" });
 
     // Re-posting a Posted row and re-voiding a Voided row both return the
     // stored journal id without writing a second journal.
@@ -18928,9 +18940,9 @@ export async function writeLegacyMovementCosts(
   const itemCostOf = (itemId: string) => {
     const itemCost = itemCostById.get(itemId);
     if (!itemCost) {
-      throw new InvalidInputError(
-        `Item ${itemById.get(itemId)?.readableIdWithRevision ?? itemId} has no cost record, so its movements after the cutover cannot be costed.`
-      );
+      throw new ValidationRefusal({
+        message: `Item ${itemById.get(itemId)?.readableIdWithRevision ?? itemId} has no cost record, so its movements after the cutover cannot be costed.`
+      });
     }
     return itemCost;
   };
@@ -19850,15 +19862,15 @@ export async function buildLegacyPurchaseInvoiceJournals(
       switch (invoiceLine.invoiceLineType) {
         case "Fixed Asset": {
           if (!invoiceLine.assetId) {
-            throw new InvalidInputError(
-              `Purchase invoice ${invoice.invoiceId} has a fixed asset line with no asset selected.`
-            );
+            throw new ValidationRefusal({
+              message: `Purchase invoice ${invoice.invoiceId} has a fixed asset line with no asset selected.`
+            });
           }
           const asset = assetById.get(invoiceLine.assetId);
           if (!asset) {
-            throw new InvalidInputError(
-              `Purchase invoice ${invoice.invoiceId} names fixed asset ${invoiceLine.assetId}, which no longer exists.`
-            );
+            throw new ValidationRefusal({
+              message: `Purchase invoice ${invoice.invoiceId} names fixed asset ${invoiceLine.assetId}, which no longer exists.`
+            });
           }
           const receipts = purchaseOrderLineId
             ? receiptsBefore(purchaseOrderLineId)
@@ -19887,14 +19899,14 @@ export async function buildLegacyPurchaseInvoiceJournals(
             ? glAccountById.get(invoiceLine.accountId)
             : undefined;
           if (!glAccount) {
-            throw new InvalidInputError(
-              `Purchase invoice ${invoice.invoiceId} has a G/L line on account ${invoiceLine.accountId ?? "(none)"}, which is not in the chart of accounts.`
-            );
+            throw new ValidationRefusal({
+              message: `Purchase invoice ${invoice.invoiceId} has a G/L line on account ${invoiceLine.accountId ?? "(none)"}, which is not in the chart of accounts.`
+            });
           }
           if (glAccount.isGroup) {
-            throw new InvalidInputError(
-              `Purchase invoice ${invoice.invoiceId} has a G/L line on ${glAccount.name}, a group account. Move the line to a posting account.`
-            );
+            throw new ValidationRefusal({
+              message: `Purchase invoice ${invoice.invoiceId} has a G/L line on ${glAccount.name}, a group account. Move the line to a posting account.`
+            });
           }
           postingLines.push({
             ...base,
@@ -19915,10 +19927,12 @@ export async function buildLegacyPurchaseInvoiceJournals(
               leaseFacts
             );
           } catch (error) {
-            if (!(error instanceof InvalidInputError)) throw error;
-            throw new InvalidInputError(
-              `Purchase invoice ${invoice.invoiceId}: ${error.message}`
-            );
+            if (!(isServiceError(error) && error.category === "validation")) {
+              throw error;
+            }
+            throw new ValidationRefusal({
+              message: `Purchase invoice ${invoice.invoiceId}: ${error.message}`
+            });
           }
           postingLines.push({ ...base, kind: "lease", ...lease });
           break;
@@ -20396,9 +20410,10 @@ export async function buildLegacyReimbursementJournals(
       defaults.employeeReimbursementsPayableAccount ??
       defaults.payablesAccount;
     if (!accountId) {
-      throw new InvalidInputError(
-        "Set the Employee Reimbursements Payable or the Accounts Payable account in Accounting → Default Accounts."
-      );
+      throw new ValidationRefusal({
+        message:
+          "Set the Employee Reimbursements Payable or the Accounts Payable account in Accounting → Default Accounts."
+      });
     }
     return accountId;
   };
@@ -20684,9 +20699,9 @@ export function buildLegacyRecognitionJournals(
 }>[] {
   const unclassified = recognitionAccountWithoutClass(rows, classById);
   if (unclassified) {
-    throw new InvalidInputError(
-      `Account ${unclassified} on the revenue schedule has no class. Set its class in Accounting → Chart of Accounts.`
-    );
+    throw new ValidationRefusal({
+      message: `Account ${unclassified} on the revenue schedule has no class. Set its class in Accounting → Chart of Accounts.`
+    });
   }
   return [...Map.groupBy(rows, (row) => row.runId)].flatMap(
     ([runId, runRows]) => {
@@ -21816,11 +21831,11 @@ async function assertPeriodsOpen(
     period: blocked.startDate,
     closeStatus: blocked.closeStatus
   });
-  throw new InvalidInputError(
-    locked
+  throw new ValidationRefusal({
+    message: locked
       ? `The period ${name} is locked. Unlock it, then write the missing journals.`
       : `The period ${name} is closed. Reopen it, then write the missing journals.`
-  );
+  });
 }
 
 /**
@@ -22008,9 +22023,9 @@ async function insertTaxLedgers(
   const rows = journals.flatMap(({ journalId, postingDate, taxLedger }) => {
     const decimals = decimalsByCode.get(taxLedger.currencyCode);
     if (decimals === null || decimals === undefined) {
-      throw new InvalidInputError(
-        `Currency ${taxLedger.currencyCode} is not set up for this company`
-      );
+      throw new ValidationRefusal({
+        message: `Currency ${taxLedger.currencyCode} is not set up for this company`
+      });
     }
     return buildTaxLedgerRows({
       ...taxLedger,
@@ -22239,9 +22254,9 @@ export async function repointStandInLines(
   for (const { accountDefaultRole: role } of roles) {
     if (!role) continue;
     if (!isOptionalDefaultRole(role)) {
-      throw new ServerFnError(
-        `A journal line names ${role}, which is not an account default a stand-in line can wait for.`
-      );
+      throw new InternalFailure({
+        message: `A journal line names ${role}, which is not an account default a stand-in line can wait for.`
+      });
     }
     // A role with a fallback resolves to it, as a posting today would.
     const accountId = configuredDefaultAccount(defaults, role);
@@ -22690,13 +22705,12 @@ export async function resetAndRecostInventory(
   if (payback) {
     const row = ledgerById.get(payback.costLedgerId)!;
     const transfer = transferById.get(row.documentId!);
-    throw new ServerFnError(
-      paybackRecostRefusal(
+    throw new ConflictRefusal({
+      message: paybackRecostRefusal(
         transfer?.projectStockTransferId ?? row.documentId!,
         String(row.postingDate)
-      ),
-      409
-    );
+      )
+    });
   }
   // The layers a Transfer or Borrow opened, at the re-costed cost of the
   // stock they drew.
@@ -22929,10 +22943,9 @@ async function postRecostJournals(
     `${delta.documentType ?? "document"} ${delta.documentId ?? "(none)"}`;
   const missingDocument = deltas.find((delta) => !delta.documentId);
   if (missingDocument) {
-    throw new ServerFnError(
-      `The cutover re-cost changed a movement of item ${missingDocument.itemId} that names no document, so its journal cannot be adjusted.`,
-      409
-    );
+    throw new ConflictRefusal({
+      message: `The cutover re-cost changed a movement of item ${missingDocument.itemId} that names no document, so its journal cannot be adjusted.`
+    });
   }
   const documentIds = [...new Set(deltas.map((delta) => delta.documentId!))];
 
@@ -23019,16 +23032,14 @@ async function postRecostJournals(
       );
     }
     if (candidates.length === 0) {
-      throw new ServerFnError(
-        `The cutover re-cost could not find the inventory line of ${label(delta)} and the line paired with it, so it cannot adjust that journal.`,
-        409
-      );
+      throw new ConflictRefusal({
+        message: `The cutover re-cost could not find the inventory line of ${label(delta)} and the line paired with it, so it cannot adjust that journal.`
+      });
     }
     if (new Set(candidates.map(offsetKey)).size > 1) {
-      throw new ServerFnError(
-        `The inventory lines of ${label(delta)} pair with more than one account, so the cutover re-cost cannot tell which to adjust.`,
-        409
-      );
+      throw new ConflictRefusal({
+        message: `The inventory lines of ${label(delta)} pair with more than one account, so the cutover re-cost cannot tell which to adjust.`
+      });
     }
     return { delta, pair: candidates[0]! };
   });
@@ -23120,10 +23131,9 @@ async function postRecostJournals(
       // on retained earnings but is signed for the account it stands in for.
       const relation = signRelation(pair);
       if (relation === 0) {
-        throw new ServerFnError(
-          `The inventory line of ${label(delta)} or the line paired with it has no amount, so the cutover re-cost cannot sign its adjustment.`,
-          409
-        );
+        throw new ConflictRefusal({
+          message: `The inventory line of ${label(delta)} or the line paired with it has no amount, so the cutover re-cost cannot sign its adjustment.`
+        });
       }
       const inventoryAmount = round(credit("asset", delta.delta));
       const journalLineReference = nanoid();
@@ -23224,7 +23234,7 @@ export async function activateAccounting(
           cutoverDate,
           reason
         });
-        throw new InvalidInputError(reason);
+        throw new ValidationRefusal({ message: reason });
       };
       const now = datetime.timestamp();
 
@@ -23236,7 +23246,8 @@ export async function activateAccounting(
         .where("id", "=", companyId)
         .forUpdate()
         .executeTakeFirst();
-      if (!settings) throw new NotFoundError("Company settings not found");
+      if (!settings)
+        throw new NotFoundRefusal({ message: "Company settings not found" });
       if (settings.accountingCutoverDate) refuse(ACCOUNTING_ALREADY_SET_UP);
 
       // Step 1, continued. The typed company name.
@@ -23246,7 +23257,7 @@ export async function activateAccounting(
         .where("id", "=", companyId)
         .executeTakeFirst();
       if (!company?.companyGroupId) {
-        throw new NotFoundError("Company not found");
+        throw new NotFoundRefusal({ message: "Company not found" });
       }
       const companyGroupId = company.companyGroupId;
       if (confirmation.trim() !== company.name.trim()) {
@@ -23616,7 +23627,7 @@ export async function repairLegacyJournals(
         journalLegacyDocumentsLogger.warning("Company not found", {
           companyId
         });
-        throw new NotFoundError("Company not found");
+        throw new NotFoundRefusal({ message: "Company not found" });
       }
       const cutoverDate = settings.cutover;
       if (!cutoverDate) {
@@ -23626,7 +23637,7 @@ export async function repairLegacyJournals(
             companyId
           }
         );
-        throw new InvalidInputError(ACCOUNTING_NOT_STARTED);
+        throw new ValidationRefusal({ message: ACCOUNTING_NOT_STARTED });
       }
       const defaults = await trx
         .selectFrom("accountDefault")
@@ -24473,9 +24484,9 @@ async function createRevenueRecognitionRunProposal(
       .where("status", "=", "Draft")
       .executeTakeFirst();
     if (draft) {
-      throw new InvalidInputError(
-        `${draft.runId} is already a draft for this period. Recalculate it instead.`
-      );
+      throw new ValidationRefusal({
+        message: `${draft.runId} is already a draft for this period. Recalculate it instead.`
+      });
     }
 
     const runId = await getNextSequenceInTransaction(
@@ -24552,9 +24563,9 @@ export async function proposeRevenueRecognitionRun(
   // it). Guards the monthly job as well as the routes.
   const today = datetime.today(await getCompanyTimeZone(db, companyId));
   if (periodEnd > endOfMonth(today).toString()) {
-    throw new InvalidInputError(
-      `${formatDate(periodEnd, { month: "long", year: "numeric" })} has not started yet. A run can cover the current month or an earlier one.`
-    );
+    throw new ValidationRefusal({
+      message: `${formatDate(periodEnd, { month: "long", year: "numeric" })} has not started yet. A run can cover the current month or an earlier one.`
+    });
   }
   return createRevenueRecognitionRunProposal(
     db,
@@ -24663,11 +24674,14 @@ export async function recalculateRevenueRecognitionRun(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!run) throw new NotFoundError("Revenue recognition run not found");
+    if (!run)
+      throw new NotFoundRefusal({
+        message: "Revenue recognition run not found"
+      });
     if (run.status !== "Draft") {
-      throw new InvalidInputError(
-        `Revenue recognition run ${run.runId} is ${run.status}; only a draft can be recalculated`
-      );
+      throw new ValidationRefusal({
+        message: `Revenue recognition run ${run.runId} is ${run.status}; only a draft can be recalculated`
+      });
     }
 
     const ctx: RunProposalContext = {
@@ -25349,10 +25363,9 @@ export async function deleteTaxAuthority(
   if ((components.count ?? 0) > 0 || (ledger.count ?? 0) > 0) {
     return {
       data: null,
-      error: new ServerFnError(
-        `This tax authority is used by ${components.count ?? 0} tax code component(s) and ${ledger.count ?? 0} posted tax ledger row(s), so it cannot be deleted. Remove it from the tax codes first; an authority with posted tax stays for the tax record.`,
-        409
-      )
+      error: new ConflictRefusal({
+        message: `This tax authority is used by ${components.count ?? 0} tax code component(s) and ${ledger.count ?? 0} posted tax ledger row(s), so it cannot be deleted. Remove it from the tax codes first; an authority with posted tax stays for the tax record.`
+      })
     };
   }
   return requireAffected(

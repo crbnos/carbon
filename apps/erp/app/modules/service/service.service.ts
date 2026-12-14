@@ -6,7 +6,6 @@
 // assets and service jobs. The operations that run them are in
 // `service.server.ts`.
 
-import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostServiceJobResult,
@@ -627,9 +626,9 @@ export async function lockServiceJob(
     .where("companyId", "=", args.companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!job) throw new NotFoundError("Service job not found");
+  if (!job) throw new NotFoundRefusal({ message: "Service job not found" });
   if (args.open && isServiceJobLocked(job.status)) {
-    throw new InvalidInputError(SERVICE_JOB_LOCKED);
+    throw new ValidationRefusal({ message: SERVICE_JOB_LOCKED });
   }
   return job;
 }
@@ -1387,9 +1386,10 @@ export async function setServiceJobDayHours(
     }
     const manualEntries = entries.filter((entry) => !entry.startTime);
     if (manualEntries.length > 1) {
-      throw new InvalidInputError(
-        "This day has more than one entry on the job. Edit it on the job."
-      );
+      throw new ValidationRefusal({
+        message:
+          "This day has more than one entry on the job. Edit it on the job."
+      });
     }
     const existing = manualEntries[0];
 
@@ -2294,7 +2294,7 @@ export async function reconcileServiceJobTime(
   const unrated = time.filter((entry) => entry.unitCost === null);
   if (unrated.length > 0) {
     if (rate === null) {
-      throw new InvalidInputError(SERVICE_LABOR_COST_RATE_MISSING);
+      throw new ValidationRefusal({ message: SERVICE_LABOR_COST_RATE_MISSING });
     }
     await trx
       .updateTable("serviceJobTime")
@@ -2385,7 +2385,7 @@ export async function reconcileServiceJobTime(
     expenseAccountIds
   );
   if (kept.changed.length > 0) {
-    throw new InvalidInputError(TIME_ENTRY_BEFORE_CUTOVER_ERROR);
+    throw new ValidationRefusal({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
   }
   const delta = diffLaborGroups(kept.desired, prior);
   if (delta.length === 0) return null;
@@ -2655,7 +2655,7 @@ async function refuseReopenOfDepartedUnit(
     replacement ||
     (line && (Number(line.quantityShipped) > 0 || line.disposition === "Scrap"))
   ) {
-    throw new InvalidInputError(SERVICE_JOB_UNIT_LEFT_ERROR);
+    throw new ValidationRefusal({ message: SERVICE_JOB_UNIT_LEFT_ERROR });
   }
 }
 
@@ -2702,9 +2702,9 @@ export async function postServiceJob(
           companyId
         });
         if (!serviceJobStatus.is("completable", job.status)) {
-          throw new InvalidInputError(
-            `A job that is ${job.status} cannot be completed.`
-          );
+          throw new ValidationRefusal({
+            message: `A job that is ${job.status} cannot be completed.`
+          });
         }
 
         const running = await trx
@@ -2717,7 +2717,9 @@ export async function postServiceJob(
           .limit(1)
           .executeTakeFirst();
         if (running) {
-          throw new InvalidInputError("Stop the running clock first.");
+          throw new ValidationRefusal({
+            message: "Stop the running clock first."
+          });
         }
 
         // Time posts as it is logged; Complete only catches up what a
@@ -2767,12 +2769,14 @@ export async function postServiceJob(
           companyId
         });
         if (job.status === "Invoiced") {
-          throw new InvalidInputError("An invoiced job cannot be reopened.");
+          throw new ValidationRefusal({
+            message: "An invoiced job cannot be reopened."
+          });
         }
         if (job.status !== "Completed") {
-          throw new InvalidInputError(
-            `A job that is ${job.status} cannot be reopened.`
-          );
+          throw new ValidationRefusal({
+            message: `A job that is ${job.status} cannot be reopened.`
+          });
         }
         await refuseReopenOfDepartedUnit(
           trx,
@@ -2983,30 +2987,30 @@ export async function createServiceInvoice(
     // Row lock: two invoices of one job must not both bill it.
     const job = await lockServiceJob(trx, { serviceJobId, companyId });
     if (job.status === "Invoiced") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is already invoiced.`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is already invoiced.`
+      });
     }
     if (job.status !== "Completed") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is ${job.status}. Only a Completed job is invoiced.`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is ${job.status}. Only a Completed job is invoiced.`
+      });
     }
     if (job.coverage !== "Billable") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is ${job.coverage}. Only a Billable job is invoiced.`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is ${job.coverage}. Only a Billable job is invoiced.`
+      });
     }
     if (fixedPrice !== undefined) {
       if (job.billingMethod !== "Fixed Price") {
-        throw new InvalidInputError(
-          "Only a Fixed Price job has a fixed price."
-        );
+        throw new ValidationRefusal({
+          message: "Only a Fixed Price job has a fixed price."
+        });
       }
       if (job.fixedPrice !== null) {
-        throw new InvalidInputError(
-          `Service job ${job.serviceJobId} already has a fixed price.`
-        );
+        throw new ValidationRefusal({
+          message: `Service job ${job.serviceJobId} already has a fixed price.`
+        });
       }
       await trx
         .updateTable("serviceJob")
@@ -3409,7 +3413,7 @@ export function planServiceJobInvoiceLines(args: {
   // One line: the fixed price, with no item.
   if (job.billingMethod === "Fixed Price") {
     if (job.fixedPrice === null) {
-      throw new InvalidInputError(SERVICE_JOB_FIXED_PRICE_MISSING);
+      throw new ValidationRefusal({ message: SERVICE_JOB_FIXED_PRICE_MISSING });
     }
     return [
       {
@@ -3432,7 +3436,7 @@ export function planServiceJobInvoiceLines(args: {
   const lines: PlannedServiceJobInvoiceLine[] = [];
   if (hours > EPSILON) {
     if (job.laborBillRate === null) {
-      throw new InvalidInputError(SERVICE_JOB_BILL_RATE_MISSING);
+      throw new ValidationRefusal({ message: SERVICE_JOB_BILL_RATE_MISSING });
     }
     lines.push({
       invoiceLineType: "Service",
@@ -3460,9 +3464,9 @@ export function planServiceJobInvoiceLines(args: {
   }
 
   if (lines.length === 0) {
-    throw new InvalidInputError(
-      `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
-    );
+    throw new ValidationRefusal({
+      message: `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
+    });
   }
   return lines;
 }
@@ -3508,7 +3512,9 @@ export function serviceCoverageAccount(
 ): string {
   if (coverageAccountRole(coverage) === "warrantyExpenseAccount") {
     if (!defaults.warrantyExpenseAccount) {
-      throw new InvalidInputError(MISSING_WARRANTY_EXPENSE_ACCOUNT);
+      throw new ValidationRefusal({
+        message: MISSING_WARRANTY_EXPENSE_ACCOUNT
+      });
     }
     return defaults.warrantyExpenseAccount;
   }

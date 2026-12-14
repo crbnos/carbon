@@ -2,12 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
+import {
+  categoryOfStatus,
+  ERROR_STATUS,
+  type ErrorCategory
+} from "@carbon/api/error-status";
 import type { MES_POSTINGS, MesPostingName } from "@carbon/api/postings";
 import type {
   PostingContract,
   PostingOutcome
 } from "@carbon/api/postings.server";
+import {
+  InternalFailure,
+  refusal,
+  UnavailableRefusal
+} from "@carbon/api/refusal";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
@@ -114,12 +123,11 @@ export async function erpPosting<K extends MesPostingName>(
     });
     return {
       data: null,
-      error: new ServerFnError(
-        "MES is not configured to post to the ERP. Ask an administrator to check its configuration.",
-        500,
-        {},
-        { cause }
-      )
+      error: new InternalFailure({
+        message:
+          "MES is not configured to post to the ERP. Ask an administrator to check its configuration.",
+        cause
+      })
     };
   }
 
@@ -130,15 +138,18 @@ export async function erpPosting<K extends MesPostingName>(
       error: {
         status: number;
         message: string;
+        category?: string;
         body?: Record<string, unknown>;
       } | null;
     } | null;
     if (result?.error) {
-      const { message, status, body: details } = result.error;
-      return {
-        data: null,
-        error: new ServerFnError(message, status, details ?? {})
-      };
+      // An older ERP sends no category: its status names one.
+      const { message, status, category, body } = result.error;
+      const known =
+        category && category in ERROR_STATUS
+          ? (category as ErrorCategory)
+          : categoryOfStatus(status);
+      return { data: null, error: refusal(known, { ...body, message }) };
     }
     if (!response.ok || !result) {
       throw new Error(`The ERP answered ${response.status}`);
@@ -152,7 +163,10 @@ export async function erpPosting<K extends MesPostingName>(
     });
     return {
       data: null,
-      error: new ServerFnError("Could not reach the ERP", 502, {}, { cause })
+      error: new UnavailableRefusal({
+        message: "Could not reach the ERP",
+        cause
+      })
     };
   }
 }

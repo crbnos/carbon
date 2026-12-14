@@ -3,11 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
-import {
-  InvalidInputError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostTimesheetResult,
@@ -5599,9 +5594,9 @@ export const TIMESHEET_CERTIFICATION_MISSING =
   "Set the certification text in Settings → Time before you submit";
 
 /** A refusal the caller can fix: returned as a 422 with its message. */
-class TimesheetRefusal extends ServerFnError {
+class TimesheetRefusal extends RuleRefusal {
   constructor(message: string) {
-    super(message, 422);
+    super({ message });
   }
 }
 
@@ -6148,7 +6143,8 @@ async function assertProjectTakesTime(trx: Transaction<DB>, input: SaveInput) {
     .where("id", "=", input.projectId)
     .where("companyId", "=", input.companyId)
     .executeTakeFirst();
-  if (!project) throw new NotFoundError("The project does not exist");
+  if (!project)
+    throw new NotFoundRefusal({ message: "The project does not exist" });
   const refusal = heldProjectRefusal(project, input.entryDate);
   if (refusal) throw new TimesheetRefusal(refusal);
 }
@@ -6184,9 +6180,10 @@ async function checkDcaaEntry(
         : Promise.resolve(null),
     () => getCompanyTimeZone(trx, companyId)
   ]);
-  if (!project) throw new NotFoundError("The project does not exist");
+  if (!project)
+    throw new NotFoundRefusal({ message: "The project does not exist" });
   if (input.projectElementId && !element) {
-    throw new NotFoundError("The element does not exist");
+    throw new NotFoundRefusal({ message: "The element does not exist" });
   }
 
   // 1–2. The entry window.
@@ -7384,7 +7381,8 @@ export async function postProjectExpense(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!entry) throw new NotFoundError("Expense entry not found");
+    if (!entry)
+      throw new NotFoundRefusal({ message: "Expense entry not found" });
 
     const alreadyPosted = await trx
       .selectFrom("projectLedger")
@@ -7412,7 +7410,8 @@ export async function postProjectExpense(
     const context = contexts.get(
       projectPostingKey(entry.projectId, entry.projectElementId)
     );
-    if (!context) throw new NotFoundError("Project element not found");
+    if (!context)
+      throw new NotFoundRefusal({ message: "Project element not found" });
     assertChargeable(context, isReversal ? "commitment" : "new");
 
     // The original's open ledger row: not reversed by a later row, with the
@@ -7640,9 +7639,9 @@ async function planProjectIssueDraw(
     stripes
   });
   if (args.refuseShort && planned.available < round(quantity)) {
-    throw new InvalidInputError(
-      `${args.itemLabel} has ${planned.available} on hand in the storage units it can be taken from, not ${quantity}. Prevent negative stock is on.`
-    );
+    throw new ValidationRefusal({
+      message: `${args.itemLabel} has ${planned.available} on hand in the storage units it can be taken from, not ${quantity}. Prevent negative stock is on.`
+    });
   }
   return planned.draws.map((draw) => ({
     stripe: draw.projectId,
@@ -7739,7 +7738,7 @@ export async function postProjectIssue(
   const isIssue = direction === "Issue";
   // A quantity that rounds to 0 books nothing.
   if (round(quantity) <= 0) {
-    throw new InvalidInputError("Enter a quantity above 0");
+    throw new ValidationRefusal({ message: "Enter a quantity above 0" });
   }
 
   // The ids come from the caller: re-read them under companyId.
@@ -7853,9 +7852,9 @@ export async function postProjectIssue(
     itemResult.data.itemTrackingType === "Serial" ||
     itemResult.data.itemTrackingType === "Batch";
   if (isTracked && !trackedEntityId) {
-    throw new InvalidInputError(
-      `Select the ${itemResult.data.itemTrackingType === "Serial" ? "serial number" : "batch"} to ${isIssue ? "issue" : "return"}`
-    );
+    throw new ValidationRefusal({
+      message: `Select the ${itemResult.data.itemTrackingType === "Serial" ? "serial number" : "batch"} to ${isIssue ? "issue" : "return"}`
+    });
   }
 
   // Only the fields this function reads.
@@ -7913,11 +7912,11 @@ export async function postProjectIssue(
           );
     // A serial or batch is one real unit: it never goes below zero.
     if (round(quantity) > round(source?.quantity ?? 0)) {
-      throw new InvalidInputError(
-        `${itemLabel} has ${round(source?.quantity ?? 0)} of this ${
+      throw new ValidationRefusal({
+        message: `${itemLabel} has ${round(source?.quantity ?? 0)} of this ${
           itemResult.data.itemTrackingType === "Serial" ? "serial" : "batch"
         } on hand, not ${quantity}`
-      );
+      });
     }
     if (!stripes.includes(stripe)) {
       const entity = await single(
@@ -7976,11 +7975,11 @@ export async function postProjectIssue(
         const onHand = round(
           available.reduce((sum, stripe) => sum + stripe.quantity, 0)
         );
-        throw new InvalidInputError(
-          `${itemLabel} has ${onHand} on hand ${
+        throw new ValidationRefusal({
+          message: `${itemLabel} has ${onHand} on hand ${
             storageUnitId ? "in this storage unit" : "outside a storage unit"
           }, not ${quantity}. Prevent negative stock is on.`
-        );
+        });
       }
     }
     // One stripe (no project stock) books the quantity as given; with
@@ -8022,7 +8021,8 @@ export async function postProjectIssue(
     const context = contexts.get(
       projectPostingKey(projectId, projectElementId)
     );
-    if (!context) throw new NotFoundError("Project element not found");
+    if (!context)
+      throw new NotFoundRefusal({ message: "Project element not found" });
     assertChargeable(context, isIssue ? "new" : "commitment");
 
     const resolved = resolveProjectPostingAccount(context, postingDate);
@@ -8228,11 +8228,11 @@ export async function postProjectIssue(
       const stockAtZero =
         (costingMethod === "FIFO" || costingMethod === "LIFO") &&
         Number(unitCost ?? 0) > 0;
-      throw new InvalidInputError(
-        stockAtZero
+      throw new ValidationRefusal({
+        message: stockAtZero
           ? `${itemLabel} has no cost: its stock on hand came in at no cost and keeps that cost, even with a Unit Cost set.`
           : `${itemLabel} has no cost. Set Unit Cost on the item's Accounting tab (Costing & Posting), then issue it.`
-      );
+      });
     }
 
     let projectLedgerId: string | null = null;
@@ -8456,11 +8456,14 @@ export async function postProjectStockTransfer(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!header) throw new NotFoundError("Project stock transfer not found");
+    if (!header)
+      throw new NotFoundRefusal({
+        message: "Project stock transfer not found"
+      });
     if (header.status !== "Approved") {
-      throw new InvalidInputError(
-        `Only an approved transfer can be posted; this one is ${header.status}`
-      );
+      throw new ValidationRefusal({
+        message: `Only an approved transfer can be posted; this one is ${header.status}`
+      });
     }
 
     const lines = await trx
@@ -8472,7 +8475,9 @@ export async function postProjectStockTransfer(
       .orderBy("id")
       .execute();
     if (lines.length === 0) {
-      throw new InvalidInputError("Add a line before you post the transfer");
+      throw new ValidationRefusal({
+        message: "Add a line before you post the transfer"
+      });
     }
 
     // The owners. A Payback runs from the borrower back to the lender of
@@ -8486,24 +8491,28 @@ export async function postProjectStockTransfer(
         .where("id", "=", header.settlesBorrowId!)
         .where("companyId", "=", companyId)
         .executeTakeFirst();
-      if (!borrow) throw new NotFoundError("Borrow not found");
+      if (!borrow) throw new NotFoundRefusal({ message: "Borrow not found" });
       if (borrow.status !== "Open") {
-        throw new InvalidInputError("The borrow is already paid back");
+        throw new ValidationRefusal({
+          message: "The borrow is already paid back"
+        });
       }
       if (
         (header.fromProjectId &&
           header.fromProjectId !== borrow.borrowerProjectId) ||
         (header.toProjectId && header.toProjectId !== borrow.lenderProjectId)
       ) {
-        throw new InvalidInputError(
-          "A payback runs from the borrower back to the lender"
-        );
+        throw new ValidationRefusal({
+          message: "A payback runs from the borrower back to the lender"
+        });
       }
       fromProjectId = borrow.borrowerProjectId;
       toProjectId = borrow.lenderProjectId;
     }
     if (fromProjectId === toProjectId) {
-      throw new InvalidInputError("The transfer needs two different owners");
+      throw new ValidationRefusal({
+        message: "The transfer needs two different owners"
+      });
     }
 
     // Government-furnished stock stays with its customer.
@@ -8533,11 +8542,11 @@ export async function postProjectStockTransfer(
         !fromProject.customerId ||
         toProject.customerId !== fromProject.customerId
       ) {
-        throw new InvalidInputError(
-          `Government-furnished stock of project ${
+        throw new ValidationRefusal({
+          message: `Government-furnished stock of project ${
             fromProject.identifier || fromProject.name
           } can only move to a project of the same customer`
-        );
+        });
       }
     }
 
@@ -8596,14 +8605,16 @@ export async function postProjectStockTransfer(
     for (const line of lines) {
       const item = itemById.get(line.itemId);
       if (!item || item.itemTrackingType === "Non-Inventory") {
-        throw new InvalidInputError("Only stocked items can be transferred");
+        throw new ValidationRefusal({
+          message: "Only stocked items can be transferred"
+        });
       }
       const tracked =
         item.itemTrackingType === "Serial" || item.itemTrackingType === "Batch";
       if (tracked && !line.trackedEntityId) {
-        throw new InvalidInputError(
-          "Select the lot or serial number of every tracked line"
-        );
+        throw new ValidationRefusal({
+          message: "Select the lot or serial number of every tracked line"
+        });
       }
       const key = slotKey(
         line.itemId,
@@ -8614,13 +8625,13 @@ export async function postProjectStockTransfer(
     }
     for (const [key, quantity] of requested) {
       if (round(quantity) > round(available.get(key) ?? 0)) {
-        throw new InvalidInputError(
-          `Insufficient quantity in the ${
+        throw new ValidationRefusal({
+          message: `Insufficient quantity in the ${
             fromProject
               ? `stock of project ${fromProject.identifier || fromProject.name}`
               : "unassigned stock"
           } to transfer`
-        );
+        });
       }
     }
 
@@ -9020,9 +9031,10 @@ export async function postProjectBurden(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!period) throw new NotFoundError("Accounting period not found");
+    if (!period)
+      throw new NotFoundRefusal({ message: "Accounting period not found" });
     if (period.closeStatus === "Closed" || period.closedAt !== null) {
-      throw new ServerFnError(ACCOUNTING_PERIOD_CLOSED, 422);
+      throw new RuleRefusal({ message: ACCOUNTING_PERIOD_CLOSED });
     }
 
     const run = await trx
@@ -9031,7 +9043,8 @@ export async function postProjectBurden(
       .where("id", "=", input.indirectRateRunId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!run) throw new NotFoundError("Indirect rate run not found");
+    if (!run)
+      throw new NotFoundRefusal({ message: "Indirect rate run not found" });
 
     if (rows.length === 0) {
       return { success: true, journalId: null, projectLedgerIds: [] };
@@ -9056,7 +9069,7 @@ export async function postProjectBurden(
           .execute()
     ]);
     if (pools.length !== poolIds.length) {
-      throw new NotFoundError("Indirect pool not found");
+      throw new NotFoundRefusal({ message: "Indirect pool not found" });
     }
     const poolById = new Map(pools.map((pool) => [pool.id, pool]));
 
@@ -9067,7 +9080,8 @@ export async function postProjectBurden(
       const context = contexts.get(
         projectPostingKey(row.projectId, row.projectElementId)
       );
-      if (!context) throw new NotFoundError("Project element not found");
+      if (!context)
+        throw new NotFoundRefusal({ message: "Project element not found" });
       return context;
     };
 
@@ -9212,7 +9226,8 @@ async function postAppliedBurdenJournal(
   );
   const accountType = (accountId: string) => {
     const accountClass = classById.get(accountId);
-    if (!accountClass) throw new NotFoundError("Account not found");
+    if (!accountClass)
+      throw new NotFoundRefusal({ message: "Account not found" });
     return accountTypeFromClass(accountClass);
   };
 
@@ -16516,9 +16531,9 @@ export function planBorrowMatching(
     0
   );
   if (round(quantity) > round(owed)) {
-    throw new InvalidInputError(
-      `The payback of ${round(quantity)} is more than the ${round(owed)} still borrowed`
-    );
+    throw new ValidationRefusal({
+      message: `The payback of ${round(quantity)} is more than the ${round(owed)} still borrowed`
+    });
   }
   const settlements: BorrowSettlement[] = [];
   let left = quantity;

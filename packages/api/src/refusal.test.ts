@@ -12,7 +12,8 @@ import {
   REFUSALS,
   Refusal,
   RuleRefusal,
-  refusal
+  refusal,
+  withFailureMessage
 } from "./refusal";
 
 describe("a refusal", () => {
@@ -127,5 +128,12 @@ describe("refusal", () => {
     expect(
       refusal({ code: "CARBON_RULE", message: "Close the period first" })
     ).toMatchObject({ _tag: "Rule", message: "Close the period first" });
+  });
+});
+
+describe("withFailureMessage", () => {
+  it("passes a refusal written for the person through as it is", () => {
+    const refused = new RuleRefusal({ message: "Charge is already voided" });
+    expect(withFailureMessage(refused, "Failed to void charge")).toBe(refused);
   });
 });

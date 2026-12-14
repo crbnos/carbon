@@ -182,3 +182,17 @@ export function refusal(
         cause
       });
 }
+
+/**
+ * A refusal as it is, written for the person; an internal failure under the
+ * operation's own `message` (`Failed to void charge`), its cause kept for the
+ * log. For an operation passing on what a posting refused.
+ */
+export function withFailureMessage(
+  error: ServiceError,
+  message: string
+): ServiceError {
+  return error.category === "internal"
+    ? new InternalFailure({ message, cause: error })
+    : error;
+}

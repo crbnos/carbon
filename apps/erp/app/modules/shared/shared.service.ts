@@ -2,13 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ForbiddenError,
-  InvalidInputError,
-  NotFoundError,
-  ServerFnError,
-  isDataLayerError
-} from "@carbon/api/errors";
+import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
   type Permissions,
@@ -24,13 +18,15 @@ import {
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
+  ConflictRefusal,
   ForbiddenRefusal,
   InternalFailure,
-  NotFoundRefusal,
-  refusal,
-  RuleRefusal,
-  type ServiceError,
   isServiceError,
+  NotFoundRefusal,
+  RateLimitedRefusal,
+  RuleRefusal,
+  refusal,
+  type ServiceError,
   ValidationRefusal
 } from "@carbon/api/refusal";
 import {
@@ -40,7 +36,7 @@ import {
   readRowRequirement,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { attempt, serverFnRefusal } from "@carbon/api/service-tools.server";
+import { attempt } from "@carbon/api/service-tools.server";
 import {
   itemLedgerInStripes,
   loadProjectStock,
@@ -766,7 +762,7 @@ export async function reorderSavedViews(
       trx
     );
     if (rows.length !== updates.length) {
-      throw new NotFoundError("Saved view not found");
+      throw new NotFoundRefusal({ message: "Saved view not found" });
     }
   });
 }
@@ -2397,7 +2393,7 @@ type PostingRule<I> = PermissionRule<I> | ((input: I) => Permissions);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
   | { data: R; error: null }
-  | { data: null; error: ServerFnError };
+  | { data: null; error: ServiceError };
 type PostingSchema = { parse(value: unknown): unknown };
 type PostingOptions<I> = {
   as?: PostingRule<I>;
@@ -2434,8 +2430,8 @@ const POSTING_DEFAULTS: Partial<
 };
 
 /**
- * Run a posting body and read it as `{ data, error }`, with the
- * `ServerFnError` it refused with.
+ * Run a posting body and read it as `{ data, error }`, with the refusal it
+ * threw or stands for (`engineRefusal`).
  *
  * - From an operation, pass its `ctx` and no `as`: its own gate already
  *   checked the caller.
@@ -2593,14 +2589,14 @@ async function postingCompany(
     .where("id", "=", companyId)
     .executeTakeFirst();
   // An unknown company is the caller's mistake; a company with no group is ours.
-  if (!company) throw new NotFoundError(`Company ${companyId} not found`);
+  if (!company)
+    throw new NotFoundRefusal({ message: `Company ${companyId} not found` });
   if (company.companyGroupId) {
     return { id: companyId, groupId: company.companyGroupId };
   }
-  const noGroup = new ServerFnError(
-    `Company ${companyId} has no company group`,
-    500
-  );
+  const noGroup = new InternalFailure({
+    message: `Company ${companyId} has no company group`
+  });
   if (!groupless) throw noGroup;
   // A body that reads the group anyway is refused when it does.
   return {
@@ -9836,7 +9832,8 @@ export async function convertDocument(
         companyId
       });
       if (makeMethod.error) throw new Error(makeMethod.error.message);
-      if (!makeMethod.data) throw new NotFoundError("Make method not found");
+      if (!makeMethod.data)
+        throw new NotFoundRefusal({ message: "Make method not found" });
       const { itemId } = makeMethod.data;
 
       if (await isStrictBackflush(db, companyId)) {
@@ -9859,11 +9856,12 @@ export async function convertDocument(
           companyId
         });
         const current = versions.find((version) => version.id === makeMethodId);
-        if (!current) throw new NotFoundError("Make method not found");
+        if (!current)
+          throw new NotFoundRefusal({ message: "Make method not found" });
         if (!makeMethodStatus.can(current.status, "Active")) {
-          throw new InvalidInputError(
-            makeMethodStatus.refusal(current.status, "Active")
-          );
+          throw new ValidationRefusal({
+            message: makeMethodStatus.refusal(current.status, "Active")
+          });
         }
         const others = versions.filter(
           (version) => version.id !== makeMethodId
@@ -9938,13 +9936,17 @@ export async function convertDocument(
       ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
       if (!purchaseOrderPayment.data)
-        throw new NotFoundError("Purchase order payment not found");
+        throw new NotFoundRefusal({
+          message: "Purchase order payment not found"
+        });
       if (!purchaseOrderDelivery.data)
-        throw new NotFoundError("Purchase order delivery not found");
+        throw new NotFoundRefusal({
+          message: "Purchase order delivery not found"
+        });
 
       // Short-closed lines ("Stop Receiving") and every line of a Closed
       // order only bill what was received, so quantities go through
@@ -9965,9 +9967,10 @@ export async function convertDocument(
       }, []);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new InvalidInputError(
-          "No lines available to invoice. All lines may already be marked as invoiced complete."
-        );
+        throw new ValidationRefusal({
+          message:
+            "No lines available to invoice. All lines may already be marked as invoiced complete."
+        });
       }
 
       const uninvoicedSubtotal = uninvoicedLines.reduce((acc, line) => {
@@ -10149,16 +10152,25 @@ export async function convertDocument(
         () => single(db, "company", { id: companyId })
       ]);
 
-      if (quote.error) throw new NotFoundError(`Quote with id ${id} not found`);
+      if (quote.error)
+        throw new NotFoundRefusal({ message: `Quote with id ${id} not found` });
       if (quoteLines.error || !quoteLines.data)
-        throw new NotFoundError(`Quote Lines with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote Lines with id ${id} not found`
+        });
       if (quoteLinePrices.error || !quoteLinePrices.data)
-        throw new NotFoundError(`Quote line prices with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote line prices with id ${id} not found`
+        });
       const quoteLineRows = quoteLines.data;
       if (quotePayment.error)
-        throw new NotFoundError(`Quote payment with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote payment with id ${id} not found`
+        });
       if (quoteShipping.error)
-        throw new NotFoundError(`Quote shipping with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote shipping with id ${id} not found`
+        });
 
       // SECURITY: every financial field on the resulting sales order line is
       // derived here from the canonical quoteLinePrice rows, keyed by
@@ -10584,17 +10596,22 @@ export async function convertDocument(
       ]);
 
       if (salesOrder.error) throw new Error(salesOrder.error.message);
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
       const order = salesOrder.data;
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
       if (salesOrderPayment.error)
         throw new Error(salesOrderPayment.error.message);
       if (!salesOrderPayment.data)
-        throw new NotFoundError("Sales order payment details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order payment details not found"
+        });
       if (salesOrderShipment.error)
         throw new Error(salesOrderShipment.error.message);
       if (!salesOrderShipment.data)
-        throw new NotFoundError("Sales order delivery details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order delivery details not found"
+        });
       const orderShipment = salesOrderShipment.data;
 
       // Lines a contract bills are marked invoicedComplete when the
@@ -10627,9 +10644,10 @@ export async function convertDocument(
       }, 0);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new InvalidInputError(
-          "No lines available to invoice. All lines may already be marked as invoiced complete."
-        );
+        throw new ValidationRefusal({
+          message:
+            "No lines available to invoice. All lines may already be marked as invoiced complete."
+        });
       }
 
       let salesInvoiceId = "";
@@ -10777,14 +10795,18 @@ export async function convertDocument(
       ]);
 
       if (salesRfq.error)
-        throw new NotFoundError(`Sales RFQ with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Sales RFQ with id ${id} not found`
+        });
       if (salesRfq.data?.status !== "Ready for Quote")
         throw new Error(
           `Sales RFQ with id ${id} is not in Ready for Quote status`
         );
 
       if (salesRfqLines.error) {
-        throw new NotFoundError(`Sales RFQ Lines with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Sales RFQ Lines with id ${id} not found`
+        });
       }
 
       // Create Item records for each line that does not yet have one assigned
@@ -11090,9 +11112,9 @@ export async function convertDocument(
           )
           .executeTakeFirst();
         if (Number(claimed.numUpdatedRows ?? 0) === 0) {
-          throw new InvalidInputError(
-            salesRfqStatus.refusal(null, "Ready for Quote")
-          );
+          throw new ValidationRefusal({
+            message: salesRfqStatus.refusal(null, "Ready for Quote")
+          });
         }
 
         const rfqCustomerPartSeen = new Set<string>();
@@ -11209,7 +11231,8 @@ export async function convertDocument(
       ]);
 
       if (shipment.error) throw shipment.error;
-      if (!shipment.data) throw new NotFoundError("Shipment not found");
+      if (!shipment.data)
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       if (shipmentLines.error) throw shipmentLines.error;
       if (shipmentFixedAssetLines.error) throw shipmentFixedAssetLines.error;
 
@@ -11272,17 +11295,22 @@ export async function convertDocument(
       ]);
 
       if (salesOrder.error) throw new Error(salesOrder.error.message);
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
       const order = salesOrder.data;
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
       if (salesOrderPayment.error)
         throw new Error(salesOrderPayment.error.message);
       if (!salesOrderPayment.data)
-        throw new NotFoundError("Sales order payment details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order payment details not found"
+        });
       if (salesOrderShipment.error)
         throw new Error(salesOrderShipment.error.message);
       if (!salesOrderShipment.data)
-        throw new NotFoundError("Sales order delivery details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order delivery details not found"
+        });
       const orderShipment = salesOrderShipment.data;
 
       // Each line's quantity no invoice bills yet, before it is narrowed to
@@ -11324,9 +11352,10 @@ export async function convertDocument(
       }, 0);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new InvalidInputError(
-          "No lines available to invoice. All lines may already be marked as invoiced complete."
-        );
+        throw new ValidationRefusal({
+          message:
+            "No lines available to invoice. All lines may already be marked as invoiced complete."
+        });
       }
 
       let salesInvoiceId = "";
@@ -11515,9 +11544,12 @@ export async function convertDocument(
         ])
       );
 
-      if (quote.error) throw new NotFoundError(`Quote with id ${id} not found`);
+      if (quote.error)
+        throw new NotFoundRefusal({ message: `Quote with id ${id} not found` });
       if (quoteLines.error)
-        throw new NotFoundError(`Quote Lines with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote Lines with id ${id} not found`
+        });
 
       const [supplierPayment, supplierShipping, supplier, pickMethods] =
         await inOrder([
@@ -11888,7 +11920,7 @@ export async function convertDocument(
       if (warehouseTransfer.error)
         throw new Error(warehouseTransfer.error.message);
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -11961,7 +11993,7 @@ export async function convertDocument(
       if (warehouseTransfer.error)
         throw new Error(warehouseTransfer.error.message);
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -12023,15 +12055,6 @@ export async function convertDocument(
   return { convertedId };
 }
 
-/** A server function's refusal as this function's error, mapped as `run`
- *  maps it; an empty message (our own failure) is `fallback`. */
-export function fromServerFn(
-  ctx: ServiceContext,
-  error: { status: number; message: string },
-  fallback: string
-): ServiceError {
-  return serverFnRefusal(error, fallback);
-}
 const createDocumentLogger = getLogger("erp", "shared", "create");
 
 // Resolves a fallback location when a caller omits locationId, so creating a
@@ -12308,7 +12331,8 @@ async function addJobShipmentLine(
     })
     .returning(["id"])
     .executeTakeFirst();
-  if (!shipmentLine?.id) throw new NotFoundError("Shipment line not found");
+  if (!shipmentLine?.id)
+    throw new NotFoundRefusal({ message: "Shipment line not found" });
   if (unitIds.length === 0) return false;
 
   // Merged into the stored attributes, so a concurrent attribute write is kept.
@@ -12370,7 +12394,8 @@ async function skippedJobLineMessages(
     (item) =>
       `${item.readableIdWithRevision ?? item.name}: no finished units are in stock at ${where} yet. Complete them to inventory on the job first.`
   );
-  if (!line && !fixedAssetLine) throw new InvalidInputError(messages.join(" "));
+  if (!line && !fixedAssetLine)
+    throw new ValidationRefusal({ message: messages.join(" ") });
   return messages;
 }
 
@@ -12464,7 +12489,7 @@ export async function createDocument(
 
       if (nonConformance.error) throw new Error(nonConformance.error.message);
       if (!nonConformance.data)
-        throw new NotFoundError("Non-conformance not found");
+        throw new NotFoundRefusal({ message: "Non-conformance not found" });
 
       const workflow = nonConformance.data?.nonConformanceWorkflowId
         ? await maybeSingle(db, "nonConformanceWorkflow", {
@@ -12709,7 +12734,7 @@ export async function createDocument(
       ]);
 
       if (job.error) throw new Error(job.error.message);
-      if (!job.data) throw new NotFoundError("Job not found");
+      if (!job.data) throw new NotFoundRefusal({ message: "Job not found" });
       if (jobOperations.error) throw new Error(jobOperations.error.message);
 
       // Caller-chosen existing POs must belong to this company — lines are
@@ -13110,7 +13135,8 @@ export async function createDocument(
                   base: totalCostWithMinimumCost,
                   currencyDecimals: decimals
                 });
-                if (tax.error !== null) throw new InvalidInputError(tax.error);
+                if (tax.error !== null)
+                  throw new ValidationRefusal({ message: tax.error });
 
                 // Create purchase order line
                 purchaseOrderLineInserts.push({
@@ -13237,7 +13263,7 @@ export async function createDocument(
         ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
 
@@ -13312,7 +13338,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
       const isOutsideOperation =
         purchaseOrder.data.purchaseOrderType === "Outside Processing";
@@ -13633,7 +13659,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -13664,7 +13690,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
 
       const previouslyReceivedQuantitiesByLine = (
@@ -13800,7 +13826,7 @@ export async function createDocument(
       ]);
 
       if (!salesReturnOrder.data)
-        throw new NotFoundError("Sales return order not found");
+        throw new NotFoundRefusal({ message: "Sales return order not found" });
       if (salesReturnOrder.data.status !== "To Receive")
         throw new Error(
           `Cannot receive against a return order in ${salesReturnOrder.data.status} status`
@@ -13865,7 +13891,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
       // Re-targeting deletes and rebuilds the lines — only a Draft may be
       // rebuilt; a Posted document's lines are referenced by ledger rows.
@@ -13998,7 +14024,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -14029,7 +14055,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
 
       const previouslyReceivedQuantitiesByLine = (
@@ -14168,11 +14194,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forShare()
           .executeTakeFirst();
-        if (!receipt) throw new NotFoundError("Receipt not found");
+        if (!receipt)
+          throw new NotFoundRefusal({ message: "Receipt not found" });
         if (receipt.status !== "Draft") {
-          throw new InvalidInputError(
-            "A posted receipt can no longer be changed"
-          );
+          throw new ValidationRefusal({
+            message: "A posted receipt can no longer be changed"
+          });
         }
         const locked = await trx
           .selectFrom("receiptLine")
@@ -14182,7 +14209,8 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!locked) throw new NotFoundError("Receipt line not found");
+        if (!locked)
+          throw new NotFoundRefusal({ message: "Receipt line not found" });
 
         const [receiptLine, trackedEntities] = await inOrder([
           () => single(trx, "receiptLine", { companyId, id: receiptLineId }),
@@ -14198,7 +14226,7 @@ export async function createDocument(
         });
 
         if (!receiptLine.data) {
-          throw new NotFoundError("Receipt line not found");
+          throw new NotFoundRefusal({ message: "Receipt line not found" });
         }
         const { id: _id, ...data } = receiptLine.data;
 
@@ -14288,9 +14316,12 @@ export async function createDocument(
               status: entity.status
             });
             if (!trackedEntityStatus.can(entity.status, settled.status)) {
-              throw new InvalidInputError(
-                trackedEntityStatus.refusal(entity.status, settled.status)
-              );
+              throw new ValidationRefusal({
+                message: trackedEntityStatus.refusal(
+                  entity.status,
+                  settled.status
+                )
+              });
             }
             shrunkEntities.push({ id: entity.id, data: settled });
           }
@@ -14373,7 +14404,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -14404,7 +14435,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
 
       const previouslyShippedQuantitiesByLine = (
@@ -14579,7 +14610,7 @@ export async function createDocument(
       );
 
       if (!salesReturnOrder.data)
-        throw new NotFoundError("Sales return order not found");
+        throw new NotFoundRefusal({ message: "Sales return order not found" });
       if (salesReturnOrderLines.error)
         throw new Error(salesReturnOrderLines.error.message);
       // Goods can only go back out once they came in: the return must be
@@ -14686,7 +14717,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -14868,7 +14899,9 @@ export async function createDocument(
         ]);
 
       if (!purchaseReturnOrder.data)
-        throw new NotFoundError("Purchase return order not found");
+        throw new NotFoundRefusal({
+          message: "Purchase return order not found"
+        });
       if (purchaseReturnOrder.data.status !== "To Ship")
         throw new Error(
           `Cannot ship against a return order in ${purchaseReturnOrder.data.status} status`
@@ -14903,7 +14936,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15212,7 +15245,7 @@ export async function createDocument(
       ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
 
@@ -15239,7 +15272,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       const isOutsideOperation =
         purchaseOrder.data.purchaseOrderType === "Outside Processing";
@@ -15428,7 +15461,8 @@ export async function createDocument(
           })
       ]);
 
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
 
       const items = await many(
@@ -15454,7 +15488,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15710,7 +15744,7 @@ export async function createDocument(
       });
 
       if (!salesOrderLine.data || !salesOrderLine.data.itemId)
-        throw new NotFoundError("Sales order line not found");
+        throw new NotFoundRefusal({ message: "Sales order line not found" });
       // Services are never shipped
       if (salesOrderLine.data.salesOrderLineType === "Service")
         throw new Error("Service lines cannot be shipped");
@@ -15733,7 +15767,8 @@ export async function createDocument(
           })
       ]);
 
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
 
       const item = await single(
         db,
@@ -15742,7 +15777,7 @@ export async function createDocument(
         { columns: ["id", "itemTrackingType"] }
       );
 
-      if (!item.data) throw new NotFoundError("Item not found");
+      if (!item.data) throw new NotFoundRefusal({ message: "Item not found" });
 
       const isSerial = item.data.itemTrackingType === "Serial";
       const isBatch = item.data.itemTrackingType === "Batch";
@@ -15750,7 +15785,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15919,7 +15954,7 @@ export async function createDocument(
       ]);
 
       if (!shipmentLine.data)
-        throw new NotFoundError("Shipment line not found");
+        throw new NotFoundRefusal({ message: "Shipment line not found" });
 
       await db.transaction().execute(async (trx) => {
         const { id: _id, ...data } = shipmentLine.data;
@@ -15978,11 +16013,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!agreement) throw new NotFoundError("Rental agreement not found");
+        if (!agreement)
+          throw new NotFoundRefusal({ message: "Rental agreement not found" });
         if (agreement.status !== "Active") {
-          throw new InvalidInputError(
-            `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are delivered from an Active agreement`
-          );
+          throw new ValidationRefusal({
+            message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are delivered from an Active agreement`
+          });
         }
 
         const draft = await trx
@@ -16029,7 +16065,9 @@ export async function createDocument(
         }
         const candidates = await candidatesQuery.orderBy("id").execute();
         if (rentalAgreementLineId && candidates.length === 0) {
-          throw new InvalidInputError("Only a Pending unit can be delivered");
+          throw new ValidationRefusal({
+            message: "Only a Pending unit can be delivered"
+          });
         }
 
         if (draft) {
@@ -16038,9 +16076,9 @@ export async function createDocument(
             (row) => row.rentalAgreementLineId === rentalAgreementLineId
           );
           if (onDocument && onDocument.shipmentId !== draft.id) {
-            throw new InvalidInputError(
-              "The unit is already on an open shipment"
-            );
+            throw new ValidationRefusal({
+              message: "The unit is already on an open shipment"
+            });
           }
           if (onDocument) {
             if (!onDocument.shipped) {
@@ -16071,7 +16109,7 @@ export async function createDocument(
         );
         const units = candidates.filter((line) => !onOpenDocument.has(line.id));
         if (units.length === 0) {
-          throw new InvalidInputError("No units to deliver");
+          throw new ValidationRefusal({ message: "No units to deliver" });
         }
 
         const header = await trx
@@ -16133,11 +16171,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!contract) throw new NotFoundError("Contract not found");
+        if (!contract)
+          throw new NotFoundRefusal({ message: "Contract not found" });
         if (contract.status !== "Active") {
-          throw new InvalidInputError(
-            `Contract ${contract.customerContractId} is ${contract.status}; parts are delivered on an Active contract`
-          );
+          throw new ValidationRefusal({
+            message: `Contract ${contract.customerContractId} is ${contract.status}; parts are delivered on an Active contract`
+          });
         }
 
         // The contract's current part CLINs (a line an amendment replaced
@@ -16176,13 +16215,13 @@ export async function createDocument(
         }
         const lines = await linesQuery.orderBy("l.sortOrder").execute();
         if (customerContractLineId && lines.length === 0) {
-          throw new InvalidInputError(
-            "Only a contract line that names a part is delivered"
-          );
+          throw new ValidationRefusal({
+            message: "Only a contract line that names a part is delivered"
+          });
         }
         const lineIds = lines.map((line) => line.id);
         if (lineIds.length === 0) {
-          throw new InvalidInputError("Nothing to deliver");
+          throw new ValidationRefusal({ message: "Nothing to deliver" });
         }
 
         const [jobs, shipped, draft] = await Promise.all([
@@ -16266,16 +16305,18 @@ export async function createDocument(
             customerContractLineId &&
             !onOpenDocument.has(customerContractLineId)
           ) {
-            throw new InvalidInputError("Nothing to deliver");
+            throw new ValidationRefusal({ message: "Nothing to deliver" });
           }
           return { id: draft.id };
         }
         if (toDeliver.length === 0) {
-          throw new InvalidInputError(
-            customerContractLineId && onOpenDocument.has(customerContractLineId)
-              ? "The line is already on an open delivery"
-              : "Nothing to deliver"
-          );
+          throw new ValidationRefusal({
+            message:
+              customerContractLineId &&
+              onOpenDocument.has(customerContractLineId)
+                ? "The line is already on an open delivery"
+                : "Nothing to deliver"
+          });
         }
 
         const firstLocation = locationByLine.get(toDeliver[0]!.id);
@@ -16348,11 +16389,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!agreement) throw new NotFoundError("Rental agreement not found");
+        if (!agreement)
+          throw new NotFoundRefusal({ message: "Rental agreement not found" });
         if (agreement.status !== "Active") {
-          throw new InvalidInputError(
-            `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are returned from an Active agreement`
-          );
+          throw new ValidationRefusal({
+            message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are returned from an Active agreement`
+          });
         }
 
         const draft = await trx
@@ -16401,9 +16443,9 @@ export async function createDocument(
         }
         const candidates = await candidatesQuery.orderBy("id").execute();
         if (rentalAgreementLineId && candidates.length === 0) {
-          throw new InvalidInputError(
-            "Only a Pending or On Rent unit can be returned"
-          );
+          throw new ValidationRefusal({
+            message: "Only a Pending or On Rent unit can be returned"
+          });
         }
 
         if (draft) {
@@ -16412,9 +16454,9 @@ export async function createDocument(
             (row) => row.rentalAgreementLineId === rentalAgreementLineId
           );
           if (onDocument && onDocument.receiptId !== draft.id) {
-            throw new InvalidInputError(
-              "The unit is already on an open receipt"
-            );
+            throw new ValidationRefusal({
+              message: "The unit is already on an open receipt"
+            });
           }
           if (onDocument) {
             if (!onDocument.received) {
@@ -16445,7 +16487,7 @@ export async function createDocument(
         );
         const units = candidates.filter((line) => !onOpenDocument.has(line.id));
         if (units.length === 0) {
-          throw new InvalidInputError("No units to return");
+          throw new ValidationRefusal({ message: "No units to return" });
         }
 
         const header = await trx
@@ -16514,7 +16556,7 @@ export async function createDocument(
       return { id };
     }
     default:
-      throw new InvalidInputError("Invalid document type");
+      throw new ValidationRefusal({ message: "Invalid document type" });
   }
 }
 
@@ -16988,9 +17030,9 @@ export async function currencyDecimals(
     .where("currency.code", "=", currencyCode)
     .executeTakeFirst();
   if (!currency || currency.decimalPlaces === null) {
-    throw new InvalidInputError(
-      `Currency ${currencyCode} is not set up for this company`
-    );
+    throw new ValidationRefusal({
+      message: `Currency ${currencyCode} is not set up for this company`
+    });
   }
   return currency.decimalPlaces;
 }
@@ -17029,7 +17071,7 @@ export async function refuseVoidBeforeCutover(
   if (!postingDate) return;
   const cutoverDate = await readAccountingCutoverDate(db, companyId);
   if (isBeforeCutover(postingDate, cutoverDate)) {
-    throw new InvalidInputError(message);
+    throw new ValidationRefusal({ message: message });
   }
 }
 
@@ -17453,12 +17495,14 @@ export function backdatedPostingDate(
     postingStatus === "Posted"
   );
   if (refusal) {
-    throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES[refusal]);
+    throw new ValidationRefusal({
+      message: BACKDATED_POSTING_DATE_MESSAGES[refusal]
+    });
   }
   if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Posting on a past date needs Edit on Journal Entries."
-    );
+    throw new ForbiddenRefusal({
+      message: "Posting on a past date needs Edit on Journal Entries."
+    });
   }
   return requested;
 }
@@ -17484,9 +17528,9 @@ export function voidPostingDate(args: {
  * Entries. Before accounting is enabled an invoice keeps the opening rules
  * of `backdatedPostingDate`.
  *
- * @throws InvalidInputError for a malformed, future or pre-cutover date, or
+ * @throws ValidationRefusal for a malformed, future or pre-cutover date, or
  *   before accounting is enabled.
- * @throws ForbiddenError without Edit on Journal Entries.
+ * @throws ForbiddenRefusal without Edit on Journal Entries.
  */
 export async function pastInvoicePostingDate(
   ctx: Pick<ServiceContext, "can" | "company">,
@@ -17505,27 +17549,31 @@ export async function pastInvoicePostingDate(
   try {
     date = parseDate(requested);
   } catch {
-    throw new InvalidInputError("Use a posting date in YYYY-MM-DD form.");
+    throw new ValidationRefusal({
+      message: "Use a posting date in YYYY-MM-DD form."
+    });
   }
   if (date.compare(parseDate(today)) > 0) {
-    throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES.afterToday);
+    throw new ValidationRefusal({
+      message: BACKDATED_POSTING_DATE_MESSAGES.afterToday
+    });
   }
   if (postingStatus !== "Posted") {
-    throw new InvalidInputError(
-      "Accounting is not enabled. An invoice posts on today's date."
-    );
+    throw new ValidationRefusal({
+      message: "Accounting is not enabled. An invoice posts on today's date."
+    });
   }
   const cutoverDate =
     args.cutoverDate ?? (await readAccountingCutoverDate(db, ctx.company.id));
   if (isBeforeCutover(requested, cutoverDate)) {
-    throw new InvalidInputError(
-      `The posting date cannot be before the accounting cutover (${cutoverDate}).`
-    );
+    throw new ValidationRefusal({
+      message: `The posting date cannot be before the accounting cutover (${cutoverDate}).`
+    });
   }
   if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Posting on a past date needs Edit on Journal Entries."
-    );
+    throw new ForbiddenRefusal({
+      message: "Posting on a past date needs Edit on Journal Entries."
+    });
   }
   return date.toString();
 }
@@ -17536,7 +17584,7 @@ export async function pastInvoicePostingDate(
  * refusal. The post resolves the period again in its transaction
  * (`confirmInvoicePostingPeriod`), which is what holds.
  *
- * @throws InvalidInputError when the period is Locked or Closed.
+ * @throws ValidationRefusal when the period is Locked or Closed.
  */
 export async function refuseClosedPostingPeriod(
   db: Kysely<DB>,
@@ -17555,11 +17603,11 @@ export async function refuseClosedPostingPeriod(
   if (!period) return;
   const closed = period.closeStatus === "Closed" || period.closedAt !== null;
   if (closed || period.closeStatus === "Locked") {
-    throw new InvalidInputError(
-      closed
+    throw new ValidationRefusal({
+      message: closed
         ? `The accounting period of ${postingDate} is closed. Reopen it, or post on a date in an open period.`
         : `The accounting period of ${postingDate} is locked. Unlock it, or post on a date in an open period.`
-    );
+    });
   }
 }
 
@@ -17570,7 +17618,7 @@ export async function refuseClosedPostingPeriod(
  * close that starts now waits for the post. A missing period is created, as a
  * post on today's date does.
  *
- * @throws InvalidInputError when the period is Locked or Closed.
+ * @throws ValidationRefusal when the period is Locked or Closed.
  */
 export async function confirmInvoicePostingPeriod(
   trx: Kysely<DB>,
@@ -17586,9 +17634,9 @@ export async function confirmInvoicePostingPeriod(
       err instanceof Error &&
       /^Accounting period is (locked|closed)\./.test(err.message)
     ) {
-      throw new InvalidInputError(
-        `The accounting period of ${postingDate} is locked or closed. Reopen it, or post on a date in an open period.`
-      );
+      throw new ValidationRefusal({
+        message: `The accounting period of ${postingDate} is locked or closed. Reopen it, or post on a date in an open period.`
+      });
     }
     throw err;
   }
@@ -17855,9 +17903,9 @@ export async function getOffsetAccount(
   accountId: string | null | undefined
 ): Promise<{ id: string; type: AccountType }> {
   if (!accountId) {
-    throw new InvalidInputError(
-      "Choose the account the cost was booked to when it was spent"
-    );
+    throw new ValidationRefusal({
+      message: "Choose the account the cost was booked to when it was spent"
+    });
   }
   const account = await db
     .selectFrom("account")
@@ -17869,9 +17917,9 @@ export async function getOffsetAccount(
     .where("account.isGroup", "=", false)
     .executeTakeFirst();
   if (!account || !isAccountClass(account.class)) {
-    throw new InvalidInputError(
-      "The offset account must be an active posting account"
-    );
+    throw new ValidationRefusal({
+      message: "The offset account must be an active posting account"
+    });
   }
   // The credit is signed by the account's own class (Retained Earnings is
   // Equity), not as the inventory account it replaces.
@@ -19034,10 +19082,9 @@ export async function assertPostable(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (document && !["Draft", "Pending"].includes(document.status ?? "")) {
-    throw new ServerFnError(
-      `Cannot post: it is already ${document.status}`,
-      409
-    );
+    throw new ConflictRefusal({
+      message: `Cannot post: it is already ${document.status}`
+    });
   }
 }
 
@@ -19060,10 +19107,9 @@ export async function lockPostable(
     .forUpdate()
     .executeTakeFirst();
   if (document && !["Draft", "Pending"].includes(document.status ?? "")) {
-    throw new ServerFnError(
-      `Cannot post: it is already ${document.status}`,
-      409
-    );
+    throw new ConflictRefusal({
+      message: `Cannot post: it is already ${document.status}`
+    });
   }
 }
 /**
@@ -19080,7 +19126,7 @@ export async function assertAccountingCutover(
   companyId: string
 ) {
   if (!(await readAccountingCutoverDate(db, companyId))) {
-    throw new InvalidInputError(ACCOUNTING_NOT_STARTED);
+    throw new ValidationRefusal({ message: ACCOUNTING_NOT_STARTED });
   }
 }
 type AccountDefaults = Database["public"]["Tables"]["accountDefault"]["Row"];
@@ -19542,7 +19588,7 @@ export async function lockOrderLinesAsRead(
         : Number(before ?? 0) !== Number(after ?? 0);
     });
   });
-  if (moved) throw new InvalidInputError(refusal);
+  if (moved) throw new ValidationRefusal({ message: refusal });
 }
 
 /**
@@ -20227,7 +20273,7 @@ type CompanyRecordTable =
   | "workCenter";
 
 /**
- * Throws `NotFoundError` unless every provided id is a row of `table` in
+ * Throws `NotFoundRefusal` unless every provided id is a row of `table` in
  * `companyId`. Null / undefined / duplicate ids are ignored, so optional input
  * fields stay optional. One query per call — collect the ids first.
  */
@@ -20251,7 +20297,7 @@ export async function assertCompanyRecords(
     .execute();
 
   if (rows.length !== unique.length) {
-    throw new NotFoundError(`${label} not found`);
+    throw new NotFoundRefusal({ message: `${label} not found` });
   }
 }
 export type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
@@ -20350,7 +20396,9 @@ export function postingCredential(
     return { type: "system" };
   }
   if (bearerSubject(headers.Authorization) !== userId) {
-    throw new ForbiddenError("userId does not match the signed-in user");
+    throw new ForbiddenRefusal({
+      message: "userId does not match the signed-in user"
+    });
   }
   return { type: "user", client };
 }
@@ -20391,7 +20439,9 @@ async function admitPostingCaller(
 ): Promise<(required: AccessRequirement) => boolean> {
   if (caller.type === "system") return () => true;
   if (resolved === "system") {
-    throw new ForbiddenError("Only server-side callers may run this");
+    throw new ForbiddenRefusal({
+      message: "Only server-side callers may run this"
+    });
   }
   // A row rule reads its rows the way the service function gate does.
   const required =
@@ -20401,14 +20451,18 @@ async function admitPostingCaller(
   if (caller.type === "apiKey") {
     const { key, refusal } = await authenticateApiKey(caller.apiKey);
     if (refusal?.status === 429) {
-      throw new ServerFnError(refusal.message, 429, refusal.headers);
+      throw new RateLimitedRefusal({ message: refusal.message });
     }
     if (!key || key.companyId !== companyId) {
-      throw new ForbiddenError(refusal?.message ?? "Invalid API key");
+      throw new ForbiddenRefusal({
+        message: refusal?.message ?? "Invalid API key"
+      });
     }
     const actor = { type: "apiKey" as const, permissions: key.permissions };
     if (!admits(actor, companyId, required)) {
-      throw new ForbiddenError("API key lacks required permissions");
+      throw new ForbiddenRefusal({
+        message: "API key lacks required permissions"
+      });
     }
     return (other) => admits(actor, companyId, other);
   }
@@ -20419,7 +20473,7 @@ async function admitPostingCaller(
   );
   const actor = userActor({ role, permissions });
   if (!admits(actor, companyId, required)) {
-    throw new ForbiddenError();
+    throw new ForbiddenRefusal({ message: "Insufficient permissions" });
   }
   return (other) => admits(actor, companyId, other);
 }
@@ -20498,7 +20552,7 @@ export async function customerLineTaxes(
     date: args.date
   });
   if (hasNoRateInForce(decision)) {
-    throw new InvalidInputError(noRateInForceMessage(args.date));
+    throw new ValidationRefusal({ message: noRateInForceMessage(args.date) });
   }
   const taxable = new Map(items.map((item) => [item.id, item.taxable]));
   return (itemId) => {
@@ -20617,9 +20671,9 @@ export function taxCodesInForceOn(
     taxCodesWithoutComponents(codes, args.taxCodeIds, args.taxPointDate)
       .length > 0
   ) {
-    throw new InvalidInputError(
-      `${args.document} has a tax code with no component in force on ${args.taxPointDate}, its tax date. Add a component that covers that date, or change the tax code.`
-    );
+    throw new ValidationRefusal({
+      message: `${args.document} has a tax code with no component in force on ${args.taxPointDate}, its tax date. Add a component that covers that date, or change the tax code.`
+    });
   }
   return taxCodesOn(codes, args.taxPointDate);
 }
@@ -20659,9 +20713,9 @@ export async function loadTaxCodesInForce(
     const names = named.length
       ? named.map((code) => code.name).join(", ")
       : missing.join(", ");
-    throw new InvalidInputError(
-      `Tax code ${names} has no component in force on ${args.taxPointDate}, the ${args.document}'s tax date. Add a component that covers that date, or change the line's tax code.`
-    );
+    throw new ValidationRefusal({
+      message: `Tax code ${names} has no component in force on ${args.taxPointDate}, the ${args.document}'s tax date. Add a component that covers that date, or change the line's tax code.`
+    });
   }
   return codes;
 }
@@ -20707,9 +20761,9 @@ export async function refuseLineRateMismatches<
     .where("companyId", "=", args.companyId)
     .where("id", "=", mismatch.line.taxCodeId!)
     .executeTakeFirst();
-  throw new InvalidInputError(
-    `${documentLineLabel(mismatch.line, args.lines)} charges ${percentLabel(mismatch.line.taxPercent)}, but tax code ${named?.name ?? mismatch.line.taxCodeId} is ${percentLabel(mismatch.chargedPercent)} on ${args.taxPointDate}, the ${args.document}'s tax date. Save the line again to take the code's rate on that date. Recalculate taxes replaces every line's code with the customer's default.`
-  );
+  throw new ValidationRefusal({
+    message: `${documentLineLabel(mismatch.line, args.lines)} charges ${percentLabel(mismatch.line.taxPercent)}, but tax code ${named?.name ?? mismatch.line.taxCodeId} is ${percentLabel(mismatch.chargedPercent)} on ${args.taxPointDate}, the ${args.document}'s tax date. Save the line again to take the code's rate on that date. Recalculate taxes replaces every line's code with the customer's default.`
+  });
 }
 
 type TaxedPurchaseLine = {
@@ -20779,9 +20833,9 @@ export function withPurchaseTax<T extends TaxedPurchaseLine & PositionedLine>(
       code.calculationType === "Reverse Charge" &&
       !equals(line.taxAmount ?? 0, 0)
     ) {
-      throw new InvalidInputError(
-        `${documentLineLabel(line, lines)} has a Reverse Charge tax code and a tax amount of ${line.taxAmount}. A supplier charges no tax on a reverse charge, and Carbon self-assesses it when it posts. Clear the line's tax amount.`
-      );
+      throw new ValidationRefusal({
+        message: `${documentLineLabel(line, lines)} has a Reverse Charge tax code and a tax amount of ${line.taxAmount}. A supplier charges no tax on a reverse charge, and Carbon self-assesses it when it posts. Clear the line's tax amount.`
+      });
     }
     return {
       ...line,
@@ -20860,9 +20914,9 @@ export async function loadTaxAccountClasses(
   const found = new Set(rows.map((row) => row.id));
   const foreign = requested.find((id) => !found.has(id));
   if (foreign) {
-    throw new InvalidInputError(
-      `Tax account ${foreign} is not an account of this company. Choose one of this company's accounts on the tax code or in the account defaults.`
-    );
+    throw new ValidationRefusal({
+      message: `Tax account ${foreign} is not an account of this company. Choose one of this company's accounts on the tax code or in the account defaults.`
+    });
   }
   return new Map(
     rows.flatMap((row) => (row.class ? [[row.id, row.class] as const] : []))
@@ -21454,11 +21508,13 @@ export async function assertBinCovers(
 
 const SHORTFALLS_SHOWN = 3;
 
-export function strictBackflushRefusal(problems: string[]): ServerFnError {
+export function strictBackflushRefusal(problems: string[]): ServiceError {
   if (problems.length > SHORTFALLS_SHOWN) {
     strictBackflushLogger.warning("Strict backflush refused", { problems });
   }
-  return new ServerFnError(summarizeList(problems, SHORTFALLS_SHOWN), 409);
+  return new ConflictRefusal({
+    message: summarizeList(problems, SHORTFALLS_SHOWN)
+  });
 }
 
 export async function binCoverProblem(
@@ -21520,7 +21576,7 @@ export async function assertMethodHasPullFrom(
 ): Promise<void> {
   const parts = await getMethodPartsMissingPullFrom(db, args);
   if (parts.length > 0) {
-    throw new InvalidInputError(activationRefusalMessage(parts));
+    throw new ValidationRefusal({ message: activationRefusalMessage(parts) });
   }
 }
 

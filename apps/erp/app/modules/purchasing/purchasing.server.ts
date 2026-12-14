@@ -2,16 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError } from "@carbon/api/errors";
 import {
   ConflictRefusal,
   ForbiddenRefusal,
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
-  refusal,
   RuleRefusal,
-  ValidationRefusal
+  refusal,
+  ValidationRefusal,
+  withFailureMessage
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
@@ -146,7 +146,7 @@ import {
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { designatedApproverId, fromServerFn } from "../shared/shared.service";
+import { designatedApproverId } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,
@@ -526,8 +526,7 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       service.finalizePurchasingRfq
     );
     if (finalize.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         finalize.error,
         "Failed to create supplier quotes"
       );
@@ -798,8 +797,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
       service.finalizeSupplierQuote
     );
     if (finalize.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         finalize.error,
         "Failed to finalize supplier quote"
       );
@@ -3063,7 +3061,10 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         if (adjusted.isErr()) {
           // A stock rule raised by the database (held stock, a picked Put
           // Away): a refusal in words for the person, as the void gives it.
-          if (adjusted.error instanceof InvalidInputError) {
+          if (
+            isServiceError(adjusted.error) &&
+            adjusted.error.category === "validation"
+          ) {
             return new RuleRefusal({ message: adjusted.error.message });
           }
           return new InternalFailure({
@@ -3719,8 +3720,11 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       );
       if (submitted.isErr()) {
         const { category, cause } = submitted.error;
-        if (cause instanceof InvalidInputError) {
-          return new RuleRefusal({ message: cause.message, cause });
+        if (category === "validation") {
+          return new RuleRefusal({
+            message: submitted.error.message,
+            cause: submitted.error
+          });
         }
         return category === "internal"
           ? new InternalFailure({
@@ -3774,7 +3778,8 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       userId
     );
     if (finalize.error) {
-      return finalize.error instanceof InvalidInputError
+      return isServiceError(finalize.error) &&
+        finalize.error.category === "validation"
         ? new RuleRefusal({
             message: finalize.error.message,
             cause: finalize.error

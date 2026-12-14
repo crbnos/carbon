@@ -11,7 +11,12 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import { rowRule } from "./permissions";
-import { InternalFailure, isServiceError, RuleRefusal } from "./refusal";
+import {
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal
+} from "./refusal";
 import {
   type Actor,
   createServiceContext,
@@ -60,6 +65,21 @@ describe("defineServiceFn", () => {
 
   it("turns a throw into an internal error and withholds its message", async () => {
     const { error } = toResult(await divide(ctx, { by: -1 }));
+    expect(error).toMatchObject({
+      category: "internal",
+      message: "Something went wrong"
+    });
+  });
+
+  it("gives a posting's failure of ours, which has no message, the generic one", async () => {
+    const failing = defineServiceFn({
+      input: z.object({}),
+      permission: { "production.jobs": "View" },
+      async run() {
+        return new InternalFailure({ message: "" });
+      }
+    });
+    const { error } = toResult(await failing(ctx, {}));
     expect(error).toMatchObject({
       category: "internal",
       message: "Something went wrong"
@@ -400,6 +420,37 @@ describe("a body whose Kysely query throws", () => {
     expect(warning).not.toHaveBeenCalled();
     error.mockRestore();
     warning.mockRestore();
+  });
+});
+
+describe("ctx.transaction", () => {
+  const pg = {
+    isTransaction: false,
+    transaction: () => ({
+      execute: <T>(body: (trx: unknown) => Promise<T>) =>
+        body({ isTransaction: true })
+    })
+  };
+
+  it("gives back a refusal its body throws, not an internal failure", async () => {
+    const settled = await contextWith(pg).transaction(async () => {
+      throw new NotFoundRefusal({ message: "Saved view not found" });
+    });
+    expect(settled.isErr() && settled.error).toMatchObject({
+      category: "notFound",
+      message: "Saved view not found"
+    });
+  });
+
+  it("still gives any other throw back as an internal failure caused by it", async () => {
+    const thrown = new Error("connection reset");
+    const settled = await contextWith(pg).transaction(async () => {
+      throw thrown;
+    });
+    expect(settled.isErr() && settled.error).toMatchObject({
+      category: "internal",
+      cause: thrown
+    });
   });
 });
 

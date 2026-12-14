@@ -9,11 +9,12 @@ import {
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
-  refusal,
   RuleRefusal,
+  refusal,
+  type ServiceError,
   UnavailableRefusal,
   ValidationRefusal,
-  type ServiceError
+  withFailureMessage
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
@@ -138,7 +139,7 @@ import {
 } from "~/modules/shared/shared.service";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
 import * as accountingPostings from "../accounting/accounting.service";
-import { fromServerFn, getCustomFieldsSchemas } from "../shared/shared.service";
+import { getCustomFieldsSchemas } from "../shared/shared.service";
 import { grantsSchema } from "../users/users.models";
 import {
   accountMappingEntrySchema,
@@ -288,8 +289,7 @@ export const writeMissingJournals = defineServiceFn({
       accountingPostings.repairLegacyJournals
     );
     if (result.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         result.error,
         "Failed to write the missing journals"
       );

@@ -227,7 +227,7 @@ export function missingDefaultMessage(role: OptionalDefaultRole): string {
 /**
  * A posting needs an account default that is empty. `status` 400: the user
  * fixes it in the account defaults, so it is a refusal, not a server failure
- * (`toServerFnError` reads `status`).
+ * (`engineRefusal` reads `status`).
  */
 export class MissingAccountDefaultError extends Error {
   readonly status = 400;

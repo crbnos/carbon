@@ -303,7 +303,7 @@ test("a completed batch is not completed again", async ({ company }) => {
     const again = await batch.complete(ALL_MADE);
     expect(again.error).toMatchObject({
       status: 409,
-      body: { alreadyCompleted: true }
+      alreadyCompleted: true
     });
   });
 
@@ -351,8 +351,9 @@ test("a batch whose cost could not be posted is completed later, with the quanti
   const batch = await startedBatch(company, { atBench: false });
 
   const failed = await batch.complete(ALL_MADE);
+  // A plain Error the posting threw: its message, as a validation refusal.
   expect(failed.error).toMatchObject({
-    status: 500,
+    category: "validation",
     message: expect.stringMatching(
       /was not posted to GL: event has no work center$/
     )
@@ -370,7 +371,7 @@ test("a batch whose cost could not be posted is completed later, with the quanti
     { quantity: 10 }
   ]);
   expect(changed.error).toMatchObject({
-    status: 500,
+    category: "validation",
     message: expect.stringMatching(
       /^Quantities were already recorded for this batch .*: 5 produced \/ 0 scrap\)\. Retry with the recorded values/
     )

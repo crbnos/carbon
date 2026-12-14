@@ -13,13 +13,7 @@ import {
   ValidationRefusal
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import {
-  paged,
-  payload,
-  run,
-  serverFnRefusal,
-  unwrap
-} from "@carbon/api/service-tools.server";
+import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { suggestContractType } from "@carbon/database/contract-schedule";
 import { classify } from "@carbon/database/database-error";
@@ -3084,7 +3078,7 @@ export const shipSalesOrderLine = defineServiceFn({
     );
     if (shipment.error && shipment.error.status < 500) {
       // A refusal (no finished units in stock) is written for the person.
-      return serverFnRefusal(shipment.error);
+      return shipment.error;
     }
     if (!shipment.data || shipment.error) {
       return new InternalFailure({
@@ -12433,10 +12427,12 @@ export const editContractSchedule = defineServiceFn({
       edit
     });
     if (result.error) {
-      return serverFnRefusal(
-        result.error,
-        "Failed to edit the invoice schedule"
-      );
+      return result.error.category === "internal"
+        ? new InternalFailure({
+            message: "Failed to edit the invoice schedule",
+            cause: result.error
+          })
+        : result.error;
     }
     return { customerContractId };
   }
@@ -12463,10 +12459,12 @@ export const resetContractSchedule = defineServiceFn({
       asOf: await service.companyToday(ctx)
     });
     if (result.error) {
-      return serverFnRefusal(
-        result.error,
-        "Failed to reset the invoice schedule"
-      );
+      return result.error.category === "internal"
+        ? new InternalFailure({
+            message: "Failed to reset the invoice schedule",
+            cause: result.error
+          })
+        : result.error;
     }
     return { customerContractId };
   }

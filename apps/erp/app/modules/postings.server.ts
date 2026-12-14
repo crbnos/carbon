@@ -9,7 +9,6 @@
 // permission first, on the input as its schema parses it; without a client it
 // runs as the system.
 
-import { ServerFnError } from "@carbon/api/errors";
 import {
   batchOperationsInput,
   createInput,
@@ -307,9 +306,7 @@ export const postings: Postings = {
       input,
       async (ctx, raw) => {
         const result = await quality.rejectInspection(ctx, raw);
-        if (result.isErr()) {
-          throw new ServerFnError(result.error.message, result.error.status);
-        }
+        if (result.isErr()) throw result.error;
         return result.value;
       },
       {

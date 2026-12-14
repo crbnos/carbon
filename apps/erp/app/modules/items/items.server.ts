@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
 import { anyOfRule } from "@carbon/api/permissions";
 import {
   ConflictRefusal,
@@ -41,7 +40,6 @@ import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
-import { postingFailure } from "~/modules/inventory/inventory.service";
 import { replanAfterItemChange } from "~/modules/production/production.server";
 import { getLocationPlanningTimeFenceDays } from "~/modules/production/production.utils";
 import {
@@ -1205,7 +1203,7 @@ export const createMethodVersion = defineServiceFn({
       }
     );
     // The copy runs as the system, so its refusal is ours, as `copyMethod` reads it.
-    if (result.error instanceof ServerFnError) {
+    if (isServiceError(result.error)) {
       return new InternalFailure({
         message: "Failed to create new version",
         cause: result.error
@@ -1273,7 +1271,12 @@ export const syncOnshapeMethod = defineServiceFn({
     );
     if (synced.error) {
       // Below 500 the sync refused, in words for the person.
-      return postingFailure(ctx, synced.error, "Failed to sync onshape data");
+      return synced.error.status < 500
+        ? synced.error
+        : new InternalFailure({
+            message: "Failed to sync onshape data",
+            cause: synced.error
+          });
     }
 
     const cleared = await ctx.asSystem.supabase

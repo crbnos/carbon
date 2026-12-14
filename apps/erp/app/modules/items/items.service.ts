@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError, ServerFnError } from "@carbon/api/errors";
 import {
   type GateLevel,
   type PermissionRule,
@@ -13,6 +12,7 @@ import {
   ConflictRefusal,
   InternalFailure,
   isServiceError,
+  NotFoundRefusal,
   RuleRefusal,
   type ServiceError
 } from "@carbon/api/refusal";
@@ -4994,7 +4994,7 @@ export async function createMakeMethodVersion(
       };
       error: null;
     }
-  | { data: null; error: WriteFailure | ServerFnError }
+  | { data: null; error: WriteFailure | ServiceError }
 > {
   const { copyFromId, version, companyId, createdBy } = args;
 
@@ -5090,7 +5090,7 @@ export async function createMakeMethodVersion(
   if (created.isErr()) {
     const { error } = created;
     // The copy's refusal, with the status its category is read from.
-    if (error instanceof ServerFnError) return { data: null, error };
+    if (isServiceError(error)) return { data: null, error };
     // A taken version number is the caller's to retry.
     if (classify(error)?.kind !== "duplicate") {
       logger.error("Failed to create make method version", {
@@ -11861,7 +11861,7 @@ export async function syncMakeMethod(
 
       // Service-role client: a make method outside companyId is a 404.
       if (!topLevelMakeMethod.data) {
-        throw new NotFoundError("Make method not found");
+        throw new NotFoundRefusal({ message: "Make method not found" });
       }
       const topLevelItemId = topLevelMakeMethod.data.itemId;
 
@@ -11897,7 +11897,7 @@ export async function syncMakeMethod(
       // anything is written (the Draft make method below).
       for (const itemId of existingItemIds) {
         if (!existingItemsByItemId.has(itemId as string)) {
-          throw new NotFoundError("Item not found");
+          throw new NotFoundRefusal({ message: "Item not found" });
         }
       }
 
@@ -11981,10 +11981,9 @@ export async function syncMakeMethod(
       );
       if (topLevel.action === "skip") {
         // The sync writes nothing when the method it was given is refused.
-        throw new ServerFnError(
-          `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`,
-          422
-        );
+        throw new RuleRefusal({
+          message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`
+        });
       }
 
       let activeMakeMethodId = makeMethodId;
@@ -12132,10 +12131,9 @@ export async function syncMakeMethod(
               ).map((method) => [method.id, method.status])
             );
             if (lockedStatus.get(activeMakeMethodId) !== "Draft") {
-              throw new ServerFnError(
-                `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`,
-                409
-              );
+              throw new ConflictRefusal({
+                message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`
+              });
             }
             for (const method of existingMakeMethodsByItemId.values()) {
               method.status = lockedStatus.get(method.id) ?? method.status;

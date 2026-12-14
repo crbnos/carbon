@@ -23,7 +23,7 @@ Applies when you add or move code in an ERP module, or write a route loader or a
 - Put a function a component calls in `<module>.utils.ts`, never in `.service.ts`.
 - Write a posting engine (a body that throws messages written for the person) as a building block in `.service.ts`: `export async function <name>(ctx: ServiceContext, raw)`. Its first line parses its own input schema, exported beside it. Use `ctx.asSystem.pg` for the database, `ctx.company.id` and `ctx.auditUserId` for company and user.
 - Run a posting from its operation through `run(ctx, "<posting-name>", () => service.<name>(ctx, input))`. `run` turns a throw into a refusal; without it a throw is `internal` and its message is withheld.
-- When a caller needs the `{ data, error }` shape and `ServerFnError`, call `invokePosting` instead. An older building block that holds `db`, `companyId` and `userId` passes those in place of `ctx`; with `{ as: rule }` it checks the caller first.
+- When a caller needs the `{ data, error }` shape, with the refusal as `error`, call `invokePosting` instead. An older building block that holds `db`, `companyId` and `userId` passes those in place of `ctx`; with `{ as: rule }` it checks the caller first.
 - Keep a posting's permission as a `<name>Permission` constant beside its body, passed as `as`.
 - Put a posting's live-database tests in `tests/integration/`, with a system context from `systemServiceOf` (`tests/helpers/handles.ts`).
 - In a loader, read through the service functions with the `api` from the loader's own `authorize` call.

@@ -9,9 +9,10 @@ import {
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
-  refusal,
   RuleRefusal,
-  ValidationRefusal
+  refusal,
+  ValidationRefusal,
+  withFailureMessage
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
@@ -47,7 +48,6 @@ import {
 } from "~/modules/sales/sales.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
-import { fromServerFn } from "../shared/shared.service";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
@@ -938,8 +938,7 @@ export const recalculateRevenueRecognitionRun = defineServiceFn({
       service.recalculateRevenueRecognitionRun
     );
     if (result.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         result.error,
         "Failed to recalculate revenue recognition run"
       );
@@ -2312,8 +2311,7 @@ export const importChartOfAccounts = defineServiceFn({
       service.applyAccountImport
     );
     if (result.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         result.error,
         "Failed to import the chart of accounts"
       );
@@ -2346,7 +2344,7 @@ export const enableAccountingCutover = defineServiceFn({
       service.activateAccounting
     );
     if (result.error) {
-      return fromServerFn(ctx, result.error, "Failed to enable accounting");
+      return withFailureMessage(result.error, "Failed to enable accounting");
     }
     return { cutoverDate: input.cutoverDate };
   }

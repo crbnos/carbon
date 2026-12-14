@@ -217,7 +217,7 @@ test("a Scrapped serial found while counting refuses the post", async ({
   });
   if (added?.outcome !== "added") throw new Error("setup failed");
   const result = await post(f, countId);
-  expect(result.error?.body?.invalidLineIds).toEqual([added.lineId]);
+  expect(result.error).toMatchObject({ invalidLineIds: [added.lineId] });
 });
 
 test("a serial in stock at another location refuses the post", async ({
@@ -263,7 +263,7 @@ test("a serial in stock at another location refuses the post", async ({
   });
   if (added?.outcome !== "added") throw new Error("setup failed");
   const result = await post(company, id);
-  expect(result.error?.body?.invalidLineIds).toEqual([added.lineId]);
+  expect(result.error).toMatchObject({ invalidLineIds: [added.lineId] });
 });
 
 test("an unknown serial is created with its number", async ({ db }) => {
@@ -586,7 +586,7 @@ test("a count below what the ledger still holds after a movement is refused on i
     .where("inventoryCountId", "=", countId)
     .where("trackedEntityId", "=", units.entity("LOT-1"))
     .executeTakeFirstOrThrow();
-  expect(result.error?.body?.invalidLineIds).toEqual([line.id]);
+  expect(result.error).toMatchObject({ invalidLineIds: [line.id] });
 });
 
 /** A Non-Inventory item with 22 in the ledger from when it was stocked. */

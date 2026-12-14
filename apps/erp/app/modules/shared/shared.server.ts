@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError } from "@carbon/api/errors";
 import {
   ForbiddenRefusal,
   InternalFailure,
@@ -1499,7 +1498,8 @@ export const updateSavedViewOrder = defineServiceFn({
       catch: (error) => error
     });
     if (reordered.isErr()) {
-      return reordered.error instanceof NotFoundError
+      return isServiceError(reordered.error) &&
+        reordered.error.category === "notFound"
         ? new NotFoundRefusal({ message: reordered.error.message })
         : new InternalFailure({
             message: "Failed to update the view order",

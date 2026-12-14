@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
 import { verifyInternalCall } from "@carbon/api/internal-call";
+import { isServiceError } from "@carbon/api/refusal";
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -83,14 +83,20 @@ describe("erpPosting", () => {
     ).toMatchObject({ mode: "caller" });
   });
 
-  it("returns the ERP's refusal as a ServerFnError with its status and body", async () => {
+  it("returns the ERP's refusal as a refusal of its category, with the fields its body carries", async () => {
     erp(
       Response.json(
         {
           data: null,
-          error: { status: 409, message: "Already posted", body: { code: "x" } }
+          error: {
+            status: 400,
+            message: "This job already has all its steel",
+            code: "OverIssue",
+            category: "validation",
+            body: { overIssue: true }
+          }
         },
-        { status: 409 }
+        { status: 400 }
       )
     );
     const { data, error } = await erpPosting(
@@ -99,11 +105,38 @@ describe("erpPosting", () => {
       input
     );
     expect(data).toBeNull();
-    expect(error).toBeInstanceOf(ServerFnError);
+    expect(isServiceError(error)).toBe(true);
     expect(error).toMatchObject({
+      category: "validation",
+      status: 400,
+      message: "This job already has all its steel",
+      overIssue: true
+    });
+  });
+
+  it("reads the category from the status when an older ERP sends none", async () => {
+    erp(
+      Response.json(
+        {
+          data: null,
+          error: {
+            status: 409,
+            message: "This batch has already been completed",
+            body: { alreadyCompleted: true }
+          }
+        },
+        { status: 409 }
+      )
+    );
+    const { error } = await erpPosting(
+      "recalculate",
+      { companyId, userId },
+      input
+    );
+    expect(error).toMatchObject({
+      category: "conflict",
       status: 409,
-      message: "Already posted",
-      body: { code: "x" }
+      alreadyCompleted: true
     });
   });
 
@@ -115,7 +148,7 @@ describe("erpPosting", () => {
       { companyId, userId, client: signedOut },
       input
     );
-    expect(error).toMatchObject({ status: 500 });
+    expect(error).toMatchObject({ category: "internal", status: 500 });
     expect(error?.message).toMatch(/not configured/);
     expect(sent).toHaveLength(0);
   });
@@ -129,11 +162,16 @@ describe("erpPosting", () => {
     expect(() => erpPostingUrl(undefined, "other")).toThrow(/ERP_URL/);
   });
 
-  it("answers 502 when the ERP is unreachable or not the ERP", async () => {
+  it("answers unavailable when the ERP is unreachable or not the ERP", async () => {
+    const unavailable = {
+      category: "unavailable",
+      status: 503,
+      message: "Could not reach the ERP"
+    };
     erp(new Response("<html>Bad gateway</html>", { status: 502 }));
     expect(
       (await erpPosting("recalculate", { companyId, userId }, input)).error
-    ).toMatchObject({ status: 502 });
+    ).toMatchObject(unavailable);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -142,6 +180,6 @@ describe("erpPosting", () => {
     );
     expect(
       (await erpPosting("recalculate", { companyId, userId }, input)).error
-    ).toMatchObject({ status: 502 });
+    ).toMatchObject(unavailable);
   });
 });
