@@ -6008,8 +6008,9 @@ export const activateRentalAgreement = defineServiceFn({
  *
  * @remarks
  * Close needs every unit back and every period and charge invoiced, and no
- * open rental shipment or receipt. Cancel needs nothing on rent, sold,
- * invoiced or recognized, and deletes the Pending lines. The
+ * open rental shipment or receipt. Cancel needs an Active agreement with
+ * nothing on rent, sold, invoiced or recognized, and deletes the Pending
+ * lines; a Draft is deleted instead (sales_deleteRentalAgreement). The
  * `post-rental-agreement` server function owns the checks; its refusal is
  * the message.
  *
@@ -11610,11 +11611,12 @@ export const getRentalAgreement = defineServiceFn({
 });
 
 /**
- * Delete a Draft rental agreement.
+ * Delete a Draft rental agreement, or one cancelled before it was activated.
  *
  * @remarks
- * Only a Draft agreement can be deleted. An activated one has billing
- * periods and possibly invoices, so cancel or close it instead
+ * Refused for an activated agreement (it has billing periods and possibly
+ * invoices) and for one holding a deposit that is not voided (deleting would
+ * unlink the payment). A Draft with a deposit is cancelled instead
  * (sales_setRentalAgreementStatus).
  *
  * @mcp destructive
@@ -11623,11 +11625,36 @@ export const deleteRentalAgreement = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
   permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
+    const id = input.rentalAgreementId as string;
+    const agreement = await service.ownRentalAgreement(ctx, id);
+    if (agreement instanceof Error) return agreement;
+    if (!utils.canDeleteRentalAgreement(agreement)) {
+      return ctx.error(
+        "rule",
+        "Only a Draft rental agreement, or one cancelled before it was activated, can be deleted"
+      );
+    }
+
+    const deposits = await service.getRentalAgreementDeposits(
+      ctx.asCaller.supabase,
+      id,
+      ctx.company.id
+    );
+    if (deposits.error) {
+      return ctx.error("internal", "Failed to load deposits", deposits.error);
+    }
+    if (utils.holdsDeposit(deposits.data)) {
+      return ctx.error(
+        "rule",
+        "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
+      );
+    }
+
     return unwrap(
       ctx,
       await service.deleteRentalAgreement(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        id,
         ctx.company.id
       )
     );

@@ -10279,8 +10279,9 @@ export async function saveRentalAgreementContacts(
   });
 }
 
-/** Only a Draft agreement can be deleted — an activated one has billing
- *  periods and possibly invoices; it is cancelled or closed instead.
+/** Only a Draft, or one cancelled before it was activated, can be deleted
+ *  (`canDeleteRentalAgreement`). An activated one has billing periods and
+ *  possibly invoices; it is cancelled or closed instead.
  */
 export async function deleteRentalAgreement(
   client: SupabaseClient<Database>,
@@ -10292,7 +10293,7 @@ export async function deleteRentalAgreement(
     .delete()
     .eq("id", rentalAgreementId)
     .eq("companyId", companyId)
-    .eq("status", "Draft")
+    .or("status.eq.Draft,and(status.eq.Cancelled,activatedAt.is.null)")
     .select("id")
     .single();
 }
@@ -20168,8 +20169,16 @@ export function cancelBlocker(args: {
   recognizedRows: number;
   /** Sales-type lines whose commencement was booked at activation. */
   commencedSalesTypeLines: number;
+  /** Payments against the agreement that are not Voided (`holdsDeposit`). */
+  liveDeposits: number;
 }): string | null {
-  if (args.status === "Draft") return null;
+  // A Draft holding a deposit is cancelled so the deposit keeps its
+  // agreement; without one there is nothing to keep, so it is deleted.
+  if (args.status === "Draft") {
+    return args.liveDeposits > 0
+      ? null
+      : "A Draft agreement with no deposit is deleted, not cancelled";
+  }
   if (args.status !== "Active") {
     return `The agreement is ${args.status}`;
   }
@@ -21249,8 +21258,17 @@ async function cancel(
             .where("companyId", "=", companyId)
             .executeTakeFirstOrThrow();
 
+    const deposits = await trx
+      .selectFrom("payment")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("rentalAgreementId", "=", agreement.id)
+      .where("companyId", "=", companyId)
+      .where("status", "!=", "Voided")
+      .executeTakeFirstOrThrow();
+
     const blocker = cancelBlocker({
       status: agreement.status,
+      liveDeposits: Number(deposits.count),
       lineStatuses: state.lines.map((line) => line.status),
       invoicedPeriods: state.invoicedPeriods,
       billedCharges: state.billedCharges,
