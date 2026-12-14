@@ -22,9 +22,9 @@ export const workflowMomentFunction = inngest.createFunction(
   {
     id: "workflow-moment",
     retries: 3,
-    idempotency: "event.data.momentId"
+    idempotency: "event.data.momentId",
+    triggers: { event: "carbon/workflow-moment.raised" }
   },
-  { event: "carbon/workflow-moment.raised" },
   async ({ event, step, logger }) => {
     const payload = momentPayloadSchema.parse(event.data);
 

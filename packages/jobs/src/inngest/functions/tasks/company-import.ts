@@ -54,9 +54,9 @@ export const companyImportFunction = inngest.createFunction(
   {
     id: "company-import",
     retries: 1,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/company-import" }
   },
-  { event: "carbon/company-import" },
   async ({ event, step, logger }) => {
     const {
       companyId,

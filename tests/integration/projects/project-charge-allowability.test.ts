@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -65,7 +65,7 @@ test("a card charge line on an Expressly Unallowable account makes its ledger ro
 }) => {
   const allowability = await createAllowability(db);
   const chargeId = `${allowability.prefix}-charge`;
-  await seed(allowability, async (trx) => {
+  await seedBatch(allowability, async (trx) => {
     await trx
       .insertInto("charge")
       .values({
@@ -125,7 +125,7 @@ test("a reimbursement line on an Expressly Unallowable account makes its ledger 
   const allowability = await createAllowability(db);
   const reimbursementId = `${allowability.prefix}-reimbursement`;
   const employeeTypeId = `${allowability.prefix}-employee-type`;
-  await seed(allowability, async (trx) => {
+  await seedBatch(allowability, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("employeeType")

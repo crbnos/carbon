@@ -30,6 +30,7 @@ export default defineConfig({
     // suite's time: the tests ran in 24 of its 400 seconds on CI. So files
     // share loaded modules, but for the ones in ISOLATED.
     environment: "../../packages/config/environment.ts",
+    setupFiles: ["./vitest-setup.ts"],
     projects: [
       {
         extends: true,
@@ -46,6 +47,8 @@ export default defineConfig({
       }
     ],
     passWithNoTests: true,
+    // A passing test's logs are its failure paths working: shown only when it fails.
+    silent: "passed-only",
     // A test that asserts nothing fails.
     expect: { requireAssertions: true },
     // @carbon/env throws at import time when these are unset; tests that

@@ -5,10 +5,10 @@
 import {
   type Company,
   createJob,
-  seed,
   USER,
   unwrap,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -73,7 +73,7 @@ async function pick(
   quantity: number,
   listKey = "PL"
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const list = await trx
       .insertInto("pickingList")
       .values({
@@ -438,7 +438,7 @@ test("activation needs a Pull From at each location with an active work center",
 }) => {
   const shelfA = await storageUnit(company, "Shelf A");
   const makeMethodId = `${company.prefix}-make-method`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("makeMethod")
       .values({
@@ -644,7 +644,7 @@ async function jobLineBinFromBom(
 ): Promise<string | null> {
   const makeMethodId = `${company.prefix}-make-method-${key}`;
   const jobId = `${company.prefix}-bom-job-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("makeMethod")
       .values({
@@ -777,7 +777,7 @@ test("under strict backflush, a non-nettable Pull From blocks activation and rel
   const label = `${company.prefix}-PART (${company.prefix} Quarantine is non-nettable)`;
 
   const makeMethodId = `${company.prefix}-make-method-quarantine`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("makeMethod")
       .values({

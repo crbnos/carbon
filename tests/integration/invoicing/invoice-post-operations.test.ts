@@ -7,7 +7,7 @@
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
@@ -57,7 +57,7 @@ async function salesInvoice(
   } = {}
 ) {
   const invoiceId = `${company.prefix}-sales-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -116,7 +116,7 @@ async function purchaseInvoice(
   status: "Draft" | "Open" = "Draft"
 ) {
   const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -177,9 +177,9 @@ test("a sales invoice whose post fails goes back to Draft with the posting's ref
 
   const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.message).toBe(
-    new MissingAccountDefaultError("deferredRevenueAccount").message
-  );
+  expect(result).toBeRefused({
+    message: new MissingAccountDefaultError("deferredRevenueAccount").message
+  });
   expect((await salesInvoiceRow(company, invoiceId)).status).toBe("Draft");
 });
 
@@ -192,7 +192,7 @@ test("a sales invoice that is no longer a Draft is refused and left as it is", a
 
   const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(result).toBeRefused({ category: "conflict" });
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Pending",
     postingDate: null
@@ -206,7 +206,7 @@ test("an Email post whose contact has no email is refused before anything posts"
   const invoiceId = await salesInvoice(company, "1");
   // A real contact of the invoice's customer, saved with a name only.
   const customerContactId = `${company.prefix}-contact-no-email`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const contact = await trx
       .insertInto("contact")
       .values({
@@ -234,7 +234,7 @@ test("an Email post whose contact has no email is refused before anything posts"
     customerContact: customerContactId
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Draft",
     postingDate: null,
@@ -249,7 +249,7 @@ test("a send that fails after the post keeps the invoice posted, stamps the erro
 }) => {
   const invoiceId = await salesInvoice(company, "1");
   const posted = await postSalesInvoice(contextOf(company), { invoiceId });
-  expect(posted.error).toBeNull();
+  expect(posted).toBeOk();
 
   // The post refuses a contact it cannot email, so the send fails after
   // the post only when it is called on its own: here, with no contact.
@@ -273,7 +273,7 @@ test("a purchase invoice whose post fails goes back to Draft with the posting's 
   company
 }) => {
   const groupAccountId = `${company.prefix}-group-account`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({
@@ -291,7 +291,7 @@ test("a purchase invoice whose post fails goes back to Draft with the posting's 
 
   const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.message).toBe("Cannot post to a group account");
+  expect(result).toBeRefused({ message: "Cannot post to a group account" });
   expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Draft");
 });
 
@@ -308,7 +308,7 @@ test("a posted purchase invoice is refused and left posted", async ({
 
   const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(result).toBeRefused({ category: "conflict" });
   expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Open");
 });
 
@@ -337,12 +337,12 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
     bankAccount: reimbursement.account("expense")
   });
 
-  expect(result.error).toBeNull();
-  expect(result.data?.warning).toEqual(expect.any(String));
+  expect(result).toBeOk();
+  expect(result.unwrap().warning).toEqual(expect.any(String));
   const payment = await reimbursement.db
     .selectFrom("payment")
     .select(["status", "employeeId"])
-    .where("id", "=", result.data!.paymentId)
+    .where("id", "=", result.unwrap()!.paymentId)
     .executeTakeFirstOrThrow();
   expect(payment).toEqual({
     status: "Draft",
@@ -351,7 +351,7 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
   const applied = await reimbursement.db
     .selectFrom("invoiceSettlement")
     .select(["targetReimbursementId", "sourceAmount"])
-    .where("paymentId", "=", result.data!.paymentId)
+    .where("paymentId", "=", result.unwrap()!.paymentId)
     .execute();
   expect(
     applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
@@ -361,7 +361,7 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
 /** A second supplier for the company. */
 async function otherSupplier(company: Company) {
   const id = `${company.prefix}-other-supplier`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("supplier")
       .values({
@@ -402,7 +402,7 @@ test("a posted purchase invoice refuses a new supplier and keeps its own", async
     supplierId: other
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
     supplierId: company.supplierId,
     supplierReference: null
@@ -425,7 +425,7 @@ test("a posted purchase invoice still takes its other fields with the same suppl
     supplierReference: "REF-2"
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
     supplierId: company.supplierId,
     supplierReference: "REF-2"
@@ -445,7 +445,7 @@ test("a draft purchase invoice changes supplier", async ({ company }) => {
     supplierId: other
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await purchaseInvoiceRow(company, invoiceId)).supplierId).toBe(other);
 });
 
@@ -457,8 +457,8 @@ test("the sales void operation refuses a settled invoice before the posting runs
 
   const result = await voidSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("rule");
-  expect(result.error?.message).toBe(SALES_INVOICE_SETTLED_VOID_ERROR);
+  expect(result).toBeRefused({ category: "rule" });
+  expect(result).toBeRefused({ message: SALES_INVOICE_SETTLED_VOID_ERROR });
   expect((await salesInvoiceRow(company, invoiceId)).status).not.toBe("Voided");
 });
 
@@ -468,7 +468,7 @@ test("the purchase void operation refuses a settled invoice before the posting r
   const invoiceId = await postSuppliesInvoice(company);
   // A posted disbursement that only writes the invoice off.
   const paymentId = `${company.prefix}-disbursement`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -506,7 +506,7 @@ test("the purchase void operation refuses a settled invoice before the posting r
 
   const result = await voidPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("rule");
-  expect(result.error?.message).toBe(PURCHASE_INVOICE_SETTLED_VOID_ERROR);
+  expect(result).toBeRefused({ category: "rule" });
+  expect(result).toBeRefused({ message: PURCHASE_INVOICE_SETTLED_VOID_ERROR });
   expect(await purchaseInvoiceStatus(company, invoiceId)).not.toBe("Voided");
 });

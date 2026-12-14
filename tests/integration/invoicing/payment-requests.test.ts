@@ -16,7 +16,7 @@ import {
   releasePaymentRequestsOfPayment,
   updatePaymentRequest
 } from "@carbon/database/payment-requests";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -24,7 +24,7 @@ import { describe } from "vitest";
 /** `company` with an Open invoice of 1,000 USD. */
 async function invoiceOf(company: Company) {
   const { db, companyId, supplierId } = company;
-  const invoiceId = await seed(company, async (trx) => {
+  const invoiceId = await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ companyId, supplierId })
@@ -260,7 +260,7 @@ describe("changing a request", () => {
   }) => {
     const i = await invoiceOf(company);
     const request = await i.add(100, "Ready");
-    const paymentId = await seed(company, async (trx) => {
+    const paymentId = await seedBatch(company, async (trx) => {
       const payment = await trx
         .insertInto("payment")
         .values({
@@ -307,7 +307,7 @@ describe("a payment on the invoice", () => {
     amount: number
   ) {
     const { companyId } = company;
-    const paymentId = await seed(company, async (trx) => {
+    const paymentId = await seedBatch(company, async (trx) => {
       const payment = await trx
         .insertInto("payment")
         .values({
@@ -439,7 +439,7 @@ describe("a payment on the invoice", () => {
 
 describe("the request a posting creates", () => {
   const rampOn = (company: Company) =>
-    seed(company, (trx) =>
+    seedBatch(company, (trx) =>
       trx
         .insertInto("companyIntegration")
         .values({

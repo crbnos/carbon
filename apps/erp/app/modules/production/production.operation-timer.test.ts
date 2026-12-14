@@ -184,7 +184,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(touched).toEqual([]);
   });
 
@@ -196,7 +196,7 @@ describe("the API's shop-floor timer", () => {
     const result = await endOperationTimer(contextAs(actor, client), {
       productionEventId: "ev1"
     });
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(touched).toEqual([]);
   });
 
@@ -206,7 +206,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(touched).toContain("job");
     expect(touched).not.toContain("productionEvent");
   });
@@ -217,7 +217,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(
       writes.filter((w) => w.table === "productionEvent" && w.op === "insert")
     ).toEqual([
@@ -251,7 +251,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const insert = writes.find(
       (w) => w.table === "productionEvent" && w.op === "insert"
     );
@@ -278,8 +278,11 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(result.error).toBeNull();
-    expect(result.data?.warning).toBe('Started before "Deburr" was finished');
+    expect(result).toBeOk(
+      expect.objectContaining({
+        warning: 'Started before "Deburr" was finished'
+      })
+    );
   });
 
   it("leaves a Start on an unbatched operation untagged", async () => {

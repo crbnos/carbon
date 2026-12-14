@@ -9,7 +9,7 @@
 // Project WIP row to relieve. Audit `.ai/runs/2026-10-22-project-accounting-audit.md` (C2).
 
 import { datetime } from "@carbon/utils/datetime";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -59,7 +59,7 @@ async function receiveIntoChargedStock(f: ProjectCompany) {
   const customerId = `${f.companyId}-customer`;
   const contractId = `${f.companyId}-contract`;
   const lineId = `${contractId}-line`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("customer")
       .values({ id: customerId, name: "Customer", companyId: f.companyId })

@@ -2,6 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { generateDownloadToken } from "@carbon/auth/download-token.server";
 import type { Database } from "@carbon/database";
@@ -430,9 +435,12 @@ export async function findModel(ctx: ServiceContext, modelUploadId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (model.error) {
-    return ctx.error("internal", "Failed to read the model", model.error);
+    return new InternalFailure({
+      message: "Failed to read the model",
+      cause: model.error
+    });
   }
-  if (!model.data) return ctx.error("notFound", "Model not found");
+  if (!model.data) return new NotFoundRefusal({ message: "Model not found" });
   return null;
 }
 
@@ -445,7 +453,9 @@ export function refuseForeignPath(
   if (path.startsWith(`${ctx.company.id}/`) && !isUnsafeStoragePath(path)) {
     return null;
   }
-  return ctx.error("validation", "The file must be in this company's storage");
+  return new ValidationRefusal({
+    message: "The file must be in this company's storage"
+  });
 }
 
 /** How long a file link handed to an API caller lasts: an hour, as the
@@ -472,12 +482,16 @@ export async function documentDownloadUrl(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (document.error) {
-    return ctx.error("internal", "Failed to read the document", document.error);
+    return new InternalFailure({
+      message: "Failed to read the document",
+      cause: document.error
+    });
   }
-  if (!document.data) return ctx.error("notFound", "Document not found");
+  if (!document.data)
+    return new NotFoundRefusal({ message: "Document not found" });
   // The list mints no link for a row without a file either.
   if (!document.data.path) {
-    return ctx.error("notFound", "The document has no file");
+    return new NotFoundRefusal({ message: "The document has no file" });
   }
 
   const token = await generateDownloadToken(
@@ -513,13 +527,12 @@ export async function signRecordFileUrl(
     .createSignedUrl(key, FILE_LINK_SECONDS);
   if (!signed.data) {
     if (await isStorageNotFound(signed.error)) {
-      return ctx.error("notFound", "File not found");
+      return new NotFoundRefusal({ message: "File not found" });
     }
-    return ctx.error(
-      "internal",
-      "Failed to sign the file's link",
-      signed.error
-    );
+    return new InternalFailure({
+      message: "Failed to sign the file's link",
+      cause: signed.error
+    });
   }
 
   // Set here, not through createSignedUrl's `download` option: that encodes

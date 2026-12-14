@@ -9,8 +9,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -22,7 +22,7 @@ const client = getTestServiceRoleClient();
 
 /** The assembly is batch tracked. */
 async function batchItem(f: Company) {
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("item")
       .set({ itemTrackingType: "Batch" })
@@ -34,7 +34,7 @@ async function batchItem(f: Company) {
 /** The company's Batch Number sequence (LOT000001, LOT000002, ...). Test
  *  companies get only the sequences they are given. */
 async function companySequence(f: Company) {
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -72,7 +72,7 @@ async function batchJob(f: Company, key: string) {
     .where("jobId", "=", job.jobId)
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("jobMakeMethod")
       .set({ requiresBatchTracking: true })
@@ -147,7 +147,7 @@ describe("the company Batch Number sequence", () => {
     const f = await createCompany(db);
     await batchItem(f);
     await companySequence(f);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemSerialSequence")
         .values({
@@ -193,7 +193,7 @@ describe("the company Batch Number sequence", () => {
     db
   }) => {
     const f = await createCompany(db);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("item")
         .set({ itemTrackingType: "Serial" })

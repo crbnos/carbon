@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { insertCompany, seed } from "@tests/helpers/company";
+import { insertCompany, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestApiKeyClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -20,7 +20,7 @@ async function createCompany(db: Db, startMonth: "July" | null) {
   const prefix = testId();
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId,
@@ -100,8 +100,8 @@ test("a fiscal year starts in the settings' month for a key on Accounting Period
   const created = await createFiscalYearPeriods(contextOf(f, client), {
     fiscalYear: 2027
   });
-  expect(created.error).toBeNull();
-  expect(created.data!.ids).toHaveLength(12);
+  expect(created).toBeOk();
+  expect(created.unwrap()!.ids).toHaveLength(12);
   const periods = await f.periods();
   expect([periods[0], periods.at(-1)]).toEqual([
     { startDate: "2026-07-01", endDate: "2026-07-31" },
@@ -117,7 +117,7 @@ test("a fiscal year starts in January for a company with no fiscal year settings
   const created = await createFiscalYearPeriods(contextOf(f, client), {
     fiscalYear: 2027
   });
-  expect(created.error).toBeNull();
+  expect(created).toBeOk();
   const periods = await f.periods();
   expect([periods[0], periods.at(-1)]).toEqual([
     { startDate: "2027-01-01", endDate: "2027-01-31" },
@@ -136,13 +136,13 @@ test("refuses a fiscal year shown from another start month, and creates no perio
     fiscalYear: 2027,
     startMonth: 4
   });
-  expect(refused.error?.category).toBe("rule");
+  expect(refused).toBeRefused({ category: "rule" });
   expect(await f.periods()).toEqual([]);
 
   const created = await createFiscalYearPeriods(contextOf(f, client), {
     fiscalYear: 2027,
     startMonth: 7
   });
-  expect(created.error).toBeNull();
-  expect(created.data!.ids).toHaveLength(12);
+  expect(created).toBeOk();
+  expect(created.unwrap()!.ids).toHaveLength(12);
 });

@@ -31,7 +31,7 @@ import { consolidateIntegration } from "@packages/jobs/src/inngest/functions/int
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
 import { createClient } from "@supabase/supabase-js";
-import { insertCompany, newCompany, seed } from "@tests/helpers/company";
+import { insertCompany, newCompany, seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -338,7 +338,7 @@ describe("accounting sync retries (Postgres)", () => {
       },
       ...(postingSync ? { settings: { postingSync } } : {})
     };
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await insertCompany(trx, ids, {
         accounts: { Asset: "Asset", Liability: "Liability" }
       });
@@ -388,7 +388,7 @@ describe("accounting sync retries (Postgres)", () => {
         providerMetadata: { realmId: "fake-realm" }
       }
     };
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await insertCompany(trx, ids);
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx

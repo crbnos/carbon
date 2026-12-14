@@ -29,9 +29,12 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { parseArgs } from "node:util";
-import type { KyselyDatabase } from "@carbon/database/client";
+import {
+  getPostgresClient,
+  type KyselyDatabase
+} from "@carbon/database/client";
 import { now } from "@internationalized/date";
-import { Kysely, PostgresDialect, sql } from "kysely";
+import { type Kysely, PostgresDriver, sql } from "kysely";
 import pg from "pg";
 import type { Catalog, Manifest } from "../backups/schema";
 import {
@@ -77,7 +80,7 @@ function connect(): { db: Kysely<KyselyDatabase>; pool: pg.Pool } {
   }
   const pool = new pg.Pool({ connectionString, max: 1 });
   return {
-    db: new Kysely<KyselyDatabase>({ dialect: new PostgresDialect({ pool }) }),
+    db: getPostgresClient(pool, PostgresDriver),
     pool
   };
 }

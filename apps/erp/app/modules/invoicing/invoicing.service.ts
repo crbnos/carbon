@@ -2,14 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ForbiddenError,
-  InvalidInputError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
 import { type PermissionRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
+import {
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { withStripe, loadProjectStock } from "@carbon/api/stock-stripes";
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -595,18 +598,17 @@ export async function createPurchaseInvoiceFromPurchaseOrder(
   if (funds.error) {
     return {
       data: null,
-      error: new ServerFnError(
-        "Failed to read the purchase order",
-        500,
-        {},
-        {
-          cause: funds.error
-        }
-      )
+      error: new InternalFailure({
+        message: "Failed to read the purchase order",
+        cause: funds.error
+      })
     };
   }
   if (funds.data) {
-    return { data: null, error: new ServerFnError(funds.data, 400) };
+    return {
+      data: null,
+      error: new ValidationRefusal({ message: funds.data })
+    };
   }
   return invokePosting(
     { client, db, companyId, userId },
@@ -1641,7 +1643,9 @@ export function updateDraftPurchaseInvoiceDelivery(
         .returning("id")
         .executeTakeFirst();
       if (!updated) {
-        throw new NotFoundError("Purchase invoice delivery not found");
+        throw new NotFoundRefusal({
+          message: "Purchase invoice delivery not found"
+        });
       }
       return updated;
     }
@@ -1746,9 +1750,10 @@ async function writeDraftPurchaseInvoice<T>(
       .where("companyId", "=", invoice.companyId)
       .forShare()
       .executeTakeFirst();
-    if (!row) throw new NotFoundError("Purchase invoice not found");
+    if (!row)
+      throw new NotFoundRefusal({ message: "Purchase invoice not found" });
     if (isPurchaseInvoiceLocked(row.status)) {
-      throw new ServerFnError(POSTED_PURCHASE_INVOICE_ERROR, 422);
+      throw new RuleRefusal({ message: POSTED_PURCHASE_INVOICE_ERROR });
     }
     return write(trx);
   });
@@ -1804,7 +1809,10 @@ export function updateDraftPurchaseInvoiceLine(
         .where("companyId", "=", companyId)
         .returning("id")
         .executeTakeFirst();
-      if (!updated) throw new NotFoundError("Purchase invoice line not found");
+      if (!updated)
+        throw new NotFoundRefusal({
+          message: "Purchase invoice line not found"
+        });
       return updated;
     }
   );
@@ -6581,10 +6589,13 @@ export async function unlockedSalesInvoice(
   if (refused) return refused;
   const invoice = await getSalesInvoice(ctx.asCaller.supabase, invoiceId);
   if (invoice.error) {
-    return ctx.error("internal", "Failed to load sales invoice", invoice.error);
+    return new InternalFailure({
+      message: "Failed to load sales invoice",
+      cause: invoice.error
+    });
   }
   if (isSalesInvoiceLocked(invoice.data.status)) {
-    return ctx.error("rule", message);
+    return new RuleRefusal({ message: message });
   }
   return null;
 }
@@ -6660,7 +6671,7 @@ export async function updateInvoiceField(
 ) {
   const party = INVOICE_PARTIES[table];
   if (field === party.partyField) {
-    if (!value) return ctx.error("validation", party.message);
+    if (!value) return new ValidationRefusal({ message: party.message });
     const currency = await partyCurrency(ctx, party.partyTable, value);
     if (currency instanceof Error) return currency;
     return writeDraftInvoices(
@@ -6695,16 +6706,15 @@ async function invoiceFieldChanges(
   // The panels' issue date is required: a cleared one would keep the due
   // date it set.
   if (field === "dateIssued" && !value) {
-    return ctx.error("validation", "Invoice date is required");
+    return new ValidationRefusal({ message: "Invoice date is required" });
   }
   // Each invoice's due date follows its own issue date and term.
   const [invoiceId] = ids;
   const setsDueDate = field === "dateIssued" || field === "paymentTermId";
   if (setsDueDate && (ids.length !== 1 || !invoiceId)) {
-    return ctx.error(
-      "validation",
-      "Set the issue date or payment term on one invoice at a time"
-    );
+    return new ValidationRefusal({
+      message: "Set the issue date or payment term on one invoice at a time"
+    });
   }
   const reference = INVOICE_FIELD_REFERENCES[field];
   if (value && reference) {
@@ -6721,11 +6731,10 @@ async function invoiceFieldChanges(
       value
     );
     if (rate.error) {
-      return ctx.error(
-        "internal",
-        "Failed to get the exchange rate",
-        rate.error
-      );
+      return new InternalFailure({
+        message: "Failed to get the exchange rate",
+        cause: rate.error
+      });
     }
     return { currencyCode: value, exchangeRate: rate.data };
   }
@@ -6748,10 +6757,13 @@ async function dueDateChanges(
     .eq("companyId", companyId)
     .maybeSingle();
   if (invoice.error) {
-    return ctx.error("internal", "Failed to load the invoice", invoice.error);
+    return new InternalFailure({
+      message: "Failed to load the invoice",
+      cause: invoice.error
+    });
   }
   if (!invoice.data) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   const changes = { [field]: value || null };
   // Read the term as the system: the write is gated on invoicing, and the
@@ -6791,10 +6803,13 @@ async function writeInvoiceDates(
     .eq("companyId", ctx.company.id)
     .select("id");
   if (update.error) {
-    return ctx.error("internal", "Failed to update the invoices", update.error);
+    return new InternalFailure({
+      message: "Failed to update the invoices",
+      cause: update.error
+    });
   }
   if (update.data.length === 0) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   return { ids: update.data.map((row) => row.id) };
 }
@@ -6819,10 +6834,10 @@ async function lockDraftInvoices(
     .forUpdate()
     .execute();
   if (invoices.length === 0) {
-    return tx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   if (invoices.some((invoice) => isSalesInvoiceLocked(invoice.status))) {
-    return tx.error("rule", LOCKED_INVOICE_MESSAGES[table]);
+    return new RuleRefusal({ message: LOCKED_INVOICE_MESSAGES[table] });
   }
   return invoices.map((invoice) => invoice.id);
 }
@@ -6838,7 +6853,7 @@ async function writeDraftInvoices(
   changes: Record<string, unknown>
 ) {
   if (ids.length === 0) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   const settled = await ctx.transaction(async (tx) => {
     const reached = await lockDraftInvoices(tx, table, ids);
@@ -6857,8 +6872,8 @@ async function writeDraftInvoices(
       .execute();
     return { ids: reached };
   });
-  if (settled.error) return settled.error;
-  return settled.data;
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }
 
 /**
@@ -6874,7 +6889,7 @@ export async function changeSalesInvoiceCustomer(
 ) {
   const companyId = ctx.company.id;
   if (ids.length === 0) {
-    return ctx.error("notFound", "None of the invoices was found");
+    return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
   const audit = {
     updatedBy: ctx.auditUserId,
@@ -6910,8 +6925,8 @@ export async function changeSalesInvoiceCustomer(
       .execute();
     return { ids: reached };
   });
-  if (settled.error) return settled.error;
-  return settled.data;
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }
 
 /**
@@ -6933,13 +6948,13 @@ export async function partyCurrency(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (party.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load the invoice party",
-      party.error
-    );
+    return new InternalFailure({
+      message: "Failed to load the invoice party",
+      cause: party.error
+    });
   }
-  if (!party.data) return ctx.error("notFound", `The ${table} was not found`);
+  if (!party.data)
+    return new NotFoundRefusal({ message: `The ${table} was not found` });
   if (!party.data.currencyCode) return null;
   const rate = await getExchangeRate(
     client,
@@ -6947,7 +6962,10 @@ export async function partyCurrency(
     party.data.currencyCode
   );
   if (rate.error) {
-    return ctx.error("internal", "Failed to get the exchange rate", rate.error);
+    return new InternalFailure({
+      message: "Failed to get the exchange rate",
+      cause: rate.error
+    });
   }
   return { currencyCode: party.data.currencyCode, exchangeRate: rate.data };
 }
@@ -7411,14 +7429,13 @@ export async function unlockedPurchaseInvoice(
   if (refused) return refused;
   const invoice = await getPurchaseInvoice(ctx.asCaller.supabase, invoiceId);
   if (invoice.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load purchase invoice",
-      invoice.error
-    );
+    return new InternalFailure({
+      message: "Failed to load purchase invoice",
+      cause: invoice.error
+    });
   }
   if (isPurchaseInvoiceLocked(invoice.data.status)) {
-    return ctx.error("rule", message);
+    return new RuleRefusal({ message: message });
   }
   return null;
 }
@@ -7604,7 +7621,7 @@ export async function adjustTieOut(
   // Adjusting entries only count once journals do (after the cutover).
   const settings = await getCompanySettings(client, companyId);
   if (!hasAccountingCutover(settings.data)) {
-    return ctx.error("rule", "Accounting is not set up");
+    return new RuleRefusal({ message: "Accounting is not set up" });
   }
 
   const date =
@@ -7625,18 +7642,17 @@ export async function adjustTieOut(
       : defaults.data?.payablesAccount;
   const offsetAccount = defaults.data?.roundingAccount;
   if (!controlAccount || !offsetAccount || variance === 0) {
-    return ctx.error("rule", `No ${side} variance to adjust`);
+    return new RuleRefusal({ message: `No ${side} variance to adjust` });
   }
 
   const journalEntry = await invokeCreate(ctx, {
     type: "journalEntry"
   });
   if (journalEntry.error || !journalEntry.data) {
-    return ctx.error(
-      "internal",
-      "Failed to create adjusting entry",
-      journalEntry.error
-    );
+    return new InternalFailure({
+      message: "Failed to create adjusting entry",
+      cause: journalEntry.error
+    });
   }
   const journalId = String(journalEntry.data.id);
   const description = `${side === "receivables" ? "AR" : "AP"} tie-out adjustment as of ${date}`;
@@ -7702,11 +7718,10 @@ export async function loadReimbursement(
     reimbursementId
   );
   if (reimbursement.error || !reimbursement.data) {
-    return ctx.error(
-      "internal",
-      "Failed to load reimbursement",
-      reimbursement.error
-    );
+    return new InternalFailure({
+      message: "Failed to load reimbursement",
+      cause: reimbursement.error
+    });
   }
   return reimbursement.data;
 }
@@ -8478,9 +8493,10 @@ export function planServiceJobLine(args: {
     return { revenueLegs: [serviceRevenue], reclass: [] };
   }
   if (!isLeaf(accounts.contractAsset, "Asset")) {
-    throw new InvalidInputError(
-      "Service job invoices that clear accrued revenue need the Contract Assets account mapped in the accounting defaults"
-    );
+    throw new ValidationRefusal({
+      message:
+        "Service job invoices that clear accrued revenue need the Contract Assets account mapped in the accounting defaults"
+    });
   }
   const contractAsset = {
     account: accounts.contractAsset,
@@ -8586,9 +8602,10 @@ export function planSalesInvoiceAccounts(
       !contractAssetAccount ||
       !rentalIncomeAccount
     ) {
-      throw new InvalidInputError(
-        "Rental invoices need the Deferred Revenue, Contract Assets and Rental Income accounts mapped in the accounting defaults"
-      );
+      throw new ValidationRefusal({
+        message:
+          "Rental invoices need the Deferred Revenue, Contract Assets and Rental Income accounts mapped in the accounting defaults"
+      });
     }
     rentalAccountIds = {
       deferredRevenue: deferredRevenueAccount,
@@ -8743,9 +8760,9 @@ export function resolveSalesInvoiceAccounts(
       if (!required && !isLeaf(candidate, accountClass)) return null;
       if (!isLeaf(candidate, accountClass)) {
         if (!id) {
-          throw new InvalidInputError(
-            `Contract invoices need the ${label} account mapped in the accounting defaults`
-          );
+          throw new ValidationRefusal({
+            message: `Contract invoices need the ${label} account mapped in the accounting defaults`
+          });
         }
         throw new Error(
           `${label} account is invalid; expected an active ${accountClass} leaf in this company group`
@@ -10308,27 +10325,32 @@ function refuseBackdatedInvoice(invoice: {
   changesAsset: boolean;
 }): void {
   if (invoice.billsOrderLine) {
-    throw new InvalidInputError("A backdated post cannot bill an order line.");
+    throw new ValidationRefusal({
+      message: "A backdated post cannot bill an order line."
+    });
   }
   if (invoice.billsLeaseRentalServiceOrProject) {
-    throw new InvalidInputError(
-      "A backdated post cannot bill a lease, a rental, a service job or a project."
-    );
+    throw new ValidationRefusal({
+      message:
+        "A backdated post cannot bill a lease, a rental, a service job or a project."
+    });
   }
   if (invoice.schedulesRevenue) {
-    throw new InvalidInputError(
-      "A backdated post cannot defer revenue or bill a customer contract."
-    );
+    throw new ValidationRefusal({
+      message:
+        "A backdated post cannot defer revenue or bill a customer contract."
+    });
   }
   if (invoice.movesStock) {
-    throw new InvalidInputError(
-      "A backdated post cannot move stock. Use a line with no stock effect."
-    );
+    throw new ValidationRefusal({
+      message:
+        "A backdated post cannot move stock. Use a line with no stock effect."
+    });
   }
   if (invoice.changesAsset) {
-    throw new InvalidInputError(
-      "A backdated post cannot acquire or dispose of a fixed asset."
-    );
+    throw new ValidationRefusal({
+      message: "A backdated post cannot acquire or dispose of a fixed asset."
+    });
   }
 }
 
@@ -10346,29 +10368,33 @@ function refusePastDatedSalesInvoice(invoice: {
   changesAsset: boolean;
 }): void {
   if (!invoice.billsOrderLine) {
-    throw new InvalidInputError(
-      "Accounting is enabled. Only an invoice that bills a sales order can post on a past date; post this invoice today."
-    );
+    throw new ValidationRefusal({
+      message:
+        "Accounting is enabled. Only an invoice that bills a sales order can post on a past date; post this invoice today."
+    });
   }
   if (invoice.billsLeaseRentalServiceOrProject) {
-    throw new InvalidInputError(
-      "An invoice that bills a lease, a rental, a service job or a project posts today."
-    );
+    throw new ValidationRefusal({
+      message:
+        "An invoice that bills a lease, a rental, a service job or a project posts today."
+    });
   }
   if (invoice.schedulesRevenue) {
-    throw new InvalidInputError(
-      "An invoice that defers revenue or bills a customer contract posts today."
-    );
+    throw new ValidationRefusal({
+      message:
+        "An invoice that defers revenue or bills a customer contract posts today."
+    });
   }
   if (invoice.movesStock) {
-    throw new InvalidInputError(
-      "An invoice with a line that ships stock posts today. Ship the order on its own date, and invoice the order lines on theirs."
-    );
+    throw new ValidationRefusal({
+      message:
+        "An invoice with a line that ships stock posts today. Ship the order on its own date, and invoice the order lines on theirs."
+    });
   }
   if (invoice.changesAsset) {
-    throw new InvalidInputError(
-      "An invoice that sells a fixed asset posts today."
-    );
+    throw new ValidationRefusal({
+      message: "An invoice that sells a fixed asset posts today."
+    });
   }
 }
 
@@ -10391,7 +10417,8 @@ async function salesInvoicePostingDueDate(
     .where("id", "=", args.invoiceId)
     .$if(args.mode !== "preview", (q) => q.forUpdate())
     .executeTakeFirst();
-  if (!invoice) throw new NotFoundError("Sales invoice not found");
+  if (!invoice)
+    throw new NotFoundRefusal({ message: "Sales invoice not found" });
 
   const term = invoice.paymentTermId
     ? await db
@@ -10406,12 +10433,13 @@ async function salesInvoicePostingDueDate(
     (args.mode === "opening" && invoice.dateDue) ||
     calculateDueDate(args.dateIssued, term);
   if (!dateDue)
-    throw new InvalidInputError("Cannot calculate the invoice due date.");
+    throw new ValidationRefusal({
+      message: "Cannot calculate the invoice due date."
+    });
   if (args.expectedDueDate && args.expectedDueDate !== dateDue) {
-    throw new ServerFnError(
-      `The invoice due date changed from ${args.expectedDueDate} to ${dateDue}. Review the updated due date before posting.`,
-      409
-    );
+    throw new ConflictRefusal({
+      message: `The invoice due date changed from ${args.expectedDueDate} to ${dateDue}. Review the updated due date before posting.`
+    });
   }
   return dateDue;
 }
@@ -10422,7 +10450,7 @@ async function salesInvoicePostingDueDate(
  * that keep an invoice on today's date. Posting checks the effects again
  * and holds the selected period open until commit.
  *
- * @throws InvalidInputError, ForbiddenError as the post would refuse.
+ * @throws ValidationRefusal, ForbiddenRefusal as the post would refuse.
  */
 export async function previewSalesInvoicePostingDate(
   ctx: ServiceContext,
@@ -10451,9 +10479,10 @@ export async function previewSalesInvoicePostingDate(
     return dates();
   }
   if (postingStatus !== "Posted") {
-    throw new InvalidInputError(
-      "Accounting is not enabled, so an invoice posts on today's date here."
-    );
+    throw new ValidationRefusal({
+      message:
+        "Accounting is not enabled, so an invoice posts on today's date here."
+    });
   }
   const postingDate = await pastInvoicePostingDate(ctx, db, {
     requested: args.postingDate,
@@ -10651,11 +10680,12 @@ async function refuseVoidOfSettledInvoice(
       invoice.invoiceId
     ))
   ) {
-    throw new InvalidInputError(
-      side === "sales"
-        ? SALES_INVOICE_SETTLED_VOID_ERROR
-        : PURCHASE_INVOICE_SETTLED_VOID_ERROR
-    );
+    throw new ValidationRefusal({
+      message:
+        side === "sales"
+          ? SALES_INVOICE_SETTLED_VOID_ERROR
+          : PURCHASE_INVOICE_SETTLED_VOID_ERROR
+    });
   }
 }
 
@@ -10719,7 +10749,8 @@ export async function postSalesInvoice(
       ]);
 
     if (salesInvoice.error) throw new Error("Failed to fetch salesInvoice");
-    if (!salesInvoice.data) throw new NotFoundError("Sales invoice not found");
+    if (!salesInvoice.data)
+      throw new NotFoundRefusal({ message: "Sales invoice not found" });
     const invoiceHeader = salesInvoice.data;
     if (salesInvoiceLines.error)
       throw new Error("Failed to fetch shipment lines");
@@ -12261,9 +12292,9 @@ export async function postSalesInvoice(
               .where("status", "in", fixedAssetStatus.from("Disposed"))
               .executeTakeFirst();
             if (Number(disposed.numUpdatedRows) !== disposedIds.size) {
-              throw new InvalidInputError(
-                fixedAssetStatus.refusal(null, "Disposed")
-              );
+              throw new ValidationRefusal({
+                message: fixedAssetStatus.refusal(null, "Disposed")
+              });
             }
             await trx
               .insertInto("fixedAssetDisposal")
@@ -12307,9 +12338,9 @@ export async function postSalesInvoice(
             )
             .executeTakeFirst();
           if (!submitted.numUpdatedRows) {
-            throw new InvalidInputError(
-              salesInvoiceStatus.refusal(null, "Submitted")
-            );
+            throw new ValidationRefusal({
+              message: salesInvoiceStatus.refusal(null, "Submitted")
+            });
           }
         });
         break;
@@ -12410,7 +12441,9 @@ export async function postSalesInvoice(
             .where("status", "=", "Posted")
             .executeTakeFirst();
           if (recognized) {
-            throw new InvalidInputError(RECOGNIZED_REVENUE_VOID_ERROR);
+            throw new ValidationRefusal({
+              message: RECOGNIZED_REVENUE_VOID_ERROR
+            });
           }
         }
         // Whether the void writes schedule rows or contract positions, and so
@@ -12539,7 +12572,9 @@ export async function postSalesInvoice(
             .forUpdate()
             .executeTakeFirst();
           if (locked?.status === "Voided") {
-            throw new InvalidInputError("Sales invoice is already voided");
+            throw new ValidationRefusal({
+              message: "Sales invoice is already voided"
+            });
           }
           await refuseVoidOfSettledInvoice(trx, "sales", {
             companyId,
@@ -12547,9 +12582,9 @@ export async function postSalesInvoice(
             status: locked?.status
           });
           if (locked && !salesInvoiceStatus.can(locked.status, "Voided")) {
-            throw new InvalidInputError(
-              salesInvoiceStatus.refusal(locked.status, "Voided")
-            );
+            throw new ValidationRefusal({
+              message: salesInvoiceStatus.refusal(locked.status, "Voided")
+            });
           }
           await lockOrderLinesAsRead(
             trx,
@@ -12638,7 +12673,9 @@ export async function postSalesInvoice(
               .forUpdate()
               .execute();
             if (rows.some((row) => row.status === "Posted")) {
-              throw new InvalidInputError(RECOGNIZED_REVENUE_VOID_ERROR);
+              throw new ValidationRefusal({
+                message: RECOGNIZED_REVENUE_VOID_ERROR
+              });
             }
             await syncDraftRecognitionRuns(trx, {
               companyId,
@@ -12990,9 +13027,10 @@ export async function postSalesInvoice(
                     defaults?.deferredRevenueAccount;
                   const contractAssetAccount = defaults?.contractAssetAccount;
                   if (!deferredRevenueAccount || !contractAssetAccount) {
-                    throw new InvalidInputError(
-                      "Voiding a contract invoice needs the Deferred Revenue and Contract Assets accounts mapped in the accounting defaults"
-                    );
+                    throw new ValidationRefusal({
+                      message:
+                        "Voiding a contract invoice needs the Deferred Revenue and Contract Assets accounts mapped in the accounting defaults"
+                    });
                   }
                   const invoiceLine = contractInvoiceLines.find(
                     (line) => line.id === entry.salesInvoiceLineId
@@ -13546,13 +13584,12 @@ export function postMemoTransaction(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!memo) throw new NotFoundError("Memo not found");
+    if (!memo) throw new NotFoundRefusal({ message: "Memo not found" });
     if (type === "post" && memo.status === "Posted") {
       if (requested && requested.date !== memo.postingDate) {
-        throw new ServerFnError(
-          `This memo is already posted on ${memo.postingDate}. To post it on another date, void it and create a replacement draft.`,
-          409
-        );
+        throw new ConflictRefusal({
+          message: `This memo is already posted on ${memo.postingDate}. To post it on another date, void it and create a replacement draft.`
+        });
       }
       return { journalId: memo.journalId };
     }
@@ -13578,15 +13615,16 @@ export function postMemoTransaction(
       backdatedTo &&
       (memo.salesReturnOrderId || memo.purchaseReturnOrderId)
     ) {
-      throw new InvalidInputError(
-        "A backdated post cannot credit a return order."
-      );
+      throw new ValidationRefusal({
+        message: "A backdated post cannot credit a return order."
+      });
     }
     // Their schedule rows and contract movements hold their own dates.
     if (backdatedTo && (memo.customerContractId || memo.rentalAgreementId)) {
-      throw new InvalidInputError(
-        "A backdated post cannot credit a rental or a customer contract."
-      );
+      throw new ValidationRefusal({
+        message:
+          "A backdated post cannot credit a rental or a customer contract."
+      });
     }
     const postingDate =
       type === "post"
@@ -13744,9 +13782,9 @@ export function postMemoTransaction(
           originalJournal.sourceType !==
             (memo.direction === "Credit" ? "Credit Memo" : "Debit Memo")
         )
-          throw new NotFoundError(
-            "Original memo journal not found in this company"
-          );
+          throw new NotFoundRefusal({
+            message: "Original memo journal not found in this company"
+          });
         const original = await trx
           .selectFrom("journalLine")
           .innerJoin("journal", (join) =>
@@ -13931,7 +13969,9 @@ export function postMemoTransaction(
           .where("companyId", "=", companyId)
           .executeTakeFirst();
     if (!party)
-      throw new NotFoundError("Memo counterparty not found in this company");
+      throw new NotFoundRefusal({
+        message: "Memo counterparty not found in this company"
+      });
     const defaults = await trx
       .selectFrom("accountDefault")
       .selectAll()
@@ -14028,9 +14068,10 @@ export function postMemoTransaction(
       ? defaults.reverseChargeSalesTaxPayableAccount
       : null;
     if (memoTaxPlan.selfAssessedBase && !reverseChargeAccountId) {
-      throw new InvalidInputError(
-        "Set the Reverse Charge Sales Tax account default before posting a memo on a reverse charge code"
-      );
+      throw new ValidationRefusal({
+        message:
+          "Set the Reverse Charge Sales Tax account default before posting a memo on a reverse charge code"
+      });
     }
     const accountIds = [
       ...new Set(
@@ -14526,7 +14567,9 @@ export async function rebuildMemoJournals(
       memo.customerId &&
       isContractOrRentalCredit(memo)
     ) {
-      throw new InvalidInputError(MEMO_CREDIT_VOID_BEFORE_CUTOVER_ERROR);
+      throw new ValidationRefusal({
+        message: MEMO_CREDIT_VOID_BEFORE_CUTOVER_ERROR
+      });
     }
   }
   const company = await trx
@@ -14576,7 +14619,9 @@ export async function rebuildMemoJournals(
     const isAR = Boolean(memo.customerId);
     const partyId = (isAR ? memo.customerId : memo.supplierId)!;
     if (!typeByParty.has(partyId)) {
-      throw new NotFoundError("Memo counterparty not found in this company");
+      throw new NotFoundRefusal({
+        message: "Memo counterparty not found in this company"
+      });
     }
     const controlAccountId = isAR
       ? defaults.receivablesAccount
@@ -14684,9 +14729,10 @@ export async function rebuildMemoJournals(
       ? defaults.reverseChargeSalesTaxPayableAccount
       : null;
     if (taxPlan.selfAssessedBase && !reverseChargeAccountId) {
-      throw new InvalidInputError(
-        "Set the Reverse Charge Sales Tax account default before posting a memo on a reverse charge code"
-      );
+      throw new ValidationRefusal({
+        message:
+          "Set the Reverse Charge Sales Tax account default before posting a memo on a reverse charge code"
+      });
     }
     const { lines } = buildMemoJournal({
       memoId: memo.id,
@@ -14936,10 +14982,9 @@ export async function postMemo(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (memo?.customerContractId) {
-      throw new ServerFnError(
-        "A contract cancellation credit cannot be voided",
-        400
-      );
+      throw new ValidationRefusal({
+        message: "A contract cancellation credit cannot be voided"
+      });
     }
     // A rental early-return credit can be voided while its Deferral rows are
     // all still Planned and unclaimed: the void deletes them and returns the
@@ -14957,10 +15002,10 @@ export async function postMemo(
         .limit(1)
         .executeTakeFirst();
       if (recognized) {
-        throw new ServerFnError(
-          "This rental credit is already part of a lease run; reverse or delete the run before voiding it",
-          400
-        );
+        throw new ValidationRefusal({
+          message:
+            "This rental credit is already part of a lease run; reverse or delete the run before voiding it"
+        });
       }
     }
   }
@@ -15367,7 +15412,8 @@ export async function readPaymentParties(
         ? { typeId: null, intercompanyCompanyId: null }
         : undefined
       : (kind.isAR ? customerById : supplierById).get(kind.partyId);
-    if (!party) throw new NotFoundError("Payment counterparty not found");
+    if (!party)
+      throw new NotFoundRefusal({ message: "Payment counterparty not found" });
     return {
       typeId: party.typeId,
       intercompanyCompanyId: party.intercompanyCompanyId
@@ -15667,9 +15713,10 @@ export function assemblePaymentJournal(args: {
     built.totalRoundingImpact !== 0 &&
     roundingRefusedAccounts(defaults, input).has(defaults.roundingAccount)
   ) {
-    throw new InvalidInputError(
-      "Set an account other than a bank, receivables, payables or prepayment account as the Rounding Account in Account Defaults."
-    );
+    throw new ValidationRefusal({
+      message:
+        "Set an account other than a bank, receivables, payables or prepayment account as the Rounding Account in Account Defaults."
+    });
   }
   return {
     input,
@@ -15774,9 +15821,9 @@ async function lockOpenPeriodFor(
       period.closeStatus === "Locked" && period.closedAt === null
         ? "locked"
         : "closed";
-    throw new InvalidInputError(
-      `${date} is in the ${name} accounting period, which is ${state}. ${remedy}`
-    );
+    throw new ValidationRefusal({
+      message: `${date} is in the ${name} accounting period, which is ${state}. ${remedy}`
+    });
   }
   // Creates the period when none holds the date yet.
   return getCurrentAccountingPeriod(companyId, trx, date);
@@ -15834,9 +15881,9 @@ async function refuseCreditReleasedAfter(
     )
     .executeTakeFirst();
   if (release?.releasedOn) {
-    throw new InvalidInputError(
-      `Prior credit was released on ${release.releasedOn} by a voided or unapplied payment, after the payment date ${postingDate}. Date the payment on or after ${release.releasedOn} to use it.`
-    );
+    throw new ValidationRefusal({
+      message: `Prior credit was released on ${release.releasedOn} by a voided or unapplied payment, after the payment date ${postingDate}. Date the payment on or after ${release.releasedOn} to use it.`
+    });
   }
 }
 
@@ -15852,9 +15899,9 @@ function refuseDocumentsAfter(
     (document) => document.postingDate && document.postingDate > postingDate
   );
   if (later) {
-    throw new InvalidInputError(
-      `A document this payment settles posted on ${later.postingDate}, after the payment date ${postingDate}. Date the payment on or after ${later.postingDate}.`
-    );
+    throw new ValidationRefusal({
+      message: `A document this payment settles posted on ${later.postingDate}, after the payment date ${postingDate}. Date the payment on or after ${later.postingDate}.`
+    });
   }
 }
 
@@ -15891,11 +15938,11 @@ export function postPaymentTransaction(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!payment) throw new NotFoundError("Payment not found");
+    if (!payment) throw new NotFoundRefusal({ message: "Payment not found" });
     if (payment.purchaseOrderId !== reference?.purchaseOrderId) {
-      throw new InvalidInputError(
-        "The payment's purchase order changed. Try again."
-      );
+      throw new ValidationRefusal({
+        message: "The payment's purchase order changed. Try again."
+      });
     }
     if (type === "post" && payment.status === "Posted") {
       return { journalId: payment.journalId };
@@ -15909,9 +15956,9 @@ export function postPaymentTransaction(
 
     const postingDate = type === "post" ? payment.paymentDate : today;
     if (type === "post" && isBeforeCutover(postingDate, cutoverDate)) {
-      throw new InvalidInputError(
-        `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
-      );
+      throw new ValidationRefusal({
+        message: `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
+      });
     }
 
     // Every payment posts a journal: Provisional before the company's
@@ -16357,9 +16404,9 @@ export function postPaymentTransaction(
       invoices.length !== targetIds.length ||
       totals.length !== targetIds.length
     )
-      throw new NotFoundError(
-        "Payment target invoice not found in this company"
-      );
+      throw new NotFoundRefusal({
+        message: "Payment target invoice not found in this company"
+      });
     refuseDocumentsAfter(invoices, postingDate);
     const totalById = new Map(
       totals.map((row) => [row.id, Number(row.totalAmount)])
@@ -16488,7 +16535,9 @@ export function postPaymentTransaction(
           .execute()
       : [];
     if (memos.length !== memoIds.length) {
-      throw new NotFoundError("Staged memo not found in this company");
+      throw new NotFoundRefusal({
+        message: "Staged memo not found in this company"
+      });
     }
     refuseDocumentsAfter(memos, postingDate);
     const memoConsumption = memoIds.length
@@ -16666,9 +16715,10 @@ export function postPaymentTransaction(
       payment.purchaseOrderId &&
       purchaseOrder?.supplierId !== payment.supplierId
     ) {
-      throw new InvalidInputError(
-        "The purchase order belongs to a different supplier or no longer exists"
-      );
+      throw new ValidationRefusal({
+        message:
+          "The purchase order belongs to a different supplier or no longer exists"
+      });
     }
     const currentScope =
       !isRefund && !isReimbursement
@@ -16821,11 +16871,12 @@ export function postPaymentTransaction(
       ? paymentAccountClass(paidThrough, kind)
       : null;
     if (!bankAccountClass) {
-      throw new InvalidInputError(
-        isAR || isReimbursement
-          ? "Pay from an active Asset account, such as a bank or cash account"
-          : "Pay from an active Asset account, such as a bank or cash account, or a Credit Card account"
-      );
+      throw new ValidationRefusal({
+        message:
+          isAR || isReimbursement
+            ? "Pay from an active Asset account, such as a bank or cash account"
+            : "Pay from an active Asset account, such as a bank or cash account, or a Credit Card account"
+      });
     }
     const assembled = assemblePaymentJournal({
       bankAccountClass,
@@ -16932,9 +16983,10 @@ export function postPaymentTransaction(
           (account) => account.id === accounts.roundingAccountId
         )
       ) {
-        throw new InvalidInputError(
-          "Set an active posting account as the Rounding Account in Account Defaults."
-        );
+        throw new ValidationRefusal({
+          message:
+            "Set an active posting account as the Rounding Account in Account Defaults."
+        });
       }
       throw new Error(
         "Payment accounts must be active posting accounts in this company group"
@@ -17660,7 +17712,7 @@ const MISSING_ACCOUNTS =
   "Set the lease (lessee) accounts in Accounting → Default Accounts";
 
 /**
- * The accounts a Lease line debits, or an `InvalidInputError` when it cannot
+ * The accounts a Lease line debits, or an `ValidationRefusal` when it cannot
  * be posted: no lease, a Draft or Cancelled lease, a project, a payment row of
  * another lease or billed by another invoice line, a lease not yet activated,
  * a capitalized payment whose amount differs from its row's, or a lease
@@ -17680,39 +17732,45 @@ export function resolveLeasePostingLine(
 } {
   const lease = line.leaseId ? facts.leases.get(line.leaseId) : undefined;
   if (!line.leaseId || !lease) {
-    throw new InvalidInputError(
-      `Lease invoice line ${line.id} has no lease selected`
-    );
+    throw new ValidationRefusal({
+      message: `Lease invoice line ${line.id} has no lease selected`
+    });
   }
   if (lease.status === "Draft") {
-    throw new InvalidInputError("Activate the lease before invoicing it");
+    throw new ValidationRefusal({
+      message: "Activate the lease before invoicing it"
+    });
   }
   if (!isBillableLeaseStatus(lease.status)) {
-    throw new InvalidInputError(
-      "The lease is cancelled; remove its line from this invoice"
-    );
+    throw new ValidationRefusal({
+      message: "The lease is cancelled; remove its line from this invoice"
+    });
   }
   if (line.projectId) {
-    throw new InvalidInputError("A lease line cannot be charged to a project");
+    throw new ValidationRefusal({
+      message: "A lease line cannot be charged to a project"
+    });
   }
 
   const payment = line.leasePaymentId
     ? facts.payments.get(line.leasePaymentId)
     : undefined;
   if (line.leasePaymentId && (!payment || payment.leaseId !== line.leaseId)) {
-    throw new InvalidInputError(
-      `Lease invoice line ${line.id} names a payment of another lease`
-    );
+    throw new ValidationRefusal({
+      message: `Lease invoice line ${line.id} names a payment of another lease`
+    });
   }
   // The row is billed by the line its drafting stamped on it. Another line
   // naming it would settle the same payment twice.
   if (payment && payment.purchaseInvoiceLineId !== line.id) {
-    throw new InvalidInputError(
-      `The ${payment.description} payment is billed by another invoice line; remove this line from the invoice`
-    );
+    throw new ValidationRefusal({
+      message: `The ${payment.description} payment is billed by another invoice line; remove this line from the invoice`
+    });
   }
   if (payment && !payment.lesseeClassification) {
-    throw new InvalidInputError("Activate the lease before invoicing it");
+    throw new ValidationRefusal({
+      message: "Activate the lease before invoicing it"
+    });
   }
 
   const role: LeaseAccountRole = !payment
@@ -17728,13 +17786,13 @@ export function resolveLeasePostingLine(
     role === "liability" &&
     !equals(amounts.nominalBaseCost, payment.amount)
   ) {
-    throw new InvalidInputError(
-      `The ${payment.description} line must be ${payment.amount}, its payment's amount; modify the lease to change a payment`
-    );
+    throw new ValidationRefusal({
+      message: `The ${payment.description} line must be ${payment.amount}, its payment's amount; modify the lease to change a payment`
+    });
   }
 
   const account = facts.accounts.get(role);
-  if (!account) throw new InvalidInputError(MISSING_ACCOUNTS);
+  if (!account) throw new ValidationRefusal({ message: MISSING_ACCOUNTS });
   if (role !== "liability") {
     return { leaseId: line.leaseId, account, extrasAccount: null };
   }
@@ -17743,7 +17801,7 @@ export function resolveLeasePostingLine(
     !extrasAccount &&
     !equals(amounts.totalBaseCost, amounts.nominalBaseCost)
   ) {
-    throw new InvalidInputError(MISSING_ACCOUNTS);
+    throw new ValidationRefusal({ message: MISSING_ACCOUNTS });
   }
   return { leaseId: line.leaseId, account, extrasAccount };
 }
@@ -17973,9 +18031,9 @@ export function usesReceiptLayers(
 
 function costingMethodOf(item: PurchaseInvoiceItem) {
   if (!item.costingMethod) {
-    throw new InvalidInputError(
-      `Item ${item.itemId} on a purchase invoice has no cost record, so its invoice cannot be journaled.`
-    );
+    throw new ValidationRefusal({
+      message: `Item ${item.itemId} on a purchase invoice has no cost record, so its invoice cannot be journaled.`
+    });
   }
   return item.costingMethod;
 }
@@ -18852,9 +18910,10 @@ export function buildPurchaseInvoicePostingLines(
         const accountId =
           leg.part.component.taxPaidAccountId ?? accounts.taxPaidAccount;
         if (!accountId) {
-          throw new InvalidInputError(
-            "Set the Tax Paid account default before posting recoverable tax"
-          );
+          throw new ValidationRefusal({
+            message:
+              "Set the Tax Paid account default before posting recoverable tax"
+          });
         }
         push(
           {
@@ -18875,9 +18934,10 @@ export function buildPurchaseInvoicePostingLines(
       }
       if (!equals(line.amounts.selfAssessedTaxBase, 0)) {
         if (!accounts.reverseChargeSalesTaxPayableAccount) {
-          throw new InvalidInputError(
-            "Set the Reverse Charge Sales Tax account default before posting a reverse charge"
-          );
+          throw new ValidationRefusal({
+            message:
+              "Set the Reverse Charge Sales Tax account default before posting a reverse charge"
+          });
         }
         push(
           {
@@ -19402,8 +19462,8 @@ export type RefusedPurchasePostingDate = {
  *   other rule (`loadPurchaseDateLines`).
  * @returns With `ifDateRefused`, `refused` in place of a throw: the invoice
  *   posts today, whose period must be open.
- * @throws InvalidInputError, ForbiddenError for a refused date, without
- *   `ifDateRefused`; InvalidInputError when today's period is locked or closed.
+ * @throws ValidationRefusal, ForbiddenRefusal for a refused date, without
+ *   `ifDateRefused`; ValidationRefusal when today's period is locked or closed.
  */
 export async function resolvePurchasePostingDate(
   ctx: Pick<ServiceContext, "can" | "company">,
@@ -19429,9 +19489,10 @@ export async function resolvePurchasePostingDate(
   let rule: RefusedPurchasePostingDate["rule"] = enabled ? "date" : "disabled";
   try {
     if (!enabled) {
-      throw new InvalidInputError(
-        "Accounting is not enabled, so an invoice posts on today's date here."
-      );
+      throw new ValidationRefusal({
+        message:
+          "Accounting is not enabled, so an invoice posts on today's date here."
+      });
     }
     const pastDate = await pastInvoicePostingDate(ctx, db, {
       requested,
@@ -19445,15 +19506,18 @@ export async function resolvePurchasePostingDate(
       await args.lines(requested),
       requested
     );
-    if (refusal) throw new InvalidInputError(refusal);
+    if (refusal) throw new ValidationRefusal({ message: refusal });
     return { pastDate };
   } catch (error) {
-    const isRefusal =
-      error instanceof InvalidInputError || error instanceof ForbiddenError;
-    if (!ifDateRefused || !isRefusal) throw error;
-    if (error instanceof ForbiddenError) rule = "permission";
+    const refused =
+      isServiceError(error) &&
+      (error.category === "validation" || error.category === "forbidden")
+        ? error
+        : null;
+    if (!ifDateRefused || !refused) throw error;
+    if (refused.category === "forbidden") rule = "permission";
     if (enabled) await refuseClosedPostingPeriod(db, companyId, today);
-    return { pastDate: null, refused: { reason: error.message, rule } };
+    return { pastDate: null, refused: { reason: refused.message, rule } };
   }
 }
 
@@ -19463,7 +19527,7 @@ export async function resolvePurchasePostingDate(
  * period open until commit.
  *
  * @returns `refusedDate` when `ifDateRefused` moved the post to today.
- * @throws InvalidInputError, ForbiddenError as the post would refuse.
+ * @throws ValidationRefusal, ForbiddenRefusal as the post would refuse.
  */
 export async function previewPurchaseInvoicePostingDate(
   ctx: ServiceContext,
@@ -19535,7 +19599,9 @@ export async function previewPurchaseInvoicePostingDate(
             throw new Error("Failed to fetch the purchase invoice");
           }
           if (!invoice.data)
-            throw new NotFoundError("Purchase invoice not found");
+            throw new NotFoundRefusal({
+              message: "Purchase invoice not found"
+            });
           const { amountsByLineId } = await loadPurchasePostingAmounts(db, {
             companyId,
             lines: invoiceLines.data,
@@ -19608,7 +19674,8 @@ export async function postPurchaseInvoice(
         companyId
       });
       if (invoice.error) throw new Error("Failed to fetch purchaseInvoice");
-      if (!invoice.data) throw new NotFoundError("Purchase invoice not found");
+      if (!invoice.data)
+        throw new NotFoundRefusal({ message: "Purchase invoice not found" });
 
       if (!invoice.data.postingDate) {
         throw new Error("Can only void posted purchase invoices");
@@ -20031,7 +20098,9 @@ export async function postPurchaseInvoice(
           .forUpdate()
           .executeTakeFirst();
         if (locked?.status === "Voided") {
-          throw new InvalidInputError("Purchase invoice is already voided");
+          throw new ValidationRefusal({
+            message: "Purchase invoice is already voided"
+          });
         }
         await refuseVoidOfSettledInvoice(trx, "purchase", {
           companyId,
@@ -20039,9 +20108,9 @@ export async function postPurchaseInvoice(
           status: locked?.status
         });
         if (locked && !purchaseInvoiceStatus.can(locked.status, "Voided")) {
-          throw new InvalidInputError(
-            purchaseInvoiceStatus.refusal(locked.status, "Voided")
-          );
+          throw new ValidationRefusal({
+            message: purchaseInvoiceStatus.refusal(locked.status, "Voided")
+          });
         }
         // Every line of the orders: the order's status is set from them.
         await lockOrderLinesAsRead(
@@ -20427,7 +20496,7 @@ export async function postPurchaseInvoice(
     if (purchaseInvoice.error)
       throw new Error("Failed to fetch purchaseInvoice");
     if (!purchaseInvoice.data)
-      throw new NotFoundError("Purchase invoice not found");
+      throw new NotFoundRefusal({ message: "Purchase invoice not found" });
     if (purchaseInvoiceLines.error)
       throw new Error("Failed to fetch receipt lines");
 
@@ -20458,7 +20527,7 @@ export async function postPurchaseInvoice(
       }
     );
     // 422: a rule refusal, in the gate's own words, for every caller.
-    if (fundsRefused) throw new ServerFnError(fundsRefused.message, 422);
+    if (fundsRefused) throw new RuleRefusal({ message: fundsRefused.message });
 
     if (purchaseInvoiceDelivery.error)
       throw new Error("Failed to fetch purchase invoice delivery");
@@ -21461,7 +21530,7 @@ export async function postPurchaseInvoice(
           }
         );
         if (lockedFundsRefused) {
-          throw new ServerFnError(lockedFundsRefused.message, 422);
+          throw new RuleRefusal({ message: lockedFundsRefused.message });
         }
       }
       await lockOrderLinesAsRead(
@@ -22498,7 +22567,7 @@ export async function voidForceDeleteDocument(
  * receipts a voided purchase invoice created (marked Voided: its void
  * reversed their stock).
  *
- * Throws `InvalidInputError` when the document is no longer in a state the
+ * Throws `ValidationRefusal` when the document is no longer in a state the
  * delete can take.
  */
 export async function deleteForceDeleteDocument(
@@ -22526,9 +22595,9 @@ export async function deleteForceDeleteDocument(
     reversal !== null &&
     !reversedByJournal;
   if (document.step !== "delete" && !adjustOut && !reversedByJournal) {
-    throw new InvalidInputError(
-      `${document.readableId} is ${document.status}: it was not voided`
-    );
+    throw new ValidationRefusal({
+      message: `${document.readableId} is ${document.status}: it was not voided`
+    });
   }
 
   await sql`SELECT set_config('app.force_delete', 'on', true)`.execute(trx);
@@ -22602,9 +22671,9 @@ export async function deleteForceDeleteDocument(
       if (adjustOut && reversal) {
         const purchaseOrderId = document.sourceDocumentId;
         if (!purchaseOrderId) {
-          throw new InvalidInputError(
-            `${document.readableId} names no purchase order`
-          );
+          throw new ValidationRefusal({
+            message: `${document.readableId} names no purchase order`
+          });
         }
         const order = await trx
           .selectFrom("purchaseOrder")
@@ -23339,9 +23408,9 @@ async function reverseBeforeCutover(
       ? defaults.customerWriteOffAccount
       : defaults.supplierWriteOffAccount;
     if (!writeOff) {
-      throw new InvalidInputError(
-        `Map the ${isSales ? "customer" : "supplier"} write-off account in the accounting defaults to force delete ${document.readableId}`
-      );
+      throw new ValidationRefusal({
+        message: `Map the ${isSales ? "customer" : "supplier"} write-off account in the accounting defaults to force delete ${document.readableId}`
+      });
     }
     offsetAccount = writeOff;
     offsetDescription = isSales
@@ -24056,9 +24125,10 @@ async function reverseCapitalizedCip(
       const cipAccount = cipAccountByAsset.get(row.fixedAssetId);
       const assetAccount = row.assetAccountId;
       if (!cipAccount || !assetAccount) {
-        throw new InvalidInputError(
-          "A fixed asset this invoice paid for was capitalized, and its construction-in-progress account could not be found. Reverse the capitalization first."
-        );
+        throw new ValidationRefusal({
+          message:
+            "A fixed asset this invoice paid for was capitalized, and its construction-in-progress account could not be found. Reverse the capitalization first."
+        });
       }
       const magnitude = Math.abs(Number(row.amount));
       if (magnitude === 0) return [];
@@ -24514,7 +24584,8 @@ async function salesLineAccountFacts(
     .where("companyId", "=", companyId)
     .$if(lock, (query) => query.forUpdate())
     .executeTakeFirst();
-  if (!invoice) throw new NotFoundError("Sales invoice not found");
+  if (!invoice)
+    throw new NotFoundRefusal({ message: "Sales invoice not found" });
 
   const [lines, shipment] = await inOrder([
     () => many(db, "salesInvoiceLine", { invoiceId, companyId }),
@@ -24529,14 +24600,18 @@ async function salesLineAccountFacts(
   if (lines.error) throw new Error("Failed to fetch sales invoice lines");
   if (shipment.error) throw new Error("Failed to fetch sales invoice shipment");
   const line = lines.data.find((row) => row.id === lineId);
-  if (!line) throw new NotFoundError("Sales invoice line not found");
+  if (!line)
+    throw new NotFoundRefusal({ message: "Sales invoice line not found" });
   if (line.invoiceLineType === "Comment") {
-    throw new InvalidInputError("A comment line posts nothing to change.");
+    throw new ValidationRefusal({
+      message: "A comment line posts nothing to change."
+    });
   }
   if (postingLineRevenue(line).book !== "sales") {
-    throw new InvalidInputError(
-      "Only a line whose revenue posted to the Sales account can change account. Deferred, contract, rental, service job and fixed asset lines post through accounts their schedules and assets read."
-    );
+    throw new ValidationRefusal({
+      message:
+        "Only a line whose revenue posted to the Sales account can change account. Deferred, contract, rental, service job and fixed asset lines post through accounts their schedules and assets read."
+    });
   }
 
   const allocations = allocateSalesHeaderShipping(
@@ -24589,7 +24664,8 @@ async function purchaseLineAccountFacts(
     .where("companyId", "=", companyId)
     .$if(lock, (query) => query.forUpdate())
     .executeTakeFirst();
-  if (!invoice) throw new NotFoundError("Purchase invoice not found");
+  if (!invoice)
+    throw new NotFoundRefusal({ message: "Purchase invoice not found" });
 
   const [lines, delivery] = await inOrder([
     () => many(db, "purchaseInvoiceLine", { invoiceId, companyId }),
@@ -24606,11 +24682,13 @@ async function purchaseLineAccountFacts(
     throw new Error("Failed to fetch purchase invoice delivery");
   }
   const line = lines.data.find((row) => row.id === lineId);
-  if (!line) throw new NotFoundError("Purchase invoice line not found");
+  if (!line)
+    throw new NotFoundRefusal({ message: "Purchase invoice line not found" });
   if (line.invoiceLineType !== "G/L Account" || !line.accountId) {
-    throw new InvalidInputError(
-      "Only a G/L Account line can change account. Item, fixed asset and lease lines post through inventory, asset and lease accounts."
-    );
+    throw new ValidationRefusal({
+      message:
+        "Only a G/L Account line can change account. Item, fixed asset and lease lines post through inventory, asset and lease accounts."
+    });
   }
 
   // Split the lines' tax as the posting did, on the invoice's tax point:
@@ -24768,11 +24846,12 @@ async function readInvoiceLinePosition(
       ? await salesLineAccountFacts(db, companyId, invoiceId, lineId, lock)
       : await purchaseLineAccountFacts(db, companyId, invoiceId, lineId, lock);
   if (!isPostedInvoice(facts.invoice)) {
-    throw new InvalidInputError(
-      facts.invoice.status === "Voided"
-        ? "A voided invoice's lines cannot change account."
-        : "Only a posted invoice's lines can change account. Edit the line while the invoice is a Draft."
-    );
+    throw new ValidationRefusal({
+      message:
+        facts.invoice.status === "Voided"
+          ? "A voided invoice's lines cannot change account."
+          : "Only a posted invoice's lines can change account. Edit the line while the invoice is a Draft."
+    });
   }
   // Before the cutover another system kept the books: the invoice's journal
   // was superseded by the opening balance.
@@ -24793,9 +24872,10 @@ async function readInvoiceLinePosition(
     .where("documentLineId", "=", lineId)
     .executeTakeFirst();
   if (projectCharge) {
-    throw new InvalidInputError(
-      "This line is charged to a project, which posted it to the project's account. Record a journal entry to correct it instead."
-    );
+    throw new ValidationRefusal({
+      message:
+        "This line is charged to a project, which posted it to the project's account. Record a journal entry to correct it instead."
+    });
   }
 
   const legs = await invoiceLineLegs(
@@ -24811,7 +24891,9 @@ async function readInvoiceLinePosition(
     facts.target
   );
   if (!match.position) {
-    throw new InvalidInputError(LINE_POSITION_REFUSALS[match.refusal]);
+    throw new ValidationRefusal({
+      message: LINE_POSITION_REFUSALS[match.refusal]
+    });
   }
   const { position } = match;
 
@@ -24822,9 +24904,10 @@ async function readInvoiceLinePosition(
     .where("journalLineId", "in", position.groupLegIds)
     .executeTakeFirst();
   if (eliminated) {
-    throw new InvalidInputError(
-      "Intercompany eliminations read this line's posted account, so it cannot change. Record a journal entry to correct it instead."
-    );
+    throw new ValidationRefusal({
+      message:
+        "Intercompany eliminations read this line's posted account, so it cannot change. Record a journal entry to correct it instead."
+    });
   }
 
   return { facts, position };
@@ -24911,17 +24994,17 @@ export async function changeInvoiceLineAccount(
       .executeTakeFirst();
     const toClass = accountClasses.find((c) => c === to?.class);
     if (!to || !to.active || to.isGroup || !toClass) {
-      throw new InvalidInputError(
-        `Choose an active ${new Intl.ListFormat("en", { type: "disjunction" }).format(accountClasses)} account that is not a group.`
-      );
+      throw new ValidationRefusal({
+        message: `Choose an active ${new Intl.ListFormat("en", { type: "disjunction" }).format(accountClasses)} account that is not a group.`
+      });
     }
     if (position.leg.accountId === to.id) {
-      throw new InvalidInputError(
-        "The line is already posted to this account."
-      );
+      throw new ValidationRefusal({
+        message: "The line is already posted to this account."
+      });
     }
     const targetRefusal = lineAccountChangeTargetRefusal(position, to);
-    if (targetRefusal) throw new InvalidInputError(targetRefusal);
+    if (targetRefusal) throw new ValidationRefusal({ message: targetRefusal });
 
     // A Provisional journal has no period.
     const postingDate = position.postingDate;
@@ -24946,7 +25029,7 @@ export async function changeInvoiceLineAccount(
         .forUpdate()
         .executeTakeFirst();
       const refusal = period ? lineAccountChangePeriodRefusal(period) : null;
-      if (refusal) throw new InvalidInputError(refusal);
+      if (refusal) throw new ValidationRefusal({ message: refusal });
       accountingPeriodId = (
         await resolveAccountingPeriod(trx, companyId, postingDate, "historical")
       ).id;
@@ -25099,18 +25182,19 @@ export async function adjustPurchaseInvoiceRounding(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!invoice) throw new NotFoundError("Purchase invoice not found");
+    if (!invoice)
+      throw new NotFoundRefusal({ message: "Purchase invoice not found" });
     const refusedStatus = invoice.status
       ? ROUNDING_REFUSED_STATUSES[invoice.status]
       : undefined;
-    if (refusedStatus) throw new InvalidInputError(refusedStatus);
+    if (refusedStatus) throw new ValidationRefusal({ message: refusedStatus });
     const posted = invoice.status !== "Draft";
     if (posted) {
       // A posted invoice's adjustment posts a journal.
       if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-        throw new ForbiddenError(
-          "Adjusting a posted invoice needs Edit on Journal Entries."
-        );
+        throw new ForbiddenRefusal({
+          message: "Adjusting a posted invoice needs Edit on Journal Entries."
+        });
       }
       await assertPostingStatusUnchanged(trx, companyId, postingStatus);
       await refuseVoidBeforeCutover(
@@ -25155,9 +25239,9 @@ export async function adjustPurchaseInvoiceRounding(
 
     const roundingAccountId = defaults?.roundingAccount;
     if (!roundingAccountId) {
-      throw new InvalidInputError(
-        "Set a Rounding Account in the account defaults first."
-      );
+      throw new ValidationRefusal({
+        message: "Set a Rounding Account in the account defaults first."
+      });
     }
 
     // The account alone is not enough: a company may use its rounding
@@ -25169,9 +25253,10 @@ export async function adjustPurchaseInvoiceRounding(
       !line.purchaseOrderLineId;
     const roundingLines = lines.filter(isRoundingLine);
     if (roundingLines.length > 1) {
-      throw new InvalidInputError(
-        "The invoice has more than one line on the rounding account. Remove all but one first."
-      );
+      throw new ValidationRefusal({
+        message:
+          "The invoice has more than one line on the rounding account. Remove all but one first."
+      });
     }
     const roundingLine = roundingLines[0];
 
@@ -25195,7 +25280,8 @@ export async function adjustPurchaseInvoiceRounding(
       targetTotal,
       decimals
     );
-    if ("refusal" in result) throw new InvalidInputError(result.refusal);
+    if ("refusal" in result)
+      throw new ValidationRefusal({ message: result.refusal });
     const { amount } = result;
 
     // What the posting booked for the rounding line, in base currency, and
@@ -25353,9 +25439,9 @@ async function postPurchaseInvoiceRoundingJournal(
   });
   const payable = lines.find((line) => line.description === "Accounts Payable");
   if (!payable) {
-    throw new InvalidInputError(
-      "The invoice has no posted Accounts Payable line to adjust."
-    );
+    throw new ValidationRefusal({
+      message: "The invoice has no posted Accounts Payable line to adjust."
+    });
   }
 
   if (delta < 0) {
@@ -25368,9 +25454,10 @@ async function postPurchaseInvoiceRoundingJournal(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (Number(totals?.balance ?? 0) + delta < 0) {
-      throw new InvalidInputError(
-        "The invoice is already paid past the lower total. Use a credit memo instead."
-      );
+      throw new ValidationRefusal({
+        message:
+          "The invoice is already paid past the lower total. Use a credit memo instead."
+      });
     }
   }
 
@@ -25381,7 +25468,9 @@ async function postPurchaseInvoiceRoundingJournal(
     .where("companyGroupId", "=", args.companyGroupId)
     .executeTakeFirstOrThrow();
   if (!isAccountClass(rounding.class)) {
-    throw new InvalidInputError("The Rounding Account has no class.");
+    throw new ValidationRefusal({
+      message: "The Rounding Account has no class."
+    });
   }
 
   // A Provisional journal has no period.
@@ -25406,7 +25495,7 @@ async function postPurchaseInvoiceRoundingJournal(
     const refusal = period
       ? lineAccountChangePeriodRefusal(period, "adjusting the invoice")
       : null;
-    if (refusal) throw new InvalidInputError(refusal);
+    if (refusal) throw new ValidationRefusal({ message: refusal });
     accountingPeriodId = (
       await resolveAccountingPeriod(trx, companyId, postingDate, "historical")
     ).id;
@@ -25524,7 +25613,7 @@ export function buildPostingDateChangeLines(lines: PostedJournalLine[]) {
 
 /** The Open period of `date`, locked until commit, or null for a Provisional
  *  journal, which has no period.
- *  @throws InvalidInputError when the period is Locked or Closed. */
+ *  @throws ValidationRefusal when the period is Locked or Closed. */
 async function lockOpenPostingPeriod(
   trx: Transaction<KyselyDatabase>,
   args: {
@@ -25553,7 +25642,7 @@ async function lockOpenPostingPeriod(
   const refusal = period
     ? lineAccountChangePeriodRefusal(period, "changing the posting date")
     : null;
-  if (refusal) throw new InvalidInputError(refusal);
+  if (refusal) throw new ValidationRefusal({ message: refusal });
   return (
     await resolveAccountingPeriod(trx, args.companyId, args.date, "historical")
   ).id;
@@ -25637,11 +25726,11 @@ async function postPostingDateChangeJournal(
  * The date passes the rules of a post on that date
  * (`previewPurchaseInvoicePostingDate`); both periods must be Open.
  *
- * @throws InvalidInputError for an invoice that is not posted, the date it is
+ * @throws ValidationRefusal for an invoice that is not posted, the date it is
  *   already on, a date the post would refuse, a Locked or Closed period, an
  *   invoice that moved stock or cost, charged a project or is read by an
  *   intercompany elimination, or a date after its first payment.
- * @throws ForbiddenError without Edit on Journal Entries.
+ * @throws ForbiddenRefusal without Edit on Journal Entries.
  */
 export async function changePurchaseInvoicePostingDate(
   ctx: ServiceContext,
@@ -25654,9 +25743,9 @@ export async function changePurchaseInvoicePostingDate(
   const userId = ctx.auditUserId;
 
   if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Changing a posting date needs Edit on Journal Entries."
-    );
+    throw new ForbiddenRefusal({
+      message: "Changing a posting date needs Edit on Journal Entries."
+    });
   }
   // The post's own date rules. They read outside the transaction, as the
   // post's first check does; the periods are locked again below.
@@ -25684,19 +25773,22 @@ export async function changePurchaseInvoicePostingDate(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!invoice) throw new NotFoundError("Purchase invoice not found");
+    if (!invoice)
+      throw new NotFoundRefusal({ message: "Purchase invoice not found" });
     const refusedStatus = invoice.status
       ? POSTING_DATE_CHANGE_REFUSED_STATUSES[invoice.status]
       : undefined;
-    if (refusedStatus) throw new InvalidInputError(refusedStatus);
+    if (refusedStatus) throw new ValidationRefusal({ message: refusedStatus });
     const previousPostingDate = invoice.postingDate;
     if (!previousPostingDate) {
-      throw new InvalidInputError(POSTING_DATE_CHANGE_REFUSED_STATUSES.Draft!);
+      throw new ValidationRefusal({
+        message: POSTING_DATE_CHANGE_REFUSED_STATUSES.Draft!
+      });
     }
     if (previousPostingDate === postingDate) {
-      throw new InvalidInputError(
-        `The invoice is already posted on ${postingDate}.`
-      );
+      throw new ValidationRefusal({
+        message: `The invoice is already posted on ${postingDate}.`
+      });
     }
     await refuseVoidBeforeCutover(
       trx,
@@ -25737,20 +25829,22 @@ export async function changePurchaseInvoicePostingDate(
         .executeTakeFirst()
     ]);
     if (stock || cost) {
-      throw new InvalidInputError(
-        "This invoice moved stock or cost on its posting date, so its date cannot change."
-      );
+      throw new ValidationRefusal({
+        message:
+          "This invoice moved stock or cost on its posting date, so its date cannot change."
+      });
     }
     if (project) {
-      throw new InvalidInputError(
-        "This invoice is charged to a project on its posting date, so its date cannot change."
-      );
+      throw new ValidationRefusal({
+        message:
+          "This invoice is charged to a project on its posting date, so its date cannot change."
+      });
     }
     const firstPaid = firstSettlement?.appliedDate?.slice(0, 10);
     if (firstPaid && postingDate > firstPaid) {
-      throw new InvalidInputError(
-        `The invoice was first paid on ${firstPaid}. Choose a posting date on or before it.`
-      );
+      throw new ValidationRefusal({
+        message: `The invoice was first paid on ${firstPaid}. Choose a posting date on or before it.`
+      });
     }
 
     // The lines on the day the invoice is on: an earlier move left lines on
@@ -25786,9 +25880,10 @@ export async function changePurchaseInvoicePostingDate(
         .limit(1)
         .executeTakeFirst();
       if (eliminated) {
-        throw new InvalidInputError(
-          "Intercompany eliminations read this invoice's posted lines, so its date cannot change."
-        );
+        throw new ValidationRefusal({
+          message:
+            "Intercompany eliminations read this invoice's posted lines, so its date cannot change."
+        });
       }
 
       // Earlier day first: two changes then lock the periods in one order.
@@ -25991,7 +26086,8 @@ export async function purchaseInvoiceLedgerGap(
     .where("invoice.id", "=", invoiceId)
     .where("invoice.companyId", "=", companyId)
     .executeTakeFirst();
-  if (!invoice) throw new NotFoundError("Purchase invoice not found");
+  if (!invoice)
+    throw new NotFoundRefusal({ message: "Purchase invoice not found" });
   const { cutoverDate } = invoice;
   if (!cutoverDate) {
     return { eligible: false, reason: "Accounting has no cutover yet." };
@@ -26116,7 +26212,7 @@ async function planPurchaseInvoiceLedgerPosting(
 ): Promise<PurchaseInvoiceLedgerPlan | OffsetAccountRequired> {
   const { companyId, invoiceId, cutoverDate, postingDate } = args;
   const refuse = (message: string): never => {
-    throw new InvalidInputError(message);
+    throw new ValidationRefusal({ message: message });
   };
 
   // Two rounds of reads: the invoice, its lines and the company's defaults,
@@ -26182,7 +26278,8 @@ async function planPurchaseInvoiceLedgerPosting(
       .where("active", "=", true)
       .execute()
   ]);
-  if (!invoice) throw new NotFoundError("Purchase invoice not found");
+  if (!invoice)
+    throw new NotFoundRefusal({ message: "Purchase invoice not found" });
   if (defaults.error || !defaults.data) {
     throw new Error("Failed to read the account defaults");
   }
@@ -27117,11 +27214,11 @@ export async function previewPurchaseInvoiceLedgerPosting(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const gap = await purchaseInvoiceLedgerGap(db, companyId, input.invoiceId);
-  if (!gap.eligible) throw new InvalidInputError(gap.reason);
+  if (!gap.eligible) throw new ValidationRefusal({ message: gap.reason });
   if (isBeforeCutover(input.postingDate, gap.cutoverDate)) {
-    throw new InvalidInputError(
-      `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
-    );
+    throw new ValidationRefusal({
+      message: `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
+    });
   }
   // The period the posting would refuse, said before the post. An eligible
   // invoice means a cutover, so journals post into periods.
@@ -27130,7 +27227,7 @@ export async function previewPurchaseInvoiceLedgerPosting(
     companyId,
     input.postingDate
   );
-  if (refusal) throw new InvalidInputError(refusal);
+  if (refusal) throw new ValidationRefusal({ message: refusal });
   const plan = await planPurchaseInvoiceLedgerPosting(db, {
     companyId,
     companyGroupId: ctx.company.groupId,
@@ -27250,9 +27347,9 @@ export async function postPurchaseInvoiceToLedger(
 ) {
   const input = purchaseInvoiceLedgerPostingInput.parse(raw);
   if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Posting an invoice to the GL needs Edit on Journal Entries."
-    );
+    throw new ForbiddenRefusal({
+      message: "Posting an invoice to the GL needs Edit on Journal Entries."
+    });
   }
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
@@ -27270,11 +27367,11 @@ export async function postPurchaseInvoiceToLedger(
       .executeTakeFirst();
     await assertPostingStatusUnchanged(trx, companyId, postingStatus);
     const gap = await purchaseInvoiceLedgerGap(trx, companyId, input.invoiceId);
-    if (!gap.eligible) throw new InvalidInputError(gap.reason);
+    if (!gap.eligible) throw new ValidationRefusal({ message: gap.reason });
     if (isBeforeCutover(input.postingDate, gap.cutoverDate)) {
-      throw new InvalidInputError(
-        `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
-      );
+      throw new ValidationRefusal({
+        message: `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
+      });
     }
 
     // A Provisional journal has no period.
@@ -27286,7 +27383,7 @@ export async function postPurchaseInvoiceToLedger(
         input.postingDate,
         true
       );
-      if (refusal) throw new InvalidInputError(refusal);
+      if (refusal) throw new ValidationRefusal({ message: refusal });
       accountingPeriodId = (
         await resolveAccountingPeriod(
           trx,
@@ -27311,7 +27408,7 @@ export async function postPurchaseInvoiceToLedger(
       openingOffsetAccountId: input.openingOffsetAccountId
     });
     if ("offsetAccountRequired" in plan) {
-      throw new InvalidInputError(OFFSET_ACCOUNT_REQUIRED_MESSAGE);
+      throw new ValidationRefusal({ message: OFFSET_ACCOUNT_REQUIRED_MESSAGE });
     }
     const { net } = await ledgerPlanImbalance(
       trx,
@@ -27432,12 +27529,12 @@ export async function inPaymentRequestTx<R>(
       return await fn(tx.asSystem.pg);
     } catch (err) {
       if (err instanceof PaymentRequestRefusal) {
-        return ctx.error("rule", err.message);
+        return new RuleRefusal({ message: err.message });
       }
       throw err;
     }
   });
-  return settled.error ? settled.error : settled.data;
+  return settled.isErr() ? settled.error : settled.value;
 }
 
 /**

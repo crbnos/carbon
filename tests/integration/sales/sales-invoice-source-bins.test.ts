@@ -11,9 +11,9 @@
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -32,7 +32,7 @@ describe("direct sales invoice source bins", () => {
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-quarantine`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values(
@@ -57,7 +57,7 @@ describe("direct sales invoice source bins", () => {
     stock: [storageUnitId: string, quantity: number][]
   ) {
     const itemId = `${f.prefix}-item-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -107,7 +107,7 @@ describe("direct sales invoice source bins", () => {
     }[]
   ) {
     const invoiceId = `${f.prefix}-invoice-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("salesInvoice")
         .values({

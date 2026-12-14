@@ -300,10 +300,15 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     await drawer.press("Release", { saves: true });
   }
 
-  /** The job planning made of it, by the link its drawer lists. */
+  /** The job planning made of it, by the link its drawer's Open Jobs row
+   *  holds. A released job is also in the drawer's chart, which loads on its
+   *  own, so the link is read from a row only. */
   async plannedJob() {
     const drawer = await this.planningDrawer("production");
-    const href = await drawer.named(/^J\d{6}$/).getAttribute("href");
+    const href = await drawer
+      .in("row")
+      .named(/^J\d{6}$/)
+      .getAttribute("href");
     const id = href?.match(/\/x\/job\/([^/?]+)/)?.[1];
     if (!id) throw new Error(`${this.made.readableId}'s drawer links no job`);
     return { id };

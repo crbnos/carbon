@@ -35,7 +35,8 @@ import {
   type Company,
   seed,
   stampCutover,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { withRefusedWrites, type Connect } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
@@ -174,7 +175,7 @@ const put = <T extends keyof KyselyDatabase & string>(
   table: T,
   row: Insertable<KyselyDatabase[T]>
 ) =>
-  seed(company, async (trx) => {
+  seedBatch(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto(table)
@@ -188,7 +189,7 @@ const change = <T extends keyof KyselyDatabase & string>(
   id: string,
   set: Updateable<KyselyDatabase[T]>
 ) =>
-  seed(company, async (trx) => {
+  seedBatch(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     // Typed by the parameters; the builder takes one table's type, since a
     // union of every table's columns is too deep.

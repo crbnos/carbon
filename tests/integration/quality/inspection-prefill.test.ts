@@ -9,8 +9,8 @@ import { prefillInspectionSamples } from "@carbon/database/quality";
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
@@ -23,7 +23,7 @@ async function receiptLot(db: Db, sampleSize: number) {
   const receiptLineId = `${f.prefix}-rl`;
   const lotId = `${f.prefix}-lot`;
   const ids = ["SN-3", "SN-1", "SN-2"].map(units.entity);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("trackedEntity")
       .set({

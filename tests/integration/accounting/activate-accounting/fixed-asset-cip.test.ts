@@ -17,7 +17,7 @@ import {
   glBalance,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -34,7 +34,7 @@ async function assetUnderConstruction(company: UnbookedCompany) {
   const cipClassId = `${company.prefix}-cip-class`;
   const machineryClassId = `${company.prefix}-machinery`;
   const assetId = `${company.prefix}-asset`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ scrapAccount: company.account("scrap") })
@@ -116,7 +116,7 @@ async function addCipCost(
   company: UnbookedCompany,
   args: { assetId: string; cipAccountId: string; amount: number; date: string }
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const journal = await trx
       .insertInto("journal")
       .values({

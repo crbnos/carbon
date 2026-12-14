@@ -293,9 +293,9 @@ export const onshapeRevisionSyncFunction = inngest.createFunction(
     retries: 3,
     idempotency: "event.data.messageId",
     // One in-flight sync per released element; different elements run in parallel.
-    concurrency: { key: "event.data.elementId", limit: 1 }
+    concurrency: { key: "event.data.elementId", limit: 1 },
+    triggers: { event: "carbon/onshape-revision-sync" }
   },
-  { event: "carbon/onshape-revision-sync" },
   async ({ event, step }) => {
     const payload = OnshapeRevisionSyncPayloadSchema.parse(event.data);
     const carbon = getCarbonServiceRole();

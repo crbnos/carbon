@@ -26,7 +26,7 @@ import { productionEventAction } from "@mes/services/production-event.server";
 import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
@@ -79,7 +79,7 @@ async function setUp(client: Client, company: Company, floor: Floor) {
     return { data: {}, error: null };
   };
   const step = { id: `${company.prefix}-step` };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("jobOperationStep")
       .values({
@@ -326,7 +326,7 @@ test("a kanban Start scan clocks a running batch member on the batch's shared ti
   const scene = await createScene(client, company, LATER);
   const { deps, caller, op } = scene;
   const batchId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const operation = await trx
       .selectFrom("jobOperation")
       .select("processId")
@@ -767,7 +767,7 @@ async function addTimer(
   over: { running?: boolean; postedToGL?: boolean } = {}
 ) {
   const id = `${f.prefix}-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("productionEvent")
       .values({

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import { createServiceCompany } from "@tests/helpers/service-job";
 import { expect, test } from "@tests/helpers/test";
@@ -338,7 +338,7 @@ test("a job whose RMA unit was scrapped or replaced cannot reopen", async ({
 
   const replaced = await company.addReturnLine({ itemId });
   const salesOrderId = `${company.prefix}-replacement`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({

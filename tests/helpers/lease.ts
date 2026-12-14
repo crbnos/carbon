@@ -10,7 +10,13 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { OPTIONAL_DEFAULT_ROLES } from "@carbon/database/journal-posting-status";
 import { generateLeasePayments } from "@carbon/utils/lease-math";
-import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
+import {
+  insertCompany,
+  locationOf,
+  newCompany,
+  USER,
+  seedBatch
+} from "./company";
 import type { Db } from "./database";
 
 export type LeaseFixtureAsset = {
@@ -71,7 +77,7 @@ export async function createLease(db: Db, options: LeaseFixtureOptions = {}) {
     ])
   ) as Record<LeaseAccount, string>;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       defaults: {
@@ -193,7 +199,7 @@ export async function createLease(db: Db, options: LeaseFixtureOptions = {}) {
       .execute();
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: company.groupId };
 
   return {
     db,
