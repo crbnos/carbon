@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { relative } from "node:path";
+import { dirname, relative } from "node:path";
 import type { Writable } from "node:stream";
 import type {
   FullConfig,
@@ -49,6 +49,9 @@ type Task = RunnerTestFile | RunnerTestSuite | RunnerTestCase;
 type Rpc = ReturnType<typeof createMethodsRPC>;
 type Outcome = "pass" | "fail" | "skip";
 
+/** The Vitest project the run prints under, its badge as `integration` is. */
+const PROJECT = "e2e";
+
 /** Playwright's error as Vitest prints one: its name, message and stack, and
  *  Playwright's frame of the line, which Vitest prints only for files its
  *  own server compiled. */
@@ -90,7 +93,10 @@ export default class VitestReporter implements Reporter {
   }
 
   onBegin(config: FullConfig, suite: Suite) {
-    this.root = config.rootDir;
+    // Rooted at the tests folder, as the integration run is: a file reads
+    // `e2e/sales/quote.e2e.ts` under the project's badge, as one of its reads
+    // `integration/…`.
+    this.root = dirname(config.rootDir);
     // ponytail: one Playwright project, as both e2e configs have; a second
     // would repeat each file under the same name.
     for (const project of suite.suites) {
@@ -100,6 +106,7 @@ export default class VitestReporter implements Reporter {
       this.vitest = await createVitest(
         {
           root: this.root,
+          name: PROJECT,
           config: false,
           reporters: [this.reporter],
           slowTestThreshold: this.slow,
@@ -320,7 +327,7 @@ export default class VitestReporter implements Reporter {
     const filepath = suite.location?.file ?? suite.title;
     const name = relative(this.root, filepath);
     const file = {
-      id: generateFileHash(name, ""),
+      id: generateFileHash(name, PROJECT),
       name,
       fullName: name,
       type: "suite",
@@ -328,7 +335,7 @@ export default class VitestReporter implements Reporter {
       filepath,
       tasks: [],
       meta: Object.create(null),
-      projectName: "",
+      projectName: PROJECT,
       pool: "playwright",
       concurrencyId: 0,
       workerId: 0

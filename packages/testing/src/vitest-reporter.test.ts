@@ -15,7 +15,8 @@ import type {
 import { describe, expect, it } from "vitest";
 import VitestReporter from "./vitest-reporter";
 
-const ROOT = import.meta.dirname;
+// Playwright's root, as tests/e2e is: Vitest's is the folder above it.
+const ROOT = `${import.meta.dirname}/e2e`;
 // A try's start, past the epoch: Vitest reads a start of 0 as none.
 const STARTED = 1_765_000_000_000;
 
@@ -148,14 +149,25 @@ describe("VitestReporter", () => {
         "sales/customer.e2e.ts"
       )
     ]);
-    expect(text).toContain(" ❯ inventory/receipt.e2e.ts (2 tests | 1 failed)");
+    // Under the e2e project's badge, ` e2e ` in colour and `|e2e|` without,
+    // from the tests folder, as the integration run's files are.
+    const badge = "(?:\\|e2e\\|| e2e )";
+    expect(text).toMatch(
+      new RegExp(
+        ` ❯ ${badge} e2e/inventory/receipt\\.e2e\\.ts \\(2 tests \\| 1 failed\\)`
+      )
+    );
     expect(text).toContain("× a serial file reaches box 1,100");
-    expect(text).toContain("stdout | inventory/receipt.e2e.ts");
+    expect(text).toContain("stdout | e2e/inventory/receipt.e2e.ts");
     expect(text).toContain("clicked Post");
-    expect(text).toContain(" ✓ sales/customer.e2e.ts (1 test)");
+    expect(text).toMatch(
+      new RegExp(` ✓ ${badge} e2e/sales/customer\\.e2e\\.ts \\(1 test\\)`)
+    );
     expect(text).toContain("Failed Tests 1");
-    expect(text).toContain(
-      " FAIL  inventory/receipt.e2e.ts:3 > inventory.receipt > a serial file reaches box 1,100"
+    expect(text).toMatch(
+      new RegExp(
+        ` FAIL  +${badge} *e2e/inventory/receipt\\.e2e\\.ts:3 > inventory\\.receipt > a serial file reaches box 1,100`
+      )
     );
     expect(text).toContain("Error: expect(locator).toBeVisible() failed");
     expect(text).toContain("> 11 |     await expect(posted).toBeVisible();");
