@@ -2599,9 +2599,6 @@ msgstr "销售报价请求 (RFQ) 是客户对一组零件和数量的定价询�
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "销售RFQ（客户要求您报价）或采购RFQ（您要求供应商）；两者都为商机线程提供信息。"
 
-msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
-msgstr ""
-
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "在 carbon-key 请求标头上发送的范围内秘密，用于验证对 Carbon 的编程调用，携带自己的权限和速率限制，而不是用户会话的。"
 
@@ -12985,6 +12982,9 @@ msgstr "电子邮件"
 msgid "Emails go only to your team"
 msgstr ""
 
+msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
+msgstr ""
+
 msgid "Emails of the attendees (guests)"
 msgstr "与会者(客人)的电子邮件"
 
@@ -13268,6 +13268,9 @@ msgstr "请输入网址，例如 https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "输入YouTube视频链接"
+
+msgid "Enter an email address or an @domain"
+msgstr ""
 
 msgid "Enter an item and quantity yourself."
 msgstr "自己输入物料和数量。"
@@ -19992,6 +19995,9 @@ msgstr "指定具有决策权的内部项目负责人"
 msgid "Name the new element, then press Enter"
 msgstr "命名新元素，然后按Enter键"
 
+msgid "name@company.com or @company.com"
+msgstr ""
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名称会在整个中心内引用这些角色的任何地方填入。"
 
@@ -22589,9 +22595,6 @@ msgstr "该处仅有 {quantity} 带序列号"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "订单中仅剩 {remaining} 可开票"
-
-msgid "Only Carbon staff can change this. Restoring a backup never changes it."
-msgstr ""
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "仅草稿程序文件可编辑。创建新版本以更改启用或已归档程序文件。"
@@ -26755,6 +26758,9 @@ msgstr "从计划中移除{deletingName}?"
 msgid "Remove {email}"
 msgstr "移除 {email}"
 
+msgid "Remove {entry}"
+msgstr ""
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "移除 {itemLabel} {0}"
@@ -28563,12 +28569,6 @@ msgstr "已保存签名"
 msgid "Saved tax code mapping"
 msgstr "已保存文件布局"
 
-msgid "Saved the sandbox allowlist"
-msgstr ""
-
-msgid "Saved the sandbox setting"
-msgstr ""
-
 msgid "Saved this document"
 msgstr "已保存此文档"
 
@@ -28583,6 +28583,9 @@ msgstr "已保存的视图"
 
 msgid "Saved Views"
 msgstr "已保存的视图"
+
+msgid "Saved who sandbox emails can reach"
+msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "已保存。留空则保留原值"
@@ -34146,6 +34149,12 @@ msgid "This company already synced with another Ramp environment"
 msgstr "本公司已与另一个 Ramp 环境同步"
 
 msgid "This company is a sandbox"
+msgstr ""
+
+msgid "This company is now a sandbox"
+msgstr ""
+
+msgid "This company is now live"
 msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."

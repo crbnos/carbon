@@ -2599,9 +2599,6 @@ msgstr "売上見積依頼（RFQ）は、複数の部品と数量に関する価
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "売上見積依頼（得意先が見積をお願いする）または購買見積依頼（仕入先に見積をお願いする）で、どちらも商談に情報を提供します。"
 
-msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
-msgstr ""
-
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "carbon-key リクエスト ヘッダーで送信されるスコープ付きシークレット。Carbon へのプログラマティック呼び出しを認証し、ユーザー セッションではなく独自の権限とレート制限を保有します。"
 
@@ -12985,6 +12982,9 @@ msgstr "メール"
 msgid "Emails go only to your team"
 msgstr ""
 
+msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
+msgstr ""
+
 msgid "Emails of the attendees (guests)"
 msgstr "参加者（ゲスト）のメールアドレス"
 
@@ -13268,6 +13268,9 @@ msgstr "Webアドレスを入力してください（例: https://example.com）
 
 msgid "Enter a YouTube video link"
 msgstr "YouTube動画リンクを入力"
+
+msgid "Enter an email address or an @domain"
+msgstr ""
 
 msgid "Enter an item and quantity yourself."
 msgstr "品目と数量を手動で入力してください。"
@@ -19992,6 +19995,9 @@ msgstr "意思決定権を持つ社内プロジェクト責任者を指定する
 msgid "Name the new element, then press Enter"
 msgstr "新しい要素に名前を付けてEnterキーを押してください"
 
+msgid "name@company.com or @company.com"
+msgstr ""
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名前はハブ全体でそれらのロールが参照されている場所に入力されます。"
 
@@ -22589,9 +22595,6 @@ msgstr "そこにはシリアル番号付きの{quantity}のみ"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "受注の請求可能残高は{remaining}のみです"
-
-msgid "Only Carbon staff can change this. Restoring a backup never changes it."
-msgstr ""
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "下書きの手順書のみが編集可能です。有効またはアーカイブ済の手順書を変更するには、新しいバージョンを作成してください。"
@@ -26755,6 +26758,9 @@ msgstr "計画から {deletingName} を除去しますか？"
 msgid "Remove {email}"
 msgstr "{email} を削除"
 
+msgid "Remove {entry}"
+msgstr ""
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} を削除"
@@ -28563,12 +28569,6 @@ msgstr "署名を保存しました"
 msgid "Saved tax code mapping"
 msgstr "{0}個のディメンション値マッピングを保存しました"
 
-msgid "Saved the sandbox allowlist"
-msgstr ""
-
-msgid "Saved the sandbox setting"
-msgstr ""
-
 msgid "Saved this document"
 msgstr "このドキュメントを保存しました"
 
@@ -28583,6 +28583,9 @@ msgstr "保存済みビュー"
 
 msgid "Saved Views"
 msgstr "保存済みビュー"
+
+msgid "Saved who sandbox emails can reach"
+msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "保存済み。変更しない場合は空欄のままにしてください。"
@@ -34146,6 +34149,12 @@ msgid "This company already synced with another Ramp environment"
 msgstr "この会社は、すでに別の Ramp 環境と同期されています"
 
 msgid "This company is a sandbox"
+msgstr ""
+
+msgid "This company is now a sandbox"
+msgstr ""
+
+msgid "This company is now live"
 msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."

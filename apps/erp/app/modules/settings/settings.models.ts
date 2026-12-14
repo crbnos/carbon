@@ -594,10 +594,6 @@ export const sandboxRecipientsValidator = z.object({
   sandboxRecipients: z.array(sandboxRecipient).max(50).optional()
 });
 
-export const companySandboxValidator = z.object({
-  isSandbox: zfd.checkbox()
-});
-
 export const updateLeadTimesOnReceiptValidator = z.object({
   updateLeadTimesOnReceipt: zfd.checkbox()
 });

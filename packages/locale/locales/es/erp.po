@@ -2599,9 +2599,6 @@ msgstr "Una solicitud de cotización (RFQ) de ventas es una consulta del cliente
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "Un RFQ de venta (un cliente te pide que cotices) o un RFQ de compra (tu solicitas a proveedores); ambos alimentan el hilo de oportunidad."
 
-msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
-msgstr ""
-
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "Un secreto con alcance enviado en el encabezado de solicitud carbon-key que autentica llamadas programáticas a Carbon, llevando sus propios permisos y límite de velocidad en lugar de la sesión de un usuario."
 
@@ -12985,6 +12982,9 @@ msgstr "Correos electrónicos"
 msgid "Emails go only to your team"
 msgstr ""
 
+msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
+msgstr ""
+
 msgid "Emails of the attendees (guests)"
 msgstr "Emails de los asistentes (invitados)"
 
@@ -13268,6 +13268,9 @@ msgstr "Ingrese una dirección web, por ejemplo https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Ingrese un enlace de video de YouTube"
+
+msgid "Enter an email address or an @domain"
+msgstr ""
 
 msgid "Enter an item and quantity yourself."
 msgstr "Ingrese un artículo y cantidad usted mismo."
@@ -19992,6 +19995,9 @@ msgstr "Designar un propietario de proyecto interno con autoridad de decisión"
 msgid "Name the new element, then press Enter"
 msgstr "Nombre el nuevo elemento y luego presione Intro"
 
+msgid "name@company.com or @company.com"
+msgstr ""
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Los nombres se rellenan dondequiera que esos roles se mencionen en todo el hub."
 
@@ -22589,9 +22595,6 @@ msgstr "Solo hay {quantity} con número de serie allí"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Solo quedan {remaining} por facturar en el pedido"
-
-msgid "Only Carbon staff can change this. Restoring a backup never changes it."
-msgstr ""
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Solo se pueden editar los procedimientos en Borrador. Crear una nueva versión para cambiar un procedimiento Activo o Archivado."
@@ -26755,6 +26758,9 @@ msgstr "¿Quitar {deletingName} del plan?"
 msgid "Remove {email}"
 msgstr "Quitar {email}"
 
+msgid "Remove {entry}"
+msgstr ""
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "Quitar {itemLabel} {0}"
@@ -28563,12 +28569,6 @@ msgstr "Firma guardada"
 msgid "Saved tax code mapping"
 msgstr "Asignación de dispositivo guardada"
 
-msgid "Saved the sandbox allowlist"
-msgstr ""
-
-msgid "Saved the sandbox setting"
-msgstr ""
-
 msgid "Saved this document"
 msgstr "Se guardó este documento"
 
@@ -28583,6 +28583,9 @@ msgstr "Vistas guardadas"
 
 msgid "Saved Views"
 msgstr "Vistas Guardadas"
+
+msgid "Saved who sandbox emails can reach"
+msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Guardada. Deje en blanco para conservarla"
@@ -34146,6 +34149,12 @@ msgid "This company already synced with another Ramp environment"
 msgstr "Esta empresa ya se sincronizó con otro entorno de Ramp"
 
 msgid "This company is a sandbox"
+msgstr ""
+
+msgid "This company is now a sandbox"
+msgstr ""
+
+msgid "This company is now live"
 msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."

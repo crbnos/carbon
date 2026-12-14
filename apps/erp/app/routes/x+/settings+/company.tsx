@@ -31,7 +31,6 @@ import { useCompanySettings, useRouteData } from "~/hooks";
 import { useImplementationReopenItem } from "~/hooks/useImplementationNavItem";
 import {
   companyDetailsValidator,
-  companySandboxValidator,
   sandboxRecipientsValidator,
   sequenceWeekNumberingValidator
 } from "~/modules/settings/settings.models";
@@ -63,7 +62,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 const companySettingsForm = z.discriminatedUnion("intent", [
   companyDetailsValidator.extend({ intent: z.literal("about") }),
   sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") }),
-  companySandboxValidator.extend({ intent: z.literal("sandbox") }),
+  z.object({ intent: z.literal("sandbox"), enabled: z.string().optional() }),
   sandboxRecipientsValidator.extend({
     intent: z.literal("sandboxRecipients")
   })
@@ -80,7 +79,7 @@ export async function action(args: ActionFunctionArgs) {
   }
   if (input.data.intent === "sandbox") {
     return api.settings.updateCompanySandbox({
-      isSandbox: input.data.isSandbox
+      isSandbox: input.data.enabled === "true"
     });
   }
   if (input.data.intent === "sandboxRecipients") {

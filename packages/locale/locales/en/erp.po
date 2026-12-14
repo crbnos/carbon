@@ -2599,9 +2599,6 @@ msgstr "A sales request for quote (RFQ) is a customer inquiry for pricing on a s
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 
-msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
-msgstr "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
-
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 
@@ -12985,6 +12982,9 @@ msgstr "Emails"
 msgid "Emails go only to your team"
 msgstr "Emails go only to your team"
 
+msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
+msgstr "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
+
 msgid "Emails of the attendees (guests)"
 msgstr "Emails of the attendees (guests)"
 
@@ -13268,6 +13268,9 @@ msgstr "Enter a web address, such as https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Enter a YouTube video link"
+
+msgid "Enter an email address or an @domain"
+msgstr "Enter an email address or an @domain"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Enter an item and quantity yourself."
@@ -19992,6 +19995,9 @@ msgstr "Name an internal project owner with decision authority"
 msgid "Name the new element, then press Enter"
 msgstr "Name the new element, then press Enter"
 
+msgid "name@company.com or @company.com"
+msgstr "name@company.com or @company.com"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Names fill in wherever those roles are referenced across the hub."
 
@@ -22589,9 +22595,6 @@ msgstr "Only {quantity} with a serial number there"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Only {remaining} left to invoice on the order"
-
-msgid "Only Carbon staff can change this. Restoring a backup never changes it."
-msgstr "Only Carbon staff can change this. Restoring a backup never changes it."
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
@@ -26755,6 +26758,9 @@ msgstr "Remove {deletingName} from the plan?"
 msgid "Remove {email}"
 msgstr "Remove {email}"
 
+msgid "Remove {entry}"
+msgstr "Remove {entry}"
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "Remove {itemLabel} {0}"
@@ -28563,12 +28569,6 @@ msgstr "Saved signature"
 msgid "Saved tax code mapping"
 msgstr "Saved tax code mapping"
 
-msgid "Saved the sandbox allowlist"
-msgstr "Saved the sandbox allowlist"
-
-msgid "Saved the sandbox setting"
-msgstr "Saved the sandbox setting"
-
 msgid "Saved this document"
 msgstr "Saved this document"
 
@@ -28583,6 +28583,9 @@ msgstr "Saved views"
 
 msgid "Saved Views"
 msgstr "Saved Views"
+
+msgid "Saved who sandbox emails can reach"
+msgstr "Saved who sandbox emails can reach"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Saved. Leave blank to keep it"
@@ -34147,6 +34150,12 @@ msgstr "This company already synced with another Ramp environment"
 
 msgid "This company is a sandbox"
 msgstr "This company is a sandbox"
+
+msgid "This company is now a sandbox"
+msgstr "This company is now a sandbox"
+
+msgid "This company is now live"
+msgstr "This company is now live"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
