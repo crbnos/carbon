@@ -2642,9 +2642,7 @@ export function AssemblyView({
                             className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
                             content={stepDescription}
                             operationId={operationId}
-                            materials={{
-                              materials: allMaterials as JobMaterial[]
-                            }}
+                            materials={allMaterials as JobMaterial[]}
                             onIssue={(material) => {
                               setSelectedMaterial(material);
                               issueModal.onOpen();

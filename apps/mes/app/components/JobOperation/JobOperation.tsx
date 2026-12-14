@@ -45,6 +45,7 @@ import {
   IconButton,
   MENU_ITEM_SHORTCUTS,
   ScrollArea,
+  Skeleton,
   Separator,
   SidebarTrigger,
   Table,
@@ -2837,18 +2838,28 @@ export const JobOperation = ({
               </Suspense>
 
               <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <WorkInstruction
-                  className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  content={operation.workInstruction as JSONContent | null}
-                  operationId={operation.id}
-                  materials={materials}
-                  onIssue={openIssueModal}
-                  onScrap={(material) =>
-                    scrapParts.open(material.id ?? undefined)
-                  }
-                  onRequest={requestMaterial}
-                  disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
-                />
+                <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+                  <Await resolve={materials}>
+                    {(resolved) => (
+                      <WorkInstruction
+                        className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+                        content={
+                          operation.workInstruction as JSONContent | null
+                        }
+                        operationId={operation.id}
+                        materials={resolved.materials}
+                        onIssue={openIssueModal}
+                        onScrap={(material) =>
+                          scrapParts.open(material.id ?? undefined)
+                        }
+                        onRequest={requestMaterial}
+                        disabled={
+                          abilityBlocked || (writesBlocked && !shownUnitId)
+                        }
+                      />
+                    )}
+                  </Await>
+                </Suspense>
               </ScrollArea>
               {/* The Issue dialog lives with the materials table, which
                   this tab does not show. */}

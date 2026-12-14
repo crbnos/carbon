@@ -11,7 +11,6 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
-  Skeleton,
   useViewport
 } from "@carbon/react";
 import { formatQuantity } from "@carbon/utils/format";
@@ -22,7 +21,6 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
-  Suspense,
   useMemo,
   useRef,
   useState
@@ -33,7 +31,6 @@ import {
   LuPackageX,
   LuQrCode
 } from "react-icons/lu";
-import { Await } from "react-router";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
@@ -62,9 +59,7 @@ type WorkInstructionProps = {
   content: JSONContent | null | undefined;
   operationId: string;
   /** Deferred from a loader, or already in hand. */
-  materials:
-    | Promise<{ materials: JobMaterial[] }>
-    | { materials: JobMaterial[] };
+  materials: JobMaterial[];
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
   /** Ask the floor for the part, whether or not the job lists it. */
@@ -144,6 +139,9 @@ export function WorkInstruction({
   };
 
   const peek = target?.mode === "peek";
+  const material = target
+    ? materialForItem(materials, target.itemId, operationId)
+    : null;
   // Each hover renders again; the document only when its content changes.
   const html = useMemo(
     () =>
@@ -200,59 +198,38 @@ export function WorkInstruction({
               refocusChip.current = true;
             }}
           >
-            {/* The card shows at once; the job's figures fill in when the
-                materials arrive (they usually already have). */}
-            <Suspense
-              fallback={
-                <PartCard
-                  itemId={target.itemId}
-                  fallbackLabel={target.anchor.dataset.label}
-                  material={undefined}
-                />
+            <PartCard
+              itemId={target.itemId}
+              fallbackLabel={target.anchor.dataset.label}
+              material={material}
+              footer={
+                peek ? (
+                  <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                    {material ? (
+                      <Trans>Click to issue, scrap or request</Trans>
+                    ) : (
+                      <Trans>Click to request</Trans>
+                    )}
+                  </p>
+                ) : (
+                  <PartActions
+                    material={material}
+                    disabled={disabled}
+                    onIssue={run(onIssue)}
+                    onScrap={run(onScrap)}
+                    onRequest={() =>
+                      run(onRequest)({
+                        id: target.itemId,
+                        name:
+                          items.find((i) => i.id === target.itemId)?.name ||
+                          target.anchor.dataset.label ||
+                          ""
+                      })
+                    }
+                  />
+                )
               }
-            >
-              <Await resolve={materials}>
-                {(resolved) => {
-                  const name =
-                    items.find((i) => i.id === target.itemId)?.name ||
-                    target.anchor.dataset.label ||
-                    "";
-                  const material = materialForItem(
-                    resolved.materials,
-                    target.itemId,
-                    operationId
-                  );
-                  return (
-                    <PartCard
-                      itemId={target.itemId}
-                      fallbackLabel={target.anchor.dataset.label}
-                      material={material}
-                      footer={
-                        peek ? (
-                          <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                            {material ? (
-                              <Trans>Click to issue, scrap or request</Trans>
-                            ) : (
-                              <Trans>Click to request</Trans>
-                            )}
-                          </p>
-                        ) : (
-                          <PartActions
-                            material={material}
-                            disabled={disabled}
-                            onIssue={run(onIssue)}
-                            onScrap={run(onScrap)}
-                            onRequest={() =>
-                              run(onRequest)({ id: target.itemId, name })
-                            }
-                          />
-                        )
-                      }
-                    />
-                  );
-                }}
-              </Await>
-            </Suspense>
+            />
           </PopoverContent>
         )}
       </Popover>
@@ -310,8 +287,8 @@ function PartCard({
 }: {
   itemId: string;
   fallbackLabel?: string;
-  /** Undefined while the job's materials load; null when not one of them. */
-  material: JobMaterial | null | undefined;
+  /** Null when not one of the job's materials. */
+  material: JobMaterial | null;
   footer?: ReactNode;
 }) {
   const [items] = useItems();
@@ -343,9 +320,7 @@ function PartCard({
         )}
       </div>
 
-      {material === undefined ? (
-        <Skeleton className="mx-4 mt-3 h-14" />
-      ) : material === null ? (
+      {material === null ? (
         <p className="mx-4 mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
           <Trans>Not a material on this job.</Trans>
         </p>
@@ -358,11 +333,7 @@ function PartCard({
   );
 }
 
-function TrackingPill({
-  material
-}: {
-  material: JobMaterial | null | undefined;
-}) {
+function TrackingPill({ material }: { material: JobMaterial | null }) {
   if (material?.requiresSerialTracking) {
     return (
       <Pill>
