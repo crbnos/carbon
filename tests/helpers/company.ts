@@ -615,4 +615,35 @@ export async function createWorkCenter(f: Company): Promise<string> {
   return workCenter.id;
 }
 
+/** An employee of the company, active unless `active` is false. `employee`
+ *  and `employeeType` carry interceptors that need a company made by
+ *  onboarding, which a test's is not, so the rows go in with triggers off. */
+export async function createEmployee(
+  f: Company,
+  { active = true }: { active?: boolean } = {}
+): Promise<string> {
+  const id = `${f.prefix}-${testId()}`;
+  await f.db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values({
+        id,
+        email: `${id}@example.com`,
+        firstName: "Test",
+        lastName: "Employee"
+      })
+      .execute();
+    await trx
+      .insertInto("employeeType")
+      .values({ id, name: "Employee", companyId: f.companyId })
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({ id, employeeTypeId: id, companyId: f.companyId, active })
+      .execute();
+  });
+  return id;
+}
+
 export type Company = Awaited<ReturnType<typeof createCompany>>;

@@ -10,7 +10,10 @@
  * → "The sync job".
  */
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { lockWorkCenterDevice } from "@carbon/database/machine-time";
+import {
+  hasJobPauseHistory,
+  lockWorkCenterDevice
+} from "@carbon/database/machine-time";
 import {
   type MachineState,
   machineTimeRefusal,
@@ -340,7 +343,7 @@ export async function syncOeeDevice({
       ...new Set(loadRows.map((row) => row.jobOperationId))
     ];
     const pauseRows =
-      loadedOperationIds.length === 0
+      loadedOperationIds.length === 0 || !(await hasJobPauseHistory(trx))
         ? []
         : await trx
             .selectFrom("jobPause")

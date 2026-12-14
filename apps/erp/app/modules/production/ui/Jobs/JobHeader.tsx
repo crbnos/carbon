@@ -1574,7 +1574,7 @@ function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
 
 /** A machine sensor's time: the OEE sync writes it as the system user. */
 function isSensorTimer(timer: RunningTimers[number]) {
-  return timer.createdBy === "system";
+  return timer.type === "Machine" && timer.createdBy === "system";
 }
 
 function JobExpediteModal({

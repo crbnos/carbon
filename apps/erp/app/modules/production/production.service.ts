@@ -4638,35 +4638,57 @@ export async function updateJobStatus(
   const updated = !result.error && result.data.length > 0;
 
   if (prior.data) {
-    const moment = jobStatusMoment({
+    await raiseJobStatusMoment({
+      id,
+      companyId,
+      updatedBy,
+      source,
       updated,
       priorStatus: prior.data.status,
       status
     });
-    if (moment === "production.jobReleased") {
-      await raiseMoment("production.jobReleased", {
-        outputs: { job: { id }, releasedBy: { id: updatedBy } },
-        companyId,
-        actorId: updatedBy
-      });
-      // Same guard as the moment above: a real transition, never a re-save.
-      trackWorkEvent("job_released", {
-        companyId,
-        userId: updatedBy,
-        jobId: id,
-        priorStatus: prior.data.status,
-        source
-      });
-    } else if (moment === "production.jobHeld") {
-      await raiseMoment("production.jobHeld", {
-        outputs: { job: { id }, heldBy: { id: updatedBy } },
-        companyId,
-        actorId: updatedBy
-      });
-    }
   }
 
   return { ...result, updated };
+}
+
+/**
+ * Announces a job's status move once it is written: a release or a hold
+ * raises its workflow moment, and a release is tracked. A re-save or a
+ * refused move announces nothing (`jobStatusMoment`).
+ */
+export async function raiseJobStatusMoment(change: {
+  id: string;
+  companyId: string;
+  updatedBy: string;
+  source: JobSource;
+  updated: boolean;
+  priorStatus: (typeof jobStatuses)[number];
+  status: (typeof jobStatuses)[number];
+}) {
+  const { id, companyId, updatedBy, source, priorStatus } = change;
+  const moment = jobStatusMoment(change);
+  if (moment === "production.jobReleased") {
+    await raiseMoment("production.jobReleased", {
+      outputs: { job: { id }, releasedBy: { id: updatedBy } },
+      companyId,
+      actorId: updatedBy
+    });
+    // Same guard as the moment above: a real transition, never a re-save.
+    trackWorkEvent("job_released", {
+      companyId,
+      userId: updatedBy,
+      jobId: id,
+      priorStatus,
+      source
+    });
+  } else if (moment === "production.jobHeld") {
+    await raiseMoment("production.jobHeld", {
+      outputs: { job: { id }, heldBy: { id: updatedBy } },
+      companyId,
+      actorId: updatedBy
+    });
+  }
 }
 
 /**
@@ -4811,97 +4833,215 @@ export async function returnPickedRemaindersForOperation(
   );
 }
 
+/** The ids of the job's operations, as a subquery. */
+const jobOperationIdsOf = (
+  trx: KyselyTx,
+  args: { jobId: string; companyId: string }
+) =>
+  trx
+    .selectFrom("jobOperation")
+    .select("jobOperation.id")
+    .where("jobOperation.jobId", "=", args.jobId)
+    .where("jobOperation.companyId", "=", args.companyId);
+
 /**
- * Ends a cancelled or paused job's running timers, as End shift ends an
- * operator's: a cancelled job must not keep a machine busy, and a paused job
- * takes no new time. A batch timer is left running: it is shared with the
- * batch's other jobs. At a pause (`atPause`) the timers end where the pause
- * began (the open `jobPause`), the instant the sensor sync stops charging the
- * job; a timer that started after that ends at its own start. A cancel ends
- * them now and reads no pause history, so it works before that table's
- * migration applies (deploys are not ordered). Returns the ended ids, and
- * whether each holds time to post (its `duration`, in whole seconds, is
- * above zero).
- *
- * @param atPause - The job was just paused: end at its recorded pause.
+ * Takes the press locks a writer that ends a job's machine time takes first,
+ * one at a time in id order, so two such writers cannot deadlock: on each
+ * work center running the job's unbatched Machine time, or with one of its
+ * operations loaded, where a sensor sync holds them while it records.
+ */
+async function lockJobMachinePresses(
+  trx: KyselyTx,
+  args: { jobId: string; companyId: string }
+) {
+  const jobOperationIds = jobOperationIdsOf(trx, args);
+  const workCenters = await trx
+    .selectFrom("productionEvent")
+    .select("workCenterId")
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("type", "=", "Machine")
+    .where("workCenterId", "is not", null)
+    .where("jobOperationId", "in", jobOperationIds)
+    .union(
+      trx
+        .selectFrom("workCenterLoad")
+        .select("workCenterId")
+        .where("companyId", "=", args.companyId)
+        .where("unloadedAt", "is", null)
+        .where("jobOperationId", "in", jobOperationIds)
+    )
+    .execute();
+  const workCenterIds = [
+    ...new Set(
+      workCenters
+        .map((row) => row.workCenterId)
+        .filter((id): id is string => id !== null)
+    )
+  ].toSorted();
+  for (const workCenterId of workCenterIds) {
+    await lockMachinePress(trx, { workCenterId, companyId: args.companyId });
+  }
+}
+
+/**
+ * Ends the job's running timers at `endAt`, or at a timer's own start when it
+ * started later. A batch timer is left running: it is shared with the batch's
+ * other jobs. Returns the ended ids, and whether each holds time to post (its
+ * `duration`, in whole seconds, is above zero).
+ */
+function endJobTimers(
+  trx: KyselyTx,
+  args: {
+    jobId: string;
+    companyId: string;
+    userId: string;
+    endAt: RawBuilder<unknown>;
+  }
+) {
+  return trx
+    .updateTable("productionEvent")
+    .set({
+      endTime: sql<string>`GREATEST(${sql.ref("startTime")}, ${args.endAt})`,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("jobOperationId", "in", jobOperationIdsOf(trx, args))
+    .returning(["id", sql<boolean>`${sql.ref("duration")} > 0`.as("hasTime")])
+    .execute();
+}
+
+/**
+ * Ends a cancelled job's running timers now, as End shift ends an
+ * operator's: a cancelled job must not keep a machine busy.
  */
 export async function endOpenProductionEventsForJob(
   db: Kysely<KyselyDatabase>,
-  args: { jobId: string; companyId: string; userId: string; atPause: boolean }
+  args: { jobId: string; companyId: string; userId: string }
 ) {
   return withTransaction(db, async (trx) => {
-    const jobOperationIds = trx
-      .selectFrom("jobOperation")
-      .select("jobOperation.id")
-      .where("jobOperation.jobId", "=", args.jobId)
-      .where("jobOperation.companyId", "=", args.companyId);
-    // Every writer that ends machine time takes the press locks first, and
-    // a sensor sync holds them while it records: on each work center running
-    // the job's Machine time or with its operation loaded, so time a sync
-    // records there while the job pauses is seen and stopped here.
-    const workCenters = await trx
-      .selectFrom("productionEvent")
-      .select("workCenterId")
+    await lockJobMachinePresses(trx, args);
+    return endJobTimers(trx, {
+      ...args,
+      endAt: sql`${datetime.timestamp()}::timestamptz`
+    });
+  });
+}
+
+/**
+ * Pauses a job and stops its running timers in one transaction, so nothing
+ * records time on it between the two. The press locks come first, then the
+ * job's row: a pause waits for a sensor sync still recording, and changes
+ * nothing until it can stop the timers, the sensor's among them. They end at
+ * the instant the status write's interceptor stamps the pause with
+ * (`jobPause`). Never reads the pause history: deploys are not ordered, so
+ * this can run before that table exists.
+ *
+ * @param from - The statuses a pause may move the job from.
+ * @param confirmed - The caller agreed to stop the running timers. Without
+ * it, a job with any is not paused, and the timers are returned, read under
+ * the job's lock.
+ */
+export async function pauseJobAndStopTimers(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    jobId: string;
+    companyId: string;
+    userId: string;
+    from: readonly JobStatus[];
+    confirmed: boolean;
+  }
+): Promise<
+  | { notFound: true }
+  | { refused: true }
+  | {
+      unconfirmed: {
+        type: string | null;
+        jobOperation: { description: string | null };
+        workCenter: { name: string | null };
+      }[];
+    }
+  | { priorStatus: JobStatus; ended: { id: string; hasTime: boolean }[] }
+> {
+  return withTransaction(db, async (trx) => {
+    await lockJobMachinePresses(trx, args);
+    const job = await trx
+      .selectFrom("job")
+      .select("status")
+      .where("id", "=", args.jobId)
       .where("companyId", "=", args.companyId)
-      .where("endTime", "is", null)
-      .where("jobOperationBatchId", "is", null)
-      .where("type", "=", "Machine")
-      .where("workCenterId", "is not", null)
-      .where("jobOperationId", "in", jobOperationIds)
-      .union(
-        trx
-          .selectFrom("workCenterLoad")
-          .select("workCenterId")
-          .where("companyId", "=", args.companyId)
-          .where("unloadedAt", "is", null)
-          .where("jobOperationId", "in", jobOperationIds)
-      )
-      .execute();
-    const workCenterIds = [
-      ...new Set(
-        workCenters
-          .map((row) => row.workCenterId)
-          .filter((id): id is string => id !== null)
-      )
-    ].toSorted();
-    // One at a time, in id order, so two sweeps cannot deadlock.
-    for (const workCenterId of workCenterIds) {
-      await lockMachinePress(trx, { workCenterId, companyId: args.companyId });
+      .forUpdate()
+      .executeTakeFirst();
+    if (!job) return { notFound: true as const };
+    // Read under the row lock, so it holds through the write.
+    if (!args.from.includes(job.status)) return { refused: true as const };
+
+    if (!args.confirmed) {
+      const running = await trx
+        .selectFrom("productionEvent")
+        .innerJoin("jobOperation", (join) =>
+          join
+            .onRef("jobOperation.id", "=", "productionEvent.jobOperationId")
+            .onRef("jobOperation.companyId", "=", "productionEvent.companyId")
+        )
+        .leftJoin("workCenter", (join) =>
+          join
+            .onRef("workCenter.id", "=", "productionEvent.workCenterId")
+            .onRef("workCenter.companyId", "=", "productionEvent.companyId")
+        )
+        .select([
+          "productionEvent.type",
+          "jobOperation.description",
+          "workCenter.name as workCenterName"
+        ])
+        .where("productionEvent.companyId", "=", args.companyId)
+        .where("productionEvent.endTime", "is", null)
+        .where("productionEvent.jobOperationBatchId", "is", null)
+        .where("jobOperation.jobId", "=", args.jobId)
+        .execute();
+      if (running.length > 0) {
+        return {
+          unconfirmed: running.map((timer) => ({
+            type: timer.type,
+            jobOperation: { description: timer.description },
+            workCenter: { name: timer.workCenterName }
+          }))
+        };
+      }
     }
 
-    // Read in SQL: the pause's stamp keeps its microseconds, which a JS Date
-    // would drop, ending the timer just before the pause. Built here, run
-    // only at a pause.
-    const openPause = trx
-      .selectFrom("jobPause")
-      .select("jobPause.pausedAt")
-      .where("jobPause.jobId", "=", args.jobId)
-      .where("jobPause.companyId", "=", args.companyId)
-      .where("jobPause.resumedAt", "is", null);
-    const updatedAt = datetime.timestamp();
-    const endAt = args.atPause
-      ? sql`COALESCE((${openPause}), ${updatedAt}::timestamptz)`
-      : sql`${updatedAt}::timestamptz`;
-    return (
-      trx
-        .updateTable("productionEvent")
-        .set({
-          endTime: sql<string>`GREATEST(${sql.ref("startTime")}, ${endAt})`,
-          updatedBy: args.userId,
-          updatedAt
-        })
-        .where("companyId", "=", args.companyId)
-        .where("endTime", "is", null)
-        .where("jobOperationBatchId", "is", null)
-        .where("jobOperationId", "in", jobOperationIds)
-        // Posting reads the whole seconds of `duration`: a timer stopped under
-        // half a second after it started rounds to none.
-        .returning([
-          "id",
-          sql<boolean>`${sql.ref("duration")} > 0`.as("hasTime")
-        ])
-        .execute()
-    );
+    // One instant for the stop and the pause: the interceptor stamps the
+    // pause with it (`app.paused_at`), so each timer ends exactly where the
+    // pause begins and the sensor sync finds no time between the two.
+    const { rows } = await sql<{ at: string }>`
+      SELECT set_config('app.paused_at', clock_timestamp()::text, true) AS at
+    `.execute(trx);
+    const at = rows[0]?.at;
+    if (!at) throw new Error("Could not read the time");
+    const ended = await endJobTimers(trx, {
+      ...args,
+      endAt: sql`${at}::timestamptz`
+    });
+    const paused = await trx
+      .updateTable("job")
+      .set({
+        status: "Paused",
+        completedDate: null,
+        updatedBy: args.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .where("status", "in", jobStatus.from("Paused"))
+      .returning("id")
+      .executeTakeFirst();
+    await sql`SELECT set_config('app.paused_at', '', true)`.execute(trx);
+    if (!paused) return { refused: true as const };
+    return { priorStatus: job.status, ended };
   });
 }
 
@@ -4981,7 +5121,7 @@ export async function writeOpenMachineEvent(
   { id: string } | { busy: string } | { notFound: string } | { paused: true }
 > {
   const { companyId, event } = args;
-  return db.transaction().execute(async (trx) => {
+  return withTransaction(db, async (trx) => {
     await lockMachinePress(trx, {
       workCenterId: event.workCenterId,
       companyId
@@ -5164,7 +5304,7 @@ export async function writeProductionEvent(
   { id: string } | { notFound: string } | { busy: string } | { paused: true }
 > {
   const { companyId, userId, event } = args;
-  return db.transaction().execute(async (trx) => {
+  return withTransaction(db, async (trx) => {
     const locked = await lockJobsThenEvent(trx, {
       companyId,
       jobOperationId: event.jobOperationId,
@@ -16133,6 +16273,108 @@ export async function moveJobStatus(
   return { jobId, status: to };
 }
 
+/**
+ * Refuses an office time entry that names another company's work center, or
+ * someone who is not an employee of this company: both are single-column
+ * foreign keys, so the database takes either. An employee who has since left
+ * still counts, so their time can be entered after the fact. An edit is
+ * checked only for an employee it changes: one the entry already names stays.
+ * Pass `id` for an edit.
+ */
+export async function refuseForeignProductionEvent(
+  ctx: ServiceContext,
+  event: { workCenterId?: string; employeeId?: string },
+  id?: string
+): Promise<CarbonError | null> {
+  if (event.workCenterId) {
+    const foreign = await refuseUnlessOwned(ctx, "workCenter", {
+      id: event.workCenterId
+    });
+    if (foreign) return foreign;
+  }
+  if (!event.employeeId) return null;
+  if (id) {
+    const stored = await ctx.asSystem.supabase
+      .from("productionEvent")
+      .select("employeeId")
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (stored.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the time entry",
+        stored.error
+      );
+    }
+    if (stored.data?.employeeId === event.employeeId) return null;
+  }
+  const employee = await ctx.asSystem.supabase
+    .from("employee")
+    .select("id")
+    .eq("id", event.employeeId)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  if (employee.error) {
+    return ctx.error("internal", "Failed to read the employee", employee.error);
+  }
+  return employee.data
+    ? null
+    : ctx.error("rule", "Choose an employee of this company");
+}
+
+/**
+ * Moves a job operation's status with its job's row locked first, as every
+ * other writer of a job's time and status locks it (a Start, an office edit,
+ * MES Finish, batch completion). Done ends the operation's running timers
+ * and, on the job's last operation, locks and completes the job
+ * (`sync_finish_job_operation`): written without the job locked first, that
+ * order waits in a cycle with a writer holding the job. The move is guarded by
+ * the operation's machine; nothing returned means the operation is not found
+ * or cannot move to `status`.
+ */
+export async function setJobOperationStatusLocked(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    id: string;
+    status: Parameters<typeof jobOperationStatus.from>[0];
+  }
+): Promise<{ id: string } | undefined> {
+  return withTransaction(db, async (trx) => {
+    // FOR UPDATE, as the finish handler takes it: a weaker lock would be
+    // upgraded there, while another writer may hold a share of it.
+    await trx
+      .selectFrom("job")
+      .select("job.id")
+      .where(
+        "job.id",
+        "=",
+        trx
+          .selectFrom("jobOperation")
+          .select("jobOperation.jobId")
+          .where("jobOperation.id", "=", args.id)
+          .where("jobOperation.companyId", "=", args.companyId)
+      )
+      .where("job.companyId", "=", args.companyId)
+      .forUpdate()
+      .execute();
+    return trx
+      .updateTable("jobOperation")
+      .set({
+        status: args.status,
+        updatedBy: args.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", args.id)
+      .where("companyId", "=", args.companyId)
+      .where("status", "in", jobOperationStatus.from(args.status))
+      .returning("id")
+      .executeTakeFirst();
+  });
+}
+
 /** Post an ended event's time to the GL; a skip or failure is the reason, not an error. */
 export async function postEndedEvent(
   ctx: ServiceContext,
@@ -16153,6 +16395,24 @@ export async function postEndedEvent(
     return posting.data.reason ?? "unknown reason";
   }
   return null;
+}
+
+/**
+ * Posts the timers a pause or a cancel stopped, and returns the reasons a
+ * posting was skipped or failed. Batch timers are not stopped there, so each
+ * one with time posts; one stopped within half a second of its start rounds
+ * to none, which posting refuses.
+ */
+export async function postStoppedTimers(
+  ctx: ServiceContext,
+  ended: { id: string; hasTime: boolean }[]
+): Promise<string[]> {
+  const reasons: string[] = [];
+  for (const stopped of ended.filter((event) => event.hasTime)) {
+    const reason = await postEndedEvent(ctx, stopped.id);
+    if (reason) reasons.push(reason);
+  }
+  return reasons;
 }
 
 /**

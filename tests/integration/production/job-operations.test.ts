@@ -10,6 +10,7 @@ import { lockMachinePress } from "@carbon/database/machine-time";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
+  createEmployee,
   createJob,
   seed,
   USER,
@@ -29,7 +30,6 @@ import { unreachable } from "@tests/helpers/test-context";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
-import * as service from "~/modules/production/production.service";
 
 const JOBS = { "production.jobs": "all" } as const;
 const PRIORITIES = { "production.priorities": ["view", "update"] } as const;
@@ -185,8 +185,9 @@ describe("pausing and reopening a job", () => {
     expect(keptItsEnd).toEqual([{ id: ended.id }]);
   });
 
-  // The pause's stored start is where the sensor sync stops charging the job,
-  // so the timers it stops end at that same instant.
+  // The pause and the stop are one change, at one instant: a timer it stops
+  // ends exactly where the pause began, so no sliver between the two is left
+  // for the sensor sync to give to the job.
   test("pausing a job stops its timers where the pause began", async ({
     as,
     company
@@ -336,6 +337,214 @@ describe("pausing and reopening a job", () => {
     expect(stillRunning).toEqual([]);
   });
 
+  // The confirmation is decided under the job's lock: a timer that starts
+  // while an unconfirmed pause waits is named, never stopped unasked.
+  test("an unconfirmed pause that waited for a Start names the timer it started, and changes nothing", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    const [holder, monitor] = await Promise.all([connect(), connect()]);
+    let pausing: ReturnType<typeof production.pauseJob> | undefined;
+    let started = "";
+
+    await holder.transaction().execute(async (trx) => {
+      // A Start's job lock (`lockOperationJobs`), not yet committed.
+      await trx
+        .selectFrom("job")
+        .select("id")
+        .where("id", "=", jobId)
+        .where("companyId", "=", company.companyId)
+        .forNoKeyUpdate()
+        .execute();
+      let settled = false;
+      pausing = production
+        .pauseJob(as.employee(JOBS), { jobId })
+        .finally(() => {
+          settled = true;
+        });
+      await waitUntilAnyBlockedBy(
+        monitor,
+        await backendPid(trx),
+        () => settled
+      );
+      const event = await trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      started = event.id;
+    });
+
+    expect((await pausing)?.error?.category).toBe("conflict");
+    expect((await jobOf(company, jobId)).status).toBe("In Progress");
+    const running = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", started)
+      .where("endTime", "is", null)
+      .execute();
+    expect(running).toEqual([{ id: started }]);
+  });
+
+  // A pause takes the machine press locks before it changes anything: while
+  // it waits for a sensor sync the job is not paused yet, and a timer its
+  // operator ends meanwhile ends before the pause, never after it.
+  test("a pause waiting for a sensor sync leaves the job unpaused, and a timer ended meanwhile ends before the pause", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    const [labor] = await seed(company, async (trx) => {
+      await trx
+        .insertInto("workCenterLoad")
+        .values({
+          companyId: company.companyId,
+          workCenterId,
+          jobOperationId: operationId,
+          loadedAt: "2026-12-08T07:00:00.000Z"
+        })
+        .execute();
+      return trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .execute();
+    });
+    // The pause holds the company's connection while it waits, so the reads
+    // and the operator's End meanwhile use their own.
+    const [holder, monitor, operator] = await Promise.all([
+      connect(),
+      connect(),
+      connect()
+    ]);
+    let pausing: ReturnType<typeof production.pauseJob> | undefined;
+
+    await holder.transaction().execute(async (trx) => {
+      await lockMachinePress(trx, {
+        workCenterId,
+        companyId: company.companyId
+      });
+      let settled = false;
+      pausing = production
+        .pauseJob(as.employee(JOBS), { jobId, stopRunningTimers: true })
+        .finally(() => {
+          settled = true;
+        });
+      await waitUntilAnyBlockedBy(
+        monitor,
+        await backendPid(trx),
+        () => settled
+      );
+      expect(await jobOf({ ...company, db: monitor }, jobId)).toMatchObject({
+        status: "In Progress"
+      });
+      const ended = await production.endOperationTimer(
+        as.employee(JOBS, { pg: operator }),
+        { productionEventId: labor.id }
+      );
+      expect(ended.error).toBeNull();
+    });
+
+    expect((await pausing)?.data).toMatchObject({
+      status: "Paused",
+      stoppedTimers: 0
+    });
+    const { rows } = await sql<{ beforePause: boolean }>`
+      SELECT pe."endTime" <= jp."pausedAt" AS "beforePause"
+      FROM "productionEvent" pe, "jobPause" jp
+      WHERE pe."id" = ${labor.id} AND jp."jobId" = ${jobId}
+        AND jp."resumedAt" IS NULL
+    `.execute(company.db);
+    expect(rows).toEqual([{ beforePause: true }]);
+  });
+
+  // Every writer that marks an operation Done locks its job first, as a Start
+  // does, so the two wait for each other in turn instead of deadlocking.
+  test("marking an operation Done in the ERP waits for a Start that holds its job", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    const [holder, monitor] = await Promise.all([connect(), connect()]);
+    let done: ReturnType<typeof production.setJobOperationStatus> | undefined;
+
+    await holder.transaction().execute(async (trx) => {
+      // A Start's job lock (`lockOperationJobs`), not yet committed.
+      await trx
+        .selectFrom("job")
+        .select("id")
+        .where("id", "=", jobId)
+        .where("companyId", "=", company.companyId)
+        .forNoKeyUpdate()
+        .execute();
+      let settled = false;
+      done = production
+        .setJobOperationStatus(as.employee(JOBS), {
+          id: operationId,
+          status: "Done"
+        })
+        .finally(() => {
+          settled = true;
+        });
+      await waitUntilAnyBlockedBy(
+        monitor,
+        await backendPid(trx),
+        () => settled
+      );
+      // The Start's timer: its insert moves the operation In Progress.
+      await trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+
+    expect((await done)?.error).toBeNull();
+    const operation = await company.db
+      .selectFrom("jobOperation")
+      .select("status")
+      .where("id", "=", operationId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    expect(operation).toEqual({ status: "Done" });
+  });
+
   // Stopping someone's timer is confirmed first, from the API as on the screen.
   test("pausing a job with a running timer, unconfirmed, names the timer and changes nothing", async ({
     as,
@@ -418,7 +627,7 @@ describe("pausing and reopening a job", () => {
       jobOperationId: operationId,
       type: "Labor" as const,
       workCenterId,
-      employeeId: USER,
+      employeeId: await createEmployee(company),
       startTime: "2026-12-08T08:00:00.000Z",
       endTime: "2026-12-08T09:00:00.000Z"
     };
@@ -605,6 +814,7 @@ describe("pausing and reopening a job", () => {
     }) => {
       const { jobId, operationId } = await job(company, { status: "Ready" });
       const workCenterId = await createWorkCenter(company);
+      const employeeId = await createEmployee(company);
       const [holder, monitor] = await Promise.all([connect(), connect()]);
       let entry:
         | ReturnType<typeof production.createProductionEvent>
@@ -624,7 +834,7 @@ describe("pausing and reopening a job", () => {
             jobOperationId: operationId,
             type,
             workCenterId,
-            employeeId: USER,
+            employeeId,
             startTime: "2026-12-08T08:00:00.000Z"
           })
           .finally(() => {
@@ -831,53 +1041,6 @@ describe("pausing and reopening a job", () => {
     expect(moved).toEqual({ jobOperationId: other.operationId });
   });
 
-  // Posting refuses an event whose whole seconds round to none: a timer the
-  // sweep stops a moment after it started has no cost to post.
-  test("a timer stopped under half a second after it started has no time to post", async ({
-    company
-  }) => {
-    const { jobId, operationId } = await job(company, { status: "Paused" });
-    const workCenterId = await createWorkCenter(company);
-    await seed(company, async (trx) => {
-      await trx
-        .insertInto("productionEvent")
-        .values({
-          jobOperationId: operationId,
-          type: "Labor",
-          workCenterId,
-          startTime: "2026-12-08T08:00:00.000Z",
-          employeeId: USER,
-          companyId: company.companyId,
-          createdBy: USER
-        })
-        .execute();
-      // The pause began 0.2 s after the timer did.
-      await trx
-        .insertInto("jobPause")
-        .values({
-          companyId: company.companyId,
-          jobId,
-          pausedAt: "2026-12-08T08:00:00.200Z"
-        })
-        .onConflict((conflict) =>
-          conflict
-            .columns(["jobId", "companyId"])
-            .where("resumedAt", "is", null)
-            .doUpdateSet({ pausedAt: "2026-12-08T08:00:00.200Z" })
-        )
-        .execute();
-    });
-
-    const ended = await service.endOpenProductionEventsForJob(company.db, {
-      jobId,
-      companyId: company.companyId,
-      userId: USER,
-      atPause: true
-    });
-
-    expect(ended.map((stopped) => stopped.hasTime)).toEqual([false]);
-  });
-
   for (const [operation, status] of [
     ["pauseJob", "Draft"],
     ["resumeJob", "Draft"],
@@ -915,7 +1078,7 @@ describe("pausing and reopening a job", () => {
     as,
     company
   }) => {
-    const { jobId } = await job(company, { status: "Ready" });
+    const { jobId } = await job(company, { status: "Paused" });
     const caller = clientRefusing(async ({ method, path }) => {
       if (method === "PATCH" && path === "job") {
         await company.db
@@ -927,7 +1090,7 @@ describe("pausing and reopening a job", () => {
       return false;
     });
 
-    const result = await production.pauseJob(as.employee(JOBS, { caller }), {
+    const result = await production.resumeJob(as.employee(JOBS, { caller }), {
       jobId
     });
 
@@ -989,6 +1152,64 @@ describe("pausing and reopening a job", () => {
 
     expect(result.error?.category).toBe("rule");
     expect((await jobOf(company, jobId)).status).toBe("Paused");
+  });
+});
+
+describe("an office time entry", () => {
+  // The database's single-column foreign keys accept another company's work
+  // center and anyone's user id. An employee who has left still counts, so
+  // their time can be entered after the fact.
+  test("is refused for another company's work center or someone not its employee, and takes time for an employee who has left", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const { operationId } = await job(company, { status: "In Progress" });
+    const workCenterId = await createWorkCenter(company);
+    const foreignWorkCenterId = await createWorkCenter(otherCompany);
+    const former = await createEmployee(company, { active: false });
+    const entry = {
+      jobOperationId: operationId,
+      type: "Labor" as const,
+      workCenterId,
+      startTime: "2026-12-08T08:00:00.000Z",
+      endTime: "2026-12-08T09:00:00.000Z"
+    };
+
+    const refusals = [
+      await production.createProductionEvent(as.employee(JOBS), {
+        ...entry,
+        workCenterId: foreignWorkCenterId
+      }),
+      await production.createProductionEvent(as.employee(JOBS), {
+        ...entry,
+        employeeId: USER
+      })
+    ];
+    const backfilled = await production.createProductionEvent(
+      as.employee(JOBS),
+      { ...entry, employeeId: former }
+    );
+    expect(backfilled.error).toBeNull();
+    const moved = await production.updateProductionEvent(as.employee(JOBS), {
+      ...entry,
+      id: backfilled.data!.id,
+      employeeId: former,
+      workCenterId: foreignWorkCenterId
+    });
+
+    expect(refusals.map((result) => result.error?.category)).toEqual([
+      "notFound",
+      "rule"
+    ]);
+    expect(moved.error?.category).toBe("notFound");
+    const entries = await company.db
+      .selectFrom("productionEvent")
+      .select(["employeeId", "workCenterId"])
+      .where("jobOperationId", "=", operationId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    expect(entries).toEqual([{ employeeId: former, workCenterId }]);
   });
 });
 

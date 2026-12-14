@@ -734,15 +734,9 @@ export const cancelJob = defineServiceFn({
     try {
       const ended = await service.endOpenProductionEventsForJob(
         ctx.asSystem.pg,
-        { jobId, companyId, userId, atPause: false }
+        { jobId, companyId, userId }
       );
-      // Batch timers are not ended here, so every ended event with time
-      // posts; one stopped within half a second of its start has none.
-      const unposted: string[] = [];
-      for (const event of ended.filter((stopped) => stopped.hasTime)) {
-        const reason = await service.postEndedEvent(ctx, event.id);
-        if (reason) unposted.push(reason);
-      }
+      const unposted = await service.postStoppedTimers(ctx, ended);
       if (unposted.length > 0) {
         logger.error("Posting stopped timers failed after a cancel", {
           companyId,
@@ -797,14 +791,15 @@ export const cancelJob = defineServiceFn({
  *
  * @remarks
  * Only a Ready or In Progress job can be paused. A pause is a hold: the job
- * moves to Paused first, so no new time starts on it, then every timer still
- * running on its operations ends and its time is posted. Stopping those timers
- * is confirmed first: without `stopRunningTimers`, a job with running timers
- * is refused as a conflict, nothing changes, and the refusal names each timer. A batch's
- * shared timer keeps running, since it covers other jobs' operations too, and
- * needs no confirmation. The job's operations, picks and schedule stay as they
- * are. As with a cancel, when the timers cannot be stopped or their cost cannot
- * be posted, the job stays Paused and `warning` says so.
+ * moves to Paused and the timers running on its operations end, in one change,
+ * so no time is recorded on it after the pause; their time is posted after.
+ * Stopping those timers is confirmed first: without `stopRunningTimers`, a
+ * job with running timers is refused as a conflict, nothing changes, and the
+ * refusal names each timer. A batch's shared timer
+ * keeps running, since it covers other jobs' operations too, and needs no
+ * confirmation. The job's operations, picks and schedule stay as they are.
+ * When the cost of the stopped timers cannot be posted, the job stays Paused
+ * and `warning` says so.
  *
  * @param stopRunningTimers - Confirms that the pause stops the timers running on the job's operations.
  *
@@ -825,81 +820,55 @@ export const pauseJob = defineServiceFn({
       "In Progress"
     ] as const satisfies readonly JobStatus[];
     const refusal = "Only a Ready or In Progress job can be paused";
-    if (!stopRunningTimers) {
-      // Ask about running timers only for a job the pause can move.
-      const job = await ctx.asCaller.supabase
-        .from("job")
-        .select("status")
-        .eq("id", jobId)
-        .eq("companyId", companyId)
-        .maybeSingle();
-      if (job.error) {
-        return ctx.error("internal", "Failed to read the job", job.error);
-      }
-      if (!job.data) return ctx.error("notFound", "Job not found");
-      if (!(from as readonly string[]).includes(job.data.status)) {
-        return ctx.error("rule", refusal);
-      }
-      const running = await service.getJobRunningTimers(ctx.asCaller.supabase, {
-        jobId,
-        companyId
-      });
-      if (running.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the job's running timers",
-          running.error
-        );
-      }
-      const stopping = running.data.filter(
-        (timer) => !timer.jobOperationBatchId
-      );
-      if (stopping.length > 0) {
-        // A conflict, not a rule: the job page tells it apart from a status
-        // refusal and asks the person to confirm.
-        return ctx.error("conflict", service.pauseStopsTimersRefusal(stopping));
-      }
-    }
-    const paused = await service.moveJobStatus(ctx, jobId, {
-      from,
-      to: "Paused",
-      refusal
-    });
-    if (paused instanceof CarbonError) return paused;
-
-    let stoppedTimers = 0;
-    let warning: string | null = null;
+    let paused: Awaited<ReturnType<typeof service.pauseJobAndStopTimers>>;
     try {
-      const ended = await service.endOpenProductionEventsForJob(
-        ctx.asSystem.pg,
-        { jobId, companyId, userId, atPause: true }
-      );
-      stoppedTimers = ended.length;
-      // Batch timers are not ended here, so every ended event with time
-      // posts; one stopped within half a second of its start has none.
-      const unposted: string[] = [];
-      for (const event of ended.filter((stopped) => stopped.hasTime)) {
-        const reason = await service.postEndedEvent(ctx, event.id);
-        if (reason) unposted.push(reason);
-      }
-      if (unposted.length > 0) {
-        logger.error("Posting stopped timers failed after a pause", {
-          companyId,
-          jobId,
-          reasons: unposted
-        });
-        warning =
-          "The job is paused, but the cost of its stopped timers was not posted.";
-      }
+      paused = await service.pauseJobAndStopTimers(ctx.asSystem.pg, {
+        jobId,
+        companyId,
+        userId,
+        from,
+        confirmed: stopRunningTimers === true
+      });
     } catch (error) {
-      logger.error("Ending running timers failed after a pause", {
+      return ctx.error("internal", "Failed to pause the job", error);
+    }
+    if ("notFound" in paused) return ctx.error("notFound", "Job not found");
+    if ("refused" in paused) return ctx.error("rule", refusal);
+    if ("unconfirmed" in paused) {
+      // A conflict, not a rule: the job page tells it apart from a status
+      // refusal and asks the person to confirm.
+      return ctx.error(
+        "conflict",
+        service.pauseStopsTimersRefusal(paused.unconfirmed)
+      );
+    }
+
+    await service.raiseJobStatusMoment({
+      id: jobId,
+      companyId,
+      updatedBy: userId,
+      source: "erp",
+      updated: true,
+      priorStatus: paused.priorStatus,
+      status: "Paused"
+    });
+    let warning: string | null = null;
+    const unposted = await service.postStoppedTimers(ctx, paused.ended);
+    if (unposted.length > 0) {
+      logger.error("Posting stopped timers failed after a pause", {
         companyId,
         jobId,
-        error
+        reasons: unposted
       });
-      warning = "The job is paused, but its running timers were not stopped.";
+      warning =
+        "The job is paused, but the cost of its stopped timers was not posted.";
     }
-    return { ...paused, stoppedTimers, warning };
+    return {
+      jobId,
+      status: "Paused" as const,
+      stoppedTimers: paused.ended.length,
+      warning
+    };
   }
 });
 
@@ -1701,6 +1670,8 @@ export const moveScheduleJob = defineServiceFn({
  * saved and the reason is returned as `postingError`. On a work center set to
  * one job at a time, an entry that leaves Machine time open is refused while
  * another job's machine time runs there; a closed entry is allowed there.
+ * The work center must be this company's, and the employee one of its
+ * employees, active or not.
  *
  * @mcp
  */
@@ -1709,6 +1680,8 @@ export const createProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Create" },
 
   async run(ctx, { id: _id, ...event }) {
+    const foreign = await service.refuseForeignProductionEvent(ctx, event);
+    if (foreign) return foreign;
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
       .select("job(status)")
@@ -1780,7 +1753,9 @@ export const createProductionEvent = defineServiceFn({
  * time logged so far, and none of it changes until the job is resumed. The one
  * change allowed there closes a timer that still runs: only its `endTime` is
  * written, and only while every other field sent matches the stored event, so
- * stopping time is never blocked.
+ * stopping time is never blocked. The work center must be this company's,
+ * and an employee the edit names in place of the stored one must be one of
+ * its employees, active or not.
  *
  * @mcp
  */
@@ -1791,6 +1766,8 @@ export const updateProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
+    const foreign = await service.refuseForeignProductionEvent(ctx, event, id);
+    if (foreign) return foreign;
     // A paused job is on hold: the pause saved its time, and none of it
     // changes until it is resumed, on the event's job or the one it moves to.
     // Both writes read the status under the jobs' locks.
@@ -3547,22 +3524,18 @@ export const setJobOperationStatus = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, status }) {
-    const update = await ctx.asCaller.supabase
-      .from("jobOperation")
-      .update({
-        status,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .eq("id", id)
-      .eq("companyId", ctx.company.id)
-      .in("status", jobOperationStatus.from(status))
-      .select("id")
-      .maybeSingle();
-    if (update.error) {
-      return ctx.error("internal", "Failed to update status", update.error);
+    let updated: { id: string } | undefined;
+    try {
+      updated = await service.setJobOperationStatusLocked(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        id,
+        status
+      });
+    } catch (error) {
+      return ctx.error("internal", "Failed to update status", error);
     }
-    if (!update.data) {
+    if (!updated) {
       const current = await ctx.asCaller.supabase
         .from("jobOperation")
         .select("status")
@@ -3710,25 +3683,22 @@ export const completeOperation = defineServiceFn({
     );
     if (accounted < target) return { operationId, done: false, warning: null };
 
-    const finished = await ctx.asCaller.supabase
-      .from("jobOperation")
-      .update({
-        status: "Done",
-        updatedBy: userId,
-        updatedAt: datetime.timestamp()
-      })
-      .eq("id", operationId)
-      .eq("companyId", companyId)
-      .in("status", jobOperationStatus.from("Done"))
-      .select("id");
-    if (finished.error) {
+    let finished: { id: string } | undefined;
+    try {
+      finished = await service.setJobOperationStatusLocked(ctx.asSystem.pg, {
+        companyId,
+        userId,
+        id: operationId,
+        status: "Done"
+      });
+    } catch (error) {
       return ctx.error(
         "internal",
         "The quantity is recorded, but the operation could not be finished",
-        finished.error
+        error
       );
     }
-    if (finished.data.length === 0) {
+    if (!finished) {
       return ctx.error(
         "rule",
         `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`

@@ -1,6 +1,6 @@
 -- A job moving into Paused, or inserted Paused, opens a jobPause row; any
--- move out of Paused (a resume, a cancel, a completion) closes it
--- (sync_job_pause_history). The OEE
+-- move out of Paused (a resume, a cancel, a completion) closes it, or records
+-- an estimated one when none was open (sync_job_pause_history). The OEE
 -- sync reads these periods, since it runs after the machine time it records.
 -- A pause is stamped with the wall clock when the status changes, not the
 -- transaction's start: a pause can wait behind a Start's job-row lock.
@@ -112,6 +112,19 @@ BEGIN
   UPDATE job SET status = 'Completed' WHERE id = v_completed;
   v_state := pg_temp.pauses(v_completed);
   ASSERT v_state = 'closed', format('FAIL 6: completing a paused job left %s', v_state);
+
+  -- 7. A resume of a job with no recorded pause (restored from an older
+  -- backup) records the pause it can estimate, from the job's last change, so
+  -- the sync sees where the job resumed.
+  UPDATE job SET "updatedAt" = '2026-12-01T08:00:00Z' WHERE id = v_restored;
+  UPDATE job SET status = 'Ready' WHERE id = v_restored;
+  v_state := pg_temp.pauses(v_restored);
+  ASSERT v_state = 'closed', format('FAIL 7: resuming a job with no recorded pause left %s', v_state);
+  SELECT "pausedAt", "resumedAt" INTO v_paused_at, v_resumed_at FROM "jobPause" WHERE "jobId" = v_restored;
+  ASSERT v_paused_at = '2026-12-01T08:00:00Z'::timestamptz,
+    format('FAIL 7: the estimated pause began %s', v_paused_at);
+  ASSERT v_resumed_at >= v_before,
+    format('FAIL 7: resumed at %s, before this test ran', v_resumed_at);
 
   RAISE NOTICE 'ALL job-pause-history TESTS PASSED';
 END;

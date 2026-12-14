@@ -47,18 +47,23 @@ export async function action(args: ActionFunctionArgs) {
       // conflict. Then list them, so the person sees whose work stops and
       // confirms. Any other refusal is shown as it is.
       const stopRunningTimers = input.data.stopRunningTimers === "true";
-      const result = await api.production.pauseJob({
-        jobId,
-        stopRunningTimers
-      });
-      if (!stopRunningTimers && result.error?.category === "conflict") {
-        const timers = await api.production.getJobRunningTimers({ jobId });
-        if (timers.error) return timers;
-        if (timers.data.some((timer) => !timer.jobOperationBatchId)) {
-          return { runningTimers: timers.data };
-        }
+      const pause = () => api.production.pauseJob({ jobId, stopRunningTimers });
+      const stopping = (timers: { jobOperationBatchId: string | null }[]) =>
+        timers.some((timer) => !timer.jobOperationBatchId);
+      let result = await pause();
+      if (stopRunningTimers || result.error?.category !== "conflict") {
+        return result;
       }
-      return result;
+      let timers = await api.production.getJobRunningTimers({ jobId });
+      if (timers.error) return timers;
+      if (!stopping(timers.data)) {
+        // The timers it named stopped before they were listed: ask again.
+        result = await pause();
+        if (result.error?.category !== "conflict") return result;
+        timers = await api.production.getJobRunningTimers({ jobId });
+        if (timers.error) return timers;
+      }
+      return stopping(timers.data) ? { runningTimers: timers.data } : result;
     }
     case "Ready":
       return api.production.resumeJob({ jobId });
