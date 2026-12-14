@@ -18,6 +18,7 @@ import {
   getAvailableCreditsForParty,
   getAvailableOnAccountCredit,
   getAvailableOnAccountCreditSources,
+  getMemoApplications,
   getOpenPurchaseInvoicesForSupplier,
   getOpenSalesInvoicesForCustomer,
   replaceInvoiceSettlements,
@@ -1312,4 +1313,53 @@ test("changing a draft payment to a supplier clears its customer", async ({
       .where("id", "=", id)
       .executeTakeFirstOrThrow()
   ).toEqual({ customerId: null, supplierId });
+});
+
+// A memo's id reaches the reader from the URL, and the service role reads
+// every company: the company filter is what keeps another company's out.
+test("a memo's applications are its own company's, and one applied through a payment counts once the payment posts", async ({
+  client,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const otherCompany = await createInvoicedCompany(db);
+  const memoId = await memo(company);
+  const apply = (f: InvoicedCompany, appliedAmount: number, via?: string) =>
+    settle(f, {
+      memoId,
+      appliedViaPaymentId: via,
+      targetSalesInvoiceId: f.invoiceId,
+      sourceAmount: appliedAmount,
+      appliedAmount
+    });
+  await apply(company, 1);
+  for (const [status, amount] of [
+    ["Posted", 2],
+    ["Draft", 3]
+  ] as const)
+    await apply(
+      company,
+      amount,
+      await company.payment({ status, noApplication: true })
+    );
+  // Another company's rows under this memo's id, and a credit applied
+  // through another company's posted payment, are not this memo's.
+  await apply(otherCompany, 4);
+  await apply(
+    company,
+    5,
+    await otherCompany.payment({ status: "Posted", noApplication: true })
+  );
+
+  const result = await getMemoApplications(client, company.companyId, memoId);
+
+  expect(result.error).toBeNull();
+  expect(
+    result.data
+      ?.map((row) => [row.appliedAmount, row.target.id])
+      .sort(([a], [b]) => Number(a) - Number(b))
+  ).toEqual([
+    [1, company.invoiceId],
+    [2, company.invoiceId]
+  ]);
 });

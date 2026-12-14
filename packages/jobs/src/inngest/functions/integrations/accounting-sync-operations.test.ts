@@ -2,14 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import {
   RatelimitError,
   resolvePostingSyncSettings,
   resolveSyncConfig
 } from "@carbon/ee/accounting";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { RetryAfterError } from "inngest";
 import { describe, expect, it } from "vitest";
 import {
@@ -31,7 +29,7 @@ import {
   mergePostingSyncReconciliation,
   mergePullCursor,
   partitionConsolidationOperations,
-  planJournalPostingOperation,
+  planJournalPostingFromState,
   shouldEnqueueMissingDocument,
   toInngestRetry,
   toIsoDateString
@@ -663,72 +661,24 @@ describe("mergePullCursor", () => {
 
 // ── v3 posting dispositions (plan) ─────────────────────────
 
-/** Client that throws if touched — non-Payment paths must not query. */
-const untouchableClient = new Proxy(
-  {},
-  {
-    get() {
-      throw new Error("planJournalPostingOperation touched the client");
-    }
-  }
-) as SupabaseClient<Database>;
-
-const postingEnabledMetadata = (overrides?: {
-  postingSync?: Record<string, unknown>;
-  entities?: Record<string, Record<string, unknown>>;
-}) => ({
-  syncConfig: {
-    entities: {
-      journalEntry: { enabled: true, direction: "push-to-accounting" },
-      ...(overrides?.entities ?? {})
-    }
-  },
-  settings: {
-    postingSync: { enabled: true, ...(overrides?.postingSync ?? {}) }
-  }
-});
-
-/**
- * Delegation is resolved by the CALLER, so these tests supply the
- * carbon-owned state directly — which is also what keeps
- * planJournalPostingOperation client-free (pinned by `untouchableClient`).
- */
-const carbonOwnedState = (metadata: unknown) => ({
-  settings: asCarbonOwnedSettings(resolvePostingSyncSettings(metadata)),
-  syncConfig: resolveSyncConfig(metadata)
-});
-
-const CARBON_OWNED = carbonOwnedState(null);
-
-describe("planJournalPostingOperation", () => {
-  it("skips non-posting events without touching the policy", async () => {
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: CARBON_OWNED,
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_1",
-        new: { id: "je_1", status: "Draft" },
-        old: null
+describe("planJournalPostingFromState", () => {
+  it("suffixes reversal pushes and stamps reversal metadata", () => {
+    const { settings, syncConfig } = {
+      settings: asCarbonOwnedSettings(resolvePostingSyncSettings(null)),
+      syncConfig: resolveSyncConfig(null)
+    };
+    const plan = planJournalPostingFromState({
+      journalId: "je_1",
+      sourceType: "Purchase Receipt",
+      reversal: true,
+      settings,
+      docSync: {
+        invoiceEnabled: syncConfig.entities.invoice.enabled,
+        billEnabled: syncConfig.entities.bill.enabled
       },
-      integrationMetadata: postingEnabledMetadata()
-    });
-    expect(plan.action).toBe("skip");
-  });
-
-  it("suffixes reversal pushes and stamps reversal metadata", async () => {
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: CARBON_OWNED,
-      companyId: "co_1",
-      event: {
-        operation: "UPDATE",
-        recordId: "je_1",
-        new: { id: "je_1", status: "Reversed", sourceType: "Purchase Receipt" },
-        old: { id: "je_1", status: "Posted" }
-      },
-      integrationMetadata: postingEnabledMetadata()
+      paymentFamily: null,
+      inventoryAdjustmentEntitySyncEnabled:
+        syncConfig.entities.inventoryAdjustment.enabled
     });
 
     expect(plan).toEqual({

@@ -22,6 +22,8 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - A permission update with no `actorId` writes nothing (`src/inngest/functions/tasks/update-permissions.ts`).
 - Project billing runs before contract billing, because the contract step ends a contract past its end date (`src/inngest/functions/scheduled/recurring-billing.ts`).
 - One failed source or step of the daily billing job never skips the others (same file).
+- A company's bucket is drained by listing before it is deleted, never with `emptyBucket`, and a failed drain keeps the bucket and the company (`removeCompanyFiles`, `src/inngest/functions/scheduled/purge-company.ts`).
+- A workflow calculation whose read throws fails its node, never the walk (`runOperation`, `src/workflows/actions/operations.ts`).
 - The step ids, their order and the result shape of the Ramp coordinator (`src/inngest/functions/integrations/ramp-sync.ts`) stay as they are when a family module changes.
 
 ## Where to start reading

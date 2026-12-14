@@ -5,11 +5,11 @@
 import { getLogger } from "@carbon/logger";
 import {
   type DatabaseConnection,
-  type Driver,
   Kysely,
   type KyselyConfig,
   PostgresAdapter,
   type PostgresDialectConfig,
+  PostgresDriver,
   PostgresIntrospector,
   PostgresQueryCompiler,
   type Transaction
@@ -169,10 +169,6 @@ function createPostgresConnectionPool(connections: number): pg.Pool {
   return pool;
 }
 
-interface PgDriverConstructor {
-  new (config: PostgresDialectConfig): Driver;
-}
-
 const MAPPED = Symbol("errors mapped");
 
 // A query's error leaves the connection as a DatabaseError. Kysely gives
@@ -203,7 +199,6 @@ function mapErrors(connection: DatabaseConnection): DatabaseConnection {
 
 export function getPostgresClient<D = KyselyDatabase>(
   pool: PostgresDialectConfig["pool"],
-  driver: PgDriverConstructor,
   log?: KyselyConfig["log"]
 ): Kysely<D> {
   return new Kysely<D>({
@@ -211,7 +206,7 @@ export function getPostgresClient<D = KyselyDatabase>(
     dialect: {
       createAdapter: () => new PostgresAdapter(),
       createDriver: () => {
-        const instance = new driver({ pool });
+        const instance = new PostgresDriver({ pool });
         const acquire = instance.acquireConnection.bind(instance);
         // A failure to connect at all is the database's too.
         instance.acquireConnection = async () => {

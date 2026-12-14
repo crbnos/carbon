@@ -22,7 +22,7 @@ import {
 } from "@carbon/stripe/connect.server";
 import { datetime } from "@carbon/utils/datetime";
 import { fromAbsolute, toCalendarDate } from "@internationalized/date";
-import { PostgresDriver, sql } from "kysely";
+import { sql } from "kysely";
 import { createMappingService } from "../accounting/index";
 
 const logger = getLogger("ee", "stripe-connect", "payments");
@@ -33,7 +33,7 @@ const SYSTEM_USER = "system";
 // Settlement replacement and the post-payment / void server functions run
 // their transactions on this client, over the process pool.
 const _pool = getProcessPool();
-const _db = getPostgresClient<KyselyDatabase>(_pool, PostgresDriver);
+const _db = getPostgresClient<KyselyDatabase>(_pool);
 
 export type StripeConnectPaymentResult =
   | { status: "recorded"; paymentId: string }
