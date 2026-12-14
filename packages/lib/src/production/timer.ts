@@ -392,7 +392,9 @@ export async function startOperationTimer(
 
 /**
  * Starts the operator's timer the first time an operation is opened, so
- * nobody has to remember to press Start. Does nothing once anyone has clocked
+ * nobody has to remember to press Start. Only while the company has it on
+ * (`autoStartOperationTimer`); the caller decides which opens count (the MES:
+ * console terminals only). Does nothing once anyone has clocked
  * time on the operation, once it is Done or Canceled, or for a batch member
  * (the batch owns its timer).
  * The type is the first the operation plans: Setup, then Labor, then Machine;
@@ -409,7 +411,12 @@ export async function autoStartOperationTimer(
 ) {
   const { serviceRole } = deps;
   const { companyId, jobOperationId } = input;
-  const [operation, clocked] = await Promise.all([
+  const [settings, operation, clocked] = await Promise.all([
+    serviceRole
+      .from("companySettings")
+      .select("autoStartOperationTimer")
+      .eq("id", companyId)
+      .maybeSingle(),
     serviceRole
       .from("jobOperation")
       .select("status, setupTime, laborTime, machineTime, jobOperationBatchId")
@@ -423,14 +430,15 @@ export async function autoStartOperationTimer(
       .eq("companyId", companyId)
       .limit(1)
   ]);
-  if (operation.error || clocked.error) {
+  if (settings.error || operation.error || clocked.error) {
     return refuse("internal", "Failed to start event", {
-      cause: operation.error ?? clocked.error
+      cause: settings.error ?? operation.error ?? clocked.error
     });
   }
   if (!operation.data) return refuse("notFound", "Job operation not found");
   const { status, jobOperationBatchId } = operation.data;
   if (
+    settings.data?.autoStartOperationTimer !== true ||
     jobOperationBatchId ||
     status === "Done" ||
     status === "Canceled" ||

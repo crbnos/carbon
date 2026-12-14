@@ -486,7 +486,7 @@ export default function ProductionSettingsRoute() {
                 <VStack className="items-start" spacing={1}>
                   <span className="font-medium">
                     {autoStartOperationTimer ? (
-                      <Trans>The timer starts automatically</Trans>
+                      <Trans>Console terminals start the timer</Trans>
                     ) : (
                       <Trans>The timer starts manually</Trans>
                     )}
@@ -494,8 +494,9 @@ export default function ProductionSettingsRoute() {
                   <span className="text-sm text-muted-foreground">
                     {autoStartOperationTimer ? (
                       <Trans>
-                        Opening an operation starts its timer, so time is
-                        tracked from the moment work begins.
+                        The first time an operator opens an operation on a
+                        console terminal, its timer starts, so time is tracked
+                        from the moment work begins.
                       </Trans>
                     ) : (
                       <Trans>
@@ -507,7 +508,7 @@ export default function ProductionSettingsRoute() {
                 </VStack>
                 <Switch
                   checked={autoStartOperationTimer}
-                  aria-label={t`Start the timer automatically`}
+                  aria-label={t`Start the timer on a console terminal`}
                   onCheckedChange={handleOperationTimerToggle}
                   disabled={isToggling}
                 />

@@ -3504,6 +3504,9 @@ msgstr "शीर्षक जोड़ें"
 msgid "Add Invoice"
 msgstr "चालान जोड़ें"
 
+msgid "Add it to your app's redirect URLs."
+msgstr "इसे अपने ऐप के रीडायरेक्ट URL में जोड़ें।"
+
 msgid "Add Item"
 msgstr "आइटम जोड़ें"
 
@@ -7076,6 +7079,9 @@ msgstr "कार्बन क्लाइंट नहीं मिला"
 msgid "Carbon column"
 msgstr "कार्बन कॉलम"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon सहेजा गया क्लाइंट सीक्रेट नहीं पढ़ सका। Ramp को फिर से कनेक्ट करें।"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon को आपकी कंपनी के तरीके से कॉन्फ़िगर किया गया है, आपका डेटा लोड किया गया है, और आपकी टीम इसे उपयोग करने में आत्मविश्वास रखती है। जब यह सच हो, तो आप लाइव जाने के लिए तैयार हैं।"
 
@@ -7102,6 +7108,9 @@ msgstr "Carbon पार्ट नंबर, फिर आपूर्तिक�
 
 msgid "Carbon Posted"
 msgstr "Carbon पोस्ट किया गया"
+
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon, {integrationName} का डेमो डेटा इस कंपनी की खाता-बही में पोस्ट करता है, और वह वहीं रहता है। सैंडबॉक्स को केवल परीक्षण कंपनी से कनेक्ट करें।"
 
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon इस दिन पर या उसके बाद की तारीख वाले प्रत्येक दस्तावेज़ को पोस्ट करता है। वर्तमान अवधि के पहले दिन या इससे पहले की 3 अवधियों में से एक को चुनें।"
@@ -7137,6 +7146,9 @@ msgstr "Carbon-only · इस ग्राहक के लिए वास्�
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon-only · ग्राहक यह पाठ देखता है, लॉक किया गया।"
 
+msgid "Carbon's {integrationName} app"
+msgstr "Carbon का {integrationName} ऐप"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbon की डिफ़ॉल्ट पासवर्ड रहित साइन-इन: ईमेल से भेजा गया एक बार इस्तेमाल होने वाला लिंक जो खोलने पर आपको साइन इन कर देता है, याद रखने या लीक होने के लिए कोई पासवर्ड नहीं।"
 
@@ -7148,6 +7160,9 @@ msgstr "Carbon की योजना आपूर्ति को मांग 
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "कार्बन का उत्पादन आदेश — एक कार्य अपनी प्रतिलिपि की गई विधि और रूटिंग से एक आइटम की मात्रा बनाता है।"
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "Carbon का Ramp ऐप यहाँ उपलब्ध नहीं है"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbon का शॉप फ्लोर ऐप जहां ऑपरेटर ऑपरेशन चलाते हैं, मात्रा की रिपोर्ट करते हैं, सामग्री निर्गम करते हैं, और जारी जॉब के विरुद्ध रीयल टाइम में समय दर्ज करते हैं।"
@@ -7645,6 +7660,9 @@ msgstr "इस रिटर्न में पंक्तियाँ कै�
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "किसी दूसरी जगह भेजने के लिए स्टॉक पर “स्थानांतरित करें” चुनें, या स्टॉक की ज़रूरत वाली भंडारण इकाई पर “भरें” चुनें."
 
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "उत्पादन या सैंडबॉक्स चुनें, फिर दोबारा कनेक्ट करें।"
+
 msgid "Choose Return To for {unitName}"
 msgstr "{unitName} के लिए रिटर्न स्थान चुनें"
 
@@ -7710,6 +7728,9 @@ msgstr "अपनी शैली चुनें"
 
 msgid "Chosen"
 msgstr "चुना गया"
+
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "कनेक्ट करते समय चुना गया और इस इंस्टॉल के लिए तय। दस्तावेज़ सिंक होने के बाद, यह परिवेश इस कंपनी के लिए तय हो जाता है।"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "जब आप कनेक्ट किए थे तब चुना गया था और इस इंस्टॉल के लिए तय किया गया है। इसे बदलने के लिए, अनइंस्टॉल करें और एक अलग मोड में फिर से कनेक्ट करें।"
@@ -7813,6 +7834,12 @@ msgstr "प्रतिस्थापित करने के लिए क�
 msgid "Click to rename"
 msgstr "नाम बदलने के लिए क्लिक करें"
 
+msgid "Client ID"
+msgstr "क्लाइंट ID"
+
+msgid "Client secret"
+msgstr "क्लाइंट सीक्रेट"
+
 msgid "CLIN"
 msgstr "CLIN"
 
@@ -7879,6 +7906,9 @@ msgstr "रिपोर्ट बंद करें"
 
 msgid "Close Status"
 msgstr "स्थिति बंद करें"
+
+msgid "Close the dialog and connect again."
+msgstr "संवाद बंद करें और फिर से कनेक्ट करें।"
 
 msgid "Closed"
 msgstr "बंद"
@@ -8460,6 +8490,9 @@ msgstr "मैपिंग की पुष्टि करें"
 msgid "Confirm Skip"
 msgstr "छोड़ने की पुष्टि करें"
 
+msgid "Confirm this is a test company"
+msgstr "पुष्टि करें कि यह एक परीक्षण कंपनी है"
+
 msgid "Confirm version {version}"
 msgstr "संस्करण {version} की पुष्टि करें"
 
@@ -8502,6 +8535,9 @@ msgstr "कनेक्ट करें"
 msgid "Connect {appName}"
 msgstr "{appName} कनेक्ट करें"
 
+msgid "Connect {integrationName}"
+msgstr "{integrationName} कनेक्ट करें"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Carbon को अपने लेखांकन, परियोजना प्रबंधन, और CAD उपकरणों और बहुत कुछ से जोड़ें।"
 
@@ -8514,6 +8550,9 @@ msgstr "Linear समस्या से कनेक्ट करें"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "मशीन मॉनिटरिंग डिवाइस को वर्क सेंटर से कनेक्ट करें ताकि मशीन समय लोड किए गए ऑपरेशन के विरुद्ध रिकॉर्ड किया जाए।"
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "उस परिवेश में Ramp कनेक्ट करें, या इसके लिए कोई दूसरी कंपनी उपयोग करें।"
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "पहले सेटिंग्स → एकीकरण के तहत Slack कनेक्ट करें।"
 
@@ -8525,6 +8564,12 @@ msgstr "कोई शर्त मेल नहीं खाने पर चल
 
 msgid "Connect the outside tools your company already runs on"
 msgstr "उन बाहरी उपकरणों को कनेक्ट करें जो आपकी कंपनी पहले से चला रही है"
+
+msgid "Connect this integration first"
+msgstr "पहले इस एकीकरण को कनेक्ट करें"
+
+msgid "Connect this integration from Install"
+msgstr "इंस्टॉल से यह एकीकरण कनेक्ट करें"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "अपने आइडेंटिटी प्रदाता को जोड़ें इसके मेटाडेटा URL या इसके कच्चे मेटाडेटा XML को पेस्ट करके — इन दोनों में से केवल एक।"
@@ -8565,6 +8610,9 @@ msgstr "कंसोल ऑपरेटर"
 
 msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
+
+msgid "Console terminals start the timer"
+msgstr ""
 
 msgid "Construction in Progress"
 msgstr "निर्माण प्रगति में"
@@ -9037,6 +9085,9 @@ msgstr "उद्धरण संख्या कॉपी करें"
 msgid "Copy quote unique identifier"
 msgstr "कोटेशन की विशिष्ट पहचान नकल करें"
 
+msgid "Copy redirect URL"
+msgstr "रीडायरेक्ट URL कॉपी करें"
+
 msgid "Copy return number"
 msgstr "रिटर्न नंबर कॉपी करें"
 
@@ -9401,6 +9452,12 @@ msgstr "प्रदाता के आयाम लक्ष्य लोड �
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "प्रदाता की कर दरें लोड नहीं हो सकीं — कनेक्शन की जांच करें और पुनः लोड करें।"
 
+msgid "Couldn't read the connect form"
+msgstr "कनेक्ट फ़ॉर्म पढ़ा नहीं जा सका"
+
+msgid "Couldn't read your Ramp app"
+msgstr "आपका Ramp ऐप पढ़ा नहीं जा सका"
+
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "कार्य पुनर्निर्धारित नहीं हो सका। कृपया पुनः प्रयास करें।"
 
@@ -9424,6 +9481,9 @@ msgstr "{name} कनेक्शन शुरू नहीं किया ज�
 
 msgid "Couldn't start the authorization."
 msgstr "प्राधिकरण शुरू नहीं किया जा सका।"
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Ramp कनेक्शन शुरू नहीं हो सका"
 
 msgid "Count"
 msgstr "गिनती"
@@ -13215,6 +13275,9 @@ msgstr "डेबिट्स को सकारात्मक और क्�
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "बताएँ कि {lotSize} के लॉट में से कितना उत्तीर्ण हुआ। स्वीकृत मात्रा पुटअवे के लिए तैयार है। बाकी इसकी NCR बंद होने तक रोका रहता है।"
 
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "क्लाइंट ID और क्लाइंट सीक्रेट वैसे ही दर्ज करें जैसे Ramp उन्हें दिखाता है, फिर दोबारा कनेक्ट करें।"
+
 msgid "Enter number…"
 msgstr "संख्या दर्ज करें…"
 
@@ -13314,6 +13377,9 @@ msgstr "प्रविष्टि अपडेट की गई"
 
 msgid "Entry window (days)"
 msgstr "प्रविष्टि विंडो (दिन)"
+
+msgid "Environment"
+msgstr "परिवेश"
 
 msgid "Environmental"
 msgstr "पर्यावरणीय"
@@ -14704,6 +14770,9 @@ msgstr "अचल संपत्तियाँ मौजूद हैं"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "निर्धारित लागत परिशोधन विचलन जब बैच आकार सामान्य से भिन्न हो"
+
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "इस इंस्टॉल के लिए तय। दस्तावेज़ सिंक होने के बाद, यह परिवेश इस कंपनी के लिए तय हो जाता है।"
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "एक बार लेखा अवधियों को पोस्ट किया जाने या बंद किए जाने के बाद निर्धारित। इसे बदलने के लिए सभी खुली अवधियों को हटाएँ।"
@@ -17129,6 +17198,9 @@ msgstr "समस्याएं: इकाइयां होल्ड पर �
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "यह अपनी प्राप्तियाँ {receipts} भी प्रतिवर्तित करता है: वे जो स्टॉक लाई थीं, उसे निकाल दिया जाता है और उनकी पोस्टिंग प्रतिवर्तित कर दी जाती है। यदि उस स्टॉक का तब से उपयोग हो चुका है, तो यह अस्वीकार कर दिया जाता है।"
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "यह केवल Ramp के उत्पादन परिवेश से कनेक्ट होता है। अपना Ramp ऐप इस्तेमाल करें।"
+
 msgid "It could not start. Try again."
 msgstr "यह शुरू नहीं हो सका। फिर से प्रयास करें।"
 
@@ -17296,6 +17368,9 @@ msgstr "इसकी राशियां वापस चली जाती �
 
 msgid "Its design may change before the change notice is released."
 msgstr "इसकी डिजाइन परिवर्तन सूचना जारी होने से पहले बदल सकती है।"
+
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "इसका Ramp ऐप बदला गया था या सहेजा नहीं गया। Ramp को फिर से कनेक्ट करें।"
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "इसका राजस्व उस पर वापस जाता है जो प्रत्येक पंक्ति को मान्यता देने के लिए बाकी है।"
@@ -21470,6 +21545,9 @@ msgstr "कोई कोटेशन कारण नहीं"
 msgid "No Quote Reasons"
 msgstr "कोई कोटेशन कारण नहीं"
 
+msgid "No Ramp environment chosen"
+msgstr "कोई Ramp परिवेश नहीं चुना गया"
+
 msgid "No rate"
 msgstr "कोई दर नहीं"
 
@@ -21903,6 +21981,9 @@ msgstr "पर्याप्त यूनिट डेटा नहीं"
 
 msgid "Not feasible"
 msgstr "संभव नहीं"
+
+msgid "Not for a company with real books"
+msgstr "असली खाता-बही वाली कंपनी के लिए नहीं"
 
 msgid "Not funded"
 msgstr "वित्त पोषित नहीं"
@@ -22847,9 +22928,6 @@ msgstr "खुला हुआ"
 
 msgid "Opening"
 msgstr "शुरुआती"
-
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "किसी ऑपरेशन को खोलने से इसका टाइमर शुरू हो जाता है, इसलिए काम शुरू होने के समय से समय ट्रैक किया जाता है।"
 
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "इस संपत्ति को Carbon में जोड़े जाने से पहले दर्ज मूल्यह्रास का प्रारंभिक शेष (नई खरीद के लिए 0 का उपयोग करें)।"
@@ -24593,6 +24671,9 @@ msgstr "आदेशों के लिए '/' दबाएं"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "कमांड के लिए '/' दबाएं या पार्ट का उल्लेख करने के लिए {mentionChar} दबाएं"
 
+msgid "Press Install on its card to connect it."
+msgstr "इसे कनेक्ट करने के लिए इसके कार्ड पर इंस्टॉल करें दबाएँ।"
+
 msgid "Prev"
 msgstr "पिछला"
 
@@ -24880,6 +24961,10 @@ msgstr "हाइपरकेयर के दौरान उत्पाद �
 msgid "Product support"
 msgstr "उत्पाद समर्थन"
 
+msgid "Production"
+msgstr "उत्पादन"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "उत्पादन"
 
@@ -25796,8 +25881,14 @@ msgstr "Ramp ने कनेक्शन अस्वीकार कर दि
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp ने प्राधिकरण कोड नहीं लौटाया"
 
+msgid "Ramp is connected to another environment"
+msgstr "Ramp किसी दूसरे परिवेश से कनेक्ट है"
+
 msgid "Ramp rejected the authorization"
 msgstr "Ramp ने प्राधिकरण अस्वीकार कर दिया"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp सैंडबॉक्स का डेटा इस कंपनी की खाता-बही में पोस्ट होता है। सैंडबॉक्स को केवल परीक्षण कंपनी से कनेक्ट करें।"
 
 msgid "Ran at the time"
 msgstr "उस समय चल रहा था"
@@ -26331,6 +26422,9 @@ msgstr "लाल"
 
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "लाल कम स्टाफ है, हरा कवर किया गया है, एम्बर काम की तुलना में अधिक लोग हैं।"
+
+msgid "Redirect URL"
+msgstr "रीडायरेक्ट URL"
 
 msgid "Redirecting to verification page..."
 msgstr "सत्यापन पृष्ठ पर पुनः निर्देशित किया जा रहा है..."
@@ -28344,6 +28438,10 @@ msgstr "नमूना मानक"
 
 msgid "Sampling standard updated"
 msgstr "नमूनाकरण सामान्य अपडेट किया गया"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "सैंडबॉक्स"
 
 msgid "Satisfied by"
 msgstr "द्वारा संतुष्ट"
@@ -30717,8 +30815,8 @@ msgstr "कर वर्ष की शुरुआत"
 msgid "Start Receipt Quantities at Zero"
 msgstr "प्राप्ति मात्रा को शून्य से शुरू करें"
 
-msgid "Start the timer automatically"
-msgstr "टाइमर को स्वचालित रूप से शुरू करें"
+msgid "Start the timer on a console terminal"
+msgstr ""
 
 msgid "Start Time"
 msgstr "शुरुआत का समय"
@@ -31044,6 +31142,9 @@ msgstr "इस आइटम पर निश्चित संख्या क�
 
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "इस आइटम पर निश्चित संख्या के दिनों के लिए भंडारण करें। समाप्ति प्रारंभ तिथि प्रत्येक बैच या सीरीयल पर सेट की जाती है जब यह प्राप्त किया जाता है।"
+
+msgid "Stored encrypted."
+msgstr "एन्क्रिप्टेड रूप में संग्रहीत।"
 
 msgid "Straight line"
 msgstr "सीधी रेखा"
@@ -32776,6 +32877,9 @@ msgstr "वह पहला दिन जब कर घटक लागू ह�
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "पट्टे के महीने का पहला दिन (दिन {commencementDay}) जहां भुगतान अवधि शुरू होती है, अंतिम पोस्ट की गई पट्टे की अवधि के बाद"
 
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr ""
+
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "लॉट के आगे से निरीक्षण करने के लिए इकाइयों की निश्चित संख्या, लॉट के आकार की परवाह किए बिना।"
 
@@ -33697,9 +33801,6 @@ msgstr "आपके संदेश का पाठ। Block Kit ब्लॉ�
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "बिक्री RFQ, इसके कोटेशन, और परिणामी विक्रय आदेश को जोड़ने वाली श्रृंखला — एक संबंध, अपनी स्थिति के साथ एक दस्तावेज़ नहीं।"
 
-msgid "The timer starts automatically"
-msgstr "टाइमर स्वचालित रूप से शुरू होता है"
-
 msgid "The timer starts manually"
 msgstr "टाइमर मैन्युअल रूप से शुरू होता है"
 
@@ -34014,6 +34115,9 @@ msgstr "यह परिवर्तन सूचना बंद है, इस
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "यह परिवर्तन सूचना अनुमोदन की प्रतीक्षा कर रही है। इसके परिवर्तन लॉक हैं जब तक इसे अनुमोदित या अस्वीकार नहीं किया जाता।"
 
+msgid "This company already synced with another Ramp environment"
+msgstr "यह कंपनी पहले ही किसी दूसरे Ramp परिवेश के साथ सिंक हो चुकी है"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "इस कंपनी का डेटा इस बैकअप की सामग्री के साथ प्रतिस्थापित किया जाता है। आज का डेटा पहले सहेजा जाता है, इसलिए आप पूर्ववत कर सकते हैं।"
 
@@ -34108,6 +34212,9 @@ msgstr "इस निरीक्षण योजना में कोई क�
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "यह एकीकरण इस Carbon इंस्टेंस पर कनेक्ट नहीं किया जा सकता।"
 
+msgid "This integration can't be connected this way"
+msgstr "इस एकीकरण को इस तरह कनेक्ट नहीं किया जा सकता"
+
 msgid "This integration isn't available yet"
 msgstr "यह एकीकरण अभी उपलब्ध नहीं है"
 
@@ -34144,6 +34251,9 @@ msgstr "यह पास / फ़ेल जाँच है। P या F दब
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "यह एक खरीदा गया आइटम है — इसके पास कोई BoM/BoP नहीं है; केवल इसकी विशेषताओं और दस्तावेजों को बदला जा सकता है।"
+
+msgid "This is a test company"
+msgstr "यह एक परीक्षण कंपनी है"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "यह वेबहुक के लिए एक अद्वितीय पहचानकर्ता है"
@@ -35199,6 +35309,9 @@ msgstr "एक अलग नाम आज़माएँ।"
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
+msgid "Try connecting again."
+msgstr "दोबारा कनेक्ट करने की कोशिश करें।"
+
 msgid "Try this first"
 msgstr "पहले यह आज़माएँ"
 
@@ -35449,6 +35562,9 @@ msgstr "पहले {0} को अनइंस्टॉल करें"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "पहले {conflictsWith} को अनइंस्टॉल करें"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Ramp को अनइंस्टॉल करें, फिर उसे अपने चुने हुए परिवेश में कनेक्ट करें।"
 
 msgid "Uninvoiced Shipments"
 msgstr "बिना चालान वाले शिपमेंट"
@@ -37835,6 +37951,12 @@ msgstr "आपका नाम"
 msgid "Your organization requires an authenticator app."
 msgstr "आपके संगठन को एक प्रमाणकर्ता ऐप की आवश्यकता है।"
 
+msgid "Your own {integrationName} app"
+msgstr "आपका अपना {integrationName} ऐप"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "आपका अपना {integrationName} ऐप ({ownClientId})"
+
 msgid "Your own answer"
 msgstr "आपका अपना उत्तर"
 
@@ -37852,6 +37974,9 @@ msgstr "आपकी परियोजना शुरू से अंत त�
 
 msgid "Your Project Team"
 msgstr "आपकी प्रोजेक्ट टीम"
+
+msgid "Your Ramp app is missing"
+msgstr "आपका Ramp ऐप गायब है"
 
 msgid "Your rate"
 msgstr "आपकी दर"
